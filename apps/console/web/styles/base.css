@@ -7,6 +7,7 @@
  * styles from this file's bundle alone, and lint refuses a `style` prop.
  */
 @font-face{font-family:Figtree;src:url(/assets/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
 :root{color-scheme:dark;--float:#211f27;--acc:#e7c86b;--acc-bg:rgba(221,184,68,.15);--acc-bd:rgba(221,184,68,.42);--acc-solid:#ddb844;--mut:rgba(255,255,255,.66);--mut2:rgba(255,255,255,.54);--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);--pane:#141317;--card:#1c1b21;--held:#2b2a31;--bad:#ff9c9c;--ok:#7fdc97;--warn:#f2c063;--mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;background:#0b0a0d;color:#f5f5f5;font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}

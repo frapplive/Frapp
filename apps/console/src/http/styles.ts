@@ -12,6 +12,7 @@ import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
  */
 const BASE = `
 @font-face{font-family:Figtree;src:url(/assets/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--sat:env(safe-area-inset-top,0px);--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}
 :root{color-scheme:dark;--float:#211f27;--acc:#e7c86b;--acc-bg:rgba(221,184,68,.15);--acc-bd:rgba(221,184,68,.42);--acc-solid:#ddb844;--mut:rgba(255,255,255,.66);--mut2:rgba(255,255,255,.54);--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);--pane:#141317;--card:#1c1b21;--held:#2b2a31;--bad:#ff9c9c;--ok:#7fdc97;--warn:#f2c063;--mono:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;min-height:100dvh;background:#0b0a0d;color:#f5f5f5;font-family:Figtree,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:20px;-webkit-font-smoothing:antialiased}
@@ -40,7 +41,9 @@ svg{flex:none;width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:
 .wash.all{height:100%;-webkit-mask-image:linear-gradient(#000 20%,rgba(0,0,0,.28));mask-image:linear-gradient(#000 20%,rgba(0,0,0,.28))}
 .glass{background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 46%),rgba(21,20,25,.56);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border:1px solid rgba(255,255,255,.10)}
 
-.sd{position:fixed;left:12px;top:12px;bottom:12px;width:268px;border-radius:20px;display:flex;flex-direction:column;padding:10px}
+/* Installed on a phone, the page draws under a see-through status bar (#7021). This strip, as tall as that bar and 0 anywhere else, blurs what scrolls under it, so the bar's text stays readable while the wash shows through as it does below. */
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:var(--sat);z-index:7;pointer-events:none;background:rgba(11,10,13,.4);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.sd{position:fixed;left:calc(12px + var(--sal));top:calc(12px + var(--sat));bottom:calc(12px + var(--sab));width:268px;border-radius:20px;display:flex;flex-direction:column;padding:10px}
 .sd .top{height:48px;padding:0 4px 0 8px;gap:10px;font-size:15px;font-weight:700;color:#f5f5f5;flex:none}
 .sd .acts{padding:8px 4px 10px;flex:none}
 .sd .acts .fld{flex:1;min-width:0}
@@ -111,7 +114,7 @@ svg.dots{stroke-width:3}
 .fl{gap:6px;flex-wrap:wrap;font-size:13.5px;margin-bottom:-6px}
 .fl>a:not(.chip){margin-left:10px}
 
-.pane{margin:12px 12px 12px 292px;min-height:calc(100vh - 24px);min-height:calc(100dvh - 24px);border-radius:20px;background:var(--pane);border:1px solid var(--line);display:flex;flex-direction:column}
+.pane{margin:calc(12px + var(--sat)) calc(12px + var(--sar)) calc(12px + var(--sab)) calc(292px + var(--sal));min-height:calc(100vh - 24px - var(--sat) - var(--sab));min-height:calc(100dvh - 24px - var(--sat) - var(--sab));border-radius:20px;background:var(--pane);border:1px solid var(--line);display:flex;flex-direction:column}
 .hd{display:flex;align-items:center;gap:10px;min-height:68px;padding:0 16px 0 28px;flex:none}
 .hd h1{font-size:27px;font-weight:300;letter-spacing:-.02em;white-space:nowrap;line-height:36px}
 .hd:has(.bk){padding-left:12px}
@@ -237,7 +240,7 @@ dialog{color:inherit}
 .dlg[open]{display:flex;flex-direction:column}
 .dlg::backdrop{background:rgba(6,5,8,.62)}
 .scrim{position:fixed;inset:0;background:rgba(6,5,8,.62);z-index:8}
-.dlg.new{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(660px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
+.dlg.new{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(660px,calc(100vw - 24px - 2 * max(var(--sal),var(--sar))));max-height:calc(100vh - 24px - 2 * max(var(--sat),var(--sab)));max-height:calc(100dvh - 24px - 2 * max(var(--sat),var(--sab)));display:flex;flex-direction:column}
 .dlg.new>form{display:flex;flex-direction:column;min-height:0}
 .dlg .hd{min-height:60px;padding:0 12px 0 22px}
 .dlg h2{font-size:17px;font-weight:600;line-height:24px}
@@ -333,7 +336,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sbl{overflow:visible}
 }
 @media (max-width:820px){
-  .sd{position:static;width:auto;margin:12px 12px 0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
+  .sd{position:static;width:auto;margin:calc(12px + var(--sat)) calc(12px + var(--sar)) 0 calc(12px + var(--sal));flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
   .sd .top{padding:0 8px 0 4px}
   .sd .top span:last-child{display:none}
   .sd .fx{display:none}
@@ -350,7 +353,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .me .bx{display:none}
   /* The account row is at the top on a phone, so its menu opens down. */
   .me .menu.up .pop{top:calc(100% + 6px);bottom:auto}
-  .pane{margin:12px;min-height:0}
+  .pane{margin:12px calc(12px + var(--sar)) calc(12px + var(--sab)) calc(12px + var(--sal));min-height:0}
   .hd{padding:0 16px}
   .dlg.new .ft{flex-wrap:wrap;justify-content:flex-end}
   .dlg.new .ft .fx{flex:1 1 100%}
@@ -362,7 +365,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}
   .seg{margin-left:0;order:3;max-width:100%;overflow:auto}
-  .dlg.find{margin-top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+  .dlg.find{margin-top:calc(12px + var(--sat));max-height:calc(100vh - 24px - var(--sat) - var(--sab));max-height:calc(100dvh - 24px - var(--sat) - var(--sab))}
   .cft .el{display:none}
   .ag{align-items:flex-start;padding-top:10px;padding-bottom:10px}
   .ag .ttl{align-items:flex-start}

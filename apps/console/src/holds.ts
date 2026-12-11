@@ -1,6 +1,6 @@
 /**
  * The owner's hold on an issue (#7035): the `parked` label (#7109), and what the label cannot say, kept in
- * `console.holds` (0048): who held it, when, and one line of why.
+ * `console.holds` (0049): who held it, when, and one line of why.
  *
  * Every path that refuses work on a held issue reads the label (starts.ts `notStartable`, github-act.ts, the CI guard
  * scripts/ci/pr-hold-guard.mjs). The words a hold is said in are hold-words.ts's, and the record holding and releasing

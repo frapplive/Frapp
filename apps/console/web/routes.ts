@@ -183,6 +183,11 @@ export interface WorkRow {
   run: WorkRun | null;
   /** On a card answered from a chat (#7019): what the person said there, as a link to their message or their words. */
   said?: { href: string } | { words: string };
+  /**
+   * A step whose build started, or waits in line, on an epic's go (#7017): "Started on pdcarlson's go of #6440", and
+   * whether this reader may Hold it (the go's giver or the owner, while it has no pull request). Null for any other row.
+   */
+  go: { words: string; card: number; hold: boolean } | null;
 }
 
 export interface WorkSectionData {
@@ -202,11 +207,19 @@ export interface WorkData {
   /** How many starts hold a slot now: the filled dots. */
   running: number;
   owner: boolean;
+  /**
+   * "Start N builds" over Needs you (#7017): the plans' cards this reader may answer whose recommended option builds, each
+   * answered with that option as their own pick. Null when fewer than two: one row has its own button.
+   */
+  startAll: { count: number; cards: readonly number[]; label: string; /** Said beside the button when a yes it gives is an epic's go. */ note: string | null } | null;
   /** Its sections in order; Needs you only when it holds a row (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing"). */
   sections: readonly WorkSectionData[];
   /** "Copied from GitHub 3m ago", or that it never was. */
   synced: string;
 }
+
+/** Start all over Work's Needs you (#7017): one POST naming the cards it answers (`cards`, comma separated). */
+export const START_ALL_PATH = "/queue/build-all";
 
 /** The Work read: a start, a plan, a card, a pull request or an issue each change a row. */
 export const WORK_READ: Read = { key: ["work"], url: `${WORK_PATH}.json`, facts: ["agents", "plans", "pulls", "issues", "cards", "gaps", "stalls"] };
@@ -863,6 +876,11 @@ export interface RoadmapEpic {
   /** On Idle: "Idle 9 days". */
   idle: string;
   next: RoadmapNext;
+  /**
+   * Its go (#7017): "Go by pdcarlson, Dec 10", so its steps' plans that raise no new decision build with no card; and
+   * whether this reader may Revoke it (its giver or the owner). Null when it has none.
+   */
+  go: { words: string; revoke: boolean } | null;
 }
 
 /** What unsticks one stuck row, as a press: its words, and where it posts. */

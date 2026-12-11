@@ -52,7 +52,8 @@ const SCHEMA = "console";
  * are copied, and the start addresses are not: each holds a token, sealed, and its person stores it
  * again in a restored console. Provider keys connected from the console
  * (src/connections.ts) are left out for the same reason. Decision cards (src/cards.ts) are copied
- * with the plans they ask about, and so are the plans' journeys (src/journeys.ts): they are
+ * with the plans they ask about, and so are epics' goes (src/goes.ts), a person's yes that nothing
+ * can work out again, and the plans' journeys (src/journeys.ts): they are
  * worked out from the sessions as well, which a copy leaves out, so a restored console
  * keeps what a build's session showed. The console's settings (src/settings.ts),
  * the owner's holds (src/holds.ts: who held an issue and why, which nothing else

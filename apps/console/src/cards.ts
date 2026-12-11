@@ -30,6 +30,7 @@ import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type Depth, type Placed, type PlanCard } from "./starts.js";
 import { onHoldWords } from "./hold-words.js";
 import { item as readItem } from "./work.js";
+import { recordGo } from "./goes.js";
 
 type CardOption = PlanCard["options"][number];
 
@@ -289,6 +290,10 @@ export interface Card {
   pull: CardPull | null;
   /** The build that never checked in, when the card was opened again because of it (#7087, starts.ts `giveBack`). */
   returned: { start: number; account: string | null } | null;
+  /** The epic go it was answered on (goes.ts, #7017): its build started with no person's press. Null for any other. */
+  go: number | null;
+  /** A yes to its plan is a go for its steps' plans (goes.ts `givesGo`): its author said so, or its issue has open sub-issues. */
+  givesGo: boolean;
   /** An `ask` card's asker carries on with its recommended option until a person picks (#6887). */
   carryOn: boolean;
   /** An incident's finding, posted by an investigation's own session (investigations.ts): answered on a row of its own on Work (#7600), never its issue's row. */
@@ -317,6 +322,8 @@ export interface Answerer extends Actor {
   owner: boolean;
   /** `link`: the link the answering session checked in with, which tells the same Claude session apart across reconnects. */
   agent?: { connectionId: number; label: string; session: string | null; link?: string | null };
+  /** The epic go this answer is given on (goes.ts, #7017): no person pressed it, and the card says so. */
+  go?: number;
 }
 
 /** The option picked, counted from 0, or the words typed under "Something else". */
@@ -414,6 +421,16 @@ export function buildOption(card: Pick<Card, "options">): number | null {
   return building.length === 1 ? (building[0]?.index ?? null) : null;
 }
 
+/**
+ * The option "Start all" picks (#7017): the recommended option, only when it builds and the card is a plan's. Unlike
+ * `buildOption`, never the only builder of a card that recommends something else: a Hold-recommended card is left alone.
+ */
+export function recommendedBuild(card: { options: readonly CardOption[]; planId: number | null }): number | null {
+  if (card.planId === null) return null;
+  const index = recommendedOf(card);
+  return index >= 0 && card.options[index]?.builds === true ? index : null;
+}
+
 /** True when the card's own answer was the yes that started its plan's build: an option that builds was picked on it. */
 export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "planId">) => card.planId !== null && card.answerOption !== null && card.options[card.answerOption]?.builds === true;
 
@@ -479,6 +496,8 @@ interface CardRecord {
   returned_start: string | number | null;
   returned_account: string | null;
   carry_on: boolean | null;
+  go_id: string | number | null;
+  gives_go: boolean | null;
   asked_from: string | null;
   answer_handed_at: Stamp | null;
   answered_by_github_id: string | number | null;
@@ -497,10 +516,12 @@ const CARD_SELECT =
   "where d.depth = 'deep' and k.revoked_at is null)) as deep_ready, c.question, c.options, c.reason, c.state, " +
   "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.answer_said, c.relayed_by_connection_id, c.relayed_by_label, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
-  "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
+  "c.returned_start, rs.account_label as returned_account, c.go_id, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
   `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting, ` +
   // An incident's finding: the plan an investigation's own session posted (investigations.ts). It is answered on a row of its own on Work, not its issue's row.
-  "exists (select 1 from console.agent_starts fs where fs.kind = 'investigate' and fs.issue = c.issue and c.by_session is not null and fs.bound_session = c.by_session) as finding " +
+  "exists (select 1 from console.agent_starts fs where fs.kind = 'investigate' and fs.issue = c.issue and c.by_session is not null and fs.bound_session = c.by_session) as finding, " +
+  // A yes to its plan is a go for its steps' plans (goes.ts `givesGo`, #7017).
+  "c.plan_id is not null and (coalesce(p.files_steps, false) or exists (select 1 from console.github_items si where si.parent_number = c.issue and not si.is_pull and si.state = 'open')) as gives_go " +
   "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
   "left join console.agent_starts rs on rs.id = c.returned_start left join console.agent_starts ms on ms.id = c.resume_start " +
   // The pull request: the one the plan named, else the newest open one whose body says it closes the issue.
@@ -542,6 +563,8 @@ const toCard = (row: CardRecord): Card => ({
       : { number: row.pr_number, state: row.pr_state ?? "open", merged: row.pr_merged === true, additions: row.pr_additions, deletions: row.pr_deletions, files: row.pr_files },
   returned: row.returned_start === null || row.returned_start === undefined ? null : { start: Number(row.returned_start), account: row.returned_account },
   carryOn: row.carry_on === true,
+  givesGo: row.gives_go === true,
+  go: row.go_id === null || row.go_id === undefined ? null : Number(row.go_id),
   finding: row.finding === true,
   askedFrom: row.asked_from ?? null,
   answerHandedAt: row.answer_handed_at ? new Date(row.answer_handed_at) : null,
@@ -551,7 +574,7 @@ const toCard = (row: CardRecord): Card => ({
 });
 
 /** The index of a card's recommended option, counted from 0. */
-export const recommendedOf = (card: Pick<Card, "options">) => card.options.findIndex((option) => option.recommended);
+export const recommendedOf = (card: { options: readonly CardOption[] }) => card.options.findIndex((option) => option.recommended);
 
 export function createCards({ db, queue, now = () => new Date(), log = () => {} }: { db: Db; queue: Pick<Queue, "add">; now?: () => Date; log?: (line: string) => void }): Cards {
   const get = async (id: number): Promise<Card | null> => {
@@ -640,8 +663,8 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       // The card is taken in one step, so of two presses one answers it and the other finds it answered.
       const { rows } = await db.query(
         "update console.agent_cards set state = 'answered', answer_option = $2, answer_text = $3, answered_by_github_id = $4, answered_by_login = $5, answered_at = $6, " +
-          "answer_said = $7, relayed_by_connection_id = $8, relayed_by_label = $9 where id = $1 and state = 'open' returning id",
-        [id, option, text, by.githubId, by.login, at, said, relay?.connectionId ?? null, relay?.label ?? null],
+          "answer_said = $7, relayed_by_connection_id = $8, relayed_by_label = $9, go_id = $10 where id = $1 and state = 'open' returning id",
+        [id, option, text, by.githubId, by.login, at, said, relay?.connectionId ?? null, relay?.label ?? null, by.go ?? null],
       );
       if (!rows.length) {
         // A second press on a card already answered: when its plan's build is in line, the press is told where (#7187).
@@ -679,11 +702,20 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
             "update console.agent_cards c set state = case p.state when 'waiting' then 'open' when 'replaced' then 'withdrawn' else 'answered' end, answer_option = null, answer_text = null, " +
               "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, " +
               "answered_by_github_id = case when p.state = 'built' then c.answered_by_github_id end, answered_by_login = case when p.state = 'built' then c.answered_by_login end, " +
-              "answered_at = case when p.state = 'built' then c.answered_at end " +
+              "answered_at = case when p.state = 'built' then c.answered_at end, go_id = case when p.state = 'built' then c.go_id end " +
               "from console.agent_plans p where p.id = c.plan_id and c.id = $1 and c.state = 'answered' and c.answered_at = $2",
             [id, at],
           );
           throw error;
+        }
+        // A person's yes to a plan whose work is its steps is a go for their plans too (#7017), by the rule the card said
+        // before the press (`givesGo`). A yes given on a go gives none of its own: one go reaches only as far as its giver
+        // chose. Its build is placed, so a failure to record the go is logged, never the press's: its steps then get cards.
+        if (card.planId !== null && card.givesGo && by.go === undefined) {
+          const plan = card.planId;
+          await recordGo(db, { issue: card.issue, card: id, plan, by: { githubId: by.githubId, login: by.login } }, at).catch((error: unknown) =>
+            log(JSON.stringify({ event: "go_not_recorded", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })),
+          );
         }
       }
       // An answer that starts no build (#7187) leaves none waiting for a yes: the plan's own row goes from the line. A later
@@ -691,7 +723,8 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       if (!picksBuild && card.planId !== null) {
         await db.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where plan_id = $1 and kind = 'build' and state = 'needs_yes'", [card.planId, NO_BUILD_REASON, at]);
       }
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, ...(relay ? { relayed_by: relay.connectionId, said: said !== null } : {}), start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}), ...(notStarted ? { held: true } : {}) });
+      // An answer given on an epic's go (#7017) says so: no person pressed it, and the go names who gave the yes it stands on.
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, ...(relay ? { relayed_by: relay.connectionId, said: said !== null } : {}), start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}), ...(by.go !== undefined ? { go: by.go } : {}), ...(notStarted ? { held: true } : {}) });
       // An `ask` card's answer to a session that has stopped starts one that picks its work up (#6887 step 2b). A failure
       // to start leaves the card answered, and the sweep tries again.
       let resumed: Resumed | null = null;
