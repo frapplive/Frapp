@@ -95,6 +95,12 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
       {entry.checked ? (
         <Check aria-hidden="true" className="fr:size-icon fr:shrink-0" />
       ) : null}
+      {/* A row that opens a list stays a plain `menuitem` (it has a popup),
+          so it can't say it is ticked the way a choice does: it says so in
+          words (Do Not Disturb, chosen, opening its lengths). */}
+      {entry.checked && entry.submenu ? (
+        <span className="fr:sr-only">{MENU_CHOSEN}</span>
+      ) : null}
       {entry.trailing ? (
         <span className="fr:flex fr:shrink-0 fr:text-small fr:text-text-faint fr:[&>svg]:size-icon-small">
           {entry.trailing}
@@ -103,6 +109,9 @@ function EntryBody({ entry }: { entry: Exclude<MenuEntry, "separator"> }) {
     </>
   );
 }
+
+/** What a ticked row that opens a list says after its name. */
+const MENU_CHOSEN = ", chosen";
 
 /**
  * A choice says whether it is ticked, since the check itself is a picture. A

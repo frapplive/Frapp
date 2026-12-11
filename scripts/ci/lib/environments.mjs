@@ -161,6 +161,8 @@ const GCP_REGION_PATTERN = /^[a-z]+-[a-z]+[0-9]$/;
  * script uses; `gcp-console-bootstrap.test.mjs` holds the two copies equal.
  */
 const CLOUD_RUN_SERVICE = "frapp-api";
+/** The longest API watch the workflows' time limits hold (#7641). */
+export const MAX_WATCH_MINUTES = 12;
 const ARTIFACT_REPOSITORY = "frapp";
 const WORKLOAD_IDENTITY_POOL = "github";
 const WORKLOAD_IDENTITY_PROVIDER = "frapplive-frapp";
@@ -184,6 +186,15 @@ function cloudRunIds(block, name, source) {
   if (minInstances > maxInstances) {
     throw new Error(`${source}: "${name}".cloudRun.minInstances is above maxInstances.`);
   }
+  // How long api-watch.mjs watches a new revision once it takes traffic (#7641).
+  // At most MAX_WATCH_MINUTES: the production watch step's `timeout-minutes`
+  // (20, _deploy.yml) and staging's watch job (25, api-watch.yml) are sized for
+  // it, plus a settling round and the 5-minute wait to move the tag. Raise
+  // those with it.
+  const { watchMinutes } = block;
+  if (!Number.isInteger(watchMinutes) || watchMinutes < 1 || watchMinutes > MAX_WATCH_MINUTES) {
+    throw new Error(`${source}: "${name}".cloudRun.watchMinutes must be a whole number of minutes from 1 to ${MAX_WATCH_MINUTES}.`);
+  }
   return {
     gcpProjectId: projectId,
     gcpRegion: region,
@@ -194,6 +205,7 @@ function cloudRunIds(block, name, source) {
     cloudRunProvider: workloadIdentityProvider(projectNumber),
     cloudRunMinInstances: String(minInstances),
     cloudRunMaxInstances: String(maxInstances),
+    apiWatchMinutes: String(watchMinutes),
   };
 }
 

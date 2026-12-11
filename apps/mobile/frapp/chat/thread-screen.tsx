@@ -353,6 +353,7 @@ function Thread({
               style={styles.fill}
               contentContainerStyle={styles.list}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               scrollEventThrottle={64}
               onScroll={({ nativeEvent }) => {
                 const { contentOffset, contentSize, layoutMeasurement } =

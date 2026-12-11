@@ -120,16 +120,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "view (`type=minutes`) and New's Upload (`new=1`) since 3C13 (#7305). " +
     "New minutes (`new=minutes`) stays on today's page until the new look " +
     "has a New minutes form.",
-  "/x/members":
-    "The Directory, served at /members: it opens a list (`tab`), a sort " +
-    "(`sort`) and a member beside it (`member`) since 3D2 to 3D4 (#7434 to " +
-    "#7436). Today's new invite (`new`) stays on today's page.",
   "/x/rush":
     "Recruitment, served at /rush: it opens a prospect (3G3, #7474). Today's " +
     "All / Follow up view and a new prospect stay on today's page.",
-  "/x/profile":
-    "Profile's placeholder, served at /profile. A link that opens a part of " +
-    "it stays on today's page until Stage 3D (#6454) builds this one.",
   "/x/settings":
     "Settings' window at User, served at /settings since 3F1 (#6456). " +
     "Since 3F10 (#7452) an old link (`?tab=`, `?page=`, a role) opens its " +

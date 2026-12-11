@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Keyboard, Platform, StyleSheet, View } from "react-native";
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -11,11 +11,10 @@ import {
   parseBareDateLocalNoon,
 } from "@repo/formatting";
 import { selectionHaptic } from "@/lib/haptics";
-import { size, space } from "../theme";
+import { Beside, type Box, openBeside } from "./beside";
 import { useFieldControl } from "./field";
 import { PickerPill, type PickerSize } from "./picker";
 import { useAccent } from "./provider";
-import { Sheet } from "./sheet";
 
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
@@ -45,7 +44,7 @@ type DateFieldProps = {
   value: string | null;
   onChange: (day: string) => void;
   /**
-   * What the date is: the sheet's title and the pill's name. "Due". Inside
+   * What the date is: the pill's name, and the bubble's. "Due". Inside
    * a `Field`, its label, and then it can be left out.
    */
   label?: string;
@@ -63,10 +62,11 @@ type DateFieldProps = {
 /**
  * A date is picked, never typed (P7.6). The pill reads the day written out
  * ("Saturday, December 12", with the year only when it is not this one),
- * the same words as web's, and opens the phone's own calendar: in a sheet
- * on an iPhone, where each day tapped is the value at once and Done closes
- * it, and as the system's dialog on Android. Web draws its own month under
- * the pill; a phone's own date picker is the one a thumb already knows.
+ * the same words as web's, and opens the phone's own calendar: on an
+ * iPhone in a bubble right beside the pill, where each day tapped is the
+ * value at once and a tap outside puts it away, never a sheet; on Android
+ * as the system's dialog. Web draws its own month under the pill; a
+ * phone's own date picker is the one a thumb already knows.
  *
  * A day is an ISO day (`YYYY-MM-DD`) in the person's own time zone.
  */
@@ -82,11 +82,12 @@ export function DateField({
   now,
 }: DateFieldProps) {
   const accent = useAccent();
-  // Inside a `Field`, its label names the pill and the sheet, and its error
+  // Inside a `Field`, its label names the pill and the bubble, and its error
   // marks the pill and is read with it (`PickerPill`).
   const field = useFieldControl();
   const name = label ?? field?.label;
-  const [open, setOpen] = useState(false);
+  const pill = useRef<View>(null);
+  const [beside, setBeside] = useState<Box | null>(null);
   const today = now ?? new Date();
   const at = (value ? parseBareDateLocalNoon(value) : null) ?? today;
   const minimumDate = (min ? parseBareDateLocalNoon(min) : null) ?? undefined;
@@ -99,45 +100,45 @@ export function DateField({
   };
   return (
     <>
-      <PickerPill
-        shown={value ? formatWeekdayDay(value, today) : null}
-        placeholder={placeholder}
-        label={name}
-        size={step}
-        held={open}
-        disabled={disabled}
-        onPress={() => {
-          Keyboard.dismiss();
-          if (Platform.OS === "android") {
-            DateTimePickerAndroid.open({
-              value: at,
-              mode: "date",
-              minimumDate,
-              maximumDate,
-              onValueChange: (_event, picked) => pick(picked),
-            });
-          } else {
-            setOpen(true);
-          }
-        }}
-      />
-      <Sheet open={open} onClose={() => setOpen(false)} title={name}>
-        <View style={styles.calendar}>
-          <DateTimePicker
-            value={at}
-            mode="date"
-            display="inline"
-            themeVariant="dark"
-            accentColor={accent.text}
-            minimumDate={minimumDate}
-            maximumDate={maximumDate}
-            // Each day tapped is the value at once, and Done closes: the
-            // calendar also reports a change when only its month or year
-            // is turned, so a change can't be what closes the sheet.
-            onValueChange={(_event, picked) => pick(picked)}
-          />
-        </View>
-      </Sheet>
+      <View ref={pill} collapsable={false} style={styles.anchor}>
+        <PickerPill
+          shown={value ? formatWeekdayDay(value, today) : null}
+          placeholder={placeholder}
+          label={name}
+          size={step}
+          held={beside !== null}
+          disabled={disabled}
+          onPress={() => {
+            if (Platform.OS === "android") {
+              Keyboard.dismiss();
+              DateTimePickerAndroid.open({
+                value: at,
+                mode: "date",
+                minimumDate,
+                maximumDate,
+                onValueChange: (_event, picked) => pick(picked),
+              });
+            } else {
+              openBeside(pill.current, setBeside);
+            }
+          }}
+        />
+      </View>
+      <Beside at={beside} label={name} onClose={() => setBeside(null)}>
+        <DateTimePicker
+          value={at}
+          mode="date"
+          display="inline"
+          themeVariant="dark"
+          accentColor={accent.text}
+          minimumDate={minimumDate}
+          maximumDate={maximumDate}
+          // Each day tapped is the value at once, and a tap outside puts
+          // the bubble away: the calendar also reports a change when only
+          // its month or year is turned, so a change can't close it.
+          onValueChange={(_event, picked) => pick(picked)}
+        />
+      </Beside>
     </>
   );
 }
@@ -147,7 +148,7 @@ type TimeFieldProps = {
   value: string | null;
   onChange: (time: string) => void;
   /**
-   * What the time is: the sheet's title and the pill's name. "Starts".
+   * What the time is: the pill's name, and the bubble's. "Starts".
    * Inside a `Field`, its label, and then it can be left out.
    */
   label?: string;
@@ -162,8 +163,9 @@ type TimeFieldProps = {
 /**
  * A time is picked, never typed (P7.6). The pill reads the time as a clock
  * writes it ("6:30 PM"), the same words as web's, and opens the phone's own
- * time picker: the wheels in a sheet on an iPhone, where Done closes it, and
- * the system's clock on Android. Any minute can be picked: times are not
+ * time picker: on an iPhone the wheels in a bubble right beside the pill,
+ * where a tap outside puts them away, never a sheet; on Android the
+ * system's clock. Any minute can be picked: times are not
  * locked to steps.
  */
 export function TimeField({
@@ -177,7 +179,8 @@ export function TimeField({
 }: TimeFieldProps) {
   const field = useFieldControl();
   const name = label ?? field?.label;
-  const [open, setOpen] = useState(false);
+  const pill = useRef<View>(null);
+  const [beside, setBeside] = useState<Box | null>(null);
   const at =
     timeOnADay(value) ?? timeOnADay(anchor) ?? new Date(2023, 0, 1, 19);
   const pick = (picked: Date) => {
@@ -186,49 +189,49 @@ export function TimeField({
   };
   return (
     <>
-      <PickerPill
-        shown={value ? formatTimeLabel(value) : null}
-        placeholder={placeholder}
-        label={name}
-        size={step}
-        held={open}
-        disabled={disabled}
-        onPress={() => {
-          Keyboard.dismiss();
-          if (Platform.OS === "android") {
-            DateTimePickerAndroid.open({
-              value: at,
-              mode: "time",
-              onValueChange: (_event, picked) => {
-                // The dialog's OK is the commit, and is felt. The wheels
-                // on an iPhone tick by themselves.
-                if (localClock(picked) !== value) selectionHaptic();
-                pick(picked);
-              },
-            });
-          } else {
-            setOpen(true);
-          }
-        }}
-      />
-      <Sheet open={open} onClose={() => setOpen(false)} title={name}>
-        <View style={styles.wheels}>
-          <DateTimePicker
-            value={at}
-            mode="time"
-            display="spinner"
-            themeVariant="dark"
-            // The wheels turn through many values on the way to one, so the
-            // sheet stays up until Done.
-            onValueChange={(_event, picked) => pick(picked)}
-          />
-        </View>
-      </Sheet>
+      <View ref={pill} collapsable={false} style={styles.anchor}>
+        <PickerPill
+          shown={value ? formatTimeLabel(value) : null}
+          placeholder={placeholder}
+          label={name}
+          size={step}
+          held={beside !== null}
+          disabled={disabled}
+          onPress={() => {
+            if (Platform.OS === "android") {
+              Keyboard.dismiss();
+              DateTimePickerAndroid.open({
+                value: at,
+                mode: "time",
+                onValueChange: (_event, picked) => {
+                  // The dialog's OK is the commit, and is felt. The wheels
+                  // on an iPhone tick by themselves.
+                  if (localClock(picked) !== value) selectionHaptic();
+                  pick(picked);
+                },
+              });
+            } else {
+              openBeside(pill.current, setBeside);
+            }
+          }}
+        />
+      </View>
+      <Beside at={beside} label={name} onClose={() => setBeside(null)}>
+        <DateTimePicker
+          value={at}
+          mode="time"
+          display="spinner"
+          themeVariant="dark"
+          // The wheels turn through many values on the way to one, so the
+          // bubble stays up until a tap outside.
+          onValueChange={(_event, picked) => pick(picked)}
+        />
+      </Beside>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  calendar: { paddingHorizontal: size.screenInset, paddingBottom: space[2] },
-  wheels: { alignItems: "center", paddingBottom: space[2] },
+  // The pill keeps its own width; the view only gives the bubble a place.
+  anchor: { alignSelf: "flex-start" },
 });

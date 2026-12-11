@@ -16,7 +16,12 @@ import {
   ownProfileOf,
   type OwnFact,
 } from "@repo/hooks/own-profile";
-import { profileTabs, type ProfileTab } from "@repo/hooks/profile-records";
+import {
+  profileTabs,
+  type ProfileDoor,
+  type ProfileOpening,
+} from "@repo/hooks/profile-records";
+import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -41,7 +46,7 @@ import { Tabs } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { HoursTab, type HoursView } from "./hours-tab";
+import { HoursTab } from "./hours-tab";
 import { useOwnStatus } from "./own-status";
 import { usePhotoChange } from "./photo-change";
 import { PointsTab } from "./points-tab";
@@ -65,8 +70,25 @@ import { useProfileStudy } from "./study-panel";
  *
  * Edit profile is its own screen (`edit-profile-screen.tsx`), pushed over
  * this one; a draft left there comes back when it opens again (R9bDraft).
+ *
+ * A route opens a tab (3D7, #7439), as web's `?open=`: `opening` is what
+ * the tab's `open` (and New's `new`) names, `profileOpening`. Today's
+ * Points, Service hours and Study screens open here at the flip, and so do
+ * the inbox's Points and Service hours notices. The tab picked is said back
+ * through `onDoor`, so the next notice that names a tab moves it again.
  */
-export function ProfileScreen() {
+export function ProfileScreen({
+  opening,
+  onDoor,
+  onLogOpened,
+}: {
+  /** The tab the route names. */
+  opening?: ProfileOpening;
+  /** The tab picked, as the route names it (`null` for About). */
+  onDoor?: (door: ProfileDoor | null) => void;
+  /** New's Log hours is open: drop its mark from the route. */
+  onLogOpened?: () => void;
+} = {}) {
   const router = useRouter();
   const open = useShellNav();
   const { signOut } = useAuthSession();
@@ -88,13 +110,15 @@ export function ProfileScreen() {
   const photo = usePhotoChange();
   const [statusOpen, setStatusOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
-  const [tab, setTab] = useState<ProfileTab>("about");
+  const { tab, hoursView, show, pickTab, pickHoursView } = useProfileOpening(
+    opening,
+    onDoor,
+  );
   const tabs = profileTabs({
     points: ready && modules.isEnabled("points"),
     hours: ready && modules.isEnabled("hours"),
   });
   const shownTab = tabs.includes(tab) ? tab : "about";
-  const [hoursView, setHoursView] = useState<HoursView>("service");
   // The study session lives here, not in the Study panel, so a tap on
   // another tab or on Service doesn't stop its heartbeat or its pause on
   // leaving the app (#7438).
@@ -104,12 +128,17 @@ export function ProfileScreen() {
   // A running session is never hidden: when one turns up (adopted from the
   // server on opening, or started here), Profile shows it, once per session.
   const sessionId = study.session?.id ?? null;
+  // Shown through `show`, so the route names Study too and a notice that
+  // names another tab still moves it.
   const revealedRef = useRef<string | null>(null);
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
   useEffect(() => {
     if (!sessionId || revealedRef.current === sessionId) return;
     revealedRef.current = sessionId;
-    setTab("hours");
-    setHoursView("study");
+    showRef.current("hours", "study");
   }, [sessionId]);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
@@ -121,11 +150,18 @@ export function ProfileScreen() {
       icon: "react",
       onSelect: () => setStatusOpen(true),
     },
+    // R15Profile's photo sheet: take one or choose one.
     {
-      label: WORDS.changePhoto,
+      label: WORDS.takePhoto,
       icon: "camera",
       disabled: photo.busy,
-      onSelect: photo.pick,
+      onSelect: () => photo.pick("camera"),
+    },
+    {
+      label: WORDS.choosePhoto,
+      icon: "photo",
+      disabled: photo.busy,
+      onSelect: () => photo.pick("library"),
     },
     "separator",
     {
@@ -293,7 +329,7 @@ export function ProfileScreen() {
           {className ? <Text style={styles.line}>{className}</Text> : null}
           {own.status ? (
             <PickerPill
-              shown={own.line}
+              shown={own.until ? `${own.line} · ${own.until}` : own.line}
               label={WORDS.status}
               size="small"
               held={statusOpen}
@@ -306,7 +342,7 @@ export function ProfileScreen() {
           <Tabs
             label={WORDS.tabs}
             value={shownTab}
-            onChange={setTab}
+            onChange={pickTab}
             tabs={tabs.map((key) => ({
               value: key,
               label: WORDS[key],
@@ -316,8 +352,10 @@ export function ProfileScreen() {
                 ) : key === "hours" ? (
                   <HoursTab
                     view={hoursView}
-                    onView={setHoursView}
+                    onView={pickHoursView}
                     study={study}
+                    logRequested={opening?.logHours ?? false}
+                    onLogOpened={onLogOpened}
                   />
                 ) : (
                   about

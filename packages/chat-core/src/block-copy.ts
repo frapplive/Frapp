@@ -121,9 +121,26 @@ export const BLOCK_NOT_A_MEMBER_BODY =
 /** The block question's commit. */
 export const BLOCK_CONFIRM_LABEL = "Block";
 
+/** The unblock question's commit. */
+export const UNBLOCK_LABEL = "Unblock";
+
 /** A Block control's label, on every surface that draws one. */
 export function blockActionLabel(name: string | null): string {
   return `Block ${name ?? UNNAMED_MEMBER}`;
+}
+
+/** An Unblock control's label: `Unblock <name>`, as the phone's profile says it. */
+export function unblockActionLabel(name: string | null): string {
+  return `Unblock ${name ?? UNNAMED_MEMBER}`;
+}
+
+/** What a toast says once a block or an unblock has gone through. */
+export function blockedLine(name: string): string {
+  return `${name} is blocked`;
+}
+
+export function unblockedLine(name: string): string {
+  return `${name} is unblocked`;
 }
 
 export function blockFailedTitle(name: string): string {

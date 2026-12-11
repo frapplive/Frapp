@@ -91,6 +91,7 @@ export function ReportAnswerSheet({
     <Sheet open onClose={close} title={AI_REPORT_COPY.titles.ask_answer}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.line}>{AI_REPORT_COPY.who_reads}</Text>

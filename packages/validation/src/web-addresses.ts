@@ -517,6 +517,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/profile",
     params: Object.values(P.profile),
+    // Your Profile tab, on the tab `?open=` names (3D7, #7439).
+    frapp: [
+      {
+        when: [],
+        pathname: "/x/profile",
+        params: { [P.profile.open]: P.profile.open },
+      },
+    ],
     phone: [{ pathname: "/you" }],
   },
   {

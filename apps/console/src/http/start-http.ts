@@ -20,9 +20,10 @@ import { messagePage } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
+import { movableOf, type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
 import { buildOption, isWorkPlan, mayAnswer, recommendedBuild, type Card, type Cards } from "../cards.js";
 import { goStarts, holdGo, HOLD_REFUSED } from "../goes.js";
+import { MOVE_REFUSED, movedNotice, moveStart } from "../moves.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
 import { canBeStarted, queueTileOf, startNowConfirm } from "../facts.js";
@@ -229,7 +230,7 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const reader = { githubId: session.githubId, owner };
-    const [running, line, cap, accounts, stall, open, merged, cards, answered, goes, waitingCut, stuck, paused] = await Promise.all([
+    const [running, line, cap, accounts, stall, open, merged, cards, answered, goes, waitingCut, stuck, paused, movable] = await Promise.all([
       queue.runningStarts(),
       queue.line(),
       atATime(db),
@@ -249,6 +250,7 @@ export function createStartRoutes(host: StartHost) {
       // it waits under Running. Both read beside the rest (#7665).
       stuckNow(db, at),
       outOfUsageNow(db, at),
+      queue.stoppedAtLimit(),
     ]);
     const waiting = waitingCut(new Set(cards.map((card) => card.issue)));
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
@@ -264,6 +266,7 @@ export function createStartRoutes(host: StartHost) {
       waiting,
       stuck: stuck.filter((item) => item.kind === "pull" || owner || stallWaitsOn(item, reader)),
       paused,
+      movable: movableOf(running, movable, at),
       answered: answered.cards.filter((card) => card.answeredAt !== null && card.answeredAt >= dayStart(at)),
       pulls: open.pulls,
       fixes: open.fixes,
@@ -536,6 +539,28 @@ export function createStartRoutes(host: StartHost) {
         );
         if ("refused" in released) host.json(response, released.refused === "not_allowed" ? 403 : 409, { problem: RELEASE_REFUSED[released.refused] });
         else host.json(response, 200, { ok: true, notice: releasedWords(released) });
+        return true;
+      }
+
+      // "Move to another account" on a build paused at its account's limit (#7732): its asker's or the owner's. Any account
+      // with room but the one it left, or the one named by its name and person.
+      const movingStart = posting ? /^\/queue\/start\/(\d{1,12})\/move$/.exec(path) : null;
+      if (movingStart) {
+        const form = await host.requireCsrf(request, session);
+        const label = (form.get("account") ?? "").trim();
+        const person = (form.get("person") ?? "").trim();
+        let to: { githubId: number; label: string } | null = null;
+        if (label) {
+          const named = (await starts.accounts()).filter((one) => one.label === label && (!person || one.login === person));
+          if (named.length !== 1 || !named[0]) {
+            host.json(response, 409, { problem: named.length ? `More than one person has an account named ${label}: pick it again.` : `No connected Claude account is named ${label}.` });
+            return true;
+          }
+          to = { githubId: named[0].githubId, label: named[0].label };
+        }
+        const moved = await moveStart(db, queue, Number(movingStart[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, to, now());
+        if ("refused" in moved) host.json(response, moved.refused === "not_allowed" ? 403 : 409, { problem: MOVE_REFUSED[moved.refused] });
+        else host.json(response, 200, { ok: true, notice: movedNotice(moved) });
         return true;
       }
 

@@ -8,7 +8,7 @@ import { openMessageLink } from "@/lib/chat/open-link";
 import { currentPathname } from "@/lib/current-pathname";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
-import { SHELL_PATHS } from "../shell/places";
+import { SHELL_PATHS, isTabPath } from "../shell/places";
 
 /**
  * Where a link tapped in the new look leads (#7609): one read of the shared
@@ -36,7 +36,7 @@ export function frappLinkPath(href: string): string | null {
  * A Frapp link with a screen in the app stays in the app (#7609), as Slack
  * and Discord open their own links in place: a document, a folder, minutes,
  * a member, an event, a task or an album is pushed over the chat, so Back
- * returns to it. A conversation's link replaces the conversation already in
+ * returns to it; your Profile is a tab, gone down to. A conversation's link replaces the conversation already in
  * front, so a link followed from a channel doesn't stack a second one over
  * it; a thread is pushed over whatever is in front, as tapping its summary
  * pushes it. Every other link leaves through `openMessageLink`, which
@@ -47,6 +47,12 @@ export function openBodyLink(href: string): void {
   const path = frappLinkPath(href);
   if (!path) {
     void openMessageLink(href);
+    return;
+  }
+  // A tab (your Profile, 3D7 #7439) is gone down to, never pushed: a second
+  // copy of the tabs over the chat would stack.
+  if (isTabPath(path)) {
+    router.dismissTo(asRoute(path));
     return;
   }
   const toChannel = path.startsWith(`${SHELL_PATHS.channel}?`);

@@ -54,6 +54,11 @@ export const CHAT_MUTE_COPY = {
   outOfReach: "You can only mute members ranked below you.",
   failed: "Couldn't mute them. Try again.",
   unmuteFailed: "Couldn't unmute them. Try again.",
+  /** What a toast says once a mute or an unmute has gone through. */
+  done: (name: string, channelName: string | null) =>
+    `${name} is muted in ${place(channelName)}`,
+  undone: (name: string, channelName: string | null) =>
+    `${name} is unmuted in ${place(channelName)}`,
   /**
    * A line on a muted member's profile, per mute, and in the form:
    * `"Muted in #general · Spamming"`, `"Muted in all channels"`.

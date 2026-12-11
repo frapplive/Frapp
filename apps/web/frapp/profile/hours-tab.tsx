@@ -26,9 +26,11 @@ import {
   STUDY_ROWS_SHOWN,
   studyLine,
   type HoursHeadline,
+  type HoursView,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
+import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { selectSessions } from "@repo/hooks/study/session";
 import { selectZoneNames } from "@repo/hooks/study/zones";
 import { can, moreLabel } from "@repo/validation";
@@ -45,8 +47,6 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
 
-type HoursView = "service" | "study";
-
 /**
  * Your Profile's Hours tab (#6454 step 3D6, #7438; R9bHours, R15Profile):
  * two numbers, approved service hours this semester (against the chapter's
@@ -61,17 +61,30 @@ type HoursView = "service" | "study";
  * `STUDY_ROWS_SHOWN`. The web lists sessions without starting one, which
  * only the phone can.
  *
+ * The switch's place is the pane's, so an address opens Hours on Service
+ * or Study (`?open=service|study`, 3D7 #7439), and New's Log hours
+ * (`logRequested`) opens the form once the member may file one.
+ *
  * The phone's `frapp/profile/hours-tab.tsx` draws the same, in this order.
  */
 export function HoursTab({
   zonesOn,
   onOpenEntry,
+  view,
+  onView,
+  logRequested = false,
+  onLogOpened,
 }: {
   /** Whether study zones are on, so a session can be named by its place. */
   zonesOn: boolean;
   onOpenEntry: (entry: ServiceEntryModel) => void;
+  view: HoursView;
+  onView: (view: HoursView) => void;
+  /** New's Log hours named in the address: open the form, once. */
+  logRequested?: boolean;
+  /** Called once the asked-for form is open, to drop the mark. */
+  onLogOpened?: () => void;
 }) {
-  const [view, setView] = useState<HoursView>("service");
   const standing = useActivityStanding();
   const viewerId = useViewerUserId();
   const entriesQuery = useServiceEntries(viewerId ?? undefined, undefined, {
@@ -82,6 +95,7 @@ export function HoursTab({
   const log = useLogHours();
   // Filing an entry is `service:log`, as the legacy log screens gate it.
   const mayLog = can("service:log", usePermissionList());
+  useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
   const sessions = selectSessions(studyQuery.data);
@@ -108,7 +122,7 @@ export function HoursTab({
           size="small"
           label={WORDS.hoursViews}
           value={view}
-          onChange={setView}
+          onChange={onView}
           views={[
             {
               value: "service",

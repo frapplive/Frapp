@@ -6,6 +6,7 @@ import {
   BLOCK_NOT_A_MEMBER_BODY,
   blockConfirmBody,
   blockConfirmTitle,
+  blockedLine,
   blockFailedTitle,
   isMemberNotFound,
 } from "@repo/chat-core/block-copy";
@@ -23,7 +24,11 @@ import {
   useTimeOutMember,
   useUnmuteMember,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  formWrite,
+  useAskFirst,
+  type AskFirstWords,
+} from "@repo/hooks/ask-first";
 import {
   CHAT_MUTE_REASON_MAX,
   CHAT_TIMEOUT_DURATIONS,
@@ -89,19 +94,18 @@ export function TimeOutSheet({
   const close = () => {
     if (!pending) onClose();
   };
-  const run = (work: Promise<unknown>, fallback: string) =>
-    work.then(onClose, (error: unknown) =>
-      setFailure(errorCopy(error, fallback, { serverWritesForMembers: true })),
-    );
+  const name = target?.name ?? "";
+  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
 
   return (
     <Sheet
       open={target !== null}
       onClose={close}
-      title={CHAT_TIMEOUT_COPY.title(target?.name ?? "")}
+      title={CHAT_TIMEOUT_COPY.title(name)}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.line}>{CHAT_TIMEOUT_COPY.effect}</Text>
@@ -147,6 +151,7 @@ export function TimeOutSheet({
                 void run(
                   lift.mutateAsync({ memberId }),
                   CHAT_TIMEOUT_COPY.liftFailed,
+                  CHAT_TIMEOUT_COPY.lifted(name),
                 );
               }}
             />
@@ -162,6 +167,7 @@ export function TimeOutSheet({
               void run(
                 timeOut.mutateAsync({ memberId, duration, reason }),
                 CHAT_TIMEOUT_COPY.failed,
+                CHAT_TIMEOUT_COPY.done(name),
               );
             }}
           />
@@ -171,9 +177,12 @@ export function TimeOutSheet({
   );
 }
 
-/** Mute's target: the member, and the channel the message was in. */
+/**
+ * Mute's target: the member, and the channel the message was in, or `null`
+ * from a member's page, which mutes in all channels (#7529).
+ */
 export type MuteTarget = ModerationTarget & {
-  channel: { id: string; name: string };
+  channel: { id: string; name: string } | null;
 };
 
 type MuteScope = "channel" | "everywhere";
@@ -198,11 +207,13 @@ export function MuteSheet({
   const [failure, setFailure] = useState<string | null>(null);
   const pending = mute.isPending || unmute.isPending;
 
-  const openedKey = target ? `${target.userId}:${target.channel.id}` : null;
+  const openedKey = target
+    ? `${target.userId}:${target.channel?.id ?? ""}`
+    : null;
   const [openedFor, setOpenedFor] = useState(openedKey);
   if (openedKey !== openedFor) {
     setOpenedFor(openedKey);
-    setScope("channel");
+    setScope(target?.channel ? "channel" : "everywhere");
     setReason("");
     setFailure(null);
   }
@@ -216,23 +227,24 @@ export function MuteSheet({
   const close = () => {
     if (!pending) onClose();
   };
-  const run = (work: Promise<unknown>, fallback: string) =>
-    work.then(onClose, (error: unknown) =>
-      setFailure(errorCopy(error, fallback, { serverWritesForMembers: true })),
-    );
-  const scopes = [
-    { value: "channel" as const, label: `#${target?.channel.name ?? ""}` },
-    { value: "everywhere" as const, label: CHAT_MUTE_COPY.everywhere },
-  ];
+  const name = target?.name ?? "";
+  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
+  const scopes = target?.channel
+    ? [
+        { value: "channel" as const, label: `#${target.channel.name}` },
+        { value: "everywhere" as const, label: CHAT_MUTE_COPY.everywhere },
+      ]
+    : null;
 
   return (
     <Sheet
       open={target !== null}
       onClose={close}
-      title={CHAT_MUTE_COPY.title(target?.name ?? "", whereName)}
+      title={CHAT_MUTE_COPY.title(name, whereName)}
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.line}>{CHAT_MUTE_COPY.effect(whereName)}</Text>
@@ -247,14 +259,16 @@ export function MuteSheet({
           </Text>
         ) : (
           <>
-            <Field label={CHAT_MUTE_COPY.where}>
-              <Choice
-                options={scopes}
-                value={scope}
-                onChange={setScope}
-                label={CHAT_MUTE_COPY.where}
-              />
-            </Field>
+            {scopes ? (
+              <Field label={CHAT_MUTE_COPY.where}>
+                <Choice
+                  options={scopes}
+                  value={scope}
+                  onChange={setScope}
+                  label={CHAT_MUTE_COPY.where}
+                />
+              </Field>
+            ) : null}
             <Field label={CHAT_MUTE_COPY.reason}>
               <TextField
                 value={reason}
@@ -282,6 +296,7 @@ export function MuteSheet({
                 void run(
                   unmute.mutateAsync({ memberId, channelId: where?.id ?? null }),
                   CHAT_MUTE_COPY.unmuteFailed,
+                  CHAT_MUTE_COPY.undone(name, whereName),
                 );
               }}
             />
@@ -301,6 +316,7 @@ export function MuteSheet({
                   reason,
                 }),
                 CHAT_MUTE_COPY.failed,
+                CHAT_MUTE_COPY.done(name, whereName),
               );
             }}
           />
@@ -356,7 +372,10 @@ export function BlockDialog({
             onPress={() => {
               if (!target) return;
               block.mutate(target.userId, {
-                onSuccess: onClose,
+                onSuccess: () => {
+                  onClose();
+                  toast({ line: blockedLine(name) });
+                },
                 onError: (error) => {
                   onClose();
                   const gone = isMemberNotFound(error);
@@ -370,6 +389,58 @@ export function BlockDialog({
                 },
               });
             }}
+          />
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Asks before one quick undo from a member's page (#7529), with the words
+ * and write `@repo/hooks/ask-first` gives it (`useLiftTimeoutAsk`,
+ * `useUnmuteAsk`, `useUnblockAsk`), as today's
+ * profile asks: Lift timeout, Unmute in a channel, and Unblock. Web's
+ * `AskFirst` in `moderation-dialogs.tsx`. `run` does the write; the dialog
+ * closes, then a toast says what happened or why it didn't.
+ */
+export function AskFirst({
+  open,
+  onClose,
+  title,
+  line,
+  commit,
+  ...write
+}: AskFirstWords & {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const ask = useAskFirst({
+    ...write,
+    onClose,
+    say: (title, why) =>
+      toast({ line: why ? toastLine(title, why) : title }),
+  });
+  return (
+    <Dialog
+      open={open}
+      title={title}
+      line={line}
+      onClose={ask.cancel}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            size="base"
+            label={CONTROL_WORDS.cancel}
+            onPress={ask.cancel}
+          />
+          <Button
+            variant="main"
+            size="base"
+            label={commit}
+            pending={ask.pending}
+            onPress={ask.confirm}
           />
         </>
       }

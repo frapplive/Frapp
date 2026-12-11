@@ -85,6 +85,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import { useRouter } from "expo-router";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
+import { profileOpening } from "@repo/hooks/profile-records";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { ServiceEntryScreen } from "@/frapp/profile/service-entry-screen";
 import { color } from "@/frapp/theme";
@@ -249,7 +250,87 @@ describe("Hours", () => {
   });
 });
 
+describe("a tab from the route (3D7, #7439)", () => {
+  const held = (label: string) =>
+    tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "tab" &&
+          node.props.accessibilityLabel === label &&
+          (node.type as unknown) === "Pressable",
+      )
+      .at(0)?.props.accessibilityState?.selected;
+
+  it("opens the tab `open` names, Hours on its view", async () => {
+    await draw(<ProfileScreen opening={profileOpening("points")} />);
+    expect(held("Points")).toBe(true);
+    act(() => tree!.unmount());
+    await draw(<ProfileScreen opening={profileOpening("study")} />);
+    expect(text()).toContain("The study panel");
+  });
+
+  it("falls back to About when the chapter turned the tab off", async () => {
+    state.modules = new Set(["hours"]);
+    await draw(<ProfileScreen opening={profileOpening("points")} />);
+    expect(held("About")).toBe(true);
+  });
+
+  it("moves to the tab a new route names, and says a picked tab back", async () => {
+    const onDoor = vi.fn();
+    await draw(
+      <ProfileScreen opening={profileOpening(null)} onDoor={onDoor} />,
+    );
+    await act(async () =>
+      tree!.update(
+        <FrappUi>
+          <ProfileScreen opening={profileOpening("points")} onDoor={onDoor} />
+        </FrappUi>,
+      ),
+    );
+    expect(held("Points")).toBe(true);
+    await press("Hours");
+    expect(onDoor).toHaveBeenLastCalledWith("service");
+    await press("About");
+    expect(onDoor).toHaveBeenLastCalledWith(null);
+  });
+
+  it("opens Log hours once for New's mark, and drops the mark", async () => {
+    const onLogOpened = vi.fn();
+    await draw(
+      <ProfileScreen
+        opening={profileOpening("service", "1")}
+        onLogOpened={onLogOpened}
+      />,
+    );
+    expect(text()).toContain("Log service hours");
+    expect(onLogOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens no Log hours for a member who can't log", async () => {
+    state.permissions = [];
+    const onLogOpened = vi.fn();
+    await draw(
+      <ProfileScreen
+        opening={profileOpening("service", "1")}
+        onLogOpened={onLogOpened}
+      />,
+    );
+    expect(text()).not.toContain("Log service hours");
+    expect(onLogOpened).not.toHaveBeenCalled();
+  });
+});
+
 describe("a running study session", () => {
+  it("says Study back to the route when it shows a session, so a later notice still moves it (3D7)", async () => {
+    state.studySession = { id: "session-1" };
+    const onDoor = vi.fn();
+    await draw(
+      <ProfileScreen opening={profileOpening("points")} onDoor={onDoor} />,
+    );
+    expect(text()).toContain("The study panel");
+    expect(onDoor).toHaveBeenLastCalledWith("study");
+  });
+
   it("opens Profile on Hours, on Study, so a live session is never hidden", async () => {
     state.studySession = { id: "session-1" };
     await draw(<ProfileScreen />);

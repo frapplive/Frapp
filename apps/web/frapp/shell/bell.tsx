@@ -31,6 +31,7 @@ import {
   notificationBadgeLook,
   notificationLook,
   notificationNoticeGlyph,
+  notificationTarget,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
@@ -41,6 +42,7 @@ import {
   type NotificationKind,
   type NotificationNoticeGlyph,
   type NotificationPlace,
+  type NotificationTarget,
 } from "@repo/hooks/notification-rows";
 import {
   NOTIFICATIONS_WORDS,
@@ -58,7 +60,13 @@ import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { countLabel, UnreadDot } from "./count";
-import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
+import {
+  CHAT_PATH,
+  PAGE_PATHS,
+  PLACE_PATHS,
+  memberAddress,
+  profilePath,
+} from "./pages";
 import { useShellAccess } from "./use-shell-access";
 import {
   CHAT_REPORTS_HOME,
@@ -118,11 +126,34 @@ export function kindPage(
   // A new report opens the report queue in Settings (3F10, #7452).
   if (kind === "reports") return REPORT_QUEUE_PATH;
   const place = NOTIFICATION_PLACE[kind];
-  if (!place) return null;
-  if (places && place !== "chat" && place !== "profile" && !places.has(place)) {
-    return null;
-  }
+  if (!place || !hasPlace(place, places)) return null;
   return PLACE_PAGE[place];
+}
+
+function hasPlace(
+  place: NotificationPlace,
+  places?: ReadonlySet<ShellPlace>,
+): boolean {
+  return (
+    !places || place === "chat" || place === "profile" || places.has(place)
+  );
+}
+
+/**
+ * The address a notice's target opens (3D7, #7439): a new member's page
+ * beside the Directory, your Profile on its Points or Hours tab, or else
+ * the place's page; `null` where this member's shell lacks the place.
+ */
+export function targetAddress(
+  target: NotificationTarget | null,
+  places?: ReadonlySet<ShellPlace>,
+): string | null {
+  if (!target || !hasPlace(target.place, places)) return null;
+  if (target.memberUserId) {
+    return memberAddress(target.memberUserId);
+  }
+  if (target.profileDoor) return profilePath(target.profileDoor);
+  return PLACE_PAGE[target.place];
 }
 
 /**
@@ -131,16 +162,22 @@ export function kindPage(
  * (`notificationChatTarget`), until this look's conversation can scroll an
  * open thread to a reply (today's panel opens the thread at the reply,
  * #4975; follow-up #7194); a direct
- * conversation's address moves itself to Messages. Anything else opens the
- * page of its kind, or nothing.
+ * conversation's address moves itself to Messages. Anything else opens
+ * what it is about (`targetAddress`): a new member's page, your Points or
+ * Hours, or else the page of its kind, or nothing.
  */
 export function entryAddress(
   row: NotificationRow,
   places?: ReadonlySet<ShellPlace>,
+  isMember?: (userId: string) => boolean,
 ): string | null {
   const chat = notificationChatTarget(row);
   if (chat) return chatDeepLink(chat);
-  const page = kindPage(notificationLook(row).kind, places);
+  const look = notificationLook(row);
+  const page =
+    look.kind === "reports"
+      ? kindPage(look.kind, places)
+      : targetAddress(notificationTarget(row, isMember), places);
   // Minutes (posted, asked for, a date to fix) open on their meeting's page
   // in Calendar, where the new look keeps them (3B12, #7290), never today's
   // `/meetings/<id>`. One that names no event opens Calendar.
@@ -242,6 +279,8 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkNotificationsRead();
   const names = useMemberDisplayNames();
+  // A new member's notice opens their page only once the roster holds them.
+  const isMember = (userId: string) => Object.hasOwn(names.byId, userId);
   const { places } = useShellAccess();
 
   const rows = useMemo(
@@ -275,7 +314,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
     } else if (entry.unreadIds.length > 1) {
       markAllRead.mutate({ ids: entry.unreadIds });
     }
-    const page = entryAddress(entry.lead, places);
+    const page = entryAddress(entry.lead, places, isMember);
     if (page) {
       openPanel(false);
       onNavigate(page);
@@ -302,7 +341,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           const pressable =
             unread ||
             readHere.has(entry.key) ||
-            entryAddress(row, places) !== null;
+            entryAddress(row, places, isMember) !== null;
           const content = (
             <>
               <span className="fr:sr-only">

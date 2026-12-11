@@ -1,5 +1,5 @@
 import { availableNewActions, type NewActionKey } from "@repo/validation";
-import { SHELL_PATHS, plusSheetActions } from "./places";
+import { SHELL_PATHS, plusSheetActions, profilePath } from "./places";
 import { useShellAccess } from "./use-shell-access";
 
 /**
@@ -26,7 +26,8 @@ export function useNewActionKeys(): NewActionKey[] {
 /**
  * Where each of New's actions opens: Search and New message their own
  * screens (#6989), New event and New task Calendar's own forms (3A9, #7008),
- * as web's New opens them, and the rest the placeholder its family replaces.
+ * as web's New opens them, Log hours and Study your Profile's Hours tab
+ * (3D7, #7439), and the rest the placeholder its family replaces.
  */
 export function newActionPath(key: NewActionKey): string {
   switch (key) {
@@ -38,6 +39,12 @@ export function newActionPath(key: NewActionKey): string {
       return SHELL_PATHS.eventNew;
     case "newTask":
       return SHELL_PATHS.taskNew;
+    // Your Profile's Hours tab holds Log hours and the study session (3D7,
+    // #7439), as web's New opens `/profile?open=service&new=1`.
+    case "logHours":
+      return profilePath("service", { logHours: true });
+    case "study":
+      return profilePath("study");
     default:
       return `${SHELL_PATHS.newThing}?action=${key}`;
   }

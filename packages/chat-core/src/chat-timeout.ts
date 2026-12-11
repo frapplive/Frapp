@@ -40,6 +40,9 @@ export const CHAT_TIMEOUT_COPY = {
   outOfReach: "You can only time out members ranked below you.",
   failed: "Couldn't time them out. Try again.",
   liftFailed: "Couldn't lift the timeout. Try again.",
+  /** What a toast says once a timeout or its lift has gone through. */
+  done: (name: string) => `${name} is timed out`,
+  lifted: (name: string) => `${name}'s timeout is lifted`,
   /** The line on a timed-out member's profile and in the dialog. */
   until: (until: string, now?: Date) =>
     `Timed out until ${timeoutEndLabel(until, now)}`,

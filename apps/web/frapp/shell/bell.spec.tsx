@@ -35,6 +35,7 @@ vi.mock("@repo/hooks", () => ({
   useMarkNotificationRead: () => ({ mutate: state.markOne }),
   useMarkNotificationsRead: () => ({ mutate: state.markAll, isPending: false }),
   useMemberDisplayNames: () => ({
+    byId: state.names,
     nameFor: (id: string) => state.names[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -196,6 +197,26 @@ describe("the bell", () => {
       }),
     );
     expect(state.markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a new member's notice on their page when the roster holds them (3D7)", async () => {
+    state.names = { "u-new": "Jordan Ellis" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Jordan Ellis joined",
+        data: { target: { screen: "members" }, memberUserId: "u-new" },
+      },
+    ];
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    render(<Bell onNavigate={onNavigate} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+    await user.click(within(panel).getByRole("button", { name: /joined/ }));
+    expect(onNavigate).toHaveBeenCalledWith("/members?member=u-new");
   });
 
   it("reads a notice with nowhere to go, staying open, and draws no door once it is read (#6672)", async () => {
@@ -389,6 +410,48 @@ describe("entryAddress", () => {
         data: { target: { screen: "tasks" } },
       }),
     ).toBe("/events");
+  });
+
+  it("opens a new member's page, and your Points or Hours (3D7, #7439)", () => {
+    const isMember = (id: string) => id === "u-1";
+    const notice = (data: Record<string, unknown>, places?: Set<never>) =>
+      entryAddress(
+        { id: "n4", title: "Notice", created_at: now, data },
+        places,
+        isMember,
+      );
+    expect(
+      notice({ target: { screen: "members" }, memberUserId: "u-1" }),
+    ).toBe("/members?member=u-1");
+    // A join that names no one, or someone not in the chapter ("asked for
+    // a new invite"), opens the Directory.
+    expect(notice({ target: { screen: "members" } })).toBe("/members");
+    expect(
+      notice({ target: { screen: "members" }, memberUserId: "u-stranger" }),
+    ).toBe("/members");
+    // Without the roster (the desktop app's system notices): the Directory.
+    expect(
+      entryAddress({
+        id: "n5",
+        title: "Joined",
+        created_at: now,
+        data: { target: { screen: "members" }, memberUserId: "u-1" },
+      }),
+    ).toBe("/members");
+    // A member who can't see the Directory: nowhere.
+    expect(
+      notice({ target: { screen: "members" }, memberUserId: "u-1" }, new Set()),
+    ).toBeNull();
+    expect(notice({ target: { screen: "points" } })).toBe(
+      "/profile?open=points",
+    );
+    expect(notice({ target: { screen: "service" } })).toBe(
+      "/profile?open=service",
+    );
+    // Your Profile is everyone's.
+    expect(notice({ target: { screen: "points" } }, new Set())).toBe(
+      "/profile?open=points",
+    );
   });
 
   it("opens a minutes notice on its meeting's page, never today's minutes (3B12)", () => {

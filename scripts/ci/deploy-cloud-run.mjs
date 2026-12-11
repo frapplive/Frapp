@@ -20,6 +20,20 @@
 // 5. Move all traffic to the new revision, dropping the tag. The workflow's
 //    next step checks the API host serves the commit.
 //
+// ── The `known-good` tag (#7641) ────────────────────────────────────────────
+// After traffic moves, api-watch.mjs watches the new revision and, if it
+// fails, moves traffic back to the revision tagged `known-good`: the newest
+// one that finished a clean watch. Every write here keeps that tag where it
+// is, at 0% when it isn't serving. A service that has no such tag yet gets it
+// on the revision serving before the traffic move, so the first watch has
+// something to roll back to. The tag has no balancer route, so it opens no
+// public address, unlike `candidate`.
+//
+// ── Minimum instances are the service's, not the revision's (#7641) ─────────
+// A service-level minimum is divided among the revisions that take traffic,
+// so a revision kept only for its `known-good` tag runs nothing and costs
+// nothing. A revision-level one would keep it warm, and billed, at 0%.
+//
 // A first deploy has nothing to protect, so it sends traffic to the latest
 // revision at once.
 //
@@ -68,6 +82,9 @@ import { verifyServedCommit } from "./verify-served-commit.mjs";
 /** The tag a new revision answers on before it takes traffic. */
 export const CANDIDATE_TAG = "candidate";
 
+/** The tag on the newest revision that finished a clean watch: where a rollback goes (#7641). */
+export const KNOWN_GOOD_TAG = "known-good";
+
 /**
  * Where the balancer serves the tagged revision: the API's own `/health` URL
  * with `candidate.` in front of its host (scripts/gcp/load-balancer.sh).
@@ -92,10 +109,10 @@ export const RUN_API = "https://run.googleapis.com/v2";
 const SECRETS_API = "https://secretmanager.googleapis.com/v1";
 const OPERATION_POLL_INTERVAL_MS = 5_000;
 const OPERATION_TIMEOUT_MS = 10 * 60 * 1000;
-const LATEST = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST";
-const REVISION = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION";
+export const LATEST = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST";
+export const REVISION = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION";
 
-const shortName = (resource) => (typeof resource === "string" ? resource.split("/").pop() : "");
+export const shortName = (resource) => (typeof resource === "string" ? resource.split("/").pop() : "");
 
 
 export function authed(token, init = {}) {
@@ -190,17 +207,70 @@ export function servingTargets(existing) {
   return targets;
 }
 
+/** The revision a tag points at now, or null. */
+export function taggedRevision(existing, tag) {
+  const status = (existing?.trafficStatuses ?? []).find((s) => s.tag === tag);
+  return status?.revision ?? null;
+}
+
+/**
+ * Where the `known-good` tag goes in this deploy's writes: where it already
+ * is, or, on a service that has none yet, the one revision serving all
+ * traffic before the move. A split has no single build to call proven, so it
+ * gets none, and the watch then says it has nothing to roll back to.
+ */
+export function knownGoodFor(existing) {
+  const tagged = taggedRevision(existing, KNOWN_GOOD_TAG);
+  if (tagged) return tagged;
+  const serving = servingTargets(existing);
+  return serving.length === 1 && serving[0].percent === 100 ? serving[0].revision : null;
+}
+
+/** The `known-good` target to keep in a write when it isn't on a serving revision. */
+function knownGoodTarget(knownGood, servingRevisions) {
+  if (!knownGood || servingRevisions.includes(knownGood)) return [];
+  return [{ type: REVISION, revision: knownGood, percent: 0, tag: KNOWN_GOOD_TAG }];
+}
+
 /**
  * Traffic for the write that creates the new revision: unchanged, with the new
- * revision tagged and at 0, or straight to it when nothing serves yet.
+ * revision tagged and at 0, or straight to it when nothing serves yet. The
+ * `known-good` tag stays on (or, the first time, goes on) its revision.
  */
 export function trafficForDeploy(existing, newRevision) {
   const serving = servingTargets(existing);
   if (serving.length === 0) return [{ type: LATEST, percent: 100 }];
+  const knownGood = knownGoodFor(existing);
   return [
-    ...serving.map(({ revision, percent }) => ({ type: REVISION, revision, percent })),
+    ...serving.map(({ revision, percent }) => ({
+      type: REVISION,
+      revision,
+      percent,
+      ...(revision === knownGood ? { tag: KNOWN_GOOD_TAG } : {}),
+    })),
+    ...knownGoodTarget(knownGood, serving.map((t) => t.revision)),
     { type: REVISION, revision: newRevision, percent: 0, tag: CANDIDATE_TAG },
   ];
+}
+
+/** All traffic to `revision`, keeping the `known-good` tag of `traffic` where it is. */
+export function trafficForPromotion(traffic, revision) {
+  const knownGood = traffic.find((target) => target.tag === KNOWN_GOOD_TAG)?.revision ?? null;
+  return [
+    { type: REVISION, revision, percent: 100, ...(knownGood === revision ? { tag: KNOWN_GOOD_TAG } : {}) },
+    ...knownGoodTarget(knownGood, [revision]),
+  ];
+}
+
+/**
+ * Where the instance bounds go (#7641): the minimum on the service, so it
+ * follows traffic and a revision kept only for its `known-good` tag runs no
+ * instance; the maximum on each revision, the bound each one may scale to.
+ * The API watch drill (api-watch-drill.mjs) writes its service through this
+ * too, so its check of an idle revision tests the deploy's own split.
+ */
+export function scalingFor({ minInstances, maxInstances }) {
+  return { service: { minInstanceCount: minInstances }, template: { maxInstanceCount: maxInstances } };
 }
 
 /** The service as the deploy owns it. */
@@ -212,11 +282,12 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
     // The API does its own auth; this lets the balancer's callers in without
     // an allUsers binding, which the organization's sharing policy would refuse.
     invokerIamDisabled: true,
+    scaling: scalingFor({ minInstances, maxInstances }).service,
     template: {
       revision,
       labels: { commit: sha.toLowerCase() },
       serviceAccount: runtimeAccount,
-      scaling: { minInstanceCount: minInstances, maxInstanceCount: maxInstances },
+      scaling: scalingFor({ minInstances, maxInstances }).template,
       containers: [
         {
           name: "api",
@@ -289,9 +360,18 @@ export async function getService({ name, token, fetchImpl }) {
   return readGoogleJson(response, `Cloud Run, reading ${shortName(name)}`);
 }
 
-async function writeService({ name, body, token, what, fetchImpl, clock, logger }) {
+/** One revision resource of the service. */
+export async function getRevision({ name, revision, token, fetchImpl }) {
+  return readGoogleJson(
+    await fetchWithRetry(`${RUN_API}/${name}/revisions/${revision}`, authed(token), { fetchImpl }),
+    `Cloud Run, reading revision ${revision}`,
+  );
+}
+
+export async function writeService({ name, body, token, what, updateMask = null, fetchImpl, clock, logger }) {
   const url = new URL(`${RUN_API}/${name}`);
-  url.searchParams.set("allowMissing", "true");
+  if (updateMask) url.searchParams.set("updateMask", updateMask);
+  else url.searchParams.set("allowMissing", "true");
   // A write isn't retried: a lost answer to a write that went through would
   // make a second, conflicting one. The operation poll is the retry.
   const response = await fetchWithRetry(
@@ -338,27 +418,49 @@ export async function deployCloudRun({
   logger.log?.(`[${label}] ${pinned.length} secrets pinned to their current versions.`);
   for (const { id, reason } of skipped) logger.log?.(`[${label}] Left out ${id}: ${reason}.`);
 
-  const existing = await getService({ name, token, fetchImpl });
   const revision = revisionName(service, sha, now());
-  const traffic = trafficForDeploy(existing, revision);
-  const guarded = traffic.length > 1;
-  if (guarded) {
-    const host = new URL(candidateUrl).hostname;
+  let existing;
+  let traffic;
+  let guarded;
+  let body;
+  // The first write carries the etag of the read its traffic came from, so it
+  // is refused if anything moved traffic in between, such as the API watch
+  // rolling back (#7641): writing it anyway would put the old split back. A
+  // refusal (409 or 412) is that race, never a write that went through, so it
+  // reads the service again and writes once more from the fresh read; the
+  // watch's tag move can land in that gap, since it can't see a deploy that
+  // hasn't written yet (api-watch.mjs).
+  for (let attempt = 1; ; attempt += 1) {
+    existing = await getService({ name, token, fetchImpl });
+    traffic = trafficForDeploy(existing, revision);
+    guarded = traffic.length > 1;
+    if (guarded && attempt === 1) {
+      const host = new URL(candidateUrl).hostname;
+      try {
+        await resolveHost(host);
+      } catch (error) {
+        throw new Error(
+          `${host} doesn't resolve (${error.code ?? error.message}), so the new revision couldn't be checked before it ` +
+            `takes traffic. Add the candidateRecord scripts/gcp/load-balancer.sh prints (cloud-run.md § Address). Nothing was written.`,
+        );
+      }
+    }
+    body = {
+      ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic }),
+      ...(existing?.etag ? { etag: existing.etag } : {}),
+    };
+    logger.log?.(
+      `[${label}] Writing ${service} with revision ${revision} (${image})` +
+        (guarded ? `, tagged ${CANDIDATE_TAG} with no traffic.` : existing ? ", taking traffic at once: no revision serves yet." : ", a new service."),
+    );
     try {
-      await resolveHost(host);
+      await writeService({ name, body, token, what: `Deploying ${revision}`, fetchImpl, clock, logger });
+      break;
     } catch (error) {
-      throw new Error(
-        `${host} doesn't resolve (${error.code ?? error.message}), so the new revision couldn't be checked before it ` +
-          `takes traffic. Add the candidateRecord scripts/gcp/load-balancer.sh prints (cloud-run.md § Address). Nothing was written.`,
-      );
+      if (attempt >= 2 || !existing?.etag || !/answered HTTP (409|412)\b/.test(error.message)) throw error;
+      logger.log?.(`[${label}] The service changed since it was read (${error.message.slice(0, 200)}); reading it again.`);
     }
   }
-  const body = buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic });
-  logger.log?.(
-    `[${label}] Writing ${service} with revision ${revision} (${image})` +
-      (guarded ? `, tagged ${CANDIDATE_TAG} with no traffic.` : existing ? ", taking traffic at once: no revision serves yet." : ", a new service."),
-  );
-  await writeService({ name, body, token, what: `Deploying ${revision}`, fetchImpl, clock, logger });
 
   if (guarded) {
     const written = await getService({ name, token, fetchImpl });
@@ -368,7 +470,7 @@ export async function deployCloudRun({
     if (checked.status !== "success") {
       // Drop the tag, so the failed revision, which holds every secret, stops
       // answering on the public candidate host. Best effort: the run fails anyway.
-      const untagged = { ...body, traffic: traffic.filter((target) => !target.tag), etag: written.etag };
+      const untagged = { ...body, traffic: traffic.filter((target) => target.tag !== CANDIDATE_TAG), etag: written.etag };
       try {
         await writeService({ name, body: untagged, token, what: `Dropping the ${CANDIDATE_TAG} tag`, fetchImpl, clock, logger });
       } catch (error) {
@@ -379,7 +481,7 @@ export async function deployCloudRun({
     // The same service with only the traffic changed. The template still
     // names this revision, so no new one is made, and the etag refuses the
     // write if anything changed the service since it was read.
-    const promoted = { ...body, traffic: [{ type: REVISION, revision, percent: 100 }], etag: written.etag };
+    const promoted = { ...body, traffic: trafficForPromotion(traffic, revision), etag: written.etag };
     await writeService({ name, body: promoted, token, what: `Moving traffic to ${revision}`, fetchImpl, clock, logger });
   }
 

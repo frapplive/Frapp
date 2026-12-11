@@ -33,6 +33,9 @@ export const PROFILE_RECORDS_WORDS = {
   noPoints: "No points yet this semester.",
   loadingPoints: "Loading your points",
   pointsFailed: "Your points didn't load",
+  // Another member's, on their page (3D7, #7439).
+  theirPointsLoading: "Loading their points",
+  theirPointsFailed: "Their points didn't load",
   // Hours (R9bHours, R15Profile).
   serviceHours: "service hours",
   studyHours: "study hours this week",
@@ -110,6 +113,74 @@ export function profileTabs(on: {
   if (on.points) tabs.push("points");
   if (on.hours) tabs.push("hours");
   return tabs;
+}
+
+/**
+ * The doors an address opens your Profile on (`?open=` on web, the same
+ * route parameter on the phone): today's `/points`, `/service` and `/study`
+ * pages, which became panels of today's Profile with #5950 and are tabs of
+ * the new one (3D7, #7439). Today's `standingHref` mints the same values.
+ */
+export const PROFILE_DOORS = ["points", "service", "study"] as const;
+export type ProfileDoor = (typeof PROFILE_DOORS)[number];
+
+/** The view of the Hours tab: Service or Study. */
+export type HoursView = "service" | "study";
+
+/** Where a Profile address opens: the tab, its Hours view, and Log hours. */
+export interface ProfileOpening {
+  tab: ProfileTab;
+  /** The Hours tab's view, when the door names one. */
+  hoursView: HoursView | null;
+  /** New's Log hours (`open=service&new=1`): open the form, once. */
+  logHours: boolean;
+}
+
+/** The door an address value names, or `null` for none or an unknown one. */
+export function profileDoorOf(
+  value: string | null | undefined,
+): ProfileDoor | null {
+  return (PROFILE_DOORS as readonly string[]).includes(value ?? "")
+    ? (value as ProfileDoor)
+    : null;
+}
+
+/**
+ * What a Profile address opens (3D7, #7439): `points` the Points tab,
+ * `service` and `study` the Hours tab on that view, and `service` with New's
+ * mark (`new`, any value) Log hours too. Nothing, or a value no door has,
+ * is About. A tab the chapter turned off falls back to About where it is
+ * drawn (`profileTabs`), so this never reads the modules.
+ */
+export function profileOpening(
+  open: string | null | undefined,
+  newMark?: string | null,
+): ProfileOpening {
+  const door = profileDoorOf(open);
+  if (door === "points") {
+    return { tab: "points", hoursView: null, logHours: false };
+  }
+  if (door === "service" || door === "study") {
+    return {
+      tab: "hours",
+      hoursView: door,
+      logHours: door === "service" && Boolean(newMark),
+    };
+  }
+  return { tab: "about", hoursView: null, logHours: false };
+}
+
+/**
+ * The door that names a tab (and the Hours tab's view) in the address, so a
+ * reload or Back lands where the member was: `null` for About.
+ */
+export function profileDoorFor(
+  tab: ProfileTab,
+  hoursView: HoursView = "service",
+): ProfileDoor | null {
+  if (tab === "points") return "points";
+  if (tab === "hours") return hoursView;
+  return null;
 }
 
 // ── Durations and figures ───────────────────────────────────────────────

@@ -17,6 +17,13 @@ import { useRoleTiers } from "./use-role-tiers";
 import { useRoles } from "./use-roles";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 import { DIRECTORY_WORDS } from "./directory-page";
+import {
+  DIRECTORY_SCALE,
+  scaleMembers,
+  scaleRoles,
+  scaleTiers,
+} from "./directory-scale-fixtures";
+import { cutChips } from "./member-assignments";
 
 vi.mock("./use-chapters", () => ({ useCurrentChapter: vi.fn() }));
 vi.mock("./use-invites", () => ({ useInvitedList: vi.fn() }));
@@ -530,5 +537,90 @@ describe("useDirectory's order", () => {
     const calls = setOrder.mutateAsync.mock.calls.length;
     await expect(first!()).rejects.toThrow();
     expect(setOrder.mutateAsync.mock.calls.length).toBe(calls);
+  });
+});
+
+/**
+ * 3D7's scale check (#7439): the real read over 47 actives, 212 alumni and
+ * 64 roles. Both apps draw its rows one line each, truncated
+ * (`directory-page.spec.tsx`, `directory-screen.spec.tsx`).
+ */
+describe("useDirectory at a chapter's real size", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setUp({
+      permissions: ["members:view", "roles:manage", "members:invite"],
+      tiers: scaleTiers(),
+    });
+    vi.mocked(useViewerUserId).mockReturnValue("a2");
+    vi.mocked(useMembers).mockReturnValue(read(scaleMembers()));
+    vi.mocked(useRoles).mockReturnValue(read(scaleRoles()));
+  });
+
+  test("counts and lists every active and every alumnus", () => {
+    const { result, rerender } = renderHook(
+      (list: "actives" | "alumni") => useDirectory({ ...base, list }),
+      { initialProps: "actives" as "actives" | "alumni" },
+    );
+    expect(result.current.counts).toMatchObject({
+      actives: DIRECTORY_SCALE.actives,
+      alumni: DIRECTORY_SCALE.alumni,
+    });
+    expect(result.current.rows).toHaveLength(DIRECTORY_SCALE.actives);
+    expect(result.current.roles.length).toBeGreaterThanOrEqual(
+      DIRECTORY_SCALE.roles - 1,
+    );
+    // Every row is ready to draw: a name and its line.
+    for (const row of result.current.rows) {
+      expect(row.name.length).toBeGreaterThan(0);
+      expect(row.lineReady).toBe(true);
+    }
+    rerender("alumni");
+    expect(result.current.rows).toHaveLength(DIRECTORY_SCALE.alumni);
+    expect(result.current.rows[0]!.line).toContain("San Francisco");
+  });
+
+  test("a member holding 14 roles shows three, then 11 more, highest first", () => {
+    const { result } = renderHook(() => useDirectory(base));
+    const busiest = scaleMembers()[0]!;
+    const held = result.current.heldRolesOf(busiest.role_ids);
+    expect(held).toHaveLength(DIRECTORY_SCALE.heldByOne);
+    expect(held[0]!.name).toBe("President");
+    const cut = cutChips(held, false);
+    expect(cut.shown).toHaveLength(3);
+    expect(cut.hidden).toBe(11);
+    expect(cut.toggle?.label).toBe("+11 more");
+    // Their title is the one office their row names, not a list of them.
+    expect(result.current.titleOf(busiest.role_ids)).toBe("President");
+  });
+
+  test("offers every role an active can hold in the Role filter", () => {
+    const { result } = renderHook(() => useDirectory(base));
+    const role = result.current.filters.find((f) => f.key === "role");
+    const offered = new Set(
+      (role?.options ?? []).map((option) => option.label),
+    );
+    for (const each of scaleRoles()) {
+      // Everyone holds Everyone; Alumni is the other list's.
+      if (each.system_key === "EVERYONE" || each.system_key === "ALUMNI") {
+        continue;
+      }
+      expect(offered, each.name).toContain(each.name);
+    }
+  });
+
+  test("groups 60 offices by office without losing a holder", () => {
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, sort: "office" }),
+    );
+    const holders = new Set(
+      result.current.offices.flatMap((section) =>
+        section.rows.flatMap((row) =>
+          row.holders.map((holder) => holder.member.user_id),
+        ),
+      ),
+    );
+    // The President and the 16 single office holders are all placed.
+    for (let i = 1; i <= 17; i++) expect(holders.has(`a${i}`)).toBe(true);
   });
 });

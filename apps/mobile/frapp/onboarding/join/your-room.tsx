@@ -182,7 +182,7 @@ export function YourRoom({
           }
           accessibilityState={{ disabled: photo.busy || leaving }}
           disabled={photo.busy || leaving}
-          onPress={photo.pick}
+          onPress={() => photo.pick("library")}
           style={styles.room}
         >
           {me.avatar_url ? (

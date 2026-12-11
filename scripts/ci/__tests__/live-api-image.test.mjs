@@ -58,6 +58,36 @@ describe("liveApiImages", () => {
     assert.deepEqual(await liveApiImages({ ...args, fetchImpl }), [{ revision: REV, image: DIGEST, commit: SHA, percent: 100 }]);
   });
 
+  it("also reads the known-good revision a rollback would go back to, at 0% (#7641)", async () => {
+    const OLD = "frapp-api-2222222-abc123";
+    const OLD_SHA = "2222222222222222222222222222222222222222";
+    const fetchImpl = cloudRun({
+      [BASE]: [
+        200,
+        {
+          trafficStatuses: [
+            { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: REV, percent: 100 },
+            { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: OLD, tag: "known-good" },
+          ],
+        },
+      ],
+      [`${BASE}/revisions/${REV}`]: [200, revision()],
+      [`${BASE}/revisions/${OLD}`]: [200, revision({ name: `projects/p/locations/r/services/frapp-api/revisions/${OLD}`, labels: { commit: OLD_SHA } })],
+    });
+    assert.deepEqual(await liveApiImages({ ...args, fetchImpl }), [
+      { revision: REV, image: DIGEST, commit: SHA, percent: 100 },
+      { revision: OLD, image: DIGEST, commit: OLD_SHA, percent: 0 },
+    ]);
+  });
+
+  it("lists a known-good revision that also serves only once", async () => {
+    const fetchImpl = cloudRun({
+      [BASE]: [200, { trafficStatuses: [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: REV, percent: 100, tag: "known-good" }] }],
+      [`${BASE}/revisions/${REV}`]: [200, revision()],
+    });
+    assert.equal((await liveApiImages({ ...args, fetchImpl })).length, 1);
+  });
+
   it("reads LATEST as the latest ready revision", async () => {
     const fetchImpl = cloudRun({
       [BASE]: [200, { latestReadyRevision: `x/revisions/${REV}`, trafficStatuses: [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent: 100 }] }],

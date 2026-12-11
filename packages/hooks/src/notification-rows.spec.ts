@@ -7,6 +7,7 @@ import {
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
+  notificationTarget,
   notificationConversation,
   notificationEntryCount,
   notificationLook,
@@ -433,6 +434,57 @@ describe("NOTIFICATION_BADGE (#4476)", () => {
     for (const kind of Object.keys(NOTIFICATION_BADGE)) {
       expect(isTileKind(kind as never)).toBe(false);
     }
+  });
+});
+
+describe("notificationTarget (3D7, #7439)", () => {
+  const member = (id: string) => id === "u-1";
+  const row = (target: Record<string, unknown>, extra = {}) => ({
+    title: "Notice",
+    data: { target, ...extra },
+  });
+
+  it("opens a new member's page only when the roster holds them", () => {
+    const join = (id: string | null) =>
+      row({ screen: "members" }, id ? { memberUserId: id } : {});
+    expect(notificationTarget(join("u-1"), member)).toEqual({
+      place: "directory",
+      memberUserId: "u-1",
+      profileDoor: null,
+    });
+    expect(notificationTarget(join("u-2"), member)?.memberUserId).toBeNull();
+    expect(notificationTarget(join("u-1"))?.memberUserId).toBeNull();
+    expect(notificationTarget(join(null), member)?.memberUserId).toBeNull();
+  });
+
+  it("opens your Points, or your own hours' notice on Hours", () => {
+    expect(notificationTarget(row({ screen: "points" }))).toEqual({
+      place: "profile",
+      memberUserId: null,
+      profileDoor: "points",
+    });
+    expect(notificationTarget(row({ screen: "service" }))?.profileDoor).toBe(
+      "service",
+    );
+  });
+
+  it("opens Profile, not your own Hours, for an approver's notice about someone else's entry", () => {
+    const logged = row({ screen: "activity", view: "hours", entryId: "e1" });
+    expect(notificationTarget(logged)).toEqual({
+      place: "profile",
+      memberUserId: null,
+      profileDoor: null,
+    });
+  });
+
+  it("names no member for anything but a join, and nothing for a kind with nowhere to go", () => {
+    expect(
+      notificationTarget(
+        row({ screen: "chat", channelId: "c1" }, { senderId: "u-1", chatKind: "dm" }),
+        member,
+      ),
+    ).toEqual({ place: "messages", memberUserId: null, profileDoor: null });
+    expect(notificationTarget(row({ screen: "billing" }))).toBeNull();
   });
 });
 

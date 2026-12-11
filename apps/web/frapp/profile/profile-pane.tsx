@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Circle, Pencil, Smile } from "lucide-react";
+import { ChevronDown, Pencil, Smile } from "lucide-react";
 import {
   useCurrentUser,
   useMemberByUserId,
@@ -11,10 +11,6 @@ import {
 } from "@repo/hooks";
 import { cutChips } from "@repo/hooks/member-assignments";
 import {
-  MEMBER_STATUS_HINT,
-  MEMBER_STATUS_LABEL,
-} from "@repo/hooks/member-status";
-import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
   ownFacts,
@@ -23,13 +19,15 @@ import {
 } from "@repo/hooks/own-profile";
 import {
   profileTabs,
-  type ProfileTab,
+  type ProfileDoor,
+  type ProfileOpening,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
+import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { useChapterModules } from "../chat/chapter-modules";
 import { GiveRoleDialog } from "../directory/member-pane";
-import { OWN_STATUSES, useOwnStatus } from "../shell/own-status";
+import { ownStatusEntries, useOwnStatus } from "../shell/own-status";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -65,16 +63,31 @@ import { StatusDialog } from "./status-dialog";
  * flag the Directory's standings read: `points-tab.tsx` and `hours-tab.tsx`.
  * A service entry opens in this same pane, back to Hours.
  *
+ * An address opens a tab (3D7, #7439): `opening` is what `?open=` (and
+ * New's `&new=1`) names, read by the page, `profileOpening`. Today's
+ * `/points`, `/service` and `/study` send there, and so do the bell's Points
+ * and Service hours notices. A tab the chapter turned off shows About. The
+ * pane says the tab back through `onDoor` so a reload or Back lands on it.
+ *
  * Edit profile opens in this same pane (R9bEdit): `edit-profile.tsx`.
  */
 export function ProfilePane({
   dir,
   onClose,
   back,
+  opening,
+  onDoor,
+  onLogOpened,
 }: {
   dir: Directory;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
+  /** The tab the address names, when the page reads one. */
+  opening?: ProfileOpening;
+  /** The tab picked, as the address names it (`null` for About). */
+  onDoor?: (door: ProfileDoor | null) => void;
+  /** New's Log hours is open: drop its mark from the address. */
+  onLogOpened?: () => void;
 }) {
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
@@ -85,7 +98,10 @@ export function ProfilePane({
     draftWaiting ? { focus: null } : null,
   );
   const [asking, setAsking] = useState<"status" | "role" | null>(null);
-  const [tab, setTab] = useState<ProfileTab>("about");
+  const { tab, hoursView, pickTab, pickHoursView } = useProfileOpening(
+    opening,
+    onDoor,
+  );
   const [entry, setEntry] = useState<ServiceEntryModel | null>(null);
   const photo = usePhotoChange();
   const modules = useChapterModules();
@@ -220,7 +236,7 @@ export function ProfilePane({
             <Tabs
               label={WORDS.tabs}
               value={shownTab}
-              onChange={setTab}
+              onChange={pickTab}
               tabs={tabs.map((key) => ({
                 value: key,
                 label: WORDS[key],
@@ -231,6 +247,10 @@ export function ProfilePane({
                     <HoursTab
                       zonesOn={ready && modules.isEnabled("geofences")}
                       onOpenEntry={setEntry}
+                      view={hoursView}
+                      onView={pickHoursView}
+                      logRequested={opening?.logHours ?? false}
+                      onLogOpened={onLogOpened}
                     />
                   ) : (
                     about
@@ -279,13 +299,7 @@ function Header({
   const faces = useMemberDisplayNames();
   const own = useOwnStatus();
   const entries: MenuEntry[] = [
-    ...OWN_STATUSES.map((option) => ({
-      label: MEMBER_STATUS_LABEL[option],
-      detail: MEMBER_STATUS_HINT[option],
-      icon: <Circle aria-hidden="true" />,
-      checked: option === own.status,
-      onSelect: () => own.setStatus(option),
-    })),
+    ...ownStatusEntries(own.status, own.setStatus),
     "separator",
     {
       label: WORDS.customStatus,
@@ -317,13 +331,18 @@ function Header({
             trigger={
               <button
                 type="button"
-                aria-label={`${WORDS.status}: ${own.line}`}
+                aria-label={`${WORDS.status}: ${own.line}${own.until ? `, ${own.until}` : ""}`}
                 className={cn(
                   "fr:inline-flex fr:h-control-small fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:border-line fr:bg-transparent fr:px-3 fr:text-meta fr:text-text fr:hover:bg-fill-hover",
                   FOCUS_CLASS,
                 )}
               >
                 <span className="fr:truncate">{own.line}</span>
+                {own.until ? (
+                  <span className="fr:shrink-0 fr:text-text-muted">
+                    · {own.until}
+                  </span>
+                ) : null}
                 <ChevronDown
                   aria-hidden="true"
                   className="fr:size-icon-small fr:shrink-0"

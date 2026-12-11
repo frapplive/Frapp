@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -19,14 +19,34 @@ import {
   useMemberBody,
   useMemberMessage,
   useMemberPage,
+  useMemberPointsHistory,
   useRemoveMemberAsk,
+  type MemberMenuIcon,
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
+import {
+  useLiftTimeoutAsk,
+  useUnblockAsk,
+  useUnmuteAsk,
+} from "@repo/hooks/ask-first";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
+import {
+  ADJUST_WORDS,
+  POINTS_LEDGER_WORDS,
+  usePointWords,
+} from "@repo/hooks/points-tools";
+import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { useChapterModules } from "../chat/chapter-modules";
-import { channelPath } from "../shell/places";
+import {
+  AskFirst,
+  BlockDialog,
+  MuteSheet,
+  TimeOutSheet,
+} from "../chat/moderation-sheets";
+import { AdjustForm } from "../settings/points-tools";
+import { TABS, channelPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -37,11 +57,11 @@ import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast, toastLine } from "../ui/toast";
 
 /**
@@ -57,8 +77,11 @@ import { toast, toastLine } from "../ui/toast";
  * role yet sees it, with Add role beside it.
  *
  * The rare actions are behind "...", each only for someone who may use it,
- * as the member read says: Edit name and year, Give a role, and Remove from
- * the chapter last and red, after asking.
+ * as the member read says: Edit name and year, Give a role, then Time out
+ * or Lift timeout, Mute in all channels and Unmute, Block or Unblock
+ * (#7529; `memberMenuActions`), and Remove from the chapter last and red,
+ * after asking. A running timeout and each mute show under their name. The
+ * forms are chat's own (`chat/moderation-sheets.tsx`).
  */
 export function MemberScreen({ userId }: { userId: string }) {
   const modules = useChapterModules();
@@ -70,16 +93,40 @@ export function MemberScreen({ userId }: { userId: string }) {
   const router = useRouter();
   const page = useMemberPage(userId, dir, MENU_ICONS);
   const { read, profile, name, member, givable, asking, setAsking } = page;
+  const target = { userId, name };
+  const askedFor = (what: typeof asking) => (asking === what ? target : null);
+  const closeAsk = () => setAsking(null);
+  // Lift timeout, Unmute and Unblock ask first (#7529): their words and
+  // writes are `@repo/hooks/ask-first`'s, shown in chat's `AskFirst`.
+  const memberId = profile?.id ?? null;
+  const unmuteTarget = page.unmuting
+    ? {
+        ...target,
+        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+      }
+    : null;
+  const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
+  const unmute = useUnmuteAsk(unmuteTarget, memberId);
+  const unblock = useUnblockAsk(askedFor("unblock"));
   // An address the list doesn't hold is read again once before it is
   // called gone (#4084's rule), as web's pane does.
   const gone = useGoneAfterRecheck(userId, dir.read, (rows, id) =>
     rows.some((each) => each.user_id === id),
   );
 
-  if (!member) {
+  // Your own page is your Profile tab (#7546): a link or a row that names
+  // you lands there, gone down to rather than pushed, as web's Directory
+  // opens your Profile beside the list. Every row already opens it
+  // (`personPath`); this catches an address that still names you.
+  const self = Boolean(dir.viewerId) && userId === dir.viewerId;
+  useEffect(() => {
+    if (self) router.dismissTo(TABS.profile.path);
+  }, [self, router]);
+
+  if (!member || self) {
     return (
       <Screen header={<Header lead="back" thing={name || WORDS.title} />}>
-        {gone || read.isError ? (
+        {!self && (gone || read.isError) ? (
           <EmptyLine line={WORDS.memberGone} />
         ) : (
           <Skeleton label={WORDS.memberLoading}>
@@ -101,6 +148,7 @@ export function MemberScreen({ userId }: { userId: string }) {
         member={member}
         name={name}
         dir={dir}
+        moderationLines={page.moderationLines}
         onAddRole={givable.length > 0 ? () => setAsking("role") : undefined}
       />
       {profile ? (
@@ -131,8 +179,38 @@ export function MemberScreen({ userId }: { userId: string }) {
               if (router.canGoBack()) router.back();
             }}
           />
+          <TimeOutSheet target={askedFor("timeOut")} onClose={closeAsk} />
+          <AskFirst
+            open={asking === "liftTimeout"}
+            onClose={closeAsk}
+            {...lift}
+          />
+          <MuteSheet
+            target={
+              asking === "muteEverywhere" ? { ...target, channel: null } : null
+            }
+            onClose={closeAsk}
+          />
+          <AskFirst
+            open={page.unmuting !== null}
+            onClose={() => page.setUnmuting(null)}
+            {...unmute}
+          />
         </>
       ) : null}
+      <BlockDialog
+        target={
+          asking === "block"
+            ? { ...target, inDirectory: dir.rowFor(userId) !== null }
+            : null
+        }
+        onClose={closeAsk}
+      />
+      <AskFirst
+        open={asking === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </Screen>
   );
 }
@@ -141,7 +219,11 @@ const MENU_ICONS = {
   edit: "edit",
   role: "invite",
   remove: "leave",
-} as const;
+  // As a message's sheet draws them (`message-sheet.tsx`).
+  timeOut: "waiting",
+  mute: "hide",
+  block: "unavailable",
+} as const satisfies Record<MemberMenuIcon, string>;
 
 /** The phone's toasts: the title, then why (`toastLine`). */
 const SAY: MemberPageSay = {
@@ -153,11 +235,14 @@ function MemberBody({
   member,
   name,
   dir,
+  moderationLines,
   onAddRole,
 }: {
   member: MemberPageMember;
   name: string;
   dir: Directory;
+  /** A running timeout and each mute (`useMemberPage`). */
+  moderationLines: readonly string[];
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
 }) {
@@ -199,6 +284,11 @@ function MemberBody({
             {name}
           </Text>
           {line ? <Text style={styles.line}>{line}</Text> : null}
+          {moderationLines.map((each) => (
+            <Text key={each} style={styles.warn}>
+              {each}
+            </Text>
+          ))}
         </View>
         <View style={styles.actions}>
           {messageState.kind !== "hidden" ? (
@@ -295,7 +385,85 @@ function MemberBody({
           </View>
         </Group>
       ) : null}
+      <PointsHistory
+        userId={userId}
+        name={name}
+        shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
+      />
     </View>
+  );
+}
+
+/**
+ * Another member's points (R15Profile; 3D7, #7439), web's `PointsHistory`
+ * in `member-pane.tsx`: for an officer who reads the ledger, every line
+ * behind their number this semester, and Adjust opened on them.
+ */
+function PointsHistory({
+  userId,
+  name,
+  shows,
+}: {
+  userId: string;
+  name: string;
+  shows: boolean;
+}) {
+  const history = useMemberPointsHistory(userId, shows);
+  const words = usePointWords();
+  const [adjusting, setAdjusting] = useState(false);
+  if (!history.shown) return null;
+  const { read, lines } = history;
+  return (
+    <Section
+      title={PROFILE_RECORDS_WORDS.history}
+      count={lines.length > 0 ? lines.length : undefined}
+    >
+      {history.canAdjust ? (
+        <View style={styles.adjust}>
+          <Button
+            size="base"
+            label={POINTS_LEDGER_WORDS.adjust(words)}
+            onPress={() => setAdjusting(true)}
+          />
+        </View>
+      ) : null}
+      {read.isError && read.data === undefined ? (
+        <ErrorCard
+          title={PROFILE_RECORDS_WORDS.theirPointsFailed}
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          retrying={read.isFetching}
+        />
+      ) : read.data === undefined ? (
+        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading}>
+          <SkeletonRow lead="none" />
+        </Skeleton>
+      ) : lines.length === 0 ? (
+        <EmptyLine line={PROFILE_RECORDS_WORDS.noPoints} />
+      ) : (
+        <Group>
+          {lines.map((line) => (
+            <Row
+              key={line.id}
+              size="base"
+              title={line.title}
+              meta={line.meta || undefined}
+              label={line.spoken}
+              trailing={<Text style={styles.amount}>{line.amount}</Text>}
+            />
+          ))}
+        </Group>
+      )}
+      <Sheet
+        open={adjusting}
+        onClose={() => setAdjusting(false)}
+        title={ADJUST_WORDS.titleFor(name, words)}
+      >
+        {adjusting ? (
+          <AdjustForm member={userId} onClose={() => setAdjusting(false)} />
+        ) : null}
+      </Sheet>
+    </Section>
   );
 }
 
@@ -509,6 +677,13 @@ const styles = StyleSheet.create({
   who: { gap: space[3], paddingHorizontal: size.screenInset },
   name: { ...text("display", "light"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
+  warn: { ...text("meta"), color: color.warn },
+  adjust: { alignSelf: "flex-start" },
+  amount: {
+    ...text("label", "semibold"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
   actions: {
     flexDirection: "row",
     flexWrap: "wrap",

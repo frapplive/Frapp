@@ -19,8 +19,7 @@ import {
   WEB_NEW_ACTIONS,
   type NewActionKey,
 } from "@repo/validation";
-import { standingHref } from "@/lib/standing/standing-doors";
-import { newIntentPath, PLACE_PATHS } from "../shell/pages";
+import { newIntentPath, PLACE_PATHS, profilePath } from "../shell/pages";
 import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
@@ -32,9 +31,9 @@ import { Button } from "../ui/button";
  * Until a page's stage builds its form, an address carrying `new` is served
  * by today's app (`LEGACY_ADDRESS_PARAMS` in `preview.js`): New message
  * stays in the new app, and so do New event and New task (3A9, #7008) and
- * Upload, which Resources opens over its top (3C13, #7305); minutes and
- * hours open today's form (`LEGACY_ADDRESS_VALUES` keeps `new=minutes`
- * there). The rest of the shared list belong to the phone or to another
+ * Upload, which Resources opens over its top (3C13, #7305), and Log hours,
+ * which your Profile's Hours tab opens (3D7, #7439); minutes open today's
+ * form (`LEGACY_ADDRESS_VALUES` keeps `new=minutes` there). The rest of the shared list belong to the phone or to another
  * row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
@@ -52,8 +51,8 @@ const ACTIONS: Partial<
   // Calendar's New task (3A9, #7008).
   newTask: { href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT), icon: CircleCheck },
   message: { href: newIntentPath(PLACE_PATHS.messages), icon: Send },
-  // Your own Service hours on Profile hold the form.
-  logHours: { href: newIntentPath(standingHref("service")), icon: Clock },
+  // Your Profile's Hours tab holds the form (3D7, #7439).
+  logHours: { href: newIntentPath(profilePath("service")), icon: Clock },
   upload: { href: newIntentPath(PLACE_PATHS.resources), icon: Upload },
 };
 

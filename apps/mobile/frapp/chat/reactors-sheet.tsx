@@ -16,7 +16,7 @@ import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
-import { memberPath } from "../shell/places";
+import { personPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import type { PersonFace } from "./row-people";
 
@@ -162,7 +162,7 @@ function Reactors({
  * (or deleted) closes it. It closes when the screen goes out of view or
  * `scope` changes, so it never sits over another conversation.
  *
- * A row opens that person's page (`memberPath`). The sheet closes while the
+ * A row opens that person's page (`personPath`: yours, your Profile). The sheet closes while the
  * page is pushed and opens again, on the same message and tab, once the
  * screen under it is back in view, as Slack's reaction list does after a
  * profile is closed. Anything else that leaves the screen still closes it
@@ -213,9 +213,10 @@ export function useReactorsSheet({
     (userId: string) => {
       if (target) setAway({ target, outOfView: false });
       setTarget(null);
-      nav(memberPath(userId));
+      // Yours opens your Profile tab (#7546).
+      nav(personPath(userId, viewerId));
     },
-    [target, nav],
+    [target, nav, viewerId],
   );
   if (away && !focused && !away.outOfView)
     setAway({ ...away, outOfView: true });

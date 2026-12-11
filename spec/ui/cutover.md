@@ -698,14 +698,23 @@ Known limits until Stage 1:
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
   `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
-  Actives, Alumni or Invited list, a member open beside it, and its sort); a new invite (`new`)
-  stays on today's page.
+  Actives, Alumni or Invited list, a member open beside it, and its sort), and New's mark (`new`)
+  since 3D7 (#7439), which opens nothing on either Directory and nothing mints there.
+  `open` and `new` on `/profile` since 3D7 (#7439): your Profile opens on Points
+  (`open=points`), or on Hours' Service or Study view (`open=service|study`), with Log hours
+  for New's `open=service&new=1`; today's `/points`, `/service` and `/study` already redirect
+  there, so with the switch on they land on the tab. On the phone the Profile tab reads the same
+  `open` and `new` (`profilePath`), and New's Log hours and Study open it.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
   which since that slice opens its conversation at the message it is about, and a minutes notice
   that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
-  the posted minutes are. Its search opened the
+  the posted minutes are. Since 3D7 (#7439), on both apps (`notificationTarget` in
+  `@repo/hooks`), a new member's notice opens their page when the roster holds them (the
+  Directory for one who only asked to join, or where the roster isn't read, as in the desktop
+  app's system notices), and a points or service hours notice opens your Profile on Points or
+  Hours. Its search opened the
   bare page too until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps
   its links when it lands and empties its list.
 - Every signed-in member's app reads the switch once a session (`GET /v1/users/me/new-frapp`, cached
@@ -811,7 +820,9 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
    since the site moved to the new look's `frapp.css` (#6138). What still reads the theme from
    outside the app is `packages/theme`'s own specs, which hold `signet.css` to the web app and
    `packages/theme/src/signet.spec.ts` to the page it reads
-   (`spec/ui/design-system/foundations.md`); the sweep deletes them with the theme. The spec pages and sections
+   (`spec/ui/design-system/foundations.md`); the sweep deletes them with the theme. The two legacy
+   component folders' ignore entries in `.jscpd.json` go with the folders
+   ([`quality-gates.md` § jscpd](../../docs/ci-cd/quality-gates.md#jscpd--duplicate-detection)). The spec pages and sections
    the sweep deletes or rewrites are listed on
    [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
    page says the same at its own top.

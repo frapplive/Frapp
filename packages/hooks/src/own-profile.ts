@@ -25,6 +25,9 @@ export const OWN_PROFILE_WORDS = {
   setStatus: "Set a status",
   changePhoto: "Change photo",
   uploadPhoto: "Upload a photo",
+  // The phone's photo sheet (R15Profile): take one or choose one.
+  takePhoto: "Take a photo",
+  choosePhoto: "Choose from your photos",
   removePhoto: "Remove photo",
   settings: "Settings",
   tabs: "Profile sections",
@@ -77,6 +80,8 @@ export const OWN_PROFILE_WORDS = {
   customStatus: "Set a custom status",
   customStatusPlaceholder: "At practice till 6",
   clearAfter: "Clear after",
+  /** Do Not Disturb's length, under its row on the phone (R15Profile). */
+  howLong: "How long",
   clearStatus: "Clear status",
   done: "Done",
   statusFailed: "Your status didn't change. Check your connection.",

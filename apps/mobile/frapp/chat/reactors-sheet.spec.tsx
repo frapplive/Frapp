@@ -219,6 +219,25 @@ describe("who reacted", () => {
     expect(isOpen()).toBe(false);
   });
 
+  it("opens your own row on your Profile tab, as the Directory does (#7546)", async () => {
+    vi.mocked(router.useRouter().push).mockClear();
+    vi.mocked(router.useRouter().dismissTo).mockClear();
+    await draw({ messages: [reacted] });
+    await open("m1", "reaction:👍");
+    const mine = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        typeof node.props.onPress === "function" &&
+        /^You\b/.test(String(node.props.accessibilityLabel)),
+    );
+    expect(mine.length).toBeGreaterThan(0);
+    await act(async () => mine[0]!.props.onPress());
+    expect(vi.mocked(router.useRouter().dismissTo)).toHaveBeenCalledWith(
+      "/x/profile",
+    );
+    expect(vi.mocked(router.useRouter().push)).not.toHaveBeenCalled();
+  });
+
   it("opens a person's page from their row, and comes back on the same tab", async () => {
     vi.mocked(router.useRouter().push).mockClear();
     await draw({ messages: [reacted] });

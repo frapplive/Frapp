@@ -111,6 +111,8 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   get_card: [],
   start_agent: ["plans", "agents"],
   queue_add: ["plans", "agents"],
+  // A move frees a start and lines its build up again (#7732): the running starts, the line and the plan it builds.
+  move_start: ["plans", "agents"],
   // A fix is a start on a pull request: its row on Pull requests turns to Fixing.
   fix_conflicts: ["pulls", "agents"],
   investigate: ["agents"],

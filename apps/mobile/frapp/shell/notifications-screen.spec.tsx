@@ -42,6 +42,7 @@ vi.mock("@repo/hooks", () => ({
     isPending: false,
   }),
   useMemberDisplayNames: () => ({
+    byId: { u2: "Jordan Ellis" },
     nameFor: (id: string) => (id === "u2" ? "Jordan Ellis" : null),
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -196,15 +197,48 @@ describe("the phone's notifications", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("pushes a place that is not a tab", async () => {
+  it("pushes a new member's page (3D7, #7439)", async () => {
     await draw([
       row("a", {
-        title: "Jordan Ellis asked to join",
+        title: "Jordan Ellis joined",
         data: { target: { screen: "members" }, memberUserId: "u2" },
       }),
     ]);
-    await open("asked to join");
+    await open("joined");
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      ["/x/member?member=u2"],
+    ]);
+  });
+
+  it("pushes the Directory for someone who isn't a member yet", async () => {
+    await draw([
+      row("a", {
+        title: "Sam Ortiz asked for a new invite",
+        data: { target: { screen: "members" }, memberUserId: "u-stranger" },
+      }),
+    ]);
+    await open("asked for a new invite");
     expect(vi.mocked(router.push).mock.calls).toEqual([["/x/directory"]]);
+  });
+
+  it("goes down to your Profile on Points or Hours (3D7, #7439)", async () => {
+    await draw([
+      row("a", {
+        title: "You earned 10 points",
+        data: { target: { screen: "points" } },
+      }),
+      row("b", {
+        title: "Your hours were approved",
+        data: { target: { screen: "service" } },
+      }),
+    ]);
+    await open("You earned 10 points");
+    await open("Your hours were approved");
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([
+      ["/x/profile?open=points"],
+      ["/x/profile?open=service"],
+    ]);
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("opens a new report's notification on the report queue in Settings", async () => {

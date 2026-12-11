@@ -13,7 +13,7 @@ import {
 import { replyQuote, type ReplyQuote } from "@repo/hooks/chat-row-facts";
 import { chatRowPeople, mentionTargets } from "@repo/hooks/chat-row-people";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
-import { memberPath } from "../shell/places";
+import { personPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import type { RowKit } from "./message-row";
 import type { ReplyQuotes } from "./row-kit";
@@ -81,7 +81,7 @@ export function useRowPeople(input: {
         flair: message.sender_id !== SYSTEM_SENDER_ID,
       }),
       flair: { on: flairOn, candles },
-      openProfile: (userId: string) => nav(memberPath(userId)),
+      openProfile: (userId: string) => nav(personPath(userId, viewerId)),
     };
   }, [
     nameFor,

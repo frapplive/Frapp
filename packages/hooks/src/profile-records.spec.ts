@@ -8,6 +8,9 @@ import {
   logHoursBody,
   logHoursUnmet,
   pointsRecord,
+  profileDoorFor,
+  profileDoorOf,
+  profileOpening,
   profileTabs,
   proofRequired,
   readServiceEntry,
@@ -290,5 +293,52 @@ describe("log hours", () => {
     expect(proofRequired({ workflows: undefined, refusedForProof: true })).toBe(
       true,
     );
+  });
+});
+
+describe("profileOpening (3D7, #7439)", () => {
+  it("opens Points, or Hours on the view a door names", () => {
+    expect(profileOpening("points")).toEqual({
+      tab: "points",
+      hoursView: null,
+      logHours: false,
+    });
+    expect(profileOpening("service")).toEqual({
+      tab: "hours",
+      hoursView: "service",
+      logHours: false,
+    });
+    expect(profileOpening("study")).toEqual({
+      tab: "hours",
+      hoursView: "study",
+      logHours: false,
+    });
+  });
+
+  it("opens Log hours only with New's mark on Service", () => {
+    expect(profileOpening("service", "1").logHours).toBe(true);
+    expect(profileOpening("study", "1").logHours).toBe(false);
+    expect(profileOpening("points", "1").logHours).toBe(false);
+    expect(profileOpening(null, "1").logHours).toBe(false);
+  });
+
+  it("is About for nothing or a door that doesn't exist", () => {
+    for (const value of [null, undefined, "", "dues", "constructor"]) {
+      expect(profileOpening(value).tab).toBe("about");
+      expect(profileDoorOf(value)).toBeNull();
+    }
+  });
+
+  it("names a tab back as the door that opens it", () => {
+    expect(profileDoorFor("about")).toBeNull();
+    expect(profileDoorFor("points")).toBe("points");
+    expect(profileDoorFor("hours")).toBe("service");
+    expect(profileDoorFor("hours", "study")).toBe("study");
+    for (const door of ["points", "service", "study"] as const) {
+      const opened = profileOpening(door);
+      expect(profileDoorFor(opened.tab, opened.hoursView ?? undefined)).toBe(
+        door,
+      );
+    }
   });
 });

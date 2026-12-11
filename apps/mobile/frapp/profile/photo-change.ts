@@ -23,16 +23,19 @@ export function usePhotoChange() {
   const confirm = useConfirmAvatar();
   const remove = useRemoveAvatar();
   const [busy, setBusy] = useState(false);
-  const pick = () => {
+  const pick = (source: "library" | "camera") => {
     if (!chapterId) {
       toast({ line: WORDS.photoNeedsChapter });
       return;
     }
     setBusy(true);
-    void pickAndSetProfilePhoto({
-      requestUploadUrl: (body) => requestUrl.mutateAsync(body),
-      confirm: (path) => confirm.mutateAsync(path),
-    }).then((result) => {
+    void pickAndSetProfilePhoto(
+      {
+        requestUploadUrl: (body) => requestUrl.mutateAsync(body),
+        confirm: (path) => confirm.mutateAsync(path),
+      },
+      source,
+    ).then((result) => {
       setBusy(false);
       if (result.status === "updated") toast({ line: WORDS.photoUpdated });
       if (result.status === "refused")

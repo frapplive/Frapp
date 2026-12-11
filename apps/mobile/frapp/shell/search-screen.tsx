@@ -52,7 +52,8 @@ import {
   PLACE_PATHS,
   SHELL_PATHS,
   TABS,
-  memberPath,
+  isTabPath,
+  personPath,
   resourcesPath,
 } from "./places";
 import { useShellAccess } from "./use-shell-access";
@@ -219,12 +220,13 @@ export function SearchScreen() {
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
     } else if (target.type === "member") {
-      // The member's page (3D3, #7435).
-      router.replace(
-        target.userId
-          ? asRoute(memberPath(target.userId))
-          : PLACE_PATHS.directory,
-      );
+      // The member's page (3D3, #7435), taking Search's place; yours is
+      // your Profile tab (#7546), gone down to instead.
+      const path = target.userId
+        ? personPath(target.userId, userId)
+        : PLACE_PATHS.directory;
+      if (isTabPath(path)) open(path);
+      else router.replace(asRoute(path));
     } else if (target.type === "event") open(PLACE_PATHS.calendar);
     else if (target.type === "document") {
       router.replace(asRoute(resourcesPath(target.placeKey)));

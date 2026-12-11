@@ -13,6 +13,16 @@ const state = vi.hoisted(() => ({
   profile: undefined as Record<string, unknown> | undefined,
   remove: vi.fn(),
   dm: vi.fn(),
+  blockIds: new Set<string>(),
+  timeOut: vi.fn(),
+  lift: vi.fn(),
+  mute: vi.fn(),
+  unmute: vi.fn(),
+  block: vi.fn(),
+  unblock: vi.fn(),
+  toast: vi.fn(),
+  permissions: [] as string[],
+  memberPoints: undefined as unknown,
 }));
 
 vi.mock("react-native", async () => {
@@ -46,13 +56,50 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  // The moderation forms' reads and writes (#7529), as chat's forms use them.
+  useMemberByUserId: () => ({ data: state.profile, isError: false }),
+  useTimeOutMember: () => ({ mutateAsync: state.timeOut, isPending: false }),
+  useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
+  useMuteMember: () => ({ mutateAsync: state.mute, isPending: false }),
+  useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
+  useBlockMember: () => ({ mutate: state.block, isPending: false }),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+}));
+// Another member's points (3D7): who may read the ledger, and their lines.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-points")>()),
+  useMemberPoints: (
+    _id: string,
+    _window: string,
+    options: { enabled: boolean },
+  ) => ({
+    data: options.enabled ? state.memberPoints : undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+// The ask-first forms read these at their own paths (`@repo/hooks/ask-first`).
+vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-timeout")>()),
+  useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
+  useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
+}));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+  toast: state.toast,
 }));
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
   useBlockedUserIds: () => ({
     status: "ready",
-    ids: new Set(),
+    ids: state.blockIds,
     isPaused: false,
     isRetrying: false,
     retry: vi.fn(),
@@ -61,6 +108,7 @@ vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useGetOrCreateDm: () => ({ mutate: state.dm, isPending: false }),
+  useChannels: () => ({ data: [{ id: "ch-gen", name: "general" }] }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -85,6 +133,8 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
 }));
 
 import { Linking } from "react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
@@ -144,9 +194,13 @@ let tree: ReactTestRenderer | undefined;
 const draw = async () => {
   await act(async () => {
     tree = create(
-      <FrappUi>
-        <MemberScreen userId="u1" />
-      </FrappUi>,
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{} as never}>
+          <FrappUi>
+            <MemberScreen userId="u1" />
+          </FrappUi>
+        </FrappClientProvider>
+      </QueryClientProvider>,
     );
   });
 };
@@ -177,6 +231,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.dir = directory();
   state.profile = { ...COLE };
+  state.blockIds = new Set();
+  state.permissions = [];
+  state.memberPoints = undefined;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -219,6 +276,20 @@ describe("a member's page on the phone", () => {
     expect(text()).toContain("Role 5");
   });
 
+  it("shows a member holding 14 roles as three, then 11 more (3D7 scale)", async () => {
+    const held = Array.from({ length: 14 }, (_, i) => ({
+      id: `h${i}`,
+      name: `Director of Alumni Relations and Chapter Advancement ${i + 1}`,
+    }));
+    state.dir = directory({ heldRolesOf: () => held, roles: held });
+    state.profile = { ...COLE, role_ids: held.map((role) => role.id) };
+    await draw();
+    expect(text()).toContain(held[2]!.name);
+    expect(text()).not.toContain(held[3]!.name);
+    await press(WORDS.moreRoles(11));
+    expect(text()).toContain(held[13]!.name);
+  });
+
   it("opens the conversation from Message", async () => {
     await draw();
     await press(WORDS.message);
@@ -249,9 +320,23 @@ describe("a member's page on the phone", () => {
     expect(text()).not.toContain(WORDS.points);
   });
 
-  it("has no ... for a member who may do nothing rare", async () => {
+  it("gives a member who may do nothing rare only Block behind ...", async () => {
     await draw();
+    await press(/^More for/);
+    expect(labels()).toContain("Block Cole Hartman");
+    expect(labels()).not.toContain(WORDS.editNameAndYear);
+    expect(labels()).not.toContain("Time out");
+  });
+
+  it("goes down to your Profile tab when the page is yours (#7546)", async () => {
+    state.dir = directory({ viewerId: "u1" });
+    await draw();
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
+      "/x/profile",
+    );
+    // Nothing about you is drawn as someone else's page meanwhile.
     expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
+    expect(labels()).not.toContain(WORDS.call);
   });
 
   it("lists an officer's rare actions with Remove last, and asks before removing", async () => {
@@ -288,5 +373,187 @@ describe("a member's page on the phone", () => {
     await draw();
     expect(text()).toContain(WORDS.noBaseRoleYet);
     expect(labels()).toContain(WORDS.addRole);
+  });
+
+  describe("moderation (#7529), as web's pane", () => {
+    const moderator = (extra: Record<string, unknown> = {}) => {
+      state.profile = {
+        ...COLE,
+        viewer_can_timeout: true,
+        viewer_can_mute: true,
+        viewer_can_remove: true,
+        ...extra,
+      };
+    };
+    const menuRows = () =>
+      tree!.root
+        .findAll((node) => node.props.accessibilityRole === "menuitem")
+        .filter((node) => typeof node.props.onPress === "function")
+        .map((node) => node.props.accessibilityLabel as string);
+
+    it("offers Time out, Mute in all channels and Block before Remove", async () => {
+      moderator();
+      await draw();
+      await press(/^More for/);
+      expect(menuRows()).toEqual([
+        "Time out",
+        "Mute in all channels",
+        "Block Cole Hartman",
+        WORDS.removeFrom("Northfield"),
+      ]);
+    });
+
+    it("shows a running timeout and each mute, with Lift, Unmute and Unblock", async () => {
+      moderator({
+        chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
+        chat_timeout_reason: "Spam",
+        chat_mutes: [
+          { channel_id: "ch-gen", reason: "Off topic" },
+          { channel_id: null, reason: null },
+        ],
+      });
+      state.blockIds = new Set(["u1"]);
+      await draw();
+      expect(text()).toMatch(/Timed out until .* · Spam/);
+      expect(text()).toContain("Muted in all channels");
+      expect(text()).toContain("Muted in #general · Off topic");
+      await press(/^More for/);
+      expect(menuRows()).toEqual([
+        "Lift timeout",
+        "Unmute in all channels",
+        "Unmute in #general",
+        "Unblock Cole Hartman",
+        WORDS.removeFrom("Northfield"),
+      ]);
+    });
+
+    it("asks before lifting a timeout, then says it's lifted", async () => {
+      moderator({
+        chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      state.lift.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Lift timeout");
+      expect(text()).toContain("Lift Cole Hartman's timeout?");
+      expect(state.lift).not.toHaveBeenCalled();
+      await press("Lift timeout");
+      expect(state.lift).toHaveBeenCalledWith({ memberId: "m-u1" });
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman's timeout is lifted",
+      });
+    });
+
+    it("mutes in all channels with no channel to pick", async () => {
+      moderator();
+      state.mute.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Mute in all channels");
+      expect(text()).toContain("Mute Cole Hartman in all channels");
+      expect(text()).not.toContain("Where");
+      await press("Mute");
+      expect(state.mute).toHaveBeenCalledWith({
+        memberId: "m-u1",
+        channelId: null,
+        reason: "",
+      });
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman is muted in all channels",
+      });
+    });
+
+    it("times out from the sheet chat uses, and says so", async () => {
+      moderator();
+      state.timeOut.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Time out");
+      expect(text()).toContain("Time out Cole Hartman");
+      const commits = tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Time out" &&
+          typeof node.props.onPress === "function",
+      );
+      await act(async () =>
+        commits.at(-1)!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+      expect(state.timeOut).toHaveBeenCalledWith(
+        expect.objectContaining({ memberId: "m-u1" }),
+      );
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman is timed out",
+      });
+    });
+
+    it("asks before unmuting in one channel, and unmutes there only", async () => {
+      moderator({ chat_mutes: [{ channel_id: "ch-gen", reason: null }] });
+      state.unmute.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Unmute in #general");
+      expect(text()).toContain("Unmute Cole Hartman in #general?");
+      expect(state.unmute).not.toHaveBeenCalled();
+      await press("Unmute in #general");
+      expect(state.unmute).toHaveBeenCalledWith({
+        memberId: "m-u1",
+        channelId: "ch-gen",
+      });
+    });
+
+    it("asks before blocking and unblocking", async () => {
+      state.block.mockImplementation(
+        (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+      );
+      await draw();
+      await press(/^More for/);
+      await press("Block Cole Hartman");
+      expect(text()).toContain("Block Cole Hartman?");
+      await press("Block");
+      expect(state.block).toHaveBeenCalledWith("u1", expect.anything());
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman is blocked",
+      });
+      act(() => tree!.unmount());
+      state.blockIds = new Set(["u1"]);
+      state.unblock.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Unblock Cole Hartman");
+      expect(text()).toContain("Unblock Cole Hartman?");
+      await press("Unblock");
+      expect(state.unblock).toHaveBeenCalledWith("u1");
+    });
+  });
+
+  describe("another member's points (R15Profile, 3D7), as web's pane", () => {
+    const LEDGER = {
+      balance: 212,
+      transactions: [
+        {
+          id: "t1",
+          amount: 15,
+          category: "MANUAL",
+          description: "Ran the philanthropy table",
+          created_at: "2026-11-20T15:00:00Z",
+        },
+      ],
+    };
+
+    it("shows a ledger reader the lines behind the number, and Adjust to one who may adjust", async () => {
+      state.permissions = ["points:view_all", "points:adjust"];
+      state.memberPoints = LEDGER;
+      await draw();
+      expect(text()).toContain("History");
+      expect(text()).toContain("Ran the philanthropy table");
+      expect(text()).toContain("+15");
+      expect(labels().some((label) => label.startsWith("Adjust"))).toBe(true);
+    });
+
+    it("shows anyone else no ledger", async () => {
+      state.memberPoints = LEDGER;
+      await draw();
+      expect(text()).not.toContain("Ran the philanthropy table");
+    });
   });
 });

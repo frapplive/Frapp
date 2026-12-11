@@ -87,6 +87,7 @@ export function ReportSuggestionSheet({
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.line}>{AI_REPORT_COPY.who_reads}</Text>

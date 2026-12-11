@@ -64,9 +64,23 @@ vi.mock("@repo/hooks", async () => {
     }),
   };
 });
-vi.mock("@/lib/chat/block-actions", () => ({
-  useBlockActions: () => ({ unblock: state.unblock, isPending: false }),
-  confirmUnblockMember: state.confirm,
+// Unblock asks in the dialog a member's page uses (`UnblockDialog`).
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useQueryClient: () => ({}),
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock("../../../../packages/hooks/src/use-frapp-client", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useFrappClient: () => ({}),
+}));
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+}));
+vi.mock("@repo/chat-core/blocks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/chat-core/blocks")>()),
+  refreshMaskedCopies: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/lib/chat/chat-density", () => ({
   useChatDensity: () => state.density,
@@ -163,12 +177,11 @@ describe("the phone's Chat settings", () => {
     expect(said.indexOf("Devin Okafor")).toBeLessThan(
       said.indexOf("Sam Whitlock"),
     );
+    state.unblock.mockResolvedValue({});
     await press("Unblock Sam Whitlock");
-    expect(state.confirm).toHaveBeenCalledWith(
-      expect.objectContaining({ name: "Sam Whitlock" }),
-    );
+    expect(screenText(tree!)).toContain("Unblock Sam Whitlock?");
     expect(state.unblock).not.toHaveBeenCalled();
-    await act(async () => state.confirm.mock.calls[0]![0].run());
+    await press("Unblock");
     expect(state.unblock).toHaveBeenCalledWith("u2");
   });
 
