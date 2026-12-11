@@ -197,7 +197,13 @@ export const ACT_COPY = {
   field_task_repeat: "Repeat",
   no_task_name: "Give the task a name.",
   need_assignee: "Pick who this is for.",
+  /** Not held for the member any more: it says so, and no more (#7740). */
   gone: "No longer waiting. Ask again to redo it.",
+  /** A card decided or run out before this screen saw it (#7740). */
+  gone_accepted: "Already confirmed.",
+  gone_dismissed: "Already dismissed. Nothing was changed.",
+  gone_expired: "Expired after a day. Ask again to redo it.",
+  gone_unavailable: "You can't confirm this any more. Nothing was changed.",
   cancelled: "Dismissed. Nothing was changed.",
   failed: "That didn't go through. Try again.",
   /** Why Confirm was refused, by the API's error code. */

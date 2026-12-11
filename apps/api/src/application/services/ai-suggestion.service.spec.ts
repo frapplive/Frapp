@@ -198,6 +198,23 @@ class FakeRepo implements IAiSuggestionRepository {
     return row ? { ...row } : null;
   });
 
+  findForSource = jest.fn(
+    async (
+      chapterId: string,
+      source: { type: string; id: string },
+      ids: readonly string[],
+    ) =>
+      this.rows
+        .filter(
+          (r) =>
+            r.chapter_id === chapterId &&
+            r.source_type === source.type &&
+            r.source_id === source.id &&
+            ids.includes(r.id),
+        )
+        .map((r) => ({ ...r })),
+  );
+
   listPending = jest.fn(
     async (
       chapterId: string,
@@ -1712,6 +1729,114 @@ describe("a member's own request as a source (#718)", () => {
     expect(
       await service.withdrawSource(CHAPTER, { type: 'request', id: OFFICER }),
     ).toBe(0);
+  });
+});
+
+describe('askCardStates (#7740)', () => {
+  const OTHER = '88888888-8888-4888-8888-888888888888';
+
+  function build(held: string[] = ['members:view', 'tasks:manage']) {
+    const repo = new FakeRepo();
+    const rbac = {
+      getEffectivePermissions: jest.fn(async () => held),
+      memberHasAnyPermission: jest.fn(async () => true),
+    };
+    const service = new AiSuggestionService(
+      repo,
+      [new TaskSuggestionKind({} as never, {} as never, {} as never)],
+      [new RequestSuggestionSource()],
+      rbac as never,
+      { notifyMembers: jest.fn(async () => undefined) } as never,
+      {
+        track: jest.fn(async () => undefined),
+        trackForChapter: jest.fn(async () => undefined),
+      } as never,
+      {
+        findById: jest.fn(async () => ({ id: CHAPTER, enabled_modules: {} })),
+      } as never,
+    );
+    service.now = () => NOW;
+    return { service, repo, rbac };
+  }
+
+  // One answer, two cards: what Paul's two-card ask made.
+  const askTwo = (service: AiSuggestionService, userId: string) =>
+    service.proposeBatch({
+      chapterId: CHAPTER,
+      batchId: BATCH,
+      requestedFor: userId,
+      source: { type: 'request', id: userId, title: 'Frapp Intelligence' },
+      proposals: [taskProposal('Cabinet meeting'), taskProposal('Academy')],
+      notify: [],
+      expiresWithinDays: 1,
+    });
+
+  it("keeps both of an answer's cards on the asker's list until decided", async () => {
+    const { service } = build();
+    const { created } = await askTwo(service, OFFICER);
+    expect(created).toHaveLength(2);
+    const list = await service.listForUser(CHAPTER, OFFICER, {
+      enabledModules,
+      source: { type: 'request', id: OFFICER },
+    });
+    expect(list.items.map((row) => row.id).sort()).toEqual(
+      created.map((row) => row.id).sort(),
+    );
+    expect(
+      await service.askCardStates(
+        CHAPTER,
+        OFFICER,
+        created.map((row) => row.id),
+        enabledModules,
+      ),
+    ).toEqual(created.map((row) => ({ id: row.id, state: 'pending' })));
+  });
+
+  it('says how each card ended: decided, run out, or out of reach', async () => {
+    const { service, repo, rbac } = build();
+    const { created } = await askTwo(service, OFFICER);
+    const [first, second] = created;
+    repo.rows[0].status = 'dismissed';
+    repo.rows[1].expires_at = new Date(NOW.getTime() - 1).toISOString();
+    expect(
+      await service.askCardStates(
+        CHAPTER,
+        OFFICER,
+        [first.id, second.id],
+        enabledModules,
+      ),
+    ).toEqual([
+      { id: first.id, state: 'dismissed' },
+      { id: second.id, state: 'expired' },
+    ]);
+
+    repo.rows[0].status = 'accepted';
+    repo.rows[1].expires_at = created[1].expires_at;
+    rbac.getEffectivePermissions.mockResolvedValue(['members:view']);
+    expect(
+      await service.askCardStates(
+        CHAPTER,
+        OFFICER,
+        [first.id, second.id],
+        enabledModules,
+      ),
+    ).toEqual([
+      { id: first.id, state: 'accepted' },
+      { id: second.id, state: 'unavailable' },
+    ]);
+  });
+
+  it("tells nothing about another member's cards", async () => {
+    const { service } = build();
+    const { created } = await askTwo(service, OFFICER);
+    expect(
+      await service.askCardStates(
+        CHAPTER,
+        OTHER,
+        created.map((row) => row.id),
+        enabledModules,
+      ),
+    ).toEqual([]);
   });
 });
 

@@ -326,6 +326,11 @@ export function AskAnswerCards({
               >
                 {ASK_CARDS_COPY.unread}
               </p>
+              <div>
+                <Button size="small" onClick={cards.retry}>
+                  {ASK_CARDS_COPY.retry}
+                </Button>
+              </div>
             </div>
           ) : (
             <div
@@ -335,8 +340,13 @@ export function AskAnswerCards({
             />
           );
         }
+        // Folded only with what the server says became of it (#7740).
         return (
-          <AskCardFold key={id} headline={null} resolution={{ kind: "gone" }} />
+          <AskCardFold
+            key={id}
+            headline={null}
+            resolution={{ kind: "gone", why: cards.ends.get(id) }}
+          />
         );
       })}
     </div>

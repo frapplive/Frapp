@@ -8,6 +8,7 @@ import type {
 import type {
   AiSuggestion,
   AiSuggestionChange,
+  AiSuggestionSourceType,
 } from '#domain/entities/ai-suggestion.entity';
 import type {
   AiSuggestionClaim,
@@ -198,6 +199,23 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async findForSource(
+    chapterId: string,
+    source: { type: AiSuggestionSourceType; id: string },
+    ids: readonly string[],
+  ): Promise<AiSuggestion[]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('ai_suggestions')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('source_type', source.type)
+      .eq('source_id', source.id)
+      .in('id', [...ids]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   async listPending(

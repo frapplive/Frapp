@@ -483,7 +483,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   A chat the member asks in that is no longer there (deleted on another device, or past its 90 days) is not an error: the turn starts a new chat.
   A question asked from a channel is never kept: History is Ask's own ([Asking from a channel](#asking-from-a-channel)).
   What is kept is the question and the answer as it was shown, with its source chips, its citations and the ids of any cards; not the report receipt, contact cards, card notes or the ask's id, which are live only.
-  A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, or "No longer waiting" when it is gone.
+  A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, folded with what became of it as [Both clients draw the cards an answer comes with](#asking-frapp-to-do-something) says (#7740).
   Only the member sees their chats, on any device they sign in on: `GET /v1/ai/ask/conversations` lists theirs in this chapter, newest opened first, and `GET /v1/ai/ask/conversations/{id}` opens one, which restarts its 90 days.
   `PATCH` renames one; `DELETE` deletes one, or, without an id, all of theirs in the chapter, and the two deletes work whether or not AI is on or the member still holds `ai:use`.
   A chat goes 90 days after it was last opened or asked in, when the member deletes it, answers No on the AI sheet (every chat in every chapter), leaves the chapter or deletes their account ([Stored AI text](#stored-ai-text)).
@@ -968,11 +968,13 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A card that ended becomes one line in its place saying what happened, as a turn's single card does, and still says what it was about.
   _(Changed in #5148 by pdcarlson, 2026-11-16: an ended card now stays drawn, greyed, under that line.)_
   _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app it folds to that one line, with a link, as a turn's single card does.)_
-  The cards are read from the asker's own waiting requests; one that is no longer among them (decided on another device, or its day passed) reads "No longer waiting.
-  Ask again to redo it." in the card's place.
+  The cards are read from the asker's own waiting requests.
+  A card missing from that list is never called gone from the list alone (#7740, 2026-12-11: a list read before the answer made its cards, or a read cut short by another screen's refresh, folded two fresh cards to "No longer waiting").
+  The client asks the server where each missing card stands (`GET /v1/ai/suggestions/states`, which answers only for the asker's own cards), and the card's place says what became of it: "Already confirmed.", "Already dismissed. Nothing was changed.", "Expired after a day. Ask again to redo it.", "You can't confirm this any more. Nothing was changed." (its module was turned off or the member lost the permission it needs), or "No longer waiting. Ask again to redo it." when the server no longer holds it for them at all.
+  A card the server says is still waiting is read for once more, and is never folded: missing again, its place reads as unread (below), and the server reports the miss to Sentry by its kind alone, since a waiting card the asker can act on always belongs on their list.
   An answer that is cards and nothing else draws the cards with no words above them.
-  When the list of waiting requests cannot be read, the card's place says "Couldn't load this.
-  It may still be waiting." and the card is drawn once the list is read; a card is called gone only after a read that worked.
+  When the list of waiting requests or a card's state cannot be read, the card's place says "Couldn't load this.
+  It may still be waiting." with Try again, which reads both again, and the card is drawn once it is read; a card is folded only on what the server said of it.
   A card the member confirmed or cancelled is counted against the answer ([§ Feedback on an answer](#feedback-on-an-answer)); one found already decided, or no longer in the list, is not.
   Think harder is not offered on an answer that came with cards: asking again would make them a second time while the first still wait.
   A card under an answer carries the same notes a typed request's single card does: a name that matched no one, or that could be two members, is named on that card above the control that adds members, as are a role read as its holders and the officer left off their own points (`answer.proposal_notes`, #6645; until then a card under an answer showed no notes, so a dropped name went unsaid).

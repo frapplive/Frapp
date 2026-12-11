@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,11 @@ import type {
   AskCardEnd,
   AskProposalResolution,
 } from "@repo/hooks";
-import { ACT_COPY, REPEAT_PRESET_LABELS } from "@repo/validation";
+import {
+  ACT_COPY,
+  ASK_CARDS_COPY,
+  REPEAT_PRESET_LABELS,
+} from "@repo/validation";
 
 /**
  * Ask's cards in the new app (cutover 3E6, #7367; R11Card, R15Ask): each
@@ -28,10 +32,16 @@ const state = vi.hoisted(() => ({
   dismiss: vi.fn(),
   audience: vi.fn(),
   permissions: ["ai:use", "ai:act"] as string[],
+  retry: vi.fn(),
   cards: {
     byId: new Map<string, unknown>(),
     settled: true,
     failed: false,
+  } as {
+    byId: Map<string, unknown>;
+    settled: boolean;
+    failed: boolean;
+    ends?: Map<string, string>;
   },
 }));
 
@@ -84,7 +94,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
-    useAskCards: () => state.cards,
+    useAskCards: () => ({
+      ends: new Map(),
+      retry: state.retry,
+      ...state.cards,
+    }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useViewerUserId: () => ME,
     useChapterRoster: () => ({
@@ -594,6 +608,29 @@ describe("AskAnswerCards", () => {
     state.cards = { byId: new Map(), settled: false, failed: true };
     rerender(<AskAnswerCards ids={ids} ended={{}} onEnded={() => undefined} />);
     expect(screen.getAllByRole("alert")).toHaveLength(2);
+    // A card that may still wait is never folded: it can be read again.
+    expect(screen.queryByTestId("ask-card-fold")).toBeNull();
+    state.retry.mockClear();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: ASK_CARDS_COPY.retry })[0],
+    );
+    expect(state.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("folds each of a two-card answer's missing cards with what became of it (#7740)", () => {
+    state.cards = {
+      byId: new Map(),
+      settled: true,
+      failed: false,
+      ends: new Map([
+        ["s-1", "accepted"],
+        ["s-2", "expired"],
+      ]),
+    };
+    render(<AskAnswerCards ids={ids} ended={{}} onEnded={() => undefined} />);
+    const folds = screen.getAllByTestId("ask-card-fold");
+    expect(folds[0]).toHaveTextContent(ACT_COPY.gone_accepted);
+    expect(folds[1]).toHaveTextContent(ACT_COPY.gone_expired);
   });
 
   it("draws each waiting card, folds one that ended, and calls one no longer held gone", async () => {

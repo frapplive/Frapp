@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import {
   isModuleEnabled,
   type AiSuggestionDismissReasonCode,
+  type AskCardState,
 } from '@repo/validation';
 import { WILDCARD } from '#domain/constants/permissions';
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
@@ -51,6 +52,7 @@ import { AnalyticsService } from './analytics.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
 
 /** Proposals one batch may carry (`ai_suggestions.ordinal` is 0 to 199). */
 const AI_SUGGESTION_BATCH_MAX = 200;
@@ -710,6 +712,61 @@ export class AiSuggestionService {
       enabledModules,
     );
     return visible ?? null;
+  }
+
+  /**
+   * Where each of the caller's own Ask cards stands now (#7740): the cards a
+   * member asked Frapp for (source `request`, whose id is theirs), by id. A
+   * client reads it for a card its waiting list lacks, so the card folds with
+   * what really became of it instead of a guess. An id that isn't one of the
+   * caller's own Ask cards is left out, so nothing about anyone else's
+   * suggestion is told.
+   *
+   * A card still waiting and open to the caller should have been on their
+   * list; that is reported (codes only), since it is the fault #7740 hid.
+   */
+  async askCardStates(
+    chapterId: string,
+    userId: string,
+    ids: readonly string[],
+    enabledModules: EnabledModules | null,
+  ): Promise<{ id: string; state: AskCardState }[]> {
+    const rows = await this.repo.findForSource(
+      chapterId,
+      { type: 'request', id: userId },
+      ids,
+    );
+    const now = this.now().getTime();
+    const waiting = rows.filter(
+      (row) =>
+        (row.status === 'pending' || row.status === 'accepting') &&
+        new Date(row.expires_at).getTime() > now,
+    );
+    const open = new Set(
+      (await this.visibleTo(chapterId, userId, waiting, enabledModules)).map(
+        (row) => row.id,
+      ),
+    );
+    return rows.map((row) => {
+      if (row.status === 'accepted' || row.status === 'dismissed') {
+        return { id: row.id, state: row.status };
+      }
+      if (!waiting.includes(row)) return { id: row.id, state: 'expired' };
+      if (!open.has(row.id)) return { id: row.id, state: 'unavailable' };
+      if (row.status === 'pending') {
+        reportSwallowed(
+          this.logger,
+          'an Ask card missing from its list',
+          () => ({
+            message: 'Waiting Ask card missing from the asker’s list',
+            fingerprint: ['ai-ask-card-missing-from-list'],
+            level: 'warning',
+            tags: { kind: row.kind },
+          }),
+        );
+      }
+      return { id: row.id, state: 'pending' };
+    });
   }
 
   /**

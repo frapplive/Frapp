@@ -288,6 +288,9 @@ export function AskAnswerCards({
               <Text accessibilityRole="alert" style={styles.meta}>
                 {ASK_CARDS_COPY.unread}
               </Text>
+              <View style={styles.buttons}>
+                <Button label={ASK_CARDS_COPY.retry} onPress={cards.retry} />
+              </View>
             </View>
           ) : (
             <View
@@ -298,8 +301,13 @@ export function AskAnswerCards({
             />
           );
         }
+        // Folded only with what the server says became of it (#7740).
         return (
-          <AskCardFold key={id} headline={null} resolution={{ kind: "gone" }} />
+          <AskCardFold
+            key={id}
+            headline={null}
+            resolution={{ kind: "gone", why: cards.ends.get(id) }}
+          />
         );
       })}
     </View>
