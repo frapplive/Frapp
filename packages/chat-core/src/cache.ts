@@ -294,6 +294,13 @@ export function mergeHeldPage(
 function isAhead(row: RawChatMessage, held: ChatMessage): boolean {
   if (held.is_deleted) return false;
   if (row.is_deleted || row.deleted_at != null) return true;
+  if (
+    !held._blockEvaluated &&
+    "sender_blocked" in row &&
+    !isBehind(row, held)
+  ) {
+    return true;
+  }
   if (!row.edited_at) return false;
   return !held.edited_at || compareInstants(row.edited_at, held.edited_at) > 0;
 }

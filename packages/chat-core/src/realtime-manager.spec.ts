@@ -317,13 +317,14 @@ describe("ChatRealtimeManager — subscribe-then-backfill gate", () => {
       ),
     );
 
-    backfill.mockResolvedValueOnce([]);
+    backfill.mockResolvedValueOnce([newest]);
     ch!.trigger("SUBSCRIBED");
 
+    // Reconnect on a channel with cached rows collapses gap recovery and
+    // held-row refresh into a single newest-page request.
     expect(backfill).toHaveBeenCalledTimes(2);
     expect(backfill).toHaveBeenLastCalledWith("channel-1", {
-      since: "msg-newest",
-      limit: BACKFILL_PAGE_LIMIT,
+      limit: FIRST_PAGE_LIMIT,
     });
   });
 });
@@ -2054,7 +2055,12 @@ describe("ChatRealtimeManager — a backfill that missed more than a page (#2807
   }
 
   function reconnect(): void {
+    // Cold-open gap recovery (inbox not live) exercises the `held: false`
+    // `since=` backfill path (`mergeBackfill`), which polling also uses.
+    const cursor = window.localStorage.getItem("chat:lastSeen:c1");
+    const read = chatRealtime.beginNewestRead("c1");
     chatRealtime.subscribe("c1");
+    read.complete(cursor);
     channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
   }
 
@@ -2229,23 +2235,32 @@ describe("ChatRealtimeManager — a backfill that missed more than a page (#2807
     // A browser refusing site storage. Without the session's own copy every
     // poll would read without a cursor, and a full newest page would trim
     // the member's scrollback on each pass.
-    chatRealtime.destroy();
-    chatRealtime.configure({
-      queryClient,
-      supabase,
-      backfill,
-      kv: { get: () => null, set: () => {}, remove: () => {} },
-    });
-    backfill.mockResolvedValueOnce(newestFirst(1, 3));
+    vi.useFakeTimers();
+    try {
+      chatRealtime.destroy();
+      chatRealtime.configure({
+        queryClient,
+        supabase,
+        backfill,
+        kv: { get: () => null, set: () => {}, remove: () => {} },
+      });
+      backfill.mockResolvedValueOnce(newestFirst(1, 3));
 
-    reconnect();
-    await vi.waitFor(() => expect(cachedIds()).toContain("m3"));
-    channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+      chatRealtime.subscribe("c1");
+      channels.get("chat:channel:c1")!.trigger("SUBSCRIBED");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cachedIds()).toContain("m3");
 
-    expect(backfill).toHaveBeenLastCalledWith("c1", {
-      since: "m3",
-      limit: BACKFILL_PAGE_LIMIT,
-    });
+      channels.get("chat:channel:c1")!.trigger("CHANNEL_ERROR");
+      await vi.advanceTimersByTimeAsync(POLL_DEGRADE_AFTER_MS);
+
+      expect(backfill).toHaveBeenLastCalledWith("c1", {
+        since: "m3",
+        limit: BACKFILL_PAGE_LIMIT,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("any other failure keeps the cursor for the next attempt", async () => {
@@ -2380,7 +2395,7 @@ describe("ChatRealtimeManager — an edit or delete made while the client was aw
 
   test("a row the thread doesn't hold stays out, and the cursor doesn't move", async () => {
     await liveHoldingThree();
-    server = [at(5), at(4), at(3), deleted(2), at(1), at(0)];
+    server = [at(3), deleted(2), at(1), at(0)];
 
     chatRealtime.resume();
     await vi.advanceTimersByTimeAsync(0);
@@ -3511,5 +3526,418 @@ describe("ChatRealtimeManager — a channel the member can't read (#5765)", () =
     const polled = backfill.mock.calls.map(([id]) => id);
     expect(polled).toContain("ok");
     expect(polled).not.toContain("gone");
+  });
+});
+
+describe("ChatRealtimeManager — channel open coordination, clean-exit witness, and single-request held backfill", () => {
+  let fetchMessages: ReturnType<typeof vi.fn> & BackfillFetcher;
+  let queryClient: QueryClient;
+  let channels: Map<string, FakeChannel>;
+  let supabase: SupabaseClient;
+  let kv: KeyValueStore;
+
+  function msg(
+    n: number,
+    extra: Partial<RawChatMessage> = {},
+  ): RawChatMessage {
+    return {
+      id: `m${n}`,
+      channel_id: "c1",
+      sender_id: "u1",
+      author_name: null,
+      author_avatar_path: null,
+      author_external_id: null,
+      content: `message ${n}`,
+      created_at: new Date(Date.UTC(2026, 11, 10) + n * 1000).toISOString(),
+      client_message_id: `cm${n}`,
+      ...extra,
+    };
+  }
+
+  function newestFirst(from: number, to: number): RawChatMessage[] {
+    const out: RawChatMessage[] = [];
+    for (let n = to; n >= from; n -= 1) out.push(msg(n));
+    return out;
+  }
+
+  const inbox = () => channels.get(INBOX_TOPIC)!;
+  const channel = (id = "c1") => channels.get(`chat:channel:${id}`)!;
+  const cache = (id = "c1") =>
+    queryClient.getQueryData<ChannelCache>(chatMessagesKey(id));
+  const cachedIds = (id = "c1") =>
+    selectMessages(cache(id)).map((m) => m.id);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fetchMessages = vi.fn(
+      async (): Promise<RawChatMessage[]> => [],
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    queryClient = new QueryClient();
+    ({ supabase, channels } = makeFakeSupabase());
+    kv = memoryStore();
+    chatRealtime.configure({
+      queryClient,
+      supabase,
+      backfill: fetchMessages,
+      kv,
+    });
+  });
+
+  afterEach(() => {
+    chatRealtime.destroy();
+    queryClient.clear();
+    vi.useRealTimers();
+  });
+
+  test("cold open skips REST backfill when INBOX_TOPIC stays live with zero channel activity (SUBSCRIBED during read)", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const openRead = vi.fn(async () => {
+      queryClient.setQueryData(
+        chatMessagesKey("c1"),
+        mergeServerRows(emptyCache(), newestFirst(1, 3)),
+      );
+      return "m3";
+    });
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    channel().trigger("SUBSCRIBED");
+    expect(fetchMessages).not.toHaveBeenCalled();
+
+    const newestId = await openRead();
+    handle.complete(newestId);
+    await vi.advanceTimersByTimeAsync(0);
+
+    // 1 message fetch total (`openRead`), 0 redundant backfill fetches.
+    expect(openRead).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+    expect(kv.get("chat:lastSeen:c1")).toBe("m3");
+  });
+
+  test("cold open skips REST backfill when readNewest completes before SUBSCRIBED and inbox stays quiet", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    handle.complete("m3");
+
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+    expect(kv.get("chat:lastSeen:c1")).toBe("m3");
+  });
+
+  test("cold open runs one since backfill after complete() when INBOX_TOPIC is offline", async () => {
+    // INBOX_TOPIC has not subscribed yet (cold app start).
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    channel().trigger("SUBSCRIBED");
+
+    // Waits for readNewest to set lastSeen before issuing the since backfill.
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    fetchMessages.mockResolvedValueOnce([msg(4)]);
+    handle.complete("m3");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      since: "m3",
+      limit: BACKFILL_PAGE_LIMIT,
+    });
+    expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+
+  test("cold open runs one since backfill when INBOX_TOPIC receives an INSERT or UPDATE for the channel during join", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    // Activity arrives on the inbox while the channel is joining.
+    inbox().emitPostgresChange({ eventType: "INSERT", new: msg(4) });
+    channel().trigger("SUBSCRIBED");
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    fetchMessages.mockResolvedValueOnce([msg(4)]);
+    handle.complete("m3");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      since: "m3",
+      limit: BACKFILL_PAGE_LIMIT,
+    });
+    expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+
+  test("cold open runs one since backfill when INBOX_TOPIC disconnects during join", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    inbox().trigger("CLOSED");
+    channel().trigger("SUBSCRIBED");
+
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    handle.complete("m3");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      since: "m3",
+      limit: BACKFILL_PAGE_LIMIT,
+    });
+  });
+
+  test("cold open runs backfill when readNewest fails after SUBSCRIBED", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    channel().trigger("SUBSCRIBED");
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+
+    handle.fail();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      limit: FIRST_PAGE_LIMIT,
+    });
+  });
+
+  test("complete() does not move lastSeen backward behind a newer live INSERT", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    channel().trigger("SUBSCRIBED");
+
+    // Live INSERT m5 lands while readNewest (which only saw m1-m3) is in flight.
+    channel().emitPostgresChange({ eventType: "INSERT", new: msg(5) });
+    expect(kv.get("chat:lastSeen:c1")).toBe("m5");
+
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(cache() ?? emptyCache(), newestFirst(1, 3)),
+    );
+    handle.complete("m3");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(kv.get("chat:lastSeen:c1")).toBe("m5");
+  });
+
+  test("quiet warm switch skips backfill (0 requests) when clean-exit witness matches", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    handle.complete("m3");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+
+    // Switch away and back with zero activity on c1 and inbox continuously live.
+    chatRealtime.unsubscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Unrelated activity in another channel does not dirty c1.
+    inbox().emitPostgresChange({
+      eventType: "INSERT",
+      new: msg(10, { channel_id: "c2" }),
+    });
+
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+  });
+
+  test("dirty warm switch runs one single-request held backfill after inbox UPDATE or INSERT", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    handle.complete("m3");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    chatRealtime.unsubscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Edit on m2 arrives via inbox while detached.
+    const edited_at = new Date(Date.UTC(2026, 11, 11)).toISOString();
+    inbox().emitPostgresChange({
+      eventType: "UPDATE",
+      new: msg(2, { content: "edited", edited_at }),
+    });
+
+    fetchMessages.mockResolvedValueOnce([
+      msg(4),
+      msg(3),
+      msg(2, { content: "edited", edited_at }),
+      msg(1),
+    ]);
+
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      limit: FIRST_PAGE_LIMIT,
+    });
+    expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
+    expect(cache()?.byId.m2?.content).toBe("edited");
+    expect(kv.get("chat:lastSeen:c1")).toBe("m4");
+  });
+
+  test("resume() invalidates clean-exit witness so subsequent warm switch runs single-request held backfill", async () => {
+    inbox().trigger("SUBSCRIBED");
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 3)),
+    );
+    handle.complete("m3");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    chatRealtime.unsubscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+
+    // App resumes from background while c1 is detached.
+    chatRealtime.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    fetchMessages.mockResolvedValueOnce([msg(4), msg(3), msg(2), msg(1)]);
+    chatRealtime.subscribe("c1");
+    await vi.advanceTimersByTimeAsync(0);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      limit: FIRST_PAGE_LIMIT,
+    });
+    expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4"]);
+  });
+
+  test("single-request held reconnect merges newer rows, folds held edits/deletes, preserves older history, and settles notices", async () => {
+    inbox().trigger("SUBSCRIBED");
+    // Seed older history m1-m60 in cache with cursor at m60.
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 60)),
+    );
+    kv.set("chat:lastSeen:c1", "m60");
+    persistNotice(
+      unconfirmedNotice({
+        channelId: "c1",
+        senderId: "u1",
+        clientMessageId: "cm61",
+      }),
+      kv,
+    );
+
+    const handle = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    handle.complete("m60");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMessages).toHaveBeenCalledTimes(0);
+
+    // Drop and reconnect.
+    channel().trigger("CHANNEL_ERROR");
+    const edited_at = new Date(Date.UTC(2026, 11, 11)).toISOString();
+    fetchMessages.mockResolvedValueOnce([
+      msg(61),
+      msg(60),
+      msg(59, { content: "edited 59", edited_at }),
+      msg(58, { content: "[message deleted]", is_deleted: true }),
+      ...newestFirst(12, 57),
+    ]);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Exactly 1 request (collapsed from 2 sequential requests).
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(fetchMessages).toHaveBeenCalledWith("c1", {
+      limit: FIRST_PAGE_LIMIT,
+    });
+    // Older history m1-m11 was NOT trimmed because since (m60) was in the page.
+    expect(cachedIds()).toHaveLength(61);
+    expect(cache()?.byId.m1).toBeDefined();
+    expect(cache()?.byId.m61).toBeDefined();
+    expect(cache()?.byId.m59?.content).toBe("edited 59");
+    expect(cache()?.byId.m58?.is_deleted).toBe(true);
+    expect(kv.get("chat:lastSeen:c1")).toBe("m61");
+    expect(readNotices("c1", "u1", kv)).toEqual([]);
+  });
+
+  test("single-request held reconnect with since absent drops purged rows on short page and trims holes on full page", async () => {
+    inbox().trigger("SUBSCRIBED");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRows(emptyCache(), newestFirst(1, 10)),
+    );
+    kv.set("chat:lastSeen:c1", "m10");
+
+    // Short page without m10 -> m8-m10 were purged.
+    fetchMessages.mockResolvedValueOnce(newestFirst(1, 7));
+    chatRealtime.subscribe("c1");
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(cachedIds()).toEqual(["m1", "m2", "m3", "m4", "m5", "m6", "m7"]);
+    expect(kv.get("chat:lastSeen:c1")).toBe("m7");
+
+    // Full page without m7 -> >FIRST_PAGE_LIMIT new messages arrived, trim holes.
+    fetchMessages.mockClear();
+    channel().trigger("CHANNEL_ERROR");
+    fetchMessages.mockResolvedValueOnce(
+      newestFirst(101, 100 + FIRST_PAGE_LIMIT),
+    );
+    await vi.advanceTimersByTimeAsync(1_000);
+    channel().trigger("SUBSCRIBED");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMessages).toHaveBeenCalledTimes(1);
+    expect(cachedIds()).toHaveLength(FIRST_PAGE_LIMIT);
+    expect(oldestConfirmed(cache())?.id).toBe("m101");
+    expect(kv.get("chat:lastSeen:c1")).toBe(`m${100 + FIRST_PAGE_LIMIT}`);
   });
 });
