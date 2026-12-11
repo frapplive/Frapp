@@ -381,6 +381,10 @@ export class EventSeriesService {
       check_in_opens_minutes: parent.check_in_opens_minutes,
       // A weekly chapter meeting is a chapter meeting every week.
       event_type_id: parent.event_type_id,
+      // A weekly committee meeting shows in its channel every week (#7689).
+      ...(parent.shows_in_channel_id
+        ? { shows_in_channel_id: parent.shows_in_channel_id }
+        : {}),
       // Whoever made the series made each of its meetings.
       created_by: parent.created_by,
     }));

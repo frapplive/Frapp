@@ -62,6 +62,12 @@ export const FEATURE_EVENTS = {
     feature: 'events',
     properties: ['count'],
   },
+  // An item added to a meeting's agenda by anyone invited (#7689): whether
+  // it came from a chat message, never its words.
+  'event-agenda-item-added': {
+    feature: 'events',
+    properties: ['from_chat'],
+  },
   // Absence excuses (#3735): never the reason a member wrote.
   'event-excuse-sent': {
     feature: 'events',

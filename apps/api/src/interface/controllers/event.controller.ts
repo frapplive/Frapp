@@ -19,6 +19,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { EventService } from '../../application/services/event.service';
+import { EventChannelService } from '../../application/services/event-channel.service';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
@@ -34,6 +35,8 @@ import {
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import {
+  AddEventAgendaItemDto,
+  ChannelMeetingDto,
   CreateEventDto,
   CreateEventResponseDto,
   DeleteEventQueryDto,
@@ -52,7 +55,10 @@ import { VerifySessionLocally } from '../decorators/session-check.decorator';
 @RequireModule('events')
 @Controller('events')
 export class EventController {
-  constructor(private readonly eventService: EventService) {}
+  constructor(
+    private readonly eventService: EventService,
+    private readonly eventChannels: EventChannelService,
+  ) {}
 
   @Get()
   @VerifySessionLocally()
@@ -63,6 +69,22 @@ export class EventController {
     @CurrentUser('id') userId: string,
   ): Promise<EventResponseDto[]> {
     return this.eventService.findByChapter(chapterId, userId);
+  }
+
+  // Declared before `:id`, so the word is never read as an event's id.
+  @Get('channel-meetings')
+  @VerifySessionLocally()
+  @ApiOperation({
+    summary: "Each chat channel's next meeting, for the caller",
+    description:
+      "For every channel the caller can read that has one: the earliest event that hasn't ended, among the events that show in the channel and that the caller can read (#7689). An event shows in the channel it names (`shows_in_channel_id`), else in the one channel whose readers are exactly the people it invites. A channel with no such event is left out. One read for the whole chat.",
+  })
+  @ApiOkResponse({ type: [ChannelMeetingDto] })
+  async channelMeetings(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ChannelMeetingDto[]> {
+    return this.eventChannels.nextMeetings(chapterId, userId);
   }
 
   @Get(':id')
@@ -114,6 +136,11 @@ export class EventController {
     // A legacy repeat token keeps the wall clock of the device's zone (#4746).
     @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
   ) {
+    await this.eventChannels.assertShowsIn(
+      chapterId,
+      createdBy,
+      dto.shows_in_channel_id,
+    );
     return this.eventService.create(
       {
         // Server-decided keys go last so they win the spread. With the DTO
@@ -143,6 +170,11 @@ export class EventController {
     // `scope` is a control flag, not a column. Split it off here so it can never
     // reach the repository's update payload as a stray field.
     const { scope, ...patch } = dto;
+    await this.eventChannels.assertShowsIn(
+      chapterId,
+      actorId,
+      patch.shows_in_channel_id,
+    );
     return this.eventService.update(
       id,
       chapterId,
@@ -151,6 +183,46 @@ export class EventController {
       actorId,
       timeZone,
     );
+  }
+
+  @Post(':id/agenda-items')
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: "Add an item to a meeting's agenda",
+    description:
+      "Anyone who can read the event adds an item (#7689): the people it invites, and whoever can edit events. The item is stamped `added_by`, and `from_message` when it names a chat message the caller can read. Until the meeting starts it joins the agenda's own items; from the start, an editor's item goes to New business and anyone else gets `409 event.agenda_locked`; once it is over, `409 event.agenda_over`. An id the agenda already holds adds nothing. A full agenda is a 409. Answers the event as saved.",
+  })
+  @ApiCreatedResponse({ type: EventResponseDto })
+  @FeatureEvent(
+    'event-agenda-item-added',
+    ({ body }: FeatureEventInput<AddEventAgendaItemDto, EventResponseDto>) => ({
+      from_chat: body.from_message != null,
+    }),
+  )
+  async addAgendaItem(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AddEventAgendaItemDto,
+  ): Promise<EventResponseDto> {
+    return this.eventChannels.addAgendaItem(id, chapterId, userId, dto);
+  }
+
+  @Delete(':id/agenda-items/:itemId')
+  @ThrottleFanOutWrite()
+  @ApiOperation({
+    summary: "Take an item off a meeting's agenda",
+    description:
+      "The member who added the item, or whoever can edit events (#7689). The agenda's own items lock at the meeting's start (`409 event.agenda_locked`). An item already gone changes nothing. Answers the event as saved.",
+  })
+  @ApiOkResponse({ type: EventResponseDto })
+  async removeAgendaItem(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('itemId') itemId: string,
+  ): Promise<EventResponseDto> {
+    return this.eventChannels.removeAgendaItem(id, chapterId, userId, itemId);
   }
 
   @Delete(':id')

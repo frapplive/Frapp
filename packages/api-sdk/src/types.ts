@@ -2843,6 +2843,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events/channel-meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Each chat channel's next meeting, for the caller
+         * @description For every channel the caller can read that has one: the earliest event that hasn't ended, among the events that show in the channel and that the caller can read (#7689). An event shows in the channel it names (`shows_in_channel_id`), else in the one channel whose readers are exactly the people it invites. A channel with no such event is left out. One read for the whole chat.
+         */
+        get: operations["EventController_channelMeetings_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{id}": {
         parameters: {
             query?: never;
@@ -2860,6 +2880,46 @@ export interface paths {
         head?: never;
         /** Update an event */
         patch: operations["EventController_update_v1"];
+        trace?: never;
+    };
+    "/v1/events/{id}/agenda-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an item to a meeting's agenda
+         * @description Anyone who can read the event adds an item (#7689): the people it invites, and whoever can edit events. The item is stamped `added_by`, and `from_message` when it names a chat message the caller can read. Until the meeting starts it joins the agenda's own items; from the start, an editor's item goes to New business and anyone else gets `409 event.agenda_locked`; once it is over, `409 event.agenda_over`. An id the agenda already holds adds nothing. A full agenda is a 409. Answers the event as saved.
+         */
+        post: operations["EventController_addAgendaItem_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{id}/agenda-items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take an item off a meeting's agenda
+         * @description The member who added the item, or whoever can edit events (#7689). The agenda's own items lock at the meeting's start (`409 event.agenda_locked`). An item already gone changes nothing. Answers the event as saved.
+         */
+        delete: operations["EventController_removeAgendaItem_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/event-types": {
@@ -11631,6 +11691,12 @@ export interface components {
             /** @description How many meetings have tabled it so far. */
             times: number;
         };
+        EventAgendaFromMessageDto: {
+            /** Format: uuid */
+            channel_id: string;
+            /** Format: uuid */
+            message_id: string;
+        };
         EventAgendaItemDto: {
             /** @description The client's id for the item, so it keeps its place while the list is reordered or checked off. Unique within the event. */
             id: string;
@@ -11641,6 +11707,8 @@ export interface components {
             tabled_from?: components["schemas"]["EventAgendaTabledFromDto"] | null;
             /** @description Who put the item on the agenda, a user id (#7283): the agenda shows "Added by {name}". Read-only: the API stamps it on an item id it has not stored before, a save keeps the stored value for the same item id, and whatever is sent is ignored. */
             added_by?: string | null;
+            /** @description The chat message the item was added from (#7689), which the agenda links back to. Read-only: set by `POST /v1/events/:id/agenda-items`, kept by the item id on a save, and whatever is sent is ignored. */
+            from_message?: components["schemas"]["EventAgendaFromMessageDto"] | null;
             /** @description A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
             indented?: boolean;
             /** @description Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
@@ -11760,11 +11828,22 @@ export interface components {
             event_type_id: string | null;
             /**
              * Format: uuid
+             * @description The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller.
+             */
+            shows_in_channel_id?: string | null;
+            /**
+             * Format: uuid
              * @description Who made the event. Null for events made before it was recorded.
              */
             created_by: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        ChannelMeetingDto: {
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The earliest event that hasn't ended, among those that show in the channel and that the caller can read. */
+            event: components["schemas"]["EventResponseDto"];
         };
         EventDetailResponseDto: {
             /** Format: uuid */
@@ -11834,6 +11913,11 @@ export interface components {
              * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
              */
             event_type_id: string | null;
+            /**
+             * Format: uuid
+             * @description The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller.
+             */
+            shows_in_channel_id?: string | null;
             /**
              * Format: uuid
              * @description Who made the event. Null for events made before it was recorded.
@@ -11917,6 +12001,11 @@ export interface components {
              * @description One of the chapter's event types (`GET /v1/event-types`), or null for none. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400.
              */
             event_type_id?: string | null;
+            /**
+             * Format: uuid
+             * @description The chat channel whose header shows this event (#7689): the channel the event is made from, or an officer's pick. Omitted or null, the same people rule decides (the one channel whose readers are the people the event invites). A channel the caller can't read, a direct conversation, or one from another chapter is refused. Posts nothing to the channel, and shows the event there only to members who can read the event.
+             */
+            shows_in_channel_id?: string | null;
             /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.) */
             channel_id?: string;
             /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
@@ -11990,6 +12079,11 @@ export interface components {
              * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
              */
             event_type_id: string | null;
+            /**
+             * Format: uuid
+             * @description The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller.
+             */
+            shows_in_channel_id?: string | null;
             /**
              * Format: uuid
              * @description Who made the event. Null for events made before it was recorded.
@@ -12066,10 +12160,22 @@ export interface components {
              */
             event_type_id?: string | null;
             /**
+             * Format: uuid
+             * @description The chat channel whose header shows this event (#7689); null goes back to the same people rule, omitted leaves it. With `scope: 'series'` it is set on every meeting the edit rewrites. Refused as on create.
+             */
+            shows_in_channel_id?: string | null;
+            /**
              * @description Which occurrences this applies to. `instance` (default) affects only this event. `series` affects the whole recurring series from now forward — occurrences that have already started are never modified or deleted, so attendance history is preserved.
              * @enum {string}
              */
             scope?: "instance" | "series";
+        };
+        AddEventAgendaItemDto: {
+            /** @description The new item's id, made by the client, so an Add sent twice adds one item. */
+            id: string;
+            text: string;
+            /** @description The chat message the item comes from. It must be one the caller can read; the item then links back to it. */
+            from_message?: components["schemas"]["EventAgendaFromMessageDto"];
         };
         EventTypeDto: {
             /** Format: uuid */
@@ -24895,6 +25001,34 @@ export interface operations {
             };
         };
     };
+    EventController_channelMeetings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelMeetingDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     EventController_getOne_v1: {
         parameters: {
             query?: never;
@@ -24976,6 +25110,71 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_addAgendaItem_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddEventAgendaItemDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_removeAgendaItem_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponseDto"];
+                };
             };
             /** @description Error */
             default: {
