@@ -12,6 +12,8 @@ import {
   settingPhoneTarget,
   settingsMatchCount,
   useSettingsPages,
+  useWarmSettingsOnOpen,
+  useWarmSettingsPages,
   type SettingEntry,
   type SettingsArea,
   type SettingsMatchGroup,
@@ -126,6 +128,12 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const onlyPageId =
     area === "chapter" && ready && inArea.length === 1 ? inArea[0]!.id : null;
 
+  // Each page's reads start before the member gets there, as on web
+  // (#7605): the list's first few as it opens, and a row's as a finger
+  // lands on it.
+  const warm = useWarmSettingsPages(context);
+  useWarmSettingsOnOpen(warm, ready ? inArea.map((page) => page.id) : []);
+
   useEffect(() => {
     if (onlyPageId) {
       router.replace(settingsPageRoute({ id: onlyPageId }, { straight: true }));
@@ -180,6 +188,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
                     size="compact"
                     title={page.title}
                     trailing={opens}
+                    onPressIn={() => warm([page.id])}
                     onOpen={() => open(settingsPageRoute(page))}
                   />
                 ))}

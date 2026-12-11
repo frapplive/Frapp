@@ -117,9 +117,18 @@ export class MemberProfileDto {
     type: Number,
     nullable: true,
     description:
-      "The member's order within their pledge class, or chapter-wide (a roll or bond number), set by officers; or null.",
+      'The number an officer once typed for the member (#3939), or null. It no longer decides the fraternal order (#6529); `fraternal_position` does.',
   })
   order_number: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    required: false,
+    description:
+      "The member's place inside their pledge class, lowest first (#6529), or null: unplaced members follow the placed ones by last name. The chapter-wide number (1 to N across actives) is derived from class order, this and the last name; it is never stored.",
+  })
+  fraternal_position?: number | null;
 
   @ApiProperty({
     description:

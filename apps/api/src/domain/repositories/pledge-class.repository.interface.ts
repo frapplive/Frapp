@@ -1,5 +1,6 @@
 import { Member } from '../entities/member.entity';
 import {
+  ClassMemberOrder,
   PledgeClass,
   PledgeClassAssignment,
 } from '../entities/pledge-class.entity';
@@ -41,4 +42,26 @@ export interface IPledgeClassRepository {
     chapterId: string,
     assignments: PledgeClassAssignment[],
   ): Promise<Member[] | 'member_not_found' | 'class_not_found'>;
+  /**
+   * Writes each listed class's members in the order given, moving a member
+   * listed under another listed class into it, all or none
+   * (`set_fraternal_order`, #6529). `'stale'` when the lists aren't exactly
+   * the members of those classes now; `'class_not_found'` when a class isn't
+   * the chapter's.
+   */
+  setFraternalOrder(
+    chapterId: string,
+    classes: ClassMemberOrder[],
+  ): Promise<Member[] | 'stale' | 'class_not_found'>;
+  /**
+   * Puts `memberIds` at the places their typed order numbers name inside
+   * their classes, everyone else keeping the stored order
+   * (`rank_pledge_classes_by_order_number`): what a legacy editor's number
+   * change means since #6529.
+   */
+  rankClassesByOrderNumber(
+    chapterId: string,
+    classIds: string[],
+    memberIds: string[],
+  ): Promise<void>;
 }

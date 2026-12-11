@@ -1,4 +1,4 @@
-import type { InboxData } from "../web/routes.js";
+import type { WorkData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { MODEL_ASK } from "./tools-hub.js";
 
@@ -9,6 +9,7 @@ import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { incidentFacts, investigateView, investigateViews, startInvestigation, type IncidentKey } from "./investigations.js";
 import { nowLine } from "./issue-now.js";
+import { findingHref } from "./http/pages.js";
 import { createStarts, INCIDENT_BUILD_STEPS, NotStarted, notStartable, sealKey, START_STEPS, type Fire } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
@@ -20,7 +21,7 @@ import { toolNamed } from "./tools.js";
  * one start a press makes (no plan, no card), a second press that starts
  * nothing, the steps its agent reads, the narrow exception that lets only
  * that agent post a plan on an incident and only that plan be built, and
- * the button on the Inbox, Health and the incident's page. Anthropic is
+ * the button on Health and the incident's page. Anthropic is
  * never called: `fire` records what it was handed.
  */
 
@@ -309,7 +310,7 @@ describe("the tools, and the exception for an incident", () => {
     // Before its session reads get_start, nobody may post a plan on the incident.
     expect(await refused("post_plan", SESSION_I, FINDING)).toBe("#20 is a live alert, which stays with its owner. Investigate it instead.");
     const steps = await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 });
-    expect(steps).toEqual({ start: answer.start, kind: "investigate", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
+    expect(steps).toEqual({ start: answer.start, kind: "investigate", depth: "standard", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
     const { rows } = await db.query<{ bound_session: string }>("select bound_session from console.agent_starts where id = $1", [answer.start]);
     expect(rows[0]?.bound_session).toBe(SESSION_I);
     // Another session cannot take the start, or post on the incident.
@@ -396,7 +397,11 @@ describe("the tools, and the exception for an incident", () => {
     const { db, fired, run, refused, cards } = await desk([incidentItem(20), incidentItem(21)]);
     // #21: a plan from a session no investigation was bound to (written straight into the tables) is never built.
     const stray = await plan(db, 21, "o".repeat(43), minutesAgo(5));
-    expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "build", plan: stray.plan })).toBe("#21 is a live alert: only a fix an investigation found is built on it.");
+    // Its card is open, so start_agent points at answer_card (#7019); the go passed on there is refused as the alert it is.
+    expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "build", plan: stray.plan })).toMatch(/waits on card \d+\. Pass on the person's pick with answer_card/);
+    const strayCard = await cards.forPlan(Number(stray.plan));
+    expect(await refused("answer_card", "p".repeat(43), { card: strayCard?.id, option: 1, said: "Go." })).toBe("#21 is a live alert: only a fix an investigation found is built on it.");
+    expect(await cards.forPlan(Number(stray.plan))).toMatchObject({ state: "open", said: null, relayedBy: null });
     expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "plan" })).toMatch(/live alert/);
 
     // #20: investigated, its finding posted, then the recommended option picked on its card.
@@ -452,7 +457,7 @@ describe("the Now line on an incident's page", () => {
 });
 
 describe("the button on the pages", () => {
-  it("shows on the incident's page, not the Inbox, starts one investigation per press, and then reads Investigating, then Finding ready", async () => {
+  it("shows on the incident's page, not on Work, starts one investigation per press, and then reads Investigating, then Finding ready", async () => {
     const db = await copied([incidentItem(20), incidentItem(21)]);
     const fake = fakeFire();
     running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
@@ -468,10 +473,10 @@ describe("the button on the pages", () => {
     await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
 
-    // Incidents are Health's since #7076, with a red dot in the sidebar; the Inbox lists none.
-    // Not in the Inbox (#7180: its rows are agents, gaps and by-hand issues), and Health's dot says it is open.
-    const inbox = await read("/inbox.json");
-    expect(inbox.html).not.toContain("/investigate");
+    // Incidents are Health's since #7076, with a red dot in the sidebar; Work lists none.
+    // Not on Work (#7600: its rows are pieces of work, questions, agents, gaps and by-hand issues), and Health's dot says it is open.
+    const work = await read("/work.json");
+    expect(work.html).not.toContain("/investigate");
     expect(JSON.parse((await read("/shell.json")).html)).toMatchObject({ incident: true });
     expect((await read("/issues/20")).html).toContain('action="/issues/20/investigate"');
 
@@ -492,11 +497,15 @@ describe("the button on the pages", () => {
     expect(second.headers.get("location")).toMatch(/again=1/);
     expect(fake.fired).toHaveLength(1);
 
-    // Its session takes the start and posts its finding: the finding is a card in the Inbox, which counts it.
+    // Its session takes the start and posts its finding: the finding is a card on a row of Work's Needs you (#7600), which counts it.
     const id = Number(new URL(location, "http://console").searchParams.get("start"));
     await db.query("update console.agent_starts set bound_session = $2 where id = $1", [id, SESSION_I]);
     const found = await plan(db, 20, SESSION_I, NOON);
-    const after = JSON.parse((await read("/inbox.json")).html) as InboxData;
-    expect(after.decisions.map((card) => card.id)).toContain(found.card);
+    const after = JSON.parse((await read("/work.json")).html) as WorkData;
+    const row = after.sections.flatMap((section) => section.rows).find((one) => one.key === `card-${found.card}`);
+    expect(row).toMatchObject({ mark: { word: "Finding waits for an answer" }, button: { kind: "answer", card: { id: found.card } } });
+    // Health's "Finding ready" leads the owner, who answers every finding, to that row, and anyone else to the incident (#7385).
+    expect(findingHref({ card: found.card }, 20, true)).toBe(`/work#card-${found.card}`);
+    expect(findingHref({ card: found.card }, 20, false)).toBe("/issues/20");
   });
 });

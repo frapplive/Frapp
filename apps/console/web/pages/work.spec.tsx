@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 
 import { resetWords } from "../kit/meter.js";
 
-import type { InboxCard, ShellData, WorkData, WorkRow, WorkStop } from "../routes.js";
+import type { DecisionCard, ShellData, WorkData, WorkRow, WorkStop } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 import { reordered } from "./work.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 3, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 3, incident: false, agents: [], moreAgents: 0 };
 
 const track = (...states: WorkStop["state"][]): WorkStop[] => (["Plan", "Yes", "Build", "PR", "Checks", "Merged"] as const).map((name, index) => ({ name, state: states[index] ?? "ahead" }));
 
-const CARD: InboxCard = {
+const CARD: DecisionCard = {
   id: 7,
   issue: 1,
   title: "Issue 1",
@@ -41,6 +41,7 @@ const row = (key: string, over: Partial<WorkRow> = {}): WorkRow => ({
   title: `Title ${key}`,
   href: `/issues/${key.split("-")[1]}`,
   symbol: "plan",
+  mark: null,
   word: "Plan",
   detail: "Plan · Account A",
   track: track("now"),
@@ -149,7 +150,31 @@ describe("the Work page (#7420)", () => {
     fireEvent.click(within(card).getByRole("button", { name: /Build it as written/ }));
     expect((await within(rowEl("issue-1")).findByRole("status")).textContent).toBe("#1 added · 2nd up next");
     expect(router.state.location.pathname).toBe("/work");
-    expect(posts(asked)).toEqual(["POST /inbox/7/answer option=1"]);
+    expect(posts(asked)).toEqual(["POST /cards/7/answer option=1"]);
+  });
+
+  /** Work with the plan's card on #1 recommending a deep build (#7010), Deep off with this reason when given. */
+  const deepData = (deepOff: string | null): WorkData => JSON.parse(JSON.stringify(DATA).replace('"id":7,', `"depth":${JSON.stringify({ recommended: "deep", deepOff })},"id":7,`)) as WorkData;
+
+  it("starts a plan's build at the depth it recommends, which the reader may switch on its card (#7010)", async () => {
+    const { asked } = await opened("/work", (path) => (path.endsWith("/answer") ? { status: 200, body: { href: "/work#row-11", notice: "#1 added" } } : { status: 200, body: {} }), deepData(null));
+    fireEvent.click(within(rowEl("issue-1")).getByRole("button", { name: "Review the plan: #1 Title issue-1" }));
+    const card = screen.getByRole("article", { name: "A thin scroll bar" });
+    const depths = within(card).getByRole("group", { name: "Build depth" });
+    expect(within(depths).getByRole("button", { name: /Deep/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(card).getByRole("button", { name: /Build it as written \(deep\)/ })).toBeTruthy();
+    fireEvent.click(within(depths).getByRole("button", { name: "Standard" }));
+    fireEvent.click(within(card).getByRole("button", { name: /^Build it as written/ }));
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /cards/7/answer option=1&depth=standard"]));
+  });
+
+  it("holds Deep off on a card, saying why, while no account has a deep task", async () => {
+    await opened("/work", undefined, deepData("No Claude account has a deep task yet. Add one in Settings, Starting agents."));
+    fireEvent.click(within(rowEl("issue-1")).getByRole("button", { name: "Review the plan: #1 Title issue-1" }));
+    const depths = within(screen.getByRole("article", { name: "A thin scroll bar" })).getByRole("group", { name: "Build depth" });
+    const deep = within(depths).getByRole("button", { name: /Deep/ }) as HTMLButtonElement;
+    expect([deep.disabled, deep.title]).toEqual([true, "No Claude account has a deep task yet. Add one in Settings, Starting agents."]);
+    expect(within(depths).getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("starts a fix at once and draws its chip in the button's place; Merge opens GitHub in a new tab", async () => {
@@ -288,6 +313,98 @@ describe("fewer plan approvals on Work (#7017)", () => {
     document.body.innerHTML = "";
     await opened("/work", undefined, quiet);
     expect(within(rowEl("issue-4")).queryByRole("button", { name: /^Hold/ })).toBeNull();
+  });
+});
+
+describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
+  const QUESTION: DecisionCard = { ...CARD, id: 2, issue: 20, title: "Issue 20", issueHref: "/issues/20", headline: "Which name?", question: "Which name?", planHtml: null, options: [{ value: 1, label: "Short", effect: "Uses the short name.", recommended: true, builds: false, leads: "Hands the answer to the agent" }] };
+  const waitRow = (key: string, over: Partial<WorkRow>): WorkRow => row(key, { track: [], trackWords: "", ...over });
+  const WAITS: WorkData = {
+    ...DATA,
+    sections: [
+      {
+        key: "needs_you",
+        title: "Needs you",
+        empty: "Nothing needs you.",
+        folded: false,
+        rows: [
+          waitRow("card-2", { number: 20, title: "Which name?", href: "/issues/20", mark: { symbol: "wt", word: "Question waits for an answer" }, button: { kind: "answer", card: QUESTION } }),
+          waitRow("gaps-permission-comment-on-pull-requests", { number: 11, title: "Cannot reach Comment on pull requests", href: "/issues/11", mark: { symbol: "bad", word: "Stopped an agent" }, detail: "3 accounts hit it · permission", button: { kind: "grant", gaps: [3, 2, 1] } }),
+          waitRow("agent-s1", { number: 30, title: "Issue 30", href: "/agents/s1", mark: { symbol: "hand", word: "Blocked" }, button: { kind: "restart", issue: 30 } }),
+          waitRow("agent-s2", { number: 31, title: "Issue 31", href: "/agents/s2", mark: { symbol: "hand", word: "Blocked" }, button: { kind: "open", label: "Open agent", href: "/agents/s2" } }),
+          waitRow("hand-50", { number: 50, title: "[human] Step 50", href: "/issues/50", mark: { symbol: "hand", word: "By hand" }, button: { kind: "open", label: "Open #50", href: "/issues/50" } }),
+        ],
+      },
+      { key: "done", title: "Done today", empty: "Nothing merged or answered today.", folded: true, rows: [waitRow("answered-5", { number: 60, title: "Question 5?", href: "/issues/60", mark: { symbol: "ok", word: "Answered" }, detail: "Short · octo-owner" })] },
+    ],
+  };
+
+  it("draws each row with its status mark and word, no track and no empty ⋮", async () => {
+    await opened("/work", undefined, WAITS);
+    for (const [key, word] of [
+      ["card-2", "Question waits for an answer"],
+      ["gaps-permission-comment-on-pull-requests", "Stopped an agent"],
+      ["hand-50", "By hand"],
+    ]) {
+      const one = rowEl(key as string);
+      expect(within(one).getByRole("img", { name: word as string })).toBeTruthy();
+      expect(one.querySelector(".trk")).toBeNull();
+      expect(within(one).queryByRole("button", { name: /^More for/ })).toBeNull();
+    }
+    expect(rowEl("answered-5").textContent).toContain("Short · octo-owner");
+  });
+
+  it("draws what the person said under a go passed on from a chat: a link to their message, or their words (#7019)", async () => {
+    const done = (rows: WorkRow[]): WorkData => ({ ...WAITS, sections: [{ key: "done", title: "Done today", empty: "Nothing merged or answered today.", folded: false, rows }] });
+    await opened(
+      "/work",
+      undefined,
+      done([
+        waitRow("answered-6", { number: 61, title: "Build the plan for #61?", href: "/issues/61", mark: { symbol: "ok", word: "Answered" }, detail: "Picked in chat: Build it, relayed by Paul Personal", said: { href: "https://claude.ai/chat/abc" } }),
+        waitRow("answered-7", { number: 62, title: "Build the plan for #62?", href: "/issues/62", mark: { symbol: "ok", word: "Answered" }, detail: "Picked in chat: Build it, relayed by Paul Personal", said: { words: "Go ahead" } }),
+      ]),
+    );
+    const linked = within(rowEl("answered-6")).getByRole("link", { name: "their message" });
+    expect(linked.getAttribute("href")).toBe("https://claude.ai/chat/abc");
+    expect(rowEl("answered-6").textContent).toContain("Picked in chat: Build it, relayed by Paul Personal");
+    expect(rowEl("answered-7").textContent).toContain("Said: “Go ahead”");
+  });
+
+  it("presses every button it added, each landing or posting where its label says", async () => {
+    const { asked, router } = await opened(
+      "/work",
+      (path) => {
+        if (path === "/cards/2/answer") return { status: 200, body: { notice: "Answer sent" } };
+        if (path === "/gaps/granted") return { status: 200, body: { notice: "Marked granted" } };
+        if (path === "/stalls/30/restart") return { status: 200, body: { notice: "#30 added · 1st up next", href: "/work#row-80" } };
+        return { status: 404, body: { problem: "No such press." } };
+      },
+      WAITS,
+    );
+    // Answer opens the question inside its row; an option answers it, and what came of it is said over the page.
+    fireEvent.click(within(rowEl("card-2")).getByRole("button", { name: "Answer the question: Which name?" }));
+    const card = screen.getByRole("article", { name: "Which name?" });
+    expect(card.closest(".wrv")).not.toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: /Short/ }));
+    expect((await screen.findByText("Answer sent")).getAttribute("role")).toBe("status");
+    // Granted marks every gap of the one row.
+    fireEvent.click(within(rowEl("gaps-permission-comment-on-pull-requests")).getByRole("button", { name: "Granted: Cannot reach Comment on pull requests" }));
+    await screen.findByText("Marked granted");
+    // Restart gives the claim back with a fresh plan.
+    fireEvent.click(within(rowEl("agent-s1")).getByRole("button", { name: /^Restart #30/ }));
+    await screen.findByText("#30 added · 1st up next");
+    expect(posts(asked)).toEqual(["POST /cards/2/answer option=1", "POST /gaps/granted ids=3%2C2%2C1", "POST /stalls/30/restart"]);
+    // Open leads where its label says, inside the app.
+    expect(within(rowEl("agent-s2")).getByRole("link", { name: "Open agent" }).getAttribute("href")).toBe("/agents/s2");
+    // An issue's page is still the server's: a full load to the issue.
+    expect(within(rowEl("hand-50")).getByRole("link", { name: "Open #50" }).getAttribute("href")).toBe("/issues/50");
+    fireEvent.click(within(rowEl("agent-s2")).getByRole("link", { name: "Open agent" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/agents/s2"));
+  });
+
+  it("opens a question a link lands on (`/work#card-2`, where every link to a card now leads: #7385)", async () => {
+    await opened("/work#card-2", undefined, WAITS);
+    expect(await screen.findByRole("article", { name: "Which name?" })).toBeTruthy();
   });
 });
 

@@ -9,6 +9,7 @@ import {
   useRenamePledgeClass,
   usePledgeClasses,
   useReorderPledgeClasses,
+  useSetFraternalOrder,
 } from "./use-pledge-classes";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -68,6 +69,51 @@ describe("pledge class hooks", () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ["pledge-classes", CHAPTER],
     });
+  });
+
+  // #6529: a drop is drawn at once, and a refusal puts the list back.
+  it("draws a drop at once and puts the members back when it is refused", async () => {
+    const before = [
+      { id: "m1", pledge_class_id: "a", fraternal_position: 1 },
+      { id: "m2", pledge_class_id: "a", fraternal_position: 2 },
+    ];
+    queryClient.setQueryData(["members", CHAPTER], before);
+    let answer: (value: unknown) => void = () => {};
+    const client = {
+      PUT: vi.fn(
+        () => new Promise((resolve) => (answer = resolve)),
+      ),
+    };
+    const { result } = renderHook(() => useSetFraternalOrder(), {
+      wrapper: wrapperFor(client),
+    });
+    let saving: Promise<unknown> = Promise.resolve();
+    act(() => {
+      saving = result.current
+        .mutateAsync({
+          classes: [{ id: "a", member_ids: ["m2", "m1"] }],
+          places: new Map([
+            ["m2", { pledge_class_id: "a", fraternal_position: 1 }],
+            ["m1", { pledge_class_id: "a", fraternal_position: 2 }],
+          ]),
+        })
+        .catch(() => undefined);
+    });
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryData<typeof before>(["members", CHAPTER])?.[1]
+          ?.fraternal_position,
+      ).toBe(1),
+    );
+    expect(client.PUT).toHaveBeenCalledWith(
+      "/v1/pledge-classes/members-order",
+      { body: { classes: [{ id: "a", member_ids: ["m2", "m1"] }] } },
+    );
+    await act(async () => {
+      answer(refused(409));
+      await saving;
+    });
+    expect(queryClient.getQueryData(["members", CHAPTER])).toEqual(before);
   });
 
   it("refreshes the member reads after an assignment", async () => {

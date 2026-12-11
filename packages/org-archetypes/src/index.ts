@@ -84,8 +84,8 @@ export interface Archetype {
   readonly pledgeLanguage: string;
   readonly classLanguage: string;
   /**
-   * The chapter's word for a member's order number (`members.order_number`,
-   * #3939): their place within their class, or chapter-wide.
+   * The chapter's word for its fraternal order (#6529): the Directory's order
+   * view, and the number each active holds in it, 1 to N across the chapter.
    */
   readonly orderLanguage: string;
   readonly requirePresidentApprovalOnBudgetOver: number;

@@ -48,7 +48,8 @@ export function ShareButton({
   if (refer) {
     return (
       <button type="button" className={copied ? "pb yes" : "pb gh"} onClick={share} aria-live="polite">
-        {copied ? "Copied" : "Copy link"}
+        <span className={copied ? "pw off" : "pw"}>Copy link</span>
+        <span className={copied ? "pw" : "pw off"}>Copied</span>
       </button>
     );
   }

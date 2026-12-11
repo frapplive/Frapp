@@ -90,12 +90,6 @@ export async function goesOn(db: Db, issues: readonly number[]): Promise<Map<num
   return new Map(rows.map((row) => [Number(row.issue), toGo(row)]));
 }
 
-/** Whether this person gave a go still standing: only then does a Roadmap answer offer them Revoke. */
-export async function gaveAGo(db: Db, githubId: number): Promise<boolean> {
-  const { rows } = await db.query("select 1 from console.epic_goes where by_github_id = $1 and revoked_at is null limit 1", [githubId]);
-  return rows.length > 0;
-}
-
 /** Who may take a go back, or hold a step started on it: its giver, or the owner. */
 export const mayStopGo = (go: Pick<Go, "byGithubId">, who: { githubId: number; owner: boolean }) => who.owner || who.githubId === go.byGithubId;
 

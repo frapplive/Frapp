@@ -157,9 +157,9 @@ describe("groupByPledgeClass", () => {
   it("lists classes oldest first in fraternal order, each row with its chapter-wide place", () => {
     const sections = groupByPledgeClass({
       members: [
-        member("a", "Zed", { pledge_class_id: "c2", order_number: 1 }),
-        member("b", "Amy", { pledge_class_id: "c1", order_number: 2 }),
-        member("c", "Bo", { pledge_class_id: "c1", order_number: 1 }),
+        member("a", "Zed", { pledge_class_id: "c2", fraternal_position: 1 }),
+        member("b", "Amy", { pledge_class_id: "c1", fraternal_position: 2 }),
+        member("c", "Bo", { pledge_class_id: "c1", fraternal_position: 1 }),
         member("d", "Cy"),
       ],
       classes,
@@ -219,9 +219,11 @@ describe("memberFacts", () => {
           birthday_day: 4,
           phone: "+15185550142",
           email: "cole@example.edu",
-          order_number: 7,
-        },
+          // A typed number is no longer shown (#6529): the place is.
+          order_number: 3,
+        } as Parameters<typeof memberFacts>[0]["member"],
         className: "Fall 2024",
+        place: 7,
         classWord: "Pledge class",
       }).map((f) => [f.label, f.value]),
     ).toEqual([

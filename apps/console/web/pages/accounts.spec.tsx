@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountRow, AccountsData, ShellData, StartLine } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_a/fire";
 
 const TEST: StartLine = { id: 9, symbol: "ok", word: "Started", title: "Test", issue: null, detail: "Start 9 · Account A · by octo-owner · just now", sessionHref: "https://claude.ai/code/session_x" };
@@ -31,6 +31,7 @@ const account = (over: Partial<AccountRow> = {}): AccountRow => ({
   overwrites: "The one stored 1h ago is overwritten.",
   presses: ["replace", "test", "remove", "mark_limit"],
   lastTest: null,
+  deep: { ready: false, stale: false, lastTest: null },
   ...over,
 });
 
@@ -41,6 +42,7 @@ const accounts = (rows: AccountRow[], over: Partial<AccountsData> = {}): Account
   noKey: "A token can't be kept until the console is connected to GitHub.",
   prompt: { text: "You are an agent for the Frapp repository.", version: "Version 1" },
   tasks: { href: "https://claude.ai/code/routines", label: "claude.ai/code/routines", repository: "frapplive/Frapp" },
+  deepModel: { value: "Fable 5.2 medium, or Opus 5.5 high", more: "in the prompt box's model selector, with its Effort" },
   limitHours: [
     { value: 1, words: "1 hour" },
     { value: 5, words: "5 hours" },
@@ -92,6 +94,45 @@ describe("Starting agents (#7405)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Start a test agent" }));
     expect(await screen.findByText("Test agent started in Account A")).toBeTruthy();
     expect(posted(asked)).toEqual(["POST /settings/accounts/test label=Account+A"]);
+  });
+
+  it("adds a deep task by the same four steps, naming the stronger model, and stores and tests it as deep (#7010)", async () => {
+    const withAdd = account({ presses: ["replace", "test", "remove", "add_deep", "mark_limit"] });
+    const { asked, router } = await opened("/settings/accounts", accounts([withAdd]), (path) =>
+      path === "/settings/accounts/address" ? { status: 202, body: { href: "/settings/accounts?setup=Account+A&step=4&depth=deep", notice: "Start address stored" } } : undefined,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add a deep task" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add a deep task to Account A" });
+    expect(where(router)).toBe("/settings/accounts?setup=Account+A&depth=deep");
+    expect(within(dialog).getByRole("heading", { name: "Make a second scheduled task" })).toBeTruthy();
+    expect(within(dialog).getByText("Fable 5.2 medium, or Opus 5.5 high")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(where(router)).toBe("/settings/accounts?setup=Account+A&step=2&depth=deep"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    fireEvent.change(await within(dialog).findByLabelText("Token"), { target: { value: "sk-ant-oat01-secret" } });
+    fireEvent.change(within(dialog).getByLabelText("Address"), { target: { value: URL_A } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(where(router)).toBe("/settings/accounts?setup=Account+A&step=4&depth=deep"));
+    expect(posted(asked).at(-1)).toBe(`POST /settings/accounts/address label=Account+A&url=${encodeURIComponent(URL_A)}&token=sk-ant-oat01-secret&depth=deep`);
+  });
+
+  it("tests and removes the deep task from the menu, and leaves the standard one", async () => {
+    const withDeep = account({ presses: ["replace", "test", "remove", "replace_deep", "test_deep", "remove_deep", "mark_limit"], deep: { ready: true, stale: false, lastTest: null } });
+    const { asked } = await opened("/settings/accounts", accounts([withDeep]), (path) =>
+      path === "/settings/accounts/test" ? { status: 201, body: { href: "/settings/accounts", notice: "Test agent started in Account A" } } : path === "/settings/accounts/remove" ? { status: 200, body: { href: "/settings/accounts", notice: "Removed" } } : undefined,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Test the deep task" }));
+    expect(await screen.findByText("Test agent started in Account A")).toBeTruthy();
+    expect(posted(asked)).toEqual(["POST /settings/accounts/test label=Account+A&depth=deep"]);
+    fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove the deep task" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove the deep task of Account A" });
+    expect(within(dialog).getByText(/standard ones still are/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText("Type the account's name to remove it"), { target: { value: "Account A" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove the deep task" }));
+    await waitFor(() => expect(posted(asked).at(-1)).toBe("POST /settings/accounts/remove label=Account+A&typed=Account+A&depth=deep"));
   });
 
   it("marks one's own account at its limit for the hours picked, and offers Its limit has lifted while it is", async () => {

@@ -133,7 +133,6 @@ function timingOf(response: Response) {
 }
 
 const PAGES = [
-  "/inbox.json",
   "/roadmap/issues.json",
   "/issues/1",
   "/work.json",
@@ -156,8 +155,7 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
   // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
   // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
-  // The Inbox is a React page (#7180): its read, with no sidebar and no account marks (the shell's own read has them).
-  "/inbox.json": 29,
+  // The Inbox was a React page (#7180) whose read folded into Work's (#7600).
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
   // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it). Measured 7.
@@ -166,8 +164,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/issues/1": 45,
   // Work's read (#7420), with no sidebar: the running starts and the line, the reader's cards, the open pull requests with
   // their fix views and presses, today's merges and the titles of what rows wait on.
-  // Measured 15. One more for the steps started on an epic's go (#7017, goes.ts `goStarts`): one query, read beside the others.
-  "/work.json": 16,
+  // Measured 15. Since #7600 it also reads what was the Inbox's (home.ts `waitingOn` for agents, gaps, by-hand issues and
+  // stuck claims, what an answer to each question does now, and the cards answered today): measured 28, where the
+  // Inbox's own read was 29. One more for the steps started on an epic's go (#7017, goes.ts `goStarts`), read beside the others.
+  "/work.json": 29,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,
@@ -442,7 +442,9 @@ describe("queries per page", () => {
       // The first load warms what is kept a while (the comments, GitHub's grant); the second is a click. A JSON read's
       // second load is its kept answer (server.ts `keptJson`), so its first is the one counted.
       const first = await browser.get(path);
-      const response = path.endsWith(".json") ? first : await browser.get(path);
+      // All issues' read is never kept (roadmap-http.ts), so, like a page, its second load is the click; it was measured after
+      // the Inbox's read warmed GitHub's grant until #7600 deleted that read.
+      const response = path.endsWith(".json") && path !== "/roadmap/issues.json" ? first : await browser.get(path);
       expect(response.status).toBe(200);
       const { queries } = timingOf(response);
       const bytes = (await response.arrayBuffer()).byteLength;
@@ -475,14 +477,14 @@ describe("queries per page", () => {
  * Health's Overview is a JSON read since #7183 (server.ts `keptJson`): a second load with nothing announced is its kept
  * answer, so it reads the session alone. Its fresh round trip and session count are read when the answer is made again.
  */
-const WARM_MOST = { "/inbox.json": 1, "/roadmap.json": 1, "/issues/1": 4, "/health.json": 1 } as const;
+const WARM_MOST = { "/work.json": 1, "/roadmap.json": 1, "/issues/1": 4, "/health.json": 1 } as const;
 
 describe("what #7177 changed", () => {
   it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {
     const live = createLive();
     const { browser, running } = await console_(OWNER, undefined, { keptMs: 60_000, savedState: true, live });
     // A first load: the saved state's refresh at boot runs behind it, and its rows are read only once it has landed.
-    await browser.get("/inbox");
+    await browser.get("/work");
     const counts: Record<string, { cold: number; warm: number }> = {};
     for (const path of Object.keys(WARM_MOST) as (keyof typeof WARM_MOST)[]) {
       // The first load warms what is kept beyond these reads (the comments, GitHub's grant); a change then makes the next one cold.

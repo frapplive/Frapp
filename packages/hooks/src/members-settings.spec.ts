@@ -17,6 +17,7 @@ describe("membersPageRows", () => {
           ...CONFIG,
           "members:invite",
           "members:view",
+          "members:order",
           "roles:manage",
         ],
       }),
@@ -39,12 +40,17 @@ describe("membersPageRows", () => {
       classes: false,
       names: false,
     });
-    // The classes take `roles:manage` and the `members:view` their reads do.
-    expect(membersPageRows({ permissions: ["roles:manage"] }).classes).toBe(
+    // The classes take `members:order` (#6529) and the `members:view` their
+    // reads do; `roles:manage` alone no longer opens them.
+    expect(membersPageRows({ permissions: ["members:order"] }).classes).toBe(
       false,
     );
     expect(
       membersPageRows({ permissions: ["roles:manage", "members:view"] })
+        .classes,
+    ).toBe(false);
+    expect(
+      membersPageRows({ permissions: ["members:order", "members:view"] })
         .classes,
     ).toBe(true);
   });

@@ -27,7 +27,8 @@ import { NEVER_PICKED_UP, type AnyKind } from "./starts.js";
 export const USAGE_DAYS = 7;
 
 export interface UsageWindow {
-  starts: { plan: number; build: number; test: number; answer: number; chore: number; investigate: number; resume: number; job: number; failed: number };
+  /** By kind; `deep` counts again those of them that fired the account's deep task (#7010), which spend its usage faster. */
+  starts: { plan: number; build: number; test: number; answer: number; chore: number; investigate: number; resume: number; job: number; failed: number; deep: number };
   sessions: number;
   /** Tool calls: what an agent asked the console to do, not the handshakes around them. */
   calls: number;
@@ -58,7 +59,7 @@ export interface AccountUsage {
 
 const keyOf = (githubId: number | string, label: string) => `${Number(githubId)}\n${label}`;
 
-const emptyWindow = (): UsageWindow => ({ starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, failed: 0 }, sessions: 0, calls: 0, hours: 0 });
+const emptyWindow = (): UsageWindow => ({ starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, failed: 0, deep: 0 }, sessions: 0, calls: 0, hours: 0 });
 
 /** Hours to one decimal place, as a page and a tool both show them. */
 const tenths = (hours: number) => Math.round(hours * 10) / 10;
@@ -101,8 +102,8 @@ export async function accountUsage(db: Db, now: Date): Promise<Map<string, Accou
         "group by k.github_id, k.label, c.session_id, day",
       [since, bounds, now],
     ),
-    db.query<{ account_github_id: string | number; account_label: string; kind: AnyKind; outcome: string; reason: string | null; created_at: Date | string }>(
-      "select account_github_id, account_label, kind, outcome, reason, created_at from console.agent_starts where created_at >= $1 and created_at <= $2",
+    db.query<{ account_github_id: string | number; account_label: string; kind: AnyKind; outcome: string; reason: string | null; created_at: Date | string; depth: string }>(
+      "select account_github_id, account_label, kind, outcome, reason, created_at, depth from console.agent_starts where created_at >= $1 and created_at <= $2",
       [since, now],
     ),
     db.query<{ github_id: string | number; label: string; hit_at: Date | string; until: Date | string | null; set_by_login: string; by_agent: boolean }>(
@@ -177,7 +178,10 @@ export async function accountUsage(db: Db, now: Date): Promise<Map<string, Accou
     if (!failed) (account.days[day] as AccountUsage["days"][number]).starts += 1;
     for (const window of today ? [account.today, account.lastSevenDays] : [account.lastSevenDays]) {
       if (failed) window.starts.failed += 1;
-      else window.starts[row.kind] += 1;
+      else {
+        window.starts[row.kind] += 1;
+        if (row.depth === "deep") window.starts.deep += 1;
+      }
     }
   }
 

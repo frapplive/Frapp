@@ -59,10 +59,22 @@ export interface ChatPushForwardedCopy {
   deleted?: unknown;
 }
 
+/**
+ * The dashboard origins a record mention is read on besides production's
+ * (#7609): `APP_URL`, read from the environment as the check-in link reads it
+ * (`attendance.service.ts`), so on staging a staging dashboard's address
+ * reads "a document" in a push and reminds about a task as a production
+ * token does. Unset: production's alone.
+ */
+export function ownMentionOrigins(): string[] {
+  const own = process.env.APP_URL?.trim();
+  return own ? [own] : [];
+}
+
 /** A body as the push shows it: no object boxes, no title markers, trimmed. */
 function plain(content: string): string {
   return withoutTitleMarkers(
-    plainRecordMentions(withoutObjectReplacement(content)),
+    plainRecordMentions(withoutObjectReplacement(content), ownMentionOrigins()),
   ).trim();
 }
 

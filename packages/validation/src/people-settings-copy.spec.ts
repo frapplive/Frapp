@@ -66,10 +66,10 @@ describe("moveId", () => {
 describe("deletePledgeClassConfirm", () => {
   it("says how many are left without one", () => {
     expect(deletePledgeClassConfirm("Fall 2024", 5).body).toBe(
-      "Its 5 members are left without one. They keep their number.",
+      "Its 5 members are left without one.",
     );
     expect(deletePledgeClassConfirm("Fall 2024", 1).body).toBe(
-      "Its 1 member is left without one. They keep their number.",
+      "Its 1 member is left without one.",
     );
     expect(deletePledgeClassConfirm("Fall 2024", 0).body).toBe(
       "No members are in it.",

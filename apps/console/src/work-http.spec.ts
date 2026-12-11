@@ -156,6 +156,7 @@ describe("the Work read of the line", () => {
         title: "Issue 1",
         href: "/issues/1",
         symbol: "plan",
+        mark: null,
         word: "Starting",
         detail: "Plan · Account A",
         track: [

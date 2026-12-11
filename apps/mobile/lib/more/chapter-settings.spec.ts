@@ -42,10 +42,14 @@ describe("chapterSettingsAccess", () => {
   });
 
   // #6029: each row shows to whoever web's tab shows to, with the reads it takes.
-  it("offers Pledge class to a roles manager and Member fields to a config viewer", () => {
+  it("offers Pledge class to a members:order holder and Member fields to a config viewer", () => {
+    expect(
+      chapterSettingsAccess(["members:order", "members:view"]).pledgeClasses,
+    ).toBe(true);
+    // #6529: the class writes moved off roles:manage.
     expect(
       chapterSettingsAccess(["roles:manage", "members:view"]).pledgeClasses,
-    ).toBe(true);
+    ).toBe(false);
     expect(chapterSettingsAccess(["members:view"]).pledgeClasses).toBe(false);
     expect(chapterSettingsAccess(["chapter-config:view"]).memberFields).toBe(
       true,

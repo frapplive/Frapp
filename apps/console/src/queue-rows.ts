@@ -61,7 +61,8 @@ export async function lineUpGivenBack(tx: Db, start: number, now: Date): Promise
  */
 export async function reopenCard(tx: Db, plan: number): Promise<void> {
   const { rows } = await tx.query<{ id: string | number }>(
-    "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, go_id = null " +
+    "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, " +
+      "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, go_id = null " +
       "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
       "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false)) returning id",
     [plan],

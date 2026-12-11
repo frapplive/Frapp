@@ -874,12 +874,14 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "class",
       "new member class",
       "cohort",
+      "fraternal order",
       "order number",
       "roll number",
     ],
-    // The row's gate (`chapterSettingsAccess`): the tab's `roles:manage`
+    // The row's gate (`chapterSettingsAccess`): the tab's `members:order`
+    // (#6529; `roles:manage` until then), the key every class write takes,
     // with the `members:view` its list and roster reads take.
-    requires: ["roles:manage", "members:view"],
+    requires: ["members:order", "members:view"],
     web: { page: "classes", anchor: "settings-classes" },
     // `/v1/pledge-classes` refuses a council (ChapterGuard).
     phone: { screen: "/pledge-classes", chapterOnly: true },

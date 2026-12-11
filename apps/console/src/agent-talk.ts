@@ -19,7 +19,7 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
-import { notStartable, type AnyKind } from "./starts.js";
+import { notStartable, type AnyKind, type Depth } from "./starts.js";
 import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
@@ -405,6 +405,8 @@ export interface WorkingAgent extends SeenAgent {
   kind: AnyKind | null;
   /** The number of the start that made it, matched the same way. Null for a session the console did not start, or one that checked in with no link. */
   start: number | null;
+  /** Which of its account's tasks that start fired (#7010); null with no start. */
+  depth?: Depth | null;
   /** What is true of its work, as one sentence (facts.ts `stateSentence`). */
   summary: StateSentence;
 }
@@ -434,8 +436,8 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
         )
       : Promise.resolve({ rows: [] }),
     links.length
-      ? db.query<{ id: string | number; kind: AnyKind; session_url: string }>(
-          `select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from '${SESSION_ID}') = any($1::text[]) order by id desc`,
+      ? db.query<{ id: string | number; kind: AnyKind; session_url: string; depth: Depth }>(
+          `select id, kind, session_url, depth from console.agent_starts where session_url = any($1::text[]) or substring(session_url from '${SESSION_ID}') = any($1::text[]) order by id desc`,
           [links],
         )
       : Promise.resolve({ rows: [] }),
@@ -452,10 +454,10 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card), standing: standingOf(plan) });
     if (plan.by_session && !own.has(plan.by_session)) own.set(plan.by_session, { id: Number(plan.id), state: plan.state });
   }
-  const made = new Map<string, { id: number; kind: AnyKind }>();
+  const made = new Map<string, { id: number; kind: AnyKind; depth: Depth }>();
   for (const start of started.rows) {
     const key = sessionKey(start.session_url);
-    if (!made.has(key)) made.set(key, { id: Number(start.id), kind: start.kind });
+    if (!made.has(key)) made.set(key, { id: Number(start.id), kind: start.kind, depth: start.depth === "deep" ? "deep" : "standard" });
   }
   return seen.map((agent) => {
     const on = agent.workingOn === null ? undefined : found.get(agent.workingOn);
@@ -483,13 +485,14 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
       ownPlan,
       kind,
       start: madeIt?.id ?? null,
+      depth: madeIt?.depth ?? null,
       summary,
     };
   });
 }
 
 /** One row of agents: the newest session on an issue in one account, and the sessions before it there. */
-/** What an agent is working on, in words: its issue's title, or what it names when the copy holds none. One rule for the Inbox and the Agents pages. */
+/** What an agent is working on, in words: its issue's title, or what it names when the copy holds none. One rule for Work and the Agents pages. */
 export const workTitle = (agent: Pick<WorkingAgent, "work" | "title" | "workingOn">) => agent.work?.title ?? agent.title ?? (agent.workingOn === null ? "No issue named" : `Issue #${agent.workingOn}`);
 
 export interface AgentRow extends WorkingAgent {

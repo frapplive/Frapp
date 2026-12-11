@@ -7,6 +7,7 @@ import {
   statusOf,
 } from "@repo/api-sdk";
 import {
+  FRATERNAL_ORDER_WORDS,
   OFFLINE_COPY,
   refusalCopy,
   SERVER_BUSY_COPY,
@@ -233,4 +234,18 @@ export function describeLoadFailure(error: unknown): string {
   if (status === undefined) return OFFLINE_COPY;
   if (status === 401) return LOAD_FAILURE_SIGN_IN_COPY;
   return errorCopy(error, LOAD_FAILURE_SERVER_COPY);
+}
+
+/**
+ * What a refused fraternal order write says (#6529), on web and the phone: a
+ * 409 is someone else's change to the class since it was read, and anything
+ * else reads as `errorCopy` reads it.
+ */
+export function fraternalOrderErrorCopy(
+  error: unknown,
+  fallback: string,
+): string {
+  return statusOf(error) === 409
+    ? FRATERNAL_ORDER_WORDS.conflict
+    : errorCopy(error, fallback);
 }

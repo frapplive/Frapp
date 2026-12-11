@@ -16,7 +16,11 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/x/messages" }));
+const prefetch = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/x/messages",
+  useRouter: () => ({ prefetch }),
+}));
 vi.mock("@/lib/auth/session", () => ({
   signOutCurrentSession: () => Promise.resolve(),
 }));
@@ -181,6 +185,11 @@ describe("your menu", () => {
       );
       expect(onOpen).toHaveBeenLastCalledWith(path);
     }
+    // Settings and Appearance are fetched as the menu opens (#7605).
+    expect(prefetch).toHaveBeenCalledWith("/settings", { kind: "full" });
+    expect(prefetch).toHaveBeenCalledWith("/settings/appearance", {
+      kind: "full",
+    });
   });
 
   // Corners and spacing moved to its own page (#6720).

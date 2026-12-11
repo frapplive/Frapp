@@ -8,7 +8,7 @@ import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
 import { holdsSecret } from "./secret-shapes.js";
-import type { AccountsData, AgentsData, InboxData, IssuesData, ShellData } from "../web/routes.js";
+import type { AccountsData, AgentsData, IssuesData, ShellData, WorkData, WorkRow } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -286,7 +286,7 @@ describe("an account that needs its person (#6879)", () => {
   });
 });
 
-describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
+describe("the old Hub landing (#6948), and what waits on the reader on Work (#7180, #7600)", () => {
   async function signedIn(items: Stored[], account = OWNER) {
     const db = await copied(items);
     running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER] });
@@ -297,19 +297,24 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
       const html = await response.text();
       return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
     };
-    const inbox = async () => (await (await browser.get("/inbox.json")).json()) as InboxData;
+    /** What was the Inbox's (#7600): Work's Needs you rows that are no piece of work. */
+    const inbox = async (): Promise<{ hands: WorkRow[] }> => {
+      const work = (await (await browser.get("/work.json")).json()) as WorkData;
+      return { hands: (work.sections.find((section) => section.key === "needs_you")?.rows ?? []).filter((row) => row.mark !== null) };
+    };
     const json = async <T,>(path: string) => (await (await browser.get(path)).json()) as T;
     return { db, page, first, inbox, json };
   }
 
-  it("is gone: signing in lands on the Inbox, which is a React page", async () => {
+  it("is gone: signing in lands on Work, which is a React page (#7600)", async () => {
     const { page, first } = await signedIn(TRACKER);
     expect(first.headers.get("location")).toBe("/");
-    expect((await page("/")).location).toBe("/inbox");
-    const inbox = await page("/inbox");
-    expect(inbox.status).toBe(200);
-    expect(inbox.html).toContain('<div id="app">');
-    for (const absent of ["Agents now", "All of Health", "Back to the Hub", "Everything for you"]) expect(inbox.text).not.toContain(absent);
+    expect((await page("/")).location).toBe("/work");
+    const work = await page("/work");
+    expect(work.status).toBe(200);
+    expect(work.html).toContain('<div id="app">');
+    for (const absent of ["Agents now", "All of Health", "Back to the Hub", "Everything for you"]) expect(work.text).not.toContain(absent);
+    expect((await page("/inbox")).location).toBe("/work");
   });
 
   it("sends each old Show all link where that kind lives now", async () => {
@@ -317,8 +322,9 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     const expected: Record<string, string> = {
       // Ready pull requests live on Work's Needs you (#7420), and account warnings on Settings (#7180).
       merge: "/work",
-      agents: "/inbox",
-      gaps: "/inbox",
+      // What was the Inbox's is Work's Needs you (#7600).
+      agents: "/work#needs_you",
+      gaps: "/work#needs_you",
       // Every stalled claim is a row on the Roadmap's Stuck list (#7173, #7181).
       stalled: "/roadmap?show=stuck",
       // Health › Agents is the accounts' one home (#7183).
@@ -337,7 +343,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     }
     // The Hub's own address has no page: it goes to Work, which has its place in the sidebar (#7179, #7420).
     expect((await page("/hub?show=<script>")).location).toBe("/work");
-    expect((await page("/?show=<script>")).location).toBe("/inbox");
+    expect((await page("/?show=<script>")).location).toBe("/work");
   });
 
   it("holds and counts only what waits on the reader: their agents, and their by-hand issues; no merges, no accounts (#7180)", async () => {
@@ -345,26 +351,26 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     await accounts(db);
     await agent(db, OWNER, "a", "blocked", 5, 33);
     const read = await inbox();
-    // The blocked agent leads to its page; the owner's `[human]` issues (nobody assigned) to theirs, by priority; not the parked one.
-    expect(read.hands.map((hand) => [hand.key, hand.href, hand.symbol])).toEqual([
-      ["agent-a", "/agents/a", expect.any(String)],
-      ["issue-22", "/issues/22", "hand"],
-      ["issue-21", "/issues/21", "hand"],
+    // The blocked agent opens its page; the owner's `[human]` issues (nobody assigned) open theirs, by priority; not the parked one.
+    expect(read.hands.map((hand) => [hand.key, hand.href, hand.mark?.symbol, hand.button])).toEqual([
+      ["agent-a", "/agents/a", expect.any(String), { kind: "open", label: "Open agent", href: "/agents/a" }],
+      ["hand-22", "/issues/22", "hand", { kind: "open", label: "Open #22", href: "/issues/22" }],
+      ["hand-21", "/issues/21", "hand", { kind: "open", label: "Open #21", href: "/issues/21" }],
     ]);
-    expect(read.hands[1]).toMatchObject({ title: "Check on a phone", word: "By hand", grant: null });
+    expect(read.hands[1]).toMatchObject({ title: "Check on a phone", word: "By hand", track: [] });
     // The ready pull request, the incident, triage and the accounts that need setting up live elsewhere.
     const said = JSON.stringify(read);
     for (const absent of ["Pull 10", "Staging is drifting", "Something odd", "Account B", "Account C"]) expect(said).not.toContain(absent);
-    // The sidebar's counts (web/shell/sidebar.tsx): what waits on the reader, and how many pull requests are ready to merge,
-    // which everyone sees, the owner too: they are counted on Work alone (#7420). An open incident is a red dot on Health, with no number.
-    expect(await json<ShellData>("/shell.json")).toMatchObject({ inbox: 3, work: 1, incident: true });
+    // The sidebar's one count (web/shell/sidebar.tsx, #7600): Needs you's rows, the ready pull request, which everyone sees,
+    // the owner too (#7420), and the three above. An open incident is a red dot on Health, with no number.
+    expect(await json<ShellData>("/shell.json")).toMatchObject({ work: 4, incident: true });
   });
 
   it("holds for someone else only what is theirs, and keeps their Work number", async () => {
     const { inbox, json } = await signedIn(TRACKER, OTHER);
-    expect((await inbox()).hands.map((hand) => hand.key)).toEqual(["issue-24"]);
+    expect((await inbox()).hands.map((hand) => hand.key)).toEqual(["hand-24"]);
     // The incident is the owner's, but the dot says one is open to everyone.
-    expect(await json<ShellData>("/shell.json")).toMatchObject({ inbox: 1, work: 1, incident: true });
+    expect(await json<ShellData>("/shell.json")).toMatchObject({ work: 2, incident: true });
   });
 
   it("draws no Health dot while no incident is open", async () => {
@@ -387,7 +393,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     expect(hand.allSections).toBe("/roadmap?tab=issues");
   });
 
-  it("says an account that needs its person on Health › Agents and Starting agents, not in the Inbox (#7180, #7183)", async () => {
+  it("says an account that needs its person on Health › Agents and Starting agents, not on Work (#7180, #7183)", async () => {
     const { db, page, inbox, json } = await signedIn([]);
     await accounts(db);
     await account(db, OWNER, "Account E", PROMPT_VERSION, false);
@@ -396,7 +402,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     await account(db, OWNER, "Account G", PROMPT_VERSION);
     await started(db, "Account G", 15, "started");
     expect((await inbox()).hands).toEqual([]);
-    expect((await json<ShellData>("/shell.json")).inbox).toBe(0);
+    expect((await json<ShellData>("/shell.json")).work).toBe(0);
     const agents = await page("/health/agents.json");
     const rows = (JSON.parse(agents.html) as AgentsData).accounts;
     const rowOf = (label: string) => rows.find((row) => row.label === `Account ${label}`);
@@ -416,8 +422,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     // Starting agents shows every account, with the row's one state from the same rule (facts.ts `accountState`).
     const settings = await json<AccountsData>("/settings/accounts.json");
     const said = (label: string) => settings.accounts.find((row) => row.label === `Account ${label}`)?.lines.map((line) => line.text).join(" ") ?? "";
-    expect(said("B")).toContain("Saved prompt has not reported a version");
-    expect(said("A")).toContain("Runs the current prompt");
+    expect(said("B")).toContain("prompt has not reported a version");
+    expect(said("A")).toContain("current prompt");
     expect(said("F")).toContain("Anthropic did not take the token. Make a new one in this account.");
     expect(said("E")).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
     expect(settings.accounts.filter((row) => row.word === "Needs setup").map((row) => row.label)).toEqual(expect.arrayContaining(["Account B", "Account C", "Account E", "Account F"]));
@@ -440,8 +446,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
 
   it("holds nothing for a reader with nothing of theirs, and draws no badge", async () => {
     const { inbox, json } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
-    expect(await inbox()).toEqual({ words: expect.any(Object), decisions: [], hands: [], answered: 0 });
-    expect((await json<ShellData>("/shell.json")).inbox).toBe(0);
+    expect(await inbox()).toEqual({ hands: [] });
+    expect((await json<ShellData>("/shell.json")).work).toBe(0);
   });
 
   it("hands a title over as text, for the page to draw as text", async () => {

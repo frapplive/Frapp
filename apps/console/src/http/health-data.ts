@@ -72,15 +72,17 @@ const CHECKS: Record<NonNullable<RepoHealth["checks"]>["state"], { symbol: Statu
 };
 
 /** What an incident's row ends with (#7059), from investigate-view.ts's one rule. */
-function investigateOf(view: InvestigateView | undefined): IncidentAction {
+function investigateOf(view: InvestigateView | undefined, issue: number, owner: boolean): IncidentAction {
   if (!view) return null;
   if (view.kind === "investigate") return { kind: "press" };
   if (view.kind === "investigating") return { kind: "words", words: "Investigating" };
-  if (view.kind === "finding") return { kind: "link", label: "Finding ready", href: findingHref(view) };
+  if (view.kind === "finding") return { kind: "link", label: "Finding ready", href: findingHref(view, issue, owner) };
   return { kind: "words", words: view.words };
 }
 
 export interface OverviewFacts {
+  /** Whether the reader is the owner, who answers every finding: anyone else's "Finding ready" opens the incident (#7385). */
+  owner?: boolean;
   uptime: readonly UptimeRow[];
   repo: Loaded<RepoHealth>;
   incidentsCopied: ReadonlySet<number>;
@@ -93,7 +95,7 @@ export interface OverviewFacts {
 }
 
 /** `GET /health.json` from what the server read. */
-export function overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now }: OverviewFacts): HealthData {
+export function overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now, owner = false }: OverviewFacts): HealthData {
   const data = repo.data;
   const checks = data?.checks ? healthLine(CHECKS[data.checks.state].symbol, CHECKS[data.checks.state].word, "Checks on main", `${shortSha(data.checks.sha)} · ${ago(data.checks.at, now)}`) : null;
   return {
@@ -111,7 +113,7 @@ export function overviewOf({ uptime, repo, incidentsCopied, investigations, line
             detail: `Changed ${agoInline(incident.changedAt, now)} · #${incident.number}`,
             symbol: running ? "run" : "bad",
             word: running ? "Investigating" : "Open incident",
-            investigate: investigateOf(view),
+            investigate: investigateOf(view, incident.number, owner),
           };
         })
       : null,

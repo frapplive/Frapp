@@ -60,14 +60,18 @@ function sortOption(value: DirectorySort, label: string): DirectorySortOption {
 }
 
 /**
- * The sorts a list offers. Actives: Name, Office, the chapter's word for a
- * pledge class while it keeps classes, then Most points and Most service
+ * The sorts a list offers. Actives: Name, Office, the order view under the
+ * chapter's word for its order while it keeps classes, then Most points and Most service
  * hours while their module is on. Alumni: Name and Class year (R8Phones'
  * alumni, grouped by the year they graduated). Invited has no sort.
  */
 export function directorySorts(input: {
   list: DirectoryList;
-  /** The chapter's word for a pledge class ("Pledge class", "Line"), or `null` when it keeps none. */
+  /**
+   * The chapter's word for its order ("Fraternal order", "Bond number",
+   * `vocab("order")`), naming the order view (#6529, decision 3), or `null`
+   * when it keeps no classes.
+   */
   classWord: string | null;
   points: boolean;
   service: boolean;
@@ -404,10 +408,14 @@ export function memberFacts(input: {
     birthday_day?: number | null;
     phone?: string | null;
     email?: string | null;
-    order_number?: number | null;
   };
   /** The member's class's name, or `null`. */
   className: string | null;
+  /**
+   * The member's place in the chapter's fraternal order (#6529), 1 to N
+   * across actives, or `null`. Never the order number an officer once typed.
+   */
+  place?: number | null;
   /** The chapter's word for a pledge class. */
   classWord: string;
 }): MemberFact[] {
@@ -429,8 +437,7 @@ export function memberFacts(input: {
     push("company", DIRECTORY_WORDS.worksAt, member.current_company);
     push("city", DIRECTORY_WORDS.livesIn, member.current_city);
   }
-  const number =
-    typeof member.order_number === "number" ? member.order_number : null;
+  const number = typeof input.place === "number" ? input.place : null;
   push(
     "class",
     classWord,

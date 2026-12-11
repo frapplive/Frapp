@@ -93,7 +93,16 @@ export const PERMISSION_REGISTRY: readonly PermissionDefinition[] = [
     "roles:manage",
     "chapter",
     "Manage roles",
-    "Create, edit and delete roles, give roles to members, edit pledge classes, and fix the names and graduation years of members ranked below them or at their own rank.",
+    "Create, edit and delete roles, give roles to members, and fix the names and graduation years of members ranked below them or at their own rank.",
+  ),
+  // Fraternal order (#6529; Paul, 2026-12-07): the drag in the Directory's
+  // order view, and adding, renaming, ordering and deleting pledge classes.
+  // Seeded wherever `roles:manage` is, which is who could edit classes before.
+  chapterPermission(
+    "members:order",
+    "members",
+    "Manage fraternal order",
+    "Drag members into their place in the fraternal order, and add, rename, order and delete pledge classes.",
   ),
   // Paul, 2026-11-20 (#5725): a switch a chapter turns on for its top tier,
   // so one cabinet officer can make another Stewardship Chair. Without it,

@@ -79,6 +79,7 @@ import type {
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
+  ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
@@ -914,6 +915,8 @@ export interface Database {
           p_invites: {
             token: string;
             role: string;
+            /** Since `20261210215141` (#7613). */
+            role_id: string | null;
             expires_at: string;
             email: string;
           }[];
@@ -1539,6 +1542,19 @@ export interface Database {
        * conversation first; one row with a null `message_id` when it holds
        * none, no row when it is gone or its channel is a DM.
        */
+      /**
+       * `20261210234930` (#6529). Orders listed pledge classes by typed order
+       * number: whole classes (seeding), or only `p_member_ids`, placed at
+       * their number among the stored order. Service role only.
+       */
+      rank_pledge_classes_by_order_number: {
+        Args: {
+          p_chapter_id: string;
+          p_class_ids: string[];
+          p_member_ids?: string[] | null;
+        };
+        Returns: Member[];
+      };
       read_chat_corpus_window: {
         Args: { p_chapter_id: string; p_window_id: string };
         Returns: {
@@ -2070,6 +2086,14 @@ export interface Database {
        * still holds `p_expected` and every newly given id names a live role;
        * returns the row, or none when it wrote nothing.
        */
+      /**
+       * `20261210234930` (#6529). Writes one or two classes' fraternal order,
+       * all or none; FR409 for a stale list. Service role only.
+       */
+      set_fraternal_order: {
+        Args: { p_chapter_id: string; p_classes: ClassMemberOrder[] };
+        Returns: Member[];
+      };
       set_member_role_ids: {
         Args: {
           p_chapter_id: string;

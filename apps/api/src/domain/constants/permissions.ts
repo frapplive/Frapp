@@ -36,6 +36,11 @@ export const SystemPermissions = {
   // or reacting in one channel until you unmute them. `ChatMuteService`
   // applies the rank rule; `ChannelAccessService` enforces it.
   MEMBERS_MUTE: 'members:mute',
+  // Fraternal order (#6529): drag members into their place in the order and
+  // edit the pledge classes (`PledgeClassController`). Migration
+  // `20261210234930_fraternal_order.sql` gave it to every tier and role
+  // holding `roles:manage`.
+  MEMBERS_ORDER: 'members:order',
 
   POINTS_ADJUST: 'points:adjust',
   POINTS_VIEW_ALL: 'points:view_all',
@@ -301,6 +306,8 @@ export const STARTING_ROLE_TIERS = [
       SystemPermissions.POLLS_VIEW_ALL,
       ...OFFICER_DEFAULT_PERMISSIONS,
       SystemPermissions.ROLES_MANAGE,
+      // Fraternal order (#6529): whoever managed roles edited the classes.
+      SystemPermissions.MEMBERS_ORDER,
       SystemPermissions.CHAPTER_CONFIG_VIEW,
       SystemPermissions.CHAPTER_CONFIG_MANAGE,
       SystemPermissions.PREDICTIONS_MANAGE,

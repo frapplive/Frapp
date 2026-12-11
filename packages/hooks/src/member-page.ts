@@ -222,6 +222,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
     member,
     className: dir.classNameOf(member.pledge_class_id),
     classWord: dir.classWord,
+    place: dir.placeOf(userId),
   });
   const reach = dir.reachOf(userId);
   const held = dir.heldRolesOf(member.role_ids ?? []);

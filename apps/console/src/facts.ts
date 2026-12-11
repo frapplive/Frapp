@@ -1021,7 +1021,7 @@ export const promptIsCurrent = (account: Pick<AccountFacts, "promptVersion">, ve
 
 /**
  * The one rule for whether an account needs its person (#6879), read by the
- * Inbox, Starting agents and `waiting_on`, so they cannot disagree. Null for a
+ * Health › Agents, Starting agents and `waiting_on`, so they cannot disagree. Null for a
  * healthy account. When several apply, the earliest step of setting one up
  * wins, since fixing it may clear the ones after: no start address, then its
  * connection signed out, then a start refused until the address or token is
@@ -1097,13 +1097,7 @@ export const requeues = (account: AccountFacts, now: Date, sentAt: Date) => {
 /** True when an agent can be started in the account now: it has an address, is not out of usage or near full by its meter, and picks its starts up. */
 export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "meterFullUntil" | "silentSince">, now: Date) => account.ready && !startsHeld(account, now) && !notPickingUp(account);
 
-// ── Inbox ────────────────────────────────────────────────────────────────────
-
-/**
- * The Inbox's sections (#7180), in the order it draws them, and its foot: plans waiting for a yes, the other decisions,
- * and the steps only the reader's hands can do. "Answered" is the one quiet link to the cards already answered.
- */
-export const INBOX_WORD = { decisions: "Decisions", hands: "Only you can do", answered: "Answered" } as const;
+// ── Cards ────────────────────────────────────────────────────────────────────
 
 /** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
 export const OPTION_LEADS_WORD = {

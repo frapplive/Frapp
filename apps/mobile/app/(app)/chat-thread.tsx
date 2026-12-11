@@ -1499,7 +1499,7 @@ function ChannelThreadScreen() {
   // draft still emits typing; typing into an edit does not, since nothing new
   // is on its way.
   // The sender's own task chips read again once a send counted its reminder.
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend([webAppOrigin()]);
   const taskLabelFor = useTaskMentionLabelFor();
   const staging = useComposerStaging({
     channelId,

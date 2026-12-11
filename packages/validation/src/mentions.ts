@@ -396,17 +396,9 @@ export function mentionPicksIn(
   content: string,
   picks: readonly MentionPick[],
 ): MentionPick[] {
-  if (picks.length === 0) return [];
-  const labels = new Set(picks.map((pick) => pick.label));
-  const names = [...labels]
-    .map(spacedPickLabel)
-    .filter((name): name is string => name !== null)
-    .sort((a, b) => b.length - a.length);
-  const written = new Set(
-    findMentionSpans(content, {
-      names,
-      accept: (token) => !token.includes(" ") || labels.has(token),
-    }).map((span) => span.token),
+  const written = labelsWrittenIn(
+    content,
+    picks.map((pick) => pick.label),
   );
   const seen = new Set<string>();
   const kept: MentionPick[] = [];
@@ -418,6 +410,25 @@ export function mentionPicksIn(
     kept.push({ user_id: pick.user_id, label: pick.label });
   }
   return kept;
+}
+
+/** Which of `labels` `content` still writes as a whole `@` token. */
+function labelsWrittenIn(
+  content: string,
+  labels: readonly string[],
+): Set<string> {
+  if (labels.length === 0) return new Set();
+  const wanted = new Set(labels);
+  const names = [...wanted]
+    .map(spacedPickLabel)
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => b.length - a.length);
+  return new Set(
+    findMentionSpans(content, {
+      names,
+      accept: (token) => !token.includes(" ") || wanted.has(token),
+    }).map((span) => span.token),
+  );
 }
 
 /**
@@ -490,6 +501,94 @@ function pickedTargets(
 }
 
 /**
+ * A role, tier or group a message's `@Name` reached, saved by id beside the
+ * text (#7612, `metadata.role_picks`), as {@link MentionPick} saves a member.
+ * The text stays `@Name`; the id is what still points at the set after it is
+ * renamed, so a later reader can draw the mention right.
+ *
+ * Only the server writes them, from what its own resolve reached
+ * ({@link resolveMentionTargets}), so a stored pick never names a set the
+ * message did not ping.
+ */
+export interface MentionRolePick {
+  kind: (typeof ROLE_PICK_KINDS)[number];
+  /** The role's, tier's or group's id (`MentionRole.role_id`). */
+  id: string;
+  /** The token as written after the `@`. */
+  label: string;
+}
+
+/**
+ * The kinds of set a role pick names (#7612), the one list behind
+ * {@link MentionRolePick}'s `kind`, the API's `RolePickDto` and
+ * {@link readRolePicks}, so a new kind can't be written by one and dropped
+ * by another.
+ */
+export const ROLE_PICK_KINDS = ["role", "tier", "group"] as const;
+
+/**
+ * Stored role picks (`metadata.role_picks`, #7612) read defensively: every
+ * entry with a known `kind` that {@link readPickEntries} reads (a non-empty
+ * string `id` and `label`), in order, at most {@link MAX_MENTION_PICKS}.
+ * Anything else reads as none, which a reader treats as a message from
+ * before picks: matched by name.
+ */
+export function readRolePicks(value: unknown): MentionRolePick[] {
+  if (!Array.isArray(value)) return [];
+  const picks: MentionRolePick[] = [];
+  for (const entry of value as unknown[]) {
+    if (picks.length >= MAX_MENTION_PICKS) break;
+    const kind = (entry as { kind?: unknown } | null)?.kind;
+    if (!isRolePickKind(kind)) continue;
+    const [read] = readPickEntries([entry], "id");
+    if (read) picks.push({ kind, id: read.id, label: read.label });
+  }
+  return picks;
+}
+
+function isRolePickKind(value: unknown): value is MentionRolePick["kind"] {
+  return (ROLE_PICK_KINDS as readonly unknown[]).includes(value);
+}
+
+/**
+ * An edit's role picks (#7612): the new body's own, plus each stored pick
+ * whose label the new body still writes and the new resolve gave no pick, so
+ * an edit made after the role was renamed, or while the roster couldn't be
+ * read, keeps the id the send saved. A label the edit took out takes its
+ * pick with it. At most {@link MAX_MENTION_PICKS}.
+ */
+export function editedRolePicks(
+  content: string,
+  resolved: readonly MentionRolePick[],
+  stored: readonly MentionRolePick[],
+): MentionRolePick[] {
+  const reached = new Set(resolved.map((pick) => pick.label));
+  const written = labelsWrittenIn(
+    content,
+    stored.map((pick) => pick.label),
+  );
+  return [
+    ...resolved,
+    ...stored.filter(
+      (pick) => written.has(pick.label) && !reached.has(pick.label),
+    ),
+  ].slice(0, MAX_MENTION_PICKS);
+}
+
+/** A message's resolve: who it pings, and the sets it reached by name. */
+export interface MentionTargets {
+  /** Every `users.id` mentioned, exactly as {@link resolveMentions} returns. */
+  mentions: string[];
+  /**
+   * One entry per role, tier or group a token reached that this sender may
+   * ping, once each, at most {@link MAX_MENTION_PICKS}. None for `@here` (no
+   * id of its own), for a name two roles or two tiers share (it reaches
+   * nobody), or for a set the sender may not ping (consumed, reaches nobody).
+   */
+  rolePicks: MentionRolePick[];
+}
+
+/**
  * Every `users.id` mentioned in `content`, resolved against `candidates`.
  *
  * Unresolvable tokens are dropped silently — an `@` in prose is not an error,
@@ -512,7 +611,21 @@ export function resolveMentions(
   roles: readonly MentionRole[] = [],
   picks: readonly MentionPick[] = [],
 ): string[] {
-  if (candidates.length === 0) return [];
+  return resolveMentionTargets(content, candidates, roles, picks).mentions;
+}
+
+/**
+ * {@link resolveMentions}, plus the roles, tiers and groups its tokens reached
+ * ({@link MentionRolePick}, #7612). One walk for both, so the picks a message
+ * stores can't disagree with who it pinged.
+ */
+export function resolveMentionTargets(
+  content: string,
+  candidates: readonly MentionCandidate[],
+  roles: readonly MentionRole[] = [],
+  picks: readonly MentionPick[] = [],
+): MentionTargets {
+  if (candidates.length === 0) return { mentions: [], rolePicks: [] };
 
   const inChapter = new Set(candidates.map((member) => member.user_id));
   const resolved: string[] = [];
@@ -521,6 +634,16 @@ export function resolveMentions(
     if (seen.has(userId) || !inChapter.has(userId)) return;
     seen.add(userId);
     resolved.push(userId);
+  };
+  const rolePicks: MentionRolePick[] = [];
+  const pickKeys = new Set<string>();
+  const addRolePick = (role: MentionRole, label: string) => {
+    if (rolePicks.length >= MAX_MENTION_PICKS) return;
+    const kind = role.kind ?? "role";
+    const key = `${kind}\u0000${role.role_id}\u0000${label}`;
+    if (pickKeys.has(key)) return;
+    pickKeys.add(key);
+    rolePicks.push({ kind, id: role.role_id, label });
   };
   const picked = pickedTargets(candidates, picks);
 
@@ -533,18 +656,21 @@ export function resolveMentions(
       pickedIds.forEach(add);
       continue;
     }
-    const role = matchMentionRole(candidates, roles, token);
+    const { target: role, hits } = matchMentionRole(candidates, roles, token);
     if (role !== undefined) {
       // A role token is consumed even when it reaches nobody, so a role this
       // sender may not ping never falls through to a member who happens to
       // share a prefix with it.
-      if (role?.mentionable) role.member_ids.forEach(add);
+      if (role?.mentionable) {
+        role.member_ids.forEach(add);
+        for (const hit of hits) if (hit.mentionable) addRolePick(hit, token);
+      }
       continue;
     }
     const member = matchMentionCandidate(candidates, token);
     if (member) add(member.user_id);
   }
-  return resolved;
+  return { mentions: resolved, rolePicks };
 }
 
 /**
@@ -690,8 +816,21 @@ export function opensOnAskHandle(name: string): boolean {
 }
 
 /**
- * The role `token` names, `null` when it names a role but resolves to nobody,
- * or `undefined` when it names no role and member matching should run.
+ * What a token reads as a role: `target` is the role it names, `null` when it
+ * names one but resolves to nobody, or `undefined` when it names no role and
+ * member matching should run. `hits` are the roles, tiers and groups behind
+ * `target` (several where they share a name), each saved as a pick when the
+ * sender may ping it (#7612).
+ */
+interface RoleMatch {
+  target: MentionRole | null | undefined;
+  hits: readonly MentionRole[];
+}
+const NO_ROLE: RoleMatch = { target: undefined, hits: [] };
+const NOBODY: RoleMatch = { target: null, hits: [] };
+
+/**
+ * The role `token` names ({@link RoleMatch}).
  *
  * Only a role's whole name matches, folded as a member's is, so `@VicePresident`
  * and `@vice-president` both reach "Vice President" and `@Off` reaches no role.
@@ -707,37 +846,41 @@ function matchMentionRole(
   candidates: readonly MentionCandidate[],
   roles: readonly MentionRole[],
   token: string,
-): MentionRole | null | undefined {
+): RoleMatch {
   const folded = fold(token);
-  if (folded.length === 0) return undefined;
+  if (folded.length === 0) return NO_ROLE;
   // `@here` is reserved (2026-11-12): it is the online members the caller's
   // `here` entry holds (the API adds the sender), and it reaches nobody when
   // there is no entry. It never falls through to a member, or an empty room would page
   // whoever's name starts with "here" past their mute.
   if (folded === HERE_FOLDED) {
-    return roles.find((role) => fold(role.name) === HERE_FOLDED) ?? null;
+    // No pick: its `role_id` is the Everyone role's, not its own.
+    return {
+      target: roles.find((role) => fold(role.name) === HERE_FOLDED) ?? null,
+      hits: [],
+    };
   }
   // `@Frapp` is the assistant's (#4713) and reaches nobody: a member whose
   // name is or opens on "Frapp" must not be paged, past their mute, by a
   // question someone meant for Ask.
-  if (opensOnAskHandle(token)) return null;
-  if (roles.length === 0) return undefined;
+  if (opensOnAskHandle(token)) return NOBODY;
+  if (roles.length === 0) return NO_ROLE;
   // A role nobody holds is not a target: it would reach nobody, and letting
   // it claim the token would take the name from a member it collides with.
   const hits = roles.filter(
     (role) => role.member_ids.length > 0 && fold(role.name) === folded,
   );
-  if (hits.length === 0) return undefined;
+  if (hits.length === 0) return NO_ROLE;
   // `@everyone` is the chapter's (#4191): only its Everyone role may carry
   // the name, and a member whose display name reads the same must not be
   // able to silence every announcement by making it ambiguous.
-  if (folded === EVERYONE_FOLDED) return hits[0]!;
+  if (folded === EVERYONE_FOLDED) return { target: hits[0]!, hits: [hits[0]!] };
   // Any exact member hit, one or several, makes the token ambiguous.
   // `matchTiers` reads several as "no match", which would hand the role a
   // token that should reach nobody.
   const exact = tierPredicates<MentionCandidate>(token).slice(0, EXACT_TIERS);
-  if (exact.some((pred) => candidates.some(pred))) return null;
-  if (hits.length === 1) return hits[0]!;
+  if (exact.some((pred) => candidates.some(pred))) return NOBODY;
+  if (hits.length === 1) return { target: hits[0]!, hits };
   // Two roles or two tiers folding to one name stay ambiguous: the picker
   // offered one of them and the token can't say which. Two groups don't: a
   // pledge class or class year can take a hand-made group's name (the
@@ -745,9 +888,9 @@ function matchMentionRole(
   // they reach together like a tier and role sharing a name.
   const kinds = hits.map((role) => role.kind ?? "role");
   if (kinds.some((kind, i) => kind !== "group" && kinds.indexOf(kind) !== i)) {
-    return null;
+    return NOBODY;
   }
-  return sharedName(hits);
+  return { target: sharedName(hits), hits };
 }
 
 /**

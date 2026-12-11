@@ -76,6 +76,11 @@ export interface SortableRow {
   menu?: readonly MenuEntry[];
   /** At the trailing edge: the one action done most (Suggested's Add). */
   trailing?: ReactNode;
+  /**
+   * Stays where it is and draws no grip, though the list moves: a heading
+   * that is not itself a thing to order (the Directory's "No pledge class").
+   */
+  fixed?: boolean;
 }
 
 type SortableProps = {
@@ -207,7 +212,7 @@ export function Sortable({
           row={row}
           index={index}
           count={rows.length}
-          movable={movable}
+          movable={movable && !row.fixed}
           waiting={waiting}
           boxes={boxes}
           heldIndex={heldIndex}

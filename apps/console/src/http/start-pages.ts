@@ -9,7 +9,7 @@ import { madeBy, rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, pastFlagTime, startsHeld, queueRowLine, queueRowWords } from "../facts.js";
 import { warningLead, warningParts, type WarningLine } from "../gaps.js";
 import type { Session } from "../sessions.js";
-import { failureWords, NEVER_PICKED_UP, type Account, type Plan, type StartRow } from "../starts.js";
+import { failureWords, NEVER_PICKED_UP, noDeepWords, type Account, type Depth, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { standingWords } from "../plan-standing.js";
 import { kindTitle, rowAsker, type QueueRow } from "../queue.js";
@@ -19,6 +19,8 @@ import { agoInline, emptyRow, escapeHtml, icon, post, startLead, status, type Sy
 
 /** Each kind of start in a word: on a start's row, here and on Starting agents (accounts-data.ts). */
 export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate", resume: "Resume", job: "Job" };
+/** "Deep · " before a deep start's account (#7010); a standard start says nothing, as every start did before depths. */
+export const depthLead = (start: Pick<StartRow, "depth">) => (start.depth === "deep" ? "Deep · " : "");
 
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic
@@ -73,7 +75,7 @@ function startRow(
     `<div class="r t sr">${status(state.symbol, state.word, state.symbol === "run" ? new Date(start.at.getTime() + LIVE_MINUTES * 60_000) : null)}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
-    `<div class="mt${failed ? "" : " el"}">${startLead({ start: start.id })}${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
+    `<div class="mt${failed ? "" : " el"}">${startLead({ start: start.id })}${lead}${depthLead(start)}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
   );
 }
 
@@ -103,6 +105,8 @@ export function blockedChip(blockers: readonly number[]): string {
 }
 
 export interface IssueAgents {
+  /** Whether the reader is the owner: with their GitHub id, whether a plan's agent row leads to its card on Work (#7385). Left out, not. */
+  owner?: boolean;
   /** Why no agent is started on this item, or null when one can be. */
   refusal: string | null;
   /** The open issues that block it (facts.ts `blockedBy`): said in place of the start control. */
@@ -144,6 +148,12 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   // While an agent is live on it, a press asks first (start-http.ts), and the menu says so before the press (#6950).
   const asks = data.live ? " (asks first)" : "";
   const verb = kind === "build" ? "Build the plan" : "Plan it";
+  // The depth it starts at (#7010): a build its plan's recommendation, a plan standard; deep only while some account has a deep task.
+  const deepAny = ready.some((account) => account.deep);
+  const depth: Depth = deepAny ? (data.plan?.depth ?? "standard") : "standard";
+  const radio = (value: Depth, words: string, off: string | null) =>
+    `<label${off ? ` title="${escapeHtml(off)}"` : ""}><input type="radio" name="depth" value="${value}"${value === depth ? " checked" : ""}${off ? " disabled" : ""}>${words}</label>`;
+  const depths = `<fieldset class="dp" aria-label="Depth">${radio("standard", "Standard", null)}${radio("deep", "Deep", deepAny ? null : noDeepWords(null))}</fieldset>`;
   const control = data.refusal
     ? blocked
     : ready.length
@@ -152,6 +162,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
           session,
           action,
           `<input type="hidden" name="kind" value="${kind}">` +
+            depths +
             // The yes is to the plan on this page: a newer one posted since is not built by this press.
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
             // With no account free now, the start waits in the start queue (#7018) instead of being refused, so it can always be pressed.
@@ -180,7 +191,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
       : "";
   const queued = (data.queued ?? []).filter(({ row }) => row.state !== "needs_yes");
   const total = agents.length + loose.length + (plan ? 1 : 0) + queued.length;
-  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
+  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now, { githubId: session.githubId, owner: data.owner ?? false })).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
   // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
   const linked = (line: WarningLine) =>
     warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");

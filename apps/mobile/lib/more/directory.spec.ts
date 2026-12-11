@@ -25,6 +25,9 @@ describe("selectDirectoryRows", () => {
         avatarUrl: null,
         pledgeClassId: null,
         orderNumber: null,
+        fraternalPosition: null,
+        firstName: null,
+        lastName: null,
       },
     ]);
   });
@@ -41,6 +44,7 @@ describe("selectDirectoryRows", () => {
         display_name: "Zoe Adams",
         pledge_class_id: "pc-alpha",
         order_number: 2,
+        fraternal_position: 2,
         graduation_year: 2027,
       },
       {
@@ -48,14 +52,14 @@ describe("selectDirectoryRows", () => {
         user_id: "u-2",
         display_name: "Andre Silva",
         pledge_class_id: "pc-beta",
-        order_number: 1,
+        fraternal_position: 1,
       },
       {
         id: "m-3",
         user_id: "u-3",
         display_name: "Marcus Reid",
         pledge_class_id: "pc-alpha",
-        order_number: 1,
+        fraternal_position: 1,
       },
       { id: "m-4", user_id: "u-4", display_name: "Ben Ortiz" },
       {
@@ -108,7 +112,9 @@ describe("selectDirectoryRows", () => {
       ]);
     });
 
-    it("lists oldest class first, then number, then the class-less by number, then the rest by name", () => {
+    // #6529: the stored place decides inside a class; members with no class
+    // read A to Z by last name, a typed number deciding nothing.
+    it("lists oldest class first, then the stored place, then the class-less by last name", () => {
       expect(
         selectDirectoryRows(MEMBERS, {
           classNames: CLASS_NAMES,
@@ -117,10 +123,10 @@ describe("selectDirectoryRows", () => {
       ).toEqual([
         "Marcus Reid", // Alpha 1
         "Zoe Adams", // Alpha 2
-        "Cal Young", // Alpha, no number
+        "Cal Young", // Alpha, unplaced
         "Andre Silva", // Beta 1
-        "Dev Patel", // no class, number 40
-        "Ben Ortiz", // neither
+        "Ben Ortiz", // no class: Ortiz
+        "Dev Patel", // no class: Patel, its number ignored
       ]);
     });
 
@@ -151,7 +157,7 @@ describe("selectDirectoryRows", () => {
           ],
           { fraternalOrder: [{ id: "pc-alpha" }] },
         ).map((row) => row.displayName),
-      ).toEqual(["Andre Silva", "Marcus Reid", "Zoe Adams"]);
+      ).toEqual(["Zoe Adams", "Marcus Reid", "Andre Silva"]);
     });
 
     it("follows the chapter's class order, not the names'", () => {

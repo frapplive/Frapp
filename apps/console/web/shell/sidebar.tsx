@@ -16,7 +16,6 @@ import { SHELL_READ, WORK_PATH, type ShellData } from "../routes.js";
  * only above zero.
  */
 const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number }[] = [
-  { title: "Inbox", to: "/inbox", icon: "inbox", count: (shell) => shell.inbox },
   { title: "Work", to: WORK_PATH, icon: "queue", count: (shell) => shell.work },
   { title: "Roadmap", to: "/roadmap", icon: "roadmap" },
   { title: "Metrics", to: "/metrics", icon: "metrics" },

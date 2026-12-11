@@ -58,6 +58,9 @@ vi.mock("./invite-dialog", () => ({
   InviteDialog: (props: { open: boolean }) =>
     props.open ? <div role="dialog" aria-label="Invite stand-in" /> : null,
 }));
+vi.mock("./order-view", () => ({
+  OrderView: () => <p>Order view stand-in</p>,
+}));
 vi.mock("./invited-list", () => ({
   InvitedList: () => <p>Invited stand-in</p>,
 }));
@@ -321,5 +324,27 @@ describe("DirectoryPage", () => {
     expect(rows[1]).not.toHaveTextContent(/^1/);
     expect(rows[1]).toHaveAttribute("aria-current", "true");
     expect(rows[2]).toHaveTextContent(/^3/);
+  });
+
+  // #6529: the Actives in the chapter's order are the order view, with its
+  // grips and class tools (`order-view.spec.tsx`); the Alumni by class year
+  // stay plain sections.
+  it("draws the order view for the Actives sorted in fraternal order", () => {
+    state.dir = directory({ sort: "order:asc" });
+    render(<DirectoryPage />);
+    expect(screen.getByText("Order view stand-in")).toBeInTheDocument();
+  });
+
+  it("keeps the Alumni's class years as plain sections", () => {
+    state.params = new URLSearchParams("tab=alumni");
+    state.dir = directory({
+      sort: "year",
+      classSections: [
+        { key: "2024", title: "Class of 2024", rows: [row("u9", "Eli Moss")] },
+      ],
+    });
+    render(<DirectoryPage />);
+    expect(screen.queryByText("Order view stand-in")).toBeNull();
+    expect(screen.getByText("Class of 2024")).toBeInTheDocument();
   });
 });

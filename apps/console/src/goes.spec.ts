@@ -5,7 +5,7 @@ import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { goAbove, goStarts, holdGo, revokeGo } from "./goes.js";
-import { inboxCard } from "./http/inbox-data.js";
+import { cardView } from "./http/card-data.js";
 import { OPTION_LEADS_WORD } from "./facts.js";
 import { createQueue } from "./queue.js";
 import { createStarts, PROMPT_VERSION, sealKey, START_STEPS, type Fire } from "./starts.js";
@@ -121,7 +121,7 @@ describe("a go is given (#7017)", () => {
     await post({ issue: 20, files_steps: true });
     const card = await cardOn(20);
     expect(card?.givesGo).toBe(true);
-    expect(inboxCard(card ?? ({} as never)).options[0]?.leads).toBe(OPTION_LEADS_WORD.go);
+    expect(cardView(card ?? ({} as never)).options[0]?.leads).toBe(OPTION_LEADS_WORD.go);
     await epicGo();
     expect(await goes()).toEqual([{ issue: 10, by_login: OWNER.login, revoked_at: null }]);
     // A Hold gives none.

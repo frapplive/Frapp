@@ -13,9 +13,9 @@ import { NOTE_WORD, rowHref } from "./agents-data.js";
 import { account } from "./who.js";
 
 /** One agent on an issue's own page, which already says what the work is: the sentence for its state leads, whole. */
-export function agentRow(agent: WorkingAgent, now: Date): string {
+export function agentRow(agent: WorkingAgent, now: Date, reader: { githubId: number; owner: boolean }): string {
   return (
-    `<a class="r t ag" href="${rowHref(agent)}">${status(agent.summary.symbol, agent.summary.words, agent.summary.until)}` +
+    `<a class="r t ag" href="${rowHref(agent, reader)}">${status(agent.summary.symbol, agent.summary.words, agent.summary.until)}` +
     `<div class="bx"><div class="tt">${escapeHtml(agent.summary.words)}</div>` +
     `<div class="mt mid gap">${account(agent.label)}<span class="el">${startLead(agent)}${agent.workingOn === null ? "" : `#${agent.workingOn} · `}${escapeHtml(agoInline(agent.lastSeenAt, now))}</span></div></div>` +
     `${icon("open", "cv")}</a>`

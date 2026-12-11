@@ -595,8 +595,25 @@ export const radius = {
    * under 50 and the corner is drawn at half its height.
    */
   composer: size.composer / 2 + 1,
+  /**
+   * Send, and any round button flush in the composer's corner: concentric
+   * with the box it sits in (#7599). Read through `sendRadius`, so a set
+   * that changes `composer` changes this with it. A circle on Soft (19 on a
+   * 32 or 36 button: web's CSS draws a corner over half the side as half;
+   * the phone clamps it with `sendCorner`).
+   */
+  send: sendRadius(size.composer / 2 + 1),
   full: 9999,
 } as const;
+
+/**
+ * A button flush in a rounded box's corner, concentric with it (#7599):
+ * the box's corner less the box's inset around the button (`space[1.5]`,
+ * web's `py-1.5 pr-1.5` and the phone's padding), never under 4.
+ */
+export function sendRadius(composer: number): number {
+  return Math.max(4, composer - space[1.5]);
+}
 
 export type RadiusToken = keyof typeof radius;
 
@@ -646,6 +663,7 @@ export type ShapeSet = {
         | "button"
         | "field"
         | "composer"
+        | "send"
     ]: number;
   };
   readonly size: {
@@ -668,6 +686,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       button: radius.button,
       field: radius.field,
       composer: radius.composer,
+      send: radius.send,
     },
     size: {
       windowInset: size.windowInset,
@@ -688,6 +707,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       button: 8,
       field: 8,
       composer: 8,
+      send: sendRadius(8),
     },
     size: {
       windowInset: 8,
@@ -708,6 +728,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       button: 6,
       field: 6,
       composer: 6,
+      send: sendRadius(6),
     },
     size: {
       windowInset: 6,
@@ -977,6 +998,12 @@ export const timing = {
    * pop-up storm and keeps only the first.
    */
   downloadGap: 250,
+  /**
+   * Web: how long the pointer rests on a Settings row before that page's
+   * reads start (#7605). Long enough that a sweep across the list starts
+   * nothing, short enough that the reads are on their way before a click.
+   */
+  warmRest: 120,
 } as const;
 
 export type TimingToken = keyof typeof timing;

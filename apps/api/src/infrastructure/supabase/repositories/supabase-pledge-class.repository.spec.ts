@@ -222,3 +222,61 @@ describe('SupabasePledgeClassRepository — a write the database refuses whole',
     ).rejects.toMatchObject({ name: 'SupabaseQueryError', code: '23514' });
   });
 });
+
+// #6529: the fraternal order write and the legacy number re-rank.
+describe('SupabasePledgeClassRepository — fraternal order', () => {
+  function repoWhoseRpc(result: { data: unknown; error: unknown }) {
+    const rpc = jest.fn().mockResolvedValue(result);
+    return { rpc, repo: new SupabasePledgeClassRepository({ rpc } as never) };
+  }
+  const classes = [{ class_id: CLASS_A, member_ids: ['m2', 'm1'] }];
+
+  it('setFraternalOrder passes the chapter and the lists to the RPC', async () => {
+    const { rpc, repo } = repoWhoseRpc({ data: [{ id: 'm2' }], error: null });
+
+    await expect(repo.setFraternalOrder(CHAPTER_A, classes)).resolves.toEqual([
+      { id: 'm2' },
+    ]);
+    expect(rpc).toHaveBeenCalledWith('set_fraternal_order', {
+      p_chapter_id: CHAPTER_A,
+      p_classes: classes,
+    });
+  });
+
+  it.each([
+    ['FR409', 'stale'],
+    ['23503', 'class_not_found'],
+  ])('reports %s as %s', async (code, outcome) => {
+    const { repo } = repoWhoseRpc({
+      data: null,
+      error: { code, message: 'x' },
+    });
+    await expect(repo.setFraternalOrder(CHAPTER_A, classes)).resolves.toBe(
+      outcome,
+    );
+  });
+
+  it('throws anything else wrapped', async () => {
+    const { repo } = repoWhoseRpc({
+      data: null,
+      error: { code: '23514', message: 'x' },
+    });
+    await expect(
+      repo.setFraternalOrder(CHAPTER_A, classes),
+    ).rejects.toMatchObject({ name: 'SupabaseQueryError', code: '23514' });
+  });
+
+  it('rankClassesByOrderNumber calls the RPC, and nothing for no classes', async () => {
+    const { rpc, repo } = repoWhoseRpc({ data: [], error: null });
+
+    await repo.rankClassesByOrderNumber(CHAPTER_A, [], []);
+    expect(rpc).not.toHaveBeenCalled();
+
+    await repo.rankClassesByOrderNumber(CHAPTER_A, [CLASS_A], ['m1']);
+    expect(rpc).toHaveBeenCalledWith('rank_pledge_classes_by_order_number', {
+      p_chapter_id: CHAPTER_A,
+      p_class_ids: [CLASS_A],
+      p_member_ids: ['m1'],
+    });
+  });
+});

@@ -62,10 +62,10 @@ async function call(db: Db, connectionId: number, session: string, at: string, m
   ]);
 }
 
-async function startRow(db: Db, account: { id: number; login: string }, label: string, kind: string, at: string, outcome = "started", reason: string | null = null) {
+async function startRow(db: Db, account: { id: number; login: string }, label: string, kind: string, at: string, outcome = "started", reason: string | null = null, depth = "standard") {
   await db.query(
-    "insert into console.agent_starts (account_github_id, account_login, account_label, kind, by_github_id, by_login, outcome, reason, created_at) values ($1, $2, $3, $4, $1, $2, $5, $6, $7)",
-    [account.id, account.login, label, kind, outcome, reason, new Date(at)],
+    "insert into console.agent_starts (account_github_id, account_login, account_label, kind, by_github_id, by_login, outcome, reason, created_at, depth) values ($1, $2, $3, $4, $1, $2, $5, $6, $7, $8)",
+    [account.id, account.login, label, kind, outcome, reason, new Date(at), depth],
   );
 }
 
@@ -107,8 +107,9 @@ describe("an account's usage", () => {
     // Another account.
     await call(db, b, "s-b", "2026-12-04T16:00:00Z");
 
-    await startRow(db, OWNER, "Account A", "plan", "2026-12-04T13:00:00Z");
-    await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:30:00Z", "failed", "http_429");
+    // A deep start (#7010) counts under its kind and again under deep; a failed one under neither.
+    await startRow(db, OWNER, "Account A", "plan", "2026-12-04T13:00:00Z", "started", null, "deep");
+    await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:30:00Z", "failed", "http_429", "deep");
     await startRow(db, OWNER, "Account A", "build", "2026-12-04T13:40:00Z", "failed", "no_answer");
     await startRow(db, OWNER, "Account A", "test", "2026-12-02T13:00:00Z");
     // An @Claude answer from the Hub is a start like any other.
@@ -116,8 +117,8 @@ describe("an account's usage", () => {
 
     const usage = await accountUsage(db, NOON);
     const accountA = usage.get(usageKey({ githubId: OWNER.id, label: "Account A" }));
-    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, failed: 1 }, sessions: 2, calls: 4, hours: 1.5 });
-    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, failed: 1 }, sessions: 3, calls: 7, hours: 4.5 });
+    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, failed: 1, deep: 1 }, sessions: 2, calls: 4, hours: 1.5 });
+    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, failed: 1, deep: 1 }, sessions: 3, calls: 7, hours: 4.5 });
     expect(accountA?.days.map((day) => [day.day, day.calls])).toEqual([
       ["2026-11-28", 0],
       ["2026-11-29", 0],

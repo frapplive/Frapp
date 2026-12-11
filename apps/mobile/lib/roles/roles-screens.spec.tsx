@@ -464,7 +464,12 @@ describe("Chapter settings (#4074)", () => {
   // #6029: People holds web's three pages, each with its count; a role is
   // added in its tier on Roles, so New role is no longer a row.
   it("lists Roles, Pledge class and Member fields under People", () => {
-    h.permissions = ["roles:manage", "members:view", "chapter-config:view"];
+    h.permissions = [
+      "roles:manage",
+      "members:order",
+      "members:view",
+      "chapter-config:view",
+    ];
     const tree = render(<ChapterSettingsScreen />);
     const text = screenText(tree);
     const classTerm = vocab(

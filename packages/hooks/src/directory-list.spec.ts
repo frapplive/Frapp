@@ -184,7 +184,7 @@ describe("directorySortComparator", () => {
     role: string | null;
     total: number;
     pledge_class_id?: string | null;
-    order_number?: number | null;
+    fraternal_position?: number | null;
   };
   const rows: Row[] = [
     { user_id: "1", display_name: "Cam", role: "Treasurer", total: 5 },
@@ -221,12 +221,12 @@ describe("directorySortComparator", () => {
     expect(sortBy("service:desc")).toEqual(["Bo", "Cam", "Dee", "Ava"]);
   });
 
-  test("fraternal order: oldest class first, then number", () => {
+  test("fraternal order: oldest class first, then the stored place", () => {
     const ordered: Row[] = [
-      { ...rows[0]!, pledge_class_id: "beta", order_number: 1 },
-      { ...rows[1]!, pledge_class_id: null, order_number: null },
-      { ...rows[2]!, pledge_class_id: "alpha", order_number: 2 },
-      { ...rows[3]!, pledge_class_id: "alpha", order_number: 1 },
+      { ...rows[0]!, pledge_class_id: "beta", fraternal_position: 1 },
+      { ...rows[1]!, pledge_class_id: null, fraternal_position: null },
+      { ...rows[2]!, pledge_class_id: "alpha", fraternal_position: 2 },
+      { ...rows[3]!, pledge_class_id: "alpha", fraternal_position: 1 },
     ];
     expect(sortBy(DIRECTORY_ORDER_SORT, ordered)).toEqual([
       "Dee",

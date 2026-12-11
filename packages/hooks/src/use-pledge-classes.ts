@@ -1,8 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /** One of the chapter's pledge classes, as `GET /v1/pledge-classes` serves it. */
 export type PledgeClass = components["schemas"]["PledgeClassDto"];
@@ -14,15 +23,12 @@ export type PledgeClassAssignment =
 const pledgeClassesKey = (chapterId: string | null | undefined) =>
   ["pledge-classes", chapterId] as const;
 
-/**
- * The chapter's pledge classes, oldest first (`spec/behavior/members.md`
- * § Pledge class and order number). The order is the chapter's own, so a
- * caller never re-sorts it. Needs `members:view`, like the Directory.
- */
-export function usePledgeClasses(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read usePledgeClasses makes, for a screen that loads it ahead (#7605). */
+export function pledgeClassesQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: pledgeClassesKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/pledge-classes", {
@@ -32,11 +38,24 @@ export function usePledgeClasses(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+/**
+ * The chapter's pledge classes, oldest first (`spec/behavior/members.md`
+ * § Pledge class and order number). The order is the chapter's own, so a
+ * caller never re-sorts it. Needs `members:view`, like the Directory.
+ */
+export function usePledgeClasses(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...pledgeClassesQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
 
-/** Add a class at the end of the chapter's list. Needs `roles:manage`. */
+/** Add a class at the end of the chapter's list. Needs `members:order` (#6529). */
 export function useCreatePledgeClass() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -156,6 +175,68 @@ export function useAssignPledgeClasses() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ["members", chapterId] }),
         // `GET /v1/alumni` carries the same two fields.
+        queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] }),
+      ]),
+  });
+}
+
+/** The members' cache entry the order view draws from (`useMembers`). */
+type MembersCache = { id: string; pledge_class_id?: string | null }[];
+
+/**
+ * Write the fraternal order of the classes one drop touched (#6529,
+ * `fraternalDrop` builds the lists). Needs `members:order`.
+ *
+ * Optimistic: `places` (each listed member's new class and place) is drawn at
+ * once, so a drop never springs back while it saves. A refusal (409 when
+ * someone else changed the class since it was read, or anything else) puts
+ * the cache back and re-reads, so the view shows what the chapter really has.
+ * Undo is the same call with the lists as they were.
+ */
+export function useSetFraternalOrder() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  const membersKey = ["members", chapterId] as const;
+  return useMutation({
+    mutationKey: ["pledge-classes", "members-order"],
+    mutationFn: async ({
+      classes,
+    }: {
+      classes: { id: string; member_ids: string[] }[];
+      places?: ReadonlyMap<
+        string,
+        { pledge_class_id: string; fraternal_position: number }
+      >;
+    }) => {
+      const { data, error } = await client.PUT(
+        "/v1/pledge-classes/members-order",
+        { body: { classes } },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onMutate: async ({ places }) => {
+      await queryClient.cancelQueries({ queryKey: membersKey, exact: true });
+      const previous = queryClient.getQueryData<MembersCache>(membersKey);
+      if (previous && places) {
+        queryClient.setQueryData<MembersCache>(membersKey, (current) =>
+          (current ?? previous).map((member) => {
+            const place = places.get(member.id);
+            return place ? { ...member, ...place } : member;
+          }),
+        );
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(membersKey, context.previous);
+      }
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["members", chapterId] }),
         queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] }),
       ]),
   });

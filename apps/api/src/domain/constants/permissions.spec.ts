@@ -53,6 +53,7 @@ const EXEC_BOARD = [
   'events:view_attendance',
   'meetings:record',
   'members:mute',
+  'members:order',
   'members:timeout',
   'polls:view_all',
   'predictions:manage',
@@ -131,6 +132,7 @@ describe('DEFAULT_SYSTEM_ROLES permissions', () => {
     }
     for (const permission of [
       'roles:manage',
+      'members:order',
       'chapter-config:view',
       'chapter-config:manage',
     ]) {

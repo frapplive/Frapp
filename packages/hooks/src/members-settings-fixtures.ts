@@ -13,6 +13,8 @@ export const MEMBERS_OFFICER_PERMISSIONS = [
   "chapter-config:manage",
   "members:invite",
   "members:view",
+  // Seeded wherever roles:manage is (#6529); the Pledge class page opens on it.
+  "members:order",
   "roles:manage",
 ];
 
@@ -83,10 +85,13 @@ export function membersHookMocks(
     classes: { id: string; name: string }[] | undefined;
     moveClass?: Fn;
     members: Record<string, unknown>[] | undefined;
-    assign: Fn;
+    assign?: Fn;
     createClass: Fn;
     deleteClass?: Fn;
     renameClass?: Fn;
+    /** The chapter's groups, a class's @mention switch among them. */
+    groups?: Record<string, unknown>[];
+    setMentionable?: Fn;
   },
   fn: () => Fn,
 ) {
@@ -117,7 +122,7 @@ export function membersHookMocks(
       classTerm: "Pledge class",
       orderTerm: "Fraternal order",
     }),
-    usePledgeClasses: () => ({ data: state.classes }),
+    usePledgeClasses: () => ({ data: state.classes, isError: false }),
     usePledgeClassOrder: () => ({
       read: { data: state.classes, isError: false, refetch: fn() },
       classes: state.classes ?? [],
@@ -129,11 +134,11 @@ export function membersHookMocks(
       isError: false,
       refetch: fn(),
     }),
-    useAssignPledgeClasses: () => mutation(state.assign),
+    useAssignPledgeClasses: () => mutation(state.assign ?? fn()),
     useCreatePledgeClass: () => mutation(state.createClass),
     useDeletePledgeClass: () => mutation(state.deleteClass ?? fn()),
     useRenamePledgeClass: () => mutation(state.renameClass ?? fn()),
-    useGroups: () => ({ data: [] }),
-    useSetGroupMentionable: () => mutation(fn()),
+    useGroups: () => ({ data: state.groups ?? [] }),
+    useSetGroupMentionable: () => mutation(state.setMentionable ?? fn()),
   };
 }

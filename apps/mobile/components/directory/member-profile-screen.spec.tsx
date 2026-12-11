@@ -1096,7 +1096,7 @@ describe("MemberProfile fact rows", () => {
   });
 });
 
-// #3991: an officer holding `roles:manage` sets the class and number here.
+// #3991: an officer holding `members:order` (#6529) sets the class and number here.
 describe("MemberProfile pledge class editing (#3991)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1118,7 +1118,7 @@ describe("MemberProfile pledge class editing (#3991)", () => {
   }
 
   it("shows an officer both rows, unset ones as Not set, and reads the list", () => {
-    state.permissions = ["members:view", "roles:manage"];
+    state.permissions = ["members:view", "roles:manage", "members:order"];
     state.classReads = [];
     const tree = render(ADA);
     const rows = classRows(tree);
@@ -1136,7 +1136,7 @@ describe("MemberProfile pledge class editing (#3991)", () => {
   });
 
   it("opens the class editor on this member's saved values", () => {
-    state.permissions = ["members:view", "roles:manage"];
+    state.permissions = ["members:view", "roles:manage", "members:order"];
     PROFILES[ADA] = {
       ...profile(ADA, "Ada"),
       pledge_class_id: "pc-1",
@@ -1160,7 +1160,7 @@ describe("MemberProfile pledge class editing (#3991)", () => {
   // As the roles Edit is (#3790): the editor stacks over the profile, so a DM
   // landing under it would leave the editor drawn over the thread.
   it("holds the class rows while a DM with this member opens", async () => {
-    state.permissions = ["members:view", "roles:manage"];
+    state.permissions = ["members:view", "roles:manage", "members:order"];
     const pending = deferred<unknown>();
     state.mutateAsync.mockReturnValueOnce(pending.promise);
     const tree = render(ADA);
@@ -1186,7 +1186,7 @@ describe("MemberProfile pledge class editing (#3991)", () => {
   });
 
   it("offers no editor for a profile read without a membership id", () => {
-    state.permissions = ["members:view", "roles:manage"];
+    state.permissions = ["members:view", "roles:manage", "members:order"];
     PROFILES[ADA] = { ...profile(ADA, "Ada"), id: undefined } as never;
     const tree = render(ADA);
 

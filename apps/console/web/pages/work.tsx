@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type DragEvent, type KeyboardEvent } fro
 import { useLocation, useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
-import { Button } from "../kit/button.js";
+import { Button, LinkButton } from "../kit/button.js";
 import { CardView, useCardAnswer } from "../kit/card.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
@@ -11,10 +11,11 @@ import { Menu, type MenuItem } from "../kit/menu.js";
 import { resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
+import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { SHELL_READ, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
 
 /** The key Start all's press is held under, apart from any row's. */
 const START_ALL_KEY = "start-all";
@@ -51,8 +52,18 @@ export function withChip(data: WorkData, key: string, chip: NonNullable<WorkRow[
   };
 }
 
+/** What a row's button does that the page carries out: a press that posts, said on its row. */
+interface Presses {
+  onReview: () => void;
+  onBuild: (row: WorkRow, at: number) => void;
+  onFix: (row: WorkRow) => void;
+  onGrant: (row: WorkRow, gaps: readonly number[]) => void;
+  onRestart: (row: WorkRow, issue: number) => void;
+  onHold: (row: WorkRow) => void;
+}
+
 /** The one button a row has, only when it needs the reader. */
-function RowButton({ row, open, busy, onReview, onBuild, onFix }: { row: WorkRow; open: boolean; busy: boolean; onReview: () => void; onBuild: (row: WorkRow, at: number) => void; onFix: (row: WorkRow) => void }) {
+function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onRestart }: { row: WorkRow; open: boolean; busy: boolean } & Presses) {
   const button = row.button;
   if (!button) return null;
   if (button.kind === "review")
@@ -60,6 +71,31 @@ function RowButton({ row, open, busy, onReview, onBuild, onFix }: { row: WorkRow
       <Button label={`${open ? "Close the plan" : "Review the plan"}: ${subject(row)}`} onPress={onReview}>
         {open ? "Close" : "Review"}
       </Button>
+    );
+  // An agent's question opens inside its row, as a plan does (#7600).
+  if (button.kind === "answer")
+    return (
+      <Button label={`${open ? "Close the question" : "Answer the question"}: ${row.title}`} onPress={onReview}>
+        {open ? "Close" : "Answer"}
+      </Button>
+    );
+  if (button.kind === "grant")
+    return (
+      <Button label={`Granted: ${row.title}`} onPress={() => onGrant(row, button.gaps)} disabled={busy}>
+        Granted
+      </Button>
+    );
+  if (button.kind === "restart")
+    return (
+      <Button label={`Restart #${button.issue}: give its claim back and line up a fresh plan`} onPress={() => onRestart(row, button.issue)} disabled={busy}>
+        Restart
+      </Button>
+    );
+  if (button.kind === "open")
+    return (
+      <LinkButton to={button.href} quiet>
+        {button.label}
+      </LinkButton>
     );
   if (button.kind === "build")
     return (
@@ -106,10 +142,7 @@ interface RowProps {
   busy: boolean;
   said: Said;
   drag: { draggable: boolean; className: string; handlers: Partial<Record<"onDragStart" | "onDragOver" | "onDrop" | "onDragEnd", (event: DragEvent) => void>>; onStep: (event: KeyboardEvent) => void } | null;
-  onReview: () => void;
-  onBuild: (row: WorkRow, at: number) => void;
-  onFix: (row: WorkRow) => void;
-  onHold: (row: WorkRow) => void;
+  presses: Presses;
   menu: readonly MenuItem[];
 }
 
@@ -124,7 +157,7 @@ const stepWords = (step: NonNullable<WorkRun["step"]>) => `step ${step.at} of ${
  * its agent works, its state is one word over a bar of its plan's steps, and on its right its pull request, the checks
  * done of all, and where it runs, or when a start its account's limit paused carries on.
  */
-function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, onFix, onHold, menu }: Omit<RowProps, "drag"> & { run: WorkRun }) {
+function RunRow({ row, run, tied, marked, open, busy, said, presses, menu }: Omit<RowProps, "drag"> & { run: WorkRun }) {
   const now = useMinute();
   const checks = run.checks;
   const done = checks ? checks.passed + checks.failed : 0;
@@ -184,8 +217,8 @@ function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, o
             </span>
           ) : null}
           {row.chip ? <PressChip chip={row.chip} /> : null}
-          <GoNote row={row} busy={busy} onHold={onHold} />
-          <RowButton row={row} open={open} busy={busy} onReview={onReview} onBuild={onBuild} onFix={onFix} />
+          <GoNote row={row} busy={busy} onHold={presses.onHold} />
+          <RowButton row={row} open={open} busy={busy} {...presses} />
         </span>
         {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, now)}</span> : null}
         {run.where ? <span className="mt">{run.where}</span> : null}
@@ -201,8 +234,8 @@ function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, o
 }
 
 /** One piece of work: its symbol, title, track, what else it waits on, its one button, and its ⋮ menu. */
-function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onFix, onHold, menu }: RowProps) {
-  if (row.run) return <RunRow row={row} run={row.run} tied={tied} marked={marked} open={open} busy={busy} said={said} onReview={onReview} onBuild={onBuild} onFix={onFix} onHold={onHold} menu={menu} />;
+function Row({ row, tied, marked, open, busy, said, drag, presses, menu }: RowProps) {
+  if (row.run) return <RunRow row={row} run={row.run} tied={tied} marked={marked} open={open} busy={busy} said={said} presses={presses} menu={menu} />;
   return (
     <div
       className={`r wr${tied ? " tied" : ""}${marked ? " hit" : ""}${drag?.className ?? ""}`}
@@ -223,7 +256,14 @@ function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onF
           </span>
         ) : null}
       </span>
-      <WorkIcon symbol={row.symbol} word={row.word} />
+      {row.mark ? (
+        // A row that is no piece of work (#7600): its state as a symbol and word, and no track.
+        <span className="wi">
+          <StatusMark symbol={row.mark.symbol} word={row.mark.word} />
+        </span>
+      ) : (
+        <WorkIcon symbol={row.symbol} word={row.word} />
+      )}
       <span className="wm">
         <span className="tt el">
           {row.number !== null ? <span className="mono mu">#{row.number} </span> : null}
@@ -232,10 +272,26 @@ function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onF
         <span className="mt el" title={row.detail}>
           {row.detail}
         </span>
+        {row.said ? (
+          <span className="mt el" title={"words" in row.said ? row.said.words : row.said.href}>
+            {"words" in row.said ? (
+              <>Said: “{row.said.words}”</>
+            ) : (
+              <>
+                Said in{" "}
+                <a href={row.said.href} target="_blank" rel="noreferrer">
+                  their message
+                </a>
+              </>
+            )}
+          </span>
+        ) : null}
       </span>
-      <span className="wt">
-        <Track stops={row.track} words={row.trackWords} />
-      </span>
+      {row.track.length ? (
+        <span className="wt">
+          <Track stops={row.track} words={row.trackWords} />
+        </span>
+      ) : null}
       {row.chips.length ? (
         <span className="wc">
           {row.chips.map((chip) => (
@@ -247,10 +303,10 @@ function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onF
       ) : null}
       <span className="we">
         {row.chip ? <PressChip chip={row.chip} /> : null}
-        <GoNote row={row} busy={busy} onHold={onHold} />
-        <RowButton row={row} open={open} busy={busy} onReview={onReview} onBuild={onBuild} onFix={onFix} />
+        <GoNote row={row} busy={busy} onHold={presses.onHold} />
+        <RowButton row={row} open={open} busy={busy} {...presses} />
       </span>
-      <Menu label={`More for ${subject(row)}`} items={menu} />
+      {menu.length ? <Menu label={`More for ${subject(row)}`} items={menu} /> : <span className="rmenu" />}
       {said?.key === row.key ? (
         <p className={`wsd note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
           {said.words}
@@ -263,11 +319,13 @@ function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onF
 /**
  * Work (#7420): Queue and Pull requests in one. Each row is one piece of work, an issue with its plan, its start and
  * its pull request together, with a track from plan to merged and, only when it needs the reader, its one button:
- * Review opens the plan's card inside the row, Build gives a yes again, Fix starts a fix at once, and Merge opens the
+ * Review opens the plan's card inside the row (Answer an agent's question, the same way: #7600), Build gives a yes again,
+ * Fix starts a fix at once, Granted marks a missing thing put right, Restart gives a stuck claim back with a fresh plan,
+ * Open leads where its label says, and Merge opens the
  * pull request on GitHub in a new tab. Sections: Needs you, Running, Up next (numbered, and the owner reorders it by
  * dragging a row or with the arrow keys on its grip), and Done today, folded. A row that waits on another hangs under
  * it; what else it waits on is a small chip. A running row shows its agent at work (`RunRow`). No press moves
- * the reader to another page: each one says what came of it on its row. Every word comes from the server.
+ * the reader to another page but Open, which says where it leads: each says what came of it on its row. Every word comes from the server.
  */
 export function WorkPage() {
   const client = useQueryClient();
@@ -276,6 +334,7 @@ export function WorkPage() {
   const { data, isError } = useQuery(queryOf<WorkData>(WORK_READ));
   const [said, setSaid] = useState<Said>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ bad: boolean; words: string } | null>(null);
   // One press at a time across the page, so no answer clears what another press said.
   const [pressing, setPressing] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -284,19 +343,22 @@ export function WorkPage() {
   const [over, setOver] = useState<{ row: number; below: boolean } | null>(null);
   // The row whose grip takes the keyboard back once Up next is drawn in its new order.
   const [held, setHeld] = useState<number | null>(null);
-  // What Start all said, over Needs you, until the next press.
-  const [started, setStarted] = useState<{ bad: boolean; words: string } | null>(null);
-  const reread = () => Promise.all([client.invalidateQueries({ queryKey: WORK_READ.key }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
+  const reread = () => Promise.all([client.invalidateQueries({ queryKey: WORK_READ.key }), client.invalidateQueries({ queryKey: SHELL_READ.key }), client.invalidateQueries({ queryKey: ACCESS_READ.key })]);
   const card = useCardAnswer({
     reread,
-    // An answered card says where its build went on its row, never by moving the page.
+    // An answered card says where its build went on its row, never by moving the page. An agent's question leaves Needs you
+    // once answered (#7600), so what came of it is said over the page instead.
     stay: (answered, words) => {
+      const plan = reviewing === `issue-${answered.issue}`;
       setReviewing(null);
-      if (words) setSaid({ key: `issue-${answered.issue}`, bad: false, words });
+      if (words) {
+        if (plan) setSaid({ key: `issue-${answered.issue}`, bad: false, words });
+        else setNotice({ bad: false, words });
+      }
     },
     stillShown: (id) => {
       const now = client.getQueryData<WorkData>(WORK_READ.key);
-      return !now || now.sections.some((section) => section.rows.some((row) => row.button?.kind === "review" && row.button.card.id === id));
+      return !now || now.sections.some((section) => section.rows.some((row) => (row.button?.kind === "review" || row.button?.kind === "answer") && row.button.card.id === id));
     },
   });
   const busy = pressing !== null || card.pressing !== null;
@@ -306,7 +368,15 @@ export function WorkPage() {
   useEffect(() => {
     document.title = "Work · Frapp Console";
   }, []);
-  // A link to one row (`/work#row-12` where a start landed, `/work#issue-7420` where a plan is reviewed) or a section lands on it.
+  // A link to one row (`/work#row-12` where a start landed, `/work#issue-7420` where a plan is reviewed, `/work#card-12` where
+  // an agent's question is answered) or a section lands on it. A question's link opens it, as Answer would.
+  const question = /^card-\d+$/.test(target) && Boolean(data?.sections.some((section) => section.rows.some((row) => row.key === target && row.button?.kind === "answer")));
+  // Opened once per link landed on, while drawing (React's way to follow a change of what it was given), so Close stays closed.
+  const [landed, setLanded] = useState<string | null>(null);
+  if (question && landed !== target) {
+    setLanded(target);
+    setReviewing(target);
+  }
   useEffect(() => {
     if (!ready || !target) return;
     const row = /^row-(\d+)$/.exec(target);
@@ -321,18 +391,22 @@ export function WorkPage() {
   const line = data?.sections.find((section) => section.key === "up_next")?.rows.filter((row) => row.row !== null) ?? [];
   const isMarked = (row: WorkRow) => target === row.key || (row.row !== null && target === `row-${row.row}`);
 
-  /** A press the server answers with a notice or a problem, said on its row; then the page is read again. */
-  const press = async (row: WorkRow, path: string, fields: Record<string, string>, refused: string) => {
+  /**
+   * A press the server answers with a notice or a problem, said on its row; then the page is read again. A press that takes
+   * its row out of Needs you (Granted, Restart: #7600) says what came of it over the page, since its row is gone.
+   */
+  const press = async (row: WorkRow, path: string, fields: Record<string, string>, refused: string, leaves = false) => {
     if (busy) return;
     setPressing(row.key);
     setConfirming(null);
     setSaid(null);
     setProblem(null);
-    setStarted(null);
+    setNotice(null);
     try {
       const response = await postForm(path, fields);
       const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
-      if (response.ok) setSaid(body?.notice ? { key: row.key, bad: false, words: body.notice } : null);
+      if (response.ok && leaves) setNotice(body?.notice ? { bad: false, words: body.notice } : null);
+      else if (response.ok) setSaid(body?.notice ? { key: row.key, bad: false, words: body.notice } : null);
       // The row came to wait on an issue after the page was drawn: the server asks the question this page did not.
       else if (body?.confirm && body.problem) setConfirming({ key: row.key, words: body.problem });
       else setSaid({ key: row.key, bad: true, words: `${refused} ${body?.problem ?? `The console answered ${response.status}.`}` });
@@ -353,14 +427,14 @@ export function WorkPage() {
     setPressing(START_ALL_KEY);
     setSaid(null);
     setProblem(null);
-    setStarted(null);
+    setNotice(null);
     try {
       const response = await postForm(START_ALL_PATH, { cards: cards.join(",") });
       const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; bad?: boolean } | null;
-      if (response.ok) setStarted({ bad: body?.bad === true, words: body?.notice ?? "" });
-      else setStarted({ bad: true, words: `Nothing was started. ${body?.problem ?? `The console answered ${response.status}.`}` });
+      if (response.ok) setNotice({ bad: body?.bad === true, words: body?.notice ?? "" });
+      else setNotice({ bad: true, words: `Nothing was started. ${body?.problem ?? `The console answered ${response.status}.`}` });
     } catch {
-      setStarted({ bad: true, words: "Nothing was started. The console did not answer." });
+      setNotice({ bad: true, words: "Nothing was started. The console did not answer." });
     }
     await reread();
     setPressing(null);
@@ -373,6 +447,8 @@ export function WorkPage() {
     }
     void press(row, `/queue/${row.row}/start-now`, again ? { again: "1" } : {}, "Not started.");
   };
+  const grant = (row: WorkRow, gaps: readonly number[]) => void press(row, GRANTED_PATH, { ids: gaps.join(",") }, "Not marked granted.", true);
+  const restart = (row: WorkRow, issue: number) => void press(row, stallRestartPath(issue), {}, "Not restarted.", true);
   const release = (row: WorkRow) => {
     if (row.start !== null) void press(row, `/queue/start/${row.start}/release`, {}, "Not released.");
   };
@@ -503,14 +579,11 @@ export function WorkPage() {
           busy={busy}
           said={said}
           drag={section.key === "up_next" ? dragOf(row) : null}
-          onReview={() => setReviewing((was) => (was === row.key ? null : row.key))}
-          onBuild={build}
-          onFix={(one) => void fix(one)}
-          onHold={hold}
+          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: (one) => void fix(one), onGrant: grant, onRestart: restart, onHold: hold }}
           menu={menuOf(row)}
         />
-        {reviewing === row.key && row.button?.kind === "review" ? (
-          // The plan's card, inside its row: no overlay and no trip to the Inbox. An answer says where the build went, here.
+        {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (
+          // The card, inside its row: no overlay and no trip to another page. An answer says where the build went, here.
           <div className="wrv">
             <CardView card={row.button.card} pressing={card.pressing} refused={card.refused?.card === row.button.card.id ? card.refused.words : null} onAnswer={(one, chosen, fields) => void card.answer(one, chosen, fields)} />
           </div>
@@ -548,10 +621,10 @@ export function WorkPage() {
             {problem ?? card.problem}
           </p>
         ) : null}
-        {started ? (
-          // Over the sections, not in Needs you: once every plan started, Needs you is gone, and this still says what came of the press.
-          <p className={`note${started.bad ? " bad" : ""}`} role={started.bad ? "alert" : "status"}>
-            {started.words}
+        {notice ? (
+          // Over the sections, not on a row: a press that empties Needs you (Start all, Granted, Restart) still says what came of it.
+          <p className={`note${notice.bad ? " bad" : ""}`} role={notice.bad ? "alert" : "status"}>
+            {notice.words}
           </p>
         ) : null}
         {data

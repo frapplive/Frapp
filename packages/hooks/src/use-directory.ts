@@ -18,7 +18,7 @@
  * and passes `pointsOn` and `serviceOn`), and where the list and sort live
  * (web keeps them in the address; the phone in state).
  */
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import {
   can,
   compareRolesByRank,
@@ -37,6 +37,7 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
 import { directoryFilterRows } from "./directory-filter-rows";
 import {
+  DIRECTORY_ORDER_SORT,
   directoryRowLine,
   filterDirectoryMembers,
   type DirectoryStatus,
@@ -58,7 +59,11 @@ import {
   type OfficeSection,
 } from "./directory-page";
 import { memberLabel } from "./display-names";
-import { usesFraternalOrder } from "./fraternal-order";
+import {
+  fraternalDrop,
+  fraternalRank,
+  usesFraternalOrder,
+} from "./fraternal-order";
 import { filtersOn, type FilterRow } from "./filter-rows";
 import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
 import {
@@ -73,7 +78,11 @@ import { useStandings, DEFAULT_STANDINGS_WINDOW } from "./standings";
 import { useCurrentChapter } from "./use-chapters";
 import { useInvitedList } from "./use-invites";
 import { useMemberSearch, useMembers, type MemberProfile } from "./use-members";
-import { usePledgeClasses } from "./use-pledge-classes";
+import {
+  useAssignPledgeClasses,
+  usePledgeClasses,
+  useSetFraternalOrder,
+} from "./use-pledge-classes";
 import { useRoleTiers } from "./use-role-tiers";
 import { useRoles } from "./use-roles";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -134,6 +143,7 @@ export function useDirectory(input: {
   const chapter = useCurrentChapter();
   const words = memberViewVocabulary(chapter.data);
   const classWord = vocab("class", words);
+  const orderWord = vocab("order", words);
   const membersRead = useMembers();
   const rolesRead = useRoles();
   const tiersRead = useRoleTiers();
@@ -142,6 +152,8 @@ export function useDirectory(input: {
   const permissions = permissionsRead.data?.permissions;
   const canInvite = can("members:invite", permissions);
   const canGiveRole = can("roles:manage", permissions);
+  // Fraternal order (#6529): drag in the order view, and the class tools.
+  const canOrder = can("members:order", permissions);
   const invitedRead = useInvitedList({ enabled: canInvite });
   // Invited only for someone who can invite: anyone else asking for it
   // (a shared link, or a permission taken away while it is open) gets
@@ -184,18 +196,33 @@ export function useDirectory(input: {
   const alumni = useMemo(() => all.filter((m) => m.is_alumni === true), [all]);
 
   const keepsClasses =
-    classesRead.data !== undefined && usesFraternalOrder(classes, actives);
-  const sortOptions: DirectorySortOption[] = useMemo(
-    () =>
-      directorySorts({
-        list,
-        classWord: keepsClasses ? classWord : null,
-        points: input.pointsOn,
-        service: input.serviceOn,
-      }),
-    [list, keepsClasses, classWord, input.pointsOn, input.serviceOn],
-  );
+    classesRead.data !== undefined && usesFraternalOrder(classes);
+  // Each active's place in the whole chapter, 1 to N (#6529, decision 7):
+  // the number a row and a profile show. Alumni and members with no class
+  // hold none.
+  // Not memoised: a handful of options, and a manual memo here is one the
+  // react-hooks lint can't keep (`preserve-manual-memoization`). `places`,
+  // the costly one, is.
+  const sortOptions: DirectorySortOption[] = directorySorts({
+    list,
+    classWord: keepsClasses ? orderWord : null,
+    points: input.pointsOn,
+    service: input.serviceOn,
+  });
   const sort: DirectorySort = offeredSort(input.sort, sortOptions);
+  // Each active's place in the whole chapter, 1 to N (#6529, decision 7):
+  // the number a row and a profile show. Alumni and members with no class
+  // hold none.
+  const places = useMemo(
+    () =>
+      keepsClasses ? fraternalRank(all, classes) : new Map<string, number>(),
+    [keepsClasses, all, classes],
+  );
+  const setOrder = useSetFraternalOrder();
+  const assignClasses = useAssignPledgeClasses();
+  // Only the newest drop can be undone: an older toast's Undo would put back
+  // a whole class as it was before every later drop too.
+  const lastDrop = useRef(0);
   const metric = list === "actives" ? sortStanding(sort) : null;
   const standings = useStandings(metric, window);
 
@@ -405,7 +432,7 @@ export function useDirectory(input: {
           .filter((section) => section.rows.length > 0)
       : grouped;
   const classSections: ClassSection<MemberProfile>[] =
-    list === "actives" && sort === "order:asc"
+    list === "actives" && sort === DIRECTORY_ORDER_SORT
       ? groupByPledgeClass({
           members: filtered,
           classes,
@@ -514,6 +541,8 @@ export function useDirectory(input: {
     read: membersRead,
     chapterName: chapter.data?.name ?? null,
     classWord,
+    /** The chapter's word for its order: the order view's name (#6529). */
+    orderWord,
     classNameOf,
     viewerId,
     counts: {
@@ -521,10 +550,80 @@ export function useDirectory(input: {
       alumni: alumni.length,
       invited: invited?.waiting.length ?? 0,
     },
-    can: { invite: canInvite, giveRole: canGiveRole, seesPhoneReach },
+    can: {
+      invite: canInvite,
+      giveRole: canGiveRole,
+      order: canOrder,
+      seesPhoneReach,
+    },
     /** A council: one list of members, no Alumni (#5933). */
     council,
     modules: { points: input.pointsOn, service: input.serviceOn },
+    /** A member's place in the chapter's fraternal order (1 = oldest active), or `null`. */
+    placeOf: (userId: string): number | null => places.get(userId) ?? null,
+    /**
+     * The order view's drag (#6529, decision 4): for a holder of
+     * `members:order`, on the Actives list sorted in fraternal order with no
+     * filter or search on (a filtered list hides the neighbours a place is
+     * counted among). `drop` saves at once and resolves to its Undo, or to
+     * `null` when the drop changed nothing; a refusal rolls the view back.
+     */
+    order: {
+      can: canOrder,
+      draggable:
+        canOrder &&
+        keepsClasses &&
+        list === "actives" &&
+        sort === DIRECTORY_ORDER_SORT &&
+        filterCount === 0 &&
+        typed.length === 0,
+      saving: setOrder.isPending,
+      error: setOrder.error,
+      drop: async (
+        userId: string,
+        toClassId: string,
+        toIndex: number,
+      ): Promise<(() => Promise<void>) | null> => {
+        const planned = fraternalDrop({
+          members: all,
+          classes,
+          userId,
+          toClassId,
+          toIndex,
+        });
+        if (!planned) return null;
+        await setOrder.mutateAsync({
+          classes: planned.next,
+          places: planned.places,
+        });
+        const drop = ++lastDrop.current;
+        return async () => {
+          if (drop !== lastDrop.current) {
+            throw new Error("A later move can't be undone from here");
+          }
+          lastDrop.current++;
+          if (planned.unclass) {
+            // The member had no class: take them back out of it.
+            await assignClasses.mutateAsync([
+              { ...planned.unclass, pledge_class_id: null },
+            ]);
+            return;
+          }
+          const places = new Map(
+            planned.before.flatMap((entry) =>
+              entry.member_ids.map(
+                (id, index) =>
+                  [
+                    id,
+                    { pledge_class_id: entry.id, fraternal_position: index + 1 },
+                  ] as const,
+              ),
+            ),
+          );
+          await setOrder.mutateAsync({ classes: planned.before, places });
+        };
+      },
+    },
     /** A member's phone reach, for an officer who sees the chapter's. */
     reachOf: (userId: string) =>
       seesPhoneReach ? reach?.byUserId.get(userId) : undefined,
@@ -572,11 +671,11 @@ export function useDirectory(input: {
     classSections: classSections.map((section) => ({
       key: section.key,
       title: section.title,
-      rows: section.rows.map(({ member, rank }) => ({
-        ...rowOf(member),
-        rank,
-        tied: rank === null ? 0 : 1,
-      })),
+      // The place in the whole chapter, not among the rows a filter left.
+      rows: section.rows.map(({ member }) => {
+        const rank = places.get(member.user_id) ?? null;
+        return { ...rowOf(member), rank, tied: rank === null ? 0 : 1 };
+      }),
     })),
     search: {
       query,

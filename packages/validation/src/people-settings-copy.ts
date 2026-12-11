@@ -189,9 +189,9 @@ export function deletePledgeClassConfirm(
     title: `Delete ${name}?`,
     body:
       memberCount === null
-        ? "Any members in it are left without one. They keep their number."
+        ? "Any members in it are left without one."
         : memberCount > 0
-          ? `Its ${memberCountLabel(memberCount).toLowerCase()} ${memberCount === 1 ? "is" : "are"} left without one. They keep their number.`
+          ? `Its ${memberCountLabel(memberCount).toLowerCase()} ${memberCount === 1 ? "is" : "are"} left without one.`
           : "No members are in it.",
     action: `Delete ${name}`,
   };
@@ -317,3 +317,24 @@ export function moveId(
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
+
+/**
+ * The Directory's order view (#6529), on web and the phone: the drag's
+ * toasts, the class tools' words, and the phone's Edit order mode.
+ */
+export const FRATERNAL_ORDER_WORDS = {
+  editOrder: "Edit order",
+  done: "Done",
+  hint: "Drag a member to their place, or into another class. Each move saves at once.",
+  moved: (name: string) => `Moved ${name}`,
+  moveFailed: (name: string) => `Couldn't move ${name}`,
+  /** A 409: the class changed since it was read; the view is put back. */
+  conflict: "Someone changed this order. Reload and try again.",
+  undoFailed: "Couldn't undo the move",
+  renameTitle: (name: string) => `Rename ${name}`,
+  delete: (name: string) => `Delete ${name}`,
+  save: "Save",
+  nameFirst: "Type a name first",
+  /** Members with no class are ordered by name and hold no place. */
+  noClassLine: "By name, with no number",
+} as const;
