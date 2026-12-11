@@ -38,7 +38,8 @@ function openPiles() {
     "Open no private channel",
   ]) {
     const button = screen.queryByRole("button", { name: title });
-    if (button?.getAttribute("aria-expanded") === "false") fireEvent.click(button);
+    if (button?.getAttribute("aria-expanded") === "false")
+      fireEvent.click(button);
   }
 }
 
@@ -69,9 +70,14 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
     // The name is a problem, so its pile and its name box open by themselves.
     const box = screen.getByLabelText("New role name for Rush Chair");
     expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription("Name the new role for Rush Chair.");
+    expect(box).toHaveAccessibleDescription(
+      "Name the new role for Rush Chair.",
+    );
     fireEvent.change(box, { target: { value: "Rush" } });
-    expect(onChange).toHaveBeenCalledWith("r1", { action: "new", name: "Rush" });
+    expect(onChange).toHaveBeenCalledWith("r1", {
+      action: "new",
+      name: "Rush",
+    });
   });
 
   it("says a reserved or too-long name on its row, and shows the new name", () => {
@@ -87,7 +93,8 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
       issues: [
         {
           roleId: "r1",
-          message: "@here is the members online. Give the new role for here another name.",
+          message:
+            "@here is the members online. Give the new role for here another name.",
         },
         {
           roleId: "r2",
@@ -101,7 +108,9 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
     ).toHaveAccessibleDescription(/Give the new role for here another name/);
     expect(screen.getByText(/needs a shorter name/)).toBeInTheDocument();
     expect(
-      screen.getByText("as Rush and Recruitment Chair · Could read no private channel"),
+      screen.getByText(
+        "as Rush and Recruitment Chair · Could read no private channel",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -141,7 +150,10 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
     });
     await user.click(becomes("Gym")!);
     await user.click(screen.getByRole("option", { name: "New role" }));
-    expect(onChange).toHaveBeenLastCalledWith("r1", { action: "new", name: "Gym" });
+    expect(onChange).toHaveBeenLastCalledWith("r1", {
+      action: "new",
+      name: "Gym",
+    });
   });
 
   it("sorts roles into piles by what they do, opening only the ones that open channels", () => {
@@ -214,9 +226,14 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
           { action: "new", name: role.roleName } satisfies RoleChoice,
         ]),
       ),
-      issues: [{ roleId: "r19", message: "A role named Role 19 already exists." }],
+      issues: [
+        { roleId: "r19", message: "A role named Role 19 already exists." },
+      ],
     });
-    expect(pile("Open no private channel")).toHaveAttribute("aria-expanded", "true");
+    expect(pile("Open no private channel")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     expect(becomes("Role 19")).toBeInTheDocument();
     expect(
       screen.getByText("A role named Role 19 already exists."),
@@ -225,7 +242,9 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
     expect(becomes("Role 18")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show 4 more" }));
     expect(becomes("Role 18")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show fewer" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show fewer" }),
+    ).toBeInTheDocument();
   });
 
   it("acts on every ticked role at once, and on a whole pile", async () => {
@@ -280,7 +299,9 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
 
     onChange.mockClear();
     fireEvent.click(
-      screen.getByRole("button", { name: "Skip every role in Open no private channel" }),
+      screen.getByRole("button", {
+        name: "Skip every role in Open no private channel",
+      }),
     );
     expect(onChange.mock.calls).toEqual([
       ["r4", { action: "ignore" }],
@@ -318,7 +339,9 @@ describe("RoleMappingStep in the new look: Discord roles become Frapp roles (#28
     expect(
       screen.queryByRole("button", { name: /^Skip every role/ }),
     ).toBeNull();
-    expect(screen.getByText(/needs permission to manage roles/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/needs permission to manage roles/),
+    ).toBeInTheDocument();
   });
 
   it("holds every role on Skip when roles cannot be loaded, says why, and offers a retry", () => {

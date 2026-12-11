@@ -141,7 +141,10 @@ function settle(elapsed: number, duration: number): number {
  * `target`, or while the landing plays, the count running up to it; 0 while
  * it holds.
  */
-export function useCountUp(target: number, { playing, holding }: Arrival): number {
+export function useCountUp(
+  target: number,
+  { playing, holding }: Arrival,
+): number {
   const [value, setValue] = useState(0);
   useEffect(() => {
     if (!playing) return;

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Paperclip } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
   chatReportActionLabel,
@@ -38,6 +38,7 @@ import {
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
+  useMyPermissions,
   usePermissionList,
   type ChatReport,
   type ChatReportStatus,
@@ -64,7 +65,13 @@ import {
   type OpenFeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
-import { DiscordImportView } from "./discord-import/discord-import-view";
+import {
+  DiscordImportGate,
+  DiscordImportView,
+  useDiscordReturn,
+  type DiscordReturn,
+} from "./discord-import/discord-import-view";
+import { DiscordImportRowValue } from "./discord-import/states";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -81,6 +88,11 @@ import { RowValue } from "./notifications-page";
  */
 export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
   const access = useChatToolAccess();
+  const permissions = useMyPermissions();
+  const { isOffline } = useNetwork();
+  // Read, announced and taken off the address whatever the viewer may do:
+  // the one-time handshake never waits on the permission read.
+  const discordReturn = useDiscordReturn();
   // An address opens a tool only for who its row is shown to: a new
   // report's notification opens the queue (`?view=reports`), today's Chat
   // admin link opens the channels (`?view=channels`, `old-links.ts`), and
@@ -92,8 +104,13 @@ export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
       ? reportsView()
       : view === "channels" && access.manages
         ? channelsView()
-        : view === "discord-import" && access.manages
-          ? discordImportView()
+        : view === "discord-import"
+          ? discordImportOpened(
+              access.manages,
+              permissions,
+              isOffline,
+              discordReturn,
+            )
           : undefined;
   // The view is read once, when the page mounts, so the page remounts when
   // the permissions arrive and the address's view becomes allowed.
@@ -123,12 +140,49 @@ function channelsView() {
   };
 }
 
-function discordImportView() {
+function discordImportView(discordReturn?: DiscordReturn) {
   return {
     key: "discord-import",
     title: CHAPTER_CHAT_WORDS.discordImportTitle,
-    body: <DiscordImportView />,
+    body: <DiscordImportView discordReturn={discordReturn} />,
   };
+}
+
+/**
+ * Discord import opened by its address (Discord's return among them): the
+ * import for who manages channels, and otherwise today's gate, which says
+ * why rather than dropping the view. Still loading, the page waits, and
+ * remounts with the view when the permissions arrive.
+ */
+function discordImportOpened(
+  manages: boolean,
+  permissions: ReturnType<typeof useMyPermissions>,
+  isOffline: boolean,
+  discordReturn: DiscordReturn,
+) {
+  if (manages) return discordImportView(discordReturn);
+  const gate = (body: ReactNode) => ({
+    key: "discord-import-gate",
+    title: CHAPTER_CHAT_WORDS.discordImportTitle,
+    body,
+  });
+  const retry = () => void permissions.refetch();
+  if (permissions.data !== undefined) {
+    return gate(<DiscordImportGate reason="denied" />);
+  }
+  if (permissions.isError) {
+    return gate(
+      <DiscordImportGate
+        reason="error"
+        error={permissions.error}
+        onRetry={retry}
+      />,
+    );
+  }
+  if (isOffline || permissions.isPaused) {
+    return gate(<DiscordImportGate reason="offline" onRetry={retry} />);
+  }
+  return undefined;
 }
 
 /** Who sees the Chat tab's tools: Channels, and the report queue. */
@@ -171,7 +225,14 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
         <Row
           title={CHAPTER_CHAT_WORDS.discordImport}
           onOpen={() => open(discordImportView())}
-          trailing={<Opens />}
+          trailing={
+            <>
+              <RowValue>
+                <DiscordImportRowValue />
+              </RowValue>
+              <Opens />
+            </>
+          }
         />
       ) : null}
     </Group>

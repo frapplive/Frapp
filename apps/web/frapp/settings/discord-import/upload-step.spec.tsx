@@ -85,7 +85,9 @@ describe("UploadStep — a refused registration", () => {
     await waitFor(() => {
       expect(screen.getByText(QUOTA_MESSAGE)).toBeInTheDocument();
     });
-    expect(screen.queryByText(/Files over 100 MB cannot be imported/)).toBeNull();
+    expect(
+      screen.queryByText(/Files over 100 MB cannot be imported/),
+    ).toBeNull();
   });
 
   it("stops asking after three consecutive refusals instead of grinding on", async () => {
@@ -263,7 +265,9 @@ describe("UploadStep — the folder and its progress", () => {
     expect(
       screen.getByText(/Export your server with DiscordChatExporter/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/To leave out old history, add/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/To leave out old history, add/),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Export folder")).toHaveAttribute(
       "type",
       "file",
@@ -305,13 +309,18 @@ describe("UploadStep — the folder and its progress", () => {
       importId: "import-1",
       alreadyUploaded: new Set(["photo-0.png"]),
       requestUrls: { mutateAsync: requestUrls, isPending: false },
-      confirmUploads: { mutateAsync: vi.fn(async () => ({})), isPending: false },
+      confirmUploads: {
+        mutateAsync: vi.fn(async () => ({})),
+        isPending: false,
+      },
       onStaged,
     } as unknown as React.ComponentProps<typeof UploadStep>;
     render(<UploadStep {...props} />);
     pick(mediaFiles(2));
     await waitFor(() => expect(onStaged).toHaveBeenCalled());
-    const sent = (requestUrls.mock.calls[0]?.[0] as { files: { relative_path: string }[] }).files;
+    const sent = (
+      requestUrls.mock.calls[0]?.[0] as { files: { relative_path: string }[] }
+    ).files;
     expect(sent.map((file) => file.relative_path)).toEqual(["photo-1.png"]);
     expect(onStaged.mock.calls[0]?.[0]).toMatchObject({ resumedCount: 1 });
   });
@@ -354,8 +363,8 @@ describe("UploadStep — the folder and its progress", () => {
         line: "The upload could not be completed. Pick the folder again to resume.",
       }),
     );
-    expect(screen.getByRole("button", { name: "Choose folder" })).not.toHaveAttribute(
-      "aria-busy",
-    );
+    expect(
+      screen.getByRole("button", { name: "Choose folder" }),
+    ).not.toHaveAttribute("aria-busy");
   });
 });

@@ -260,7 +260,9 @@ export function ConnectStep({
             most servers hide their channels from new members. Before Frapp
             reads your server, give the bot a role that can see every channel
             you want to import: in Discord, open{" "}
-            <strong className={STRONG_CLASS}>Server Settings → Members → Frapp</strong>{" "}
+            <strong className={STRONG_CLASS}>
+              Server Settings → Members → Frapp
+            </strong>{" "}
             and add the role.
           </p>
           <p className={MUTED_CLASS}>
@@ -330,15 +332,16 @@ export function ConnectStep({
       <p className={MUTED_CLASS}>
         Add the Frapp bot to your Discord server. Discord will ask you which
         server, and will only allow it if you have the{" "}
-        <strong className={STRONG_CLASS}>Manage Server</strong> permission there.
+        <strong className={STRONG_CLASS}>Manage Server</strong> permission
+        there.
       </p>
       <p className={MUTED_CLASS}>
         The bot asks for two permissions and no others:{" "}
         <strong className={STRONG_CLASS}>View Channels</strong> and{" "}
-        <strong className={STRONG_CLASS}>Read Message History</strong>. With only
-        those it cannot send messages, change anything, or remove anyone. You
-        can remove it from your server at any time. After adding it, you will
-        give it a role that can see the channels to import.
+        <strong className={STRONG_CLASS}>Read Message History</strong>. With
+        only those it cannot send messages, change anything, or remove anyone.
+        You can remove it from your server at any time. After adding it, you
+        will give it a role that can see the channels to import.
       </p>
 
       {withdrawn ? (

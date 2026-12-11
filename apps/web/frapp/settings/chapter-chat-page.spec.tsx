@@ -42,6 +42,13 @@ vi.mock("./chapter-channels", () => ({
 // The import has its own specs (`discord-import/*.spec.tsx`).
 vi.mock("./discord-import/discord-import-view", () => ({
   DiscordImportView: () => <p>The import</p>,
+  DiscordImportGate: ({ reason }: { reason: string }) => (
+    <p>{`Gate: ${reason}`}</p>
+  ),
+  useDiscordReturn: () => ({ handshake: null, resumeBot: false, page: null }),
+}));
+vi.mock("./discord-import/states", () => ({
+  DiscordImportRowValue: () => "Not started",
 }));
 // `useReportQueueActions` reads its siblings at their own paths.
 vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
@@ -233,11 +240,16 @@ describe("Chapter › Chat", () => {
     expect(screen.queryByRole("tab", { name: "Chat" })).toBeNull();
   });
 
-  it("opens the page, not Discord import, for a role that can't manage channels", () => {
+  it("says why, rather than dropping the view, for a role that can't manage channels", () => {
     state.permissions = ["members:view"];
     render(<ChapterChatPage view="discord-import" />);
     expect(screen.queryByText("The import")).toBeNull();
-    expect(screen.getByRole("tab", { name: "Chat" })).toBeInTheDocument();
+    expect(screen.getByText("Gate: denied")).toBeInTheDocument();
+  });
+
+  it("shows the Discord import row's state", () => {
+    render(<ChapterChatPage />);
+    expect(screen.getByText("Not started")).toBeInTheDocument();
   });
 
   it("gives a viewer without chat admin no tools and no birthday posts", () => {

@@ -462,7 +462,9 @@ export function ImportFinished({
           {done ? <ArrivalMark {...arrival} /> : null}
           {stateLine}
         </p>
-        {row.error ? <p className={cn(LINE_CLASS, "fr:text-bad")}>{row.error}</p> : null}
+        {row.error ? (
+          <p className={cn(LINE_CLASS, "fr:text-bad")}>{row.error}</p>
+        ) : null}
         {resumable ? (
           <div className="fr:flex fr:flex-col fr:items-start fr:gap-1.5">
             <Button variant="main" pending={resuming} onClick={onResume}>

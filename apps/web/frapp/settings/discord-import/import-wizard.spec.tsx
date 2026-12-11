@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   setRoles: vi.fn(),
   start: vi.fn(),
   connect: vi.fn(),
+  lastChoices: {} as Record<string, { action: string }>,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -40,7 +41,7 @@ vi.mock("@repo/hooks", () => ({
   useDiscordImportFiles: () => ({ data: [] }),
   useDiscoverDiscordChannels: () => mutation(state.discover),
   useMyPermissions: () => ({
-    data: { permissions: state.permissions },
+    data: state.permissions ? { permissions: state.permissions } : undefined,
     isError: false,
     refetch: vi.fn(),
   }),
@@ -98,53 +99,98 @@ vi.mock("./upload-step", () => ({
   }: {
     onStaged: (staged: Record<string, unknown>) => void;
   }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onStaged({
-          guildName: "Alpha",
-          channels: [
-            { channelId: "d1", channelName: "general", category: null },
-          ],
-          roles: [],
-          exportCount: 1,
-          mediaCount: 0,
-          resumedCount: 0,
-          pendingUploads: 0,
-        })
-      }
-    >
-      Uploaded
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          onStaged({
+            guildName: "Alpha",
+            channels: [],
+            roles: [],
+            exportCount: 1,
+            mediaCount: 0,
+            resumedCount: 0,
+            pendingUploads: 2,
+          })
+        }
+      >
+        Upload with failures
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onStaged({
+            guildName: "Alpha",
+            channels: [
+              { channelId: "d1", channelName: "general", category: null },
+            ],
+            roles: [],
+            exportCount: 1,
+            mediaCount: 0,
+            resumedCount: 0,
+            pendingUploads: 0,
+          })
+        }
+      >
+        Uploaded
+      </button>
+    </>
   ),
 }));
 vi.mock("./channels-step", () => ({
   ChannelMappingStep: ({
     onChange,
+    choices,
   }: {
     onChange: (next: Record<string, unknown>) => void;
+    choices: Record<string, { action: string }>;
   }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onChange({
-          d1: {
-            action: "create_new",
-            newName: "general",
-            visibility: "everyone",
-          },
-        })
-      }
-    >
-      Import general
-    </button>
+    (state.lastChoices = choices),
+    (
+      <button
+        type="button"
+        onClick={() =>
+          onChange({
+            d1: {
+              action: "create_new",
+              newName: "general",
+              visibility: "everyone",
+            },
+          })
+        }
+      >
+        Import general
+      </button>
+    )
   ),
 }));
 vi.mock("./roles-step", () => ({
   RoleMappingStep: () => <p>Roles</p>,
 }));
 vi.mock("./review-step", () => ({
-  ReviewStep: () => <p>Review</p>,
+  ReviewStep: ({
+    onMessagesSinceChange,
+    onCutoffPresetChange,
+  }: {
+    onMessagesSinceChange: (next: string) => void;
+    onCutoffPresetChange: (next: string) => void;
+  }) => (
+    <div>
+      <p>Review</p>
+      <button
+        type="button"
+        onClick={() => {
+          onCutoffPresetChange("date");
+          onMessagesSinceChange("2026-01-01");
+        }}
+      >
+        Since January
+      </button>
+      <button type="button" onClick={() => onCutoffPresetChange("date")}>
+        Pick a date
+      </button>
+    </div>
+  ),
   discordCreatedAt: () => null,
   presetCutoff: (_preset: string, current: string) => current,
 }));
@@ -304,5 +350,131 @@ describe("the Discord import wizard (#7697)", () => {
     await userEvent.click(continueButton());
     expect(state.connect).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Connected")).toBeInTheDocument();
+  });
+
+  describe("the bot's path", () => {
+    const scanned = {
+      channels: [
+        {
+          discord_channel_id: "d1",
+          discord_channel_name: "general",
+          discord_category: null,
+          parent_discord_channel_id: null,
+          readable: true,
+          private_in_discord: false,
+        },
+      ],
+      roles: [{ discord_role_id: "r1", discord_role_name: "Rush Chair" }],
+      warnings: [],
+    };
+
+    async function toChannels() {
+      state.discover.mockResolvedValue(scanned);
+      const view = render(
+        <ImportWizard
+          onStarted={vi.fn()}
+          onCancel={vi.fn()}
+          initialSource="bot"
+          initialStep="consent"
+        />,
+      );
+      await userEvent.click(screen.getByText("I posted it"));
+      await userEvent.click(continueButton());
+      expect(screen.getByText("Roles")).toBeInTheDocument();
+      await userEvent.click(continueButton());
+      expect(state.setRoles).toHaveBeenCalledTimes(1);
+      return view;
+    }
+
+    it("saves the roles, then again with the channels through the discovered route", async () => {
+      await toChannels();
+      await userEvent.click(screen.getByText("Import general"));
+      await userEvent.click(continueButton());
+      expect(state.setRoles).toHaveBeenCalledTimes(2);
+      expect(state.setRoles).toHaveBeenLastCalledWith({
+        id: "i1",
+        roles: [
+          expect.objectContaining({
+            discord_role_id: "r1",
+            discord_role_name: "Rush Chair",
+          }),
+        ],
+      });
+      expect(state.setDiscovered).toHaveBeenCalledWith({
+        id: "i1",
+        channels: [expect.objectContaining({ discord_channel_id: "d1" })],
+      });
+      expect(state.setChannelMapping).not.toHaveBeenCalled();
+    });
+
+    it("sends the date cutoff, and holds Start while a picked date is missing", async () => {
+      await toChannels();
+      await userEvent.click(screen.getByText("Import general"));
+      await userEvent.click(continueButton());
+      await userEvent.click(screen.getByText("Pick a date"));
+      expect(continueButton("Start import")).toHaveAccessibleDescription(
+        "Pick a date, or choose Everything.",
+      );
+      await userEvent.click(screen.getByText("Since January"));
+      await userEvent.click(continueButton("Start import"));
+      expect(state.start).toHaveBeenCalledWith({
+        id: "i1",
+        messagesAfter: expect.stringMatching(/^202[56]-/),
+      });
+    });
+
+    it("merges into a chapter channel of the same name once the channels load after the scan", async () => {
+      state.channels = undefined;
+      const view = await toChannels();
+      expect(state.lastChoices.d1?.action).toBe("create_new");
+      state.channels = [
+        {
+          id: "c1",
+          name: "general",
+          type: "PUBLIC",
+          archived_at: null,
+          is_audit_log: false,
+        },
+      ];
+      view.rerender(
+        <ImportWizard
+          onStarted={vi.fn()}
+          onCancel={vi.fn()}
+          initialSource="bot"
+          initialStep="consent"
+        />,
+      );
+      await waitFor(() =>
+        expect(state.lastChoices.d1?.action).toBe("use_existing"),
+      );
+    });
+
+    it("holds the roles' Continue while the roles are still loading", async () => {
+      state.permissions = undefined as unknown as string[];
+      state.discover.mockResolvedValue(scanned);
+      render(
+        <ImportWizard
+          onStarted={vi.fn()}
+          onCancel={vi.fn()}
+          initialSource="bot"
+          initialStep="consent"
+        />,
+      );
+      await userEvent.click(screen.getByText("I posted it"));
+      await userEvent.click(continueButton());
+      expect(continueButton()).toHaveAccessibleDescription(WIZARD_WAITS.roles);
+    });
+  });
+
+  it("tells a failed upload to pick the folder again, not to wait", async () => {
+    render(<ImportWizard onStarted={vi.fn()} onCancel={vi.fn()} />);
+    await userEvent.click(screen.getByText("Pick upload"));
+    await userEvent.click(continueButton());
+    await userEvent.click(screen.getByText("I posted it"));
+    await userEvent.click(continueButton());
+    await userEvent.click(screen.getByText("Upload with failures"));
+    expect(continueButton()).toHaveAccessibleDescription(
+      WIZARD_WAITS.uploadFailed,
+    );
   });
 });

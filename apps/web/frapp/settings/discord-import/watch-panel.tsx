@@ -77,8 +77,7 @@ export function ImportWatchPanel({
             </LinkButton>
           }
         >
-          Channels unavailable offline. Reconnect to see this import’s
-          channels.
+          Channels unavailable offline. Reconnect to see this import’s channels.
         </EmptyLine>
       );
     }

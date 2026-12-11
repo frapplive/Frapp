@@ -311,7 +311,9 @@ function Pile({
               className="fr:self-start fr:px-1"
               onClick={() => setAll(!all)}
             >
-              {all ? WORDS.showFewer : WORDS.showMore(roles.length - shown.length)}
+              {all
+                ? WORDS.showFewer
+                : WORDS.showMore(roles.length - shown.length)}
             </LinkButton>
           ) : null}
         </>
@@ -354,11 +356,7 @@ function RoleRow({
   const newName = isNew ? choice.name : "";
   const renamed = isNew && newName.trim() !== role.roleName.trim();
   const value =
-    choice.action === "existing"
-      ? choice.roleId
-      : isNew
-        ? NEW
-        : IGNORE;
+    choice.action === "existing" ? choice.roleId : isNew ? NEW : IGNORE;
   const options: PickerOption<string>[] = [
     { value: NEW, label: WORDS.newRole },
     { value: IGNORE, label: WORDS.skip },

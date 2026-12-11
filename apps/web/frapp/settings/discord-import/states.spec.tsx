@@ -82,8 +82,9 @@ const n = (count: number) => count.toLocaleString("en-US");
 
 /** A value row's figure, by the row's title. */
 const rowValue = (title: string) =>
-  (screen.getByText(title).closest('[role="listitem"]') as HTMLElement)
-    .querySelector("[data-value]")?.textContent;
+  (
+    screen.getByText(title).closest('[role="listitem"]') as HTMLElement
+  ).querySelector("[data-value]")?.textContent;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -131,7 +132,9 @@ describe("ImportLanding", () => {
       ),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Connect your server" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Connect your server" }),
+    );
     expect(onPick).toHaveBeenLastCalledWith("bot");
     fireEvent.click(screen.getByRole("button", { name: "Upload an export" }));
     expect(onPick).toHaveBeenLastCalledWith("upload");
@@ -561,7 +564,10 @@ describe("ImportFinished", () => {
 
   it("holds Resume while a resume is in flight", () => {
     const onResume = vi.fn();
-    finished({ status: "failed" } as Partial<Row>, { onResume, resuming: true });
+    finished({ status: "failed" } as Partial<Row>, {
+      onResume,
+      resuming: true,
+    });
     fireEvent.click(screen.getByRole("button", { name: "Resume import" }));
     expect(onResume).not.toHaveBeenCalled();
   });
@@ -611,7 +617,9 @@ describe("ImportIssues", () => {
       name: "File types Frapp doesn't store",
     });
     expect(
-      screen.getByRole("button", { name: "Files with no type Frapp could tell" }),
+      screen.getByRole("button", {
+        name: "Files with no type Frapp could tell",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Files storage couldn't take" }),
@@ -634,7 +642,8 @@ describe("ImportIssues", () => {
             ...row("big", "completed", "Tau Nu"),
             warnings: Array.from(
               { length: 50 },
-              (_, index) => `"f${index}.heic" is a file type Frapp doesn't store (x) and was not imported.`,
+              (_, index) =>
+                `"f${index}.heic" is a file type Frapp doesn't store (x) and was not imported.`,
             ),
           } as Row
         }

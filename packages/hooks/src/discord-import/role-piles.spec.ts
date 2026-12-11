@@ -40,7 +40,10 @@ describe("the role step's helpers", () => {
           { roleId: "b", roleName: "B" },
           { roleId: "c", roleName: "C" },
         ],
-        { a: { action: "existing", roleId: "x" }, b: { action: "new", name: "B" } },
+        {
+          a: { action: "existing", roleId: "x" },
+          b: { action: "new", name: "B" },
+        },
       ),
     ).toEqual({ existing: 1, new: 1, ignore: 1 });
   });

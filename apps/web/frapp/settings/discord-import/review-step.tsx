@@ -193,7 +193,9 @@ export function ReviewStep({
       {skipped.length > 0 ? (
         <SummarySection
           title={reviewTitles.skipping(skipped.length)}
-          meta={unreadable > 0 ? reviewTitles.unreadable(unreadable) : undefined}
+          meta={
+            unreadable > 0 ? reviewTitles.unreadable(unreadable) : undefined
+          }
         >
           <ChipList
             names={skipped.map((channel) => `#${channel.channelName}`)}

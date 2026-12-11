@@ -48,21 +48,33 @@ describe("cutoffHint", () => {
 
 describe("reviewIntro", () => {
   it("says who reads it, and that a large server takes a while", () => {
-    expect(reviewIntro("bot", "Phi", { exportCount: 0, mediaCount: 0 })).toMatch(
+    expect(
+      reviewIntro("bot", "Phi", { exportCount: 0, mediaCount: 0 }),
+    ).toMatch(
       /^Phi, read by the Frapp bot\. It runs in the background.*A large server takes a while\.$/,
     );
-    expect(reviewIntro("upload", null, { exportCount: 1, mediaCount: 3 })).toMatch(
-      /^1 export and 3 media files\. It runs/,
-    );
+    expect(
+      reviewIntro("upload", null, { exportCount: 1, mediaCount: 3 }),
+    ).toMatch(/^1 export and 3 media files\. It runs/);
   });
 });
 
 describe("reviewSummary", () => {
   const channels: StagedChannel[] = [
     { channelId: "1", channelName: "general", category: null },
-    { channelId: "2", channelName: "news", category: null, readOnlyInDiscord: true },
+    {
+      channelId: "2",
+      channelName: "news",
+      category: null,
+      readOnlyInDiscord: true,
+    },
     { channelId: "3", channelName: "vault", category: null, readable: false },
-    { channelId: "4", channelName: "cabinet", category: null, privateInDiscord: true },
+    {
+      channelId: "4",
+      channelName: "cabinet",
+      category: null,
+      privateInDiscord: true,
+    },
   ];
 
   it("counts what comes over, what is skipped, and what it does to roles", () => {
@@ -72,7 +84,11 @@ describe("reviewSummary", () => {
         "1": { action: "use_existing", targetChannelId: "ch-1" },
         "2": { action: "create_new", newName: "news", visibility: "chapter" },
         "3": { action: "skip" },
-        "4": { action: "create_new", newName: "cabinet", visibility: "discord" },
+        "4": {
+          action: "create_new",
+          newName: "cabinet",
+          visibility: "discord",
+        },
       },
       [
         { roleId: "r1", roleName: "Exec" },
@@ -83,7 +99,9 @@ describe("reviewSummary", () => {
         r2: { action: "new", name: "Exec" },
       },
       (channel) =>
-        channel.channelId === "4" ? { roles: ["Exec (new)"], ignored: [] } : null,
+        channel.channelId === "4"
+          ? { roles: ["Exec (new)"], ignored: [] }
+          : null,
     );
     expect(summary.importing.map((channel) => channel.channelId)).toEqual([
       "1",
@@ -101,14 +119,25 @@ describe("reviewSummary", () => {
     const general = channels[0] as StagedChannel;
     const cabinet = channels[3] as StagedChannel;
     expect(
-      importingRow(general, { action: "use_existing", targetChannelId: "ch-1" }, names),
+      importingRow(
+        general,
+        { action: "use_existing", targetChannelId: "ch-1" },
+        names,
+      ),
     ).toEqual({ name: "general", locked: false, note: "into #general" });
     expect(
-      importingRow(cabinet, { action: "create_new", visibility: "chapter" }, names)
-        .note,
+      importingRow(
+        cabinet,
+        { action: "create_new", visibility: "chapter" },
+        names,
+      ).note,
     ).toBe("whole chapter");
     expect(
-      importingRow(general, { action: "create_new", newName: "hall", visibility: "restricted" }, names),
+      importingRow(
+        general,
+        { action: "create_new", newName: "hall", visibility: "restricted" },
+        names,
+      ),
     ).toEqual({ name: "hall", locked: true, note: "restricted" });
     expect(
       importingMeta(channels, {

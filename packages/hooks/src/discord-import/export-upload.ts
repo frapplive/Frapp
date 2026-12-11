@@ -48,8 +48,7 @@ export const MINT_FAILURES_BEFORE_STOP = 3;
 /** The run's two fallback sentences, for a failure the server didn't word. */
 export const EXPORT_UPLOAD_COPY = {
   mintRefused: "Some files could not be registered for upload.",
-  failed:
-    "The upload could not be completed. Pick the folder again to resume.",
+  failed: "The upload could not be completed. Pick the folder again to resume.",
 } as const;
 
 /** What `POST /discord-imports/:id/upload-urls` hands back per file. */

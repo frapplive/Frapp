@@ -45,7 +45,13 @@ const done = () =>
 
 const categories = [
   { category: null, channels: 2, threads: 0, done: 2, failed: 0 },
-  { category: "Notifications", channels: 3, threads: 630, done: 633, failed: 0 },
+  {
+    category: "Notifications",
+    channels: 3,
+    threads: 630,
+    done: 633,
+    failed: 0,
+  },
   { category: "Secret", channels: 5, threads: 44, done: 49, failed: 0 },
 ];
 
@@ -187,9 +193,7 @@ describe("the landing", () => {
     expect(animate).not.toHaveBeenCalled();
     // It holds its first frame rather than showing the end first.
     expect(messagesShown()).toBe("0");
-    expect(
-      container.querySelector('[data-arrival="holding"]'),
-    ).not.toBeNull();
+    expect(container.querySelector('[data-arrival="holding"]')).not.toBeNull();
 
     state.progress.mockReturnValue(loaded());
     rerender(<Finished />);

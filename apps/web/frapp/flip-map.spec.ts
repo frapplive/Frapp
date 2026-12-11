@@ -192,6 +192,22 @@ describe("every legacy web route has a home or a flip redirect", () => {
     );
   });
 
+  // Discord's default return (#7697): the one-time token rides to the
+  // view, which hands it to the connect step to spend.
+  it("carries Discord's return to the import's view, the handshake with it", () => {
+    const entry = WEB_FLIP_MAP["/discord-import"];
+    expect(entry?.kind).toBe("redirect");
+    if (entry?.kind !== "redirect") return;
+    const view = "/settings/chapter/chat?tab=chat&view=discord-import";
+    expect(entry.to).toBe(view);
+    const sent = new URL(entry.by!.handshake!, BASE);
+    expect(sent.searchParams.get("handshake")).toBe(":handshake");
+    expect(sent.searchParams.get("discord")).toBe("pending");
+    expect(sent.searchParams.get("wizard")).toBe("bot");
+    expect(entry.by!.discord).toBe(`${view}&discord=:discord`);
+    expect(entry.by!["page=issues"]).toBe(`${view}&page=issues`);
+  });
+
   it.each(Object.entries(SETTINGS_REDIRECTS))(
     "%s goes where today's page sends it (%s)",
     (route, address) => {

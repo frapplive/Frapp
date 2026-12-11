@@ -7,7 +7,9 @@ describe("SourceStep", () => {
   it("offers both paths, and neither is preselected", () => {
     render(<SourceStep value={null} onChange={() => {}} botAvailable />);
     for (const name of [/Connect Discord/, /Upload an export/]) {
-      const row = screen.getByRole("button", { name }).closest("[role=listitem]");
+      const row = screen
+        .getByRole("button", { name })
+        .closest("[role=listitem]");
       expect(row?.getAttribute("aria-current")).toBeNull();
     }
     expect(screen.getByText("Recommended")).toBeInTheDocument();
@@ -37,8 +39,12 @@ describe("SourceStep", () => {
     render(
       <SourceStep value={null} onChange={onChange} botAvailable={false} />,
     );
-    expect(screen.getByText(/Use the export upload instead/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Connect Discord/ })).toBeNull();
+    expect(
+      screen.getByText(/Use the export upload instead/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Connect Discord/ }),
+    ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Upload an export/ }));
     expect(onChange).toHaveBeenCalledWith("upload");
   });

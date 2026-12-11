@@ -67,7 +67,9 @@ const ONBOARDING = 6459;
  * today's `/settings?tab=chat&tool=discord-import` opens there. The API's
  * default Discord return is `/discord-import` (`DEFAULT_RETURN_PATH`), with
  * the outcome's code (`discord`) and, for a server awaiting confirmation,
- * the one-time token the view spends (`handshake`, always with `pending`).
+ * the one-time token (`handshake`, always with `pending`), which only the
+ * connect step spends: its redirect reopens it (`wizard=bot`), as the
+ * connect step's own return does.
  */
 const DISCORD_IMPORT_VIEW = settingsTarget(
   "/settings?tab=chat&tool=discord-import",
@@ -176,7 +178,7 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/check-in": redirect("/events", { by: { event: "/events?event=:event" } }),
   "/discord-import": redirect(DISCORD_IMPORT_VIEW, {
     by: {
-      handshake: `${DISCORD_IMPORT_VIEW}&discord=pending&handshake=:handshake`,
+      handshake: `${DISCORD_IMPORT_VIEW}&discord=pending&handshake=:handshake&wizard=bot`,
       discord: `${DISCORD_IMPORT_VIEW}&discord=:discord`,
       "page=issues": `${DISCORD_IMPORT_VIEW}&page=issues`,
     },

@@ -57,9 +57,11 @@ function PreviewGroup({ section }: { section: PreviewSection }) {
         {name}
       </p>
       <Group aria-labelledby={labelId}>
-        {shown.map((channel) => (
+        {/* By place: two Discord channels can share a new name and land
+            as two rows that differ only in who reads them. */}
+        {shown.map((channel, index) => (
           <Row
-            key={channel.name}
+            key={`${index}:${channel.name}`}
             size="compact"
             lead={
               channel.locked ? (

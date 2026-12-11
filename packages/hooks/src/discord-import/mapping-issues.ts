@@ -312,7 +312,8 @@ export interface MappingIssue {
 
 export { normaliseChannelName };
 
-type ReadersOf = (channel: StagedChannel) => SameAsDiscordReaders | null;
+/** Who "Same as Discord" lets read a staged channel, or null when unknown. */
+export type ReadersOf = (channel: StagedChannel) => SameAsDiscordReaders | null;
 
 /**
  * Whether the channel a choice creates is read-only, where only

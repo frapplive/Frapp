@@ -7,11 +7,12 @@ import {
 } from "@/components/shared/table-controls";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "@/lib/utils";
+import {
+  gateOptions,
+  type PermissionCatalogEntry,
+} from "@repo/hooks/discord-import/gate-catalog";
 
-export interface PermissionCatalogEntry {
-  key: string;
-  permission: string;
-}
+export type { PermissionCatalogEntry };
 
 /**
  * The required-permissions picker for a ROLE_GATED channel.
@@ -78,13 +79,7 @@ export function PermissionCheckboxGrid({
       <p className="mt-2 text-xs text-muted-foreground">Loading permissions…</p>
     );
   }
-  const listed = new Set(catalog.map((entry) => entry.permission));
-  const entries = [
-    ...catalog,
-    ...[...selected]
-      .filter((permission) => !listed.has(permission))
-      .map((permission) => ({ key: permission, permission })),
-  ];
+  const entries = gateOptions(catalog, selected);
   return (
     <div
       className={cn(
@@ -92,34 +87,32 @@ export function PermissionCheckboxGrid({
         !inPanel && "max-h-48 overflow-y-auto",
       )}
     >
-      {entries
-        .filter((entry) => entry.permission !== "*")
-        .map((entry) => {
-          const roles = holders?.get(entry.permission) ?? [];
-          return (
-            <label
-              key={entry.permission}
-              className="flex cursor-pointer items-center gap-2 text-sm"
-            >
-              <span className={dashboardCheckboxHitAreaClassName}>
-                <input
-                  type="checkbox"
-                  className={dashboardTableCheckboxClassName}
-                  checked={selected.has(entry.permission)}
-                  onChange={() => onToggle(entry.permission)}
-                />
+      {entries.map((entry) => {
+        const roles = holders?.get(entry.permission) ?? [];
+        return (
+          <label
+            key={entry.permission}
+            className="flex cursor-pointer items-center gap-2 text-sm"
+          >
+            <span className={dashboardCheckboxHitAreaClassName}>
+              <input
+                type="checkbox"
+                className={dashboardTableCheckboxClassName}
+                checked={selected.has(entry.permission)}
+                onChange={() => onToggle(entry.permission)}
+              />
+            </span>
+            <span className="shrink-0">
+              {permissionLabel(entry.permission)}
+            </span>
+            {holders ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {roles.length > 0 ? roles.join(", ") : "no role holds this"}
               </span>
-              <span className="shrink-0">
-                {permissionLabel(entry.permission)}
-              </span>
-              {holders ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  {roles.length > 0 ? roles.join(", ") : "no role holds this"}
-                </span>
-              ) : null}
-            </label>
-          );
-        })}
+            ) : null}
+          </label>
+        );
+      })}
     </div>
   );
 }

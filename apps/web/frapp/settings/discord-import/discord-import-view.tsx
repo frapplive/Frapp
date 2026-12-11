@@ -64,60 +64,41 @@ export const DISCORD_IMPORT_VIEW_WORDS = {
 } as const;
 
 /**
- * Discord import, Chat's view in the new Settings (3H step 5, #7697;
- * P3HDiscord): the chapter's one import, in the state it is in. Nothing
- * imported shows what comes over and the two ways in; a running import
- * counts up; a finished one says what came over and what didn't; a
- * deleting one counts down. The API refuses a second import while the
- * first still holds its messages, so there is no list of jobs. Only an
- * admin who manages channels reaches it: the row and `?view=` are theirs
- * alone (`chapter-chat-page.tsx`).
- *
- * The address carries what Discord's return left (`old-links.ts` sends
- * today's `?tool=discord-import` here with it): `wizard=bot` reopens the
- * connect step, `handshake` is the one-time token it spends, and
- * `discord` is the outcome's code. `page=issues` opens what didn't come
- * over.
+ * What Discord's return left on the address (`old-links.ts` sends today's
+ * `?tool=discord-import` to Chat's view with it): `wizard=bot` reopens the
+ * connect step, `handshake` is the one-time token it spends, `discord` is
+ * the outcome's code, and `page=issues` opens what didn't come over.
  */
-export function DiscordImportView({
-  page = null,
-}: {
-  page?: "issues" | null;
-}) {
+export type DiscordReturn = {
+  handshake: string | null;
+  resumeBot: boolean;
+  page: "issues" | null;
+};
+
+/**
+ * Reads Discord's return off the address ONCE, says its outcome, and takes
+ * the marks off. The Chat page calls it whatever the viewer may do, as
+ * today's page did outside its permission gate: the handshake is a one-time
+ * credential, and an address is the most-copied place a value can sit, so
+ * it comes off even when the view never opens (no permission, a failed
+ * read).
+ *
+ * Read into state, never live: `useSearchParams()` re-renders without the
+ * marks once they are stripped, and a view that opens later, once the
+ * permissions load, would land on "Choose how" with the token lost.
+ *
+ * `?discord=` carries a code, never text: the API keeps Discord's own
+ * `error_description` off the address, since outside words in our own
+ * chrome are a phishing surface. The sentences are
+ * `DISCORD_CONNECT_MESSAGES`, and a code it doesn't know says nothing.
+ */
+export function useDiscordReturn(): DiscordReturn {
   const searchParams = useSearchParams();
-
-  // Read ONCE into state, never live: the effect below strips them, and
-  // `useSearchParams()` re-renders without them. Read live, a wizard that
-  // mounts a moment later would land on "Choose how", and the one-time
-  // token that activates the server would be lost.
-  const [handshake, setHandshake] = useState(() =>
-    searchParams.get("handshake"),
-  );
-  const [wizard, setWizard] = useState<WizardStart | null>(() =>
-    searchParams.get("wizard") === "bot"
-      ? { source: "bot", step: "connect" }
-      : null,
-  );
-  const [issuesOpen, setIssuesOpen] = useState(
-    () => page === "issues" || searchParams.get("page") === "issues",
-  );
-  // A resume is spent when its wizard closes, cancelled or started: kept,
-  // a later start reopened on the connect step and confirmed the spent
-  // handshake a second time.
-  function closeWizard() {
-    setWizard(null);
-    setHandshake(null);
-  }
-
-  /**
-   * Say how a connect attempt went, exactly once. `?discord=` carries a
-   * code, never text: the API keeps Discord's own `error_description` off
-   * the address, since showing outside words in our own chrome is a
-   * phishing surface. The sentences are `DISCORD_CONNECT_MESSAGES`. The
-   * marks come off the address so a reload doesn't say it again, and the
-   * handshake comes off at once: it is a one-time credential, and spending
-   * it doesn't need it there (it was read into state above).
-   */
+  const [found] = useState<DiscordReturn>(() => ({
+    handshake: searchParams.get("handshake"),
+    resumeBot: searchParams.get("wizard") === "bot",
+    page: searchParams.get("page") === "issues" ? "issues" : null,
+  }));
   const announced = useRef(false);
   const outcome = searchParams.get("discord");
   useEffect(() => {
@@ -140,6 +121,42 @@ export function DiscordImportView({
     url.searchParams.delete("handshake");
     window.history.replaceState(window.history.state, "", url.toString());
   }, [outcome]);
+  return found;
+}
+
+const NO_RETURN: DiscordReturn = {
+  handshake: null,
+  resumeBot: false,
+  page: null,
+};
+
+/**
+ * Discord import, Chat's view in the new Settings (3H step 5, #7697;
+ * P3HDiscord): the chapter's one import, in the state it is in. Nothing
+ * imported shows what comes over and the two ways in; a running import
+ * counts up; a finished one says what came over and what didn't; a
+ * deleting one counts down. The API refuses a second import while the
+ * first still holds its messages, so there is no list of jobs. Only an
+ * admin who manages channels reaches it (`chapter-chat-page.tsx`), which
+ * hands it what Discord's return left (`useDiscordReturn`).
+ */
+export function DiscordImportView({
+  discordReturn = NO_RETURN,
+}: {
+  discordReturn?: DiscordReturn;
+}) {
+  const [handshake, setHandshake] = useState(discordReturn.handshake);
+  const [wizard, setWizard] = useState<WizardStart | null>(() =>
+    discordReturn.resumeBot ? { source: "bot", step: "connect" } : null,
+  );
+  const [issuesOpen, setIssuesOpen] = useState(discordReturn.page === "issues");
+  // A resume is spent when its wizard closes, cancelled or started: kept,
+  // a later start reopened on the connect step and confirmed the spent
+  // handshake a second time.
+  function closeWizard() {
+    setWizard(null);
+    setHandshake(null);
+  }
 
   if (wizard) {
     // Above every state branch: the wizard holds every answer in its own
@@ -353,5 +370,49 @@ function ImportState({
         />
       )}
     </div>
+  );
+}
+
+/** Today's words for a viewer the import isn't open to (`writing.md` §7). */
+export const DISCORD_IMPORT_GATE_WORDS = {
+  denied:
+    "Your role can't import Discord history. Ask your chapter president for access.",
+  offline: "Reconnect to check whether you can import Discord history.",
+  errorTitle: "Couldn't check your access",
+} as const;
+
+/**
+ * The view for an address that opens the import before the viewer's
+ * permissions can say it's theirs: a read that failed or waits for the
+ * network isn't a refusal, so it offers a retry (today's page's gate,
+ * `offlineFallback`), and a refusal says who to ask (`deniedFallback`).
+ */
+export function DiscordImportGate({
+  reason,
+  error,
+  onRetry,
+}: {
+  reason: "denied" | "offline" | "error";
+  error?: unknown;
+  onRetry?: () => void;
+}) {
+  const words = DISCORD_IMPORT_GATE_WORDS;
+  if (reason === "error") {
+    return (
+      <ErrorCard title={words.errorTitle} error={error} onRetry={onRetry} />
+    );
+  }
+  return (
+    <EmptyLine
+      action={
+        reason === "offline" && onRetry ? (
+          <LinkButton onClick={onRetry}>
+            {DISCORD_IMPORT_VIEW_WORDS.retry}
+          </LinkButton>
+        ) : undefined
+      }
+    >
+      {reason === "offline" ? words.offline : words.denied}
+    </EmptyLine>
   );
 }

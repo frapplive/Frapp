@@ -5,7 +5,12 @@ import {
   type ChannelChoice,
 } from "./mapping-issues";
 import type { RoleChoice, SameAsDiscordReaders } from "./role-matching";
-import type { ImportSource, StagedChannel, StagedExport, StagedRole } from "./staged";
+import type {
+  ImportSource,
+  StagedChannel,
+  StagedExport,
+  StagedRole,
+} from "./staged";
 
 /**
  * The Discord import's review step, as plain logic both the legacy wizard
@@ -264,8 +269,7 @@ export const reviewTitles = {
   unreadable: (count: number) => `${count} Frapp can’t read`,
   sidebar: (count: number) =>
     `${count} sidebar ${plural(count, "category", "categories")}`,
-  readOnly: (count: number) =>
-    `${count} read-only ${plural(count, "channel")}`,
+  readOnly: (count: number) => `${count} read-only ${plural(count, "channel")}`,
   created: (count: number) => `Creating ${count} ${plural(count, "role")}`,
   readers: (count: number) =>
     `${count} ${plural(count, "role")} can read private channels`,

@@ -86,13 +86,7 @@ import { UploadStep } from "./upload-step";
  *   "Same as Discord", which the API resolves through the saved roles.
  */
 export type WizardStep =
-  | "source"
-  | "connect"
-  | "consent"
-  | "upload"
-  | "channels"
-  | "roles"
-  | "review";
+  "source" | "connect" | "consent" | "upload" | "channels" | "roles" | "review";
 
 const STEP_ORDERS: Record<ImportSource, WizardStep[]> = {
   bot: ["source", "connect", "consent", "roles", "channels", "review"],
@@ -116,7 +110,7 @@ export const WIZARD_WAITS = {
   consent: "Say you've told your chapter first",
   reading: "Reading your server…",
   upload: "Upload the export first",
-  uploading: "Wait for the files to finish uploading",
+  uploadFailed: "Pick the folder again to send the files that didn't upload",
   roles: "Loading your Frapp roles…",
 } as const;
 
@@ -644,8 +638,10 @@ export function ImportWizard({
               label: "Continue",
               unmet: !staged
                 ? WIZARD_WAITS.upload
-                : staged.pendingUploads > 0
-                  ? WIZARD_WAITS.uploading
+                : // Staged once the run ends, so a count left is files
+                  // that failed or were never sent, not ones in flight.
+                  staged.pendingUploads > 0
+                  ? WIZARD_WAITS.uploadFailed
                   : null,
               pending: false,
             }
@@ -713,7 +709,11 @@ export function ImportWizard({
       </div>
 
       {step === "source" ? (
-        <SourceStep value={source} onChange={setSource} botAvailable={botUsable} />
+        <SourceStep
+          value={source}
+          onChange={setSource}
+          botAvailable={botUsable}
+        />
       ) : null}
 
       {step === "connect" ? (

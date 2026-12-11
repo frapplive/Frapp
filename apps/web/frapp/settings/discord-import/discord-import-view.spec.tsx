@@ -39,8 +39,14 @@ vi.mock("@repo/hooks", () => ({
     error: new TypeError("Failed to fetch"),
     refetch: state.refetch,
   }),
-  useDeleteDiscordImport: () => ({ mutateAsync: state.remove, isPending: false }),
-  useCancelDiscordImport: () => ({ mutateAsync: state.cancel, isPending: false }),
+  useDeleteDiscordImport: () => ({
+    mutateAsync: state.remove,
+    isPending: false,
+  }),
+  useCancelDiscordImport: () => ({
+    mutateAsync: state.cancel,
+    isPending: false,
+  }),
   useClearDiscordImport: () => ({ mutateAsync: state.clear, isPending: false }),
   useStartDiscordImport: () => ({ mutateAsync: state.start, isPending: false }),
 }));
@@ -68,12 +74,17 @@ vi.mock("./states", () => ({
   ImportLanding: ({
     onPick,
     onDeleteUnfinished,
+    onDismissDeleted,
   }: {
     onPick: (source: "bot" | "upload") => void;
     onDeleteUnfinished: () => void;
+    onDismissDeleted: () => void;
   }) => (
     <div>
       <p>Landing</p>
+      <button type="button" onClick={onDismissDeleted}>
+        Dismiss deleted
+      </button>
       <button type="button" onClick={() => onPick("upload")}>
         Upload an export
       </button>
@@ -91,12 +102,17 @@ vi.mock("./states", () => ({
   ImportFinished: ({
     onDelete,
     onOpenIssues,
+    onResume,
   }: {
     onDelete: () => void;
     onOpenIssues: () => void;
+    onResume: () => void;
   }) => (
     <div>
       <p>Finished</p>
+      <button type="button" onClick={onResume}>
+        Resume
+      </button>
       <button type="button" onClick={onDelete}>
         Delete import
       </button>
@@ -108,7 +124,17 @@ vi.mock("./states", () => ({
   ImportIssues: () => <p>Issues list</p>,
 }));
 
-import { DiscordImportView } from "./discord-import-view";
+import {
+  DiscordImportGate,
+  DiscordImportView,
+  useDiscordReturn,
+} from "./discord-import-view";
+
+/** The Chat page's part: what Discord's return left, read once, handed on. */
+function Harness() {
+  const discordReturn = useDiscordReturn();
+  return <DiscordImportView discordReturn={discordReturn} />;
+}
 
 const finished = {
   id: "i1",
@@ -148,14 +174,14 @@ beforeEach(() => {
 describe("Discord import's view (#7697)", () => {
   it("shows a skeleton while the import loads", () => {
     state.rows = undefined;
-    render(<DiscordImportView />);
+    render(<Harness />);
     expect(screen.getByLabelText("Loading the import")).toBeInTheDocument();
   });
 
   it("says it can't load offline", () => {
     state.rows = undefined;
     state.offline = true;
-    render(<DiscordImportView />);
+    render(<Harness />);
     expect(
       screen.getByText("Reconnect to load your chapter's Discord import."),
     ).toBeInTheDocument();
@@ -164,7 +190,7 @@ describe("Discord import's view (#7697)", () => {
   it("offers a retry when the first read fails", async () => {
     state.rows = undefined;
     state.isError = true;
-    render(<DiscordImportView />);
+    render(<Harness />);
     expect(screen.getByText("Couldn't load the import")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(state.refetch).toHaveBeenCalled();
@@ -173,7 +199,7 @@ describe("Discord import's view (#7697)", () => {
   it("keeps the last read on a failed refresh, and says so", () => {
     state.rows = [finished];
     state.isError = true;
-    render(<DiscordImportView />);
+    render(<Harness />);
     expect(screen.getByText("Finished")).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -183,7 +209,7 @@ describe("Discord import's view (#7697)", () => {
   });
 
   it("opens the wizard from the landing, past Choose how", async () => {
-    render(<DiscordImportView />);
+    render(<Harness />);
     await userEvent.click(screen.getByText("Upload an export"));
     expect(screen.getByText("Wizard at consent")).toBeInTheDocument();
     await userEvent.click(screen.getByText("Leave wizard"));
@@ -197,7 +223,7 @@ describe("Discord import's view (#7697)", () => {
       "",
       "/settings/chapter/chat?tab=chat&view=discord-import&wizard=bot&discord=pending&handshake=h1",
     );
-    render(<DiscordImportView />);
+    render(<Harness />);
     expect(screen.getByText("Wizard at connect")).toBeInTheDocument();
     expect(state.wizard).toHaveBeenLastCalledWith(
       expect.objectContaining({ handshake: "h1", initialSource: "bot" }),
@@ -209,7 +235,7 @@ describe("Discord import's view (#7697)", () => {
 
   it("spends the resume when the wizard closes", async () => {
     state.search = "wizard=bot&handshake=h1";
-    render(<DiscordImportView />);
+    render(<Harness />);
     await userEvent.click(screen.getByText("Leave wizard"));
     await userEvent.click(screen.getByText("Upload an export"));
     expect(state.wizard).toHaveBeenLastCalledWith(
@@ -220,8 +246,8 @@ describe("Discord import's view (#7697)", () => {
   it("says a connect's outcome by its code, once", () => {
     state.search = "discord=connected";
     window.history.replaceState(null, "", "/x?discord=connected");
-    const { rerender } = render(<DiscordImportView />);
-    rerender(<DiscordImportView />);
+    const { rerender } = render(<Harness />);
+    rerender(<Harness />);
     expect(toast).toHaveBeenCalledTimes(1);
     expect(toast).toHaveBeenCalledWith({ line: "Discord is connected." });
   });
@@ -229,14 +255,14 @@ describe("Discord import's view (#7697)", () => {
   it("never shows a code it doesn't know", () => {
     state.search = "discord=<script>";
     window.history.replaceState(null, "", "/x?discord=%3Cscript%3E");
-    render(<DiscordImportView />);
+    render(<Harness />);
     expect(toast).not.toHaveBeenCalled();
     expect(window.location.search).toBe("");
   });
 
   it("asks before deleting, naming what goes, then deletes", async () => {
     state.rows = [finished];
-    render(<DiscordImportView />);
+    render(<Harness />);
     await userEvent.click(screen.getByText("Delete import"));
     expect(
       screen.getByText("Delete the import from Alpha Server?"),
@@ -252,16 +278,56 @@ describe("Discord import's view (#7697)", () => {
 
   it("deletes nothing when the question is cancelled", async () => {
     state.rows = [finished];
-    render(<DiscordImportView />);
+    render(<Harness />);
     await userEvent.click(screen.getByText("Delete import"));
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(state.remove).not.toHaveBeenCalled();
   });
 
+  it("stops a running import, and says so", async () => {
+    state.rows = [{ ...finished, status: "running", completed_at: null }];
+    render(<Harness />);
+    await userEvent.click(screen.getByText("Stop import"));
+    expect(state.cancel).toHaveBeenCalledWith({ id: "i1" });
+    expect(toast).toHaveBeenCalledWith({ line: "Stopping the import." });
+  });
+
+  it("resumes a failed import where it stopped", async () => {
+    state.rows = [{ ...finished, status: "failed" }];
+    state.start.mockResolvedValue({});
+    render(<Harness />);
+    await userEvent.click(screen.getByText("Resume"));
+    expect(state.start).toHaveBeenCalledWith({ id: "i1" });
+    expect(toast).toHaveBeenCalledWith({ line: "Resuming the import." });
+  });
+
+  it("dismisses the last deleted import", async () => {
+    state.rows = [{ ...finished, status: "purged" }];
+    state.clear.mockResolvedValue({});
+    render(<Harness />);
+    await userEvent.click(screen.getByText("Dismiss deleted"));
+    expect(state.clear).toHaveBeenCalledWith({ id: "i1" });
+  });
+
+  it("asks before deleting an unfinished draft", async () => {
+    state.rows = [
+      {
+        ...finished,
+        status: "draft",
+        imported_messages: 0,
+        completed_at: null,
+      },
+    ];
+    render(<Harness />);
+    await userEvent.click(screen.getByText("Delete draft"));
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
   it("says why a stop failed, in the server's words", async () => {
     state.rows = [{ ...finished, status: "running", completed_at: null }];
     state.cancel.mockRejectedValue(new Error("network"));
-    render(<DiscordImportView />);
+    render(<Harness />);
     await act(async () => {
       await userEvent.click(screen.getByText("Stop import"));
     });
@@ -272,7 +338,7 @@ describe("Discord import's view (#7697)", () => {
 
   it("opens what didn't come over, and back to the import", async () => {
     state.rows = [finished];
-    render(<DiscordImportView />);
+    render(<Harness />);
     await userEvent.click(screen.getByText("Didn't come over"));
     expect(screen.getByText("Issues list")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Import" }));
@@ -281,14 +347,49 @@ describe("Discord import's view (#7697)", () => {
 
   it("opens what didn't come over from its address, only for a finished import", () => {
     state.rows = [finished];
-    render(<DiscordImportView page="issues" />);
+    state.search = "page=issues";
+    render(<Harness />);
     expect(screen.getByText("Issues list")).toBeInTheDocument();
   });
 
   it("shows the import, not the issues, for an import still running", () => {
     state.rows = [{ ...finished, status: "running", completed_at: null }];
-    render(<DiscordImportView page="issues" />);
+    state.search = "page=issues";
+    render(<Harness />);
     expect(screen.queryByText("Issues list")).toBeNull();
     expect(screen.getByText("Stop import")).toBeInTheDocument();
+  });
+
+  it("keeps the handshake off the address even when the view never opens", () => {
+    state.search = "wizard=bot&discord=pending&handshake=h1";
+    window.history.replaceState(
+      null,
+      "",
+      "/x?wizard=bot&discord=pending&handshake=h1",
+    );
+    function OnlyTheRead() {
+      useDiscordReturn();
+      return null;
+    }
+    render(<OnlyTheRead />);
+    expect(window.location.search).toBe("");
+  });
+});
+
+describe("Discord import's gate (#7697)", () => {
+  it("says who to ask when the role can't import", () => {
+    render(<DiscordImportGate reason="denied" />);
+    expect(
+      screen.getByText(
+        "Your role can't import Discord history. Ask your chapter president for access.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a retry offline, which isn't a refusal", async () => {
+    const onRetry = vi.fn();
+    render(<DiscordImportGate reason="offline" onRetry={onRetry} />);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalled();
   });
 });

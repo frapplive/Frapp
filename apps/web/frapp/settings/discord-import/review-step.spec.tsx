@@ -22,12 +22,22 @@ vi.mock("@repo/hooks", async () => {
 
 const channels = [
   { channelId: "1", channelName: "general", category: null },
-  { channelId: "2", channelName: "cabinet", category: null, privateInDiscord: true },
+  {
+    channelId: "2",
+    channelName: "cabinet",
+    category: null,
+    privateInDiscord: true,
+  },
   { channelId: "3", channelName: "memes", category: null },
   { channelId: "4", channelName: "links", category: null },
   { channelId: "5", channelName: "vault", category: null, readable: false },
   { channelId: "6", channelName: "old-news", category: null },
-  { channelId: "7", channelName: "exec", category: null, privateInDiscord: true },
+  {
+    channelId: "7",
+    channelName: "exec",
+    category: null,
+    privateInDiscord: true,
+  },
 ];
 const roles = Array.from({ length: 30 }, (_, index) => ({
   roleId: `r${index}`,
@@ -52,9 +62,17 @@ function renderReview(props: Partial<Props> = {}) {
       source="bot"
       channelChoices={{
         "1": { action: "use_existing", targetChannelId: "ch-1" },
-        "2": { action: "create_new", newName: "cabinet", visibility: "discord" },
+        "2": {
+          action: "create_new",
+          newName: "cabinet",
+          visibility: "discord",
+        },
         "3": { action: "create_new", newName: "memes", visibility: "chapter" },
-        "4": { action: "create_new", newName: "resources", visibility: "chapter" },
+        "4": {
+          action: "create_new",
+          newName: "resources",
+          visibility: "chapter",
+        },
         "5": { action: "skip" },
         "6": { action: "skip" },
         // Private in Discord, opened to everyone: the one note that warns.
@@ -62,10 +80,15 @@ function renderReview(props: Partial<Props> = {}) {
       }}
       roles={roles}
       roleChoices={Object.fromEntries(
-        roles.map((role) => [role.roleId, { action: "new" as const, name: role.roleName }]),
+        roles.map((role) => [
+          role.roleId,
+          { action: "new" as const, name: role.roleName },
+        ]),
       )}
       readersOf={(channel) =>
-        channel.channelId === "2" ? { roles: ["Cabinet (new)"], ignored: [] } : null
+        channel.channelId === "2"
+          ? { roles: ["Cabinet (new)"], ignored: [] }
+          : null
       }
       {...props}
     />,
@@ -76,7 +99,9 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
   it("leads with counts, folds the lists, and notes only what differs", () => {
     renderReview();
     expect(
-      screen.getByText(/^Phi Gamma Delta, read by the Frapp bot\. It runs in the background/),
+      screen.getByText(
+        /^Phi Gamma Delta, read by the Frapp bot\. It runs in the background/,
+      ),
     ).toBeInTheDocument();
 
     // Importing is open, one row per channel, a note only where it differs.
@@ -90,16 +115,19 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
     expect(screen.getByRole("img", { name: "Private" })).toBeInTheDocument();
 
     // Skipped and roles are counts until opened.
-    expect(
-      screen.getByRole("button", { name: "Skipping 2" }),
-    ).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "Skipping 2" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     expect(screen.getByText("1 Frapp can’t read")).toBeInTheDocument();
     expect(screen.queryByText("#old-news")).toBeNull();
     expect(
       screen.getByRole("button", { name: "1 role can read private channels" }),
     ).toBeInTheDocument();
     const created = screen.getByRole("button", { name: "Creating 30 roles" });
-    expect(screen.getByText("Deleting the import keeps them")).toBeInTheDocument();
+    expect(
+      screen.getByText("Deleting the import keeps them"),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Role 0")).toBeNull();
     fireEvent.click(created);
     expect(screen.getByText("Role 0")).toBeInTheDocument();
@@ -108,7 +136,9 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show all 30" }));
     expect(screen.getByText("Role 29")).toBeInTheDocument();
     expect(
-      screen.getByText(/^Nobody is added to a role: do that in Settings → Roles afterwards/),
+      screen.getByText(
+        /^Nobody is added to a role: do that in Settings → Roles afterwards/,
+      ),
     ).toBeInTheDocument();
   });
 
@@ -117,7 +147,12 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
       staged: {
         ...staged,
         channels: [
-          { channelId: "n", channelName: "news", category: "Info", readOnlyInDiscord: true },
+          {
+            channelId: "n",
+            channelName: "news",
+            category: "Info",
+            readOnlyInDiscord: true,
+          },
         ],
       },
       channelChoices: {
@@ -125,7 +160,9 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
       },
       sidebarGroups: ["Info"],
     });
-    fireEvent.click(screen.getByRole("button", { name: "1 read-only channel" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "1 read-only channel" }),
+    );
     expect(screen.getByText("#news")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "1 sidebar category" }));
     expect(screen.getByText("Info")).toBeInTheDocument();
@@ -139,7 +176,9 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
       onMessagesSinceChange: vi.fn(),
       onCutoffPresetChange: vi.fn(),
     });
-    expect(screen.getByText(/^2 exports and 1 media file\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^2 exports and 1 media file\./),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^How far back should we go\?/ }),
     ).toBeNull();
@@ -147,10 +186,7 @@ describe("ReviewStep in the new look: a summary you can scan", () => {
 });
 
 describe("ReviewStep: the date cutoff (#2858)", () => {
-  function renderCutoff(
-    preset: CutoffPreset,
-    props: Partial<Props> = {},
-  ) {
+  function renderCutoff(preset: CutoffPreset, props: Partial<Props> = {}) {
     const onCutoffPresetChange = vi.fn();
     const onMessagesSinceChange = vi.fn();
     renderReview({
@@ -165,9 +201,13 @@ describe("ReviewStep: the date cutoff (#2858)", () => {
   it("imports all history by default, with no date, and names the server's month", () => {
     renderCutoff("all", { serverCreatedAt: new Date(2019, 2, 4) });
     expect(
-      screen.getByRole("button", { name: "How far back should we go?, Everything" }),
+      screen.getByRole("button", {
+        name: "How far back should we go?, Everything",
+      }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Import messages from/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Import messages from/ }),
+    ).toBeNull();
     expect(
       screen.getByText(
         "Your server was made in March 2019. The server's whole history comes over.",
@@ -183,7 +223,13 @@ describe("ReviewStep: the date cutoff (#2858)", () => {
     );
     expect(
       screen.getAllByRole("option").map((option) => option.textContent),
-    ).toEqual(["Everything", "Last 4 years", "Last 2 years", "Last year", "Pick a date"]);
+    ).toEqual([
+      "Everything",
+      "Last 4 years",
+      "Last 2 years",
+      "Last year",
+      "Pick a date",
+    ]);
     await user.click(screen.getByRole("option", { name: "Last year" }));
     expect(onCutoffPresetChange).toHaveBeenCalledWith("1y");
   });
@@ -201,7 +247,9 @@ describe("ReviewStep: the date cutoff (#2858)", () => {
       messagesSinceProblem: "Pick a date, or choose Everything.",
     });
     expect(
-      screen.getByRole("button", { name: "Import messages from, e.g. January 1" }),
+      screen.getByRole("button", {
+        name: "Import messages from, e.g. January 1",
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Pick a date, or choose Everything."),
@@ -215,7 +263,9 @@ describe("ReviewStep: the date cutoff (#2858)", () => {
       messagesSinceProblem: "Pick a date in the past, or choose Everything.",
     });
     expect(
-      screen.getByRole("button", { name: /^Import messages from, .*January 1/ }),
+      screen.getByRole("button", {
+        name: /^Import messages from, .*January 1/,
+      }),
     ).toBeInTheDocument();
     expect(
       screen.getByText("Pick a date in the past, or choose Everything."),
@@ -236,7 +286,9 @@ describe("SidebarPreview in the new look", () => {
     }));
     render(
       <SidebarPreview
-        sections={[{ key: "group:rush", group: "Rush", existing: false, channels }]}
+        sections={[
+          { key: "group:rush", group: "Rush", existing: false, channels },
+        ]}
       />,
     );
     expect(screen.getByText("What chat will look like")).toBeInTheDocument();

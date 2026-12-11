@@ -100,9 +100,7 @@ describe("ImportChannels", () => {
   });
 
   it("has no channel panel for an upload, which records no channel order", () => {
-    const { container } = render(
-      <ImportChannels row={row("upload")} moving />,
-    );
+    const { container } = render(<ImportChannels row={row("upload")} moving />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -118,9 +116,7 @@ describe("ImportChannels", () => {
 
 describe("ImportWatchPanel", () => {
   it("draws its loading shape", () => {
-    state.progress.mockReturnValue(
-      read({ data: undefined, isPending: true }),
-    );
+    state.progress.mockReturnValue(read({ data: undefined, isPending: true }));
     render(<ImportWatchPanel importId="moving" active />);
     expect(
       screen.getByRole("status", { name: "Loading the import’s channels…" }),
@@ -178,7 +174,13 @@ describe("ImportWatchPanel", () => {
     state.progress.mockReturnValue(
       read({
         data: {
-          counts: { pending: 12, running: 0, completed: 0, failed: 0, skipped: 2 },
+          counts: {
+            pending: 12,
+            running: 0,
+            completed: 0,
+            failed: 0,
+            skipped: 2,
+          },
           categories: [],
           running: [],
           recent: [],

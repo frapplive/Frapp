@@ -142,9 +142,9 @@ export function UploadStep({
             exportguild takes it (checked 2026-09-29). */}
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           To leave out old history, add{" "}
-          <code className={CODE_CLASS}>--after 2023-01-01</code> with your own date.
-          Older messages and their media then stay out of the export and the
-          upload.
+          <code className={CODE_CLASS}>--after 2023-01-01</code> with your own
+          date. Older messages and their media then stay out of the export and
+          the upload.
         </p>
       </div>
 

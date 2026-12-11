@@ -1,4 +1,4 @@
-import type { ChannelChoice } from "./mapping-issues";
+import type { ChannelChoice, ReadersOf } from "./mapping-issues";
 import type { StagedChannel } from "./staged";
 import type { SameAsDiscordReaders } from "./role-matching";
 
@@ -62,8 +62,6 @@ export function bulkVisibilityState(
   }
   return "mixed";
 }
-
-type ReadersOf = (channel: StagedChannel) => SameAsDiscordReaders | null;
 
 /** A change to one row's choice, applied across many rows. */
 export type ChannelPatch = (

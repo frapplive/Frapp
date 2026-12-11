@@ -127,7 +127,9 @@ describe("ConnectStep — its async states (#2500)", () => {
     expect(
       screen.getByText("Reconnect to check whether your server is connected."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("status", { name: /Checking whether/ })).toBeNull();
+    expect(
+      screen.queryByRole("status", { name: /Checking whether/ }),
+    ).toBeNull();
   });
 
   it("says it can't check offline when the read failed while offline", () => {
@@ -150,9 +152,7 @@ describe("ConnectStep — its async states (#2500)", () => {
     render(<Harness />);
     expect(screen.getByText("Connected to Tau Nu")).toBeInTheDocument();
     expect(screen.getByText("Authorized by paul.")).toBeInTheDocument();
-    expect(
-      screen.getByText(STALE).closest('[role="status"]'),
-    ).not.toBeNull();
+    expect(screen.getByText(STALE).closest('[role="status"]')).not.toBeNull();
   });
 
   it("says a 'not connected' answer is the last that loaded, too", () => {
@@ -233,7 +233,9 @@ describe("ConnectStep — confirming what the callback parked", () => {
       state.confirmConnect.mockRejectedValueOnce(error);
       render(<Harness handshake={HANDSHAKE} />);
       await waitFor(() =>
-        expect(screen.getByText("Could not confirm that server")).toBeInTheDocument(),
+        expect(
+          screen.getByText("Could not confirm that server"),
+        ).toBeInTheDocument(),
       );
       backAndContinue();
       await waitFor(() =>
@@ -253,7 +255,9 @@ describe("ConnectStep — confirming what the callback parked", () => {
     expect(
       await screen.findByText(/does not belong to this chapter/),
     ).toBeInTheDocument();
-    expect(screen.getByText("Could not confirm that server")).toBeInTheDocument();
+    expect(
+      screen.getByText("Could not confirm that server"),
+    ).toBeInTheDocument();
     backAndContinue();
     expect(
       await screen.findByText(/does not belong to this chapter/),
@@ -324,7 +328,9 @@ describe("ConnectStep — connecting", () => {
         "Go back and choose Upload an export, which does the same job.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add to Server" })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Add to Server" }),
+    ).toBeDisabled();
   });
 
   it("keeps a connected chapter moving, and says why it cannot switch servers, while connecting is withdrawn", () => {
@@ -348,7 +354,9 @@ describe("ConnectStep — connecting", () => {
     const onConnected = vi.fn();
     render(<Harness onConnected={onConnected} />);
     expect(
-      screen.getByText("Give the bot access to the channels you want to import"),
+      screen.getByText(
+        "Give the bot access to the channels you want to import",
+      ),
     ).toBeInTheDocument();
     const next = screen.getByRole("button", { name: "Continue" });
     expect(next).toHaveAttribute("aria-disabled", "true");

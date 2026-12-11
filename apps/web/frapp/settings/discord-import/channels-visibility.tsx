@@ -17,7 +17,6 @@ import {
   type PermissionCatalogEntry,
 } from "@repo/hooks/discord-import/gate-catalog";
 import type { ChannelChoice } from "@repo/hooks/discord-import/mapping-issues";
-import type { SameAsDiscordReaders } from "@repo/hooks/discord-import/role-matching";
 import type { StagedChannel } from "@repo/hooks/discord-import/staged";
 import { permissionLabel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -28,7 +27,8 @@ import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../../ui/states";
 
 export type Visibility = NonNullable<ChannelChoice["visibility"]>;
-export type ReadersOf = (channel: StagedChannel) => SameAsDiscordReaders | null;
+export type { ReadersOf } from "@repo/hooks/discord-import/mapping-issues";
+import type { ReadersOf } from "@repo/hooks/discord-import/mapping-issues";
 
 export const VISIBILITY_LABELS: Record<Visibility, string> = {
   discord: "Same as Discord",
