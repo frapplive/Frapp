@@ -170,6 +170,8 @@ export {
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
 export * from "./frapp-link";
+// The house of rooms' words (#6559).
+export * from "./house-words";
 // A chapter's public interest form (#5977): limits, the approved consent
 // text, refusal codes and the page's words.
 export * from "./interest-form";

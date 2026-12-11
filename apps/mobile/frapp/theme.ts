@@ -42,6 +42,7 @@ export {
   eventTypeColor,
   faceTint,
   glass,
+  house,
   layer,
   motion,
   opacity,

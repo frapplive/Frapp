@@ -19,7 +19,11 @@ export function ChapterMark({
   name: string | null | undefined;
   logoUrl?: string | null;
   branding?: Record<string, unknown> | null;
-  size?: "base" | "large";
+  /**
+   * `base` (30) in a row, `house` (40, web's `large`) in the house of
+   * rooms' gable (#6559), `large` (56) on a page of its own.
+   */
+  size?: "base" | "house" | "large";
 }) {
   const accent = useAccent();
   const mark = chapterMarkFor({ name, logo_url: logoUrl, branding });
@@ -30,6 +34,7 @@ export function ChapterMark({
       style={[
         styles.mark,
         step === "large" && styles.large,
+        step === "house" && styles.house,
         { backgroundColor: accent.primary },
       ]}
     >
@@ -38,7 +43,11 @@ export function ChapterMark({
       ) : (
         <Text
           style={[
-            step === "large" ? styles.lettersLarge : styles.letters,
+            step === "large"
+              ? styles.lettersLarge
+              : step === "house"
+                ? styles.lettersHouse
+                : styles.letters,
             { color: accent.onPrimary },
           ]}
           numberOfLines={1}
@@ -64,7 +73,12 @@ const styles = StyleSheet.create({
     height: size.quickAction,
     borderRadius: radius.group,
   },
+  house: {
+    width: size.faceLarge,
+    height: size.faceLarge,
+  },
   picture: { width: "100%", height: "100%" },
   letters: { ...text("label", "bold") },
   lettersLarge: { ...text("heading", "bold") },
+  lettersHouse: { ...text("body", "bold") },
 });
