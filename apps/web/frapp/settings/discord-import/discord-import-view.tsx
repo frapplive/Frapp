@@ -189,33 +189,6 @@ function ImportState({
     words: DeleteImportConfirmation;
   } | null>(null);
 
-  const dialog = (
-    <Dialog
-      open={asking !== null}
-      onOpenChange={(open) => {
-        if (!open) setAsking(null);
-      }}
-      title={asking?.words.title ?? ""}
-      line={asking?.words.description}
-      actions={
-        <>
-          <Button onClick={() => setAsking(null)}>{words.cancel}</Button>
-          <Button
-            variant="danger"
-            pending={deleteImport.isPending}
-            onClick={() => {
-              const row = asking?.row;
-              setAsking(null);
-              if (row) void purge(row);
-            }}
-          >
-            {asking?.words.confirmLabel ?? ""}
-          </Button>
-        </>
-      }
-    />
-  );
-
   function failed(error: unknown, fallback: string) {
     toast({
       line: errorCopy(error, fallback, DISCORD_ROUTES_WRITE_FOR_MEMBERS),
@@ -264,6 +237,33 @@ function ImportState({
   function askToDelete(row: ImportRow) {
     setAsking({ row, words: deleteImportConfirmation(row) });
   }
+
+  const dialog = (
+    <Dialog
+      open={asking !== null}
+      onOpenChange={(open) => {
+        if (!open) setAsking(null);
+      }}
+      title={asking?.words.title ?? ""}
+      line={asking?.words.description}
+      actions={
+        <>
+          <Button onClick={() => setAsking(null)}>{words.cancel}</Button>
+          <Button
+            variant="danger"
+            pending={deleteImport.isPending}
+            onClick={() => {
+              const row = asking?.row;
+              setAsking(null);
+              if (row) void purge(row);
+            }}
+          >
+            {asking?.words.confirmLabel ?? ""}
+          </Button>
+        </>
+      }
+    />
+  );
 
   // `data === undefined`, not `isError` alone: a failed background read
   // keeps what it held, and an admin watching a deletion count down keeps

@@ -26,6 +26,7 @@ vi.mock("@repo/hooks/discord-import/use-bot-usable", () => ({
   useBotUsable: () => state.botUsable,
 }));
 vi.mock("@repo/hooks", () => ({
+  useNow: () => Date.now(),
   useChannels: () => ({
     data: state.channels,
     isError: false,

@@ -14,6 +14,7 @@ import {
   useSetDiscordChannelMapping,
   useSetDiscordRoleMapping,
   useSetDiscoveredChannelMapping,
+  useNow,
   useStartDiscordImport,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -493,6 +494,7 @@ export function ImportWizard({
 
   // The chosen day starts at the viewer's own midnight, sent as that
   // instant. Only a bot import has a cutoff.
+  const now = useNow();
   const cutoff = useMemo((): { at: string | null; problem: string | null } => {
     if (source !== "bot") return { at: null, problem: null };
     if (!messagesSince) {
@@ -505,14 +507,14 @@ export function ImportWizard({
     if (!at) {
       return { at: null, problem: "Pick a date, or choose Everything." };
     }
-    if (at.getTime() > Date.now()) {
+    if (at.getTime() > now) {
       return {
         at: null,
         problem: "Pick a date in the past, or choose Everything.",
       };
     }
     return { at: at.toISOString(), problem: null };
-  }, [source, messagesSince, cutoffPreset]);
+  }, [source, messagesSince, cutoffPreset, now]);
 
   /**
    * Save the role step's answers. "Same as Discord" is resolved through the
@@ -615,7 +617,6 @@ export function ImportWizard({
     label: string;
     unmet: string | null;
     pending: boolean;
-    onPress: () => void;
   } | null =
     step === "source"
       ? {
@@ -629,7 +630,6 @@ export function ImportWizard({
               ? WIZARD_WAITS.botUnavailable
               : null,
           pending: false,
-          onPress: () => setStep(source === "bot" ? "connect" : "consent"),
         }
       : step === "consent"
         ? {
@@ -638,7 +638,6 @@ export function ImportWizard({
               : "Continue",
             unmet: acknowledged ? null : WIZARD_WAITS.consent,
             pending: createImport.isPending || discoverChannels.isPending,
-            onPress: () => void beginImport(),
           }
         : step === "upload"
           ? {
@@ -649,7 +648,6 @@ export function ImportWizard({
                   ? WIZARD_WAITS.uploading
                   : null,
               pending: false,
-              onPress: () => setStep("channels"),
             }
           : step === "roles"
             ? {
@@ -658,7 +656,6 @@ export function ImportWizard({
                   ? WIZARD_WAITS.roles
                   : (roleProblems[0]?.message ?? null),
                 pending: setRoleMapping.isPending,
-                onPress: () => void submitRoles(),
               }
             : step === "channels"
               ? {
@@ -667,16 +664,23 @@ export function ImportWizard({
                     ? WIZARD_WAITS.upload
                     : (channelIssues[0]?.message ?? null),
                   pending: mappingPending,
-                  onPress: () => void submitMappings(),
                 }
               : step === "review"
                 ? {
                     label: "Start import",
                     unmet: cutoff.problem,
                     pending: startImport.isPending,
-                    onPress: () => void submitStart(),
                   }
                 : null;
+
+  function advance() {
+    if (step === "source") setStep(source === "bot" ? "connect" : "consent");
+    else if (step === "consent") void beginImport();
+    else if (step === "upload") setStep("channels");
+    else if (step === "roles") void submitRoles();
+    else if (step === "channels") void submitMappings();
+    else if (step === "review") void submitStart();
+  }
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-4" data-wizard-step={step}>
@@ -700,7 +704,7 @@ export function ImportWizard({
               variant="main"
               unmet={forward.unmet}
               pending={forward.pending}
-              onClick={forward.onPress}
+              onClick={advance}
             >
               {forward.label}
             </Button>

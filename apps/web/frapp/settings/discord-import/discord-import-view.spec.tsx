@@ -101,7 +101,7 @@ vi.mock("./states", () => ({
         Delete import
       </button>
       <button type="button" onClick={onOpenIssues}>
-        Didn't come over
+        {"Didn't come over"}
       </button>
     </div>
   ),
