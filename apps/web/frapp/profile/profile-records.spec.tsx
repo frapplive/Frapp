@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
+import { profileOpening } from "@repo/hooks/profile-records";
 import { ProfilePane } from "./profile-pane";
 
 /**
@@ -110,6 +111,104 @@ describe("tabs", () => {
     state.modules = new Set();
     open();
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
+  });
+});
+
+describe("a tab from the address (3D7, #7439)", () => {
+  const tabNamed = (name: string) =>
+    screen.getByRole("tab", { name }).getAttribute("aria-selected");
+
+  it("opens the tab `?open=` names, Hours on the view it names", () => {
+    const { unmount } = render(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening("points")}
+      />,
+    );
+    expect(tabNamed("Points")).toBe("true");
+    unmount();
+    render(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening("study")}
+      />,
+    );
+    expect(tabNamed("Hours")).toBe("true");
+    expect(
+      screen.getByRole("tab", { name: /^Study/ }).getAttribute("aria-selected"),
+    ).toBe("true");
+  });
+
+  it("falls back to About when the chapter turned the tab off", () => {
+    state.modules = new Set(["hours"]);
+    render(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening("points")}
+      />,
+    );
+    expect(tabNamed("About")).toBe("true");
+  });
+
+  it("moves to the tab a new address names while open, and says a picked tab back", async () => {
+    const user = userEvent.setup();
+    const onDoor = vi.fn();
+    const { rerender } = render(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening(null)}
+        onDoor={onDoor}
+      />,
+    );
+    expect(tabNamed("About")).toBe("true");
+    rerender(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening("points")}
+        onDoor={onDoor}
+      />,
+    );
+    expect(tabNamed("Points")).toBe("true");
+    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    expect(onDoor).toHaveBeenLastCalledWith("service");
+    await user.click(screen.getByRole("tab", { name: "About" }));
+    expect(onDoor).toHaveBeenLastCalledWith(null);
+  });
+
+  it("opens Log hours once for New's mark, and drops the mark", () => {
+    const onLogOpened = vi.fn();
+    render(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening("service", "1")}
+        onLogOpened={onLogOpened}
+      />,
+    );
+    expect(
+      screen.getByRole("dialog", { name: "Log service hours" }),
+    ).toBeTruthy();
+    expect(onLogOpened).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens no Log hours for a member who can't log", () => {
+    state.permissions = [];
+    const onLogOpened = vi.fn();
+    render(
+      <ProfilePane
+        dir={dir()}
+        onClose={vi.fn()}
+        opening={profileOpening("service", "1")}
+        onLogOpened={onLogOpened}
+      />,
+    );
+    expect(screen.queryByRole("dialog", { name: "Log service hours" })).toBeNull();
+    expect(onLogOpened).not.toHaveBeenCalled();
   });
 });
 

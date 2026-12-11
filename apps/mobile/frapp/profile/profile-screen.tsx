@@ -21,7 +21,14 @@ import {
   ownProfileOf,
   type OwnFact,
 } from "@repo/hooks/own-profile";
-import { profileTabs, type ProfileTab } from "@repo/hooks/profile-records";
+import {
+  profileDoorFor,
+  profileTabs,
+  type HoursView,
+  type ProfileDoor,
+  type ProfileOpening,
+  type ProfileTab,
+} from "@repo/hooks/profile-records";
 import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -48,7 +55,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
-import { HoursTab, type HoursView } from "./hours-tab";
+import { HoursTab } from "./hours-tab";
 import { useOwnStatus } from "./own-status";
 import { PointsTab } from "./points-tab";
 import { StatusSheet } from "./status-sheet";
@@ -71,8 +78,25 @@ import { useProfileStudy } from "./study-panel";
  *
  * Edit profile is its own screen (`edit-profile-screen.tsx`), pushed over
  * this one; a draft left there comes back when it opens again (R9bDraft).
+ *
+ * A route opens a tab (3D7, #7439), as web's `?open=`: `opening` is what
+ * the tab's `open` (and New's `new`) names, `profileOpening`. Today's
+ * Points, Service hours and Study screens open here at the flip, and so do
+ * the inbox's Points and Service hours notices. The tab picked is said back
+ * through `onDoor`, so the next notice that names a tab moves it again.
  */
-export function ProfileScreen() {
+export function ProfileScreen({
+  opening,
+  onDoor,
+  onLogOpened,
+}: {
+  /** The tab the route names. */
+  opening?: ProfileOpening;
+  /** The tab picked, as the route names it (`null` for About). */
+  onDoor?: (door: ProfileDoor | null) => void;
+  /** New's Log hours is open: drop its mark from the route. */
+  onLogOpened?: () => void;
+} = {}) {
   const router = useRouter();
   const open = useShellNav();
   const { signOut } = useAuthSession();
@@ -94,13 +118,31 @@ export function ProfileScreen() {
   const photo = usePhotoChange();
   const [statusOpen, setStatusOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
-  const [tab, setTab] = useState<ProfileTab>("about");
+  const [tab, setTab] = useState<ProfileTab>(opening?.tab ?? "about");
   const tabs = profileTabs({
     points: ready && modules.isEnabled("points"),
     hours: ready && modules.isEnabled("hours"),
   });
   const shownTab = tabs.includes(tab) ? tab : "about";
-  const [hoursView, setHoursView] = useState<HoursView>("service");
+  const [hoursView, setHoursView] = useState<HoursView>(
+    opening?.hoursView ?? "service",
+  );
+  // A route that names another tab while Profile is open (a notice tapped
+  // in the inbox) moves it there.
+  const [openedBy, setOpenedBy] = useState(opening);
+  if (opening && !sameOpening(opening, openedBy)) {
+    setOpenedBy(opening);
+    setTab(opening.tab);
+    if (opening.hoursView) setHoursView(opening.hoursView);
+  }
+  const pickTab = (next: ProfileTab) => {
+    setTab(next);
+    onDoor?.(profileDoorFor(next, hoursView));
+  };
+  const pickHoursView = (next: HoursView) => {
+    setHoursView(next);
+    onDoor?.(profileDoorFor("hours", next));
+  };
   // The study session lives here, not in the Study panel, so a tap on
   // another tab or on Service doesn't stop its heartbeat or its pause on
   // leaving the app (#7438).
@@ -312,7 +354,7 @@ export function ProfileScreen() {
           <Tabs
             label={WORDS.tabs}
             value={shownTab}
-            onChange={setTab}
+            onChange={pickTab}
             tabs={tabs.map((key) => ({
               value: key,
               label: WORDS[key],
@@ -322,8 +364,10 @@ export function ProfileScreen() {
                 ) : key === "hours" ? (
                   <HoursTab
                     view={hoursView}
-                    onView={setHoursView}
+                    onView={pickHoursView}
                     study={study}
+                    logRequested={opening?.logHours ?? false}
+                    onLogOpened={onLogOpened}
                   />
                 ) : (
                   about
@@ -426,3 +470,12 @@ const styles = StyleSheet.create({
   factValueBox: { flex: 1, alignItems: "flex-start" },
   factNote: { ...text("label"), color: color.textMuted },
 });
+
+function sameOpening(a: ProfileOpening, b: ProfileOpening | undefined) {
+  return (
+    b !== undefined &&
+    a.tab === b.tab &&
+    a.hoursView === b.hoursView &&
+    a.logHours === b.logHours
+  );
+}

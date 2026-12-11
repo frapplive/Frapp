@@ -22,7 +22,11 @@ import {
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
+  profileDoorFor,
   profileTabs,
+  type HoursView,
+  type ProfileDoor,
+  type ProfileOpening,
   type ProfileTab,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
@@ -65,16 +69,31 @@ import { StatusDialog } from "./status-dialog";
  * flag the Directory's standings read: `points-tab.tsx` and `hours-tab.tsx`.
  * A service entry opens in this same pane, back to Hours.
  *
+ * An address opens a tab (3D7, #7439): `opening` is what `?open=` (and
+ * New's `&new=1`) names, read by the page, `profileOpening`. Today's
+ * `/points`, `/service` and `/study` send there, and so do the bell's Points
+ * and Service hours notices. A tab the chapter turned off shows About. The
+ * pane says the tab back through `onDoor` so a reload or Back lands on it.
+ *
  * Edit profile opens in this same pane (R9bEdit): `edit-profile.tsx`.
  */
 export function ProfilePane({
   dir,
   onClose,
   back,
+  opening,
+  onDoor,
+  onLogOpened,
 }: {
   dir: Directory;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
+  /** The tab the address names, when the page reads one. */
+  opening?: ProfileOpening;
+  /** The tab picked, as the address names it (`null` for About). */
+  onDoor?: (door: ProfileDoor | null) => void;
+  /** New's Log hours is open: drop its mark from the address. */
+  onLogOpened?: () => void;
 }) {
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
@@ -85,7 +104,26 @@ export function ProfilePane({
     draftWaiting ? { focus: null } : null,
   );
   const [asking, setAsking] = useState<"status" | "role" | null>(null);
-  const [tab, setTab] = useState<ProfileTab>("about");
+  const [tab, setTab] = useState<ProfileTab>(opening?.tab ?? "about");
+  const [hoursView, setHoursView] = useState<HoursView>(
+    opening?.hoursView ?? "service",
+  );
+  // A new address over the open pane (a notice tapped while it is open)
+  // moves it to the tab that address names.
+  const [openedBy, setOpenedBy] = useState(opening);
+  if (opening && !sameOpening(opening, openedBy)) {
+    setOpenedBy(opening);
+    setTab(opening.tab);
+    if (opening.hoursView) setHoursView(opening.hoursView);
+  }
+  const pickTab = (next: ProfileTab) => {
+    setTab(next);
+    onDoor?.(profileDoorFor(next, hoursView));
+  };
+  const pickHoursView = (next: HoursView) => {
+    setHoursView(next);
+    onDoor?.(profileDoorFor("hours", next));
+  };
   const [entry, setEntry] = useState<ServiceEntryModel | null>(null);
   const photo = usePhotoChange();
   const modules = useChapterModules();
@@ -220,7 +258,7 @@ export function ProfilePane({
             <Tabs
               label={WORDS.tabs}
               value={shownTab}
-              onChange={setTab}
+              onChange={pickTab}
               tabs={tabs.map((key) => ({
                 value: key,
                 label: WORDS[key],
@@ -231,6 +269,10 @@ export function ProfilePane({
                     <HoursTab
                       zonesOn={ready && modules.isEnabled("geofences")}
                       onOpenEntry={setEntry}
+                      view={hoursView}
+                      onView={pickHoursView}
+                      logRequested={opening?.logHours ?? false}
+                      onLogOpened={onLogOpened}
                     />
                   ) : (
                     about
@@ -259,6 +301,15 @@ export function ProfilePane({
         />
       ) : null}
     </Pane>
+  );
+}
+
+function sameOpening(a: ProfileOpening, b: ProfileOpening | undefined) {
+  return (
+    b !== undefined &&
+    a.tab === b.tab &&
+    a.hoursView === b.hoursView &&
+    a.logHours === b.logHours
   );
 }
 

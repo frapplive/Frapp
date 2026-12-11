@@ -8,6 +8,8 @@ import {
   settingsPagePath,
 } from "@repo/hooks/settings-pages";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
+import { NEW_INTENT_PARAM } from "@/components/layout/new-intent-href";
+import { STANDING_DOORS, standingHref } from "@/lib/standing/standing-doors";
 import {
   CHAT_SETTINGS_PATH,
   REPORTS_SETTINGS_PATH,
@@ -200,6 +202,33 @@ describe("every legacy web route has a home or a flip redirect", () => {
       expect(sends).toBe(address);
     },
   );
+
+  // Today's `/points`, `/service` and `/study` send to today's Profile
+  // panels; the flip sends them to the same `?open=`, which the new Profile
+  // opens as a tab (3D7, #7439), and `/service` keeps New's Log hours.
+  it.each(STANDING_DOORS.map((door) => [`/${door}`, door] as const))(
+    "%s goes where today's page sends it",
+    (route, door) => {
+      const entry = WEB_FLIP_MAP[route];
+      expect(entry?.kind).toBe("redirect");
+      if (entry?.kind !== "redirect") return;
+      expect(entry.to).toBe(standingHref(door));
+      if (door === "service") {
+        expect(entry.by?.[NEW_INTENT_PARAM]).toBe(
+          `${standingHref(door)}&${NEW_INTENT_PARAM}=:${NEW_INTENT_PARAM}`,
+        );
+      }
+    },
+  );
+
+  it("leaves nothing of the Directory's or Profile's old links owed", () => {
+    for (const key of Object.keys(STILL_OWED)) {
+      expect(key).not.toMatch(/^\/(members|profile)\?/);
+    }
+    for (const route of ["/points", "/service", "/study"]) {
+      expect(STILL_BUILDING).not.toContain(route);
+    }
+  });
 
   it.each(only("building"))(
     "%s names the issue building its home",

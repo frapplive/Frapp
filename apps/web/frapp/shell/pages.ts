@@ -1,7 +1,9 @@
+import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  WEB_ADDRESS_PARAMS,
   type ShellPlace,
 } from "@repo/validation";
 
@@ -88,6 +90,15 @@ export const PAGE_PATHS = {
   appearance: "/settings/appearance",
   whatsNew: "/whats-new",
 } as const;
+
+/**
+ * Your Profile on a tab, `/profile?open=points|service|study` (3D7, #7439):
+ * the address today's `/points`, `/service` and `/study` send to, and the
+ * one today's Profile reads (`standingHref`).
+ */
+export function profilePath(door: ProfileDoor): string {
+  return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
+}
 
 /** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [

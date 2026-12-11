@@ -3,14 +3,17 @@ import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
+import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   NEW_ACTION_LABELS,
+  ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  WEB_ADDRESS_PARAMS,
   type NewActionKey,
   type ShellPlace,
 } from "@repo/validation";
@@ -236,6 +239,19 @@ export const MEMBER_PARAM = "member";
  */
 export function memberPath(userId: string): string {
   return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
+/**
+ * Your Profile on a tab, `/x/profile?open=points|service|study` (3D7,
+ * #7439), as web's `/profile?open=`; with `logHours`, New's Log hours too
+ * (`&new=1`). A tab path: opened by going down to the tabs (`isTabPath`).
+ */
+export function profilePath(
+  door: ProfileDoor,
+  { logHours = false }: { logHours?: boolean } = {},
+): string {
+  const open = `${TABS.profile.path}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
+  return logHours ? `${open}&${ONE_SHOT_ADDRESS_PARAMS.new}=1` : open;
 }
 
 /** The prospect screen's name for who it shows: their candidate id, as web's `?prospect=`. */

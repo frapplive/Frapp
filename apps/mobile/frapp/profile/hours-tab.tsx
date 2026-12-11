@@ -18,7 +18,9 @@ import {
   serviceSymbolDetail,
   type HoursHeadline,
   type ServiceEntryModel,
+  type HoursView,
 } from "@repo/hooks/profile-records";
+import { useOpenWhenAsked } from "@repo/hooks/use-open-when-asked";
 import { selectSessions } from "@repo/hooks/study/session";
 import { can } from "@repo/validation";
 import { serviceEntryPath } from "../shell/places";
@@ -32,8 +34,6 @@ import { useLogHoursSheet } from "./log-hours-sheet";
 import { useEntryActions } from "./service-entry-screen";
 import type { StudySession } from "@/lib/study/use-study-session";
 import { StudyPanel } from "./study-panel";
-
-export type HoursView = "service" | "study";
 
 /**
  * Your Profile's Hours tab on the phone (#6454 step 3D6, #7438; R9bPhones,
@@ -54,10 +54,16 @@ export function HoursTab({
   view,
   onView,
   study,
+  logRequested = false,
+  onLogOpened,
 }: {
   view: HoursView;
   onView: (view: HoursView) => void;
   study: StudySession;
+  /** New's Log hours named in the route: open the sheet, once. */
+  logRequested?: boolean;
+  /** Called once the asked-for sheet is open, to drop the mark. */
+  onLogOpened?: () => void;
 }) {
   const router = useRouter();
   const standing = useActivityStanding();
@@ -69,6 +75,7 @@ export function HoursTab({
   const log = useLogHoursSheet();
   // Filing an entry is `service:log`, as the legacy log screens gate it.
   const mayLog = can("service:log", usePermissionList());
+  useOpenWhenAsked(logRequested && mayLog, () => log.open(), onLogOpened);
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
   const sessions = selectSessions(studyQuery.data);

@@ -142,6 +142,12 @@ describe("new Frapp preview routing", () => {
       ["/rush", "/x/rush"],
       ["/ask", "/x/ask"],
       ["/profile", "/x/profile"],
+      // Your Profile opens a tab, and New's Log hours (3D7, #7439).
+      ["/profile?open=points", "/x/profile"],
+      ["/profile?open=study", "/x/profile"],
+      ["/profile?open=service&new=1", "/x/profile"],
+      // New's mark opens nothing on either Directory (3D7, #7439).
+      ["/members?new=1", "/x/members"],
       ["/settings", "/x/settings"],
       // A page of Settings with its own address (#6720).
       ["/settings/appearance", "/x/settings/appearance"],
@@ -207,7 +213,6 @@ describe("new Frapp preview routing", () => {
       // New minutes has no form in the new look yet (3C13, #7305).
       "/documents?type=minutes&new=minutes",
       "/documents?new=minutes",
-      "/members?new=1",
       "/rush?view=follow-up",
       // One channel's settings, Discord import, a zone, the ledger on one
       // member and New stay on today's Chapter settings (3F10, #7452).
@@ -355,7 +360,8 @@ describe("new Frapp preview routing", () => {
         "new",
       ],
       "/rush": ["prospect"],
-      "/members": ["tab", "member", "sort"],
+      "/members": ["tab", "member", "sort", "new"],
+      "/profile": ["open", "new"],
       "/photos": ["album", "panel"],
       "/settings": [
         "tab",

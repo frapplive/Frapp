@@ -17,7 +17,8 @@ import {
   directoryModulesOn,
   directoryViews,
 } from "@repo/hooks/directory-views";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { profileOpening } from "@repo/hooks/profile-records";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
   pushAddress,
@@ -49,6 +50,8 @@ import { OfficeList } from "./office-list";
 import { OrderView } from "./order-view";
 
 const P = WEB_ADDRESS_PARAMS.members;
+const OPEN = WEB_ADDRESS_PARAMS.profile.open;
+const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
 /**
  * The Directory in the new look (#6454, 3D2 to 3D4; boards R8Dir, R8Office,
@@ -134,6 +137,13 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
         <ProfilePane
           key="own"
           dir={dir}
+          // At `/profile`, the tab the address names (`?open=`, 3D7 #7439):
+          // today's `/points`, `/service` and `/study` land here.
+          opening={
+            own ? profileOpening(params.get(OPEN), params.get(NEW)) : undefined
+          }
+          onDoor={own ? (door) => replaceAddress({ [OPEN]: door }) : undefined}
+          onLogOpened={own ? () => replaceAddress({ [NEW]: null }) : undefined}
           onClose={closeMember}
           back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
         />

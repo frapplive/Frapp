@@ -228,9 +228,15 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   "/rush": Object.freeze(["prospect"]),
   // The Directory (3D2 to 3D4, #7434 to #7436): Actives, Alumni or Invited
   // (`tab`), the sort that also groups (`sort`, today's values where one
-  // exists), and a member open beside the list (`member`). Today's `new`
-  // stays on today's page.
-  "/members": Object.freeze(["tab", "member", "sort"]),
+  // exists), and a member open beside the list (`member`). New's mark
+  // (`new`) opens nothing on today's Directory either, and nothing mints it
+  // there (3D7, #7439), so it no longer keeps the address on today's page.
+  "/members": Object.freeze(["tab", "member", "sort", "new"]),
+  // Your Profile opens a tab (3D7, #7439): `open=points` Points, and
+  // `open=service|study` Hours on that view, where today's `/points`,
+  // `/service` and `/study` send; `new` with `open=service` (New's Log
+  // hours) opens Log hours.
+  "/profile": Object.freeze(["open", "new"]),
   // Photos (3H, #7694): an album open in place of the grid (`album`) and
   // its Add photos (`panel=add`), today's two parameters.
   "/photos": Object.freeze(["album", "panel"]),
@@ -414,9 +420,9 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
   "/documents": Object.freeze([]),
-  "/members": Object.freeze(["new"]),
+  "/members": Object.freeze([]),
   "/rush": Object.freeze(["view", "new"]),
-  "/profile": Object.freeze(["open", "new"]),
+  "/profile": Object.freeze([]),
   // One channel's settings, Discord import, a study zone's editor, the
   // ledger on one member and New stay on today's Chapter settings.
   "/settings": Object.freeze(["channel", "tool", "zone", "member", "new"]),
