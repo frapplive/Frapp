@@ -334,9 +334,11 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
         rows: [
           waitRow("card-2", { number: 20, title: "Which name?", href: "/issues/20", mark: { symbol: "wt", word: "Question waits for an answer" }, button: { kind: "answer", card: QUESTION } }),
           waitRow("gaps-permission-comment-on-pull-requests", { number: 11, title: "Cannot reach Comment on pull requests", href: "/issues/11", mark: { symbol: "bad", word: "Stopped an agent" }, detail: "3 accounts hit it · permission", button: { kind: "grant", gaps: [3, 2, 1] } }),
-          waitRow("agent-s1", { number: 30, title: "Issue 30", href: "/agents/s1", mark: { symbol: "hand", word: "Blocked" }, button: { kind: "restart", issue: 30 } }),
+          waitRow("stall-30", { number: 30, title: "Issue 30", href: "/issues/30", mark: { symbol: "bad", word: "Stuck" }, detail: "#30 · Account A · No activity for 5 hours", button: { kind: "restart", issue: 30 } }),
+          waitRow("stall-32", { number: 32, title: "Issue 32", href: "/issues/32", mark: { symbol: "bad", word: "Stuck" }, detail: "#32 · Account A · No activity for 9 hours", button: { kind: "give_back", issue: 32 } }),
+          // A piece of work that is stuck (#7646): its red mark in place of its symbol, its track still drawn, its own Fix.
+          row("pull-41", { number: 41, title: "Pull 41", href: "/pulls/41", mark: { symbol: "bad", word: "Stuck" }, word: "Stuck · Conflicts with main", button: { kind: "fix", pull: 41, press: { label: "Fix conflicts", job: "fix_conflicts" } } }),
           waitRow("agent-s2", { number: 31, title: "Issue 31", href: "/agents/s2", mark: { symbol: "hand", word: "Blocked" }, button: { kind: "open", label: "Open agent", href: "/agents/s2" } }),
-          waitRow("hand-50", { number: 50, title: "[human] Step 50", href: "/issues/50", mark: { symbol: "hand", word: "By hand" }, button: { kind: "open", label: "Open #50", href: "/issues/50" } }),
         ],
       },
       { key: "done", title: "Done today", empty: "Nothing merged or answered today.", folded: true, rows: [waitRow("answered-5", { number: 60, title: "Question 5?", href: "/issues/60", mark: { symbol: "ok", word: "Answered" }, detail: "Short · octo-owner" })] },
@@ -348,7 +350,7 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
     for (const [key, word] of [
       ["card-2", "Question waits for an answer"],
       ["gaps-permission-comment-on-pull-requests", "Stopped an agent"],
-      ["hand-50", "By hand"],
+      ["stall-30", "Stuck"],
     ]) {
       const one = rowEl(key as string);
       expect(within(one).getByRole("img", { name: word as string })).toBeTruthy();
@@ -356,6 +358,9 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
       expect(within(one).queryByRole("button", { name: /^More for/ })).toBeNull();
     }
     expect(rowEl("answered-5").textContent).toContain("Short · octo-owner");
+    // A stuck piece of work is marked red on its own row, and keeps its track (#7646).
+    expect(within(rowEl("pull-41")).getByRole("img", { name: "Stuck" })).toBeTruthy();
+    expect(rowEl("pull-41").querySelector(".trk")).not.toBeNull();
   });
 
   it("draws what the person said under a go passed on from a chat: a link to their message, or their words (#7019)", async () => {
@@ -381,6 +386,7 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
         if (path === "/cards/2/answer") return { status: 200, body: { notice: "Answer sent" } };
         if (path === "/gaps/granted") return { status: 200, body: { notice: "Marked granted" } };
         if (path === "/stalls/30/restart") return { status: 200, body: { notice: "#30 added · 1st up next", href: "/work#row-80" } };
+        if (path === "/stalls/32/release") return { status: 200, body: { notice: "Released #32" } };
         return { status: 404, body: { problem: "No such press." } };
       },
       WAITS,
@@ -394,14 +400,14 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
     // Granted marks every gap of the one row.
     fireEvent.click(within(rowEl("gaps-permission-comment-on-pull-requests")).getByRole("button", { name: "Granted: Cannot reach Comment on pull requests" }));
     await screen.findByText("Marked granted");
-    // Restart gives the claim back with a fresh plan.
-    fireEvent.click(within(rowEl("agent-s1")).getByRole("button", { name: /^Restart #30/ }));
+    // Restart gives the claim back with a fresh plan; Give back gives it back to the board (#7646).
+    fireEvent.click(within(rowEl("stall-30")).getByRole("button", { name: /^Restart #30/ }));
     await screen.findByText("#30 added · 1st up next");
-    expect(posts(asked)).toEqual(["POST /cards/2/answer option=1", "POST /gaps/granted ids=3%2C2%2C1", "POST /stalls/30/restart"]);
+    fireEvent.click(within(rowEl("stall-32")).getByRole("button", { name: /^Give back #32/ }));
+    await screen.findByText("Released #32");
+    expect(posts(asked)).toEqual(["POST /cards/2/answer option=1", "POST /gaps/granted ids=3%2C2%2C1", "POST /stalls/30/restart", "POST /stalls/32/release"]);
     // Open leads where its label says, inside the app.
     expect(within(rowEl("agent-s2")).getByRole("link", { name: "Open agent" }).getAttribute("href")).toBe("/agents/s2");
-    // An issue's page is still the server's: a full load to the issue.
-    expect(within(rowEl("hand-50")).getByRole("link", { name: "Open #50" }).getAttribute("href")).toBe("/issues/50");
     fireEvent.click(within(rowEl("agent-s2")).getByRole("link", { name: "Open agent" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/agents/s2"));
   });

@@ -16,7 +16,7 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallReleasePath, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
 
 /** The key Start all's press is held under, apart from any row's. */
 const START_ALL_KEY = "start-all";
@@ -65,11 +65,12 @@ interface Presses {
   onFix: (row: WorkRow) => void;
   onGrant: (row: WorkRow, gaps: readonly number[]) => void;
   onRestart: (row: WorkRow, issue: number) => void;
+  onGiveBack: (row: WorkRow, issue: number) => void;
   onHold: (row: WorkRow) => void;
 }
 
 /** The one button a row has, only when it needs the reader. */
-function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRestart }: { row: WorkRow; open: boolean; pending: (key: string) => boolean } & Presses) {
+function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRestart, onGiveBack }: { row: WorkRow; open: boolean; pending: (key: string) => boolean } & Presses) {
   const button = row.button;
   if (!button) return null;
   if (button.kind === "review")
@@ -95,6 +96,12 @@ function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRe
     return (
       <Button label={`Restart #${button.issue}: give its claim back and line up a fresh plan`} onPress={() => onRestart(row, button.issue)} pending={pending(`restart-${button.issue}`)}>
         Restart
+      </Button>
+    );
+  if (button.kind === "give_back")
+    return (
+      <Button label={`Give back #${button.issue}: release its claim to the board`} onPress={() => onGiveBack(row, button.issue)} pending={pending(`give-back-${button.issue}`)}>
+        Give back
       </Button>
     );
   if (button.kind === "open")
@@ -327,9 +334,10 @@ function Row({ row, tied, marked, open, pending, said, drag, presses, menu }: Ro
  * its pull request together, with a track from plan to merged and, only when it needs the reader, its one button:
  * Review opens the plan's card inside the row (Answer an agent's question, the same way: #7600), Build gives a yes again,
  * Fix starts a fix at once, Granted marks a missing thing put right, Restart gives a stuck claim back with a fresh plan,
- * Open leads where its label says, and Merge opens the
- * pull request on GitHub in a new tab. Sections: Needs you, Running, Up next (numbered, and the owner reorders it by
- * dragging a row or with the arrow keys on its grip), and Done today, folded. A row that waits on another hangs under
+ * Give back gives it back to the board, Open leads where its label says, and Merge opens the
+ * pull request on GitHub in a new tab. Sections (#7646): Running, Up next (numbered, and the owner reorders it by
+ * dragging a row or with the arrow keys on its grip), Needs you (fixes and merges first, reviews last; everything stuck
+ * is here, marked red on its row), and Done today, folded. A row that waits on another hangs under
  * it; what else it waits on is a small chip. A running row shows its agent at work (`RunRow`). No press moves
  * the reader to another page but Open, which says where it leads: each says what came of it on its row. Every word comes from the server.
  */
@@ -430,7 +438,7 @@ export function WorkPage() {
   /**
    * A press the server answers with a notice or a problem (#7647): sent at once as its own press, its toast saying how it
    * ended, and the page read again in the background. `drawn` is what the page looks like once it is done, drawn before
-   * the server answers (Build is in line, Granted and Restart leave Needs you); a refusal takes that drawing away.
+   * the server answers (Build is in line, Granted, Restart and Give back leave Needs you); a refusal takes that drawing away.
    * A notice that belongs to the row is said on it too, unless the press took the row away.
    */
   const pressRow = (row: WorkRow, key: string, label: string, path: string, fields: Record<string, string>, drawn: "chip" | "gone" | null = null) =>
@@ -488,6 +496,7 @@ export function WorkPage() {
   };
   const grant = (row: WorkRow, gaps: readonly number[]) => pressRow(row, `grant-${row.key}`, `Granted: ${row.title}`, GRANTED_PATH, { ids: gaps.join(",") }, "gone");
   const restart = (row: WorkRow, issue: number) => pressRow(row, `restart-${issue}`, `Restart #${issue}`, stallRestartPath(issue), {}, "gone");
+  const giveBack = (row: WorkRow, issue: number) => pressRow(row, `give-back-${issue}`, `Give back #${issue}`, stallReleasePath(issue), {}, "gone");
   const release = (row: WorkRow) => {
     if (row.start !== null) pressRow(row, `release-${row.start}`, `Release the slot of ${subject(row)}`, `/queue/start/${row.start}/release`, {});
   };
@@ -606,7 +615,7 @@ export function WorkPage() {
           pending={presses.pending}
           said={said}
           drag={section.key === "up_next" ? dragOf(row) : null}
-          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: fix, onGrant: grant, onRestart: restart, onHold: hold }}
+          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: fix, onGrant: grant, onRestart: restart, onGiveBack: giveBack, onHold: hold }}
           menu={menuOf(row)}
         />
         {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (

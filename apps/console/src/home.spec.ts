@@ -8,7 +8,7 @@ import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
 import { holdsSecret } from "./secret-shapes.js";
-import type { AccountsData, AgentsData, IssuesData, ShellData, WorkData, WorkRow } from "../web/routes.js";
+import type { AccountsData, AgentsData, IssuesData, ShellData, TriageData, WorkData, WorkRow } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -325,8 +325,8 @@ describe("the old Hub landing (#6948), and what waits on the reader on Work (#71
       // What was the Inbox's is Work's Needs you (#7600).
       agents: "/work#needs_you",
       gaps: "/work#needs_you",
-      // Every stalled claim is a row on the Roadmap's Stuck list (#7173, #7181).
-      stalled: "/roadmap?show=stuck",
+      // Everything stuck is a row of Work's Needs you, with its fix (#7646).
+      stalled: "/work#needs_you",
       // Health › Agents is the accounts' one home (#7183).
       accounts: "/health/agents",
       // Renamed by #6879: a link written before still lands on its rows.
@@ -346,31 +346,28 @@ describe("the old Hub landing (#6948), and what waits on the reader on Work (#71
     expect((await page("/?show=<script>")).location).toBe("/work");
   });
 
-  it("holds and counts only what waits on the reader: their agents, and their by-hand issues; no merges, no accounts (#7180)", async () => {
+  it("holds and counts only what waits on the reader: their agents; no by-hand issues, no triage, no merges, no accounts (#7180, #7646)", async () => {
     const { db, inbox, json } = await signedIn(TRACKER);
     await accounts(db);
     await agent(db, OWNER, "a", "blocked", 5, 33);
     const read = await inbox();
-    // The blocked agent opens its page; the owner's `[human]` issues (nobody assigned) open theirs, by priority; not the parked one.
-    expect(read.hands.map((hand) => [hand.key, hand.href, hand.mark?.symbol, hand.button])).toEqual([
-      ["agent-a", "/agents/a", expect.any(String), { kind: "open", label: "Open agent", href: "/agents/a" }],
-      ["hand-22", "/issues/22", "hand", { kind: "open", label: "Open #22", href: "/issues/22" }],
-      ["hand-21", "/issues/21", "hand", { kind: "open", label: "Open #21", href: "/issues/21" }],
-    ]);
-    expect(read.hands[1]).toMatchObject({ title: "Check on a phone", word: "By hand", track: [] });
-    // The ready pull request, the incident, triage and the accounts that need setting up live elsewhere.
+    // The blocked agent opens its page.
+    expect(read.hands.map((hand) => [hand.key, hand.href, hand.mark?.symbol, hand.button])).toEqual([["agent-a", "/agents/a", expect.any(String), { kind: "open", label: "Open agent", href: "/agents/a" }]]);
+    // The ready pull request, the incident, the by-hand issues and triage (the Roadmap's To triage, #7646) and the accounts
+    // that need setting up live elsewhere.
     const said = JSON.stringify(read);
-    for (const absent of ["Pull 10", "Staging is drifting", "Something odd", "Account B", "Account C"]) expect(said).not.toContain(absent);
+    for (const absent of ["Pull 10", "Staging is drifting", "Something odd", "Check on a phone", "Rotate the key", "Account B", "Account C"]) expect(said).not.toContain(absent);
     // The sidebar's one count (web/shell/sidebar.tsx, #7600): Needs you's rows, the ready pull request, which everyone sees,
-    // the owner too (#7420), and the three above. An open incident is a red dot on Health, with no number.
-    expect(await json<ShellData>("/shell.json")).toMatchObject({ work: 4, incident: true });
+    // the owner too (#7420), and the agent above. An open incident is a red dot on Health, with no number.
+    expect(await json<ShellData>("/shell.json")).toMatchObject({ work: 2, incident: true });
   });
 
   it("holds for someone else only what is theirs, and keeps their Work number", async () => {
     const { inbox, json } = await signedIn(TRACKER, OTHER);
-    expect((await inbox()).hands.map((hand) => hand.key)).toEqual(["hand-24"]);
-    // The incident is the owner's, but the dot says one is open to everyone.
-    expect(await json<ShellData>("/shell.json")).toMatchObject({ work: 2, incident: true });
+    // Their by-hand issue is on the Roadmap's To triage now (#7646), not Work.
+    expect((await inbox()).hands.map((hand) => hand.key)).toEqual([]);
+    // The ready pull request everyone is told of. The incident is the owner's, but the dot says one is open to everyone.
+    expect(await json<ShellData>("/shell.json")).toMatchObject({ work: 1, incident: true });
   });
 
   it("draws no Health dot while no incident is open", async () => {
@@ -451,8 +448,8 @@ describe("the old Hub landing (#6948), and what waits on the reader on Work (#71
   });
 
   it("hands a title over as text, for the page to draw as text", async () => {
-    const { page, inbox } = await signedIn([issue(40, { title: "[human] <img src=x onerror=alert(1)>" })]);
-    expect((await inbox()).hands[0]?.title).toBe("<img src=x onerror=alert(1)>");
+    const { page, json } = await signedIn([issue(40, { title: "[human] <img src=x onerror=alert(1)>" })]);
+    expect((await json<TriageData>("/roadmap/triage.json")).rows[0]?.title).toBe("<img src=x onerror=alert(1)>");
     const html = (await page("/issues/40")).html;
     expect(html).not.toContain("<img src=x");
     expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");

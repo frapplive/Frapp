@@ -1,4 +1,4 @@
-/* The Roadmap (web/pages/roadmap.tsx): its tiles, epic cards, idle rows and the Stuck list. */
+/* The Roadmap (web/pages/roadmap.tsx): its tiles, epic cards, idle rows and To triage's rows. */
 .rtg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .rtl{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .rtl .v{font-size:27px;font-weight:300;line-height:32px;font-variant-numeric:tabular-nums;color:#f5f5f5}
@@ -35,7 +35,7 @@
 .lg i{display:inline-block;width:8px;height:8px;border-radius:2px}
 .sec .n{margin-left:6px;color:var(--mut2);font-variant-numeric:tabular-nums}
 .sec .fa{margin-left:10px;font-weight:500}
-.sec .tail,.sec .cls{margin-left:12px;color:var(--acc);font-weight:600}
+.sec .tail{margin-left:12px;color:var(--acc);font-weight:600}
 .sec .lg+.tail{margin-left:0}
 
 .rnx{display:flex;align-items:center;gap:10px;min-width:0;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px}
@@ -50,8 +50,7 @@
 .qr .qm .sgb{width:120px}
 .qr .qn{border-top:0;padding-top:6px}
 .qr>.btn{height:30px;padding:0 12px;font-size:13px;flex:none}
-.r.t{align-items:flex-start;padding-top:10px;padding-bottom:10px}
-.r.t>.sra,.r.t>.chip{flex:none;align-self:center}
+.r>.sra{flex:none;align-items:center}
 .sra{display:inline-flex;gap:8px}
 .sra .btn{height:30px;padding:0 12px;font-size:13px}
 .r .mt a{color:inherit;text-decoration:underline;text-underline-offset:2px}
@@ -61,7 +60,7 @@
   .ecg{grid-template-columns:minmax(0,1fr)}
   .lg{display:none}
   .qr .qm .sgb{width:72px}
-  .r.t{flex-wrap:wrap}
-  .r.t>.sra{margin-left:28px}
+  .r:has(>.sra){flex-wrap:wrap}
+  .r>.sra{margin-left:28px}
   .rnx{flex-wrap:wrap}
 }

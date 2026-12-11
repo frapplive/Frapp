@@ -307,6 +307,18 @@ describe("what can be done to an issue", () => {
     expect(await audited()).toEqual([{ action: "priority_set", detail: { number: 4, priority: "P1" } }]);
   });
 
+  it("answers a priority set from the Roadmap's To triage in JSON, there, and refuses one the tracker does not have the same way (#7646)", async () => {
+    const { post, origin, issues } = await signedIn([issue(4, { labelled: ["triage"] })]);
+    const asJson = { Origin: origin, Accept: "application/json" };
+    const set = await post("/issues/4/priority", { priority: "P3" }, asJson);
+    expect([set.status, JSON.parse(set.html)]).toEqual([200, { notice: "Priority set on #4" }]);
+    expect(labelsOf(issues.get(4))).toEqual(["P3", "triage"]);
+    const refused = await post("/issues/4/priority", { priority: "P0" }, asJson);
+    expect([refused.status, JSON.parse(refused.html)]).toEqual([422, { problem: "That priority is not one the tracker has." }]);
+    // The issue's own page, which does not ask for JSON, still lands on the issue.
+    expect((await post("/issues/4/priority", { priority: "P2" })).location).toBe("/issues/4?done=priority_set&n=4");
+  });
+
   it("takes a priority away only from an issue still in triage", async () => {
     const { post, page, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat"] }), issue(5, { labelled: ["triage", "P2"] })]);
     // In the backlog the menu does not offer it, and the server refuses it.

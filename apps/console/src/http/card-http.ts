@@ -2,8 +2,8 @@
  * The writes on decision cards (src/cards.ts) and what waits on a person
  * (#7600, once the Inbox's): the answer to a card and "Granted" on a missing
  * thing, which answer Work, Health › Access and an agent's page (#7402) in
- * JSON, and Release on a stuck claim (#7173), which answers the Roadmap's
- * Stuck list (#7181) in JSON and an issue's page with a redirect. Each is
+ * JSON, and Release on a stuck claim (#7173), which answers Work's Give back
+ * (#7646) in JSON and an issue's page with a redirect. Each is
  * taken at its address under `/inbox/` and `/needs-you/` too, where a page
  * drawn before still posts: a redirect would turn the press into a GET and
  * lose it. Every one needs a signed-in person, and a write checks the form's
@@ -105,9 +105,8 @@ export function createCardRoutes(host: CardHost) {
         else redirect(response, done(ACCOUNTS_PATH, "granted"));
         return true;
       }
-      // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076), or Give back on the Roadmap's
-      // Stuck list (#7181): anyone signed in gives it back to the board now. The Roadmap asks for JSON and is told what came
-      // of it; the issue's page is drawn again with what was not done, or lands on itself with what was.
+      // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076), or Give back on its row of Work's
+      // Needs you (#7646): anyone signed in gives it back to the board now. Work asks for JSON and is told what came of it; the issue's page is drawn again with what was not done, or lands on itself with what was.
       const releasing = /^\/(?:(?:inbox|needs-you)\/)?stalls\/(\d{1,9})\/release$/.exec(path);
       if (releasing && posting) {
         await host.requireCsrf(request, session);

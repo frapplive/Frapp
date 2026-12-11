@@ -84,7 +84,7 @@ export interface EpicSummary {
   pulls: number;
   /**
    * What is stuck under it (stalls.ts `stuckNow`): its stuck claims, and the stuck pull requests that close an issue under it.
-   * The rows the Roadmap's Stuck list lists at `?show=stuck&epic=N`.
+   * Each is a row of Work's Needs you, where the chip leads (#7646).
    */
   stuck: number;
   /** How many things moved under it in the last `ACTIVE_DAYS`. */
@@ -111,7 +111,7 @@ export interface RoadmapTiles {
   agents: string[];
   /** Pull requests ready to merge under an active epic. */
   ready: number[];
-  /** Everything stuck, under whichever epic or none: `stuckNow`'s length, so it equals the rows of the Stuck list. */
+  /** Everything stuck, under whichever epic or none: `stuckNow`'s length, so it equals what Work's Needs you marks Stuck for the owner. */
   stuck: number;
 }
 
@@ -236,9 +236,9 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
       new Date(now.getTime() - LIVE_MINUTES * 60_000),
     ]),
-    // The Stuck list reads the same list (timing.ts), so the tile, the chips and its rows cannot differ. Saved as it was worked
-    // out when it changed (item-now.ts), it is one read, used only when the saved rows can be trusted and none could have
-    // turned stuck with the clock alone since; otherwise it is worked out here, as the Stuck list does.
+    // Work's Needs you reads the same list (stalls.ts `stuckNow`), so the tile, the chips and its stuck rows cannot differ. Saved
+    // as it was worked out when it changed (item-now.ts), it is one read, used only when the saved rows can be trusted and none
+    // could have turned stuck with the clock alone since; otherwise it is worked out here, as Work does.
     saved
       ? saved().then(async (trusted): Promise<readonly StuckSaved[]> => (trusted ? ((await stuckSaved(db)) ?? stuckNow(db, now)) : stuckNow(db, now)))
       : stuckNow(db, now),
