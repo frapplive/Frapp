@@ -139,6 +139,33 @@ describe("Health's key dialogs (#7405)", () => {
     expect(posted(asked)).toEqual(["POST /health/disconnect provider=vercel"]);
   });
 
+  it("waits on Disconnect inside its own dialog only: Overview behind it stays live and its press posts too (#7647)", async () => {
+    const incident = { number: 13, title: "Push is failing", href: "/issues/13", outside: false, detail: "#13", symbol: "bad", word: "Open incident", investigate: { kind: "press" } } as const;
+    const held: { release?: () => void } = {};
+    const asked = answer({ "/shell.json": SHELL, "/health.json": { ...OVERVIEW, incidents: [incident] }, "/health/connect.json?provider=vercel": vercel({ stored: KEPT, disconnect: "The key ending …a1b2 is removed from the console." }) });
+    const answered = globalThis.fetch;
+    // Disconnect hangs until released; the answer table answers the rest.
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      input === "/health/disconnect"
+        ? new Promise<Response>((resolve) => {
+            held.release = () => resolve(new Response(JSON.stringify({ href: "/health", notice: "Key removed" }), { status: 202 }));
+          })
+        : answered(input, init),
+    );
+    liveStream();
+    const { router } = drawApp("/health/disconnect?provider=vercel");
+    const dialog = await screen.findByRole("dialog", { name: "Disconnect Vercel" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Disconnect Vercel" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Disconnect Vercel" }).getAttribute("aria-busy")).toBe("true"));
+    expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false);
+    const behind = screen.getByRole("button", { name: "Investigate #13", hidden: true }) as HTMLButtonElement;
+    expect(behind.disabled).toBe(false);
+    fireEvent.click(behind);
+    await waitFor(() => expect(posted(asked)).toEqual(["POST /issues/13/investigate back=%2Fhealth"]));
+    held.release?.();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/health"));
+  });
+
   it("tells someone who is not the owner that only the owner connects, and leads back to Health", async () => {
     const { router } = await opened("/health/connect?provider=sentry", { "/health/connect.json?provider=sentry": { problem: "Only the owner connects Sentry, PostHog and Vercel." } });
     const dialog = await screen.findByRole("dialog", { name: "Connect" });

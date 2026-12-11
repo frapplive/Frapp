@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { AccessData, ShellData } from "../routes.js";
-import { answer, drawApp, liveStream } from "../testing/render.js";
+import { answer, drawApp, hold, liveStream } from "../testing/render.js";
 
 const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 
@@ -44,11 +44,32 @@ describe("Health › Access (#7600)", () => {
     expect(within(screen.getByRole("navigation", { name: "Health views" })).getByRole("link", { name: "Access" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("marks every gap of a row with one press, and says what came of it", async () => {
+  it("marks every gap of a row with one press, and says what came of it in its toast", async () => {
     const asked = await opened("/health/access");
     fireEvent.click(await screen.findByRole("button", { name: "Granted: Cannot reach api.example.com" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Marked granted"));
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("Marked granted")).toBeTruthy();
+    expect(within(toasts).getByText("Sent: Granted: Cannot reach api.example.com")).toBeTruthy();
     expect(asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").replace(/&?once=[^&]*/, "").trim())).toEqual(["POST /gaps/granted ids=4%2C3"]);
+  });
+
+  it("keeps every other Granted live while one is on its way (#7647)", async () => {
+    const two: AccessData = { ...ACCESS, rows: [ACCESS.rows[0]!, { ...ACCESS.rows[0]!, key: "gaps-host-b", title: "Cannot reach b.example.com", href: null, grant: [9] }] };
+    const asked = await opened("/health/access", two);
+    const release = hold("/gaps/granted");
+    const first = await screen.findByRole("button", { name: "Granted: Cannot reach api.example.com" });
+    fireEvent.click(first);
+    const second = screen.getByRole("button", { name: "Granted: Cannot reach b.example.com" }) as HTMLButtonElement;
+    expect([first.getAttribute("aria-busy"), second.disabled, second.getAttribute("aria-busy")]).toEqual(["true", false, null]);
+    fireEvent.click(second);
+    // Both are on their way at once: each its own press, each its own toast.
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(second.getAttribute("aria-busy")).toBe("true");
+    expect(within(toasts).getByText("Sending: Granted: Cannot reach api.example.com")).toBeTruthy();
+    expect(within(toasts).getByText("Sending: Granted: Cannot reach b.example.com")).toBeTruthy();
+    release();
+    await waitFor(() => expect(asked.filter((one) => one.startsWith("POST "))).toHaveLength(2));
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findAllByText("Marked granted")).toHaveLength(2);
   });
 
   it("says so when nothing is missing", async () => {

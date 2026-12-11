@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { RoadmapData, RoadmapEpic, ShellData, TriageData, WorkData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
@@ -114,6 +114,9 @@ async function opened(at = "/roadmap", said: (path: string) => { status: number;
   return { asked, ...drawn };
 }
 
+/** The toast tray, where every press says how it ended (#7647). */
+const tray = () => within(screen.getByRole("log", { name: "Presses" }));
+
 const posts = (asked: readonly string[]) => asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").trim());
 
 describe("the Roadmap page (#7181)", () => {
@@ -156,15 +159,40 @@ describe("the Roadmap page (#7181)", () => {
   it("says where Start plan went, and stays on the Roadmap (#7420)", async () => {
     const { asked, router } = await opened("/roadmap", () => ({ status: 200, body: { notice: "#11 added · 3rd up next", href: "/work#row-12" } }));
     fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
-    expect((await screen.findByText("#11 added · 3rd up next")).getAttribute("role")).toBe("status");
+    expect(await tray().findByText("#11 added · 3rd up next")).toBeTruthy();
+    expect(tray().getByText("Sent: Start a plan on #11")).toBeTruthy();
     expect(router.state.location.pathname).toBe("/roadmap");
     expect(posts(asked)).toEqual(["POST /issues/11/start kind=plan&account="]);
   });
 
-  it("says a refused start on the page, and starts nothing else meanwhile", async () => {
+  it("says a refused start in its toast, with Retry", async () => {
     await opened("/roadmap", () => ({ status: 409, body: { problem: "#11 is closed." } }));
     fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Not started. #11 is closed.");
+    expect(await tray().findByText("Not started. #11 is closed.")).toBeTruthy();
+    expect(tray().getByRole("button", { name: "Retry: Start a plan on #11" })).toBeTruthy();
+  });
+
+  it("keeps the page live while one start is on its way: another epic's Start plan still posts (#7647)", async () => {
+    const twoStarts = { ...DATA, active: [epic(10), epic(40)] };
+    const held: { release?: () => void } = {};
+    const { asked } = await opened("/roadmap", undefined, twoStarts);
+    const answered = globalThis.fetch;
+    // The first start hangs until released; the answer table answers the rest.
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      input === "/issues/11/start"
+        ? new Promise<Response>((resolve) => {
+            held.release = () => resolve(new Response(JSON.stringify({ notice: "#11 added · 1st up next" }), { status: 200 }));
+          })
+        : answered(input, init),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start a plan on #11" }).getAttribute("aria-busy")).toBe("true"));
+    const other = screen.getByRole("button", { name: "Start a plan on #41" }) as HTMLButtonElement;
+    expect(other.disabled).toBe(false);
+    fireEvent.click(other);
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /issues/41/start kind=plan&account="]));
+    held.release?.();
+    expect(await tray().findByText("#11 added · 1st up next")).toBeTruthy();
   });
 
   it("lists idle epics with Park for the owner, and the finished ones as links", async () => {
@@ -175,7 +203,7 @@ describe("the Roadmap page (#7181)", () => {
     // Its stuck chip leads to Work's Needs you, where the stuck rows are (#7646).
     expect(within(idle).getByRole("link", { name: "1 stuck" }).getAttribute("href")).toBe("/work#needs_you");
     fireEvent.click(within(idle).getByRole("button", { name: "Park #50" }));
-    expect(await screen.findByText("Parked #50")).toBeTruthy();
+    expect(await tray().findByText("Parked #50")).toBeTruthy();
     expect(posts(asked)).toEqual(["POST /roadmap/50/park"]);
   });
 
@@ -243,18 +271,18 @@ describe("what is stuck, and To triage (#7646)", () => {
     const { asked, router } = await opened("/roadmap?tab=triage", said);
     const list = await screen.findByRole("region", { name: "To triage" });
     fireEvent.change(within(list).getByRole("combobox", { name: "Priority of #82: Urgent" }), { target: { value: "P3" } });
-    expect(await screen.findByText("Priority set on #82")).toBeTruthy();
+    expect(await tray().findByText("Priority set on #82")).toBeTruthy();
     fireEvent.click(await within(list).findByRole("button", { name: "Start a plan on #81" }));
-    expect(await screen.findByText("#81 added · 2nd up next")).toBeTruthy();
+    expect(await tray().findByText("#81 added · 2nd up next")).toBeTruthy();
     expect(router.state.location.search).toBe("?tab=triage");
     expect(posts(asked)).toEqual(["POST /issues/82/priority priority=P3", "POST /issues/81/start kind=plan&account="]);
   });
 
-  it("says a refused priority on the page", async () => {
+  it("says a refused priority in its toast", async () => {
     await opened("/roadmap?tab=triage", () => ({ status: 422, body: { problem: "That priority is not one the tracker has." } }));
     const list = await screen.findByRole("region", { name: "To triage" });
     fireEvent.change(within(list).getByRole("combobox", { name: "Priority of #81: No priority" }), { target: { value: "P2" } });
-    expect((await screen.findByRole("alert")).textContent).toBe("Priority not set on #81. That priority is not one the tracker has.");
+    expect(await tray().findByText("Priority not set on #81. That priority is not one the tracker has.")).toBeTruthy();
   });
 
   it("says nothing has been copied yet on To triage, not that nothing waits", async () => {
