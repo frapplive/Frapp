@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import { answerOf, postForm, ReadFailed } from "../api.js";
 import { Button } from "../kit/button.js";
+import { NO_ANSWER, TIMED_OUT, usePress } from "../kit/press.js";
 import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
 import { carryLine, useDialogHistory } from "../kit/dialog-history.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -33,6 +34,39 @@ const KEY_UNSAVED = "The key typed is kept nowhere until it passes its test. Lea
 /** Every read of Health starts with this key: a key kept or removed changes Overview's lines too. */
 const HEALTH_KEY = ["health"];
 
+/**
+ * One press of a key dialog (#7647), said in the dialog, so a quiet one: only the dialog's own button waits, the page
+ * behind stays live, and its time runs out after 20 seconds. Answers the server's answer, or why there is none (`nothing`
+ * leads it: "Nothing was kept."). Null when the same press is already on its way. Every read of Health is read again in
+ * the background.
+ */
+function useDialogPress() {
+  const client = useQueryClient();
+  const press = usePress();
+  const send = async (key: string, label: string, path: string, fields: Record<string, string>, nothing: string): Promise<ConnectAnswer | null> => {
+    const got: { answer?: ConnectAnswer } = {};
+    const outcome = await press.run(
+      key,
+      label,
+      async (signal) => {
+        let answer: ConnectAnswer;
+        try {
+          answer = await answerOf<ConnectAnswer>(await postForm(path, fields, signal));
+        } catch {
+          answer = { problem: `${nothing} ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+        }
+        got.answer = answer;
+        void client.invalidateQueries({ queryKey: HEALTH_KEY });
+        return "problem" in answer ? { ok: false, words: answer.problem } : { ok: true };
+      },
+      { quiet: true },
+    );
+    if (!outcome) return null;
+    // Out of time before any answer: the layer's own words.
+    return got.answer ?? { problem: `${nothing} ${outcome.ok ? NO_ANSWER : outcome.words}` };
+  };
+  return { send, pending: press.pending };
+}
 
 /** The dialog's read; while it is not there yet the dialog waits, and a read refused says why (only the owner connects). */
 function useConnect() {
@@ -62,7 +96,6 @@ function ClosedDialog({ title, words, onClose }: { title: string; words: string;
  * the address. Make a key, paste it, test it. A pasted key is never sent back, only its last four.
  */
 function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep }) {
-  const client = useQueryClient();
   const history = useDialogHistory(HEALTH_PATH);
   const close = history.close;
   const { stored } = data;
@@ -70,28 +103,18 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
   const [key, setKey] = useState("");
   const [extra, setExtra] = useState("");
   const [host, setHost] = useState(stored?.host ?? data.fields.hosts?.[0]?.value ?? "");
-  const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [found, setFound] = useState<string | null>(null);
+  const press = useDialogPress();
+  const keepKey = `connect-${data.provider}`;
+  const testKey = `connect-test-${data.provider}`;
 
-  const press = async (path: string, fields: Record<string, string>): Promise<ConnectAnswer> => {
-    setBusy(true);
-    setProblem(null);
-    let answer: ConnectAnswer;
-    try {
-      answer = await answerOf<ConnectAnswer>(await postForm(path, { provider: data.provider, ...fields }));
-    } catch {
-      answer = { problem: "Nothing was kept. The console did not answer." };
-    }
-    await client.invalidateQueries({ queryKey: HEALTH_KEY });
-    setBusy(false);
-    return answer;
-  };
-
+  /** Test and keep: the next step needs the answer, so the dialog waits on it; nothing else does. */
   const keep = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    const answer = await press(CONNECT_PATH, { key, ...(data.fields.extra ? { extra } : {}), ...(data.fields.hosts ? { host } : {}) });
+    setProblem(null);
+    const answer = await press.send(keepKey, `Test and keep the ${data.name} key`, CONNECT_PATH, { provider: data.provider, key, ...(data.fields.extra ? { extra } : {}), ...(data.fields.hosts ? { host } : {}) }, "Nothing was kept.");
+    if (!answer) return;
     // A pasted key is never kept in the page past its press.
     setKey("");
     setExtra("");
@@ -99,8 +122,10 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
     else if ("href" in answer) history.next(answer.href);
   };
   const again = async () => {
+    setProblem(null);
     setFound(null);
-    const answer = await press(CONNECT_TEST_PATH, {});
+    const answer = await press.send(testKey, `Test the ${data.name} key`, CONNECT_TEST_PATH, { provider: data.provider }, "Nothing was kept.");
+    if (!answer) return;
     if ("problem" in answer) setProblem(answer.problem);
     else if ("found" in answer) setFound(answer.found ?? null);
   };
@@ -199,7 +224,7 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
           </DialogBody>
           <DialogFoot said={KEPT}>
             {back}
-            <Button type="submit" disabled={!data.canStore || busy}>
+            <Button type="submit" disabled={!data.canStore} pending={press.pending(keepKey)}>
               Test and keep
             </Button>
           </DialogFoot>
@@ -236,7 +261,7 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
           <DialogFoot>
             {back}
             {stored?.readable ? (
-              <Button quiet disabled={busy} onPress={() => void again()}>
+              <Button quiet pending={press.pending(testKey)} onPress={() => void again()}>
                 Test again
               </Button>
             ) : null}
@@ -271,9 +296,8 @@ export function HealthConnectPage() {
 /** Health › Overview with Disconnect over it: what stops, and one press. */
 export function HealthDisconnectPage() {
   const { close } = useDialogHistory(HEALTH_PATH);
-  const client = useQueryClient();
   const { data, refused } = useConnect();
-  const [busy, setBusy] = useState(false);
+  const press = useDialogPress();
   const [problem, setProblem] = useState<string | null>(null);
   if (refused) return (
     <>
@@ -281,23 +305,18 @@ export function HealthDisconnectPage() {
       <ClosedDialog title="Disconnect" words={refused} onClose={close} />
     </>
   );
+  /** Disconnect: the dialog waits on its answer to close, and Overview behind it stays live. */
   const disconnect = async () => {
     if (!data) return;
-    setBusy(true);
     setProblem(null);
-    try {
-      const answer = await answerOf<ConnectAnswer>(await postForm(DISCONNECT_PATH, { provider: data.provider }));
-      if ("problem" in answer) setProblem(answer.problem);
-      else {
-        // Overview says how it ended as the dialog steps back to it.
-        carryLine(HEALTH_PATH, answer.notice);
-        close();
-      }
-    } catch {
-      setProblem("Nothing was removed. The console did not answer.");
+    const answer = await press.send(`disconnect-${data.provider}`, `Disconnect ${data.name}`, DISCONNECT_PATH, { provider: data.provider }, "Nothing was removed.");
+    if (!answer) return;
+    if ("problem" in answer) setProblem(answer.problem);
+    else {
+      // Overview says how it ended as the dialog steps back to it.
+      carryLine(HEALTH_PATH, answer.notice);
+      close();
     }
-    await client.invalidateQueries({ queryKey: HEALTH_KEY });
-    setBusy(false);
   };
   return (
     <>
@@ -313,7 +332,7 @@ export function HealthDisconnectPage() {
               <Button quiet onPress={close}>
                 Cancel
               </Button>
-              <Button disabled={busy} onPress={() => void disconnect()}>
+              <Button pending={data ? press.pending(`disconnect-${data.provider}`) : false} onPress={() => void disconnect()}>
                 Disconnect {data.name}
               </Button>
             </DialogFoot>

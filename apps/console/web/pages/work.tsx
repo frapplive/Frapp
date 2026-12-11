@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useState, type DragEvent, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
@@ -11,6 +11,7 @@ import { Menu, type MenuItem } from "../kit/menu.js";
 import { resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
+import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
@@ -41,6 +42,24 @@ const withLine = (data: WorkData, drawn: (rows: readonly WorkRow[]) => WorkRow[]
   sections: data.sections.map((section) => (section.key === "up_next" ? { ...section, rows: drawn(section.rows) } : section)),
 });
 
+/** The data with one row put back as it was: a press that drew its answer early was refused (#7647). Only that row changes, so another press drawn meanwhile stays. */
+export function withRow(data: WorkData, row: WorkRow): WorkData {
+  return { ...data, sections: data.sections.map((section) => ({ ...section, rows: section.rows.map((one) => (one.key === row.key ? row : one)) })) };
+}
+
+/** The data without one row: a press that takes it out of its section (Granted, Restart) is drawn before the server answers. */
+export function withoutRow(data: WorkData, key: string): WorkData {
+  return { ...data, sections: data.sections.map((section) => ({ ...section, rows: section.rows.filter((one) => one.key !== key) })) };
+}
+
+/** The data with a row put back at its place in its section, when a press that took it out was refused. */
+export function withRowAt(data: WorkData, section: string, at: number, row: WorkRow): WorkData {
+  return {
+    ...data,
+    sections: data.sections.map((one) => (one.key !== section || one.rows.some((other) => other.key === row.key) ? one : { ...one, rows: [...one.rows.slice(0, at), row, ...one.rows.slice(at)] })),
+  };
+}
+
 /** The data with one row's press drawn in place: its chip, and its button gone while the press is open. */
 export function withChip(data: WorkData, key: string, chip: NonNullable<WorkRow["chip"]>): WorkData {
   return {
@@ -59,7 +78,7 @@ interface Presses {
 }
 
 /** The one button a row has, only when it needs the reader. */
-function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onRestart }: { row: WorkRow; open: boolean; busy: boolean } & Presses) {
+function RowButton({ row, open, pending, onReview, onBuild, onFix, onGrant, onRestart }: { row: WorkRow; open: boolean; pending: (key: string) => boolean } & Presses) {
   const button = row.button;
   if (!button) return null;
   if (button.kind === "review")
@@ -77,13 +96,13 @@ function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onResta
     );
   if (button.kind === "grant")
     return (
-      <Button label={`Granted: ${row.title}`} onPress={() => onGrant(row, button.gaps)} disabled={busy}>
+      <Button label={`Granted: ${row.title}`} onPress={() => onGrant(row, button.gaps)} pending={pending(`grant-${row.key}`)}>
         Granted
       </Button>
     );
   if (button.kind === "restart")
     return (
-      <Button label={`Restart #${button.issue}: give its claim back and line up a fresh plan`} onPress={() => onRestart(row, button.issue)} disabled={busy}>
+      <Button label={`Restart #${button.issue}: give its claim back and line up a fresh plan`} onPress={() => onRestart(row, button.issue)} pending={pending(`restart-${button.issue}`)}>
         Restart
       </Button>
     );
@@ -95,13 +114,13 @@ function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onResta
     );
   if (button.kind === "build")
     return (
-      <Button label={`Build: ${subject(row)}`} onPress={() => onBuild(row, button.row)} disabled={busy}>
+      <Button label={`Build: ${subject(row)}`} onPress={() => onBuild(row, button.row)} pending={pending(`build-${button.row}`)}>
         Build
       </Button>
     );
   if (button.kind === "fix")
     return (
-      <Button label={`${button.press.label}: ${subject(row)}`} onPress={() => onFix(row)} disabled={busy}>
+      <Button label={`${button.press.label}: ${subject(row)}`} onPress={() => onFix(row)} pending={pending(`fix-${button.pull}`)}>
         Fix
       </Button>
     );
@@ -118,7 +137,7 @@ interface RowProps {
   tied: boolean;
   marked: boolean;
   open: boolean;
-  busy: boolean;
+  pending: (key: string) => boolean;
   said: Said;
   drag: { draggable: boolean; className: string; handlers: Partial<Record<"onDragStart" | "onDragOver" | "onDrop" | "onDragEnd", (event: DragEvent) => void>>; onStep: (event: KeyboardEvent) => void } | null;
   presses: Presses;
@@ -136,7 +155,7 @@ const stepWords = (step: NonNullable<WorkRun["step"]>) => `step ${step.at} of ${
  * its agent works, its state is one word over a bar of its plan's steps, and on its right its pull request, the checks
  * done of all, and where it runs, or when a start its account's limit paused carries on.
  */
-function RunRow({ row, run, tied, marked, open, busy, said, presses, menu }: Omit<RowProps, "drag"> & { run: WorkRun }) {
+function RunRow({ row, run, tied, marked, open, pending, said, presses, menu }: Omit<RowProps, "drag"> & { run: WorkRun }) {
   const now = useMinute();
   const checks = run.checks;
   const done = checks ? checks.passed + checks.failed : 0;
@@ -196,7 +215,7 @@ function RunRow({ row, run, tied, marked, open, busy, said, presses, menu }: Omi
             </span>
           ) : null}
           {row.chip ? <PressChip chip={row.chip} /> : null}
-          <RowButton row={row} open={open} busy={busy} {...presses} />
+          <RowButton row={row} open={open} pending={pending} {...presses} />
         </span>
         {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, now)}</span> : null}
         {run.where ? <span className="mt">{run.where}</span> : null}
@@ -212,8 +231,8 @@ function RunRow({ row, run, tied, marked, open, busy, said, presses, menu }: Omi
 }
 
 /** One piece of work: its symbol, title, track, what else it waits on, its one button, and its ⋮ menu. */
-function Row({ row, tied, marked, open, busy, said, drag, presses, menu }: RowProps) {
-  if (row.run) return <RunRow row={row} run={row.run} tied={tied} marked={marked} open={open} busy={busy} said={said} presses={presses} menu={menu} />;
+function Row({ row, tied, marked, open, pending, said, drag, presses, menu }: RowProps) {
+  if (row.run) return <RunRow row={row} run={row.run} tied={tied} marked={marked} open={open} pending={pending} said={said} presses={presses} menu={menu} />;
   return (
     <div
       className={`r wr${tied ? " tied" : ""}${marked ? " hit" : ""}${drag?.className ?? ""}`}
@@ -281,7 +300,7 @@ function Row({ row, tied, marked, open, busy, said, drag, presses, menu }: RowPr
       ) : null}
       <span className="we">
         {row.chip ? <PressChip chip={row.chip} /> : null}
-        <RowButton row={row} open={open} busy={busy} {...presses} />
+        <RowButton row={row} open={open} pending={pending} {...presses} />
       </span>
       {menu.length ? <Menu label={`More for ${subject(row)}`} items={menu} /> : <span className="rmenu" />}
       {said?.key === row.key ? (
@@ -310,10 +329,8 @@ export function WorkPage() {
   const { hash } = useLocation();
   const { data, isError } = useQuery(queryOf<WorkData>(WORK_READ));
   const [said, setSaid] = useState<Said>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  // One press at a time across the page, so no answer clears what another press said.
-  const [pressing, setPressing] = useState<string | null>(null);
+  // Every press runs on its own (kit/press.tsx, #7647): its own button waits, the rest of the page stays live, and its toast says how it ended.
+  const presses = usePress();
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ key: string; words: string } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -321,24 +338,32 @@ export function WorkPage() {
   // The row whose grip takes the keyboard back once Up next is drawn in its new order.
   const [held, setHeld] = useState<number | null>(null);
   const reread = () => Promise.all([client.invalidateQueries({ queryKey: WORK_READ.key }), client.invalidateQueries({ queryKey: SHELL_READ.key }), client.invalidateQueries({ queryKey: ACCESS_READ.key })]);
+  /** The row a card is drawn in: a plan's row (`issue-N`) or an agent's question's (`card-N`). */
+  const rowOfCard = (id: number) => client.getQueryData<WorkData>(WORK_READ.key)?.sections.flatMap((section) => section.rows).find((row) => (row.button?.kind === "review" || row.button?.kind === "answer") && row.button.card.id === id)?.key ?? null;
+  const answering = useRef(new Map<number, string>());
   const card = useCardAnswer({
     reread,
-    // An answered card says where its build went on its row, never by moving the page. An agent's question leaves Needs you
-    // once answered (#7600), so what came of it is said over the page instead.
-    stay: (answered, words) => {
-      const plan = reviewing === `issue-${answered.issue}`;
-      setReviewing(null);
-      if (words) {
-        if (plan) setSaid({ key: `issue-${answered.issue}`, bad: false, words });
-        else setNotice(words);
-      }
-    },
-    stillShown: (id) => {
-      const now = client.getQueryData<WorkData>(WORK_READ.key);
-      return !now || now.sections.some((section) => section.rows.some((row) => (row.button?.kind === "review" || row.button?.kind === "answer") && row.button.card.id === id));
+    // An answer closes its card at once (#7647). What came of a plan's answer is said on its row; an agent's question
+    // leaves Needs you once answered (#7600), so its toast says it. A refusal opens the card again, saying why.
+    stay: {
+      sent: (answered) => {
+        const key = rowOfCard(answered.id);
+        if (key === null) return;
+        answering.current.set(answered.id, key);
+        setReviewing((was) => (was === key ? null : was));
+      },
+      done: (answered, words) => {
+        const key = answering.current.get(answered.id);
+        answering.current.delete(answered.id);
+        if (words && key?.startsWith("issue-")) setSaid({ key, bad: false, words });
+      },
+      failed: (answered) => {
+        const key = answering.current.get(answered.id);
+        answering.current.delete(answered.id);
+        if (key) setReviewing(key);
+      },
     },
   });
-  const busy = pressing !== null || card.pressing !== null;
   const ready = data !== undefined;
   const target = hash.slice(1);
 
@@ -368,98 +393,122 @@ export function WorkPage() {
   const line = data?.sections.find((section) => section.key === "up_next")?.rows.filter((row) => row.row !== null) ?? [];
   const isMarked = (row: WorkRow) => target === row.key || (row.row !== null && target === `row-${row.row}`);
 
-  /**
-   * A press the server answers with a notice or a problem, said on its row; then the page is read again. A press that takes
-   * its row out of Needs you (Granted, Restart: #7600) says what came of it over the page, since its row is gone.
-   */
-  const press = async (row: WorkRow, path: string, fields: Record<string, string>, refused: string, leaves = false) => {
-    if (busy) return;
-    setPressing(row.key);
-    setConfirming(null);
-    setSaid(null);
-    setProblem(null);
-    setNotice(null);
-    try {
-      const response = await postForm(path, fields);
-      const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
-      if (response.ok && leaves) setNotice(body?.notice ?? null);
-      else if (response.ok) setSaid(body?.notice ? { key: row.key, bad: false, words: body.notice } : null);
-      // The row came to wait on an issue after the page was drawn: the server asks the question this page did not.
-      else if (body?.confirm && body.problem) setConfirming({ key: row.key, words: body.problem });
-      else setSaid({ key: row.key, bad: true, words: `${refused} ${body?.problem ?? `The console answered ${response.status}.`}` });
-    } catch {
-      setSaid({ key: row.key, bad: true, words: `${refused} The console did not answer.` });
+  /** The row as the page has it now, and where it sits: what a refused press puts back. */
+  const placeOf = (key: string) => {
+    const now = client.getQueryData<WorkData>(WORK_READ.key);
+    for (const section of now?.sections ?? []) {
+      const at = section.rows.findIndex((one) => one.key === key);
+      if (at >= 0) return { section: section.key, at, row: section.rows[at] as WorkRow };
     }
-    await reread();
-    setPressing(null);
+    return null;
   };
-  const build = (row: WorkRow, at: number) => void press(row, `/queue/${at}/build`, {}, "Not built.");
+
+  /**
+   * A press the server answers with a notice or a problem (#7647): sent at once as its own press, its toast saying how it
+   * ended, and the page read again in the background. `drawn` is what the page looks like once it is done, drawn before
+   * the server answers (Build is in line, Granted and Restart leave Needs you); a refusal puts that row back as it was.
+   * A notice that belongs to the row is said on it too, unless the press took the row away.
+   */
+  const pressRow = (row: WorkRow, key: string, label: string, path: string, fields: Record<string, string>, drawn: "chip" | "gone" | null = null) =>
+    void presses.run(key, label, async (signal): Promise<Outcome> => {
+      setConfirming((was) => (was?.key === row.key ? null : was));
+      setSaid((was) => (was?.key === row.key ? null : was));
+      await client.cancelQueries({ queryKey: WORK_READ.key });
+      const was = placeOf(row.key);
+      if (drawn === "chip") client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withChip(before, row.key, { words: "In line", symbol: "wt", href: null, open: true }) : before));
+      if (drawn === "gone") client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withoutRow(before, row.key) : before));
+      const putBack = () => {
+        if (!was) return;
+        client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? (drawn === "gone" ? withRowAt(before, was.section, was.at, was.row) : withRow(before, was.row)) : before));
+      };
+      let outcome: Outcome;
+      try {
+        const response = await postForm(path, fields, signal);
+        const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
+        if (response.ok) {
+          if (body?.notice && drawn !== "gone") setSaid({ key: row.key, bad: false, words: body.notice });
+          outcome = { ok: true, words: body?.notice ?? null };
+        } else {
+          // The row came to wait on an issue after the page was drawn: the server asks the question this page did not.
+          if (body?.confirm && body.problem) setConfirming({ key: row.key, words: body.problem });
+          outcome = { ok: false, words: body?.problem ?? `The console answered ${response.status}.` };
+        }
+      } catch {
+        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      }
+      if (!outcome.ok && drawn) putBack();
+      void reread();
+      return outcome;
+    });
+  const build = (row: WorkRow, at: number) => pressRow(row, `build-${at}`, `Build ${subject(row)}`, `/queue/${at}/build`, {}, "chip");
   const startNow = (row: WorkRow, again = false) => {
     if (row.row === null) return;
     if (row.menu.confirm !== null && !again) {
       setConfirming({ key: row.key, words: row.menu.confirm });
       return;
     }
-    void press(row, `/queue/${row.row}/start-now`, again ? { again: "1" } : {}, "Not started.");
+    pressRow(row, `start-${row.row}`, `Start now ${subject(row)}`, `/queue/${row.row}/start-now`, again ? { again: "1" } : {});
   };
-  const grant = (row: WorkRow, gaps: readonly number[]) => void press(row, GRANTED_PATH, { ids: gaps.join(",") }, "Not marked granted.", true);
-  const restart = (row: WorkRow, issue: number) => void press(row, stallRestartPath(issue), {}, "Not restarted.", true);
+  const grant = (row: WorkRow, gaps: readonly number[]) => pressRow(row, `grant-${row.key}`, `Granted: ${row.title}`, GRANTED_PATH, { ids: gaps.join(",") }, "gone");
+  const restart = (row: WorkRow, issue: number) => pressRow(row, `restart-${issue}`, `Restart #${issue}`, stallRestartPath(issue), {}, "gone");
   const release = (row: WorkRow) => {
-    if (row.start !== null) void press(row, `/queue/start/${row.start}/release`, {}, "Not released.");
+    if (row.start !== null) pressRow(row, `release-${row.start}`, `Release the slot of ${subject(row)}`, `/queue/start/${row.start}/release`, {});
   };
   /** Fix starts at once (#7417): the chip the console answers with takes the button's place on the row. */
-  const fix = async (row: WorkRow) => {
-    if (busy || row.button?.kind !== "fix") return;
+  const fix = (row: WorkRow) => {
+    if (row.button?.kind !== "fix") return;
     const { pull, press: asked } = row.button;
-    setPressing(row.key);
-    setSaid(null);
-    try {
-      const response = await postForm(`/pulls/${pull}/fix`, { back: `/pulls/${pull}` });
-      const body = (await response.json().catch(() => null)) as FixAnswer | null;
-      if (response.ok) {
-        const chip = body && "press" in body ? body.press : null;
-        await client.cancelQueries({ queryKey: WORK_READ.key });
-        if (chip) client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withChip(before, row.key, chip) : before));
-        if (body && "already" in body && body.already) setSaid({ key: row.key, bad: false, words: `A fix of #${pull} was already under way, so no second agent was started.` });
-      } else setSaid({ key: row.key, bad: true, words: `${asked.label} was not started. ${body && "problem" in body ? body.problem : `The console answered ${response.status}.`}` });
-    } catch {
-      setSaid({ key: row.key, bad: true, words: `${asked.label} was not started. The console did not answer.` });
-    }
-    await reread();
-    setPressing(null);
+    void presses.run(`fix-${pull}`, `${asked.label}: #${pull}`, async (signal): Promise<Outcome> => {
+      setSaid((was) => (was?.key === row.key ? null : was));
+      let outcome: Outcome;
+      try {
+        const response = await postForm(`/pulls/${pull}/fix`, { back: `/pulls/${pull}` }, signal);
+        const body = (await response.json().catch(() => null)) as FixAnswer | null;
+        if (response.ok) {
+          const chip = body && "press" in body ? body.press : null;
+          await client.cancelQueries({ queryKey: WORK_READ.key });
+          if (chip) client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withChip(before, row.key, chip) : before));
+          const already = body && "already" in body && body.already ? `A fix of #${pull} was already under way, so no second agent was started.` : null;
+          if (already) setSaid({ key: row.key, bad: false, words: already });
+          outcome = { ok: true, words: already ?? chip?.words ?? null };
+        } else outcome = { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
+      } catch {
+        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      }
+      void reread();
+      return outcome;
+    });
   };
 
-  /** Draws Up next's new order, sends it, and reads the page again. A refusal puts the order back and says why. */
-  const send = async (row: WorkRow, path: string, fields: Record<string, string>, drawn: (rows: readonly WorkRow[]) => WorkRow[], refused: string, focus = false) => {
-    await client.cancelQueries({ queryKey: WORK_READ.key });
-    const before = client.getQueryData<WorkData>(WORK_READ.key);
-    setSaid(null);
-    setProblem(null);
-    if (before) client.setQueryData<WorkData>(WORK_READ.key, withLine(before, drawn));
-    if (focus && row.row !== null) setHeld(row.row);
-    let refusal: string | null = null;
-    try {
-      const response = await postForm(path, fields);
-      if (!response.ok) refusal = ((await response.json().catch(() => null)) as { problem?: string } | null)?.problem ?? `The console answered ${response.status}.`;
-    } catch {
-      refusal = "The console did not answer.";
-    }
-    if (refusal !== null) {
-      if (before) client.setQueryData<WorkData>(WORK_READ.key, before);
-      setProblem(`${refused} ${refusal}`);
-    }
-    await reread();
-  };
+  /** Draws Up next's new order, sends it, and reads the page again. A refusal puts the order back, and its toast says why. */
+  const send = (row: WorkRow, key: string, label: string, path: string, fields: Record<string, string>, drawn: (rows: readonly WorkRow[]) => WorkRow[], focus = false) =>
+    void presses.run(key, label, async (signal): Promise<Outcome> => {
+      await client.cancelQueries({ queryKey: WORK_READ.key });
+      const before = client.getQueryData<WorkData>(WORK_READ.key);
+      setSaid((was) => (was?.key === row.key ? null : was));
+      if (before) client.setQueryData<WorkData>(WORK_READ.key, withLine(before, drawn));
+      if (focus && row.row !== null) setHeld(row.row);
+      let outcome: Outcome;
+      try {
+        const response = await postForm(path, fields, signal);
+        outcome = response.ok ? { ok: true } : { ok: false, words: ((await response.json().catch(() => null)) as { problem?: string } | null)?.problem ?? `The console answered ${response.status}.` };
+      } catch {
+        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      }
+      if (!outcome.ok && before) client.setQueryData<WorkData>(WORK_READ.key, before);
+      void reread();
+      return outcome;
+    });
   const move = (row: WorkRow, place: Place, keys = false) => {
     if (row.row === null) return;
     const id = row.row;
     // Already there: nothing is sent.
     if (reordered(line, id, place).every((one, index) => one.key === line[index]?.key)) return;
     const fields: Record<string, string> = place.to === "before" ? { to: "before", before: String(place.before) } : { to: place.to };
-    void send(row, `/queue/${id}/move`, fields, (rows) => reordered(rows, id, place), "Not moved.", keys);
+    send(row, `move-${id}`, `Move ${subject(row)}`, `/queue/${id}/move`, fields, (rows) => reordered(rows, id, place), keys);
   };
   const remove = (row: WorkRow) => {
-    if (row.row !== null) void send(row, `/queue/${row.row}/cancel`, {}, (rows) => rows.filter((one) => one.key !== row.key), "Not removed.");
+    if (row.row !== null) send(row, `remove-${row.row}`, `Remove ${subject(row)}`, `/queue/${row.row}/cancel`, {}, (rows) => rows.filter((one) => one.key !== row.key));
   };
   /** One place up or down from the grip's arrow keys. */
   const step = (event: KeyboardEvent, row: WorkRow) => {
@@ -516,9 +565,9 @@ export function WorkPage() {
     };
   };
   const menuOf = (row: WorkRow): MenuItem[] => [
-    ...(row.menu.startNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: busy }] : []),
-    ...(row.menu.release ? [{ label: "Release its slot", onPress: () => release(row), disabled: busy }] : []),
-    ...(row.menu.remove ? [{ label: "Remove", onPress: () => remove(row), disabled: busy }] : []),
+    ...(row.menu.startNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: row.row !== null && presses.pending(`start-${row.row}`) }] : []),
+    ...(row.menu.release ? [{ label: "Release its slot", onPress: () => release(row), disabled: row.start !== null && presses.pending(`release-${row.start}`) }] : []),
+    ...(row.menu.remove ? [{ label: "Remove", onPress: () => remove(row), disabled: row.row !== null && presses.pending(`remove-${row.row}`) }] : []),
     ...(row.agentHref ? [{ label: "Open its agent", onPress: () => void navigate(row.agentHref ?? WORK_PATH) }] : []),
     ...(row.pull ? [{ label: `Open #${row.pull.number} on GitHub`, onPress: () => window.open(row.pull?.githubHref, "_blank", "noopener"), leaves: true }] : []),
   ];
@@ -531,22 +580,22 @@ export function WorkPage() {
           tied={row.parent !== null}
           marked={isMarked(row)}
           open={reviewing === row.key}
-          busy={busy}
+          pending={presses.pending}
           said={said}
           drag={section.key === "up_next" ? dragOf(row) : null}
-          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: (one) => void fix(one), onGrant: grant, onRestart: restart }}
+          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: fix, onGrant: grant, onRestart: restart }}
           menu={menuOf(row)}
         />
         {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (
           // The card, inside its row: no overlay and no trip to another page. An answer says where the build went, here.
           <div className="wrv">
-            <CardView card={row.button.card} pressing={card.pressing} refused={card.refused?.card === row.button.card.id ? card.refused.words : null} onAnswer={(one, chosen, fields) => void card.answer(one, chosen, fields)} />
+            <CardView card={row.button.card} pending={card.chosen.get(row.button.card.id) ?? null} refused={card.refused?.card === row.button.card.id ? card.refused.words : null} onAnswer={(one, chosen, fields) => void card.answer(one, chosen, fields)} />
           </div>
         ) : null}
         {confirming?.key === row.key ? (
           <div className="r qc" role="group" aria-label={`Start ${subject(row)} now?`}>
             <span className="mt">{confirming.words}</span>
-            <Button label={`Start anyway: ${subject(row)}`} onPress={() => startNow(row, true)} disabled={busy}>
+            <Button label={`Start anyway: ${subject(row)}`} onPress={() => startNow(row, true)} pending={row.row !== null && presses.pending(`start-${row.row}`)}>
               Start anyway
             </Button>
             <Button quiet onPress={() => setConfirming(null)}>
@@ -571,16 +620,6 @@ export function WorkPage() {
       </PageHeader>
       <div className="col">
         <Failed failed={isError} />
-        {problem ?? card.problem ? (
-          <p className="note bad" role="alert">
-            {problem ?? card.problem}
-          </p>
-        ) : null}
-        {notice ? (
-          <p className="note" role="status">
-            {notice}
-          </p>
-        ) : null}
         {data
           ? data.sections.map((section) =>
               section.folded ? (

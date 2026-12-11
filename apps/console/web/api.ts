@@ -42,13 +42,14 @@ function newOnce(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Posts a form to the console. The browser adds the Origin the server checks. */
-export function postForm(path: string, fields: Record<string, string> = {}): Promise<Response> {
+/** Posts a form to the console. The browser adds the Origin the server checks. `signal` gives up on it (kit/press.tsx's timeout). */
+export function postForm(path: string, fields: Record<string, string> = {}, signal?: AbortSignal): Promise<Response> {
   return fetch(path, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
     body: new URLSearchParams({ ...fields, csrf: csrf(), once: newOnce() }).toString(),
+    ...(signal ? { signal } : {}),
   });
 }
 

@@ -46,6 +46,21 @@ export function answer(reads: Record<string, unknown>, status = 200, write?: (pa
   return asked;
 }
 
+/** Holds every POST to `path` unanswered until the returned release is called; everything else is answered as before. */
+export function hold(path: string) {
+  const answered = globalThis.fetch;
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "POST" && String(input) === path) await held;
+      return answered(input, init);
+    }),
+  );
+  return release;
+}
+
 /** A live stream that sends what a spec tells it to. */
 export function liveStream() {
   const heard = new Map<string, ((event: MessageEvent<string>) => void)[]>();

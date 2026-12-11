@@ -10,6 +10,7 @@ import { Failed } from "../kit/failed.js";
 import { FilterPanel, useFilterPanel } from "../kit/filter-panel.js";
 import { Icon } from "../kit/icon.js";
 import { Menu } from "../kit/menu.js";
+import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
@@ -127,8 +128,9 @@ export function GatewayPage() {
   const query = callQuery(search);
   const { data, isError } = useQuery(queryOf<GatewayData>(gatewayRead(search)));
   const filter = useFilterPanel();
-  const [line, setLine] = useState<{ bad: boolean; words: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  // Ending a connection is a press of its own (kit/press.tsx, #7647): its toast says how it ended, and the rest of the page stays live.
+  const press = usePress();
+  const endKey = (id: number) => `end-connection-${id}`;
   // A form sent without the app (End this connection) lands here with its line.
   const landed = useLanded();
   // Pause holds the newest page's rows still while a busy log keeps moving (#7403); Resume shows the newest again. A new
@@ -143,20 +145,18 @@ export function GatewayPage() {
     document.title = "MCP gateway · Frapp Console";
   }, []);
 
-  const end = async (id: number) => {
-    if (busy) return;
-    setBusy(true);
-    setLine(null);
-    try {
-      const response = await postForm(`/settings/connections/${id}/end`);
-      const answer = await answerOf<GatewayAnswer>(response);
-      setLine("problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
-    } catch {
-      setLine({ bad: true, words: "Nothing was changed. The console did not answer." });
-    }
-    await client.invalidateQueries({ queryKey: GATEWAY_KEY });
-    setBusy(false);
-  };
+  /** End this connection: sent at once, the page read again behind it, and the server's notice or problem said in its toast. */
+  const end = (id: number, label: string) =>
+    void press.run(endKey(id), `End the connection of ${label}`, async (signal): Promise<Outcome> => {
+      try {
+        const answer = await answerOf<GatewayAnswer>(await postForm(`/settings/connections/${id}/end`, {}, signal));
+        return "problem" in answer ? { ok: false, words: answer.problem } : { ok: true, words: answer.notice };
+      } catch {
+        return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      } finally {
+        void client.invalidateQueries({ queryKey: GATEWAY_KEY });
+      }
+    });
 
   return (
     <>
@@ -174,7 +174,7 @@ export function GatewayPage() {
       </header>
       <div className="col gw">
         <Failed failed={isError} />
-        <Notice line={line ?? (landed ? { bad: landed.kind === "bad", words: landed.words } : null)} />
+        <Notice line={landed ? { bad: landed.kind === "bad", words: landed.words } : null} />
         {data ? (
           <>
             <div className="gwt">
@@ -219,7 +219,7 @@ export function GatewayPage() {
                           label={`More for ${connection.label}`}
                           items={[
                             { label: "Its calls", onPress: () => void navigate(connection.callsHref) },
-                            ...(connection.mayEnd ? [{ label: "End this connection", onPress: () => void end(connection.id), disabled: busy }] : []),
+                            ...(connection.mayEnd ? [{ label: "End this connection", onPress: () => end(connection.id, connection.label), disabled: press.pending(endKey(connection.id)) }] : []),
                           ]}
                         />
                       </div>

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { leave } from "../api.js";
 import type { SettingsData, ShellData } from "../routes.js";
-import { answer, drawApp, liveStream } from "../testing/render.js";
+import { answer, drawApp, liveStream, hold } from "../testing/render.js";
 
 const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 
@@ -127,9 +127,33 @@ describe("Settings (#7405)", () => {
     expect(sent).toContain("enabled=1");
     expect(sent).toContain("weekdays=0%2C3");
     expect(sent).toContain("at=20%3A30");
+    // Run now holds nothing typed, so its toast says what came of it.
     fireEvent.click(within(job).getByRole("button", { name: "Run now" }));
-    expect(await within(job).findByText("Started in Account A.")).toBeTruthy();
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("Started in Account A.")).toBeTruthy();
+    expect(within(toasts).getByText("Sent: Run Backlog grooming now")).toBeTruthy();
     expect(asked.some((one) => one.startsWith("POST /settings/jobs/run") && one.includes("job=backlog-grooming"))).toBe(true);
+  });
+
+  it("keeps every other Save and Run now live while one save is on its way, and sends a second at once (#7647)", async () => {
+    const { asked } = await opened(true, (path) => ({ status: 202, body: { notice: `Saved ${path}` } }));
+    const release = hold("/settings/stalls");
+    const stuck = screen.getByRole("region", { name: "Stuck" });
+    const save = within(stuck).getByRole("button", { name: "Save" });
+    fireEvent.click(save);
+    await waitFor(() => expect(save.getAttribute("aria-busy")).toBe("true"));
+    const queue = within(screen.getByRole("region", { name: "Start queue" })).getByRole("button", { name: "Save" });
+    const job = within(screen.getByRole("region", { name: "Jobs" })).getByRole("form", { name: "Backlog grooming" });
+    for (const other of [queue, within(job).getByRole("button", { name: "Save" }), within(job).getByRole("button", { name: "Run now" })]) {
+      expect([(other as HTMLButtonElement).disabled, other.getAttribute("aria-busy")]).toEqual([false, null]);
+    }
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(queue);
+    expect(await within(screen.getByRole("region", { name: "Start queue" })).findByText("Saved /settings/queue")).toBeTruthy();
+    expect(asked.some((one) => one.startsWith("POST /settings/stalls"))).toBe(false);
+    release();
+    expect(await within(stuck).findByText("Saved /settings/stalls")).toBeTruthy();
+    expect(save.getAttribute("aria-busy")).toBeNull();
   });
 
   it("shows everyone else a job read-only, with no Save or Run now", async () => {

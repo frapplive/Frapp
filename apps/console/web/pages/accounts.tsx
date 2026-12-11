@@ -12,6 +12,7 @@ import { Face } from "../kit/face.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
+import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Steps } from "../kit/steps.js";
 import { useLanded } from "../landed.js";
@@ -49,34 +50,38 @@ const SEALED = "Kept sealed, sent only to Anthropic, never shown again";
 const TOKEN_UNSAVED = "The token typed is kept nowhere, and Claude shows it only once. Leave without saving it?";
 const mayLeave = (token: string) => !token || window.confirm(TOKEN_UNSAVED);
 
-/** A write's answer, or the words for none. */
-
 /**
- * One press on Starting agents: posted, then `then` acts on the answer (a dialog closes, carrying its line), then the page
- * is read again. In that order: a read that takes away what a dialog is open on closes it, and a dialog gone can no
- * longer say where to go. A refusal is the answer's `problem`.
+ * One write on Starting agents, sent with its press's signal (kit/press.tsx, #7647). `then` acts on the answer first (a
+ * dialog closes, carrying its line), and only then is the page read again, in the background: a read that takes away
+ * what a dialog is open on closes it, and a dialog gone can no longer say where to go. A refusal is the answer's `problem`.
  */
-function usePress() {
+function useAccountsSend() {
   const client = useQueryClient();
-  const [busy, setBusy] = useState(false);
-  const press = async (path: string, fields: Record<string, string>, then?: (answer: AccountsAnswer) => void): Promise<AccountsAnswer> => {
-    setBusy(true);
+  return async (path: string, fields: Record<string, string>, signal: AbortSignal, then?: (answer: AccountsAnswer) => void): Promise<AccountsAnswer> => {
     let answer: AccountsAnswer;
     try {
-      answer = await answerOf<AccountsAnswer>(await postForm(path, fields));
+      answer = await answerOf<AccountsAnswer>(await postForm(path, fields, signal));
     } catch {
-      answer = { problem: "Nothing was done. The console did not answer." };
+      answer = { problem: signal.aborted ? TIMED_OUT : NO_ANSWER };
     }
     then?.(answer);
-    await client.invalidateQueries({ queryKey: ACCOUNTS_READ.key });
-    setBusy(false);
+    void client.invalidateQueries({ queryKey: ACCOUNTS_READ.key });
     return answer;
   };
-  return { busy, press };
 }
 
-const lineOf = (answer: AccountsAnswer): Line => ("problem" in answer ? { bad: true, words: answer.problem } : { bad: answer.bad === true, words: answer.notice });
+/** An answer as a press's outcome. A notice the server marks bad (a test agent that did not start) is not done, so its toast offers Retry. */
+const outcomeOf = (answer: AccountsAnswer): Outcome => ("problem" in answer ? { ok: false, words: answer.problem } : answer.bad ? { ok: false, words: answer.notice } : { ok: true, words: answer.notice || null });
+/** The words a quiet press left, for a dialog's own Refusal. */
+const refusalOf = (outcome: Outcome | null) => (outcome && !outcome.ok ? outcome.words : null);
 
+/** The keys of the presses on one account, so a press made from its row and from its setup is the same press, sent once. */
+const keys = {
+  test: (label: string, depth: TaskDepth) => `test-${depth}-${label}`,
+  address: (label: string, depth: TaskDepth) => `address-${depth}-${label}`,
+  remove: (label: string, depth: TaskDepth) => `remove-${depth}-${label}`,
+  limit: (label: string) => `limit-${label}`,
+};
 
 /** One start as a row. Its session's own page is offered only to the account's person, whose Claude it opens in. */
 function StartRowView({ start }: { start: StartLine }) {
@@ -127,13 +132,16 @@ function DayBars({ days, words }: { days: NonNullable<AccountRow["days"]>; words
   );
 }
 
-/** Marking one's own account at its limit for a while, or saying the limit has lifted. */
-function LimitControl({ account, data, onPress, busy }: { account: AccountRow; data: AccountsData; onPress: (path: string, fields: Record<string, string>) => void; busy: boolean }) {
+/** Marking one's own account at its limit for a while, or saying the limit has lifted. Each is a press of its own, said in its toast. */
+function LimitControl({ account, data }: { account: AccountRow; data: AccountsData }) {
   const [hours, setHours] = useState(String(data.limitDefault));
+  const press = usePress();
+  const send = useAccountsSend();
+  const key = keys.limit(account.label);
   if (account.presses.includes("clear_limit"))
     return (
       <span className="alim">
-        <Button quiet disabled={busy} onPress={() => onPress(LIMIT_CLEAR_PATH, { label: account.label })}>
+        <Button quiet pending={press.pending(key)} onPress={() => void press.run(key, `${account.label}: its limit has lifted`, async (signal) => outcomeOf(await send(LIMIT_CLEAR_PATH, { label: account.label }, signal)))}>
           Its limit has lifted
         </Button>
       </span>
@@ -144,7 +152,7 @@ function LimitControl({ account, data, onPress, busy }: { account: AccountRow; d
       className="alim"
       onSubmit={(event) => {
         event.preventDefault();
-        onPress(LIMIT_PATH, { label: account.label, hours });
+        void press.run(key, `Mark ${account.label} at its limit`, async (signal) => outcomeOf(await send(LIMIT_PATH, { label: account.label, hours }, signal)));
       }}
     >
       <label className="mu">
@@ -157,22 +165,33 @@ function LimitControl({ account, data, onPress, busy }: { account: AccountRow; d
           ))}
         </select>
       </label>
-      <Button type="submit" quiet disabled={busy}>
+      <Button type="submit" quiet pending={press.pending(key)}>
         Mark
       </Button>
     </form>
   );
 }
 
-function AccountRowView({ account, data, onLine }: { account: AccountRow; data: AccountsData; onLine: (line: Line) => void }) {
+/** One account's row. Its presses each run on their own and are said in their toasts; the setup, Replace and Remove open as dialogs. */
+function AccountRowView({ account, data }: { account: AccountRow; data: AccountsData }) {
   const dialog = useDialogHistory(ACCOUNTS_PATH);
-  const { busy, press } = usePress();
-  const pressed = (path: string, fields: Record<string, string>) => void press(path, fields).then((answer) => onLine(lineOf(answer)));
+  const press = usePress();
+  const send = useAccountsSend();
+  const test = (depth: TaskDepth) => {
+    const key = keys.test(account.label, depth);
+    return {
+      onPress: () =>
+        void press.run(key, depth === "deep" ? `Test the deep task of ${account.label}` : `Start a test agent in ${account.label}`, async (signal) =>
+          outcomeOf(await send(ACCOUNTS_TEST_PATH, { label: account.label, ...(depth === "deep" ? { depth } : {}) }, signal)),
+        ),
+      disabled: press.pending(key),
+    };
+  };
   const items: MenuItem[] = [
-    ...(account.presses.includes("test") ? [{ label: "Start a test agent", onPress: () => pressed(ACCOUNTS_TEST_PATH, { label: account.label }), disabled: busy }] : []),
+    ...(account.presses.includes("test") ? [{ label: "Start a test agent", ...test("standard") }] : []),
     // The deep task (#7010): a second saved task on a stronger model, set up the same step by step.
     ...(account.presses.includes("add_deep") ? [{ label: "Add a deep task", onPress: () => dialog.open(setupHref(account.label, undefined, "deep")) }] : []),
-    ...(account.presses.includes("test_deep") ? [{ label: "Test the deep task", onPress: () => pressed(ACCOUNTS_TEST_PATH, { label: account.label, depth: "deep" }), disabled: busy }] : []),
+    ...(account.presses.includes("test_deep") ? [{ label: "Test the deep task", ...test("deep") }] : []),
     ...(account.presses.includes("replace_deep") ? [{ label: "Replace the deep task", onPress: () => dialog.open(setupHref(account.label, 3, "deep")) }] : []),
     ...(account.presses.includes("remove_deep") ? [{ label: "Remove the deep task", onPress: () => dialog.open(removeHref(account.label, "deep")) }] : []),
     ...(account.presses.includes("remove") ? [{ label: "Remove the start address", onPress: () => dialog.open(removeHref(account.label)) }] : []),
@@ -187,7 +206,7 @@ function AccountRowView({ account, data, onLine }: { account: AccountRow; data: 
             {line.href ? <Link to={line.href}>{line.text}</Link> : line.text}
           </span>
         ))}
-        {account.own ? <LimitControl account={account} data={data} onPress={pressed} busy={busy} /> : null}
+        {account.own ? <LimitControl account={account} data={data} /> : null}
       </span>
       {account.days ? <DayBars days={account.days} words={account.daysWords} /> : null}
       <StatusMark symbol={account.symbol} word={account.word} />
@@ -236,24 +255,38 @@ function AddressFields({ replacing, url, setUrl, token, setToken }: { replacing:
   );
 }
 
-/** A start address stored for one account: the setup's third step, and Replace. Saved, it goes where the server says. */
+/**
+ * A start address stored for one account: the setup's third step, and Replace. Saved, it goes where the server says. A
+ * quiet press (kit/press.tsx): its refusal is said in the dialog, which keeps the address typed; its Save alone waits.
+ */
 function useAddressForm(label: string, from: "setup" | "replace", onSaved: (answer: Extract<AccountsAnswer, { href: string }>) => void, depth: TaskDepth = "standard") {
-  const { busy, press } = usePress();
+  const press = usePress();
+  const send = useAccountsSend();
+  const key = keys.address(label, depth);
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (press.pending(key)) return;
     setProblem(null);
-    const answer = await press(ACCOUNTS_ADDRESS_PATH, { label, url, token, ...(from === "replace" ? { from } : {}), ...(depth === "deep" ? { depth } : {}) }, (said) => {
-      if ("href" in said) onSaved(said);
-    });
+    const fields = { label, url, token, ...(from === "replace" ? { from } : {}), ...(depth === "deep" ? { depth } : {}) };
     // The token is never kept in the page past a press, saved or not.
     setToken("");
-    if ("problem" in answer) setProblem(answer.problem);
+    const outcome = await press.run(
+      key,
+      `Save the start address of ${label}`,
+      async (signal) =>
+        outcomeOf(
+          await send(ACCOUNTS_ADDRESS_PATH, fields, signal, (said) => {
+            if ("href" in said) onSaved(said);
+          }),
+        ),
+      { quiet: true },
+    );
+    setProblem(refusalOf(outcome));
   };
-  return { busy, url, setUrl, token, setToken, problem, save };
+  return { pending: press.pending(key), url, setUrl, token, setToken, problem, save };
 }
 
 function Fact({ label, value, more }: { label: string; value: ReactNode; more?: string }) {
@@ -312,13 +345,17 @@ function SetupDialog({ account, data, step, depth, onLine }: { account: AccountR
     },
     depth,
   );
-  const test = usePress();
+  // The test waits inside the dialog, its button alone pending: what came of it is the start drawn above it once the page is read again.
+  const press = usePress();
+  const send = useAccountsSend();
+  const testKey = keys.test(label, depth);
+  const testing = press.pending(testKey);
   const [testProblem, setTestProblem] = useState<string | null>(null);
   const startTest = async () => {
     setTestProblem(null);
-    const answer = await test.press(ACCOUNTS_TEST_PATH, { label, from: "setup", ...(deep ? { depth } : {}) });
-    if ("problem" in answer) setTestProblem(answer.problem);
-    else onLine(lineOf(answer));
+    const outcome = await press.run(testKey, `Start a test agent in ${label}`, async (signal) => outcomeOf(await send(ACCOUNTS_TEST_PATH, { label, from: "setup", ...(deep ? { depth } : {}) }, signal)), { quiet: true });
+    setTestProblem(refusalOf(outcome));
+    if (outcome?.ok && outcome.words) onLine({ bad: false, words: outcome.words });
   };
   const back =
     step > 1 ? (
@@ -375,7 +412,7 @@ function SetupDialog({ account, data, step, depth, onLine }: { account: AccountR
           </DialogBody>
           <DialogFoot said={SEALED}>
             {back}
-            <Button type="submit" disabled={!data.canStore || address.busy}>
+            <Button type="submit" disabled={!data.canStore} pending={address.pending}>
               Save
             </Button>
           </DialogFoot>
@@ -399,13 +436,13 @@ function SetupDialog({ account, data, step, depth, onLine }: { account: AccountR
             {back}
             {tested ? (
               <>
-                <Button quiet disabled={!ready || test.busy} onPress={() => void startTest()}>
+                <Button quiet disabled={!ready} pending={testing} onPress={() => void startTest()}>
                   Test again
                 </Button>
                 <Button onPress={close}>Done</Button>
               </>
             ) : (
-              <Button disabled={!ready || test.busy} onPress={() => void startTest()}>
+              <Button disabled={!ready} pending={testing} onPress={() => void startTest()}>
                 Start a test agent
               </Button>
             )}
@@ -440,7 +477,7 @@ function ReplaceDialog({ account, data }: { account: AccountRow; data: AccountsD
           <Button quiet onPress={() => mayLeave(address.token) && close()}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!data.canStore || address.busy}>
+          <Button type="submit" disabled={!data.canStore} pending={address.pending}>
             Save
           </Button>
         </DialogFoot>
@@ -453,18 +490,30 @@ function ReplaceDialog({ account, data }: { account: AccountRow; data: AccountsD
 function RemoveDialog({ account, depth }: { account: AccountRow; depth: TaskDepth }) {
   const deep = depth === "deep";
   const { close } = useDialogHistory(ACCOUNTS_PATH);
-  const { busy, press } = usePress();
+  // A quiet press: it waits inside the dialog, its refusal said there with the name still typed; the page behind stays live.
+  const press = usePress();
+  const send = useAccountsSend();
+  const key = keys.remove(account.label, depth);
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async (event: FormEvent) => {
     event.preventDefault();
+    if (press.pending(key)) return;
     setProblem(null);
-    const answer = await press(ACCOUNTS_REMOVE_PATH, { label: account.label, typed, ...(deep ? { depth } : {}) }, (said) => {
-      if ("problem" in said) return;
-      carryLine(ACCOUNTS_PATH, said.notice);
-      close();
-    });
-    if ("problem" in answer) setProblem(answer.problem);
+    const outcome = await press.run(
+      key,
+      deep ? `Remove the deep task of ${account.label}` : `Remove the start address of ${account.label}`,
+      async (signal) =>
+        outcomeOf(
+          await send(ACCOUNTS_REMOVE_PATH, { label: account.label, typed, ...(deep ? { depth } : {}) }, signal, (said) => {
+            if ("problem" in said) return;
+            carryLine(ACCOUNTS_PATH, said.notice);
+            close();
+          }),
+        ),
+      { quiet: true },
+    );
+    setProblem(refusalOf(outcome));
   };
   return (
     <Dialog title={deep ? `Remove the deep task of ${account.label}` : `Remove the start address of ${account.label}`} onClose={close}>
@@ -490,7 +539,7 @@ function RemoveDialog({ account, depth }: { account: AccountRow; depth: TaskDept
           <Button quiet onPress={close}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy || typed.trim() !== account.label}>
+          <Button type="submit" disabled={typed.trim() !== account.label} pending={press.pending(key)}>
             {deep ? "Remove the deep task" : "Remove the start address"}
           </Button>
         </DialogFoot>
@@ -563,7 +612,7 @@ function AccountsView({ over }: { over: "replace" | "remove" | null }) {
                   </h2>
                   <div className="grp">
                     {data.accounts.length ? (
-                      data.accounts.map((one) => <AccountRowView key={one.anchor} account={one} data={data} onLine={setLine} />)
+                      data.accounts.map((one) => <AccountRowView key={one.anchor} account={one} data={data} />)
                     ) : (
                       <div className="r">
                         <span className="mt">No Claude account is connected.</span>

@@ -5,6 +5,7 @@ import { useLocation } from "react-router";
 import { getJson, leave, postForm } from "../api.js";
 import { Failed } from "../kit/failed.js";
 import { Button, LinkButton } from "../kit/button.js";
+import { NO_ANSWER, outcomeOf, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
 import { Chart } from "../kit/chart.js";
 import { MeterCell, useMinute } from "../kit/meter.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
@@ -82,7 +83,8 @@ function LineRow({ line }: { line: HealthLine }) {
 
 type Incident = NonNullable<HealthData["incidents"]>[number];
 
-function IncidentRow({ incident, onInvestigate, busy }: { incident: Incident; onInvestigate: (number: number) => void; busy: boolean }) {
+/** One open incident and its one action. Its Investigate waits on its own press only (#7647). */
+function IncidentRow({ incident, onInvestigate, pending }: { incident: Incident; onInvestigate: (number: number) => void; pending: boolean }) {
   const action = incident.investigate;
   return (
     <div className="r">
@@ -94,7 +96,7 @@ function IncidentRow({ incident, onInvestigate, busy }: { incident: Incident; on
         <span className="mt el">{incident.detail}</span>
       </span>
       {action?.kind === "press" ? (
-        <Button quiet label={`Investigate #${incident.number}`} onPress={() => onInvestigate(incident.number)} disabled={busy}>
+        <Button quiet label={`Investigate #${incident.number}`} onPress={() => onInvestigate(incident.number)} pending={pending}>
           Investigate
         </Button>
       ) : action?.kind === "link" ? (
@@ -113,27 +115,26 @@ export function HealthPage() {
   useTitle("Overview");
   const client = useQueryClient();
   const { data, isError } = useQuery(queryOf<HealthData>(HEALTH_READ));
-  const [pressing, setPressing] = useState<number | null>(null);
-  const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
+  // Every press runs on its own (kit/press.tsx, #7647): its own button waits, and its toast says how it ended.
+  const press = usePress();
   // How a server write that landed here ended (Disconnect, notice.ts).
   const notice = useLanded();
   // What a key dialog closed with (Disconnect), carried to Overview as it steps back to it.
   const [carried] = useState(() => takeLine(HEALTH_PATH));
 
-  /** "Investigate" (#7059): the press is the yes to look. The console says what came of it, and the rows are read again. */
-  const investigate = async (number: number) => {
-    setPressing(number);
-    setSaid(null);
-    try {
-      const response = await postForm(`/issues/${number}/investigate`, { back: HEALTH_PATH });
-      const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string } | null;
-      setSaid(response.ok ? { bad: false, words: body?.notice ?? "" } : { bad: true, words: body?.problem ?? `The console answered ${response.status}.` });
-    } catch {
-      setSaid({ bad: true, words: "The console did not answer." });
-    }
-    setPressing(null);
-    await client.invalidateQueries({ queryKey: HEALTH_READ.key });
-  };
+  /** "Investigate" (#7059): the press is the yes to look. Its toast says what came of it, and the rows are read again. */
+  const investigate = (number: number) =>
+    void press.run(`investigate-${number}`, `Investigate #${number}`, async (signal): Promise<Outcome> => {
+      let outcome: Outcome;
+      try {
+        const response = await postForm(`/issues/${number}/investigate`, { back: HEALTH_PATH }, signal);
+        outcome = outcomeOf(response, (await response.json().catch(() => null)) as { notice?: string; problem?: string } | null);
+      } catch {
+        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      }
+      void client.invalidateQueries({ queryKey: HEALTH_READ.key });
+      return outcome;
+    });
 
   return (
     <>
@@ -154,11 +155,6 @@ export function HealthPage() {
             {carried}
           </p>
         ) : null}
-        {said?.words ? (
-          <p className={`note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
-            {said.words}
-          </p>
-        ) : null}
         <div className="g21">
           <div className="stack">
             <Section title="Domains">
@@ -168,7 +164,7 @@ export function HealthPage() {
             </Section>
             <Section title="Incidents">
               {(data?.incidents ?? []).map((incident) => (
-                <IncidentRow key={incident.number} incident={incident} onInvestigate={(number) => void investigate(number)} busy={pressing !== null} />
+                <IncidentRow key={incident.number} incident={incident} onInvestigate={investigate} pending={press.pending(`investigate-${incident.number}`)} />
               ))}
             </Section>
             <Section title="Accounts">
@@ -247,25 +243,35 @@ type Account = AgentsData["accounts"][number];
  */
 function ConnectDialog({ account, link, onClose }: { account: Account; link: string; onClose: (done: boolean) => void }) {
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const press = usePress();
+  const key = `meter-finish-${account.person}:${account.label}`;
   const [problem, setProblem] = useState<string | null>(null);
   // Once the sign-in is stored, who signed in (and whether the meter answered) is shown before the dialog closes.
   const [done, setDone] = useState<{ email: string | null } | null>(null);
+  /** Sign in: said in the dialog, so a quiet press; its next step needs the answer, so only its own button waits (#7647). */
   const finish = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
     setProblem(null);
-    try {
-      const response = await postForm(METER_CONNECT_PATH, { step: "finish", label: account.label, code: code.trim() });
-      const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
-      if (body && "done" in body) {
-        setDone({ email: body.email ?? null });
-        if (body.problem) setProblem(body.problem);
-      } else setProblem(body && "problem" in body ? body.problem : `The console answered ${response.status}.`);
-    } catch {
-      setProblem("The console did not answer.");
-    }
-    setBusy(false);
+    const outcome = await press.run(
+      key,
+      `Sign in as ${account.label}`,
+      async (signal): Promise<Outcome> => {
+        try {
+          const response = await postForm(METER_CONNECT_PATH, { step: "finish", label: account.label, code: code.trim() }, signal);
+          const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
+          if (body && "done" in body) {
+            setDone({ email: body.email ?? null });
+            // Signed in, though the meter did not answer: said beside who signed in.
+            return body.problem ? { ok: false, words: body.problem } : { ok: true };
+          }
+          return { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
+        } catch {
+          return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        }
+      },
+      { quiet: true },
+    );
+    if (outcome && !outcome.ok) setProblem(outcome.words);
   };
   return (
     <Dialog title={`Show ${account.label}'s usage`} onClose={() => onClose(done !== null)}>
@@ -302,7 +308,7 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
               <Button quiet onPress={() => onClose(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy || !code.trim()}>
+              <Button type="submit" disabled={!code.trim()} pending={press.pending(key)}>
                 Sign in
               </Button>
             </>
@@ -337,35 +343,43 @@ function UsageDialog({ account, onClose }: { account: Account; onClose: () => vo
   );
 }
 
+/** The steps a row's presses send to the usage meter. */
+type MeterStep = "begin" | "disconnect" | "test";
+
 function AccountRow({ account, now }: { account: Account; now: number }) {
   const client = useQueryClient();
   const [link, setLink] = useState<string | null>(null);
   const [history, setHistory] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<{ words: string; bad: boolean } | null>(null);
-  const press = async (step: "begin" | "disconnect" | "test") => {
-    setBusy(true);
-    setSaid(null);
-    try {
-      const response = await postForm(METER_CONNECT_PATH, { step, label: account.label });
-      const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
-      if (body && "link" in body) setLink(body.link);
-      else if (body && "done" in body) {
-        if (step === "test") setSaid({ words: "Test sent", bad: false });
-        await client.invalidateQueries({ queryKey: AGENTS_READ.key });
-      } else setSaid({ words: body && "problem" in body ? body.problem : `The console answered ${response.status}.`, bad: true });
-    } catch {
-      setSaid({ words: "The console did not answer.", bad: true });
-    }
-    setBusy(false);
-  };
+  const presses = usePress();
+  /** Each step is its own press, keyed by the account (#7647): another row, or another step here, never waits on it. */
+  const keyOf = (step: MeterStep) => `meter-${step}-${account.person}:${account.label}`;
+  const labelOf = (step: MeterStep) => (step === "test" ? `Test ${account.label}` : step === "disconnect" ? `Disconnect ${account.label}'s usage` : `Show ${account.label}'s usage`);
+  /** Sends one step; its toast says how it ended. Begin opens the sign-in with the link it answered. */
+  const press = (step: MeterStep) =>
+    void presses.run(keyOf(step), labelOf(step), async (signal): Promise<Outcome> => {
+      try {
+        const response = await postForm(METER_CONNECT_PATH, { step, label: account.label }, signal);
+        const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
+        if (body && "link" in body) {
+          setLink(body.link);
+          return { ok: true };
+        }
+        if (body && "done" in body) {
+          void client.invalidateQueries({ queryKey: AGENTS_READ.key });
+          return { ok: true, words: step === "test" ? "Test sent" : null };
+        }
+        return { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
+      } catch {
+        return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      }
+    });
   const menu = account.menu;
   const items: MenuItem[] = [];
-  if (menu.test) items.push({ label: "Test now", onPress: () => void press("test"), disabled: busy });
+  if (menu.test) items.push({ label: "Test now", onPress: () => press("test"), disabled: presses.pending(keyOf("test")) });
   if (menu.history) items.push({ label: "Usage, last 14 days", onPress: () => setHistory(true) });
-  if (menu.connect) items.push({ label: "Show usage", onPress: () => void press("begin"), disabled: busy });
-  if (menu.reconnect) items.push({ label: "Reconnect usage", onPress: () => void press("begin"), disabled: busy });
-  if (menu.disconnect) items.push({ label: "Disconnect usage", onPress: () => void press("disconnect"), disabled: busy });
+  if (menu.connect) items.push({ label: "Show usage", onPress: () => press("begin"), disabled: presses.pending(keyOf("begin")) });
+  if (menu.reconnect) items.push({ label: "Reconnect usage", onPress: () => press("begin"), disabled: presses.pending(keyOf("begin")) });
+  if (menu.disconnect) items.push({ label: "Disconnect usage", onPress: () => press("disconnect"), disabled: presses.pending(keyOf("disconnect")) });
   if (menu.starting) items.push({ label: "Starting agents", onPress: () => leave.to(menu.starting ?? ""), leaves: true });
   if (menu.waiting) items.push({ label: menu.waiting.words, onPress: () => leave.to(menu.waiting?.href ?? ""), leaves: true });
   const action = account.action;
@@ -377,8 +391,8 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
     ) : action ? (
       <Button
         quiet
-        disabled={busy}
-        onPress={() => void press(action.kind === "test" ? "test" : "begin")}
+        pending={presses.pending(keyOf(action.kind === "test" ? "test" : "begin"))}
+        onPress={() => press(action.kind === "test" ? "test" : "begin")}
         label={action.kind === "test" ? `Test ${account.label}` : action.kind === "connect" ? `Show ${account.label}'s usage` : `Reconnect ${account.label}'s usage`}
       >
         {action.kind === "test" ? "Test" : action.kind === "connect" ? "Show usage" : "Reconnect"}
@@ -390,11 +404,6 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
       <span className="bx" title={account.about}>
         <span className="tt el">{account.label}</span>
         <span className="mt el">{account.word}</span>
-        {said ? (
-          <span className={`mt${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
-            {said.words}
-          </span>
-        ) : null}
       </span>
       {account.meter.windows.map((one) => (
         <MeterCell key={one.name} window={one} readAt={account.meter.readAt} now={now} />

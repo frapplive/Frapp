@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { CallData, CallLine, CallRow, GatewayData, ShellData } from "../routes.js";
-import { answer, drawApp, liveStream } from "../testing/render.js";
+import { answer, drawApp, liveStream, hold } from "../testing/render.js";
 
 const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 const SESSION = "s".repeat(43);
@@ -72,10 +72,10 @@ const CALL: CallData = {
 
 type Write = (path: string, form: URLSearchParams) => { status: number; body: unknown } | undefined;
 
-async function opened(at: string, write?: Write) {
+async function opened(at: string, write?: Write, gateway: GatewayData = GATEWAY) {
   const reads: Record<string, unknown> = {
     "/shell.json": SHELL,
-    "/settings/gateway.json": GATEWAY,
+    "/settings/gateway.json": gateway,
     "/settings/gateway.json?tool=get_issue": FILTERED,
     "/settings/gateway.json?before=11": { ...GATEWAY, calls: { ...GATEWAY.calls, rows: [row(10, "check_in")], olderHref: null, newestHref: "/settings/gateway#calls" } },
     "/settings/gateway/calls/11.json": CALL,
@@ -154,8 +154,29 @@ describe("the MCP gateway (#7403)", () => {
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "End this connection" }));
-    expect(await screen.findByText("Connection ended")).toBeTruthy();
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("Connection ended")).toBeTruthy();
+    expect(within(toasts).getByText("Sent: End the connection of Account A")).toBeTruthy();
     expect(asked.filter((one) => one.startsWith("POST"))[0]).toMatch(/^POST \/settings\/connections\/1\/end /);
+  });
+
+  it("keeps the page live while one connection is being ended, and ends another at once (#7647)", async () => {
+    const both = { ...GATEWAY, connections: GATEWAY.connections.map((one) => ({ ...one, mayEnd: true })) };
+    const { asked } = await opened("/settings/gateway", (path) => ({ status: 202, body: { notice: `Ended ${path}` } }), both);
+    await screen.findByRole("region", { name: "Claude accounts" });
+    const release = hold("/settings/connections/1/end");
+    fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "End this connection" }));
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    await within(toasts).findByText("Sending: End the connection of Account A");
+    for (const name of ["More for Account A", "More for Account B", "Pause", "Filter"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "More for Account B" }));
+    expect((screen.getByRole("menuitem", { name: "End this connection" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("menuitem", { name: "End this connection" }));
+    expect(await within(toasts).findByText("Ended /settings/connections/2/end")).toBeTruthy();
+    expect(asked.some((one) => one.startsWith("POST /settings/connections/1/end"))).toBe(false);
+    release();
+    expect(await within(toasts).findByText("Ended /settings/connections/1/end")).toBeTruthy();
   });
 
   it("goes to an account's calls from its menu", async () => {

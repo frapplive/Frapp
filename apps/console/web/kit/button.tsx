@@ -12,12 +12,24 @@ interface ButtonProps {
   disabled?: boolean;
   /** Its name for a screen reader when the same words are on many rows: the words, then which row. */
   label?: string;
+  /** Its own press is on its way (kit/press.tsx): it keeps its words, looks quieter, and ignores another press. Nothing else waits. */
+  pending?: boolean;
 }
 
 /** A button that does something on this page. Its label names what. */
-export function Button({ children, onPress, quiet = false, type = "button", disabled = false, label }: ButtonProps) {
+export function Button({ children, onPress, quiet = false, type = "button", disabled = false, label, pending = false }: ButtonProps) {
   return (
-    <button type={type} className={`btn${quiet ? " gh" : ""}`} onClick={onPress} disabled={disabled} aria-label={label}>
+    <button
+      type={type}
+      className={`btn${quiet ? " gh" : ""}${pending ? " pend" : ""}`}
+      onClick={(event) => {
+        if (pending) event.preventDefault();
+        else onPress?.();
+      }}
+      disabled={disabled}
+      aria-busy={pending || undefined}
+      aria-label={label}
+    >
       {children}
     </button>
   );

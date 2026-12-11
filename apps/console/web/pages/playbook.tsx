@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { answerOf, postForm } from "../api.js";
 import { isOutside, useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
+import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
 import { Chip } from "../kit/chip.js";
 import { Failed } from "../kit/failed.js";
 import { FilterPanel, useFilterPanel, type FilterGroup } from "../kit/filter-panel.js";
@@ -192,16 +193,23 @@ function TextBox({ title, text }: { title: string; text: string }) {
   );
 }
 
-/** The one step a ready lesson waits on: a person saying where in the repository it now is. */
-function MovedForm({ limit, open, busy, onMoved }: { limit: number; open: boolean; busy: boolean; onMoved: (where: string) => void }) {
+/**
+ * The one step a ready lesson waits on: a person saying where in the repository it now is. A refusal is said under it
+ * and keeps what was typed; only its own button waits on its press (#7647).
+ */
+function MovedForm({ limit, open, pending, onMoved }: { limit: number; open: boolean; pending: boolean; onMoved: (where: string) => Promise<Outcome | null> }) {
   const [where, setWhere] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   return (
     <form
       className="pbm"
       onSubmit={(event) => {
         event.preventDefault();
-        onMoved(where);
+        setProblem(null);
+        void onMoved(where).then((outcome) => {
+          if (outcome && !outcome.ok) setProblem(outcome.words);
+        });
       }}
     >
       <label className="lb" htmlFor={id}>
@@ -212,10 +220,11 @@ function MovedForm({ limit, open, busy, onMoved }: { limit: number; open: boolea
           {/* Opened from the menu, it takes the focus: the person asked for it. */}
           <input id={id} required maxLength={limit} autoComplete="off" autoFocus={open} value={where} onChange={(event) => setWhere(event.target.value)} />
         </span>
-        <Button type="submit" quiet disabled={busy}>
+        <Button type="submit" quiet pending={pending}>
           Mark as moved
         </Button>
       </span>
+      <Notice line={problem ? { bad: true, words: problem } : null} />
     </form>
   );
 }
@@ -235,31 +244,52 @@ export function LessonPage() {
   const { data, isError, error } = useQuery(queryOf<LessonData>(read));
   const back = useBack(PLAYBOOK_PATH);
   const carried = useSaid(pathname);
+  // What a form that landed here said: a rewrite's, or "Mark as moved"'s. The menu's presses say theirs in their toast.
   const [line, setLine] = useState<{ bad: boolean; words: string } | null>(carried ? { bad: false, words: carried } : null);
-  const [busy, setBusy] = useState(false);
+  const presses = usePress();
   const moving = search.get("move") === "1";
   const id = useParams().id ?? "";
+  const keyOf = (what: string) => `lesson-${id}-${what}`;
 
   useEffect(() => {
     document.title = `Lesson ${id} · Frapp Console`;
   }, [id]);
 
-  const press = async (what: string, fields: Record<string, string> = {}) => {
-    if (busy) return;
-    setBusy(true);
-    setLine(null);
+  /** Posts one change to the lesson and answers how it ended; the lesson and the list are read again in the background. */
+  const post = async (what: string, fields: Record<string, string>, signal: AbortSignal): Promise<Outcome> => {
+    let outcome: Outcome;
     try {
-      const answer = await answerOf<LessonAnswer>(await postForm(`${lessonHref(Number(id))}/${what}`, fields));
-      setLine("problem" in answer ? { bad: true, words: answer.problem } : "notice" in answer ? { bad: false, words: answer.notice } : null);
-      // The form that asked for "Mark as moved" has done its work: Back steps off it to the lesson it was opened over, or,
-      // opened from outside, its address gives way to the lesson's, so Back does not open it again.
-      if (!("problem" in answer) && moving) void (isOutside(location) ? navigate(pathname, { replace: true, state: { outside: true } }) : navigate(-1));
+      const answer = await answerOf<LessonAnswer>(await postForm(`${lessonHref(Number(id))}/${what}`, fields, signal));
+      outcome = "problem" in answer ? { ok: false, words: answer.problem } : { ok: true, words: "notice" in answer ? answer.notice : null };
     } catch {
-      setLine({ bad: true, words: "Nothing was changed. The console did not answer." });
+      outcome = { ok: false, words: `Nothing was changed. ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
     }
-    await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
-    setBusy(false);
+    void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+    return outcome;
   };
+
+  /** A press from the menu or the State box (Retire, Bring it back, Not in the repo): its own press, said in its toast (#7647). */
+  const press = (what: Exclude<LessonAct, "rewrite" | "mark-moved">) => void presses.run(keyOf(what), `${PRESS[what]}: lesson ${id}`, (signal) => post(what, {}, signal));
+
+  /**
+   * "Mark as moved": the form's own press, said beside it when refused, so a quiet one. Done, the lesson says so, and the
+   * form has done its work: Back steps off it to the lesson it was opened over, or, opened from outside, its address
+   * gives way to the lesson's, so Back does not open it again.
+   */
+  const moved = (where: string) =>
+    presses.run(
+      keyOf("moved"),
+      `Mark lesson ${id} as moved`,
+      async (signal) => {
+        const outcome = await post("moved", { where }, signal);
+        if (outcome.ok) {
+          setLine(outcome.words ? { bad: false, words: outcome.words } : null);
+          if (moving) void (isOutside(location) ? navigate(pathname, { replace: true, state: { outside: true } }) : navigate(-1));
+        }
+        return outcome;
+      },
+      { quiet: true },
+    );
 
   const header = (
     <header className="hd">
@@ -277,7 +307,7 @@ export function LessonPage() {
                 ? { label: "Rewrite", onPress: () => void navigate(`${lessonHref(data.id)}/edit`) }
                 : act === "mark-moved"
                   ? { label: "Mark as moved to the repo", onPress: () => void navigate(`${lessonHref(data.id)}?move=1`) }
-                  : { label: PRESS[act], onPress: () => void press(act), disabled: busy },
+                  : { label: PRESS[act], onPress: () => press(act), disabled: presses.pending(keyOf(act)) },
           )}
         />
       ) : null}
@@ -353,12 +383,12 @@ export function LessonPage() {
                     {data.state.detail ? <span className="mt">{data.state.detail}</span> : null}
                   </span>
                   {data.waitsOn === "retire" ? (
-                    <Button quiet disabled={busy} onPress={() => void press("retire")}>
+                    <Button quiet pending={presses.pending(keyOf("retire"))} onPress={() => press("retire")}>
                       Retire
                     </Button>
                   ) : null}
                 </div>
-                {data.waitsOn === "moved" || (moving && data.acts.includes("mark-moved")) ? <MovedForm limit={data.limits.where} open={moving} busy={busy} onMoved={(where) => void press("moved", { where })} /> : null}
+                {data.waitsOn === "moved" || (moving && data.acts.includes("mark-moved")) ? <MovedForm limit={data.limits.where} open={moving} pending={presses.pending(keyOf("moved"))} onMoved={moved} /> : null}
               </div>
             </section>
             <section className="st" aria-label="Details">
@@ -407,29 +437,29 @@ const EMPTY: LessonFields = { doNext: "", whatHappened: "", area: "", tool: "", 
 
 /**
  * The form a person adds or rewrites a lesson with. Ctrl+Enter or Cmd+Enter in a text box saves, as in every box that
- * sends. What was typed stays when the console refuses it, with the one line saying why.
+ * sends. What was typed stays when the console refuses it, with the one line saying why. Its save is a quiet press
+ * (#7647), keyed `pressKey`: said in place, only its own button waits, and it runs out of time after 20 seconds.
  */
-function LessonForm({ start, limits, areas, tools, save, onSave, onCancel }: {
+function LessonForm({ start, limits, areas, tools, save, pressKey, label, onSave, onCancel }: {
   start: LessonFields;
   limits: LessonLimits;
   areas: readonly string[];
   tools: readonly string[];
   save: string;
-  onSave: (fields: LessonFields) => Promise<string | null>;
+  pressKey: string;
+  label: string;
+  onSave: (fields: LessonFields, signal: AbortSignal) => Promise<Outcome>;
   onCancel: () => void;
 }) {
   const [fields, setFields] = useState(start);
   const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const press = usePress();
   const id = useId();
   const set = (name: keyof LessonFields) => (event: { target: { value: string } }) => setFields((was) => ({ ...was, [name]: event.target.value }));
   const send = async () => {
-    if (busy) return;
-    setBusy(true);
     setProblem(null);
-    const refused = await onSave(fields);
-    setProblem(refused);
-    setBusy(false);
+    const outcome = await press.run(pressKey, label, (signal) => onSave(fields, signal), { quiet: true });
+    if (outcome && !outcome.ok) setProblem(outcome.words);
   };
   const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
@@ -493,7 +523,7 @@ function LessonForm({ start, limits, areas, tools, save, onSave, onCancel }: {
         <Button quiet onPress={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" pending={press.pending(pressKey)}>
           {save}
         </Button>
       </div>
@@ -513,17 +543,17 @@ export function NewLessonPage() {
     document.title = "New lesson · Playbook · Frapp Console";
   }, []);
 
-  const save = async (fields: LessonFields): Promise<string | null> => {
+  const save = async (fields: LessonFields, signal: AbortSignal): Promise<Outcome> => {
     try {
-      const answer = await answerOf<LessonAnswer>(await postForm(NEW_LESSON_PATH, { ...fields }));
-      if ("problem" in answer) return answer.problem;
-      if (!("href" in answer)) return "The lesson was not added. The console said nothing of where it is.";
-      await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+      const answer = await answerOf<LessonAnswer>(await postForm(NEW_LESSON_PATH, { ...fields }, signal));
+      if ("problem" in answer) return { ok: false, words: answer.problem };
+      if (!("href" in answer)) return { ok: false, words: "The lesson was not added. The console said nothing of where it is." };
+      void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
       // The form gives way to the lesson it made: Back from the lesson goes where the form was opened from.
       void navigate(answer.href, { replace: true, state: { notice: "notice" in answer ? answer.notice : null, outside: isOutside(location) } });
-      return null;
+      return { ok: true };
     } catch {
-      return "Nothing was added. The console did not answer.";
+      return { ok: false, words: `Nothing was added. ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
     }
   };
 
@@ -537,7 +567,7 @@ export function NewLessonPage() {
       </header>
       <div className="col pbk">
         <Failed failed={isError} />
-        {data ? <LessonForm start={EMPTY} limits={data.limits} areas={data.areas} tools={data.tools} save="Add lesson" onSave={save} onCancel={back} /> : null}
+        {data ? <LessonForm start={EMPTY} limits={data.limits} areas={data.areas} tools={data.tools} save="Add lesson" pressKey="lesson-new" label="Add lesson" onSave={save} onCancel={back} /> : null}
       </div>
     </>
   );
@@ -557,11 +587,11 @@ export function LessonEditPage() {
     document.title = `Rewrite lesson ${id} · Frapp Console`;
   }, [id]);
 
-  const save = async (fields: LessonFields): Promise<string | null> => {
+  const save = async (fields: LessonFields, signal: AbortSignal): Promise<Outcome> => {
     try {
-      const answer = await answerOf<LessonAnswer>(await postForm(`${page}/edit`, { ...fields }));
-      if ("problem" in answer) return answer.problem;
-      await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+      const answer = await answerOf<LessonAnswer>(await postForm(`${page}/edit`, { ...fields }, signal));
+      if ("problem" in answer) return { ok: false, words: answer.problem };
+      void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
       const words = "notice" in answer ? answer.notice : null;
       // Opened from the lesson, the form steps back to it; opened from outside, it gives way to it.
       if (isOutside(location)) void navigate(page, { replace: true, state: { notice: words, outside: true } });
@@ -569,9 +599,9 @@ export function LessonEditPage() {
         if (words) sayOn(page, words);
         void navigate(-1);
       }
-      return null;
+      return { ok: true };
     } catch {
-      return "Nothing was saved. The console did not answer.";
+      return { ok: false, words: `Nothing was saved. ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
     }
   };
 
@@ -589,7 +619,7 @@ export function LessonEditPage() {
             The playbook has no lesson {id}, or the console did not answer. <Link to={PLAYBOOK_PATH}>Open the Playbook</Link>
           </p>
         ) : null}
-        {data ? <LessonForm key={data.id} start={data.fields} limits={data.limits} areas={[]} tools={[]} save="Save" onSave={save} onCancel={back} /> : null}
+        {data ? <LessonForm key={data.id} start={data.fields} limits={data.limits} areas={[]} tools={[]} save="Save" pressKey={`lesson-${id}-edit`} label={`Save lesson ${id}`} onSave={save} onCancel={back} /> : null}
       </div>
     </>
   );

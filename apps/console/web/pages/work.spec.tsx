@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
 import { resetWords } from "../kit/meter.js";
 
@@ -200,7 +200,9 @@ describe("the Work page (#7420)", () => {
     const { asked } = await opened("/work", (path) => (path === "/queue/13/move" ? { status: 403, body: { problem: "Only the owner reorders the line." } } : { status: 200, body: { ok: true } }));
     const grip = within(rowEl("issue-3")).getByRole("button", { name: /Reorder #3/ });
     fireEvent.keyDown(grip, { key: "ArrowUp" });
-    expect((await screen.findByRole("alert")).textContent).toBe("Not moved. Only the owner reorders the line.");
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("Only the owner reorders the line.")).toBeTruthy();
+    expect(within(toasts).getByText("Not sent: Move #3 Title issue-3")).toBeTruthy();
     expect(posts(asked)).toEqual(["POST /queue/13/move to=before&before=12"]);
     await waitFor(() => expect([...document.querySelectorAll("#up_next .wr")].map((one) => one.id)).toEqual(["issue-2", "issue-3"]));
   });
@@ -332,12 +334,12 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
       },
       WAITS,
     );
-    // Answer opens the question inside its row; an option answers it, and what came of it is said over the page.
+    // Answer opens the question inside its row; an option answers it, and its toast says what came of it.
     fireEvent.click(within(rowEl("card-2")).getByRole("button", { name: "Answer the question: Which name?" }));
     const card = screen.getByRole("article", { name: "Which name?" });
     expect(card.closest(".wrv")).not.toBeNull();
     fireEvent.click(within(card).getByRole("button", { name: /Short/ }));
-    expect((await screen.findByText("Answer sent")).getAttribute("role")).toBe("status");
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Answer sent")).toBeTruthy();
     // Granted marks every gap of the one row.
     fireEvent.click(within(rowEl("gaps-permission-comment-on-pull-requests")).getByRole("button", { name: "Granted: Cannot reach Comment on pull requests" }));
     await screen.findByText("Marked granted");
@@ -366,5 +368,90 @@ describe("a reorder drawn before the server answers", () => {
     expect(reordered(line, 1, { to: "end" }).map((one) => one.row)).toEqual([2, 3, 1]);
     expect(reordered(line, 3, { to: "before", before: 2 }).map((one) => one.row)).toEqual([1, 3, 2]);
     expect(reordered(line, 9, { to: "top" }).map((one) => one.row)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("presses that run side by side (#7647)", () => {
+  /** Needs you with three plans to build again: Build on each is its own press. */
+  const BUILDS: WorkData = { ...DATA, sections: [{ key: "needs_you", title: "Needs you", empty: "Nothing needs you.", folded: false, rows: [5, 6, 7].map((number) => row(`issue-${number}`, { button: { kind: "build", row: 20 + number }, row: 20 + number, menu: { move: false, startNow: false, confirm: null, remove: true, release: false } })) }] };
+
+  /** Work whose presses wait until the spec answers them, one by one. */
+  async function held(data: WorkData) {
+    const reads: Record<string, unknown> = { "/shell.json": SHELL, "/work.json": data };
+    const waiting = new Map<string, (response: Response) => void>();
+    const asked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (init?.method !== "POST") {
+          asked.push(url);
+          const body = reads[url];
+          return new Response(JSON.stringify(body ?? {}), { status: body === undefined ? 404 : 200 });
+        }
+        asked.push(`POST ${url} ${String(init.body)}`);
+        return new Promise<Response>((resolve) => waiting.set(url, resolve));
+      }),
+    );
+    liveStream();
+    drawApp("/work");
+    await screen.findByRole("heading", { level: 1, name: "Work" });
+    const give = (path: string, status: number, body: unknown) =>
+      act(async () => {
+        waiting.get(path)?.(new Response(JSON.stringify(body), { status }));
+        await Promise.resolve();
+      });
+    return { asked, give, waiting };
+  }
+
+  const tray = () => screen.getByRole("log", { name: "Presses" });
+
+  it("sends Build on three plans at once, draws each in line, keeps every button live, and each toast resolves", async () => {
+    const { asked, give } = await held(BUILDS);
+    for (const number of [5, 6, 7]) fireEvent.click(within(rowEl(`issue-${number}`)).getByRole("button", { name: `Build: #${number} Title issue-${number}` }));
+    // All three are sent before any answer comes back.
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/25/build", "POST /queue/26/build", "POST /queue/27/build"]));
+    for (const number of [5, 6, 7]) {
+      expect(within(tray()).getByText(`Sending: Build #${number} Title issue-${number}`)).toBeTruthy();
+      expect(within(rowEl(`issue-${number}`)).getByText("In line")).toBeTruthy();
+    }
+    expect([...document.querySelectorAll("button")].filter((one) => one.disabled)).toEqual([]);
+    // The rest of the page answers while they are on their way: a menu opens and Remove is sent too.
+    fireEvent.click(within(rowEl("issue-5")).getByRole("button", { name: "More for #5 Title issue-5" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    await waitFor(() => expect(posts(asked)).toContain("POST /queue/25/cancel"));
+    await give("/queue/26/build", 200, { notice: "#6 added · 1st up next" });
+    await give("/queue/25/build", 200, { notice: "#5 added · 2nd up next" });
+    await give("/queue/27/build", 200, { notice: "#7 added · 3rd up next" });
+    for (const number of [5, 6, 7]) expect(await within(tray()).findByText(`Sent: Build #${number} Title issue-${number}`)).toBeTruthy();
+    expect(within(tray()).getByText("#6 added · 1st up next")).toBeTruthy();
+  });
+
+  it("puts a refused Build's row back as it was, and its toast says why with Retry", async () => {
+    const { give } = await held(BUILDS);
+    fireEvent.click(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }));
+    fireEvent.click(within(rowEl("issue-7")).getByRole("button", { name: "Build: #7 Title issue-7" }));
+    expect(await within(rowEl("issue-6")).findByText("In line")).toBeTruthy();
+    await give("/queue/26/build", 403, { problem: "Only the owner builds." });
+    expect(await within(tray()).findByText("Not sent: Build #6 Title issue-6")).toBeTruthy();
+    expect(within(tray()).getByText("Only the owner builds.")).toBeTruthy();
+    expect(within(tray()).getByRole("button", { name: "Retry: Build #6 Title issue-6" })).toBeTruthy();
+    // Only the refused row is put back; the other press is still on its way.
+    expect(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" })).toBeTruthy();
+    expect(within(tray()).getByText("Sending: Build #7 Title issue-7")).toBeTruthy();
+  });
+
+  it("answers a plan's card while another row's press is still on its way", async () => {
+    const data: WorkData = { ...DATA, sections: [{ ...BUILDS.sections[0]!, rows: [...BUILDS.sections[0]!.rows, ...DATA.sections[0]!.rows.slice(0, 1)] }] };
+    const { asked, give } = await held(data);
+    fireEvent.click(within(rowEl("issue-5")).getByRole("button", { name: "Build: #5 Title issue-5" }));
+    fireEvent.click(within(rowEl("issue-1")).getByRole("button", { name: "Review the plan: #1 Title issue-1" }));
+    fireEvent.click(within(screen.getByRole("article", { name: "A thin scroll bar" })).getByRole("button", { name: /Build it as written/ }));
+    await waitFor(() => expect(posts(asked).sort()).toEqual(["POST /cards/7/answer option=1", "POST /queue/25/build"]));
+    // The card closes at once; a refusal opens it again, saying why on it.
+    expect(screen.queryByRole("article", { name: "A thin scroll bar" })).toBeNull();
+    await give("/cards/7/answer", 409, { problem: "A newer plan was posted on #1." });
+    const card = await screen.findByRole("article", { name: "A thin scroll bar" });
+    expect(within(card).getByText("Not done. A newer plan was posted on #1.")).toBeTruthy();
   });
 });
