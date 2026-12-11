@@ -191,11 +191,13 @@ function classifyRobot(event: ErrorEvent, testLab: boolean): ErrorEvent {
  * Every trace, for the beta (2026-11-06). One chapter's phones send so few
  * that the shared `DEFAULT_TRACES_SAMPLE_RATE` of `0.1` kept about nine
  * spans of a whole afternoon's testing, too few to say where a screen is slow.
- * A literal `1`, so it cannot be `NaN`. Lower it back to
- * `DEFAULT_TRACES_SAMPLE_RATE` before a second chapter joins (#3580). The API
- * inherits this decision for the requests mobile starts, so its mobile-driven
- * traces are kept at the same rate (`spec/behavior/observability.md`
- * § Sampling).
+ * A literal `1`, so it cannot be `NaN`. It covers mobile's own spans only:
+ * since #3580 the API samples the requests mobile starts at its own rate
+ * rather than following this decision, so at `1` mobile costs about 13k
+ * spans a day of the span budget (`spec/behavior/observability.md`
+ * § Sampling). Lower it to `DEFAULT_TRACES_SAMPLE_RATE` when a second chapter
+ * joins or that budget is under pressure. A change here ships with the next
+ * store build or OTA update.
  */
 const TRACES_SAMPLE_RATE = 1;
 
