@@ -29,6 +29,7 @@ import { titleCommandText } from "@repo/chat-core/integrations";
 import { scheduledLine } from "@/lib/chat/schedule-send";
 import { ScheduleSendSheet } from "./schedule-send-sheet";
 import { ScheduledMessagesSheet } from "./scheduled-messages-sheet";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
 /**
  * The thread's scheduled messages (#4956): Schedule message, opened from a
@@ -141,7 +142,7 @@ export function useScheduleSend({
   const create = useScheduleMessage();
   // The sender's own task chips read again once a schedule with a task in it
   // is saved (#6485).
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend([webAppOrigin()]);
   // What the open sheet schedules, why it can't, and when it opened, as they
   // stood on the long press.
   const [target, setTarget] = useState<{

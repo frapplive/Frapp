@@ -41,6 +41,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
+import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { Composer, ComposerClosed } from "./composer";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
@@ -565,7 +566,10 @@ export function ThreadPane({
       <PaneHeader
         compact
         stacked
-        title={SIDE_PANE_WORDS.thread}
+        // The first message's first line (`threadTitle`), "Thread" without.
+        title={
+          threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
+        }
         meta={back ? undefined : conversation}
         back={back}
         more={more}

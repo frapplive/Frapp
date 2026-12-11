@@ -809,6 +809,46 @@ describe('ChatMentionService.resolveForSend', () => {
       updated_at: '2026-11-06T00:00:00Z',
     };
 
+    it("saves a class standing's pick under its class year's group id (#7612)", async () => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+      });
+      jest.setSystemTime(new Date('2026-12-10T12:00:00Z'));
+      try {
+        const classOf = {
+          ...floor,
+          id: 'y27',
+          kind: 'class_year',
+          name: 'Class of 2027',
+          class_year: 2027,
+        };
+        const rows = [
+          {
+            chapter_id: 'ch-1',
+            group_id: 'y27',
+            user_id: 'u3',
+            kind: 'class_year',
+          },
+        ];
+        await expect(
+          withSets([], [classOf], rows).resolveForSend(
+            'ch-1',
+            'u2',
+            '@Seniors and @Class of 2027',
+            CHANNEL,
+          ),
+        ).resolves.toEqual({
+          mentions: ['u3'],
+          rolePicks: [
+            { kind: 'group', id: 'y27', label: 'Seniors' },
+            { kind: 'group', id: 'y27', label: 'Class of 2027' },
+          ],
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('reaches every holder of a role in the tier', async () => {
       await expect(
         withSets([tier], [], []).resolveForSend(
@@ -817,7 +857,7 @@ describe('ChatMentionService.resolveForSend', () => {
           'hi @Members',
           CHANNEL,
         ),
-      ).resolves.toEqual(['u3', 'u4']);
+      ).resolves.toHaveProperty('mentions', ['u3', 'u4']);
     });
 
     it("reaches a group's members now", async () => {
@@ -834,7 +874,7 @@ describe('ChatMentionService.resolveForSend', () => {
             },
           ],
         ).resolveForSend('ch-1', 'u2', '@Third floor quiet hours', CHANNEL),
-      ).resolves.toEqual(['u1']);
+      ).resolves.toHaveProperty('mentions', ['u1']);
     });
 
     it('reaches nobody through a group switched off, unless an officer sends', async () => {
@@ -854,7 +894,7 @@ describe('ChatMentionService.resolveForSend', () => {
           '@Third floor',
           CHANNEL,
         ),
-      ).resolves.toEqual([]);
+      ).resolves.toHaveProperty('mentions', []);
       await expect(
         withSets([], [off], rows, ['channels:manage']).resolveForSend(
           'ch-1',
@@ -862,7 +902,7 @@ describe('ChatMentionService.resolveForSend', () => {
           '@Third floor',
           CHANNEL,
         ),
-      ).resolves.toEqual(['u1']);
+      ).resolves.toHaveProperty('mentions', ['u1']);
     });
   });
 
@@ -882,11 +922,11 @@ describe('ChatMentionService.resolveForSend', () => {
           'ask @Winston Hewitt, please',
           CHANNEL,
         ),
-      ).resolves.toEqual(['u5']);
+      ).resolves.toHaveProperty('mentions', ['u5']);
       // The first name alone is two members, so it still reaches nobody.
       await expect(
         mentions.resolveForSend('ch-1', 'u2', 'ask @Winston', CHANNEL),
-      ).resolves.toEqual([]);
+      ).resolves.toHaveProperty('mentions', []);
     });
 
     it('reads permissions for a held switched-off role an empty role would hide', async () => {
@@ -904,7 +944,7 @@ describe('ChatMentionService.resolveForSend', () => {
           '@Rush chair needs help',
           CHANNEL,
         ),
-      ).resolves.toEqual(['u7']);
+      ).resolves.toHaveProperty('mentions', ['u7']);
       expect(officer.getEffectivePermissions).toHaveBeenCalledTimes(1);
     });
 
@@ -918,7 +958,7 @@ describe('ChatMentionService.resolveForSend', () => {
           '@Vice President',
           CHANNEL,
         ),
-      ).resolves.toEqual([]);
+      ).resolves.toHaveProperty('mentions', []);
       expect(member.getEffectivePermissions).toHaveBeenCalledTimes(1);
 
       const officer = service(spaced, [...roles, vp], ['roles:manage']);
@@ -929,7 +969,7 @@ describe('ChatMentionService.resolveForSend', () => {
           '@Vice President',
           CHANNEL,
         ),
-      ).resolves.toEqual(['u5']);
+      ).resolves.toHaveProperty('mentions', ['u5']);
     });
   });
 
@@ -943,7 +983,10 @@ describe('ChatMentionService.resolveForSend', () => {
           'meeting at 8 @everyone',
           CHANNEL,
         ),
-      ).resolves.toEqual(expect.arrayContaining(['u2', 'u3', 'u4']));
+      ).resolves.toHaveProperty(
+        'mentions',
+        expect.arrayContaining(['u2', 'u3', 'u4']),
+      );
     });
 
     it('is not silenced by a member whose display name reads the same', async () => {
@@ -954,14 +997,17 @@ describe('ChatMentionService.resolveForSend', () => {
       const officer = service(named, roles, ['channels:manage']);
       await expect(
         officer.mentions.resolveForSend('ch-1', 'u1', '@everyone hi', CHANNEL),
-      ).resolves.toEqual(expect.arrayContaining(['u2', 'u3', 'u4', 'u9']));
+      ).resolves.toHaveProperty(
+        'mentions',
+        expect.arrayContaining(['u2', 'u3', 'u4', 'u9']),
+      );
     });
 
     it('reaches nobody from a member until the chapter opens it', async () => {
       const member = service(members, roles, ['members:view']);
       await expect(
         member.mentions.resolveForSend('ch-1', 'u2', '@everyone hi', CHANNEL),
-      ).resolves.toEqual([]);
+      ).resolves.toHaveProperty('mentions', []);
 
       const opened = roles.map((r) =>
         r.id === 'member' ? { ...r, mentionable: true } : r,
@@ -969,7 +1015,10 @@ describe('ChatMentionService.resolveForSend', () => {
       const open = service(members, opened, ['members:view']);
       await expect(
         open.mentions.resolveForSend('ch-1', 'u2', '@everyone hi', CHANNEL),
-      ).resolves.toEqual(expect.arrayContaining(['u1', 'u3', 'u4']));
+      ).resolves.toHaveProperty(
+        'mentions',
+        expect.arrayContaining(['u1', 'u3', 'u4']),
+      );
     });
   });
 
@@ -988,7 +1037,7 @@ describe('ChatMentionService.resolveForSend', () => {
           'anyone free? @here',
           CHANNEL,
         ),
-      ).resolves.toEqual(['u1', 'u3']);
+      ).resolves.toHaveProperty('mentions', ['u1', 'u3']);
       expect(officer.onlineUserIds).toHaveBeenCalledWith('ch-1');
     });
 
@@ -1007,7 +1056,7 @@ describe('ChatMentionService.resolveForSend', () => {
       const member = service(members, roles, ['members:view'], ['u1', 'u3']);
       await expect(
         member.mentions.resolveForSend('ch-1', 'u2', '@here', CHANNEL),
-      ).resolves.toEqual([]);
+      ).resolves.toHaveProperty('mentions', []);
       expect(member.getEffectivePermissions).toHaveBeenCalledTimes(1);
       // Nobody it could reach, so nothing waits on reading who is online.
       expect(member.onlineUserIds).not.toHaveBeenCalled();
@@ -1018,7 +1067,7 @@ describe('ChatMentionService.resolveForSend', () => {
       const open = service(members, opened, ['members:view'], ['u1', 'u3']);
       await expect(
         open.mentions.resolveForSend('ch-1', 'u2', '@here', CHANNEL),
-      ).resolves.toEqual(['u1', 'u3', 'u2']);
+      ).resolves.toHaveProperty('mentions', ['u1', 'u3', 'u2']);
     });
 
     it('reaches the sender even when the presence read misses them', async () => {
@@ -1027,7 +1076,7 @@ describe('ChatMentionService.resolveForSend', () => {
       const officer = service(members, roles, ['channels:manage'], ['u3']);
       await expect(
         officer.mentions.resolveForSend('ch-1', 'u1', '@here', CHANNEL),
-      ).resolves.toEqual(['u3', 'u1']);
+      ).resolves.toHaveProperty('mentions', ['u3', 'u1']);
     });
 
     it('never falls through to a member when nobody is online or the read fails', async () => {
@@ -1039,7 +1088,7 @@ describe('ChatMentionService.resolveForSend', () => {
         const officer = service(named, roles, ['channels:manage'], online);
         await expect(
           officer.mentions.resolveForSend('ch-1', 'u1', '@here', CHANNEL),
-        ).resolves.toEqual(['u1']);
+        ).resolves.toHaveProperty('mentions', ['u1']);
       }
     });
 
@@ -1055,7 +1104,7 @@ describe('ChatMentionService.resolveForSend', () => {
           null,
           '@here',
         ),
-      ).resolves.toEqual(['u3', 'u4']);
+      ).resolves.toHaveProperty('mentions', ['u3', 'u4']);
       expect(officer.onlineUserIds).not.toHaveBeenCalled();
     });
 
@@ -1077,7 +1126,7 @@ describe('ChatMentionService.resolveForSend', () => {
           '@Ben Stone @here',
           { previous: picks, next: picks },
         ),
-      ).resolves.toEqual(['u2']);
+      ).resolves.toHaveProperty('mentions', ['u2']);
     });
 
     it('drops a name the edit removes, though the message keeps @here', async () => {
@@ -1094,7 +1143,7 @@ describe('ChatMentionService.resolveForSend', () => {
           null,
           '@Dee @here',
         ),
-      ).resolves.toEqual(['u2', 'u1', 'u3']);
+      ).resolves.toHaveProperty('mentions', ['u2', 'u1', 'u3']);
     });
 
     it('reaches nobody new when an edit adds @here', async () => {
@@ -1109,7 +1158,7 @@ describe('ChatMentionService.resolveForSend', () => {
           null,
           '@Ann',
         ),
-      ).resolves.toEqual(['u1']);
+      ).resolves.toHaveProperty('mentions', ['u1']);
     });
 
     it('adds not even the sender when an edit adds @here', async () => {
@@ -1126,7 +1175,7 @@ describe('ChatMentionService.resolveForSend', () => {
           null,
           'lunch?',
         ),
-      ).resolves.toEqual([]);
+      ).resolves.toHaveProperty('mentions', []);
     });
 
     it('keeps member mentions when the roles read fails', async () => {
@@ -1150,7 +1199,7 @@ describe('ChatMentionService.resolveForSend', () => {
       );
       await expect(
         mentions.resolveForSend('ch-1', 'u1', '@Ben @here', CHANNEL),
-      ).resolves.toEqual(['u2']);
+      ).resolves.toHaveProperty('mentions', ['u2']);
       expect(getEffectivePermissions).not.toHaveBeenCalled();
       expect(presence.onlineUserIds).not.toHaveBeenCalled();
     });
@@ -1176,7 +1225,7 @@ describe('ChatMentionService.resolveForSend', () => {
 
     await expect(
       mentions.resolveForSend('ch-1', 'u2', '@Ann and @Officers', CHANNEL),
-    ).resolves.toEqual(['u1']);
+    ).resolves.toHaveProperty('mentions', ['u1']);
     expect(reported).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -1208,7 +1257,7 @@ describe('ChatMentionService.resolveForSend', () => {
 
     await expect(
       mentions.resolveForSend('ch-1', 'u2', '@Ann', CHANNEL),
-    ).resolves.toEqual([]);
+    ).resolves.toHaveProperty('mentions', []);
     expect(reported).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -1217,6 +1266,134 @@ describe('ChatMentionService.resolveForSend', () => {
         error: expect.any(Error),
       }),
     );
+    reported.mockRestore();
+  });
+});
+
+describe('ChatMentionService role picks (#7612)', () => {
+  function service(
+    chapterRoles: Role[],
+    permissions: string[] = [],
+    readers: string[] | 'fails' | null = null,
+  ) {
+    const memberRepo = {
+      findChapterMemberIdentities: jest.fn().mockResolvedValue(members),
+    } as unknown as IMemberRepository;
+    const rbac = {
+      findByChapter: jest.fn().mockResolvedValue(chapterRoles),
+      getEffectivePermissions: jest.fn().mockResolvedValue(permissions),
+    } as unknown as RbacService;
+    return new ChatMentionService(
+      memberRepo,
+      rbac,
+      presenceOf(['u2']).reader,
+      ...noSets(),
+      readersStub(readers),
+    );
+  }
+
+  it('saves a typed role by id beside who it pings', async () => {
+    await expect(
+      service(roles).resolveForSend('ch-1', 'u2', 'hi @Officers', CHANNEL),
+    ).resolves.toEqual({
+      mentions: ['u1'],
+      rolePicks: [{ kind: 'role', id: 'officers', label: 'Officers' }],
+    });
+  });
+
+  it('keeps the pick when the channel narrows who the role reaches', async () => {
+    const { mentions, rolePicks } = await service(
+      roles,
+      [],
+      ['u2'],
+    ).resolveForSend('ch-1', 'u2', 'hi @Brothers', CHANNEL);
+    expect(mentions).toEqual([]);
+    expect(rolePicks).toEqual([
+      { kind: 'role', id: 'brothers', label: 'Brothers' },
+    ]);
+  });
+
+  it('saves nothing for a switched-off role a member names, and the role once an officer does', async () => {
+    const closed = roles.map((r) =>
+      r.id === 'officers' ? { ...r, mentionable: false } : r,
+    );
+    await expect(
+      service(closed).resolveForSend('ch-1', 'u2', '@Officers', CHANNEL),
+    ).resolves.toEqual({ mentions: [], rolePicks: [] });
+    await expect(
+      service(closed, ['roles:manage']).resolveForSend(
+        'ch-1',
+        'u2',
+        '@Officers',
+        CHANNEL,
+      ),
+    ).resolves.toEqual({
+      mentions: ['u1'],
+      rolePicks: [{ kind: 'role', id: 'officers', label: 'Officers' }],
+    });
+  });
+
+  it("saves @everyone under the Everyone role's id and nothing for @here", async () => {
+    const officer = service(roles, ['channels:manage']);
+    await expect(
+      officer.resolveForSend('ch-1', 'u1', '@everyone', CHANNEL),
+    ).resolves.toHaveProperty('rolePicks', [
+      { kind: 'role', id: 'member', label: 'everyone' },
+    ]);
+    await expect(
+      officer.resolveForSend('ch-1', 'u1', '@here', CHANNEL),
+    ).resolves.toHaveProperty('rolePicks', []);
+  });
+
+  it("an edit saves the new body's roles, and none for a body that names none", async () => {
+    const mentions = service(roles);
+    await expect(
+      mentions.resolveForEdit(
+        'ch-1',
+        'u2',
+        CHANNEL,
+        'now @Brothers',
+        ['u1'],
+        null,
+        'was @Officers',
+      ),
+    ).resolves.toEqual({
+      mentions: ['u3', 'u4'],
+      rolePicks: [{ kind: 'role', id: 'brothers', label: 'Brothers' }],
+    });
+    await expect(
+      mentions.resolveForEdit(
+        'ch-1',
+        'u2',
+        CHANNEL,
+        'no names',
+        ['u1'],
+        null,
+        'was @Officers',
+      ),
+    ).resolves.toEqual({ mentions: [], rolePicks: [] });
+  });
+
+  it('saves no picks when the resolve fails', async () => {
+    const memberRepo = {
+      findChapterMemberIdentities: jest.fn().mockRejectedValue(new Error('x')),
+    } as unknown as IMemberRepository;
+    const rbac = {
+      findByChapter: jest.fn().mockResolvedValue(roles),
+      getEffectivePermissions: jest.fn(),
+    } as unknown as RbacService;
+    const reported = jest
+      .spyOn(caughtFailure, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    await expect(
+      new ChatMentionService(
+        memberRepo,
+        rbac,
+        presenceOf().reader,
+        ...noSets(),
+        readersStub(),
+      ).resolveForSend('ch-1', 'u2', '@Officers', CHANNEL),
+    ).resolves.toEqual({ mentions: [], rolePicks: [] });
     reported.mockRestore();
   });
 });

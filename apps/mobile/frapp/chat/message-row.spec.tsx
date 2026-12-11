@@ -373,7 +373,22 @@ describe("a message on the phone, in the new look", () => {
         recent_sender_ids: ["u1", "u2"],
       },
     } as Partial<ChatMessage>);
-    const drawn = draw(asked, { openThread, nameOf: (id) => `Name ${id}` });
+    const drawn = draw(asked, {
+      openThread,
+      nameOf: (id) => `Name ${id}`,
+      // Who answered wears their own photo (#7602).
+      faceOf: (id) => ({
+        name: `Name ${id}`,
+        src: id === "u1" ? "https://cdn.test/u1.png" : null,
+        tint: null,
+      }),
+    });
+    expect(
+      drawn.root
+        .findAllByType(Face)
+        .filter((face) => face.props.size === "small")
+        .map((face) => face.props.src),
+    ).toEqual(["https://cdn.test/u1.png", null]);
     expect(screenText(drawn)).toContain(MESSAGE_WORDS.replies(3));
     const summary = drawn.root.find(
       (node) => node.props.testID === "thread-summary",

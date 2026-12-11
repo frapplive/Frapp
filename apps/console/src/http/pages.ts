@@ -9,7 +9,7 @@ import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
 import { count, escapeHtml } from "./text.js";
-import { INBOX_PATH } from "../../web/routes.js";
+import { workCardHref } from "../../web/routes.js";
 
 export { count, escapeHtml };
 
@@ -47,7 +47,6 @@ export const agoInline = (date: Date, now: Date) => ago(date, now).replace(/^(Ye
 
 const ICONS = {
   home: "M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6h-6v6H5a1 1 0 01-1-1z",
-  inbox: "M4 13l2.5-8h11l2.5 8v5a1 1 0 01-1 1H5a1 1 0 01-1-1zM4 13h4.5l1 2h5l1-2H20",
   issues: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 12.5a.5.5 0 100-1 .5.5 0 000 1z",
   roadmap: "M4 6h9M8 12h12M4 18h7",
   pulls: "M6 8a2 2 0 100-4 2 2 0 000 4zM6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4zM6 8v8M18 16V9a2 2 0 00-2-2h-3M15 4l-3 3 3 3",
@@ -111,11 +110,11 @@ const MENU = [
 ] as const;
 
 /**
- * Where a page belongs: one of the places, the Inbox, the
+ * Where a page belongs: one of the places, the
  * Agents page or one agent's, or a page from the user's menu. It decides what the sidebar
  * marks as current and what the page listens to (changes.ts).
  */
-export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | (typeof MENU)[number]["path"];
+export type Where = SectionPath | "/agents" | `/agents/${string}` | (typeof MENU)[number]["path"];
 
 /** One running agent, as the sidebar lists it. */
 export interface SidebarAgent {
@@ -135,9 +134,7 @@ export interface SidebarAgent {
 
 /** What the sidebar shows that changes: its counts and the agents at work. Read once per page (sidebar.ts). */
 export interface Sidebar {
-  /** What waits on this person alone, as the Inbox draws it: cards, agents, gaps and by-hand issues (home.ts `inboxCount`, #7180). */
-  inbox: number;
-  /** What waits on this person on the Work page (#7420): its Needs you rows (sidebar.ts `readSidebar`). */
+  /** What waits on this person on the Work page (#7420, #7600): its Needs you rows (sidebar.ts `readSidebar`), the one "you are needed" number. */
   work: number;
   /** True while any incident is open: Health's red dot, with no number (#7076). */
   incident?: boolean;
@@ -258,14 +255,6 @@ const FIND_DIALOG =
 const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
-/**
- * The Inbox's address, and under it where a stuck claim's "Release it" and Restart post (card-http.ts, roadmap-http.ts);
- * the old Stuck page's address lands on the Roadmap's Stuck list (#7181). Here, below every page module, so none imports
- * another for them.
- */
-export const CARDS_PATH = INBOX_PATH;
-export const STALLS_PATH = `${CARDS_PATH}/stalls`;
-
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
@@ -294,14 +283,13 @@ function agentRow(agent: SidebarAgent, current: Where): string {
 }
 
 /**
- * The sidebar under Find: "Inbox", the places, then the agents at work.
+ * The sidebar under Find: the places, then the agents at work.
  * It is one block with `data-sidebar`, so an open page swaps it whole when it
  * fetches itself again (script.ts). On a phone the places are one row and
  * the agents list gives way to "Agents" at the row's end (styles.ts).
  */
 function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
   const places =
-    placeRow("Inbox", "/inbox", "inbox", current, sidebar?.inbox) +
     SECTIONS.map((item) =>
       placeRow(
         item.title,
@@ -419,5 +407,8 @@ export function investigateParts(view: NonNullable<InvestigateView>, session: Pi
   return { symbol: incident, action: press };
 }
 
-/** Where a finding's card is: its card on the Inbox, or the Inbox when the card is gone. */
-export const findingHref = (view: { card: number | null }) => (view.card !== null ? `/inbox#card-${view.card}` : "/inbox");
+/**
+ * Where "Finding ready" leads (#7385, #7600): for the owner, who answers every finding, its card's row on Work; for anyone
+ * else, and once the card is gone, the incident's own page, whose line leads each reader where they find the card.
+ */
+export const findingHref = (view: { card: number | null }, issue: number, owner: boolean) => (owner && view.card !== null ? workCardHref(view.card) : `/issues/${issue}`);

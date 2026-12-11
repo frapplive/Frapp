@@ -15,7 +15,7 @@
  * (`take-attendance-page.ts`), the event's People list and Edit attendance
  * (`rollCallComparator`), and minutes marking. The database lands a member
  * who joins a class by the same last-name key
- * (`20261210191314_fraternal_order.sql`).
+ * (`20261210234930_fraternal_order.sql`).
  */
 
 import { nameParts } from "@repo/validation";

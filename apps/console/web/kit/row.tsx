@@ -12,7 +12,7 @@ interface RowProps {
   end?: ReactNode;
   /** Where the whole row goes. A row with a button at its end has no address of its own. */
   to?: string;
-  /** Its anchor, so a link elsewhere can land on it (`/inbox#gap-12`). */
+  /** Its anchor, so a link elsewhere can land on it (`/health/access#gaps-connector-sentry`). */
   id?: string;
 }
 

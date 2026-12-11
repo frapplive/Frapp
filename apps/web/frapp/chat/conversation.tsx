@@ -71,6 +71,7 @@ import {
 } from "@repo/hooks/forward-destinations";
 import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
 import { useChannelPass } from "@repo/hooks/channel-pass";
+import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
   retirePhotoBurstOffer,
@@ -151,7 +152,7 @@ import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { SearchPane, type SearchHit } from "./search-pane";
 import { PersonPane } from "./person-pane";
-import { useRowPeople } from "./row-people";
+import { useMentionTargets, useRowPeople } from "./row-people";
 import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
@@ -291,10 +292,13 @@ export function Conversation({
   // Opening is a step in history; closing goes Back over it when this tab
   // pushed it, as today's chat does, so Back never lands on the same page.
   // A thread takes the pane from a profile, which doesn't come back after.
-  const openThread = useCallback((message: ChatMessage) => {
-    setAsking((now) => (typeof now === "object" ? null : now));
-    pushAddress({ [CHAT_THREAD_PARAM]: message.id });
-  }, [setAsking]);
+  const openThread = useCallback(
+    (message: ChatMessage) => {
+      setAsking((now) => (typeof now === "object" ? null : now));
+      pushAddress({ [CHAT_THREAD_PARAM]: message.id });
+    },
+    [setAsking],
+  );
   const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
@@ -751,6 +755,8 @@ export function Conversation({
   const readers = direct ? (channel.member_ids?.length ?? null) : memberCount;
   const { act: answer } = chat;
 
+  // Who this conversation's `@` words could have addressed, for its chips.
+  const mentionTargets = useMentionTargets();
   const people = useRowPeople({
     channelId,
     messages: chat.messages,
@@ -1066,7 +1072,9 @@ export function Conversation({
   const covered = narrow && sidePane !== null;
 
   return (
-    <>
+    // Around the timeline and the thread or pinned list beside it, so every
+    // row reads its `@` words against the same names (#7602).
+    <MentionChipTargetsContext.Provider value={mentionTargets}>
       <Pane ref={pane} aria-label={title} hidden={covered}>
         <PaneHeader
           title={direct ? title : `# ${title}`}
@@ -1307,7 +1315,7 @@ export function Conversation({
       </Pane>
       {sidePane}
       {dialogs}
-    </>
+    </MentionChipTargetsContext.Provider>
   );
 }
 

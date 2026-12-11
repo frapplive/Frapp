@@ -74,7 +74,9 @@ describe("EmojiPicker", () => {
         .querySelector("img")
         ?.getAttribute("src"),
     ).toBe("/emoji/16.0.0/1f607.png");
-    await userEvent.click(screen.getByRole("option", { name: "grinning face" }));
+    await userEvent.click(
+      screen.getByRole("option", { name: "grinning face" }),
+    );
     expect(onPick).toHaveBeenCalledWith(GRINNING);
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(localStorage.getItem(FREQUENT_EMOJI_STORAGE_KEY)).toContain(
@@ -167,7 +169,9 @@ describe("EmojiPicker", () => {
 
   it("lists every section along its foot, and a symbol ends a search", async () => {
     const { search } = await openPicker();
-    const row = screen.getByRole("toolbar", { name: CHAT_PICKER_WORDS.sections });
+    const row = screen.getByRole("toolbar", {
+      name: CHAT_PICKER_WORDS.sections,
+    });
     const names = within(row)
       .getAllByRole("button")
       .map((b) => b.getAttribute("aria-label"));
@@ -191,7 +195,9 @@ describe("EmojiPicker", () => {
 
   it("jumps to a section from its symbol, with the highlight on its first emoji", async () => {
     await openPicker();
-    const row = screen.getByRole("toolbar", { name: CHAT_PICKER_WORDS.sections });
+    const row = screen.getByRole("toolbar", {
+      name: CHAT_PICKER_WORDS.sections,
+    });
     await userEvent.click(within(row).getByRole("button", { name: "Flags" }));
     // The footer names the emoji in hand: the first flag.
     expect(await screen.findByText("chequered flag")).toBeTruthy();
@@ -208,9 +214,15 @@ describe("EmojiPicker", () => {
  */
 describe("the picker's chunk", () => {
   it("keeps the catalogue out of everything a message row imports", () => {
-    for (const file of ["emoji-picker.tsx", "emoji-choices.ts", "message-row.tsx"]) {
+    for (const file of [
+      "emoji-picker.tsx",
+      "emoji-choices.ts",
+      "message-row.tsx",
+    ]) {
       const source = readFileSync(join(__dirname, file), "utf8");
-      expect(source, file).not.toMatch(/from "@repo\/chat-core\/emoji(-data)?"/);
+      expect(source, file).not.toMatch(
+        /from "@repo\/chat-core\/emoji(-data)?"/,
+      );
       expect(source, file).not.toMatch(/from "\.\/emoji-grid"/);
     }
   });

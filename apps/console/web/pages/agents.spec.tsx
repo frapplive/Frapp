@@ -1,14 +1,13 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AgentData, AgentsAtWorkData, InboxCard, ShellData } from "../routes.js";
+import type { AgentData, AgentsAtWorkData, DecisionCard, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
 const ID = "a".repeat(43);
 const EARLIER = "b".repeat(43);
 const SHELL: ShellData = {
   login: "octo-owner",
-  inbox: 1,
   work: 0,
   incident: false,
   agents: [
@@ -44,7 +43,7 @@ const GROUPS: AgentsAtWorkData = {
       title: "Waiting on you",
       rows: [
         row("c".repeat(43), "Plan the agents page", {
-          href: "/inbox#card-12",
+          href: "/work#issue-7402",
           symbol: "wt",
           words: "Plan 195 waits for a yes",
         }),
@@ -119,7 +118,7 @@ const EMPTY: AgentsAtWorkData = {
   ],
 };
 
-const CARD: InboxCard = {
+const CARD: DecisionCard = {
   id: 12,
   issue: 7402,
   title: "Agents in React",
@@ -254,11 +253,11 @@ async function agents(
 }
 
 describe("the Agents page (#7402)", () => {
-  it("groups the rows by what needs to happen, folds Finished, and opens a waiting plan's card in the Inbox", async () => {
+  it("groups the rows by what needs to happen, folds Finished, and opens a waiting plan's card on Work", async () => {
     await agents();
     await screen.findByRole("region", { name: "Working" });
     expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual(["Waiting on you", "Working"]);
-    expect(screen.getByRole("link", { name: /Plan the agents page/ }).getAttribute("href")).toBe("/inbox#card-12");
+    expect(screen.getByRole("link", { name: /Plan the agents page/ }).getAttribute("href")).toBe("/work#issue-7402");
     expect(screen.getByRole("link", { name: /Agents in React/ }).getAttribute("href")).toBe(`/agents/${ID}`);
     // Finished today is folded, count only, and opens in place.
     const finished = screen.getByText("Finished today").closest("details");
@@ -414,14 +413,14 @@ describe("an agent's page (#7402)", () => {
   });
 
   it("answers its plan's card in place, saying a refusal on the card", async () => {
-    const { asked } = await agentPage(AGENT, (path) => (path === "/inbox/12/answer" ? { status: 409, body: { problem: "The plan was replaced." } } : undefined));
+    const { asked } = await agentPage(AGENT, (path) => (path === "/cards/12/answer" ? { status: 409, body: { problem: "The plan was replaced." } } : undefined));
     await screen.findByRole("heading", { level: 1, name: "Agents in React" });
     fireEvent.click(screen.getByRole("button", { name: /Hold.*Starts nothing/ }));
     const card = screen.getByRole("article", {
       name: "Agents and the agent page are React pages",
     });
     await waitFor(() => expect(within(card).getByRole("alert").textContent).toBe("Not done. The plan was replaced."));
-    expect(posts(asked)).toEqual(["POST /inbox/12/answer option=2"]);
+    expect(posts(asked)).toEqual(["POST /cards/12/answer option=2"]);
   });
 
   it("sends a message once, however often Ctrl+Enter is pressed while it is on its way", async () => {
@@ -473,7 +472,7 @@ describe("an agent's page (#7402)", () => {
       [`/agents/${ID}.json`]: AGENT,
     };
     answer(reads, 200, (path) => {
-      if (path !== "/inbox/12/answer") return undefined;
+      if (path !== "/cards/12/answer") return undefined;
       // A newer plan replaced it: the next read has no card.
       reads[`/agents/${ID}.json`] = { ...AGENT, card: null };
       return {

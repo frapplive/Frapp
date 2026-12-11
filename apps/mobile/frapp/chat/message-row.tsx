@@ -811,7 +811,11 @@ function ThreadSummary({
       <View style={styles.summaryFaces}>
         {senders.map((id, index) => (
           <View key={id} style={index > 0 && styles.summaryFaceTucked}>
-            <Face name={kit.nameOf?.(id) ?? ""} size="small" />
+            {/* Their photo, as their own rows wear it (#7602). */}
+            <Face
+              {...(kit.faceOf?.(id) ?? { name: kit.nameOf?.(id) ?? "" })}
+              size="small"
+            />
           </View>
         ))}
       </View>

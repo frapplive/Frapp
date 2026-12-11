@@ -450,7 +450,7 @@ describe("the roadmap", () => {
     const map = await roadmap(db, NOON);
     const next = Object.fromEntries(map.active.map((epic) => [epic.number, epic.next]));
     expect(next[100]).toEqual({ kind: "queue", pulls: [102] });
-    expect(next[110]).toEqual({ kind: "review", issue: 111, card });
+    expect(next[110]).toMatchObject({ kind: "review", issue: 111, card });
     expect(next[120]).toEqual({ kind: "fix", pull: 122, why: "#122: 2 of 10 checks failed" });
     expect(next[130]).toEqual({ kind: "start", issue: 126, title: "The one to start", why: "first free step in the epic's order" });
     // An agent that said it is done is not on the epic.

@@ -12,10 +12,8 @@ import {
   type RefObject,
 } from "react";
 import {
-  ArrowUp,
   Calendar,
   ChartNoAxesColumn,
-  Check,
   CircleCheck,
   Image,
   Paperclip,
@@ -59,8 +57,8 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
-import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
+import { SendButton } from "../ui/send-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
@@ -74,6 +72,7 @@ import {
 } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
+import { ownOrigins } from "./own-link";
 
 /**
  * The composer (R6Composer, R15Messages): one row that grows with what is
@@ -308,13 +307,18 @@ export function Composer({
   if (editingId !== filledFor) {
     setFilledFor(editingId);
     if (editing) {
-      const shown = recordTokensAsLabels(editing.text, linkLabelFor);
+      const shown = recordTokensAsLabels(
+        editing.text,
+        linkLabelFor,
+        undefined,
+        ownOrigins(),
+      );
       setEditText(shown.text);
       setEditOpened(shown.text);
       setEditSeed({ scope: editScope(editing.messageId), tasks: shown.picks });
     }
   }
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend(ownOrigins());
   const text = editing ? editText : draft;
   // A forward (or minutes) on its way: the field and the strip wait for its
   // answer, as today's Forward can't be closed while its request is out.
@@ -655,7 +659,7 @@ export function Composer({
           if (kind) create?.onOpen(kind);
         }}
         trigger={
-          <IconButton label={COMPOSER_WORDS.add} quietLabel>
+          <IconButton label={COMPOSER_WORDS.add} quietLabel corner="flush">
             <Plus aria-hidden="true" />
           </IconButton>
         }
@@ -666,6 +670,7 @@ export function Composer({
       <IconButton
         ref={plusButton}
         label={COMPOSER_WORDS.sendGif}
+        corner="flush"
         aria-expanded={pickingGif}
         onClick={() => setPickingGif((open) => !open)}
       >
@@ -743,28 +748,14 @@ export function Composer({
           </IconButton>
         }
       />
-      <HoverWord word={reason} steady>
-        <button
-          type="button"
-          aria-label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
-          aria-disabled={blocked}
-          aria-describedby={reason ? reasonId : undefined}
-          onClick={submit}
-          className={cn(
-            "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-button fr:border-0 fr:p-0",
-            blocked
-              ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
-              : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",
-            FOCUS_CLASS,
-          )}
-        >
-          {editing ? (
-            <Check aria-hidden="true" className="fr:size-icon-small" />
-          ) : (
-            <ArrowUp aria-hidden="true" className="fr:size-icon-small" />
-          )}
-        </button>
-      </HoverWord>
+      <SendButton
+        label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
+        blocked={blocked}
+        reason={reason}
+        reasonId={reasonId}
+        editing={Boolean(editing)}
+        onClick={submit}
+      />
       {/* Send's reason, read with it whether or not the word is showing. */}
       <span id={reasonId} hidden>
         {reason}

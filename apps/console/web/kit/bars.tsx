@@ -14,8 +14,10 @@ export interface Bar {
   /** Drawn in the bad colour. */
   bad: boolean;
   tip: string;
-  /** The slowest 5% (p95), drawn as a paler bar behind the median one, when known. */
+  /** A slower figure (the slowest 5% or tenth, as `legend` names it), drawn as a paler bar behind the median one, when known. */
   slowMs?: number | null;
+  /** Where pressing the row leads, said to a screen reader as a link. */
+  onPress?: () => void;
 }
 
 const BAR_HEIGHT = 16;
@@ -33,10 +35,24 @@ const NAME_MOST = 240;
  * policy allows no style written into a page). A dashed line marks the goal;
  * a bar past `bad` is drawn in the bad colour. Pointing at a row, or tabbing
  * to it, shows its name, its number and its `tip` in a tooltip. A bar with
- * `slowMs` has its slowest 5% drawn as a paler bar behind it, so both are
- * seen without pointing; `legend` names the two. With no bars it is not drawn.
+ * `slowMs` has its slower figure drawn as a paler bar behind it, so both are
+ * seen without pointing; `legend` names the two. A bar with `onPress` is a
+ * link: a click, Enter or Space on its row presses it. With no goal no line
+ * is drawn. With no bars it is not drawn.
  */
-export function Bars({ title, bars: all, goal, goalLabel, legend }: { title: string; bars: readonly Bar[]; goal: number; goalLabel: string; legend?: readonly [string, string] | null }) {
+export function Bars({
+  title,
+  bars: all,
+  goal = null,
+  goalLabel = "",
+  legend,
+}: {
+  title: string;
+  bars: readonly Bar[];
+  goal?: number | null;
+  goalLabel?: string;
+  legend?: readonly [string, string] | null;
+}) {
   const [at, setAt] = useState<number | null>(null);
   const [box, width] = useWidth<SVGSVGElement>();
   const bars = all.slice(0, BARS_SHOWN);
@@ -47,11 +63,10 @@ export function Bars({ title, bars: all, goal, goalLabel, legend }: { title: str
   const left = nameRoom;
   const two = bars.some((one) => typeof one.slowMs === "number");
   const room = Math.max(40, width - left - (two ? TWO_RIGHT : EDGE.right));
-  const most = Math.max(goal * 1.25, ...bars.map((one) => Math.max(one.ms, one.slowMs ?? 0)));
+  const most = Math.max(1, (goal ?? 0) * 1.25, ...bars.map((one) => Math.max(one.ms, one.slowMs ?? 0)));
   const x = (ms: number) => left + (room * ms) / most;
   const height = barsHeight(bars.length);
   const top = (index: number) => EDGE.top + index * BAR_ROW;
-  const goalX = x(goal);
 
   const pointed = at === null ? undefined : bars[at];
   const tipLines = pointed ? [`${pointed.label} ${pointed.said}`, pointed.tip] : [];
@@ -76,10 +91,14 @@ export function Bars({ title, bars: all, goal, goalLabel, legend }: { title: str
         </div>
       ) : null}
       <svg ref={box} className={`r${bars.length}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={title} onMouseLeave={() => setAt(null)}>
-        <line className="goal" x1={goalX} x2={goalX} y1={EDGE.top - 6} y2={height - EDGE.bottom} />
-        <text className="gl" x={goalX} y={EDGE.top - 10} textAnchor="middle">
-          {goalLabel}
-        </text>
+        {goal !== null ? (
+          <>
+            <line className="goal" x1={x(goal)} x2={x(goal)} y1={EDGE.top - 6} y2={height - EDGE.bottom} />
+            <text className="gl" x={x(goal)} y={EDGE.top - 10} textAnchor="middle">
+              {goalLabel}
+            </text>
+          </>
+        ) : null}
         {bars.map((one, index) => {
           const name = fit(one.label, nameRoom - 12, NAME_EM);
           const end = x(one.ms);
@@ -107,8 +126,18 @@ export function Bars({ title, bars: all, goal, goalLabel, legend }: { title: str
             width={width}
             height={BAR_ROW}
             tabIndex={0}
-            role="img"
+            role={one.onPress ? "link" : "img"}
             aria-label={`${one.label}: ${one.said}, ${one.tip}`}
+            {...(one.onPress
+              ? {
+                  onClick: one.onPress,
+                  onKeyDown: (event: { key: string; preventDefault: () => void }) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    one.onPress?.();
+                  },
+                }
+              : {})}
             onMouseEnter={() => setAt(index)}
             onFocus={() => setAt(index)}
             onBlur={() => setAt(null)}

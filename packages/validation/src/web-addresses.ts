@@ -8,6 +8,7 @@ import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
 } from "./message-link";
+import { isOnOneOfOrigins } from "./native-app";
 
 /**
  * Every web shell screen's address, and the phone screen it opens (#6034).
@@ -161,12 +162,46 @@ export interface PhoneAddress {
   impliedAt?: Readonly<Record<string, string>>;
 }
 
+/**
+ * A new-look phone screen a web address opens (#7609): the route under `/x`
+ * (or, where the new tree has no screen for the record yet, today's phone
+ * screen, named in the row's `frappMissing`), and its parameter names.
+ *
+ * Read by `frappAddressFor`. Unlike `PhoneAddress`, it never drops a
+ * parameter it doesn't name: an address carrying anything else (an event's
+ * `edit`, `hours` or `day`, which only the dashboard draws) stays a web page.
+ */
+export interface FrappAddress {
+  /** The parameters that pick this screen: every one present and non-empty. */
+  when: readonly string[];
+  /** The expo-router pathname: `/x/resource-file`. */
+  pathname: string;
+  /** Web parameter name → the screen's parameter name. */
+  params: Readonly<Record<string, string>>;
+  /** Web parameters the address may carry that the screen doesn't need. */
+  implied?: readonly string[];
+}
+
 /** One web address shape: a path, and the parameters that pick a phone screen. */
 export interface WebAddressRow {
   /** The page's path, as the dashboard routes it (`/meetings/[id]` style). */
   path: string;
   /** The query parameters this page owns (from `WEB_ADDRESS_PARAMS`). */
   params: readonly string[];
+  /**
+   * The parameters that name one record (a document, a member, an event):
+   * each has a `frapp` screen or a reason in `frappMissing`, which
+   * `web-addresses.spec.ts` holds the table to.
+   */
+  ids?: readonly string[];
+  /**
+   * The new-look phone screens this page's addresses open (#7609), most
+   * specific first: a link tapped in the new chat pushes one, so Back returns
+   * to the conversation. Absent: the page's links stay web pages there.
+   */
+  frapp?: readonly FrappAddress[];
+  /** An id parameter with no new-look screen yet, and why. */
+  frappMissing?: Readonly<Record<string, string>>;
   /**
    * The phone screens this page's addresses open, most specific first: the
    * first whose `when` parameters are all present wins, and the last has no
@@ -182,6 +217,44 @@ export interface WebAddressRow {
 
 const P = WEB_ADDRESS_PARAMS;
 
+/** Chapter settings' parameters that name one record. */
+const SETTINGS_IDS = [
+  P.settings.channel,
+  P.settings.role,
+  P.settings.tier,
+  P.settings.group,
+  P.settings.member,
+  P.settings.class,
+  P.settings.field,
+  P.settings.zone,
+];
+
+/**
+ * A conversation's new-look screens (#6851, #6979), for `/chat` and
+ * `/messages` alike: a thread pushed on its own, or the conversation, going
+ * to the message the link names (#6993). A thread link's message isn't
+ * carried: the thread opens at its start.
+ */
+function conversationScreens(names: {
+  channel: string;
+  thread: string;
+  message: string;
+}): FrappAddress[] {
+  return [
+    {
+      when: [names.channel, names.thread],
+      pathname: "/x/thread",
+      params: { [names.channel]: "channel", [names.thread]: "thread" },
+      implied: [names.message],
+    },
+    {
+      when: [names.channel],
+      pathname: "/x/channel",
+      params: { [names.channel]: "channel", [names.message]: "message" },
+    },
+  ];
+}
+
 /**
  * Every dashboard route that draws, and the address it owns. A route kept
  * only to send old links on (`/tasks` to Activity, `/billing` to Chapter
@@ -192,6 +265,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/chat",
     params: Object.values(P.chat),
+    ids: [P.chat.channel, P.chat.thread, P.chat.message],
+    frapp: conversationScreens(P.chat),
     phone: [
       {
         when: [P.chat.channel, P.chat.thread],
@@ -221,6 +296,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/messages",
     params: Object.values(P.messages),
+    ids: [P.messages.channel, P.messages.thread, P.messages.message],
+    frapp: conversationScreens(P.messages),
     phone: [
       {
         when: [P.messages.channel],
@@ -237,6 +314,33 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/documents",
     params: Object.values(P.documents),
+    ids: [P.documents.document, P.documents.access, P.documents.folder],
+    frapp: [
+      // A file opened (3C8, #7300). Web's address may keep the folder it
+      // was opened from, which the file screen doesn't need.
+      {
+        when: [P.documents.document],
+        pathname: "/x/resource-file",
+        params: { [P.documents.document]: "id" },
+        implied: [P.documents.folder],
+      },
+      // Who can see and edit a file (3C9, #7301), over its folder.
+      {
+        when: [P.documents.access],
+        pathname: "/x/resource-access",
+        params: { [P.documents.access]: "id" },
+        implied: [P.documents.folder],
+      },
+      // A place in Resources (3C3, #7295): the same key on both apps
+      // (`placeFromAddress`), a folder's id, `gap:<id>` or No folder.
+      {
+        when: [P.documents.folder],
+        pathname: "/x/resources",
+        params: { [P.documents.folder]: "folder" },
+      },
+    ],
+    // Today's phone screen takes only `type`: a document or folder link
+    // stays a web page on today's tree (#7609).
     phone: [
       {
         pathname: "/documents",
@@ -247,6 +351,30 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/events",
     params: Object.values(P.events),
+    ids: [P.events.event, P.events.minutes, P.events.task],
+    frapp: [
+      // An event (#7005), with Ask to be excused once (`excuse=1`). Its
+      // editor, a day and the hours stay on the dashboard page.
+      {
+        when: [P.events.event],
+        pathname: "/x/event",
+        params: { [P.events.event]: "id", [P.events.excuse]: "excuse" },
+        // The Calendar view the event was opened over.
+        implied: [P.events.view, P.events.whose],
+      },
+      // Minutes in the one-page editor (#7288).
+      {
+        when: [P.events.minutes],
+        pathname: "/x/minutes",
+        params: { [P.events.minutes]: "id" },
+      },
+      // A task on the new Calendar (#7007).
+      {
+        when: [P.events.task],
+        pathname: "/x/task",
+        params: { [P.events.task]: "id" },
+      },
+    ],
     phone: [
       {
         when: [P.events.event],
@@ -277,6 +405,28 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/activity",
     params: Object.values(P.activity),
+    ids: [
+      P.activity.task,
+      P.activity.review,
+      P.activity.extension,
+      P.activity.group,
+      P.activity.posting,
+      P.activity.item,
+    ],
+    frappMissing: Object.fromEntries(
+      [P.activity.group, P.activity.posting, P.activity.item].map((param) => [
+        param,
+        "The new-look phone has no screen that opens a task group, a posting or an Activity item by id yet: the link stays a web page there.",
+      ]),
+    ),
+    // A task's own screen (#7007), whichever of Activity's ways named it.
+    frapp: [P.activity.task, P.activity.review, P.activity.extension].map(
+      (param) => ({
+        when: [param],
+        pathname: "/x/task",
+        params: { [param]: "id" },
+      }),
+    ),
     phone: [
       {
         when: [P.activity.task],
@@ -299,6 +449,16 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/members",
     params: Object.values(P.members),
+    ids: [P.members.member],
+    // A member's page (3D3, #7435). Web's tab beside it is the list's.
+    frapp: [
+      {
+        when: [P.members.member],
+        pathname: "/x/member",
+        params: { [P.members.member]: "member" },
+        implied: [P.members.tab],
+      },
+    ],
     phone: [
       {
         when: [P.members.member],
@@ -311,6 +471,15 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/rush",
     params: Object.values(P.rush),
+    ids: [P.rush.prospect],
+    // One prospect (3G8, #7501).
+    frapp: [
+      {
+        when: [P.rush.prospect],
+        pathname: "/x/prospect",
+        params: { [P.rush.prospect]: "prospect" },
+      },
+    ],
     phone: [
       {
         when: [P.rush.prospect],
@@ -323,6 +492,19 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/photos",
     params: Object.values(P.photos),
+    ids: [P.photos.album],
+    frapp: [
+      {
+        when: [P.photos.album],
+        pathname: "/photo-album",
+        params: { [P.photos.album]: "id" },
+        implied: [P.photos.panel],
+      },
+    ],
+    frappMissing: {
+      [P.photos.album]:
+        "Photos has no new-look screen yet: an album opens today's /photo-album, pushed over the chat, rather than a signed-out browser.",
+    },
     phone: [
       // `panel=add` is web's Add photos over the album, which the phone
       // opens from the album's own +: implied, so the link still lands.
@@ -350,6 +532,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     // `focus=description` too: one channel's settings opened on its
     // Description, as web's "Add a description" does (#6553).
     params: [...Object.values(P.settings), ONE_SHOT_ADDRESS_PARAMS.focus],
+    ids: SETTINGS_IDS,
+    frappMissing: Object.fromEntries(
+      SETTINGS_IDS.map((param) => [
+        param,
+        "New-look Settings opens a page by its own key and item (`/x/settings-page?page=&item=`), not by this address; a settings link stays a web page there.",
+      ]),
+    ),
     // Only the pages the phone has too (#6049): a role and a tier of Roles
     // and groups, one channel's settings (#6553), and Chapter settings itself.
     phone: [
@@ -432,4 +621,73 @@ export function phoneAddressFor(
     if (value) params[phone] = value;
   }
   return { pathname: target.pathname, params };
+}
+
+/**
+ * The new-look phone screen a web address opens (#7609), or `null` when the
+ * page has none for it: the first `frapp` row whose `when` parameters are all
+ * present, and only when the address carries nothing else the page owns
+ * that the screen doesn't name or imply. A parameter the page doesn't own is
+ * ignored. Values are trimmed, and an empty one counts as absent.
+ */
+export function frappAddressFor(
+  pathname: string,
+  search: string | URLSearchParams,
+): { pathname: string; params: Record<string, string> } | null {
+  const row = webAddressRow(pathname);
+  if (!row?.frapp) return null;
+  const raw = typeof search === "string" ? new URLSearchParams(search) : search;
+  const query = new Map<string, string>();
+  for (const [name, value] of raw) {
+    // A parameter the page doesn't own (a tracker's `utm_source` added to a
+    // copied link) means nothing to it, here or on the dashboard.
+    if (!row.params.includes(name)) continue;
+    // No folder is a space (`DOCUMENTS_NO_FOLDER_PARAM_VALUE`), kept whole.
+    if (
+      name === WEB_ADDRESS_PARAMS.documents.folder &&
+      value === DOCUMENTS_NO_FOLDER_PARAM_VALUE
+    ) {
+      query.set(name, value);
+    } else if (value.trim()) query.set(name, value.trim());
+  }
+  const target = row.frapp.find((candidate) =>
+    candidate.when.every((name) => query.has(name)),
+  );
+  if (!target) return null;
+  const known = new Set([
+    ...Object.keys(target.params),
+    ...(target.implied ?? []),
+  ]);
+  for (const name of query.keys()) if (!known.has(name)) return null;
+  const params: Record<string, string> = {};
+  for (const [web, screen] of Object.entries(target.params)) {
+    const value = query.get(web);
+    if (value) params[screen] = value;
+  }
+  return { pathname: target.pathname, params };
+}
+
+/**
+ * The new-look phone route a link opens, as one path (`/x/resource-file?id=…`),
+ * or `null`: the link is on one of `origins` (the build's own dashboard) and
+ * `frappAddressFor` names a screen for it.
+ */
+export function frappPathForLink(
+  href: string,
+  origins: readonly string[],
+): string | null {
+  let url: URL;
+  try {
+    url = new URL(href.trim());
+  } catch {
+    return null;
+  }
+  if (!isOnOneOfOrigins(url, origins)) return null;
+  const screen = frappAddressFor(url.pathname, url.searchParams);
+  if (!screen) return null;
+  // Encoded as the shell's own path helpers encode (`resourcesPath`).
+  const query = Object.entries(screen.params)
+    .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+    .join("&");
+  return query ? `${screen.pathname}?${query}` : screen.pathname;
 }

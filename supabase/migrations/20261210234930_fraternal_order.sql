@@ -37,7 +37,7 @@ alter table public.members
   add column if not exists fraternal_position numeric;
 
 comment on column public.members.fraternal_position is
-  'The member''s place inside their pledge class, lowest first; null sorts after the placed members, by last name. Set by the Directory''s drag (set_fraternal_order) and by the landing trigger. See 20261210191314_fraternal_order.sql.';
+  'The member''s place inside their pledge class, lowest first; null sorts after the placed members, by last name. Set by the Directory''s drag (set_fraternal_order) and by the landing trigger. See 20261210234930_fraternal_order.sql.';
 
 -- The key every order here ties on: last name (or the one name a single-word
 -- member has), then the name the row shows, as `compareByLastName` in
@@ -253,7 +253,7 @@ end;
 $$;
 
 comment on function public.set_fraternal_order(uuid, jsonb) is
-  'Writes the order of one or more pledge classes (PUT /v1/pledge-classes/members-order), all or none; refuses a stale list with FR409. See 20261210191314_fraternal_order.sql.';
+  'Writes the order of one or more pledge classes (PUT /v1/pledge-classes/members-order), all or none; refuses a stale list with FR409. See 20261210234930_fraternal_order.sql.';
 
 -- ── 3. Ordering a class by its typed numbers ───────────────────────────────
 --
@@ -343,7 +343,7 @@ end;
 $$;
 
 comment on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) is
-  'Orders listed pledge classes by typed order numbers: the whole class when p_member_ids is null, else only those members, placed at their number among the stored order (legacy number edits through PUT /v1/pledge-classes/assignments). See 20261210191314_fraternal_order.sql.';
+  'Orders listed pledge classes by typed order numbers: the whole class when p_member_ids is null, else only those members, placed at their number among the stored order (legacy number edits through PUT /v1/pledge-classes/assignments). See 20261210234930_fraternal_order.sql.';
 
 revoke execute on function public.set_fraternal_order(uuid, jsonb) from public;
 revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) from public;

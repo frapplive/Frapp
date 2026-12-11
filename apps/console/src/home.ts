@@ -1,7 +1,7 @@
 /**
- * What waits on one person: the sidebar's Inbox count and the Inbox's rows
- * (#7180: cards, agents, gaps and by-hand issues only), and the
- * `waiting_on` tool, which keeps every kind, all read it here.
+ * What waits on one person: Work's Needs you rows and the sidebar's count of
+ * them (#7600: agents, gaps and by-hand issues, beside the cards and pull
+ * requests), and the `waiting_on` tool, which keeps every kind, all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:
@@ -44,7 +44,7 @@ import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
 import { isReadyToMerge, START_WORD } from "./facts.js";
 import { once } from "./timing.js";
-import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
+import { openGaps, stoppedKeys, waitsOnPerson, type Gap } from "./gaps.js";
 import { newTodayUnfiled, type SentryError } from "./sentry.js";
 import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
 import { flaggedAccounts, type AccountFlag, type FlagFacts } from "./starts.js";
@@ -65,21 +65,6 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
   by_hand: "By hand",
   triage: "Triage, no priority",
 };
-
-/**
- * The kinds the Inbox holds under its cards (#7180): the steps only this
- * person's hands can do. An agent waiting on them, a gap only they can
- * grant, and a `[human]` issue that is theirs. Pull requests ready to merge
- * live on Pull requests (Paul, 12-07), accounts on Health › Agents (#7183)
- * and Starting agents, triage on the Roadmap's All issues tab, incidents on Health and new errors
- * on Health › Errors, and stuck claims on the Roadmap's Stuck list; none of them is
- * counted here.
- */
-export const INBOX_KINDS = ["agents", "gaps", "by_hand"] as const satisfies readonly WaitingKind[];
-export type InboxKind = (typeof INBOX_KINDS)[number];
-
-/** The Inbox's number: the open cards this person may answer, and every row of its kinds. The page draws exactly these (card-http.ts `inboxData`). */
-export const inboxCount = (waiting: Pick<Waiting, InboxKind>, cards: number) => cards + INBOX_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0);
 
 /** How many rows a kind shows among the others, and alone. */
 export const WAITING_FIRST = 5;
@@ -126,6 +111,8 @@ export interface Waiting {
   merge: Group<PullRow>;
   agents: Group<WorkingAgent>;
   gaps: Group<Gap>;
+  /** The missing things any account's agent was stopped by (gaps.ts `stoppedKeys`): where this person's own are drawn follows it. */
+  stoppedGaps: ReadonlySet<string>;
   /** The stuck claims that wait on this person (stalls.ts `stallWaitsOn`). The whole Stuck list, pull requests included, is `stuckNow`. */
   stuck: Group<Stall>;
   /** The person's own accounts that need them, each with what (starts.ts `accountNeeds`). */
@@ -163,12 +150,12 @@ export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind
       by_hand: group("by_hand", all.by_hand),
       triage: group("triage", all.triage),
     };
-    return { copied: all.copied, readAt: all.readAt, anyIncident: all.anyIncident, ...waiting, total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0) };
+    return { copied: all.copied, readAt: all.readAt, anyIncident: all.anyIncident, stoppedGaps: all.stoppedGaps, ...waiting, total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0) };
   });
 }
 
 /** Every row of every kind, before a caller's cards are left out and its kinds cut to length. */
-type AllWaiting = Pick<Waiting, "copied" | "readAt" | "anyIncident"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
+type AllWaiting = Pick<Waiting, "copied" | "readAt" | "anyIncident" | "stoppedGaps"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
 
 async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
   const [issues, pulls, agents, read, gaps, stalls, errors, accounts] = await Promise.all([
@@ -176,7 +163,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     person.owner ? pullBoard(db, now).then((board) => board.open.filter(isReadyToMerge)) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),
-    once("openGaps", () => openGaps(db)).then((all) => all.filter((one) => waitsOnPerson(one, person))),
+    once("openGaps", () => openGaps(db)),
     once("stalledNow", () => stalledNow(db)).then((all) => all.filter((one) => stallWaitsOn(one, person))),
     person.owner ? newTodayUnfiled(db, now) : Promise.resolve([] as SentryError[]),
     flaggedAccounts(db, person.githubId, now),
@@ -194,7 +181,8 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     // What its check-in said is not enough: an agent waits on its person only while what is true of its work says so
     // (facts.ts `stateSentence`), and a merge is in "merge" above.
     agents: rowsOf(agents).filter((agent) => agent.summary.who === "person"),
-    gaps,
+    gaps: gaps.filter((one) => waitsOnPerson(one, person)),
+    stoppedGaps: stoppedKeys(gaps),
     stuck: stalls,
     // Only an account's own person can fix it, in their own Claude account, so only they are shown it.
     accounts,

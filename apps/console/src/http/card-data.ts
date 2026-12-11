@@ -1,21 +1,16 @@
 /**
- * What the React Inbox reads (#7180, web/pages/inbox.tsx): the decisions
- * that wait on the reader and the steps only their hands can do, each with
- * every word it shows. A plan's card is not the Inbox's: it is reviewed on
- * its row of the Work page (#7420, work-data.ts). That row, and an agent's
- * page (#7402, agents-data.ts), draw a card from `inboxCard` too, so every
- * place draws one card the same way (web/kit/card.tsx).
+ * A decision card as every page draws it (web/kit/card.tsx): an agent's question or a plan, with every word it shows. A
+ * plan's card is reviewed on its issue's row of Work (#7420), any other card is answered on its own row of Work's Needs
+ * you (#7600, which folded the Inbox in), and an agent's page (#7402, agents-data.ts) draws its plan's card too, so every
+ * place draws one card the same way.
  */
 
-import { workTitle, type WorkingAgent } from "../agent-talk.js";
-import { answerOf, isWorkPlan, mayAnswer, type Card, type ChangeState } from "../cards.js";
-import { agoInline } from "./pages.js";
-import { INBOX_WORD, OPTION_LEADS_WORD, STATE_WORD, type Symbol } from "../facts.js";
-import { fixPlace, mayGrant, type Gap } from "../gaps.js";
-import { WAITING_WORD, type Person, type Waiting } from "../home.js";
+import { answerOf, mayAnswer, type Card, type ChangeState } from "../cards.js";
+import { OPTION_LEADS_WORD, type Symbol } from "../facts.js";
+import type { Person } from "../home.js";
 import { GIVE_BACK_MINUTES } from "../starts.js";
-import { hrefOf, type IssueRow } from "../work.js";
-import { agentHref, type AnsweredData, type InboxCard, type InboxData, type InboxHand } from "../../web/routes.js";
+import { hrefOf } from "../work.js";
+import { WORK_PATH, workCardHref, workIssueHref, type DecisionCard } from "../../web/routes.js";
 import { markdown } from "./markdown.js";
 import { count } from "./text.js";
 
@@ -83,8 +78,8 @@ export const resumeLine = (card: Pick<Card, "planId" | "resumed" | "resumeWaitin
 
 const changeSide = (label: string, state: ChangeState | null) => ({ label, mark: state ? CHANGE_SYMBOL[state] : null });
 
-/** One open card, with every word the Inbox shows on it, for a reader who may answer it or, on an agent's page (#7402), may not. */
-export function inboxCard(card: Card, reader: Pick<Person, "githubId" | "owner"> | null = null): InboxCard {
+/** One open card, with every word it shows, for a reader who may answer it or, on an agent's page (#7402), may not. */
+export function cardView(card: Card, reader: Pick<Person, "githubId" | "owner"> | null = null): DecisionCard {
   const pull = card.pull;
   return {
     id: card.id,
@@ -111,77 +106,24 @@ export function inboxCard(card: Card, reader: Pick<Person, "githubId" | "owner">
   };
 }
 
-/** An agent waiting on the reader: its work, its account and what is true of it, leading to its page. */
-const agentHand = (agent: WorkingAgent, now: Date): InboxHand => ({
-  key: `agent-${agent.id}`,
-  title: workTitle(agent),
-  detail: [agent.label, ...(agent.workingOn === null ? [] : [`#${agent.workingOn}`]), `last call ${agoInline(agent.lastSeenAt, now)}`].join(" · "),
-  symbol: agent.summary.symbol,
-  word: agent.summary.words,
-  href: agentHref(agent.id),
-  grant: null,
-});
-
-/** A gap only the reader can grant: who cannot reach what, what for, and where it is put right; "Granted" when they may press it. */
-const gapHand = (gap: Gap, person: Pick<Person, "githubId" | "owner">, now: Date): InboxHand => ({
-  key: `gap-${gap.id}`,
-  title: `${gap.label} cannot reach ${gap.what}`,
-  detail: [`Needed for: ${gap.neededFor}`, fixPlace(gap.kind), gap.reports > 1 ? `${count(gap.reports)} reports, the newest ${agoInline(gap.lastAt, now)}` : agoInline(gap.lastAt, now)].join(" · "),
-  symbol: gap.couldGoOn ? "wt" : "bad",
-  word: gap.couldGoOn ? "Went on without it" : "Stopped by it",
-  href: gap.issue !== null ? hrefOf({ isPull: false, number: gap.issue }) : null,
-  grant: mayGrant(gap, person) ? gap.id : null,
-});
-
-/** A `[human]` issue that is the reader's: only their hands can do it. */
-const byHandHand = (issue: IssueRow): InboxHand => ({
-  key: `issue-${issue.number}`,
-  title: issue.title,
-  detail: [`#${issue.number}`, STATE_WORD[issue.state], ...(issue.priority ? [issue.priority] : [])].join(" · "),
-  symbol: "hand",
-  word: WAITING_WORD.by_hand,
-  href: hrefOf({ isPull: false, number: issue.number }),
-  grant: null,
-});
-
-/**
- * The whole Inbox for one reader: the open decisions they may answer, newest first, and what else waits on them alone
- * (home.ts `INBOX_KINDS`). A plan's card has a row on the Work page instead (#7420), so it is counted and drawn there.
- */
-export function inboxData(open: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand">, answered: number, person: Pick<Person, "githubId" | "owner">, now: Date): InboxData {
-  return {
-    words: INBOX_WORD,
-    decisions: open.filter((card) => !isWorkPlan(card)).map((card) => inboxCard(card)),
-    hands: [...waiting.agents.rows.map((agent) => agentHand(agent, now)), ...waiting.gaps.rows.map((gap) => gapHand(gap, person, now)), ...waiting.by_hand.rows.map(byHandHand)],
-    answered,
-  };
-}
-
 /** What an answered card says of its answer, in a line. */
-function answerLine(card: Card): string {
+export function answerLine(card: Card): string {
   const { picked, text } = answerOf(card);
   if (picked) return picked;
   if (text) return `Something else: ${text.length > 160 ? `${text.slice(0, 160)}…` : text}`;
   return "Built from the issue's page";
 }
 
-/** The newest answered cards, one row each: the question, the answer, and who, on which issue, when. */
-export function answeredData(answered: { total: number; cards: readonly Card[] }, now: Date): AnsweredData {
-  return {
-    title: INBOX_WORD.answered,
-    total: answered.total,
-    cards: answered.cards.map((card) => ({
-      id: card.id,
-      question: card.question,
-      answer: answerLine(card),
-      detail: [
-        ...(card.answeredBy ? [card.answeredBy] : []),
-        `${card.byLabel} asked`,
-        ...(resumeLine(card) ? [resumeLine(card) as string] : []),
-        `#${card.issue}${card.title ? ` ${card.title}` : ""}`,
-        ...(card.answeredAt ? [agoInline(card.answeredAt, now)] : []),
-      ].join(" · "),
-      issueHref: hrefOf({ isPull: false, number: card.issue }),
-    })),
-  };
+/**
+ * Where a link to a card leads (#7385), one rule for every page that links to one: for a reader who may answer it, where
+ * Work draws it (a plan reviewed on its issue's row, any other card on its own row of Needs you); for anyone else, who
+ * would find no card there, the asking agent's page when there is one (it draws the card read-only), else the issue.
+ */
+export function cardHref(
+  card: { id: number | null; issue: number; onIssueRow: boolean; byGithubId: number | null },
+  reader: Pick<Person, "githubId" | "owner">,
+  agentPage: string | null = null,
+): string {
+  if (card.byGithubId !== null && mayAnswer({ byGithubId: card.byGithubId }, reader)) return card.onIssueRow ? workIssueHref(card.issue) : card.id !== null ? workCardHref(card.id) : WORK_PATH;
+  return agentPage ?? hrefOf({ isPull: false, number: card.issue });
 }

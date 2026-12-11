@@ -915,6 +915,8 @@ export interface Database {
           p_invites: {
             token: string;
             role: string;
+            /** Since `20261210215141` (#7613). */
+            role_id: string | null;
             expires_at: string;
             email: string;
           }[];
@@ -2072,7 +2074,7 @@ export interface Database {
        * returns the row, or none when it wrote nothing.
        */
       /**
-       * `20261210191314` (#6529). Writes one or two classes' fraternal order,
+       * `20261210234930` (#6529). Writes one or two classes' fraternal order,
        * all or none; FR409 for a stale list. Service role only.
        */
       set_fraternal_order: {

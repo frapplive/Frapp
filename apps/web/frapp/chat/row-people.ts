@@ -2,33 +2,30 @@
 
 import { useMemo } from "react";
 import type { BlockState } from "@repo/chat-core/blocks";
-import {
-  authorProfileUserId,
-  mentionedUserId,
-} from "@repo/chat-core/profile-targets";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
-  resolveAuthorAvatar,
-  resolveAuthorLabel,
   useAuthorAvatars,
   useChannels,
+  useChapterRoster,
   useMemberDisplayNames,
+  useMentionRoles,
 } from "@repo/hooks";
-import { forwardedFacts, replyQuote } from "@repo/hooks/chat-row-facts";
-import { SYSTEM_SENDER_ID } from "@repo/validation";
+import { replyQuote } from "@repo/hooks/chat-row-facts";
+import { chatRowPeople, mentionTargets } from "@repo/hooks/chat-row-people";
 import type { RowKit } from "./row-kit";
 
 /** Frapp's crest, on a post the system wrote (the chapter's own, #6133). */
 export const SYSTEM_AVATAR_SRC = "/brand/system-avatar.png";
+const systemAvatar = () => SYSTEM_AVATAR_SRC;
 
 /**
  * Who wrote each row of one conversation and what its people open, made
- * once by the conversation and handed to a thread beside it, as the phone's
- * `useRowPeople` is: the sender's name, face (Frapp's crest on its own
- * posts, an imported author's own picture, #1231), initials' tint and role
- * colour (#7189), whose profile the name and face open (#3726), who a chip
- * names, a forwarded copy's author and channel (#4864), and a reply's
- * quote, each as the block list leaves it (`@repo/hooks/chat-row-facts`).
+ * once by the conversation and handed to a thread beside it. The people
+ * themselves are the phone's too (`chatRowPeople`, #7602): the sender's
+ * name, face, initials' tint and role colour (#7189), a person's face by id
+ * (who answered a thread), whose profile the name and face open (#3726) and
+ * who a chip names. Web's own: a forwarded copy and a reply's quote read
+ * against this conversation's block list.
  */
 export function useRowPeople(input: {
   channelId: string;
@@ -39,7 +36,7 @@ export function useRowPeople(input: {
   viewerId: string | null;
 }): Pick<
   RowKit,
-  "authorOf" | "nameOf" | "mentionedIn" | "forwardOf" | "quoteOf"
+  "authorOf" | "nameOf" | "faceOf" | "mentionedIn" | "forwardOf" | "quoteOf"
 > {
   const { channelId, messages, byId, blockState, viewerId } = input;
   const { nameFor, avatarFor, avatarTintFor, roleColorFor } =
@@ -47,26 +44,19 @@ export function useRowPeople(input: {
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
   const channels = useChannels().data;
   return useMemo(() => {
-    // `null` for someone the roster doesn't list: no one to open.
-    const listed = nameFor;
-    const nameOf = (userId: string) =>
-      resolveAuthorLabel({ sender_id: userId }, nameFor, null);
+    const { forwardOf, ...people } = chatRowPeople({
+      nameFor,
+      avatarFor,
+      avatarTintFor,
+      roleColorFor,
+      imported,
+      channels,
+      viewerId,
+      systemAvatar,
+    });
     return {
-      authorOf: (message: ChatMessage) => ({
-        name: resolveAuthorLabel(message, nameFor, null),
-        src:
-          message.sender_id === SYSTEM_SENDER_ID
-            ? SYSTEM_AVATAR_SRC
-            : resolveAuthorAvatar(message, avatarFor, imported),
-        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
-        roleColor: message.sender_id ? roleColorFor(message.sender_id) : null,
-        profileId: authorProfileUserId(message, listed),
-      }),
-      nameOf,
-      mentionedIn: (message: ChatMessage, handle: string) =>
-        mentionedUserId(message, handle, listed),
-      forwardOf: (message: ChatMessage) =>
-        forwardedFacts(message, { nameFor, blockState, viewerId, channels }),
+      ...people,
+      forwardOf: (message: ChatMessage) => forwardOf(message, blockState),
       quoteOf: (message: ChatMessage) => {
         const parent = message.reply_to_id
           ? byId.get(message.reply_to_id)
@@ -87,4 +77,15 @@ export function useRowPeople(input: {
     blockState,
     viewerId,
   ]);
+}
+
+/**
+ * Who a conversation's `@` words could have addressed (`mentionTargets`),
+ * for the provider around its rows. The roster is the read
+ * `useMemberDisplayNames` already makes.
+ */
+export function useMentionTargets() {
+  const members = useChapterRoster().data;
+  const roles = useMentionRoles().data;
+  return useMemo(() => mentionTargets(members, roles), [members, roles]);
 }

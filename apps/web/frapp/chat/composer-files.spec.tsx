@@ -188,9 +188,8 @@ describe("the composer's box", () => {
     render(<Harness />);
     const classes: string[] = [];
     for (
-      let node: HTMLElement | null = screen.getByPlaceholderText(
-        "Message # general",
-      );
+      let node: HTMLElement | null =
+        screen.getByPlaceholderText("Message # general");
       node;
       node = node.parentElement
     ) {
@@ -202,6 +201,19 @@ describe("the composer's box", () => {
     expect(classes.some((name) => name.includes("fr:rounded-field"))).toBe(
       false,
     );
+  });
+
+  // #7599: Send and the plus sit flush in the box's ends, concentric with
+  // its corner: a circle on Soft, never the button's squarer corner.
+  it("draws Send and the plus with the corner concentric with the box", () => {
+    render(<Harness onSendGif={vi.fn()} />);
+    for (const button of [
+      send(),
+      screen.getByRole("button", { name: COMPOSER_WORDS.add }),
+    ]) {
+      expect(button.className).toContain("fr:rounded-send");
+      expect(button.className).not.toContain("fr:rounded-button");
+    }
   });
 });
 
@@ -286,6 +298,10 @@ describe("the composer's plus", () => {
     const onSendGif = vi.fn();
     const user = userEvent.setup();
     render(<Harness uploadTo={null} onSendGif={onSendGif} />);
+    // #7599: this plus sits flush in the box's end too.
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }).className,
+    ).toContain("fr:rounded-send");
     await user.click(
       screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
     );
@@ -384,18 +400,22 @@ describe("photos waiting above the field", () => {
     );
     await user.type(screen.getByRole("textbox"), "work party pics");
     await user.click(send());
-    expect(onSend).toHaveBeenCalledWith("work party pics", [
-      expect.objectContaining({
-        storagePath: "chat/c1/1.png",
-        filename: "a.png",
-        contentType: "image/png",
-        byteSize: 1200,
-      }),
-      expect.objectContaining({
-        storagePath: "chat/c1/2.png",
-        filename: "b.png",
-      }),
-    ], []);
+    expect(onSend).toHaveBeenCalledWith(
+      "work party pics",
+      [
+        expect.objectContaining({
+          storagePath: "chat/c1/1.png",
+          filename: "a.png",
+          contentType: "image/png",
+          byteSize: 1200,
+        }),
+        expect.objectContaining({
+          storagePath: "chat/c1/2.png",
+          filename: "b.png",
+        }),
+      ],
+      [],
+    );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 

@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, radius, sendCorner, size, space, text } from "../theme";
 import { useHoverWord } from "../ui/hover-word";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   send: {
     width: size.control,
     height: size.control,
-    borderRadius: radius.button,
+    borderRadius: sendCorner(size.control),
     alignItems: "center",
     justifyContent: "center",
   },

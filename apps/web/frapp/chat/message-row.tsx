@@ -748,9 +748,10 @@ function ThreadSummary({
       {/* Who answered is shown, not read: the count names the button. */}
       <span className="fr:flex" aria-hidden="true">
         {thread.recent_sender_ids.slice(0, 3).map((id) => (
+          // Their photo, as their own rows wear it (#7602).
           <Face
             key={id}
-            name={kit.nameOf(id)}
+            {...(kit.faceOf?.(id) ?? { name: kit.nameOf(id) })}
             size="small"
             className="fr:-ml-1 fr:first:ml-0"
           />

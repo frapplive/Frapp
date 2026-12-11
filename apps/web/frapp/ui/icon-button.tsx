@@ -18,7 +18,7 @@ import { HoverWord } from "./hover-word";
  * a press does nothing, and the focus stays where it was.
  */
 const ICON_BUTTON_CLASS =
-  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
+  "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:bg-transparent fr:p-0 fr:transition-colors fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:text-text-off fr:disabled:hover:bg-transparent fr:aria-disabled:cursor-default fr:aria-disabled:text-text-off fr:aria-disabled:hover:bg-transparent fr:aria-disabled:hover:text-text-off fr:aria-disabled:active:bg-transparent fr:data-[state=open]:bg-fill-active fr:data-[state=open]:text-text fr:aria-pressed:bg-fill-active fr:aria-pressed:text-text";
 
 const ICON_BUTTON_TONE_CLASSES = {
   plain: "fr:text-text-muted fr:hover:text-text",
@@ -36,6 +36,15 @@ const ICON_BUTTON_EDGE_CLASSES = {
   outlined: "fr:border fr:border-control-edge",
 } as const;
 
+/**
+ * The button corner, or the corner of a button that sits flush in a rounded
+ * box's edge (the composer's plus), concentric with the box (#7599).
+ */
+const ICON_BUTTON_CORNER_CLASSES = {
+  button: "fr:rounded-button",
+  flush: "fr:rounded-send",
+} as const;
+
 const ICON_BUTTON_SIZE_CLASSES = {
   base: "fr:size-control",
   small: "fr:size-control-small",
@@ -49,9 +58,11 @@ const iconButtonClass = (
   size: IconButtonSize,
   tone: keyof typeof ICON_BUTTON_TONE_CLASSES,
   edge: keyof typeof ICON_BUTTON_EDGE_CLASSES,
+  corner: keyof typeof ICON_BUTTON_CORNER_CLASSES = "button",
 ): string =>
   cn(
     ICON_BUTTON_CLASS,
+    ICON_BUTTON_CORNER_CLASSES[corner],
     ICON_BUTTON_SIZE_CLASSES[size],
     ICON_BUTTON_TONE_CLASSES[tone],
     ICON_BUTTON_EDGE_CLASSES[edge],
@@ -70,6 +81,8 @@ export type IconButtonProps = Omit<
   /** Don't show the word on hover: for a control whose word is beside it. */
   quietLabel?: boolean;
   edge?: keyof typeof ICON_BUTTON_EDGE_CLASSES;
+  /** `flush` for a button in a rounded box's corner, concentric with it. */
+  corner?: keyof typeof ICON_BUTTON_CORNER_CLASSES;
 };
 
 export function IconButton({
@@ -78,6 +91,7 @@ export function IconButton({
   tone = "plain",
   quietLabel = false,
   edge = "none",
+  corner = "button",
   className,
   type,
   children,
@@ -88,7 +102,7 @@ export function IconButton({
       <button
         type={type ?? "button"}
         aria-label={label}
-        className={cn(iconButtonClass(size, tone, edge), className)}
+        className={cn(iconButtonClass(size, tone, edge, corner), className)}
         {...props}
       >
         {children}

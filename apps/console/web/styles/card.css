@@ -1,7 +1,6 @@
-/* The Inbox (web/pages/inbox.tsx, #7180): a card leads with its headline, larger than anything else on it; its answers are
+/* A decision card (web/kit/card.tsx), on a row of Work's Needs you and on an agent's page: a card leads with its headline, larger than anything else on it; its answers are
    the next thing down, as wide buttons; who asked and the plan's words sit smaller and lower. No colour of its own: the
    recommended answer takes the accent every chosen thing has. */
-.cds{display:flex;flex-direction:column;gap:12px;min-width:0}
 .cd{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;scroll-margin-top:16px}
 .cd .ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut2)}
 .cq{margin:0;font-size:19px;font-weight:600;line-height:26px;overflow-wrap:anywhere}
@@ -51,10 +50,6 @@ ul.cop{margin:0;padding:0;list-style:none}
 .r .tt a{color:inherit;font-weight:600}
 .r .tt a:hover{color:var(--acc)}
 .r>.btn{height:30px;padding:0 12px;font-size:13px}
-/* The foot: one quiet link to what was already answered. */
-.foot{font-size:13px;color:var(--mut2);padding:0 4px}
-.foot a{color:inherit;text-decoration:underline;text-underline-offset:2px}
-.foot a:hover{color:var(--acc)}
 /* The plan's words, as the console's own Markdown (src/http/markdown.ts) writes them. */
 .md{font-size:14px;line-height:21px;overflow-wrap:anywhere}
 .md>*{margin:0}

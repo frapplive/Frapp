@@ -1,6 +1,6 @@
 import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const route = vi.hoisted(() => ({ pathname: undefined as string | undefined }));
 vi.mock("@/lib/current-pathname", () => ({
@@ -14,7 +14,7 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { SHELL_PATHS, threadPath } from "../shell/places";
-import { channelLinkPath, openBodyLink } from "./open-link";
+import { frappLinkPath, openBodyLink } from "./open-link";
 
 const CHANNEL = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=c1`;
 const AT_MESSAGE = `${CHANNEL}&${CHAT_LINK_MESSAGE_PARAM}=m1`;
@@ -33,16 +33,16 @@ beforeEach(() => {
 describe("a link in a message, on the phone's new chat", () => {
   it("reads a chat link as the channel's new screen, on its message", () => {
     expect(
-      channelLinkPath("https://app.frapp.live/chat?channel=c1&message=m1"),
+      frappLinkPath("https://app.frapp.live/chat?channel=c1&message=m1"),
     ).toBe(AT_MESSAGE);
-    expect(channelLinkPath("https://app.frapp.live/chat?channel=c1")).toBe(
+    expect(frappLinkPath("https://app.frapp.live/chat?channel=c1")).toBe(
       CHANNEL,
     );
   });
 
   it("opens a thread's link on the thread's own screen, pushed over the conversation (#6979)", () => {
     const href = "https://app.frapp.live/chat?channel=c1&thread=m1&message=r9";
-    expect(channelLinkPath(href)).toBe(threadPath("c1", "m1"));
+    expect(frappLinkPath(href)).toBe(threadPath("c1", "m1"));
     route.pathname = SHELL_PATHS.channel;
     openBodyLink(href);
     expect(router.push).toHaveBeenCalledWith(threadPath("c1", "m1"));
@@ -50,11 +50,11 @@ describe("a link in a message, on the phone's new chat", () => {
   });
 
   it("reads a direct conversation's link as the same new screen (#6981)", () => {
-    expect(channelLinkPath("https://app.frapp.live/messages?channel=c1")).toBe(
+    expect(frappLinkPath("https://app.frapp.live/messages?channel=c1")).toBe(
       CHANNEL,
     );
     expect(
-      channelLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
+      frappLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
     ).toBe(AT_MESSAGE);
     route.pathname = "/x/messages";
     openBodyLink("https://app.frapp.live/messages?channel=c1");
@@ -64,17 +64,16 @@ describe("a link in a message, on the phone's new chat", () => {
 
   it("leaves the Messages page itself to the browser: it names no conversation", () => {
     const href = "https://app.frapp.live/messages";
-    expect(channelLinkPath(href)).toBeNull();
+    expect(frappLinkPath(href)).toBeNull();
   });
 
-  it("is no chat link for another page, another site, or a link with no channel", () => {
+  it("is no chat link for another site, or a link with no channel", () => {
     for (const href of [
-      "https://app.frapp.live/events?event=e1",
       "https://app.frapp.live/chat?message=m1",
       "https://example.com/chat?channel=c1",
       "not a link",
     ]) {
-      expect(channelLinkPath(href)).toBeNull();
+      expect(frappLinkPath(href)).toBeNull();
     }
   });
 
@@ -132,10 +131,11 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("opens every other link in the in-app browser, a dashboard page included", () => {
+  it("opens every other link in the in-app browser, a page with no screen included", () => {
     for (const href of [
       "https://example.com/a",
-      "https://app.frapp.live/documents?folder=f1",
+      "https://app.frapp.live/meetings/m1",
+      "https://app.frapp.live/events?event=e1&edit=1",
     ]) {
       openBodyLink(href);
       expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
@@ -149,4 +149,61 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
   });
+});
+
+/**
+ * A Frapp link with a screen in the app stays in the app (#7609): pushed over
+ * the chat, so Back returns to the conversation, never a signed-out browser.
+ */
+describe("a record's link, on the phone's new chat (#7609)", () => {
+  const ID = "11111111-2222-4333-8444-555555555555";
+  const STAGING = "https://app.staging.frapp.live";
+
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_APP_URL;
+  });
+
+  it.each([
+    [`/documents?document=${ID}`, `/x/resource-file?id=${ID}`],
+    [`/documents?folder=${ID}`, `/x/resources?folder=${ID}`],
+    [`/events?minutes=${ID}`, `/x/minutes?id=${ID}`],
+    [`/members?member=${ID}`, `/x/member?member=${ID}`],
+    [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
+    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/events?event=${ID}`, `/x/event?id=${ID}`],
+    [`/activity?task=${ID}`, `/x/task?id=${ID}`],
+  ])("pushes %s's screen over the chat", (address, path) => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    route.pathname = SHELL_PATHS.channel;
+    openBodyLink(`${STAGING}${address}`);
+    expect(router.push).toHaveBeenCalledWith(path);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it("opens a document's mention on its file screen, on production's origin or the build's own", () => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    expect(frappLinkPath(recordMentionToken("document", ID))).toBe(
+      `/x/resource-file?id=${ID}`,
+    );
+    expect(frappLinkPath(`${STAGING}/documents?document=${ID}`)).toBe(
+      `/x/resource-file?id=${ID}`,
+    );
+  });
+
+  it("leaves another build's dashboard link to the browser", () => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    const href = `https://app.frapp.live/members?member=${ID}`;
+    openBodyLink(href);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
+  });
+});
+
+it("keeps a copied link in the app when something added a parameter the page doesn't own", () => {
+  expect(
+    frappLinkPath(
+      "https://app.frapp.live/chat?channel=c1&message=m1&utm_source=slack",
+    ),
+  ).toBe(AT_MESSAGE);
 });

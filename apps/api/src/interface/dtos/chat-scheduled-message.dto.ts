@@ -14,7 +14,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   MAX_MENTION_PICKS,
 } from '@repo/validation';
-import { MentionPickDto, MessageAttachmentDto } from './chat.dto';
+import { MentionPickDto, MessageAttachmentDto, RolePickDto } from './chat.dto';
 
 /**
  * `POST /v1/scheduled-messages` (#4956): a message to post later, as the
@@ -80,6 +80,19 @@ export class CreateScheduledMessageDto {
   @ValidateNested({ each: true })
   @Type(() => MentionPickDto)
   mention_picks?: MentionPickDto[];
+
+  /**
+   * The roles, tiers and groups the `@` picker wrote into `content` (#7612).
+   * Checked and not kept: the message saves what the server's resolve
+   * reaches when it posts (`metadata.role_picks`).
+   */
+  @ApiPropertyOptional({ type: [RolePickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => RolePickDto)
+  role_picks?: RolePickDto[];
 }
 
 /**
@@ -113,6 +126,19 @@ export class UpdateScheduledMessageDto {
   @ValidateNested({ each: true })
   @Type(() => MentionPickDto)
   mention_picks?: MentionPickDto[];
+
+  /**
+   * The roles, tiers and groups the `@` picker wrote into `content` (#7612).
+   * Checked and not kept: the message saves what the server's resolve
+   * reaches when it posts (`metadata.role_picks`).
+   */
+  @ApiPropertyOptional({ type: [RolePickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => RolePickDto)
+  role_picks?: RolePickDto[];
 }
 
 export class ListScheduledMessagesQueryDto {

@@ -396,20 +396,6 @@ export const JOURNEY_END_WORD: Record<JourneyEnd, string> = {
   replaced: "Superseded by a re-plan",
 };
 
-/**
- * The Metrics funnel's steps (#7185): each plan is counted once, at the
- * furthest it got, whatever account did each part. Approved: the owner said
- * yes. Built: a build of it began. Opened: a pull request for its issue
- * opened ("Fixes", "Part of" or stacked). Merged: that pull request merged.
- */
-export const FUNNEL_STEPS = ["plans", "approved", "built", "opened", "merged"] as const;
-export type FunnelStep = (typeof FUNNEL_STEPS)[number];
-
-export const FUNNEL_STEP_WORD: Record<FunnelStep, string> = { plans: "Plans", approved: "Approved", built: "Built", opened: "Opened", merged: "Merged" };
-
-/** Why a journey that ended without a pull request did, when no start failure says: its pull request closed unmerged, or its session finished with none. */
-export const ENDED_WHY_WORD = { closed: "Its pull request closed, not merged", finished: "Its session finished with none" } as const;
-
 /** A journey's one word: its end when it has one, else its stage. */
 export const journeyWord = (journey: { stage: JourneyStage; end: JourneyEnd | null }) => (journey.end ? JOURNEY_END_WORD[journey.end] : JOURNEY_STAGE_WORD[journey.stage]);
 
@@ -1035,7 +1021,7 @@ export const promptIsCurrent = (account: Pick<AccountFacts, "promptVersion">, ve
 
 /**
  * The one rule for whether an account needs its person (#6879), read by the
- * Inbox, Starting agents and `waiting_on`, so they cannot disagree. Null for a
+ * Health › Agents, Starting agents and `waiting_on`, so they cannot disagree. Null for a
  * healthy account. When several apply, the earliest step of setting one up
  * wins, since fixing it may clear the ones after: no start address, then its
  * connection signed out, then a start refused until the address or token is
@@ -1111,13 +1097,7 @@ export const requeues = (account: AccountFacts, now: Date, sentAt: Date) => {
 /** True when an agent can be started in the account now: it has an address, is not out of usage or near full by its meter, and picks its starts up. */
 export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "meterFullUntil" | "silentSince">, now: Date) => account.ready && !startsHeld(account, now) && !notPickingUp(account);
 
-// ── Inbox ────────────────────────────────────────────────────────────────────
-
-/**
- * The Inbox's sections (#7180), in the order it draws them, and its foot: plans waiting for a yes, the other decisions,
- * and the steps only the reader's hands can do. "Answered" is the one quiet link to the cards already answered.
- */
-export const INBOX_WORD = { decisions: "Decisions", hands: "Only you can do", answered: "Answered" } as const;
+// ── Cards ────────────────────────────────────────────────────────────────────
 
 /** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
 export const OPTION_LEADS_WORD = { build: "Lines up its build on Work", none: "Starts nothing" } as const;

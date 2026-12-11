@@ -10158,7 +10158,7 @@ export interface components {
             client_message_id?: string | null;
             /** Format: uuid */
             reply_to_id: string | null;
-            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
+            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;
@@ -10283,6 +10283,13 @@ export interface components {
             user_id: string;
             label: string;
         };
+        RolePickDto: {
+            /** @enum {string} */
+            kind: "role" | "tier" | "group";
+            /** Format: uuid */
+            id: string;
+            label: string;
+        };
         SendMessageDto: {
             /** Format: uuid */
             client_message_id: string;
@@ -10299,6 +10306,7 @@ export interface components {
             /** @description Client annotations, at most 16384 characters as JSON. */
             metadata?: Record<string, never>;
             mention_picks?: components["schemas"]["MentionPickDto"][];
+            role_picks?: components["schemas"]["RolePickDto"][];
         };
         ResolveAuthorAvatarsDto: {
             /** @description IDs of already-fetched messages in this channel to resolve avatar paths for. The server derives the avatar path set itself (`chat_messages.author_avatar_path` for rows matching both this channel and this id list) rather than trusting a caller-supplied storage path — the `chat-archive` bucket has no storage RLS, and an avatar path is otherwise indistinguishable from another message's attachment path. */
@@ -10315,6 +10323,7 @@ export interface components {
         EditMessageDto: {
             content: string;
             mention_picks?: components["schemas"]["MentionPickDto"][];
+            role_picks?: components["schemas"]["RolePickDto"][];
         };
         ForwardMessageDto: {
             /**
@@ -10330,6 +10339,7 @@ export interface components {
              */
             client_message_id?: string;
             mention_picks?: components["schemas"]["MentionPickDto"][];
+            role_picks?: components["schemas"]["RolePickDto"][];
         };
         ForwardResultDto: {
             /** Format: uuid */
@@ -10358,7 +10368,7 @@ export interface components {
             client_message_id?: string | null;
             /** Format: uuid */
             reply_to_id: string | null;
-            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
+            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;
@@ -10960,6 +10970,7 @@ export interface components {
              */
             send_at: string;
             mention_picks?: components["schemas"]["MentionPickDto"][];
+            role_picks?: components["schemas"]["RolePickDto"][];
         };
         UpdateScheduledMessageDto: {
             /** @description May be empty only on a message with files. Files, the quote and the thread can’t be changed. */
@@ -10968,6 +10979,7 @@ export interface components {
             send_at?: string;
             /** @description The `@` picks for the new `content`; read only with it. */
             mention_picks?: components["schemas"]["MentionPickDto"][];
+            role_picks?: components["schemas"]["RolePickDto"][];
         };
         RegisterPushTokenDto: {
             /** @description Expo push token */
@@ -12379,6 +12391,7 @@ export interface components {
              */
             client_message_id?: string;
             mention_picks?: components["schemas"]["MentionPickDto"][];
+            role_picks?: components["schemas"]["RolePickDto"][];
         };
         SendMinutesResultDto: {
             /** Format: uuid */
@@ -12407,7 +12420,7 @@ export interface components {
             client_message_id?: string | null;
             /** Format: uuid */
             reply_to_id: string | null;
-            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
+            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;

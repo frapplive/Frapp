@@ -125,7 +125,7 @@ export class SupabasePledgeClassRepository implements IPledgeClassRepository {
     });
     if (error) {
       // Both are the function refusing the whole write, not a fault: see
-      // 20261210191314_fraternal_order.sql. FR409 is Frapp's conflict code.
+      // 20261210234930_fraternal_order.sql. FR409 is Frapp's conflict code.
       if (error.code === PG_OPEN_TASK_CONFLICT) return 'stale';
       if (error.code === PG_FOREIGN_KEY_VIOLATION) return 'class_not_found';
       throw new SupabaseQueryError(error);

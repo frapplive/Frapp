@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
-import { radius, size } from "../theme";
+import { ASK_COPY } from "@repo/validation";
+import { radius, sendCorner, size } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { AskField } from "./ask-field";
 
@@ -52,4 +53,35 @@ describe("Ask's field on the phone", () => {
     // Its own corner, not a search field's (squared to the control corner in #7573).
     expect(radius.composer).not.toBe(radius.field);
   });
+
+  // #7599: Send is concentric with the box, one shape in both layouts.
+  it.each([false, true])(
+    "draws Send with the composer's Send corner (tall: %s)",
+    (tall) => {
+      act(() => {
+        tree = create(
+          <FrappUi>
+            <AskField
+              field={createRef()}
+              value=""
+              onChange={() => undefined}
+              onSend={() => undefined}
+              unmet={null}
+              tall={tall}
+            />
+          </FrappUi>,
+        );
+      });
+      const [send] = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === ASK_COPY.send,
+      );
+      const style: unknown = send!.props.style;
+      expect(
+        flat(typeof style === "function" ? style({ pressed: false }) : style)
+          .borderRadius,
+      ).toBe(sendCorner(size.control));
+    },
+  );
 });

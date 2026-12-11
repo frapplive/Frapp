@@ -7,11 +7,11 @@ import { TasksScene } from "../components/scenes/tasks-scene";
 import { HeroNarrow } from "../components/home/hero-narrow";
 import { HeroWide } from "../components/home/hero-wide";
 import { WeekSection } from "../components/home/week";
-import { DesktopDevice, PhoneDevice, WebDevice } from "../components/site/devices";
+import { AppsGlows, DevicePair, DeviceStage, PairRows } from "../components/site/devices";
+import { AndroidCredit } from "../components/site/platform-icons";
 import { SiteShell } from "../components/site/site-shell";
 import { FeatureList } from "../components/site/feature-list";
 import { WashField } from "../components/site/wash-field";
-import { ROUTES } from "../lib/site";
 import { Glow } from "../components/site/glow";
 
 /*
@@ -79,8 +79,6 @@ function ChatSection() {
   );
 }
 
-const PLATFORM_ROWS = ["iPhone and Android", "Mac and Windows", "Web"];
-
 function AppsSection() {
   return (
     <>
@@ -89,38 +87,17 @@ function AppsSection() {
         <h2 className="d" id="apps-w" style={{ fontSize: 56, marginTop: 14, whiteSpace: "nowrap" }}>
           On your phone, your computer and the web.
         </h2>
-        <div className="dev3">
-          <Link href={ROUTES.apps} style={{ width: 250 }}>
-            <PhoneDevice />
-            <b>{PLATFORM_ROWS[0]}</b>
-          </Link>
-          <Link href={ROUTES.apps} style={{ width: 540 }}>
-            <DesktopDevice />
-            <b>{PLATFORM_ROWS[1]}</b>
-          </Link>
-          <Link href={ROUTES.apps} style={{ width: 400 }}>
-            <WebDevice />
-            <b>{PLATFORM_ROWS[2]}</b>
-          </Link>
+        <div className="pn apps-pn home-apps">
+          <AppsGlows />
+          <DeviceStage chips />
         </div>
+        <AndroidCredit />
       </section>
       <section className="sec2 only-narrow" aria-labelledby="apps-n">
         <Head label="Apps" title="On your phone, your computer and the web." id="apps-n" />
-        <div className="devpair">
-          <div className="dk">
-            <DesktopDevice />
-          </div>
-          <div className="pk">
-            <PhoneDevice />
-          </div>
-        </div>
-        <div className="rows">
-          {PLATFORM_ROWS.map((r) => (
-            <Link key={r} className="li" href={ROUTES.apps}>
-              <span className="h">{r}</span>
-            </Link>
-          ))}
-        </div>
+        <DevicePair />
+        <PairRows />
+        <AndroidCredit />
       </section>
     </>
   );

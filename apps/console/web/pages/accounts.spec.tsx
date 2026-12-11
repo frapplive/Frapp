@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccountRow, AccountsData, ShellData, StartLine } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_a/fire";
 
 const TEST: StartLine = { id: 9, symbol: "ok", word: "Started", title: "Test", issue: null, detail: "Start 9 · Account A · by octo-owner · just now", sessionHref: "https://claude.ai/code/session_x" };

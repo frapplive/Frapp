@@ -52,7 +52,7 @@ export const PG_INSUFFICIENT_PRIVILEGE = '42501';
  * giving back (`claim_open_task`, `release_open_task` in
  * `20261118043407_task_audiences_and_open_tasks.sql`), and a fraternal order
  * list read before someone else changed the class (`set_fraternal_order`,
- * `20261210191314_fraternal_order.sql`). The API answers 409.
+ * `20261210234930_fraternal_order.sql`). The API answers 409.
  */
 export const PG_OPEN_TASK_CONFLICT = 'FR409';
 
