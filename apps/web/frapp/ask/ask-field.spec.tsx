@@ -66,4 +66,21 @@ describe("Ask's field", () => {
       expect(send.className).not.toContain("fr:rounded-button");
     },
   );
+
+  // #7739: one muted line under the box says answers can be wrong, in both
+  // layouts, centred and after the box, not inside it.
+  it.each([false, true])(
+    "says under the box that it can make mistakes (tall: %s)",
+    (tall) => {
+      draw(tall);
+      const line = screen.getByText(ASK_COPY.disclaimer);
+      expect(line.className).toContain("fr:text-text-muted");
+      expect(line.className).toContain("fr:text-center");
+      const box = screen
+        .getByPlaceholderText(ASK_COPY.placeholder)
+        .closest("div.fr\\:border");
+      expect(box?.contains(line)).toBe(false);
+      expect(box?.nextElementSibling).toBe(line);
+    },
+  );
 });
