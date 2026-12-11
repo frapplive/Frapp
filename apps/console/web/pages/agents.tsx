@@ -277,7 +277,7 @@ function AgentView({ id }: { id: string }) {
                 key={data.card.id}
                 card={data.card}
                 pending={chosen.get(data.card.id) ?? null}
-                refused={refused?.card === data.card.id ? refused.words : null}
+                refused={refused.get(data.card.id) ?? null}
                 onAnswer={(card, chosen, fields) => void answer(card, chosen, fields)}
               />
             ) : null}

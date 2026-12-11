@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { answerOf, postForm } from "../api.js";
 import { isOutside, useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { NO_ANSWER, TIMED_OUT, usePress, useStillShown, type Outcome } from "../kit/press.js";
 import { Chip } from "../kit/chip.js";
 import { Failed } from "../kit/failed.js";
 import { FilterPanel, useFilterPanel, type FilterGroup } from "../kit/filter-panel.js";
@@ -247,6 +247,8 @@ export function LessonPage() {
   // What a form that landed here said: a rewrite's, or "Mark as moved"'s. The menu's presses say theirs in their toast.
   const [line, setLine] = useState<{ bad: boolean; words: string } | null>(carried ? { bad: false, words: carried } : null);
   const presses = usePress();
+  // A press outlives its page: once the reader has gone elsewhere, a save no longer steps Back from where they are.
+  const shown = useStillShown();
   const moving = search.get("move") === "1";
   const id = useParams().id ?? "";
   const keyOf = (what: string) => `lesson-${id}-${what}`;
@@ -284,7 +286,7 @@ export function LessonPage() {
         const outcome = await post("moved", { where }, signal);
         if (outcome.ok) {
           setLine(outcome.words ? { bad: false, words: outcome.words } : null);
-          if (moving) void (isOutside(location) ? navigate(pathname, { replace: true, state: { outside: true } }) : navigate(-1));
+          if (moving && shown.current) void (isOutside(location) ? navigate(pathname, { replace: true, state: { outside: true } }) : navigate(-1));
         }
         return outcome;
       },
@@ -538,6 +540,7 @@ export function NewLessonPage() {
   const location = useLocation();
   const { data, isError } = useQuery(queryOf<PlaybookData>(playbookRead(new URLSearchParams())));
   const back = useBack(PLAYBOOK_PATH);
+  const shown = useStillShown();
 
   useEffect(() => {
     document.title = "New lesson · Playbook · Frapp Console";
@@ -549,7 +552,9 @@ export function NewLessonPage() {
       if ("problem" in answer) return { ok: false, words: answer.problem };
       if (!("href" in answer)) return { ok: false, words: "The lesson was not added. The console said nothing of where it is." };
       void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
-      // The form gives way to the lesson it made: Back from the lesson goes where the form was opened from.
+      // The form gives way to the lesson it made: Back from the lesson goes where the form was opened from. A reader who
+      // has left the form meanwhile stays where they went, and its toast says where the lesson is.
+      if (!shown.current) return { ok: true, words: `Added: ${answer.href}` };
       void navigate(answer.href, { replace: true, state: { notice: "notice" in answer ? answer.notice : null, outside: isOutside(location) } });
       return { ok: true };
     } catch {
@@ -582,6 +587,7 @@ export function LessonEditPage() {
   const id = useParams().id ?? "";
   const page = lessonHref(Number(id));
   const back = useBack(page);
+  const shown = useStillShown();
 
   useEffect(() => {
     document.title = `Rewrite lesson ${id} · Frapp Console`;
@@ -593,6 +599,8 @@ export function LessonEditPage() {
       if ("problem" in answer) return { ok: false, words: answer.problem };
       void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
       const words = "notice" in answer ? answer.notice : null;
+      // A reader who has left the form meanwhile stays where they went.
+      if (!shown.current) return { ok: true, words };
       // Opened from the lesson, the form steps back to it; opened from outside, it gives way to it.
       if (isOutside(location)) void navigate(page, { replace: true, state: { notice: words, outside: true } });
       else {

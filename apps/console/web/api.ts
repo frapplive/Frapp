@@ -42,13 +42,27 @@ function newOnce(): string {
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Posts a form to the console. The browser adds the Origin the server checks. `signal` gives up on it (kit/press.tsx's timeout). */
+/**
+ * The one-time value a press's post carries, by the press's abort signal (kit/press.tsx). A press keeps its value
+ * across Retry, so a retry of a press that timed out but was done on the server is answered "already sent", never done
+ * twice (src/once.ts). A post with no press behind it gets a fresh value.
+ */
+const pressOnces = new WeakMap<AbortSignal, string>();
+
+/** Ties a press's signal to the one-time value its post sends. */
+export function bindOnce(signal: AbortSignal, once: string) {
+  pressOnces.set(signal, once);
+}
+
+export { newOnce };
+
+/** Posts a form to the console. The browser adds the Origin the server checks. `signal` gives up on it (kit/press.tsx's timeout), and names its press's one-time value. */
 export function postForm(path: string, fields: Record<string, string> = {}, signal?: AbortSignal): Promise<Response> {
   return fetch(path, {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: new URLSearchParams({ ...fields, csrf: csrf(), once: newOnce() }).toString(),
+    body: new URLSearchParams({ ...fields, csrf: csrf(), once: (signal && pressOnces.get(signal)) ?? newOnce() }).toString(),
     ...(signal ? { signal } : {}),
   });
 }

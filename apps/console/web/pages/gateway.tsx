@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
-import { answerOf, postForm, ReadFailed } from "../api.js";
+import { postForm, ReadFailed } from "../api.js";
 import { useBack } from "../back.js";
 import { CopyButton } from "../kit/copy.js";
 import { Face } from "../kit/face.js";
@@ -10,7 +10,7 @@ import { Failed } from "../kit/failed.js";
 import { FilterPanel, useFilterPanel } from "../kit/filter-panel.js";
 import { Icon } from "../kit/icon.js";
 import { Menu } from "../kit/menu.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
@@ -148,11 +148,9 @@ export function GatewayPage() {
   /** End this connection: sent at once, the page read again behind it, and the server's notice or problem said in its toast. */
   const end = (id: number, label: string) =>
     void press.run(endKey(id), `End the connection of ${label}`, async (signal): Promise<Outcome> => {
+      // A throw or the press's time running out is said by the press layer itself.
       try {
-        const answer = await answerOf<GatewayAnswer>(await postForm(`/settings/connections/${id}/end`, {}, signal));
-        return "problem" in answer ? { ok: false, words: answer.problem } : { ok: true, words: answer.notice };
-      } catch {
-        return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        return (await readAnswer<GatewayAnswer>(await postForm(`/settings/connections/${id}/end`, {}, signal))).outcome;
       } finally {
         void client.invalidateQueries({ queryKey: GATEWAY_KEY });
       }

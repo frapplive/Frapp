@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
@@ -8,7 +8,7 @@ import { cardAnswerPath, WORK_READ, type CardReply, type DecisionCard, type Task
 import { Button } from "./button.js";
 import { Chip } from "./chip.js";
 import { Icon } from "./icon.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "./press.js";
+import { readAnswer, thrown, usePress, useStillShown, type Outcome } from "./press.js";
 import { StatusMark } from "./status-mark.js";
 
 /**
@@ -16,8 +16,11 @@ import { StatusMark } from "./status-mark.js";
  * so the two places cannot draw one card two ways.
  */
 
-/** What was not done about one card, said on that card. */
-export type Refused = { card: number; words: string } | null;
+/**
+ * What the reader typed or picked on a card and has not had answered yet, by card: a card closes as its answer is sent
+ * (Work, #7647), so a refusal opens it again with what was typed still there.
+ */
+const drafts = new Map<number, { text: string; depth: TaskDepth }>();
 
 /** When a card was asked, as the reader's own clock says it. */
 const askedAt = (iso: string) =>
@@ -54,9 +57,18 @@ export interface CardProps {
  * wait; every other card on the page stays live.
  */
 export function CardView({ card, pending, refused, onAnswer }: CardProps) {
-  const [text, setText] = useState("");
+  const kept = drafts.get(card.id);
+  const [text, setTextNow] = useState(kept?.text ?? "");
   // The depth a build starts at (#7010): its plan's recommendation, which the reader may switch before pressing.
-  const [depth, setDepth] = useState<TaskDepth>(card.depth?.deepOff ? "standard" : (card.depth?.recommended ?? "standard"));
+  const [depth, setDepthNow] = useState<TaskDepth>(kept?.depth ?? (card.depth?.deepOff ? "standard" : (card.depth?.recommended ?? "standard")));
+  const setText = (next: string) => {
+    setTextNow(next);
+    drafts.set(card.id, { text: next, depth });
+  };
+  const setDepth = (next: TaskDepth) => {
+    setDepthNow(next);
+    drafts.set(card.id, { text, depth: next });
+  };
   const sending = pending !== null;
   const mine = pending;
   const send = (event: FormEvent) => {
@@ -242,49 +254,45 @@ export function useCardAnswer({ reread, stay }: { reread: () => Promise<unknown>
   const navigate = useNavigate();
   const press = usePress();
   const [chosen, setChosen] = useState<ReadonlyMap<number, number | "text">>(new Map());
-  const [refused, setRefused] = useState<Refused>(null);
+  // Each card's own refusal: several answers can be on their way at once, and each is said on its own card.
+  const [refused, setRefused] = useState<ReadonlyMap<number, string>>(new Map());
+  const without = <T,>(map: ReadonlyMap<number, T>, card: number) => {
+    const left = new Map(map);
+    left.delete(card);
+    return left;
+  };
   // A press outlives its page (kit/press.tsx): once the page has gone, a yes no longer moves the reader to Work.
-  const shown = useRef(true);
-  useEffect(() => {
-    shown.current = true;
-    return () => {
-      shown.current = false;
-    };
-  }, []);
+  const shown = useStillShown();
 
   const answer = (card: DecisionCard, picked: number | "text", fields: Record<string, string>) => {
     const option = picked === "text" ? null : card.options.find((one) => one.value === picked);
     const label = `${option ? option.label : "Your answer"}: #${card.issue}`;
     void press.run(`card-${card.id}`, label, async (signal): Promise<Outcome> => {
-      setRefused((was) => (was?.card === card.id ? null : was));
+      setRefused((was) => without(was, card.id));
       setChosen((was) => new Map(was).set(card.id, picked));
       stay?.sent(card);
       let outcome: Outcome;
       try {
-        const response = await postForm(cardAnswerPath(card.id), fields, signal);
-        const said = (await response.json().catch(() => null)) as CardReply | null;
-        if (said && ("href" in said || "notice" in said)) {
-          const words = said.notice ?? null;
-          if (stay) stay.done(card, words);
-          else if ("href" in said && shown.current) {
+        const { body: said, outcome: read } = await readAnswer<Exclude<CardReply, { problem: string }>>(await postForm(cardAnswerPath(card.id), fields, signal));
+        outcome = read;
+        if (outcome.ok) {
+          drafts.delete(card.id);
+          if (stay) stay.done(card, outcome.words ?? null);
+          else if (said && "href" in said && shown.current) {
             // The Work page is read afresh when it opens, so the row the build became is there to mark.
             client.removeQueries({ queryKey: WORK_READ.key });
             void navigate(said.href);
           }
-          outcome = { ok: true, words };
-        } else outcome = { ok: false, words: said && "problem" in said ? said.problem : `The console answered ${response.status}.` };
+        }
       } catch {
-        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        outcome = thrown(signal);
       }
       if (!outcome.ok) {
-        setRefused({ card: card.id, words: outcome.words });
+        const words = outcome.words;
+        setRefused((was) => new Map(was).set(card.id, words));
         stay?.failed(card);
       }
-      setChosen((was) => {
-        const left = new Map(was);
-        left.delete(card.id);
-        return left;
-      });
+      setChosen((was) => without(was, card.id));
       void reread();
       return outcome;
     });

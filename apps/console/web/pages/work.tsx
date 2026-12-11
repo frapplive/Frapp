@@ -11,7 +11,7 @@ import { Menu, type MenuItem } from "../kit/menu.js";
 import { resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, thrown, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
@@ -42,22 +42,9 @@ const withLine = (data: WorkData, drawn: (rows: readonly WorkRow[]) => WorkRow[]
   sections: data.sections.map((section) => (section.key === "up_next" ? { ...section, rows: drawn(section.rows) } : section)),
 });
 
-/** The data with one row put back as it was: a press that drew its answer early was refused (#7647). Only that row changes, so another press drawn meanwhile stays. */
-export function withRow(data: WorkData, row: WorkRow): WorkData {
-  return { ...data, sections: data.sections.map((section) => ({ ...section, rows: section.rows.map((one) => (one.key === row.key ? row : one)) })) };
-}
-
 /** The data without one row: a press that takes it out of its section (Granted, Restart) is drawn before the server answers. */
 export function withoutRow(data: WorkData, key: string): WorkData {
   return { ...data, sections: data.sections.map((section) => ({ ...section, rows: section.rows.filter((one) => one.key !== key) })) };
-}
-
-/** The data with a row put back at its place in its section, when a press that took it out was refused. */
-export function withRowAt(data: WorkData, section: string, at: number, row: WorkRow): WorkData {
-  return {
-    ...data,
-    sections: data.sections.map((one) => (one.key !== section || one.rows.some((other) => other.key === row.key) ? one : { ...one, rows: [...one.rows.slice(0, at), row, ...one.rows.slice(at)] })),
-  };
 }
 
 /** The data with one row's press drawn in place: its chip, and its button gone while the press is open. */
@@ -327,7 +314,20 @@ export function WorkPage() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const { data, isError } = useQuery(queryOf<WorkData>(WORK_READ));
+  // What presses on their way look like once done, drawn over every read until each ends (#7647): a re-read another press
+  // asks for keeps them, and a refusal takes away its own drawing alone, so nothing else drawn meanwhile moves back.
+  const [drawings, setDrawings] = useState<ReadonlyMap<string, (data: WorkData) => WorkData>>(new Map());
+  const { data, isError } = useQuery({ ...queryOf<WorkData>(WORK_READ), select: (read: WorkData) => [...drawings.values()].reduce((drawn, one) => one(drawn), read) });
+  const draw = (key: string, drawing: (data: WorkData) => WorkData) => setDrawings((was) => new Map(was).set(key, drawing));
+  const undraw = (key: string) =>
+    setDrawings((was) => {
+      if (!was.has(key)) return was;
+      const left = new Map(was);
+      left.delete(key);
+      return left;
+    });
+  // Each move of Up next is its own press, so three quick arrow presses send three moves.
+  const moves = useRef(0);
   const [said, setSaid] = useState<Said>(null);
   // Every press runs on its own (kit/press.tsx, #7647): its own button waits, the rest of the page stays live, and its toast says how it ended.
   const presses = usePress();
@@ -360,7 +360,8 @@ export function WorkPage() {
       failed: (answered) => {
         const key = answering.current.get(answered.id);
         answering.current.delete(answered.id);
-        if (key) setReviewing(key);
+        // It opens again unless the reader has opened another card meanwhile; its refusal waits on it either way.
+        if (key) setReviewing((was) => was ?? key);
       },
     },
   });
@@ -393,52 +394,43 @@ export function WorkPage() {
   const line = data?.sections.find((section) => section.key === "up_next")?.rows.filter((row) => row.row !== null) ?? [];
   const isMarked = (row: WorkRow) => target === row.key || (row.row !== null && target === `row-${row.row}`);
 
-  /** The row as the page has it now, and where it sits: what a refused press puts back. */
-  const placeOf = (key: string) => {
-    const now = client.getQueryData<WorkData>(WORK_READ.key);
-    for (const section of now?.sections ?? []) {
-      const at = section.rows.findIndex((one) => one.key === key);
-      if (at >= 0) return { section: section.key, at, row: section.rows[at] as WorkRow };
+  /** A press's drawing ends: at once when it was refused, or once the read it asked for has the server's own answer. */
+  const ended = (key: string, outcome: Outcome) => {
+    if (outcome.ok) void reread().finally(() => undraw(key));
+    else {
+      undraw(key);
+      void reread();
     }
-    return null;
+    return outcome;
   };
 
   /**
    * A press the server answers with a notice or a problem (#7647): sent at once as its own press, its toast saying how it
    * ended, and the page read again in the background. `drawn` is what the page looks like once it is done, drawn before
-   * the server answers (Build is in line, Granted and Restart leave Needs you); a refusal puts that row back as it was.
+   * the server answers (Build is in line, Granted and Restart leave Needs you); a refusal takes that drawing away.
    * A notice that belongs to the row is said on it too, unless the press took the row away.
    */
   const pressRow = (row: WorkRow, key: string, label: string, path: string, fields: Record<string, string>, drawn: "chip" | "gone" | null = null) =>
     void presses.run(key, label, async (signal): Promise<Outcome> => {
       setConfirming((was) => (was?.key === row.key ? null : was));
       setSaid((was) => (was?.key === row.key ? null : was));
-      await client.cancelQueries({ queryKey: WORK_READ.key });
-      const was = placeOf(row.key);
-      if (drawn === "chip") client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withChip(before, row.key, { words: "In line", symbol: "wt", href: null, open: true }) : before));
-      if (drawn === "gone") client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withoutRow(before, row.key) : before));
-      const putBack = () => {
-        if (!was) return;
-        client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? (drawn === "gone" ? withRowAt(before, was.section, was.at, was.row) : withRow(before, was.row)) : before));
-      };
+      if (drawn === "chip") draw(key, (now) => withChip(now, row.key, { words: "In line", symbol: "wt", href: null, open: true }));
+      if (drawn === "gone") draw(key, (now) => withoutRow(now, row.key));
       let outcome: Outcome;
       try {
-        const response = await postForm(path, fields, signal);
-        const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
-        if (response.ok) {
-          if (body?.notice && drawn !== "gone") setSaid({ key: row.key, bad: false, words: body.notice });
-          outcome = { ok: true, words: body?.notice ?? null };
-        } else {
-          // The row came to wait on an issue after the page was drawn: the server asks the question this page did not.
-          if (body?.confirm && body.problem) setConfirming({ key: row.key, words: body.problem });
-          outcome = { ok: false, words: body?.problem ?? `The console answered ${response.status}.` };
+        const { body, outcome: read } = await readAnswer<{ notice?: string; problem?: string; confirm?: boolean }>(await postForm(path, fields, signal));
+        outcome = read;
+        if (outcome.ok && outcome.words && drawn !== "gone") setSaid({ key: row.key, bad: false, words: outcome.words });
+        // The row came to wait on an issue after the page was drawn: the server asks the question this page did not,
+        // answered on the row with Start anyway. Sending the same press again would only ask again.
+        if (!outcome.ok && body?.confirm && body.problem) {
+          setConfirming({ key: row.key, words: body.problem });
+          outcome = { ok: false, words: body.problem, retry: false };
         }
       } catch {
-        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        outcome = thrown(signal);
       }
-      if (!outcome.ok && drawn) putBack();
-      void reread();
-      return outcome;
+      return ended(key, outcome);
     });
   const build = (row: WorkRow, at: number) => pressRow(row, `build-${at}`, `Build ${subject(row)}`, `/queue/${at}/build`, {}, "chip");
   const startNow = (row: WorkRow, again = false) => {
@@ -460,44 +452,30 @@ export function WorkPage() {
     const { pull, press: asked } = row.button;
     void presses.run(`fix-${pull}`, `${asked.label}: #${pull}`, async (signal): Promise<Outcome> => {
       setSaid((was) => (was?.key === row.key ? null : was));
-      let outcome: Outcome;
-      try {
-        const response = await postForm(`/pulls/${pull}/fix`, { back: `/pulls/${pull}` }, signal);
-        const body = (await response.json().catch(() => null)) as FixAnswer | null;
-        if (response.ok) {
-          const chip = body && "press" in body ? body.press : null;
-          await client.cancelQueries({ queryKey: WORK_READ.key });
-          if (chip) client.setQueryData<WorkData>(WORK_READ.key, (before) => (before ? withChip(before, row.key, chip) : before));
-          const already = body && "already" in body && body.already ? `A fix of #${pull} was already under way, so no second agent was started.` : null;
-          if (already) setSaid({ key: row.key, bad: false, words: already });
-          outcome = { ok: true, words: already ?? chip?.words ?? null };
-        } else outcome = { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
-      } catch {
-        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
-      }
+      const { body, outcome } = await readAnswer<Exclude<FixAnswer, { problem: string }>>(await postForm(`/pulls/${pull}/fix`, { back: `/pulls/${pull}` }, signal));
       void reread();
-      return outcome;
+      if (!outcome.ok || !body) return outcome;
+      await client.cancelQueries({ queryKey: WORK_READ.key });
+      if (body.press) client.setQueryData<WorkData>(WORK_READ.key, (before) => (before && body.press ? withChip(before, row.key, body.press) : before));
+      const already = body.already ? `A fix of #${pull} was already under way, so no second agent was started.` : null;
+      if (already) setSaid({ key: row.key, bad: false, words: already });
+      return { ok: true, words: already ?? body.press?.words ?? null };
     });
   };
 
-  /** Draws Up next's new order, sends it, and reads the page again. A refusal puts the order back, and its toast says why. */
+  /** Draws Up next's new order, sends it, and reads the page again. A refusal takes back its own new order alone, and its toast says why. */
   const send = (row: WorkRow, key: string, label: string, path: string, fields: Record<string, string>, drawn: (rows: readonly WorkRow[]) => WorkRow[], focus = false) =>
     void presses.run(key, label, async (signal): Promise<Outcome> => {
-      await client.cancelQueries({ queryKey: WORK_READ.key });
-      const before = client.getQueryData<WorkData>(WORK_READ.key);
       setSaid((was) => (was?.key === row.key ? null : was));
-      if (before) client.setQueryData<WorkData>(WORK_READ.key, withLine(before, drawn));
+      draw(key, (now) => withLine(now, drawn));
       if (focus && row.row !== null) setHeld(row.row);
       let outcome: Outcome;
       try {
-        const response = await postForm(path, fields, signal);
-        outcome = response.ok ? { ok: true } : { ok: false, words: ((await response.json().catch(() => null)) as { problem?: string } | null)?.problem ?? `The console answered ${response.status}.` };
+        outcome = (await readAnswer(await postForm(path, fields, signal))).outcome;
       } catch {
-        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        outcome = thrown(signal);
       }
-      if (!outcome.ok && before) client.setQueryData<WorkData>(WORK_READ.key, before);
-      void reread();
-      return outcome;
+      return ended(key, outcome);
     });
   const move = (row: WorkRow, place: Place, keys = false) => {
     if (row.row === null) return;
@@ -505,7 +483,7 @@ export function WorkPage() {
     // Already there: nothing is sent.
     if (reordered(line, id, place).every((one, index) => one.key === line[index]?.key)) return;
     const fields: Record<string, string> = place.to === "before" ? { to: "before", before: String(place.before) } : { to: place.to };
-    send(row, `move-${id}`, `Move ${subject(row)}`, `/queue/${id}/move`, fields, (rows) => reordered(rows, id, place), keys);
+    send(row, `move-${id}-${(moves.current += 1)}`, `Move ${subject(row)}`, `/queue/${id}/move`, fields, (rows) => reordered(rows, id, place), keys);
   };
   const remove = (row: WorkRow) => {
     if (row.row !== null) send(row, `remove-${row.row}`, `Remove ${subject(row)}`, `/queue/${row.row}/cancel`, {}, (rows) => rows.filter((one) => one.key !== row.key));
@@ -589,7 +567,7 @@ export function WorkPage() {
         {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (
           // The card, inside its row: no overlay and no trip to another page. An answer says where the build went, here.
           <div className="wrv">
-            <CardView card={row.button.card} pending={card.chosen.get(row.button.card.id) ?? null} refused={card.refused?.card === row.button.card.id ? card.refused.words : null} onAnswer={(one, chosen, fields) => void card.answer(one, chosen, fields)} />
+            <CardView card={row.button.card} pending={card.chosen.get(row.button.card.id) ?? null} refused={card.refused.get(row.button.card.id) ?? null} onAnswer={(one, chosen, fields) => void card.answer(one, chosen, fields)} />
           </div>
         ) : null}
         {confirming?.key === row.key ? (

@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { postForm } from "../api.js";
 import { Button } from "./button.js";
 import { MOST_TOASTS, PRESS_TIMEOUT_MS, PressProvider, SENT_FADE_MS, TIMED_OUT, trimmed, usePress, type Outcome, type Send, type Toast } from "./press.js";
 
@@ -159,11 +160,76 @@ describe("the press layer (#7647)", () => {
   });
 
   it("shows at most five toasts, dropping the oldest Sent ones first and never one still sending", () => {
-    const toast = (id: number, state: Toast["state"]): Toast => ({ id, key: `k${id}`, label: `#${id}`, state, words: null });
+    const toast = (id: number, state: Toast["state"]): Toast => ({ id, key: `k${id}`, label: `#${id}`, state, words: null, retry: true });
     const many = [toast(1, "failed"), toast(2, "sent"), toast(3, "sending"), toast(4, "sent"), toast(5, "failed"), toast(6, "sending"), toast(7, "sending")];
     const kept = trimmed(many);
     expect(kept).toHaveLength(MOST_TOASTS);
     expect(kept.map((one) => one.id)).toEqual([1, 3, 5, 6, 7]);
     expect(trimmed([toast(1, "sending"), toast(2, "sending"), toast(3, "sending"), toast(4, "sending"), toast(5, "sending"), toast(6, "sending")])).toHaveLength(6);
+  });
+
+  it("sends a Retry with the same one-time value as the press it retries, so the server does it once; a new press gets a new one", async () => {
+    const onces: string[] = [];
+    let status = 503;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: unknown, init?: RequestInit) => {
+        onces.push(new URLSearchParams(String(init?.body)).get("once") ?? "");
+        return new Response(JSON.stringify(status === 200 ? { notice: "Started" } : { problem: "Not yet." }), { status });
+      }),
+    );
+    const send: Send = async (signal) => {
+      const response = await postForm("/settings/accounts/test", {}, signal);
+      return response.ok ? { ok: true } : { ok: false, words: "Not yet." };
+    };
+    render(
+      <PressProvider>
+        <Two a={send} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await within(tray()).findByText("Not sent: Build #1");
+    status = 200;
+    fireEvent.click(within(tray()).getByRole("button", { name: "Retry: Build #1" }));
+    await within(tray()).findByText("Sent: Build #1");
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await waitFor(() => expect(onces).toHaveLength(3));
+    expect(onces[0]).toMatch(/^[A-Za-z0-9_-]{16,}$/);
+    expect(onces[1]).toBe(onces[0]);
+    expect(onces[2]).not.toBe(onces[0]);
+  });
+
+  it("says a quiet press in a toast after all when its page has gone before it ended", async () => {
+    const a = held();
+    function Quiet() {
+      const press = usePress();
+      return (
+        <button type="button" onClick={() => void press.run("save", "Save settings", a.sent, { quiet: true })}>
+          Save
+        </button>
+      );
+    }
+    function Page() {
+      const [shown, setShown] = useState(true);
+      return (
+        <>
+          <button type="button" onClick={() => setShown(false)}>
+            Leave
+          </button>
+          {shown ? <Quiet /> : null}
+        </>
+      );
+    }
+    render(
+      <PressProvider>
+        <Page />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(within(tray()).queryByText(/Save settings/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Leave" }));
+    await a.give({ ok: false, words: "The address is not valid." });
+    expect(within(tray()).getByText("Not sent: Save settings")).toBeTruthy();
+    expect(within(tray()).getByRole("button", { name: "Retry: Save settings" })).toBeTruthy();
   });
 });

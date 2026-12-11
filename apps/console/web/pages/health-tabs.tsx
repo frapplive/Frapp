@@ -6,7 +6,7 @@ import { Failed } from "../kit/failed.js";
 import { Bars } from "../kit/bars.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chart } from "../kit/chart.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, usePress, useStillShown, type Outcome } from "../kit/press.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -140,22 +140,21 @@ export function ErrorsPage() {
   const { data, isError } = useQuery(queryOf<ErrorsData>(errorsRead(search)));
   // Each error is filed as a press of its own (kit/press.tsx, #7647): only its own button waits, and its toast says how it ended.
   const press = usePress();
+  const shown = useStillShown();
   const keyOf = (id: string) => `file-error-${id}`;
   /** "File and plan it": the console files the issue and the page goes to it, where the frame says what came of it. A refusal is said in its toast. */
   const file = (row: ErrorRow) =>
     void press.run(keyOf(row.id), `${row.action.kind === "file" ? row.action.label : "File"}: ${row.title}`, async (signal): Promise<Outcome> => {
-      try {
-        const response = await postForm(`/errors/${row.id}/file`, {}, signal);
-        const body = (await response.json().catch(() => null)) as (ErrorFiled & { again?: boolean }) | null;
-        if (body && "href" in body) {
-          leave.to(body.href);
-          return { ok: true };
-        }
-        void client.invalidateQueries({ queryKey: ["health", "errors"] });
-        return { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
-      } catch {
-        return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      const response = await postForm(`/errors/${row.id}/file`, {}, signal);
+      const { body, outcome } = await readAnswer<ErrorFiled & { again?: boolean }>(response);
+      if (body && "href" in body) {
+        // A press outlives its page: a reader who has gone elsewhere stays there, and the toast says it was filed.
+        if (shown.current) leave.to(body.href);
+        return { ok: true, words: shown.current ? null : `Filed: ${body.href}` };
       }
+      void client.invalidateQueries({ queryKey: ["health", "errors"] });
+      // An answer with nowhere to go did nothing the page can show.
+      return outcome.ok ? { ok: false, words: `The console answered ${response.status}.` } : outcome;
     });
 
   return (

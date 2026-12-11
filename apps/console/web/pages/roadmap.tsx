@@ -6,7 +6,7 @@ import { useFilterPanel } from "../kit/filter-panel.js";
 import { IssuesButtons, IssuesTab } from "./issues-tab.js";
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { NO_ANSWER, TIMED_OUT, usePress, useStillShown, type Outcome } from "../kit/press.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -358,6 +358,7 @@ export function RoadmapPage() {
   const filter = useFilterPanel();
   // Every press runs on its own (kit/press.tsx, #7647): its own button waits, the rest of the page stays live, and its toast says how it ended.
   const presses = usePress();
+  const shown = useStillShown();
 
   useEffect(() => {
     document.title = "Roadmap · Frapp Console";
@@ -390,7 +391,8 @@ export function RoadmapPage() {
       // say in place (a second press, asked to go on) still opens where it points.
       if (said && "href" in said && !("notice" in said && said.notice)) {
         client.removeQueries({ queryKey: WORK_READ.key });
-        void navigate(said.href);
+        // A press outlives its page: a reader who has gone elsewhere stays there.
+        if (shown.current) void navigate(said.href);
         return { ok: true };
       }
       if (said && "notice" in said) return { ok: true, words: said.notice ?? null };

@@ -23,9 +23,11 @@ export function Toasts({ toasts, onRetry, onDismiss }: { toasts: readonly Toast[
           </span>
           {toast.state === "failed" ? (
             <span className="tsa">
-              <button type="button" className="btn gh" onClick={() => onRetry(toast.id)} aria-label={`Retry: ${toast.label}`}>
-                Retry
-              </button>
+              {toast.retry ? (
+                <button type="button" className="btn gh" onClick={() => onRetry(toast.id)} aria-label={`Retry: ${toast.label}`}>
+                  Retry
+                </button>
+              ) : null}
               <button type="button" className="btn gh" onClick={() => onDismiss(toast.id)} aria-label={`Dismiss: ${toast.label}`}>
                 Dismiss
               </button>

@@ -1,13 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { answerOf, postForm, signOut } from "../api.js";
+import { postForm, signOut } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Face } from "../kit/face.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { PageHeader } from "../kit/page-header.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, usePress, type Outcome } from "../kit/press.js";
 import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
@@ -18,11 +18,9 @@ import { Notice, type Line } from "../kit/notice.js";
 function useSettingsSend() {
   const client = useQueryClient();
   return async (path: string, fields: Record<string, string>, signal: AbortSignal): Promise<Outcome> => {
+    // A throw or the press's time running out is said by the press layer itself.
     try {
-      const answer = await answerOf<SettingsAnswer>(await postForm(path, fields, signal));
-      return "problem" in answer ? { ok: false, words: answer.problem } : { ok: true, words: answer.notice };
-    } catch {
-      return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      return (await readAnswer<SettingsAnswer>(await postForm(path, fields, signal))).outcome;
     } finally {
       void client.invalidateQueries({ queryKey: SETTINGS_READ.key });
     }

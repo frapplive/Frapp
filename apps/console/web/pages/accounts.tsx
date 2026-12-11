@@ -71,7 +71,7 @@ function useAccountsSend() {
 }
 
 /** An answer as a press's outcome. A notice the server marks bad (a test agent that did not start) is not done, so its toast offers Retry. */
-const outcomeOf = (answer: AccountsAnswer): Outcome => ("problem" in answer ? { ok: false, words: answer.problem } : answer.bad ? { ok: false, words: answer.notice } : { ok: true, words: answer.notice || null });
+const accountOutcome = (answer: AccountsAnswer): Outcome => ("problem" in answer ? { ok: false, words: answer.problem } : answer.bad ? { ok: false, words: answer.notice } : { ok: true, words: answer.notice || null });
 /** The words a quiet press left, for a dialog's own Refusal. */
 const refusalOf = (outcome: Outcome | null) => (outcome && !outcome.ok ? outcome.words : null);
 
@@ -141,7 +141,7 @@ function LimitControl({ account, data }: { account: AccountRow; data: AccountsDa
   if (account.presses.includes("clear_limit"))
     return (
       <span className="alim">
-        <Button quiet pending={press.pending(key)} onPress={() => void press.run(key, `${account.label}: its limit has lifted`, async (signal) => outcomeOf(await send(LIMIT_CLEAR_PATH, { label: account.label }, signal)))}>
+        <Button quiet pending={press.pending(key)} onPress={() => void press.run(key, `${account.label}: its limit has lifted`, async (signal) => accountOutcome(await send(LIMIT_CLEAR_PATH, { label: account.label }, signal)))}>
           Its limit has lifted
         </Button>
       </span>
@@ -152,7 +152,7 @@ function LimitControl({ account, data }: { account: AccountRow; data: AccountsDa
       className="alim"
       onSubmit={(event) => {
         event.preventDefault();
-        void press.run(key, `Mark ${account.label} at its limit`, async (signal) => outcomeOf(await send(LIMIT_PATH, { label: account.label, hours }, signal)));
+        void press.run(key, `Mark ${account.label} at its limit`, async (signal) => accountOutcome(await send(LIMIT_PATH, { label: account.label, hours }, signal)));
       }}
     >
       <label className="mu">
@@ -182,7 +182,7 @@ function AccountRowView({ account, data }: { account: AccountRow; data: Accounts
     return {
       onPress: () =>
         void press.run(key, depth === "deep" ? `Test the deep task of ${account.label}` : `Start a test agent in ${account.label}`, async (signal) =>
-          outcomeOf(await send(ACCOUNTS_TEST_PATH, { label: account.label, ...(depth === "deep" ? { depth } : {}) }, signal)),
+          accountOutcome(await send(ACCOUNTS_TEST_PATH, { label: account.label, ...(depth === "deep" ? { depth } : {}) }, signal)),
         ),
       disabled: press.pending(key),
     };
@@ -277,7 +277,7 @@ function useAddressForm(label: string, from: "setup" | "replace", onSaved: (answ
       key,
       `Save the start address of ${label}`,
       async (signal) =>
-        outcomeOf(
+        accountOutcome(
           await send(ACCOUNTS_ADDRESS_PATH, fields, signal, (said) => {
             if ("href" in said) onSaved(said);
           }),
@@ -353,7 +353,7 @@ function SetupDialog({ account, data, step, depth, onLine }: { account: AccountR
   const [testProblem, setTestProblem] = useState<string | null>(null);
   const startTest = async () => {
     setTestProblem(null);
-    const outcome = await press.run(testKey, `Start a test agent in ${label}`, async (signal) => outcomeOf(await send(ACCOUNTS_TEST_PATH, { label, from: "setup", ...(deep ? { depth } : {}) }, signal)), { quiet: true });
+    const outcome = await press.run(testKey, `Start a test agent in ${label}`, async (signal) => accountOutcome(await send(ACCOUNTS_TEST_PATH, { label, from: "setup", ...(deep ? { depth } : {}) }, signal)), { quiet: true });
     setTestProblem(refusalOf(outcome));
     if (outcome?.ok && outcome.words) onLine({ bad: false, words: outcome.words });
   };
@@ -504,7 +504,7 @@ function RemoveDialog({ account, depth }: { account: AccountRow; depth: TaskDept
       key,
       deep ? `Remove the deep task of ${account.label}` : `Remove the start address of ${account.label}`,
       async (signal) =>
-        outcomeOf(
+        accountOutcome(
           await send(ACCOUNTS_REMOVE_PATH, { label: account.label, typed, ...(deep ? { depth } : {}) }, signal, (said) => {
             if ("problem" in said) return;
             carryLine(ACCOUNTS_PATH, said.notice);

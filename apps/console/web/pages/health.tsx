@@ -5,7 +5,7 @@ import { useLocation } from "react-router";
 import { getJson, leave, postForm } from "../api.js";
 import { Failed } from "../kit/failed.js";
 import { Button, LinkButton } from "../kit/button.js";
-import { NO_ANSWER, outcomeOf, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, usePress, type Outcome } from "../kit/press.js";
 import { Chart } from "../kit/chart.js";
 import { MeterCell, useMinute } from "../kit/meter.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
@@ -125,15 +125,12 @@ export function HealthPage() {
   /** "Investigate" (#7059): the press is the yes to look. Its toast says what came of it, and the rows are read again. */
   const investigate = (number: number) =>
     void press.run(`investigate-${number}`, `Investigate #${number}`, async (signal): Promise<Outcome> => {
-      let outcome: Outcome;
+      // A throw or the press's time running out is said by the press layer itself.
       try {
-        const response = await postForm(`/issues/${number}/investigate`, { back: HEALTH_PATH }, signal);
-        outcome = outcomeOf(response, (await response.json().catch(() => null)) as { notice?: string; problem?: string } | null);
-      } catch {
-        outcome = { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        return (await readAnswer(await postForm(`/issues/${number}/investigate`, { back: HEALTH_PATH }, signal))).outcome;
+      } finally {
+        void client.invalidateQueries({ queryKey: HEALTH_READ.key });
       }
-      void client.invalidateQueries({ queryKey: HEALTH_READ.key });
-      return outcome;
     });
 
   return (
@@ -256,18 +253,15 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
       key,
       `Sign in as ${account.label}`,
       async (signal): Promise<Outcome> => {
-        try {
-          const response = await postForm(METER_CONNECT_PATH, { step: "finish", label: account.label, code: code.trim() }, signal);
-          const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
-          if (body && "done" in body) {
-            setDone({ email: body.email ?? null });
-            // Signed in, though the meter did not answer: said beside who signed in.
-            return body.problem ? { ok: false, words: body.problem } : { ok: true };
-          }
-          return { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
-        } catch {
-          return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        const response = await postForm(METER_CONNECT_PATH, { step: "finish", label: account.label, code: code.trim() }, signal);
+        const { body, outcome } = await readAnswer<MeterConnectAnswer>(response);
+        if (body && "done" in body) {
+          setDone({ email: body.email ?? null });
+          // Signed in, though the meter did not answer: said beside who signed in.
+          return body.problem ? { ok: false, words: body.problem } : { ok: true };
         }
+        // An answer that is neither done nor a refusal did nothing the page can show.
+        return outcome.ok ? { ok: false, words: `The console answered ${response.status}.` } : outcome;
       },
       { quiet: true },
     );
@@ -357,21 +351,18 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
   /** Sends one step; its toast says how it ended. Begin opens the sign-in with the link it answered. */
   const press = (step: MeterStep) =>
     void presses.run(keyOf(step), labelOf(step), async (signal): Promise<Outcome> => {
-      try {
-        const response = await postForm(METER_CONNECT_PATH, { step, label: account.label }, signal);
-        const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
-        if (body && "link" in body) {
-          setLink(body.link);
-          return { ok: true };
-        }
-        if (body && "done" in body) {
-          void client.invalidateQueries({ queryKey: AGENTS_READ.key });
-          return { ok: true, words: step === "test" ? "Test sent" : null };
-        }
-        return { ok: false, words: body && "problem" in body ? body.problem : `The console answered ${response.status}.` };
-      } catch {
-        return { ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      const response = await postForm(METER_CONNECT_PATH, { step, label: account.label }, signal);
+      const { body, outcome } = await readAnswer<MeterConnectAnswer>(response);
+      if (body && "link" in body) {
+        setLink(body.link);
+        return { ok: true };
       }
+      if (body && "done" in body) {
+        void client.invalidateQueries({ queryKey: AGENTS_READ.key });
+        return { ok: true, words: step === "test" ? "Test sent" : null };
+      }
+      // An answer that is neither a link, done, nor a refusal did nothing the page can show.
+      return outcome.ok ? { ok: false, words: `The console answered ${response.status}.` } : outcome;
     });
   const menu = account.menu;
   const items: MenuItem[] = [];

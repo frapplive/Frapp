@@ -421,6 +421,9 @@ describe("presses that run side by side (#7647)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     await waitFor(() => expect(posts(asked)).toContain("POST /queue/25/cancel"));
     await give("/queue/26/build", 200, { notice: "#6 added · 1st up next" });
+    // #6's answer reads the page again, which has not changed yet: #5 and #7, still on their way, stay drawn in line.
+    await waitFor(() => expect(asked.filter((one) => one === "/work.json").length).toBeGreaterThan(1));
+    for (const number of [5, 7]) expect(within(rowEl(`issue-${number}`)).getByText("In line")).toBeTruthy();
     await give("/queue/25/build", 200, { notice: "#5 added · 2nd up next" });
     await give("/queue/27/build", 200, { notice: "#7 added · 3rd up next" });
     for (const number of [5, 6, 7]) expect(await within(tray()).findByText(`Sent: Build #${number} Title issue-${number}`)).toBeTruthy();
@@ -436,9 +439,32 @@ describe("presses that run side by side (#7647)", () => {
     expect(await within(tray()).findByText("Not sent: Build #6 Title issue-6")).toBeTruthy();
     expect(within(tray()).getByText("Only the owner builds.")).toBeTruthy();
     expect(within(tray()).getByRole("button", { name: "Retry: Build #6 Title issue-6" })).toBeTruthy();
-    // Only the refused row is put back; the other press is still on its way.
+    // Only the refused row is put back; the other press, still on its way, stays drawn.
     expect(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" })).toBeTruthy();
+    expect(within(rowEl("issue-6")).queryByText("In line")).toBeNull();
+    expect(within(rowEl("issue-7")).getByText("In line")).toBeTruthy();
     expect(within(tray()).getByText("Sending: Build #7 Title issue-7")).toBeTruthy();
+  });
+
+  it("takes a Granted row out of Needs you at once, and puts it back where it was when refused", async () => {
+    const data: WorkData = { ...BUILDS, sections: [{ ...BUILDS.sections[0]!, rows: [row("gaps-a", { button: { kind: "grant", gaps: [3] } }), ...BUILDS.sections[0]!.rows] }] };
+    const { give } = await held(data);
+    fireEvent.click(within(rowEl("gaps-a")).getByRole("button", { name: "Granted: Title gaps-a" }));
+    await waitFor(() => expect(rowEl("gaps-a")).toBeNull());
+    await give("/gaps/granted", 403, { problem: "Only the owner marks it." });
+    expect(await within(tray()).findByText("Not sent: Granted: Title gaps-a")).toBeTruthy();
+    await waitFor(() => expect([...document.querySelectorAll("#needs_you .wr")].map((one) => one.id)).toEqual(["gaps-a", "issue-5", "issue-6", "issue-7"]));
+  });
+
+  it("offers no Retry when Start now is answered with a question, which is asked on its row", async () => {
+    const data: WorkData = { ...BUILDS, sections: [{ ...BUILDS.sections[0]!, rows: [row("issue-5", { row: 25, menu: { move: false, startNow: true, confirm: null, remove: false, release: false } })] }] };
+    const { give } = await held(data);
+    fireEvent.click(within(rowEl("issue-5")).getByRole("button", { name: "More for #5 Title issue-5" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Start now" }));
+    await give("/queue/25/start-now", 409, { confirm: true, problem: "#5 waits for #2, which is still open. Start anyway?" });
+    expect(await screen.findByRole("group", { name: "Start #5 Title issue-5 now?" })).toBeTruthy();
+    expect(within(tray()).getByText("Not sent: Start now #5 Title issue-5")).toBeTruthy();
+    expect(within(tray()).queryByRole("button", { name: /^Retry/ })).toBeNull();
   });
 
   it("answers a plan's card while another row's press is still on its way", async () => {
@@ -453,5 +479,17 @@ describe("presses that run side by side (#7647)", () => {
     await give("/cards/7/answer", 409, { problem: "A newer plan was posted on #1." });
     const card = await screen.findByRole("article", { name: "A thin scroll bar" });
     expect(within(card).getByText("Not done. A newer plan was posted on #1.")).toBeTruthy();
+  });
+
+  it("opens a refused card again with what the reader typed still there", async () => {
+    const { give } = await held(DATA);
+    fireEvent.click(within(rowEl("issue-1")).getByRole("button", { name: "Review the plan: #1 Title issue-1" }));
+    const card = screen.getByRole("article", { name: "A thin scroll bar" });
+    fireEvent.change(within(card).getByRole("textbox", { name: "Your own answer to: A thin scroll bar" }), { target: { value: "Make it thinner" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(screen.queryByRole("article", { name: "A thin scroll bar" })).toBeNull());
+    await give("/cards/7/answer", 409, { problem: "A newer plan was posted on #1." });
+    const again = await screen.findByRole("article", { name: "A thin scroll bar" });
+    expect((within(again).getByRole("textbox", { name: "Your own answer to: A thin scroll bar" }) as HTMLTextAreaElement).value).toBe("Make it thinner");
   });
 });
