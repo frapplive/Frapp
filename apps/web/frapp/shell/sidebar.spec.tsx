@@ -93,7 +93,7 @@ describe("the sidebar's places", () => {
     expect(screen.queryByRole("button", { name: "More" })).toBeNull();
   });
 
-  it("puts the Directory and Recruitment under More for those who have them", async () => {
+  it("puts the Directory, Recruitment and Photos under More for those who have them", async () => {
     data.permissions = ["members:view", "rush:view"];
     const user = userEvent.setup();
     draw();
@@ -103,7 +103,7 @@ describe("the sidebar's places", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((row) => row.textContent),
-    ).toEqual(["Directory", "Recruitment"]);
+    ).toEqual(["Directory", "Recruitment", "Photos"]);
   });
 
   it("leaves out a place the chapter turned off", () => {

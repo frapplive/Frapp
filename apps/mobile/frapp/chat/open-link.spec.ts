@@ -169,7 +169,7 @@ describe("a record's link, on the phone's new chat (#7609)", () => {
     [`/events?minutes=${ID}`, `/x/minutes?id=${ID}`],
     [`/members?member=${ID}`, `/x/member?member=${ID}`],
     [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
-    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/photos?album=${ID}`, `/x/photo-album?id=${ID}`],
     [`/events?event=${ID}`, `/x/event?id=${ID}`],
     [`/activity?task=${ID}`, `/x/task?id=${ID}`],
   ])("pushes %s's screen over the chat", (address, path) => {

@@ -121,6 +121,11 @@ const WEB_PLUMBING_MODULES = [
   // so a photo set from either is the same file. It imports only
   // `@repo/validation`.
   "downscale-image",
+  // How a stored photo draws while it loads: the preview copy first, the
+  // original when it fails, over its ThumbHash blur (#7694, Photos' albums).
+  // One rule for both trees' albums and chat. It reads only
+  // `chat/photo-preview`, above.
+  "photo-image",
   // An open thread (#6450 step 2): its replies' own cache, fed by the open
   // channel's realtime and backfilled after a gap, its read cursor, the
   // member's follow, and who is typing in it. One thread cache per browser,

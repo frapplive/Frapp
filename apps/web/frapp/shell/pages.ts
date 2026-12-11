@@ -16,10 +16,11 @@ import {
  *
  * A page keeps today's address until the flip decides otherwise
  * (`spec/ui/cutover.md`), so Calendar is at `/events`, Resources at
- * `/documents`, the Directory at `/members` and Recruitment at `/rush`.
+ * `/documents`, the Directory at `/members`, Recruitment at `/rush` and
+ * Photos at `/photos`.
  */
 
-/** The sidebar's own rows (Paul, 2026-11-30: More holds Directory and Recruitment). */
+/** The sidebar's own rows (Paul, 2026-11-30: More holds Directory and Recruitment; 2026-12-11: and Photos). */
 export type ShellRowId = "messages" | "calendar" | "resources" | "more";
 
 export type ShellPage = {
@@ -64,6 +65,8 @@ export const PLACE_PATHS = {
   resources: "/documents",
   directory: "/members",
   recruitment: "/rush",
+  // The chapter's albums (3H, #7694), at today's address.
+  photos: "/photos",
   // The Settings window at Chapter (3F, #6456): the chapter's name opens it.
   chapterSettings: "/settings/chapter",
 } as const satisfies Record<ShellPlace, string>;
@@ -124,6 +127,12 @@ export const SHELL_PAGES: readonly ShellPage[] = [
   {
     path: PLACE_PATHS.recruitment,
     title: SHELL_PLACE_NAMES.recruitment,
+    row: "more",
+    closes: true,
+  },
+  {
+    path: PLACE_PATHS.photos,
+    title: SHELL_PLACE_NAMES.photos,
     row: "more",
     closes: true,
   },

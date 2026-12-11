@@ -1050,7 +1050,7 @@ export function Conversation({
             line: albumMadeLine(album.title),
             action: {
               label: ALBUM_OFFER_WORDS.openAlbum,
-              // Photos is still today's page: its address, not an import.
+              // Photos' own address, which the new Photos serves (#7694).
               onAction: () => router.push(albumAddress(album.id)),
             },
           });

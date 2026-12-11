@@ -85,10 +85,10 @@ const madeFor = new Map<string, { id: string; title: string }>();
 const TILES_SHOWN = 10;
 
 /**
- * Make an album from a burst: the photos, one title, Create album. Today's New
- * album and Add photos are legacy screens the new tree can't open, so this
- * asks the same two things of the API they do: make the album, then add the
- * chat photos to it by their attachment ids.
+ * Make an album from a burst: the photos, one title, Create album. The burst's
+ * photos are already picked, so this asks the API what Photos' New album and
+ * Add photos do in one dialog: make the album, then add the chat photos to it
+ * by their attachment ids.
  */
 export function MakeAlbumDialog({
   channelId,

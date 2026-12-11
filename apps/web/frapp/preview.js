@@ -49,6 +49,7 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/backwork/upload",
   "/members",
   "/rush",
+  "/photos",
   "/ask",
   "/profile",
   "/settings",
@@ -230,6 +231,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // exists), and a member open beside the list (`member`). Today's `new`
   // stays on today's page.
   "/members": Object.freeze(["tab", "member", "sort"]),
+  // Photos (3H, #7694): an album open in place of the grid (`album`) and
+  // its Add photos (`panel=add`), today's two parameters.
+  "/photos": Object.freeze(["album", "panel"]),
   // Settings' old links (3F10, #7452): today's Chapter settings rail
   // (`tab`, a row's `page`, a tier, role, group, class or field), a search's
   // `setting`, an old `module` jump, and your own settings' `section` (sent
