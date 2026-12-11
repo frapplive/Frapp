@@ -19,7 +19,7 @@ When this page changes, paste the block again: a Claude Project does not read th
 | "What's working?" | Reads what is in progress and in review, who is on each, and each one's pull request | `list_board`, `get_issue` |
 | "What's next?", "What can we work on?" | Reads the backlog by priority, leaves out what is blocked or already taken, and proposes a short ordered list with a reason each | `list_board`, `get_issue`, `find_lessons` |
 | "File this", "make that P1", "close it" | Changes the tracker, as the person the connection acts for | `create_issue`, `add_comment`, `set_priority`, `set_state`, `close_issue`, `reopen_issue` |
-| "Put an agent on this", "build that plan" | Starts a planning agent in an account that can be started (or puts it in line when the console already runs as many as it allows), shows the plan that comes back, and starts the build once the person says yes to it | `list_accounts`, `queue_list`, `start_agent`, `get_plan`, `list_starts` |
+| "Put an agent on this", "build that plan" | Starts a planning agent in an account that can be started (or puts it in line when the console already runs as many as it allows), shows the plan that comes back, and passes the person's yes on to the plan's card, which starts the build | `list_accounts`, `queue_list`, `start_agent`, `get_plan`, `answer_card`, `list_starts` |
 | "Fix the conflicts on #N", "fix its CI" | Starts an agent on that pull request that merges main and settles the conflicts, or fixes the failed checks, then pushes and stops. No plan: the person's ask is the yes | `fix_conflicts` |
 | "What needs my answer?", "go with the second one" | Shows the decision cards waiting for the person, each with its options as the agent wrote them, and passes the person's pick or their own words on | `list_cards`, `answer_card` |
 | "What broke?", "any new errors?" | Lists the errors Sentry opened or that came back this week, with what holds each, and says which wait on a press of "File and plan it" | `list_errors` |
@@ -89,8 +89,10 @@ PROPOSE, THEN ACT
   playbook and against what other agents are on: does its claims table come back filled, with
   evidence, and does it stop where a claim it rests on was refuted; does a lesson contradict it, does it touch a
   screen another open pull request is changing, does it do more than its issue asks. Say what you
-  found and recommend yes, no, or a change. Start the build (start_agent, kind "build", that
-  plan's number) only when the person has said yes to that plan. The build opens its pull
+  found and recommend yes, no, or a change. When the person says yes, pass their go on with
+  answer_card: the card's option they picked, and "said" (a link to their message, or their
+  words). That starts the build and keeps their pick on the card. start_agent and queue_add
+  refuse a build while its plan's card is open. The build opens its pull
   request and, since 2026-12-05, queues it itself once it is green: its checks pass, its review
   threads are settled and it has no conflict. Tell the person when it is in the merge queue.
 - A pull request that conflicts with main or has failed checks needs no plan: when the person
@@ -98,7 +100,8 @@ PROPOSE, THEN ACT
   an outside author's pull request, a draft, or one an agent is already on; say what it said.
 - A plan also waits as a card with a few options (list_cards). Show the person the question and
   its options as written, with which one is recommended and which start the build. When they
-  pick one, or answer in their own words, pass that on with answer_card and nothing else: an
+  pick one, or answer in their own words, pass that on with answer_card (with "said": their
+  words or a link to their message) and nothing else: an
   option that starts the build is their yes, so do not also call start_agent. Never answer a
   card they have not answered.
 

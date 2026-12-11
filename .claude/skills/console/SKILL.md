@@ -134,6 +134,16 @@ lesson so it stops being handed out.
 after which the repository carries it and the console stops handing it over. A lesson agents keep
 disputing stops being handed over, and a person retires it.
 
+## A person's go on a plan
+
+When a person says go on a plan in your chat, pass it on to the plan's card, never around it: the
+card keeps which option they picked and whose go it was (#7019). Use `answer_card` with the option
+they picked and `said` (a link to their message, or their words). Or use `start_agent` or
+`queue_add` kind `build` with `option` and `said`, when you also name an account or an `after`.
+Either way the card is answered and the build starts. Without `option`, a build on a plan whose card
+is open is refused, and the refusal names the card's options. `list_accounts` gives a waiting
+plan's card number.
+
 ## What never goes through the console
 
 Merging, anything in production, and secrets are not tools and will not be: they stay with a

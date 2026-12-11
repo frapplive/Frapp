@@ -120,6 +120,8 @@ const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
     answerText: null,
     answeredBy: null,
     answeredAt: null,
+    said: null,
+    relayedBy: null,
     askedAt: ago(10),
     facts: { outcome: null, changes: [], youWillSee: [], size: null },
     pull: null,
@@ -496,6 +498,26 @@ describe("what was the Inbox's, on Work (#7600)", () => {
     expect(keys(data, "done")).toEqual(["answered-5", "pull-70"]);
     expect(find(data, "answered-5")).toMatchObject({ title: "Question 5?", href: "/issues/60", mark: { symbol: "ok", word: "Answered" }, button: null, track: [] });
     expect(find(data, "answered-5")?.detail).toContain("octo-owner");
+  });
+
+  it("says a go passed on from a chat was picked in chat, by which connection, with the person's link or words (#7019)", () => {
+    const relayed = { connectionId: 4, label: "Paul Personal" };
+    const linked = ask(6, 61, { state: "answered", answerOption: 0, answeredBy: "octo-owner", answeredAt: ago(1), relayedBy: relayed, said: "https://claude.ai/chat/abc" });
+    const worded = ask(7, 62, { state: "answered", answerOption: 0, answeredBy: "octo-owner", answeredAt: ago(2), relayedBy: relayed, said: `Go. ${"x".repeat(200)}` });
+    const typed = ask(8, 63, { state: "answered", answerText: "Not this week", answeredBy: "octo-owner", answeredAt: ago(3), relayedBy: relayed });
+    const notLink = ask(9, 64, { state: "answered", answerOption: 0, answeredBy: "octo-owner", answeredAt: ago(4), relayedBy: relayed, said: "http://example.com/go" });
+    const pressed = ask(10, 65, { state: "answered", answerOption: 0, answeredBy: "octo-owner", answeredAt: ago(5) });
+    const data = workData(input({ answered: [linked, worded, typed, notLink, pressed] }));
+    expect(find(data, "answered-6")?.detail).toMatch(/^Picked in chat: Build it as written, relayed by Paul Personal · octo-owner/);
+    expect(find(data, "answered-6")?.said).toEqual({ href: "https://claude.ai/chat/abc" });
+    expect(find(data, "answered-7")?.said).toEqual({ words: `Go. ${"x".repeat(156)}…` });
+    expect(find(data, "answered-8")?.detail).toMatch(/^Answered in chat: Not this week, relayed by Paul Personal/);
+    expect(find(data, "answered-8")?.said).toBeUndefined();
+    // Only an https address is drawn as a link.
+    expect(find(data, "answered-9")?.said).toEqual({ words: "http://example.com/go" });
+    // A press on Work reads as before.
+    expect(find(data, "answered-10")?.detail).toMatch(/^Build it as written · octo-owner/);
+    expect(find(data, "answered-10")?.said).toBeUndefined();
   });
 
   it("counts for the sidebar exactly the rows Needs you draws", () => {

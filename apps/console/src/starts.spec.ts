@@ -726,7 +726,15 @@ describe("the tools for starting agents", () => {
     await expect(toolNamed("start_agent")?.run(context("planner"), { issue: 1, kind: "build", plan })).rejects.toThrow(/does not start its build/);
     await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "build" })).rejects.toThrow(new RegExp(`Plan ${plan} waits on #1`));
     await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "build", plan: plan + 9 })).rejects.toThrow(/newer plan/);
-    expect(await run("start_agent", "hub", { issue: 1, kind: "build", plan, account: "account a" })).toMatchObject({ kind: "build", issue: 1, account: "Account A" });
+    // While the plan's card is open, the go goes through answer_card, which keeps the pick and the person's words (#7019).
+    await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "build", plan, account: "account a" })).rejects.toThrow(
+      new RegExp(`Plan ${plan} waits on card \\d+\\. Pass on the person's pick with answer_card: card \\d+, option N \\(1 "Build it", 2 "Hold"\\)`),
+    );
+    const card = (await run("get_plan", "hub", { plan })).card as { question: string };
+    expect(card.question).toBe("Build the plan for #1?");
+    const listed0 = (await run("list_cards", "hub")).cards as { card: number; plan: number }[];
+    const answered = await run("answer_card", "hub", { card: listed0.find((one) => one.plan === plan)?.card, option: 1, said: "Go ahead with it." });
+    expect(answered).toMatchObject({ changed: true, account: "Account A", answer: { picked: "Build it", relayed_by: "Account A", said: "Go ahead with it." } });
     // The build just started has not checked in: a second start on #1 is refused, naming it, until it is sent with again (#6950).
     await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "plan" })).rejects.toThrow(
       "Account A's agent was started to build it and has not checked in yet, started just now, on #1. Ask the person you act for; if they want a second agent on it, send again: true.",

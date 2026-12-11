@@ -538,7 +538,7 @@ export function createQueue({
     // A build in line is its plan's yes (#7187), so its plan's card is not left open: rows queued before that was so, or whose
     // card a failed press opened again, are put right here. The card is answered by whoever asked for the build.
     const { rows: closed } = await db.query(
-      "update console.agent_cards c set state = 'answered', answered_by_github_id = q.by_github_id, answered_by_login = q.by_login, answered_at = $1 from console.agent_queue q " +
+      "update console.agent_cards c set state = 'answered', answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, answered_by_github_id = q.by_github_id, answered_by_login = q.by_login, answered_at = $1 from console.agent_queue q " +
         `where q.plan_id = c.plan_id and q.kind = 'build' and q.state in ${IN_LINE} and c.state = 'open' returning c.id`,
       [now()],
     );
@@ -706,7 +706,7 @@ export function createQueue({
    */
   async function yesOnCard(tx: Db, plan: number, ask: QueueAsk, row: number): Promise<void> {
     const { rows } = await tx.query<{ id: string | number; issue: number }>(
-      "update console.agent_cards set state = 'answered', answer_option = null, answer_text = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open' returning id, issue",
+      "update console.agent_cards set state = 'answered', answer_option = null, answer_text = null, answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open' returning id, issue",
       [plan, ask.by.githubId, ask.by.login, now()],
     );
     for (const card of rows) {

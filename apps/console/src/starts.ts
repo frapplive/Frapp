@@ -1334,7 +1334,7 @@ export function createStarts({
     if (waiting) {
       await db.query("update console.agent_plans set state = 'built', build_start_id = $2, decided_by_login = $3, decided_at = $4 where id = $1 and state = 'waiting'", [waiting.id, id, ask.by.login, now()]);
       // A yes given from the issue's page or by a tool answers the plan's card too. One answered on the card itself is already closed, with its answer.
-      await db.query("update console.agent_cards set state = 'answered', answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open'", [waiting.id, ask.by.githubId, ask.by.login, now()]);
+      await db.query("update console.agent_cards set state = 'answered', answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open'", [waiting.id, ask.by.githubId, ask.by.login, now()]);
     }
     return { id, account: account.label, accountGithubId: account.githubId, accountLogin: account.login, kind: ask.kind, issue: ask.issue, sessionUrl: fired.sessionUrl };
   }
@@ -1580,7 +1580,8 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
         // Its row in the start queue waits for a yes again, as the plan does (#7018).
         await lineUpGivenBack(tx, start, now);
         await tx.query(
-          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, returned_start = $2 " +
+          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, " +
+            "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, returned_start = $2 " +
             "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
             // Only a card whose answer was this yes: an option that builds, or none (the yes given from the issue's page or a tool). A "Hold", or words typed, stays.
             "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",
