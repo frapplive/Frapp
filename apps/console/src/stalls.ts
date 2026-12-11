@@ -22,7 +22,8 @@
  *   pull request open. Each says who it waits on instead.
  * - **Out of usage is never stuck either (#7173):** a claim whose last
  *   account is at its usage limit, with a reset time still ahead
- *   (`console.account_limits`, usage.ts), waits on that reset. Nothing can
+ *   (`console.account_limits`, usage.ts, or its own fresh meter reading at
+ *   100%, account-hold.ts, #7769), waits on that reset. Nothing can
  *   happen on it until then, so it is not flagged and not released, and the
  *   moment the limit lifts counts as its last activity: the flag time starts
  *   from when the account came back. A limit with no reset time changes
@@ -31,7 +32,9 @@
  *   the limit was said, and, for a limit an agent reported, it was reported
  *   by this claim's own agent or within the flag time of its last call. So
  *   a limit the account reaches later on other work, or a stale mark that
- *   is cleared, never revives a claim that was already abandoned.
+ *   is cleared, never revives a claim that was already abandoned. A meter
+ *   reading has no time it was said, so it holds a claim only while its
+ *   agent's last activity is within the flag time of now.
  * - **Flagged:** claimed, not waiting, and no activity for the flag time
  *   (`stall_flag_hours`, settings.ts). It shows in Work's Needs you
  *   (#7646), on the issue, and in `list_board` and `get_issue`.
@@ -46,6 +49,7 @@
  *   reads it fresh from the copy and the fix rule (fixes.ts).
  */
 
+import { holdKey, laterOf, meterHolds } from "./account-hold.js";
 import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { CONSOLE_ACTOR, type Acts, type Asker } from "./github-act.js";
@@ -115,7 +119,7 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
   );
   if (issues.length === 0) return [];
   const numbers = issues.map((issue) => issue.number);
-  const [sessions, starts, plans, cards, limits, settings] = await Promise.all([
+  const [sessions, starts, plans, cards, limits, settings, meter] = await Promise.all([
     db.query<{ working_on: number; last_seen_at: Date | string; state: string | null; branch: string | null; label: string; github_id: string | number }>(
       "select s.working_on, s.last_seen_at, s.state, s.branch, c.label, c.github_id from console.agent_sessions s " +
         "join console.agent_connections c on c.id = s.connection_id where s.working_on = any($1::int[]) order by s.last_seen_at desc",
@@ -133,6 +137,8 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
       "select github_id, label, hit_at, until, by_agent from console.account_limits where until is not null",
     ),
     stallSettings(db),
+    // An account its own fresh meter calls out (account-hold.ts), which no agent may have said (#7769).
+    meterHolds(db, now),
   ]);
   const limitOf = new Map(limits.rows.map((row): [string, Limit] => [`${Number(row.github_id)}:${row.label}`, { hitAt: new Date(row.hit_at), until: new Date(row.until), byAgent: row.by_agent }]));
   const branches = [...new Set(sessions.rows.flatMap((row) => (row.branch ? [row.branch] : [])))];
@@ -175,7 +181,12 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
     const lastGithubId = by ? Number(by.github_id) : newestStart ? Number(newestStart.account_github_id) : null;
     const said = lastBy !== null && lastGithubId !== null ? (limitOf.get(`${lastGithubId}:${lastBy}`) ?? null) : null;
     const agentAt = seenAt || startedAt ? latest(seenAt, startedAt) : null;
-    const limit = said && limitHolds(said, agentAt, by?.state === "limit_hit", settings) ? said.until : null;
+    const saidHolds = said && limitHolds(said, agentAt, by?.state === "limit_hit", settings) ? said.until : null;
+    // A meter hold has no time it was said, so it is what stopped this claim only while its agent was at work within the
+    // flag time: a claim abandoned days ago is not revived as paused because its account ran out since (#7769).
+    const metered = lastBy !== null && lastGithubId !== null ? (meter.get(holdKey(lastGithubId, lastBy)) ?? null) : null;
+    const meterHoldsIt = metered && agentAt !== null && agentAt.getTime() >= now.getTime() - settings.flagHours * HOUR ? metered : null;
+    const limit = laterOf(saidHolds, meterHoldsIt);
     // Still ahead: the claim waits on the reset. Passed: the account came back then, which is the claim's newest activity.
     const usageUntil = limit && limit.getTime() > now.getTime() && waitsOnPerson === null ? limit : null;
     const cameBack = limit && limit.getTime() <= now.getTime() ? limit : null;

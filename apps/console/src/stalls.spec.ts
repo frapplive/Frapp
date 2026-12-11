@@ -844,6 +844,26 @@ describe("what is stuck, counted on the Roadmap and drawn on Work (#7181, #7646)
     expect(labelsOf(fake.issues.get(1))).toContain("in-progress");
   });
 
+  it("holds a claim cut off mid-run whose account its own fresh meter calls out, with no limit said, while its agent was at work within the flag time (#7769)", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"], { title: "Cut off" }), quietIssue(2, ["in-progress", "P2"], { title: "Abandoned" })];
+    const db = await copied(items);
+    // #1's agent said working and went quiet: cut off, it never checked in limit_hit. #2's was abandoned a day before.
+    await session(db, "Account A", 1, QUIET);
+    await session(db, "Account A", 2, after(-24));
+    const reset = after(90);
+    const read = (at: Date, percent = 100) =>
+      db.query(
+        "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, 'Account A', $2, $3, $4::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
+        [OWNER.id, at, reset, JSON.stringify([{ kind: "weekly_all", percent, resetsAt: reset.toISOString(), model: null }])],
+      );
+    await read(after(2));
+    expect(await outOfUsageNow(db, after(2))).toEqual([{ number: 1, title: "Cut off", account: "Account A", until: reset, pull: null }]);
+    expect((await stallCandidates(db, after(2))).find((one) => one.number === 1)?.waitsOn).toMatch(/^Account A's usage, back /);
+    // Past its stop line but not out, what runs there still works: nothing is held.
+    await read(after(2), 97);
+    expect(await outOfUsageNow(db, after(2))).toEqual([]);
+  });
+
   it("holds a claim only for the limit that stopped it: not one its account reached later on other work, nor a stale mark that is cleared", async () => {
     const items = [quietIssue(1, ["in-progress", "P2"]), quietIssue(2, ["in-progress", "P2"]), quietIssue(3, ["in-progress", "P2"]), quietIssue(4, ["in-progress", "P2"])];
     const db = await copied(items);

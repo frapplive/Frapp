@@ -1407,6 +1407,45 @@ describe("moving a paused build to another account (#7732)", () => {
     expect(await queue.movableStarts()).toEqual([]);
   });
 
+  /** Account A's own meter, read at `at`: its weekly window `percent` used, resetting at `reset`. No account_limits row is written. */
+  const meterRead = (db: Db, at: Date, reset: Date, percent = 100) =>
+    db.query(
+      "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, 'Account A', $2, $3, $4::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
+      [OWNER.id, at, reset, JSON.stringify([{ kind: "weekly_all", percent, resetsAt: reset.toISOString(), model: null }])],
+    );
+
+  it("moves a build cut off mid-run in an account its own meter calls out, with no limit said and no limit_hit (#7769)", async () => {
+    const { db, queue, build, tick, now } = await pausedBuild();
+    // Its session said working and then went quiet: cut off, it never checked in limit_hit.
+    tick(4 * 60);
+    expect((await queue.runningStarts()).map((one) => one.start)).toEqual([]);
+    expect(await queue.movableStarts()).toEqual([]);
+    const reset = new Date(now().getTime() + 3 * 86_400_000);
+    await meterRead(db, now(), reset);
+    expect((await db.query("select 1 from console.account_limits")).rows).toEqual([]);
+    const movable = await queue.movableStarts();
+    expect(movable.map((one) => one.start)).toEqual([build]);
+    expect(movable[0]?.limitUntil).toEqual(reset);
+    expect(await queue.moveStart(build, ownerWho, null)).toMatchObject({ start: build, from: "Account A", started: { account: "Account B" } });
+    expect(await queue.movableStarts()).toEqual([]);
+  });
+
+  it("does not list a silent build whose account's meter has use left, or whose reading is stale", async () => {
+    const { db, queue, tick, now } = await pausedBuild();
+    tick(4 * 60);
+    const reset = new Date(now().getTime() + 3 * 86_400_000);
+    await meterRead(db, now(), reset, 97);
+    expect(await queue.movableStarts()).toEqual([]);
+    await meterRead(db, new Date(now().getTime() - (METER_FRESH_MINUTES + 1) * 60_000), reset);
+    expect(await queue.movableStarts()).toEqual([]);
+  });
+
+  it("lists a build paused at a limit someone said once only, while its session is still within the silent time", async () => {
+    const { queue, build, limit } = await pausedBuild();
+    await limit();
+    expect((await queue.movableStarts()).map((one) => one.start)).toEqual([build]);
+  });
+
   it("tells only the session that was paused to stop, not a later session of that account on the issue", async () => {
     const { db, queue, build, limit, session, tick } = await pausedBuild();
     await limit();

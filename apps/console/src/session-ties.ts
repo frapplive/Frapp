@@ -116,10 +116,12 @@ export const runningCutoffs = (at: Date): [Date, Date] => [new Date(at.getTime()
 
 
 /**
- * A build that stopped itself at its account's usage limit (#7732): its newest session checked in `limit_hit`, as the
- * console tells an agent to, so it holds no slot (`STOPPED`) and is no row of RUNNING_STARTS, yet its work is not over and
- * nobody released it. It is what Work draws as paused and what Move to another account moves, with a start that is paused
- * while it runs. The same columns as RUNNING_STARTS; $1 is the RUNNING_DAYS cutoff.
+ * A build stopped at its account's usage limit (#7732, #7769), with its work not over and nobody having released it: its
+ * newest session checked in `limit_hit`, as the console tells an agent to, or it went silent past SILENT_SLOT_HOURS without
+ * stopping, as an agent cut off mid-run does. Either way it holds no slot and is no row of RUNNING_STARTS. Whether its
+ * account is out now, said or by its meter, is not read here: queue.ts `stoppedAtLimit` keeps a silent one only while
+ * account-hold.ts `accountHolds` says so, so this query and Work read one limit source. It is what Work draws as paused
+ * and what Move to another account moves. The same columns as RUNNING_STARTS; $1 is the RUNNING_DAYS cutoff, $2 the silent one.
  */
 export const LIMIT_STOPPED_STARTS =
   "select s.id, s.kind, s.resumes, s.issue, i.title, s.scheduled_job, s.account_github_id, s.account_label, s.account_login, s.by_github_id, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
@@ -128,5 +130,5 @@ export const LIMIT_STOPPED_STARTS =
   "left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label left join lateral (" +
   `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
   `) g on true where s.outcome = 'started' and ${BUILDS} and s.created_at >= $1 and s.released_at is null ` +
-  // Stopped at the limit by its own word, or silent past SILENT_SLOT_HOURS while its account's limit still holds.
-  `and g.id is not null and (g.state = 'limit_hit' or (l.until > $2 and not ${STOPPED})) and ${WORK_NOT_OVER} and not ${QUEUED_PULL} order by s.id`;
+  // Stopped at the limit by its own word, or silent past SILENT_SLOT_HOURS without stopping.
+  `and g.id is not null and (g.state = 'limit_hit' or (g.last_seen_at < $2 and not ${STOPPED})) and ${WORK_NOT_OVER} and not ${QUEUED_PULL} order by s.id`;
