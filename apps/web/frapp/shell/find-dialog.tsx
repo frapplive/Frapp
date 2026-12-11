@@ -63,6 +63,7 @@ import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
+import { useAskHost } from "../ask/ask-host";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
@@ -316,7 +317,11 @@ export function FindDialog({
     }
   };
 
-  const mayAsk = !council && can("ai:use", permissions);
+  // The page's own gate (#7427): the server has AI, the chapter's Ask is on,
+  // the role may use it, and this is no role preview. A row offered on less
+  // lands on New with no field.
+  const askHost = useAskHost();
+  const mayAsk = !council && askHost?.access === "yes";
   // The typed words have reached the search but the debounce hasn't let
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
@@ -523,6 +528,9 @@ export function FindDialog({
                   value="ask-frapp-intelligence"
                   onSelect={() => {
                     close();
+                    // The words go with the row: the page opens with them in
+                    // its field (#7427).
+                    askHost?.handDraft(letters);
                     onNavigate(PAGE_PATHS.ask);
                   }}
                   className={cn(

@@ -28,7 +28,7 @@ import type { DiscordImportWithProgress } from './discord-import.service';
  * someone adds it here on purpose.
  *
  * The list is what the web reads (`ImportRow` in
- * `apps/web/components/discord-import/import-progress.ts`, and `source` and
+ * `packages/hooks/src/discord-import/import-progress.ts`, and `source` and
  * `status` in the wizard and list). Add to it when a client needs a field,
  * together with `DiscordImportResponseDto`.
  */

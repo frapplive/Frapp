@@ -31,13 +31,13 @@ import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import { ImportWizard, type WizardStep } from "./import-wizard";
 import { ImportWatchPanel } from "./import-watch-panel";
-import type { ImportRow } from "./import-progress";
+import type { ImportRow } from "@repo/hooks/discord-import/import-progress";
 import {
   DELETE_IMPORT_STARTED,
   deleteImportConfirmation,
-} from "./delete-import-copy";
+} from "@repo/hooks/discord-import/delete-import-copy";
 import type { ImportSource } from "./source-step";
-import { currentImport, importStage } from "./current-import";
+import { currentImport, importStage } from "@repo/hooks/discord-import/current-import";
 import {
   ImportDeleting,
   ImportFinished,
@@ -50,7 +50,7 @@ import {
   DiscordImportNotice,
 } from "./discord-import-frame";
 import type { DiscordImportPage as DiscordImportSubpage } from "@/lib/settings/settings-paths";
-import { useBotUsable } from "./use-bot-usable";
+import { useBotUsable } from "@repo/hooks/discord-import/use-bot-usable";
 import { DiscordImportSkeleton } from "./discord-import-skeleton";
 
 /** Where the wizard opens: the step after "Choose how" for a picked source. */

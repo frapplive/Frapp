@@ -260,6 +260,10 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "section",
     "setting",
     "module",
+    // Discord import (3H step 5, #7697): `tool=discord-import`, with its
+    // `page=issues` and Discord's return (`discord`, `handshake`), opens
+    // Chat's Discord import view.
+    "tool",
   ]),
 });
 
@@ -424,9 +428,9 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
-  // One channel's settings, Discord import, a study zone's editor, the
-  // ledger on one member and New stay on today's Chapter settings.
-  "/settings": Object.freeze(["channel", "tool", "zone", "member", "new"]),
+  // One channel's settings, a study zone's editor, the ledger on one
+  // member and New stay on today's Chapter settings.
+  "/settings": Object.freeze(["channel", "zone", "member", "new"]),
 });
 
 /**

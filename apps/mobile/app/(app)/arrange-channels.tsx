@@ -9,11 +9,19 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import {
+  ARRANGE_CHANNELS_WORDS,
+  arrangeEntries,
+  categoryMovedAnnouncement,
+  dropIndex,
+  moveCategory,
+  moveChannelEntry,
+  movedAnnouncement,
   useCategories,
   useChannels,
   usePermissionList,
   useReorderCategories,
   useReorderChannels,
+  type ArrangeEntry,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -25,15 +33,6 @@ import { ICON_BUTTON_SIZE, IconButton } from "@/components/icon-button";
 import { pressHaptic, selectionHaptic } from "@/lib/haptics";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { selectCategories, selectChannels } from "@/lib/chat/channel-list";
-import {
-  arrangeEntries,
-  categoryMovedAnnouncement,
-  dropIndex,
-  moveCategory,
-  moveChannelEntry,
-  movedAnnouncement,
-  type ArrangeEntry,
-} from "@/lib/chat/arrange-channels";
 
 /** Every row and heading is one height, so a drag's distance is a count of rows. */
 const ROW_HEIGHT = 48;
@@ -175,9 +174,7 @@ export default function ArrangeChannelsScreen() {
       scrollEnabled={!dragging}
     >
       {!allowed ? (
-        <InlineNote>
-          Only officers who manage channels can arrange them.
-        </InlineNote>
+        <InlineNote>{ARRANGE_CHANNELS_WORDS.cantArrange}</InlineNote>
       ) : loading ? null : channelsQuery.isError &&
         channelsQuery.data === undefined ? (
         <InlineNote
@@ -186,20 +183,18 @@ export default function ArrangeChannelsScreen() {
             onPress: () => void channelsQuery.refetch(),
           }}
         >
-          Couldn&apos;t load the channels.
+          {ARRANGE_CHANNELS_WORDS.loadFailed}
         </InlineNote>
       ) : (
         <View>
           {failed ? (
             <Text style={styles.failure} accessibilityLiveRegion="polite">
-              Couldn&apos;t save the channel order. Nothing changed. Check your
-              connection and try again.
+              {ARRANGE_CHANNELS_WORDS.saveFailed}
             </Text>
           ) : null}
           {categoryFailed ? (
             <Text style={styles.failure} accessibilityLiveRegion="polite">
-              Couldn&apos;t move the category. Nothing changed. Check your
-              connection and try again.
+              {ARRANGE_CHANNELS_WORDS.categoryFailed}
             </Text>
           ) : null}
           <View>

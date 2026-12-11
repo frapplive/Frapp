@@ -1,4 +1,4 @@
-import type { StagedChannel } from "./upload-step";
+import type { StagedChannel } from "./staged";
 
 /**
  * The part of a row's choice this file reads. Kept structural, not imported
@@ -74,6 +74,9 @@ type PreviewChoice = RowChoice & {
   visibility?: string;
   requiredPermissions?: string[];
 };
+
+/** Rows a preview section lists before it says how many more it holds. */
+export const PREVIEW_ROWS = 6;
 
 /** One section of the preview, as the chat sidebar will head it. */
 export interface PreviewSection {

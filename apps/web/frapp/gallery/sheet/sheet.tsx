@@ -6,7 +6,6 @@ import { PaneHeader } from "../../ui/pane-header";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { BackworkUploadSheet } from "./backwork-upload";
-import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
 
 /**
  * Stage 3H's batch sheet (#7423, step 0 of #6458): the screens no board
@@ -15,7 +14,8 @@ import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
  * captures in `spec/ui/reference/app/` are taken from here. Nothing on the
  * sheet is wired to data: it is a proposal, deleted when its screens are
  * built (#6458's steps). Step 1 (#7693) built What's new, the system pages
- * and the shell's notices, so theirs are gone.
+ * and the shell's notices, and step 5 (#7697) Discord import, so theirs
+ * are gone.
  */
 export const SHEET_SCREENS: readonly {
   key: string;
@@ -23,8 +23,6 @@ export const SHEET_SCREENS: readonly {
   draw: () => ReactNode;
 }[] = [
   { key: "backwork-upload", title: "Backwork: upload", draw: () => <BackworkUploadSheet /> },
-  { key: "discord-import", title: "Discord import", draw: () => <DiscordImportSheet /> },
-  { key: "discord-channels", title: "Discord import: channels", draw: () => <DiscordChannelsSheet /> },
 ];
 
 /** Every screen of the sheet, one row each: the gallery's section and the sheet's index. */

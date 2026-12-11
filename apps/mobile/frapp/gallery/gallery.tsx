@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useRouter } from "expo-router";
 import { SHELL_WORDS } from "@repo/validation";
 import { asRoute } from "@/lib/href";
-import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
+import { settingsPageRoute } from "../shell/places";
 import { ActionBar } from "../ui/action-bar";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -40,13 +40,6 @@ export function Gallery() {
       label: linked ? "Remove the link" : "Add the link",
       icon: "link",
       onSelect: () => setLinked((before) => !before),
-    },
-    {
-      // Stage 3H's batch sheet (#7423): the screens no board draws.
-      label: "3H sheet",
-      icon: "open",
-      onSelect: () =>
-        router.push({ pathname: SHELL_PATHS.gallery, params: { sheet: "index" } }),
     },
     {
       label: "Show a toast",

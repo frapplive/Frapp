@@ -1,4 +1,3 @@
-import type { ConfirmRequest } from "@/components/shared/confirm-dialog";
 import { purgeProgress, type ImportRow } from "./import-progress";
 
 /**
@@ -42,7 +41,17 @@ function removesSentence(row: ImportRow): string {
  * same from the button, and names the server so the admin knows which
  * Discord's history goes.
  */
-export function deleteImportConfirmation(row: ImportRow): ConfirmRequest {
+/** A confirmation's words, in the shape both trees' confirm dialogs take. */
+export interface DeleteImportConfirmation {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  tone: "destructive";
+}
+
+export function deleteImportConfirmation(
+  row: ImportRow,
+): DeleteImportConfirmation {
   const removes = removesSentence(row);
   return {
     title: row.guild_name

@@ -731,6 +731,171 @@ describe("the Ask hooks", () => {
     expect(result.current.exchanges[0]?.steps).toEqual([]);
   });
 
+  describe("kept in History (#7369)", () => {
+    const keptIn = (id: string) =>
+      vi.fn().mockImplementation(() =>
+        Promise.resolve(
+          streamed([
+            { v, type: "conversation", id, title: "What is quorum?" },
+            { v, type: "done", answer: ANSWER },
+          ]),
+        ),
+      );
+
+    it("the first question starts a chat, and the next goes into it", async () => {
+      const POST = keptIn("chat-1");
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() => result.current.ask("What is quorum?", { save: true }));
+      expect(POST.mock.calls[0]![1].body).toMatchObject({ save_history: true });
+      expect(POST.mock.calls[0]![1].body).not.toHaveProperty("conversation_id");
+      expect(result.current.conversationId).toBe("chat-1");
+      await act(() => result.current.ask("And to expel?", { save: true }));
+      expect(POST.mock.calls[1]![1].body).toMatchObject({
+        conversation_id: "chat-1",
+      });
+      expect(POST.mock.calls[1]![1].body).not.toHaveProperty("save_history");
+    });
+
+    it("a question from a channel is never kept, and a screen that didn't ask sends nothing", async () => {
+      const POST = keptIn("chat-1");
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() =>
+        result.current.ask("When is formal?", {
+          save: true,
+          channelId: "ch-1",
+        }),
+      );
+      await act(() => result.current.ask("What is quorum?"));
+      for (const call of POST.mock.calls as unknown as [string, { body: object }][]) {
+        expect(call[1].body).not.toHaveProperty("save_history");
+        expect(call[1].body).not.toHaveProperty("conversation_id");
+      }
+    });
+
+    it("a turn asked again is kept only when it is last and was never kept", async () => {
+      const POST = vi
+        .fn()
+        .mockResolvedValueOnce(refusedWith({ statusCode: 500 }))
+        .mockImplementation(() =>
+          Promise.resolve(
+            streamed([
+              { v, type: "conversation", id: "chat-1", title: "Q" },
+              { v, type: "done", answer: ANSWER },
+            ]),
+          ),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      // The first try failed, so it was never kept: Try again keeps it.
+      await act(() => result.current.ask("What is quorum?", { save: true }));
+      expect(result.current.exchanges[0]!.phase).toBe("failed");
+      await act(() =>
+        result.current.retry(result.current.exchanges[0]!.id, { save: true }),
+      );
+      expect(POST.mock.calls[1]![1].body).toMatchObject({ save_history: true });
+      await act(() => result.current.ask("And to expel?", { save: true }));
+      // Think harder on a kept answer, or on any but the last, is shown in
+      // its place and not added to the end of the chat a second time.
+      await act(() =>
+        result.current.retry(result.current.exchanges[1]!.id, { save: true }),
+      );
+      await act(() =>
+        result.current.retry(result.current.exchanges[0]!.id, { save: true }),
+      );
+      for (const call of POST.mock.calls.slice(3) as unknown as [
+        string,
+        { body: object },
+      ][]) {
+        expect(call[1].body).not.toHaveProperty("save_history");
+        expect(call[1].body).not.toHaveProperty("conversation_id");
+      }
+      expect(POST).toHaveBeenCalledTimes(5);
+    });
+
+    it("a new conversation starts a new chat", async () => {
+      const POST = keptIn("chat-1");
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      await act(() => result.current.ask("What is quorum?", { save: true }));
+      act(() => result.current.reset());
+      expect(result.current.conversationId).toBeNull();
+      await act(() => result.current.ask("Dues?", { save: true }));
+      expect(POST.mock.calls[1]![1].body).toMatchObject({ save_history: true });
+    });
+
+    it("opens a kept chat in place of the conversation, and carries on in it", async () => {
+      const POST = keptIn("chat-9");
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      act(() =>
+        result.current.open({
+          id: "chat-9",
+          title: "What is quorum?",
+          created_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+          last_opened_at: "2026-12-01T10:00:00Z",
+          turns: [
+            {
+              position: 0,
+              question: "What is quorum?",
+              answer: ANSWER,
+              card: null,
+              removed: false,
+              created_at: "2026-12-01T10:00:00Z",
+            },
+            {
+              position: 1,
+              question: "What did the exec channel say?",
+              answer: { ...ANSWER, text: "", citations: [], sources: [] },
+              card: null,
+              removed: true,
+              created_at: "2026-12-01T10:01:00Z",
+            },
+            {
+              position: 2,
+              question: "Make a task for Jordan",
+              answer: null,
+              card: { status: "proposed", suggestion_id: "sg-1" },
+              removed: false,
+              created_at: "2026-12-01T10:02:00Z",
+            },
+          ],
+        } as never),
+      );
+      expect(result.current.conversationId).toBe("chat-9");
+      expect(result.current.exchanges).toEqual([
+        expect.objectContaining({
+          question: "What is quorum?",
+          phase: "done",
+          answer: ANSWER,
+          kept: true,
+        }),
+        expect.objectContaining({ removed: true, kept: true }),
+        expect.objectContaining({
+          answer: null,
+          keptCard: { suggestionId: "sg-1" },
+        }),
+      ]);
+      await act(() => result.current.ask("And quorum for bylaws?", { save: true }));
+      const body = POST.mock.calls[0]![1].body;
+      expect(body.conversation_id).toBe("chat-9");
+      // The earlier turns go as the conversation so far; the one taken out
+      // and the card go as their questions only.
+      expect(body.history).toEqual([
+        { question: "What is quorum?", answer: ANSWER.text },
+        { question: "What did the exec channel say?", answer: "" },
+        { question: "Make a task for Jordan", answer: "" },
+      ]);
+    });
+  });
+
   describe("Think harder (#4904)", () => {
     const TRACED = { ...ANSWER, ask_id: "trace-1" };
     const answering = () =>

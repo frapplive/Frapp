@@ -1,13 +1,26 @@
-import { compareChannelOrder } from "@repo/hooks";
-import { isSystemChannel } from "@repo/hooks/channel-start";
 import { isDirectChannel } from "@repo/validation";
-import type {
-  ChannelCategorySummary,
-  ChannelSummary,
-} from "@/lib/chat/channel-list";
+import { ARRANGE_CHANNELS_LABEL } from "./channel-row-actions";
+import { isSystemChannel } from "./channel-start";
+import { compareChannelOrder } from "./channel-sidebar";
+
+/** A channel, as far as Arrange channels reads it. */
+export interface ArrangeChannelInput {
+  id: string;
+  name: string;
+  type: string;
+  category_id: string | null;
+  display_order?: number | null;
+}
+
+/** A category, in the server's order (`GET /v1/channels/categories/list`). */
+export interface ArrangeCategoryInput {
+  id: string;
+  name: string;
+}
 
 /**
- * The Arrange channels list (#3838): the chapter's order on the phone, as one
+ * The Arrange channels list (#3838; the new tree's screen, #7696, reads it
+ * too): the chapter's order on the phone, as one
  * flat list of headings and rows, so a drag is a move from one index to
  * another. The default group (anything with no category) heads it, then each
  * category in the server's order, empty ones included so a row can be dropped
@@ -35,11 +48,11 @@ export type ArrangeEntry =
 const DEFAULT_GROUP_LABEL = "Channels";
 
 export function arrangeEntries(
-  channels: readonly ChannelSummary[],
-  categories: readonly ChannelCategorySummary[],
+  channels: readonly ArrangeChannelInput[],
+  categories: readonly ArrangeCategoryInput[],
 ): ArrangeEntry[] {
   const known = new Set(categories.map((category) => category.id));
-  const byName = compareChannelOrder<ChannelSummary>((c) => c.name);
+  const byName = compareChannelOrder<ArrangeChannelInput>((c) => c.name);
   const ordered = channels
     .filter((c) => !isDirectChannel(c) && !isSystemChannel(c))
     .slice()
@@ -172,3 +185,55 @@ export function categoryMovedAnnouncement(
 ): string {
   return `${label} moved to ${categoryIds.indexOf(id) + 1} of ${categoryIds.length} categories`;
 }
+
+/**
+ * A category heading dragged to `to` (its index once moved, #7696): the
+ * chapter's categories in their new order, for
+ * `PUT /v1/channels/categories/order`. Its place is how many category
+ * headings stay above it, so a heading dropped among the default group's
+ * rows goes first. The heading moves alone; its channels follow it on the
+ * next draw. `null` for the default group, which never moves, and for a drop
+ * that leaves the order as it was.
+ */
+export function categoryDropOrder(
+  entries: readonly ArrangeEntry[],
+  from: number,
+  to: number,
+): string[] | null {
+  const held = entries[from];
+  if (!held || held.kind !== "heading" || held.categoryId === null) return null;
+  const ids = entries.flatMap((entry) =>
+    entry.kind === "heading" && entry.categoryId !== null
+      ? [entry.categoryId]
+      : [],
+  );
+  const place = entries
+    .filter((_, index) => index !== from)
+    .slice(0, to)
+    .filter((entry) => entry.kind === "heading" && entry.categoryId !== null)
+    .length;
+  const next = ids.filter((id) => id !== held.categoryId);
+  next.splice(place, 0, held.categoryId);
+  return next.every((id, index) => id === ids[index]) ? null : next;
+}
+
+/**
+ * Arrange channels' words (#7696), for the new tree's screen and today's
+ * (`app/(app)/arrange-channels.tsx`), whose failure and permission lines
+ * these are. `list` and `privateChannel` are the new screen's own: today's
+ * names every row "Channel <name>" or "Private channel <name>", the new one
+ * a public channel by its name alone, as the channel list does. No
+ * subtitle: Paul kept "Everyone in the chapter sees this order" off
+ * (2026-12-11, #6458).
+ */
+export const ARRANGE_CHANNELS_WORDS = {
+  title: ARRANGE_CHANNELS_LABEL,
+  list: "Channels and categories",
+  privateChannel: (name: string) => `Private channel ${name}`,
+  cantArrange: "Only officers who manage channels can arrange them.",
+  loadFailed: "Couldn't load the channels.",
+  saveFailed:
+    "Couldn't save the channel order. Nothing changed. Check your connection and try again.",
+  categoryFailed:
+    "Couldn't move the category. Nothing changed. Check your connection and try again.",
+} as const;

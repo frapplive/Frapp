@@ -4,6 +4,7 @@ import {
   formatWeekSpan,
   formatDay,
   formatDayHeading,
+  formatPastDayHeading,
   formatDayRange,
   formatDayTime,
   formatDayTimeRange,
@@ -113,6 +114,29 @@ describe("house date shapes", () => {
     expect(formatRelativeDayTime(FRI_5PM, NOW)).toBe("Friday · 5:00 PM");
     expect(formatRelativeDayTime("2026-11-20T17:00:00-08:00", NOW)).toBe(
       "November 20 · 5:00 PM",
+    );
+  });
+
+  it("writes a past day's heading as History groups by (#7369)", () => {
+    // Wednesday, November 4, 9 AM.
+    expect(formatPastDayHeading("2026-11-04T00:01:00-08:00", NOW)).toBe(
+      "Today",
+    );
+    expect(formatPastDayHeading("2026-11-03T23:59:00-08:00", NOW)).toBe(
+      "Yesterday",
+    );
+    expect(formatPastDayHeading("2026-10-29T12:00:00-07:00", NOW)).toBe(
+      "Thursday",
+    );
+    expect(formatPastDayHeading("2026-10-28T12:00:00-07:00", NOW)).toBe(
+      "Wednesday, October 28",
+    );
+    expect(formatPastDayHeading("2025-12-20T12:00:00-08:00", NOW)).toBe(
+      "Saturday, December 20, 2025",
+    );
+    // A clock running behind the server's still reads as today.
+    expect(formatPastDayHeading("2026-11-04T09:05:00-08:00", NOW)).toBe(
+      "Today",
     );
   });
 

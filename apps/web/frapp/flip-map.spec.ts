@@ -62,8 +62,20 @@ const WINDOW_PATHS = [
   ...BUILT_SETTINGS_PAGES.map((id) => settingsPagePath(settingsPageById(id))),
 ];
 
-/** What a page of the window reads from its address (`oldSettingsWebPath`). */
-const WINDOW_PARAMS = ["tab", "view", "item"];
+/**
+ * What a page of the window reads from its address (`oldSettingsWebPath`):
+ * its tab, view and item, and what Discord import's view reads itself (its
+ * page, and Discord's return; `settings-old-links.ts`, #7697).
+ */
+const WINDOW_PARAMS = [
+  "tab",
+  "view",
+  "item",
+  "page",
+  "discord",
+  "handshake",
+  "wizard",
+];
 
 /** Whether the new tree serves `route` at its own address. */
 function servedByNewTree(route: string): boolean {
@@ -178,6 +190,22 @@ describe("every legacy web route has a home or a flip redirect", () => {
     expect(owed("/backwork")).toEqual(
       expect.arrayContaining([...BACKWORK_KEPT_PARAMS]),
     );
+  });
+
+  // Discord's default return (#7697): the one-time token rides to the
+  // view, which hands it to the connect step to spend.
+  it("carries Discord's return to the import's view, the handshake with it", () => {
+    const entry = WEB_FLIP_MAP["/discord-import"];
+    expect(entry?.kind).toBe("redirect");
+    if (entry?.kind !== "redirect") return;
+    const view = "/settings/chapter/chat?tab=chat&view=discord-import";
+    expect(entry.to).toBe(view);
+    const sent = new URL(entry.by!.handshake!, BASE);
+    expect(sent.searchParams.get("handshake")).toBe(":handshake");
+    expect(sent.searchParams.get("discord")).toBe("pending");
+    expect(sent.searchParams.get("wizard")).toBe("bot");
+    expect(entry.by!.discord).toBe(`${view}&discord=:discord`);
+    expect(entry.by!["page=issues"]).toBe(`${view}&page=issues`);
   });
 
   it.each(Object.entries(SETTINGS_REDIRECTS))(

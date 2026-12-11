@@ -2,12 +2,16 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllPages } from '../supabase.utils';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
   AskConversationRow,
   AskConversationTurnRow,
 } from '#domain/entities/ask-history.entity';
 import type {
   AskConversationOwner,
+  AskConversationTally,
+  AskSuggestionOutcome,
   AskTurnAuthors,
   IAskHistoryRepository,
 } from '#domain/repositories/ask-history.repository.interface';
@@ -15,7 +19,7 @@ import type {
 const CONVERSATION_SELECT =
   'id, chapter_id, member_id, user_id, sealed_title, created_at, updated_at, last_opened_at';
 const TURN_SELECT =
-  'id, conversation_id, chapter_id, user_id, position, sealed, chat_author_ids, created_at';
+  'id, conversation_id, chapter_id, user_id, position, sealed, chat_author_ids, suggestion_ids, created_at';
 /** Postgres `unique_violation`: another turn took the same position. */
 const UNIQUE_VIOLATION = '23505';
 /** Postgres `foreign_key_violation`: the chat (or the member) is gone. */
@@ -107,6 +111,7 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
     conversation: Pick<AskConversationRow, 'id' | 'chapter_id' | 'user_id'>;
     sealed: string;
     chatAuthorIds: readonly string[];
+    suggestionIds: readonly string[];
     now: Date;
   }): Promise<boolean> {
     const at = input.now.toISOString();
@@ -126,6 +131,7 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
         position: last ? last.position + 1 : 0,
         sealed: input.sealed,
         chat_author_ids: [...new Set(input.chatAuthorIds)],
+        suggestion_ids: [...new Set(input.suggestionIds)],
         created_at: at,
       };
       const { error } = await this.supabase
@@ -143,6 +149,56 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
       if (error.code !== UNIQUE_VIOLATION) throw new SupabaseQueryError(error);
     }
     throw new Error('Ask History: a turn could not take a position');
+  }
+
+  async tallyConversations(
+    conversationIds: readonly string[],
+  ): Promise<Map<string, AskConversationTally>> {
+    const tallies = new Map<string, AskConversationTally>();
+    for (const chunk of chunkIds([...new Set(conversationIds)])) {
+      // Paged: a hundred chats can hold more turns than one response's cap.
+      const rows = await fetchAllPages(
+        (from, to, withCount) =>
+          this.supabase
+            .from('ai_ask_conversation_turns')
+            .select(
+              'id, conversation_id, suggestion_ids',
+              withCount ? { count: 'exact' } : undefined,
+            )
+            .in('conversation_id', chunk)
+            .order('id', { ascending: true })
+            .range(from, to),
+        { pageSize: 1000 },
+      );
+      for (const row of rows) {
+        const tally = tallies.get(row.conversation_id) ?? {
+          questions: 0,
+          suggestionIds: [],
+        };
+        tally.questions += 1;
+        tally.suggestionIds.push(...(row.suggestion_ids ?? []));
+        tallies.set(row.conversation_id, tally);
+      }
+    }
+    return tallies;
+  }
+
+  async findSuggestionOutcomes(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<AskSuggestionOutcome[]> {
+    const outcomes: AskSuggestionOutcome[] = [];
+    // A hundred ids read at most a hundred rows, under any response cap.
+    for (const chunk of chunkIds([...new Set(suggestionIds)])) {
+      const { data, error } = await this.supabase
+        .from('ai_suggestions')
+        .select('id, kind, status')
+        .eq('chapter_id', chapterId)
+        .in('id', chunk);
+      if (error) throw new SupabaseQueryError(error);
+      outcomes.push(...(data ?? []));
+    }
+    return outcomes;
   }
 
   async listTurns(conversationId: string): Promise<AskConversationTurnRow[]> {

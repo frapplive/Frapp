@@ -1105,6 +1105,13 @@ export const timing = {
    * nothing, short enough that the reads are on their way before a click.
    */
   warmRest: 120,
+  /**
+   * A finished Discord import's landing (#3493): how long after the import
+   * finished it may still play (a week: the finish notification brings the
+   * admin back), and how long it waits for what it lands before resting.
+   */
+  importLandingWindow: 7 * 24 * 60 * 60 * 1000,
+  importLandingWait: 1000,
 } as const;
 
 export type TimingToken = keyof typeof timing;

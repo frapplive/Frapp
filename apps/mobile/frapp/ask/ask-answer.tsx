@@ -21,6 +21,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
+  ASK_HISTORY_COPY,
   askAnswerEntities,
   askFeedbackReportReason,
   askLeftOutLine,
@@ -45,7 +46,7 @@ import { useAccent, useUi } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { askSourceOpening } from "@/lib/ask/source-route";
-import { AskAnswerCards, AskProposalCard } from "./ask-card";
+import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
@@ -219,11 +220,28 @@ export function AskTurn({
   onAnswerConsent: () => void;
 }) {
   const answer = exchange.phase === "done" ? exchange.answer : null;
+  if (exchange.removed) {
+    // A kept answer taken out (#7369, #7425): one muted line in its place,
+    // which never says what kind of thing went.
+    return (
+      <View style={styles.turn}>
+        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        <Text style={styles.meta}>{ASK_HISTORY_COPY.removedAnswer}</Text>
+      </View>
+    );
+  }
   return (
     <TurnContext.Provider value={exchange.id}>
       <View style={styles.turn}>
         <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
         <View accessibilityLiveRegion="polite" style={styles.reply}>
+          {exchange.keptCard ? (
+            <KeptCard
+              exchange={exchange}
+              suggestionId={exchange.keptCard.suggestionId}
+              cards={cards}
+            />
+          ) : null}
           <AskSteps turn={exchange} />
           {exchange.phase === "working" && exchange.preview ? (
             <StreamingText text={exchange.preview} />
@@ -263,7 +281,9 @@ export function AskTurn({
               onRetry={onRetry}
               onAnswerConsent={onAnswerConsent}
               onThinkHarder={
-                askOffersThinkHarder(answer, exchange.effort)
+                // A kept answer is read back as it was shown: Think harder,
+                // the thumbs and Report belong to the live turn.
+                !exchange.kept && askOffersThinkHarder(answer, exchange.effort)
                   ? onThinkHarder
                   : undefined
               }
@@ -285,6 +305,33 @@ export function AskTurn({
         </View>
       </View>
     </TurnContext.Provider>
+  );
+}
+
+/**
+ * The card a kept turn ended in (#7369), read back as it stands now: still
+ * waiting, it is the live card again, its end recorded like any other; made,
+ * dismissed or never saved, the same "no longer waiting" fold the cards
+ * draw for one that is gone.
+ */
+function KeptCard({
+  exchange,
+  suggestionId,
+  cards,
+}: {
+  exchange: AskExchange;
+  suggestionId: string | null;
+  cards: AskTurnCards;
+}) {
+  if (!suggestionId) {
+    return <AskCardFold headline={null} resolution={{ kind: "gone" }} />;
+  }
+  return (
+    <AskAnswerCards
+      ids={[suggestionId]}
+      ended={exchange.cards ?? NO_ENDS}
+      onEnded={(id, end) => cards.resolveCard(exchange.id, id, end)}
+    />
   );
 }
 

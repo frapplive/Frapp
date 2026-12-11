@@ -21,7 +21,7 @@ export function channelGroupKey(name: string): string {
  * The wizard asks about a shared name whose rows differ before it sends one.
  *
  * The name compares the way the wizard's does (`normaliseChannelName` in
- * `apps/web/components/discord-import/mapping-issues.ts`): trimmed, any
+ * `packages/hooks/src/discord-import/mapping-issues.ts`): trimmed, any
  * leading `#` dropped, any case.
  *
  * Null for a row that creates nothing.

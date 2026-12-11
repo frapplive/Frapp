@@ -4,7 +4,9 @@ import { cn } from "@/lib/utils";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { EYEBROW } from "@/components/ui/typography";
 
-export type ImportSource = "bot" | "upload";
+import type { ImportSource } from "@repo/hooks/discord-import/staged";
+
+export type { ImportSource };
 
 /**
  * Which way the history gets in.
