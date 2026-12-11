@@ -5,22 +5,21 @@ import { db, miss } from "../harness.mjs";
 // Deleting a channel cascades to every message in it, and for each deleted
 // message Postgres checks every foreign key that points at `chat_messages(id)`.
 // A referencing column with no index leading with it turns that check into a
-// sequential scan of its whole table per deleted message: on staging an
-// officer's channel delete hit PostgREST's 8 s statement timeout because
-// `chat_messages.reply_to_id` and `chat_message_important_seen.message_id` had
-// none (20261211154347_chat_delete_fk_indexes.sql). This tier fails when a new
+// sequential scan of its whole table per deleted message. On staging an
+// officer's channel delete hit the 8 s statement timeout; a seeded local copy
+// spent most of its 14.8 s on `chat_messages.reply_to_id` and
+// `chat_message_important_seen.message_id`, which had none
+// (20261211154347_chat_delete_fk_indexes.sql). This tier fails when a new
 // foreign key into chat_messages lands without one.
 //
 // An index counts when its first key column is the foreign key's column and it
 // is either total or partial on exactly `<column> IS NOT NULL`: the check looks
 // up `= $1`, which never matches null.
 //
-// Exempt, because the table holds one row per chapter or per channel, so its
-// scan costs about what an index lookup does:
-const EXEMPT = new Set([
-  "chapters.chat_background_message_id",
-  "chat_channels.background_message_id",
-]);
+// Exempt, because the table holds one row per chapter, so its scan costs about
+// what an index lookup does. (Not `chat_channels`: direct messages are channel
+// rows, so that table grows with the database.)
+const EXEMPT = new Set(["chapters.chat_background_message_id"]);
 
 try {
   const rows = (
