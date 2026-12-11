@@ -28,6 +28,7 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
   pin: "pin",
   unpin: "pin",
   remindMe: "remind",
+  addToAgenda: "event",
   markUnread: "markUnread",
   favoriteGif: "gif",
   unfavoriteGif: "gif",
@@ -46,7 +47,9 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
  * new chat yet has no handler and isn't drawn, so no dead row ships (#6978;
  * which rows wait, and for what: `useMessageActions`).
  */
-export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>;
+export type MessageSheetHandlers = Partial<
+  Record<MessageMenuRowId, () => void>
+>;
 
 /**
  * The sheet's rows: the order web's menu has (`messageMenuRows`), with the
@@ -187,7 +190,10 @@ function QuickReactions({
         accessibilityRole="button"
         accessibilityLabel={MESSAGE_MENU_WORDS.react}
         onPress={onMore}
-        style={({ pressed }) => [styles.reaction, pressed && styles.reactionDown]}
+        style={({ pressed }) => [
+          styles.reaction,
+          pressed && styles.reactionDown,
+        ]}
       >
         <Symbol name="react" tint={color.textMuted} />
       </Pressable>

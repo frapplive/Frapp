@@ -42,6 +42,8 @@ export const MESSAGE_MENU_WORDS = {
   copyLink: "Copy link",
   /** Asks where, then opens that conversation with the message waiting (#6524). */
   forward: "Forward",
+  /** Puts the message's words on the channel's next meeting's agenda (#7689). */
+  addToAgenda: "Add to agenda",
   /** Opens when to be reminded of the message; only you see it (R6Menu). */
   remindMe: "Remind me",
   /** The last row under Remind me: your own day and time. */

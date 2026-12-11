@@ -31,6 +31,16 @@ const state = vi.hoisted(() => ({
   ],
 }));
 
+/** The channel's next meeting (#7689), and its "Add to agenda". */
+const meetingState = vi.hoisted(() => ({
+  meeting: null as null | Record<string, unknown>,
+  add: vi.fn(),
+}));
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useChannelMeeting: () => meetingState.meeting,
+  useMessageToAgenda: () => ({ add: meetingState.add, addingFrom: null }),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingSectionList } =
     await import("@/test/react-native-stub");

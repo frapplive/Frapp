@@ -10,6 +10,7 @@ import {
   Flag,
   Forward,
   Link,
+  ListPlus,
   Lock,
   Mail,
   MessageSquare,
@@ -90,6 +91,8 @@ export type MessageMenuInput = {
    * viewer may not flag it (`canFlagMessage`).
    */
   flag?: { current: ChatMessageFlag | null; inAuditLog: boolean };
+  /** Add to agenda (#7689): the channel's next meeting takes the message. */
+  canAddToAgenda?: boolean;
   /** Mention puts `@Name` in the draft: someone else's, where you can post. */
   canMention?: boolean;
   /** The GIF star (`messageGifToFavorite`): `add`, `remove`, or none. */
@@ -122,6 +125,8 @@ export type MessageMenuInput = {
     /** Puts a flag on, changes it, or (`null`) takes it off. */
     flag?: (flag: ChatMessageFlag | null) => void;
     mention?: () => void;
+    /** Puts the message on the channel's next meeting's agenda. */
+    addToAgenda?: () => void;
     toggleGifFavorite?: () => void;
     removePreview?: () => void;
     /** Opens the timeout's form. */
@@ -171,6 +176,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
     canSavePhotos: photos.length > 0,
     canFlag: !!input.flag && !!on.flag,
     canMention: !!input.canMention && !!on.mention,
+    canAddToAgenda: !!input.canAddToAgenda && !!on.addToAgenda,
     gifFavorite: on.toggleGifFavorite ? input.gifFavorite : null,
     canRemovePreview: input.actions.canRemovePreview && !!on.removePreview,
     canTimeOut: !!input.canTimeOut && !!on.timeOut,
@@ -210,7 +216,11 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "mention":
         return { label, icon: <AtSign />, onSelect: on.mention ?? noop };
       case "favoriteGif":
-        return { label, icon: <Star />, onSelect: on.toggleGifFavorite ?? noop };
+        return {
+          label,
+          icon: <Star />,
+          onSelect: on.toggleGifFavorite ?? noop,
+        };
       case "unfavoriteGif":
         return {
           label,
@@ -256,6 +266,12 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
               onSelect: on.remindPick,
             },
           ],
+        };
+      case "addToAgenda":
+        return {
+          label,
+          icon: <ListPlus />,
+          onSelect: on.addToAgenda ?? noop,
         };
       case "markUnread":
         return { label, icon: <Mail />, onSelect: on.markUnread };
@@ -356,7 +372,8 @@ export function downloadPhotos(
       ? () =>
           void photoDate(photo.url, sentAt, fetchPhoto)
             .then((date) => {
-              if (date) dates.datePhotoDownload?.(photo.url, date.toISOString());
+              if (date)
+                dates.datePhotoDownload?.(photo.url, date.toISOString());
             })
             .finally(click)
       : click;

@@ -63,7 +63,16 @@ import {
   conversationTitle,
   useNotificationLevel,
 } from "@repo/hooks";
+import {
+  agendaOfferFor,
+  canAddMessageToAgenda,
+  dismissAgendaOffer,
+  useChannelMeeting,
+  useDismissedAgendaOffers,
+  useMessageToAgenda,
+} from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useNowDate } from "@repo/hooks/use-now";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
@@ -132,6 +141,7 @@ import { ConversationSkeleton } from "./conversation-skeleton";
 import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
+import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
@@ -398,6 +408,28 @@ export function Conversation({
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
   const modules = useChapterModules();
   const { pollsGate } = modules;
+
+  // The channel's next meeting (#7689): its card in the header, its pane
+  // beside the chat, and a message onto its agenda. A channel's own
+  // conversation only, where Calendar is on.
+  const meeting = useChannelMeeting(channelId, {
+    enabled: !direct && !isAuditLog && modules.isEnabled("events"),
+  });
+  const { add: addMessageToAgenda, addingFrom } = useMessageToAgenda({
+    channelId,
+    meeting,
+    toast,
+  });
+  const offerDismissed = useDismissedAgendaOffers();
+  const clock = useNowDate();
+  // Only a channel with a meeting follows the clock, so the rest of the
+  // conversations don't redraw their rows as it ticks.
+  const meetingNow = meeting ? clock : null;
+  const addToAgenda = useCallback(
+    (message: ChatMessage) =>
+      addMessageToAgenda(message, copyableText(message)),
+    [addMessageToAgenda],
+  );
   const [reporting, setReporting] = useState<string | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
 
@@ -683,8 +715,14 @@ export function Conversation({
             canManageChannels: canManage,
           }),
         canForward: actions.canForward,
+        // The channel's next meeting takes any message that has words and
+        // isn't on its agenda yet, until the meeting is over (#7689).
+        canAddToAgenda:
+          !!meetingNow &&
+          canAddMessageToAgenda(meeting, meetingNow, message, copyText),
         on: {
           ...more.on,
+          addToAgenda: () => addToAgenda(message),
           reply: () => startReply(message),
           thread: () => openThread(message),
           edit: () =>
@@ -711,6 +749,9 @@ export function Conversation({
       });
     },
     [
+      meeting,
+      meetingNow,
+      addToAgenda,
       extrasFor,
       startForward,
       pollsGate,
@@ -869,9 +910,33 @@ export function Conversation({
       memberCount: readers,
       albumOfferOf: (message) =>
         message.id === albumOffer?.anchorId ? albumOffer.kit : null,
+      agendaOfferOf: (message) => {
+        if (!meeting || !meetingNow) return null;
+        const offer = agendaOfferFor(message, {
+          meeting,
+          viewerId,
+          now: meetingNow,
+          dismissed: offerDismissed,
+        });
+        return offer
+          ? {
+              ...offer,
+              pending: addingFrom === message.id,
+              onAdd: () => addToAgenda(message),
+              onDismiss: () => dismissAgendaOffer(message.id),
+              onOpen: () => setAsked("meeting"),
+            }
+          : null;
+      },
       flagOf,
     }),
     [
+      meeting,
+      meetingNow,
+      offerDismissed,
+      addingFrom,
+      addToAgenda,
+      setAsked,
       flagOf,
       albumOffer,
       viewerId,
@@ -1058,6 +1123,16 @@ export function Conversation({
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
+    ) : side?.kind === "meeting" ? (
+      // A meeting that ended while its pane was open leaves with it.
+      meeting ? (
+        <MeetingPane
+          key={meeting.id}
+          eventId={meeting.id}
+          onClose={() => setAsked(null)}
+          back={backToConversation}
+        />
+      ) : null
     ) : side?.kind === "details" ? (
       <DetailsPane
         channel={channel}
@@ -1207,6 +1282,13 @@ export function Conversation({
           // which hold its people and its pinned list.
           panes={
             <>
+              {meeting ? (
+                <MeetingHeaderCard
+                  meeting={meeting}
+                  pressed={side?.kind === "meeting"}
+                  onPress={() => ask("meeting")}
+                />
+              ) : null}
               <IconButton
                 label={SIDE_PANE_WORDS.search}
                 aria-pressed={side?.kind === "search"}

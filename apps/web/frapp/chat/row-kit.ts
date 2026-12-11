@@ -3,6 +3,7 @@ import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { MenuEntry } from "../ui/menu";
+import type { AgendaOfferKit } from "./agenda-offer";
 import type { AlbumOfferKit } from "./album-offer";
 import type { ForwardedFacts } from "./forwarded-card";
 
@@ -106,4 +107,10 @@ export type RowKit = {
    * own conversation.
    */
   albumOfferOf: (message: ChatMessage) => AlbumOfferKit | null;
+  /**
+   * What a row says under a message about the channel's next meeting
+   * (#7689): the offer to add it to the agenda, or that it is on it. `null`
+   * on every other message, and outside a channel's own conversation.
+   */
+  agendaOfferOf?: (message: ChatMessage) => AgendaOfferKit | null;
 };

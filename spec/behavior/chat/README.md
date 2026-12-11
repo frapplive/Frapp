@@ -2815,6 +2815,10 @@ A member fixes that by **linking the Discord account they used**, and from then 
   A default avatar, or one Discord no longer serves, leaves initials.
   Mobile still draws none for authors nobody has linked.
 
+## A channel's next meeting
+
+A channel's header shows its next event, and a message can be put on that event's agenda (#7689, Paul, 2026-12-11). Which channel an event shows in, the header card and the pane on web, the line under the name on the phone, Add to agenda in a message's menu and the offer under a message are specified in [`../events.md` § Shows in a channel](../events.md#shows-in-a-channel).
+
 ## Message Kinds and Actions
 
 `chat_messages.kind` extends the simple TEXT/POLL distinction:

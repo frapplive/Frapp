@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   suggestions: [] as AgendaSuggestion[],
   add: vi.fn(),
   dismiss: vi.fn(),
+  memberAdd: vi.fn(),
+  memberRemove: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -36,6 +38,10 @@ vi.mock("../chat/chapter-modules", () => ({
 vi.mock("@repo/hooks/use-event-agenda", async () =>
   (await import("@repo/hooks/event-agenda-fixtures")).agendaEditorMock(state),
 );
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  ...(await import("@repo/hooks/event-agenda-fixtures")).agendaItemsMock(state),
+}));
 vi.mock("@repo/hooks/chapter-gates", async () =>
   (await import("@repo/hooks/event-agenda-fixtures")).agendaGatesMock(state),
 );
@@ -109,7 +115,8 @@ describe("a meeting's agenda on the phone", () => {
     expect(words).toMatch(/Tabled from .*November 22/);
     expect(words).toContain("Added by Tess Vaughn");
     expect(words).toContain("Added by you");
-    expect(byLabel("Add an agenda item")).toBeUndefined();
+    // Anyone invited adds before the start (#7689).
+    expect(byLabel("Add an agenda item")).toBeDefined();
     expect(words).not.toContain("Suggested");
   });
 
@@ -135,7 +142,9 @@ describe("a meeting's agenda on the phone", () => {
     await draw(page(true));
     const field = byLabel("Add an agenda item")!;
     await act(async () => field.props.onChangeText("Who is driving to formal"));
-    await act(async () => byLabel("Add an agenda item")!.props.onSubmitEditing());
+    await act(async () =>
+      byLabel("Add an agenda item")!.props.onSubmitEditing(),
+    );
     expect(state.changed?.at(-1)).toMatchObject({
       text: "Who is driving to formal",
     });
@@ -150,10 +159,14 @@ describe("a meeting's agenda on the phone", () => {
           "Chairs for the study room, Added by Tess Vaughn",
     )[0]!;
     expect(
-      row.props.accessibilityActions.map((action: { label: string }) => action.label),
+      row.props.accessibilityActions.map(
+        (action: { label: string }) => action.label,
+      ),
     ).toEqual(["Move up", "Move down", "Indent", "Remove"]);
     await act(async () =>
-      row.props.onAccessibilityAction({ nativeEvent: { actionName: "moveUp" } }),
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "moveUp" },
+      }),
     );
     expect(state.changed?.map((entry) => entry.id)).toEqual(["a2", "a1", "a3"]);
   });

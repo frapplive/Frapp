@@ -133,6 +133,7 @@ const CREATE_EVENT = {
   check_in_zone_name: { gap: EVENT_CREATE_REST },
   check_in_opens_minutes: { gap: EVENT_CREATE_REST },
   event_type_id: { arg: 'event_type' },
+  shows_in_channel_id: { gap: EVENT_CREATE_REST },
   channel_id: { gap: EVENT_CREATE_REST },
   client_message_id: { excluded: CHAT_KEY },
 } satisfies Record<keyof CreateEventDto, Coverage>;
@@ -168,6 +169,7 @@ const UPDATE_EVENT = {
   check_in_zone_name: { gap: EDIT_DELETE_EVENT },
   check_in_opens_minutes: { gap: EDIT_DELETE_EVENT },
   event_type_id: { gap: EDIT_DELETE_EVENT },
+  shows_in_channel_id: { gap: EDIT_DELETE_EVENT },
   scope: { gap: EDIT_DELETE_EVENT },
 } satisfies Record<keyof UpdateEventDto, Coverage>;
 
@@ -256,6 +258,13 @@ const EVENT_ROUTES: Record<string, Coverage> = {
   'POST /': { arg: 'name', tool: 'create_event' },
   'PATCH :id': { gap: EDIT_DELETE_EVENT },
   'DELETE :id': { gap: EDIT_DELETE_EVENT },
+  'GET channel-meetings': {
+    excluded:
+      'Which channel header each upcoming event shows in (#7689), for a screen to draw; Ask reads the events themselves through `events`.',
+  },
+  // Adding to an agenda, or taking an item off, edits the event (#7689).
+  'POST :id/agenda-items': { gap: EDIT_DELETE_EVENT },
+  'DELETE :id/agenda-items/:itemId': { gap: EDIT_DELETE_EVENT },
 };
 
 const OPEN_TASK_ROUTES: Record<string, Coverage> = {

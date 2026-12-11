@@ -10,7 +10,12 @@ import { CLOSE_POLL_LABEL } from "./polls";
 
 const NONE: MessageMenuRowsInput = {
   own: false,
-  actions: { canEdit: false, canReply: false, canReport: false, canDelete: false },
+  actions: {
+    canEdit: false,
+    canReply: false,
+    canReport: false,
+    canDelete: false,
+  },
   canCopyText: false,
   saved: false,
   canPin: false,
@@ -44,9 +49,35 @@ describe("messageMenuRows", () => {
   it("orders someone else's message for a moderator", () => {
     expect(messageMenuRows(everything(false))).toEqual({
       main: ["reply", "replyInThread", "copyText", "save"],
-      rare: ["closePoll", "pin", "remindMe", "markUnread", "forward", "copyLink"],
+      rare: [
+        "closePoll",
+        "pin",
+        "remindMe",
+        "markUnread",
+        "forward",
+        "copyLink",
+      ],
       last: ["report", "delete"],
     });
+  });
+
+  it("offers Add to agenda after Remind me, where the channel has a next meeting (#7689)", () => {
+    const rows = messageMenuRows({
+      ...everything(false),
+      canAddToAgenda: true,
+    });
+    expect(rows.rare).toEqual([
+      "closePoll",
+      "pin",
+      "remindMe",
+      "addToAgenda",
+      "markUnread",
+      "forward",
+      "copyLink",
+    ]);
+    expect(MESSAGE_MENU_ROW_LABELS.addToAgenda).toBe(
+      MESSAGE_MENU_WORDS.addToAgenda,
+    );
   });
 
   it("puts Edit in Reply's place and Delete in Report's on your own", () => {
@@ -92,13 +123,22 @@ describe("messageMenuRows", () => {
   });
 
   it("reads Saved and Pinned back as their undo", () => {
-    const rows = messageMenuRows({ ...NONE, saved: true, canPin: true, pinned: true });
+    const rows = messageMenuRows({
+      ...NONE,
+      saved: true,
+      canPin: true,
+      pinned: true,
+    });
     expect(rows.main).toEqual(["unsave"]);
     expect(rows.rare).toEqual(["unpin"]);
   });
 
   it("offers only Save where nothing else is allowed", () => {
-    expect(messageMenuRows(NONE)).toEqual({ main: ["save"], rare: [], last: [] });
+    expect(messageMenuRows(NONE)).toEqual({
+      main: ["save"],
+      rare: [],
+      last: [],
+    });
   });
 
   it("words every row from the shared words", () => {

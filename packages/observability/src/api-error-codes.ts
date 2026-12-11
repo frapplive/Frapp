@@ -263,6 +263,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // since (#6483). The editor re-reads, re-applies and saves again on its
   // own, so this reaches a person only when that retry is refused too.
   "event.agenda_stale",
+  // An item added to, or taken off, the agenda of a meeting that has ended
+  // (#7689): a page or a chat left open past the end.
+  "event.agenda_over",
   // Asking for minutes (#5471): they were posted meanwhile, or the meeting
   // hasn't ended yet. The third is a 503 (the reminder couldn't be sent and
   // nothing was recorded), so its status reports it as a server fault.
