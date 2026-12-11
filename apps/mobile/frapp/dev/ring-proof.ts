@@ -6,11 +6,12 @@
  * seed of the real ring switch).
  *
  * Who sees it: only the signed-in account whose id is
- * `EXPO_PUBLIC_RING_PROOF_USER_ID`, and only in a bundle built for staging.
- * That variable lives in the EAS `preview` environment alone, which the
- * production channel never pulls, so a production bundle has no id and the
- * row is drawn for nobody. Every other staging member runs the same code and
- * never sees it.
+ * `EXPO_PUBLIC_RING_PROOF_USER_ID`, and only in Frapp Staging (the binary
+ * whose application id is `live.frapp.mobile.staging`, the staging profile's,
+ * so not a `preview` build, whose channel isn't `staging`). That variable
+ * lives in the EAS `preview` environment alone, which the production channel
+ * never pulls, so a production bundle has no id and the row is drawn for
+ * nobody. Every other staging member runs the same code and never sees it.
  *
  * The switch is `Updates.setUpdateRequestHeadersOverride`, the one that needs
  * no `disableAntiBrickingMeasures` (never `setUpdateURLAndRequestHeadersOverride`):
@@ -18,6 +19,7 @@
  * an EAS build of a profile with a `channel` does.
  */
 
+import * as Application from "expo-application";
 import { useCurrentUser } from "@repo/hooks";
 import { ownProfileOf } from "@repo/hooks/own-profile";
 
@@ -25,21 +27,26 @@ import { ownProfileOf } from "@repo/hooks/own-profile";
 export const RING_PROOF_CHANNEL = "staging-beta";
 export const RING_PROOF_BASE_CHANNEL = "staging";
 
+/** Frapp Staging's application id, the staging profile's (`apps/mobile/app.config.js`). */
+export const STAGING_APPLICATION_ID = "live.frapp.mobile.staging";
+
 /** The header expo-updates sends to pick a channel. */
 const CHANNEL_HEADER = "expo-channel-name";
 
 export function ringProofAllowed({
   userId,
   proofUserId,
-  sentryEnvironment,
+  applicationId,
 }: {
   userId: string | null | undefined;
   proofUserId: string | null | undefined;
-  sentryEnvironment: string | null | undefined;
+  applicationId: string | null | undefined;
 }): boolean {
   const want = (proofUserId ?? "").trim();
   return (
-    sentryEnvironment === "staging" && want.length > 0 && userId === want
+    applicationId === STAGING_APPLICATION_ID &&
+    want.length > 0 &&
+    userId === want
   );
 }
 
@@ -52,7 +59,7 @@ export function useRingProofAllowed(): boolean {
   return ringProofAllowed({
     userId: ownProfileOf(me.data)?.id,
     proofUserId: process.env.EXPO_PUBLIC_RING_PROOF_USER_ID,
-    sentryEnvironment: process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT,
+    applicationId: Application.applicationId,
   });
 }
 

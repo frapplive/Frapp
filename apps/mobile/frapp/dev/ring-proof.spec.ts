@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   RING_PROOF_CHANNEL,
+  STAGING_APPLICATION_ID,
   ringProofAllowed,
   ringProofText,
   switchRingChannel,
@@ -14,33 +15,33 @@ describe("ringProofAllowed", () => {
       ringProofAllowed({
         userId: id,
         proofUserId: ` ${id} `,
-        sentryEnvironment: "staging",
+        applicationId: STAGING_APPLICATION_ID,
       }),
     ).toBe(true);
   });
 
-  it("is closed for anyone else, for no id, and off staging", () => {
+  it("is closed for anyone else, for no id, and outside Frapp Staging", () => {
     expect(
       ringProofAllowed({
         userId: "someone-else",
         proofUserId: id,
-        sentryEnvironment: "staging",
+        applicationId: STAGING_APPLICATION_ID,
       }),
     ).toBe(false);
     for (const proofUserId of [undefined, null, "", "  "]) {
       expect(
-        ringProofAllowed({ userId: id, proofUserId, sentryEnvironment: "staging" }),
+        ringProofAllowed({ userId: id, proofUserId, applicationId: STAGING_APPLICATION_ID }),
       ).toBe(false);
       // An unset id never matches a signed-out (empty) user either.
       expect(
-        ringProofAllowed({ userId: "", proofUserId, sentryEnvironment: "staging" }),
+        ringProofAllowed({ userId: "", proofUserId, applicationId: STAGING_APPLICATION_ID }),
       ).toBe(false);
     }
     expect(
       ringProofAllowed({
         userId: id,
         proofUserId: id,
-        sentryEnvironment: "production",
+        applicationId: "live.frapp.mobile",
       }),
     ).toBe(false);
   });

@@ -23,13 +23,15 @@ name: Ring proof
 # Whether Vercel (free plan) can stage a production deployment without moving
 # the production domain, serve it at a second host, and move the domain later
 # with no rebuild. It builds the commit `app.frapp.live` already serves (the
-# latest v* tag, as Deploy production would), so even the promote at the end
-# changes no content. Steps, each recorded whatever it answers:
+# latest v* tag, as Deploy production would), and promotes only when that is
+# what the domain serves now. The rebuild takes today's Infisical values and
+# uploads no source maps, so it is not left serving: the job promotes the
+# original deployment back at the end. Steps, each recorded whatever it answers:
 #   `vercel deploy --prebuilt --prod --skip-domain`, `curl -sI` on both hosts,
 #   `vercel alias set <deployment> beta.app.frapp.live`, a cookie check on the
-#   real hosts (`scripts/ci/ring-proof-cookies.mjs`), `vercel promote`, and
-#   `curl -sI` again. A refusal is printed in Vercel's own words: that is
-#   itself the answer.
+#   real hosts (`scripts/ci/ring-proof-cookies.mjs`), `vercel promote`,
+#   `curl -sI` again, `vercel promote <original>`, and `curl -sI` once more. A
+#   refusal is printed in Vercel's own words: that is itself the answer.
 # Production's environment holds the job, so it waits for the owner's approval.
 #
 # Trust: as in `_deploy.yml`. The job checks the tag out and installs before
@@ -139,6 +141,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           RUNTIME: ${{ steps.republish.outputs.runtime }}
+          BEFORE: ${{ steps.republish.outputs.staging_group }}
         run: |
           set -euo pipefail
           npm run eas -- update --channel staging-beta --platform all --non-interactive --json \
@@ -150,11 +153,13 @@ jobs:
             console.log(["### The ring update", "Published with `EXPO_PUBLIC_FRAPP_RING=beta`. The phone should show these ids after the switch.", "", "| Platform | Group | Update id | Runtime | Branch |", "|---|---|---|---|---|", ...lines].join("\n"));
           ' "$RUNNER_TEMP/beta.json" | tee -a "$GITHUB_STEP_SUMMARY"
           npm run -s eas -- update:list --branch staging --runtime-version "$RUNTIME" --limit 1 --json --non-interactive > "$RUNNER_TEMP/staging-after.json"
-          node -e '
-            const t = require("fs").readFileSync(process.argv[1], "utf8");
-            const j = JSON.parse(t.slice(t.indexOf("{")));
-            console.log(`\n### Staging untouched\nThe \`staging\` branch newest group for this runtime is still \`${j.currentPage?.[0]?.group}\`.`);
-          ' "$RUNNER_TEMP/staging-after.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          AFTER="$(node -e 'const t=require("fs").readFileSync(process.argv[1],"utf8");const j=JSON.parse(t.slice(t.indexOf("{")));process.stdout.write(j.currentPage?.[0]?.group??"")' "$RUNNER_TEMP/staging-after.json")"
+          if [ "$AFTER" != "$BEFORE" ]; then
+            echo "::error::The staging branch's newest group for this runtime was $BEFORE before the proof and is $AFTER now. Something published to staging during the run (a Staging app run, or this proof): check before trusting the evidence."
+            printf '\n### Staging changed\nNewest group before: `%s`, after: `%s`.\n' "$BEFORE" "$AFTER" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          printf '\n### Staging untouched\nThe `staging` branch newest group for this runtime was `%s` before the proof and still is.\n' "$AFTER" | tee -a "$GITHUB_STEP_SUMMARY"
 
   web:
     name: Stage, alias and promote a production deployment
@@ -226,9 +231,10 @@ jobs:
           TARGET_ENVIRONMENT: production
         run: node scripts/ci/provider-ids.mjs
 
-      # A trusted copy of the cookie check, run after the tag is back in the tree.
+      # A trusted copy of the cookie check, run after the tag is back in the tree. Inside the
+      # workspace, untracked, so its bare `import "playwright"` resolves from the root node_modules.
       - name: Keep a trusted copy of the cookie check
-        run: cp scripts/ci/ring-proof-cookies.mjs "$RUNNER_TEMP/ring-proof-cookies.mjs"
+        run: cp scripts/ci/ring-proof-cookies.mjs ring-proof-cookies.trusted.mjs
 
       - name: Record the job's environment names before Infisical adds to them
         env:
@@ -274,7 +280,7 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
           TAG_SHA: ${{ steps.tag.outputs.sha }}
           STASH: ${{ runner.temp }}/vercel-builds/frapp-web
-          COOKIES: ${{ runner.temp }}/ring-proof-cookies.mjs
+          COOKIES: ${{ github.workspace }}/ring-proof-cookies.trusted.mjs
         run: |
           set -uo pipefail
           SUMMARY="$GITHUB_STEP_SUMMARY"
@@ -288,6 +294,12 @@ jobs:
             curl -s -H "Authorization: Bearer $VERCEL_API_KEY" \
               "https://api.vercel.com/v13/deployments/$1?teamId=$VERCEL_TEAM_ID" |
               node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.id?`${j.id} (${j.url}, target ${j.target}, ${j.readyState}, sha ${j.meta?.githubCommitSha??"none"})`:`no deployment (${j.error?.message??"unknown"})`)}catch{console.log("unreadable answer")}})'
+          }
+          # One field of the deployment serving a host (or a deployment URL), or empty.
+          field() {
+            curl -s -H "Authorization: Bearer $VERCEL_API_KEY" \
+              "https://api.vercel.com/v13/deployments/$1?teamId=$VERCEL_TEAM_ID" |
+              node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{let v=JSON.parse(s);for(const k of process.argv[1].split("."))v=v?.[k];process.stdout.write(typeof v==="string"?v:"")}catch{}})' "$2"
           }
           heads() {
             echo "#### $1"
@@ -303,12 +315,22 @@ jobs:
             heads "Before anything"
           } >> "$SUMMARY"
 
+          # What serves app.frapp.live now: promoted back at the end, so the proof leaves it as it found it.
+          ORIGINAL_ID="$(field app.frapp.live id)"
+          ORIGINAL_SHA="$(field app.frapp.live meta.githubCommitSha)"
+          echo "app.frapp.live is served by \`${ORIGINAL_ID:-unknown}\`, built from \`${ORIGINAL_SHA:-unknown}\`." >> "$SUMMARY"
+
           rm -rf apps/web/.vercel
           mv "$STASH" apps/web/.vercel
           if (cd apps/web && vc deploy --prebuilt --archive=tgz --yes --prod --skip-domain \
                 --meta "githubCommitSha=$TAG_SHA" --meta "githubCommitRef=ring-proof") > "$RUNNER_TEMP/deploy.out" 2> "$RUNNER_TEMP/deploy.err"; then
-            DEPLOYMENT="$(grep -m1 -o 'https://[^ ]*' "$RUNNER_TEMP/deploy.out" | sed 's#https://##; s#/$##')"
-            echo "Staged with \`--skip-domain\`: \`$DEPLOYMENT\`." >> "$SUMMARY"
+            DEPLOYMENT="$(grep -m1 -o 'https://[^ ]*' "$RUNNER_TEMP/deploy.out" | sed 's#https://##; s#/$##' || true)"
+            if [ -n "$DEPLOYMENT" ]; then
+              echo "Staged with \`--skip-domain\`: \`$DEPLOYMENT\`." >> "$SUMMARY"
+            else
+              failed+=("read the deployment URL")
+              { echo "**\`vercel deploy\` exited 0 but printed no deployment URL:**"; echo '```'; cat "$RUNNER_TEMP/deploy.out"; tail -n 30 "$RUNNER_TEMP/deploy.err"; echo '```'; } >> "$SUMMARY"
+            fi
           else
             failed+=("deploy --prod --skip-domain")
             { echo "**\`vercel deploy --prebuilt --prod --skip-domain\` refused:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/deploy.err"; echo '```'; } >> "$SUMMARY"
@@ -330,13 +352,27 @@ jobs:
               { echo '```'; tail -n 30 "$RUNNER_TEMP/cookies.err"; echo '```'; } >> "$SUMMARY"
             fi
 
-            if vc promote "$DEPLOYMENT" --yes > "$RUNNER_TEMP/promote.out" 2>&1; then
+            # Only when production serves the tag: otherwise (a release whose tag failed, a
+            # rollback) promoting the tag's build would move production web off what it runs.
+            if [ -z "$ORIGINAL_ID" ] || [ "$ORIGINAL_SHA" != "$TAG_SHA" ]; then
+              failed+=("promote (skipped)")
+              echo "**Promote skipped:** app.frapp.live serves \`${ORIGINAL_SHA:-unknown}\`, not $TAG ($TAG_SHA), so promoting this build would change production web." >> "$SUMMARY"
+            elif vc promote "$DEPLOYMENT" --yes > "$RUNNER_TEMP/promote.out" 2>&1; then
               echo "Promoted it with \`vercel promote\`." >> "$SUMMARY"
+              heads "After the promote (app.frapp.live should now be the staged deployment)" >> "$SUMMARY"
+              # Back to exactly what served before: the staged build was made today, from today's
+              # Infisical values and with no source maps uploaded, so it isn't left serving.
+              if vc promote "$ORIGINAL_ID" --yes > "$RUNNER_TEMP/restore.out" 2>&1; then
+                echo "Promoted the original \`$ORIGINAL_ID\` back." >> "$SUMMARY"
+              else
+                failed+=("promote the original back")
+                { echo "**Promoting the original \`$ORIGINAL_ID\` back failed. Production web serves the staged build until it is promoted back by hand:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/restore.out"; echo '```'; } >> "$SUMMARY"
+              fi
+              heads "After promoting the original back (app.frapp.live should be $ORIGINAL_ID again)" >> "$SUMMARY"
             else
               failed+=("promote")
               { echo "**\`vercel promote\` refused:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/promote.out"; echo '```'; } >> "$SUMMARY"
             fi
-            heads "After the promote (app.frapp.live should now be the staged deployment)" >> "$SUMMARY"
           fi
 
           if [ "${#failed[@]}" -gt 0 ]; then
