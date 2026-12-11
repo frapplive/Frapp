@@ -137,6 +137,7 @@ function Destinations({
             data={shown}
             keyExtractor={(row) => row.id}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             indicatorStyle={scrollbar.indicatorOnPhone}
             initialNumToRender={12}
             renderItem={({ item }) => {

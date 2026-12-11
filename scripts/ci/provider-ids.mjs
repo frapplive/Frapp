@@ -37,6 +37,7 @@ export const PROVIDER_ID_OUTPUTS = [
   ["cloudRunProvider", "cloud_run_provider"],
   ["cloudRunMinInstances", "cloud_run_min_instances"],
   ["cloudRunMaxInstances", "cloud_run_max_instances"],
+  ["apiWatchMinutes", "api_watch_minutes"],
   ["vercelTeamId", "vercel_team_id"],
   ["vercelWebProjectId", "vercel_web_project_id"],
   ["vercelLandingProjectId", "vercel_landing_project_id"],

@@ -5,6 +5,7 @@ import { useLocation, useNavigate } from "react-router";
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { CardView, useCardAnswer } from "../kit/card.js";
+import { Dialog, DialogBody, DialogFoot } from "../kit/dialog.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
@@ -16,7 +17,7 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallReleasePath, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+import { ACCESS_READ, ACCOUNTS_READ, GRANTED_PATH, SHELL_READ, stallReleasePath, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type AccountsData, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
 
 /** The key Start all's press is held under, apart from any row's. */
 const START_ALL_KEY = "start-all";
@@ -25,6 +26,47 @@ const START_ALL_KEY = "start-all";
 type Place = { to: "top" } | { to: "end" } | { to: "before"; before: number };
 /** What a press on one row said, under that row: what came of it, or why nothing was done. */
 type Said = { key: string; bad: boolean; words: string } | null;
+
+/** The account a paused build goes to (#7732): any with room, or one by its name and its person. */
+type MoveChoice = { account: string; person: string } | null;
+
+/**
+ * "Move to another account" (#7732): which account a build paused at its account's limit goes to. Any with room comes
+ * first and is picked; the others are the accounts that can be started, but the one it is paused in, each with its state.
+ */
+export function MoveDialog({ row, from, onMove, onClose }: { row: WorkRow; from: NonNullable<WorkRow["menu"]["moveAccount"]>; onMove: (to: MoveChoice) => void; onClose: () => void }) {
+  const { data } = useQuery(queryOf<AccountsData>(ACCOUNTS_READ));
+  const [picked, setPicked] = useState("");
+  // The one it is paused in is left out by its name and its person: another person's account of the same name is another account.
+  const others = (data?.accounts ?? []).filter((one) => one.ready && !(one.label === from.account && (from.person === null || one.person === from.person)));
+  const chosen = others.find((one) => `${one.person}/${one.label}` === picked);
+  return (
+    <Dialog title={`Move ${subject(row)} to another account`} onClose={onClose}>
+      <DialogBody>
+        <p>
+          {`It is paused at ${from.account}'s usage limit.`} Its plan is built in another account now, with the yes it already has; its paused session is told to stop on its next call.
+        </p>
+        <label>
+          Account{" "}
+          <select value={picked} onChange={(event) => setPicked(event.target.value)} aria-label="Account to move it to">
+            <option value="">Any with room</option>
+            {others.map((one) => (
+              <option key={`${one.person}/${one.label}`} value={`${one.person}/${one.label}`}>
+                {`${one.label} (${one.person}) · ${one.word}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </DialogBody>
+      <DialogFoot>
+        <Button quiet onPress={onClose}>
+          Cancel
+        </Button>
+        <Button onPress={() => onMove(chosen ? { account: chosen.label, person: chosen.person } : null)}>Move</Button>
+      </DialogFoot>
+    </Dialog>
+  );
+}
 
 /** "#7420 One Work page", or its title alone when it names no number. */
 const subject = (row: Pick<WorkRow, "number" | "title">) => (row.number === null ? row.title : `#${row.number} ${row.title}`);
@@ -364,6 +406,8 @@ export function WorkPage() {
   const presses = usePress();
   const [reviewing, setReviewing] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{ key: string; words: string } | null>(null);
+  /** The row whose "Move to another account" dialog is open (#7732). */
+  const [movingKey, setMovingKey] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ row: number; below: boolean } | null>(null);
   // The row whose grip takes the keyboard back once Up next is drawn in its new order.
@@ -497,6 +541,10 @@ export function WorkPage() {
   const grant = (row: WorkRow, gaps: readonly number[]) => pressRow(row, `grant-${row.key}`, `Granted: ${row.title}`, GRANTED_PATH, { ids: gaps.join(",") }, "gone");
   const restart = (row: WorkRow, issue: number) => pressRow(row, `restart-${issue}`, `Restart #${issue}`, stallRestartPath(issue), {}, "gone");
   const giveBack = (row: WorkRow, issue: number) => pressRow(row, `give-back-${issue}`, `Give back #${issue}`, stallReleasePath(issue), {}, "gone");
+  const moveAccount = (row: WorkRow, to: MoveChoice) => {
+    setMovingKey(null);
+    if (row.start !== null) pressRow(row, `move-account-${row.start}`, `Move ${subject(row)} to another account`, `/queue/start/${row.start}/move`, to ? { account: to.account, person: to.person } : {});
+  };
   const release = (row: WorkRow) => {
     if (row.start !== null) pressRow(row, `release-${row.start}`, `Release the slot of ${subject(row)}`, `/queue/start/${row.start}/release`, {});
   };
@@ -598,6 +646,7 @@ export function WorkPage() {
   };
   const menuOf = (row: WorkRow): MenuItem[] => [
     ...(row.menu.startNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: row.row !== null && presses.pending(`start-${row.row}`) }] : []),
+    ...(row.menu.moveAccount ? [{ label: "Move to another account…", onPress: () => setMovingKey(row.key), disabled: row.start !== null && presses.pending(`move-account-${row.start}`) }] : []),
     ...(row.menu.release ? [{ label: "Release its slot", onPress: () => release(row), disabled: row.start !== null && presses.pending(`release-${row.start}`) }] : []),
     ...(row.menu.remove ? [{ label: "Remove", onPress: () => remove(row), disabled: row.row !== null && presses.pending(`remove-${row.row}`) }] : []),
     ...(row.agentHref ? [{ label: "Open its agent", onPress: () => void navigate(row.agentHref ?? WORK_PATH) }] : []),
@@ -624,6 +673,7 @@ export function WorkPage() {
             <CardView card={row.button.card} pending={card.chosen.get(row.button.card.id) ?? null} refused={card.refused.get(row.button.card.id) ?? null} onAnswer={(one, chosen, fields) => void card.answer(one, chosen, fields)} />
           </div>
         ) : null}
+        {movingKey === row.key && row.menu.moveAccount ? <MoveDialog row={row} from={row.menu.moveAccount} onMove={(to) => moveAccount(row, to)} onClose={() => setMovingKey(null)} /> : null}
         {confirming?.key === row.key ? (
           <div className="r qc" role="group" aria-label={`Start ${subject(row)} now?`}>
             <span className="mt">{confirming.words}</span>

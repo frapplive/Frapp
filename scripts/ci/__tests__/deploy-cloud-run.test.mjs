@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 import {
   CANDIDATE_TAG,
+  KNOWN_GOOD_TAG,
+  knownGoodFor,
+  trafficForPromotion,
   assertDigestRef,
   buildService,
   candidateHealthUrl,
@@ -12,6 +15,7 @@ import {
   revisionName,
   servingTargets,
   trafficForDeploy,
+  writeService,
 } from "../deploy-cloud-run.mjs";
 import { deployerAccessToken, providerAudience } from "../lib/gcp.mjs";
 
@@ -163,9 +167,48 @@ describe("traffic", () => {
       latestReadyRevision: `${SERVICE_NAME}/revisions/frapp-api-old`,
       trafficStatuses: [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent: 100 }],
     };
+    // With no known-good tag yet, the revision serving before the move gets
+    // it, so the first watch has somewhere to roll back to (#7641).
     assert.deepEqual(trafficForDeploy(existing, "frapp-api-new"), [
-      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 0, tag: CANDIDATE_TAG },
+    ]);
+  });
+
+  it("keeps the known-good tag on its revision at 0% when another serves", () => {
+    const existing = {
+      trafficStatuses: [
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", tag: KNOWN_GOOD_TAG },
+      ],
+    };
+    assert.equal(knownGoodFor(existing), "frapp-api-a");
+    assert.deepEqual(trafficForDeploy(existing, "frapp-api-c"), [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", percent: 0, tag: KNOWN_GOOD_TAG },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-c", percent: 0, tag: CANDIDATE_TAG },
+    ]);
+  });
+
+  it("calls no revision of a split known-good", () => {
+    const existing = {
+      trafficStatuses: [
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", percent: 50 },
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 50 },
+      ],
+    };
+    assert.equal(knownGoodFor(existing), null);
+    assert.ok(trafficForDeploy(existing, "frapp-api-c").every((t) => t.tag !== KNOWN_GOOD_TAG));
+  });
+
+  it("moves all traffic on promotion and keeps known-good where it was", () => {
+    const traffic = [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 0, tag: CANDIDATE_TAG },
+    ];
+    assert.deepEqual(trafficForPromotion(traffic, "frapp-api-new"), [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 0, tag: KNOWN_GOOD_TAG },
     ]);
   });
 
@@ -194,7 +237,10 @@ describe("buildService", () => {
     assert.equal(body.invokerIamDisabled, true);
     // Only the balancer reaches it: one public path, one chain to trust (#5269).
     assert.equal(body.ingress, "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER");
-    assert.deepEqual(body.template.scaling, { minInstanceCount: 0, maxInstanceCount: 1 });
+    // The minimum is the service's, which follows traffic, so a revision kept
+    // only for its known-good tag runs (and bills) nothing (#7641).
+    assert.deepEqual(body.scaling, { minInstanceCount: 0 });
+    assert.deepEqual(body.template.scaling, { maxInstanceCount: 1 });
     assert.equal(body.template.labels.commit, SHA);
     const [container] = body.template.containers;
     assert.equal(container.resources.cpuIdle, false);
@@ -218,6 +264,7 @@ describe("buildService", () => {
 describe("deployCloudRun", () => {
   const existingService = () => ({
     name: SERVICE_NAME,
+    etag: '"e1"',
     latestReadyRevision: `${SERVICE_NAME}/revisions/frapp-api-old`,
     trafficStatuses: [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100 }],
   });
@@ -237,7 +284,11 @@ describe("deployCloudRun", () => {
     assert.equal(writes[0].body.traffic.find((t) => t.tag === CANDIDATE_TAG).percent, 0);
     assert.deepEqual(writes[1].body.traffic, [
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: result.revision, percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 0, tag: KNOWN_GOOD_TAG },
     ]);
+    // The first write carries the etag of the read its traffic came from, so
+    // a rollback in between refuses it rather than being undone (#7641).
+    assert.equal(writes[0].body.etag, '"e1"');
     // The same template, so no second revision, and the etag of the read it
     // was made from, so a change made in between refuses the write.
     assert.deepEqual(writes[1].body.template, writes[0].body.template);
@@ -252,10 +303,42 @@ describe("deployCloudRun", () => {
     const writes = calls.filter((c) => c.method === "PATCH");
     assert.equal(writes.length, 2);
     // The failed revision, which holds every secret, answers on no public host.
+    // The known-good tag stays.
     assert.deepEqual(writes[1].body.traffic, [
-      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
     ]);
     assert.equal(writes[1].body.etag, '"e2"');
+  });
+
+  it("reads the service again and writes once more when its etag is refused (the watch moved a tag in between)", async () => {
+    const { fetchImpl: inner, calls } = google();
+    let refused = false;
+    const fetchImpl = async (url, init = {}) => {
+      if ((init.method ?? "GET") === "PATCH" && !refused) {
+        refused = true;
+        calls.push({ method: "PATCH", url: String(url), body: JSON.parse(init.body) });
+        return json(409, { error: { message: "etag mismatch" } });
+      }
+      return inner(url, init);
+    };
+    const verify = async () => ({ status: "success", message: "ok" });
+    await deployCloudRun(baseArgs({ fetchImpl, verify }));
+    const writes = calls.filter((c) => c.method === "PATCH");
+    assert.equal(writes.length, 3);
+    assert.equal(writes[0].body.template.revision, writes[1].body.template.revision);
+  });
+
+  it("does not retry a first write refused for any other reason", async () => {
+    const { fetchImpl: inner, calls } = google();
+    const fetchImpl = async (url, init = {}) => {
+      if ((init.method ?? "GET") === "PATCH") {
+        calls.push({ method: "PATCH" });
+        return json(400, { error: { message: "bad" } });
+      }
+      return inner(url, init);
+    };
+    await assert.rejects(deployCloudRun(baseArgs({ fetchImpl })), /HTTP 400/);
+    assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
   });
 
   it("refuses to check when the tag landed on another revision", async () => {
@@ -296,6 +379,31 @@ describe("deployCloudRun", () => {
     await deployCloudRun(baseArgs({ fetchImpl, verify, resolveHost }));
     assert.deepEqual(checked, []);
     assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  });
+});
+
+describe("writeService (#7641)", () => {
+  const capture = () => {
+    const urls = [];
+    const fetchImpl = async (url) => {
+      urls.push(new URL(String(url)));
+      return json(200, { name: "op", done: true });
+    };
+    return { urls, fetchImpl };
+  };
+
+  it("writes traffic alone when given updateMask, never creating a service", async () => {
+    const { urls, fetchImpl } = capture();
+    await writeService({ name: SERVICE_NAME, body: { traffic: [] }, token: "t", what: "w", updateMask: "traffic", fetchImpl, clock: noSleep, logger: quiet });
+    assert.equal(urls[0].searchParams.get("updateMask"), "traffic");
+    assert.equal(urls[0].searchParams.has("allowMissing"), false);
+  });
+
+  it("writes the whole service, creating it if missing, without one", async () => {
+    const { urls, fetchImpl } = capture();
+    await writeService({ name: SERVICE_NAME, body: {}, token: "t", what: "w", fetchImpl, clock: noSleep, logger: quiet });
+    assert.equal(urls[0].searchParams.get("allowMissing"), "true");
+    assert.equal(urls[0].searchParams.has("updateMask"), false);
   });
 });
 

@@ -279,6 +279,9 @@ describe("Infisical call sites", () => {
     // Neither is a counting error, so no count catches them. This is the
     // roster the cutover actually has to preserve.
     const EXPECTED = [
+      // The staging API watch (#7641): the probes read the API host and the
+      // Sentry token from `staging`, in the `staging` environment.
+      ["api-watch.yml", "watch", "staging"],
       ["check-migration-drift.yml", "check-drift", "staging"],
       ["check-migration-drift.yml", "check-drift", "prod"],
       ["db-backup.yml", "backup-staging", "staging"],
@@ -349,7 +352,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 19);
+    assert.equal(actual.length, 20);
   });
 
   it("leaves no hand-written injection or preflight anywhere", () => {

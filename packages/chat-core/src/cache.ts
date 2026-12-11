@@ -101,21 +101,24 @@ export function upsertOptimistic(
   return { ...base, order: withOrderedKey(base, key) };
 }
 
+interface AppliedServerRow {
+  serverKey: string;
+  removedClientKey: string | null;
+  previousCreatedAt: string | undefined;
+  nextCreatedAt: string;
+}
+
 /**
- * Idempotently merges a canonical server row. If an optimistic row with the
- * same `client_message_id` exists, it is replaced (its reactions carried over);
- * if the server id is already present, this is a harmless overwrite.
+ * Merges one server row into a batch-local cloned `byId` map, carrying over
+ * reactions, actions, and block-mask verdicts from any prior entry.
  */
-export function mergeServerRow(
-  cache: ChannelCache,
+function applyServerRowToById(
+  byId: Record<string, ChatMessage>,
   row: RawChatMessage,
-): ChannelCache {
+): AppliedServerRow {
   const incoming = normalizeRow(row);
   const serverKey = incoming.id;
   const clientKey = incoming.client_message_id;
-
-  const byId = { ...cache.byId };
-  let order = cache.order;
 
   // Carry reactions AND hydrated action rows from whichever prior entry
   // exists (server key wins). Server message rows never carry actions —
@@ -124,14 +127,16 @@ export function mergeServerRow(
   // same message (backfill overlap on a missing last-seen cursor, or a
   // pin/edit UPDATE echo) must not wipe them: the actions channel only
   // delivers *new* inserts, so a wiped tally has no self-heal path.
-  const prior = byId[serverKey] ?? byId[clientKey];
+  const overwritten = byId[serverKey];
+  const prior = overwritten ?? byId[clientKey];
   const reactions = prior?.reactions ?? {};
   const actions = prior?.actions ?? incoming.actions;
 
   // Drop a distinct optimistic entry (key === client_message_id !== server id).
+  let removedClientKey: string | null = null;
   if (clientKey !== serverKey && byId[clientKey]) {
     delete byId[clientKey];
-    order = order.filter((k) => k !== clientKey);
+    removedClientKey = clientKey;
   }
 
   // Everything else — `_blockEvaluated` included — is the incoming row's, never
@@ -147,7 +152,6 @@ export function mergeServerRow(
   // read `ready` but predated a block made on another device showed a pinned
   // or edited message from a blocked member in full. A later REST read of the
   // row is the server's answer again and replaces it outright.
-  const overwritten = cache.byId[serverKey];
   const carriesMask =
     overwritten?.sender_blocked === true &&
     !incoming._blockEvaluated &&
@@ -177,8 +181,164 @@ export function mergeServerRow(
     actions,
     reactions,
   };
+
+  return {
+    serverKey,
+    removedClientKey,
+    previousCreatedAt: overwritten?.created_at,
+    nextCreatedAt: incoming.created_at,
+  };
+}
+
+/**
+ * Idempotently merges a canonical server row. If an optimistic row with the
+ * same `client_message_id` exists, it is replaced (its reactions carried over);
+ * if the server id is already present, this is a harmless overwrite.
+ */
+export function mergeServerRow(
+  cache: ChannelCache,
+  row: RawChatMessage,
+): ChannelCache {
+  const byId = { ...cache.byId };
+  const { serverKey, removedClientKey } = applyServerRowToById(byId, row);
+  const order = removedClientKey
+    ? cache.order.filter((k) => k !== removedClientKey)
+    : cache.order;
   const next: ChannelCache = { ...cache, byId, order };
   return { ...next, order: withOrderedKey(next, serverKey) };
+}
+
+type BatchRowMergeResult =
+  | { changed: false; cache: ChannelCache }
+  | {
+      changed: true;
+      byId: Record<string, ChatMessage>;
+      order: string[];
+      cache: ChannelCache;
+    };
+
+/**
+ * Merges a batch of server rows in a single pass: clones `byId` once, filters
+ * removed keys once, stably sorts new/repositioned keys by instant, and runs
+ * one linear two-pointer merge with `cache.order`.
+ */
+function mergeServerRowsBatch(
+  cache: ChannelCache,
+  rows: readonly RawChatMessage[],
+  shouldMerge?: (
+    row: RawChatMessage,
+    byId: Record<string, ChatMessage>,
+  ) => boolean,
+): BatchRowMergeResult {
+  if (rows.length === 0) return { changed: false, cache };
+
+  let byId: Record<string, ChatMessage> | null = null;
+  let existingOrderKeys: Set<string> | null = null;
+  let removedKeys: Set<string> | null = null;
+  let pendingInsertRank: Map<string, number> | null = null;
+  let rank = 0;
+
+  for (const row of rows) {
+    const currentById = byId ?? cache.byId;
+    if (shouldMerge && !shouldMerge(row, currentById)) continue;
+
+    if (byId === null) {
+      byId = { ...cache.byId };
+      existingOrderKeys = new Set(cache.order);
+    }
+
+    const { serverKey, removedClientKey, previousCreatedAt, nextCreatedAt } =
+      applyServerRowToById(byId, row);
+
+    if (removedClientKey !== null) {
+      if (existingOrderKeys!.has(removedClientKey)) {
+        (removedKeys ??= new Set()).add(removedClientKey);
+      }
+      pendingInsertRank?.delete(removedClientKey);
+    }
+
+    const stillInExistingOrder =
+      existingOrderKeys!.has(serverKey) && !removedKeys?.has(serverKey);
+    if (stillInExistingOrder) {
+      if (
+        previousCreatedAt === undefined ||
+        compareInstants(previousCreatedAt, nextCreatedAt) !== 0
+      ) {
+        (removedKeys ??= new Set()).add(serverKey);
+        (pendingInsertRank ??= new Map()).set(serverKey, rank++);
+      }
+    } else if (!pendingInsertRank) {
+      pendingInsertRank = new Map([[serverKey, rank++]]);
+    } else if (!pendingInsertRank.has(serverKey)) {
+      pendingInsertRank.set(serverKey, rank++);
+    } else if (
+      previousCreatedAt !== undefined &&
+      compareInstants(previousCreatedAt, nextCreatedAt) !== 0
+    ) {
+      pendingInsertRank.set(serverKey, rank++);
+    }
+  }
+
+  if (byId === null) return { changed: false, cache };
+
+  let nextOrder: string[];
+  if (!removedKeys && !pendingInsertRank) {
+    nextOrder = cache.order;
+  } else {
+    const remainingOrder = removedKeys
+      ? cache.order.filter((k) => !removedKeys!.has(k))
+      : cache.order;
+
+    if (!pendingInsertRank || pendingInsertRank.size === 0) {
+      nextOrder = remainingOrder;
+    } else {
+      const toInsert = Array.from(pendingInsertRank.keys());
+      toInsert.sort(
+        (a, b) =>
+          compareInstants(byId![a]!.created_at, byId![b]!.created_at) ||
+          pendingInsertRank!.get(a)! - pendingInsertRank!.get(b)!,
+      );
+
+      if (remainingOrder.length === 0) {
+        nextOrder = toInsert;
+      } else {
+        nextOrder = [];
+        let i = 0;
+        let j = 0;
+        while (i < remainingOrder.length && j < toInsert.length) {
+          const heldKey = remainingOrder[i]!;
+          const incomingKey = toInsert[j]!;
+          if (
+            compareInstants(
+              byId[heldKey]?.created_at ?? "",
+              byId[incomingKey]?.created_at ?? "",
+            ) <= 0
+          ) {
+            nextOrder.push(heldKey);
+            i += 1;
+          } else {
+            nextOrder.push(incomingKey);
+            j += 1;
+          }
+        }
+        while (i < remainingOrder.length) {
+          nextOrder.push(remainingOrder[i]!);
+          i += 1;
+        }
+        while (j < toInsert.length) {
+          nextOrder.push(toInsert[j]!);
+          j += 1;
+        }
+      }
+    }
+  }
+
+  return {
+    changed: true,
+    byId,
+    order: nextOrder,
+    cache: { ...cache, byId, order: nextOrder },
+  };
 }
 
 /**
@@ -248,6 +408,15 @@ export function mergeHeldServerRow(
   return holdsServerRow(cache, row) ? mergeServerRow(cache, row) : cache;
 }
 
+function hasRowKey(
+  byId: Record<string, ChatMessage>,
+  row: Pick<RawChatMessage, "id" | "client_message_id">,
+): boolean {
+  const held = (key: string | null | undefined) =>
+    !!key && Object.prototype.hasOwnProperty.call(byId, key);
+  return held(row.id) || held(row.client_message_id);
+}
+
 /**
  * Whether the cache holds this row, under its server id or, while its send is
  * still settling, its `client_message_id`. What `mergeHeldServerRow` checks.
@@ -257,9 +426,7 @@ export function holdsServerRow(
   row: Pick<RawChatMessage, "id" | "client_message_id">,
 ): boolean {
   if (!cache) return false;
-  const held = (key: string | null | undefined) =>
-    !!key && Object.prototype.hasOwnProperty.call(cache.byId, key);
-  return held(row.id) || held(row.client_message_id);
+  return hasRowKey(cache.byId, row);
 }
 
 /**
@@ -280,11 +447,11 @@ export function mergeHeldPage(
   cache: ChannelCache,
   rows: readonly RawChatMessage[],
 ): ChannelCache {
-  return rows.reduce((acc, row) => {
-    const held = acc.byId[row.id];
-    if (held && !isAhead(row, held)) return acc;
-    return mergeHeldServerRow(acc, row);
-  }, cache);
+  return mergeServerRowsBatch(cache, rows, (row, byId) => {
+    const held = byId[row.id];
+    if (held && !isAhead(row, held)) return false;
+    return hasRowKey(byId, row);
+  }).cache;
 }
 
 /**
@@ -294,6 +461,13 @@ export function mergeHeldPage(
 function isAhead(row: RawChatMessage, held: ChatMessage): boolean {
   if (held.is_deleted) return false;
   if (row.is_deleted || row.deleted_at != null) return true;
+  if (
+    !held._blockEvaluated &&
+    "sender_blocked" in row &&
+    !isBehind(row, held)
+  ) {
+    return true;
+  }
   if (!row.edited_at) return false;
   return !held.edited_at || compareInstants(row.edited_at, held.edited_at) > 0;
 }
@@ -311,7 +485,7 @@ export function mergeServerRows(
   cache: ChannelCache,
   rows: readonly RawChatMessage[],
 ): ChannelCache {
-  return rows.reduce((acc, row) => mergeServerRow(acc, row), cache);
+  return mergeServerRowsBatch(cache, rows).cache;
 }
 
 /**
@@ -498,6 +672,96 @@ export function toggleReactionLocal(
     ...cache,
     byId: { ...cache.byId, [messageId]: { ...message, reactions } },
   };
+}
+
+/**
+ * Folds a batch of inbound reaction/card actions into a batch-local cloned
+ * `byId` map and returns the updated `actionIndex`. Clones `actionIndex` once
+ * and each touched `ChatMessage`, `reactions` map, reaction user list, and
+ * `actions` array at most once per batch without mutating input cache objects.
+ */
+function applyReactionInsertsToBatch(
+  byId: Record<string, ChatMessage>,
+  sourceActionIndex: ChannelCache["actionIndex"],
+  actions: readonly RawChatMessageAction[],
+  allowedMessageIds?: ReadonlySet<string>,
+): ChannelCache["actionIndex"] {
+  if (actions.length === 0) return sourceActionIndex;
+
+  let actionIndex: ChannelCache["actionIndex"] | null = null;
+  const clonedMessages = new Set<string>();
+  const clonedReactionLists = new Map<string, Set<string>>();
+  const messageActionIds = new Map<string, Set<string>>();
+
+  for (const action of actions) {
+    if (allowedMessageIds && !allowedMessageIds.has(action.message_id)) {
+      continue;
+    }
+    const currentActionIndex = actionIndex ?? sourceActionIndex;
+    if (currentActionIndex[action.id]) continue;
+
+    let message = byId[action.message_id];
+    if (!message) continue;
+
+    if (actionIndex === null) {
+      actionIndex = { ...sourceActionIndex };
+    }
+
+    if (!clonedMessages.has(action.message_id)) {
+      message = {
+        ...message,
+        reactions: { ...message.reactions },
+        actions: [...message.actions],
+      };
+      byId[action.message_id] = message;
+      clonedMessages.add(action.message_id);
+      messageActionIds.set(
+        action.message_id,
+        new Set(message.actions.map((a) => a.id)),
+      );
+    }
+
+    let clonedTypes = clonedReactionLists.get(action.message_id);
+    if (!clonedTypes?.has(action.action_type)) {
+      const existing = message.reactions[action.action_type];
+      if (!existing) {
+        message.reactions[action.action_type] = [action.user_id];
+        if (!clonedTypes) {
+          clonedTypes = new Set();
+          clonedReactionLists.set(action.message_id, clonedTypes);
+        }
+        clonedTypes.add(action.action_type);
+      } else if (!existing.includes(action.user_id)) {
+        message.reactions[action.action_type] = [...existing, action.user_id];
+        if (!clonedTypes) {
+          clonedTypes = new Set();
+          clonedReactionLists.set(action.message_id, clonedTypes);
+        }
+        clonedTypes.add(action.action_type);
+      }
+    } else {
+      const list = message.reactions[action.action_type]!;
+      if (!list.includes(action.user_id)) {
+        list.push(action.user_id);
+      }
+    }
+
+    const seenIds = messageActionIds.get(action.message_id)!;
+    if (seenIds.has(action.id)) {
+      const idx = message.actions.findIndex((a) => a.id === action.id);
+      if (idx !== -1) message.actions.splice(idx, 1);
+    }
+    seenIds.add(action.id);
+    message.actions.push(action);
+
+    actionIndex[action.id] = {
+      messageKey: action.message_id,
+      actionType: action.action_type,
+      userId: action.user_id,
+    };
+  }
+
+  return actionIndex ?? sourceActionIndex;
 }
 
 /** Folds an inbound reaction (INSERT) into its message, idempotent by action id. */
@@ -756,11 +1020,15 @@ export function cacheFromPage(
   rows: RawChatMessage[],
   actions: readonly RawChatMessageAction[],
 ): ChannelCache {
-  let cache = mergeServerRows(emptyCache(), rows);
-  for (const action of actions) {
-    cache = applyReactionInsert(cache, action);
-  }
-  return cache;
+  const base = emptyCache();
+  const batch = mergeServerRowsBatch(base, rows);
+  if (!batch.changed) return base;
+  const actionIndex = applyReactionInsertsToBatch(
+    batch.byId,
+    base.actionIndex,
+    actions,
+  );
+  return { byId: batch.byId, order: batch.order, actionIndex };
 }
 
 /**
@@ -920,10 +1188,10 @@ export function mergeSincePage(
 ): ChannelCache {
   // A read can come back behind a live echo that landed while it was out;
   // the row it holds deleted, or edited later, is the newer one (#6862).
-  const merged = rows.reduce((acc, row) => {
-    const held = acc.byId[row.id];
-    return held && isBehind(row, held) ? acc : mergeServerRow(acc, row);
-  }, cache);
+  const merged = mergeServerRowsBatch(cache, rows, (row, byId) => {
+    const held = byId[row.id];
+    return !(held && isBehind(row, held));
+  }).cache;
   if (rows.length < limit) return merged;
   const oldest = Math.min(
     ...rows.map((row) => Date.parse(normalizeInstant(row.created_at))),
@@ -944,14 +1212,19 @@ export function mergeUnheldRows(
 ): { cache: ChannelCache; added: number } {
   const incoming = rows.filter((row) => !cache.byId[row.id]);
   if (incoming.length === 0) return { cache, added: 0 };
-  let next = mergeServerRows(cache, incoming);
+  const batch = mergeServerRowsBatch(cache, incoming);
+  if (!batch.changed) return { cache, added: 0 };
   const incomingIds = new Set(incoming.map((row) => row.id));
-  for (const action of actions) {
-    if (incomingIds.has(action.message_id)) {
-      next = applyReactionInsert(next, action);
-    }
-  }
-  return { cache: next, added: incoming.length };
+  const actionIndex = applyReactionInsertsToBatch(
+    batch.byId,
+    cache.actionIndex,
+    actions,
+    incomingIds,
+  );
+  return {
+    cache: { byId: batch.byId, order: batch.order, actionIndex },
+    added: incoming.length,
+  };
 }
 
 /**

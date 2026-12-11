@@ -26,6 +26,7 @@ import { stallOf, stallsOf, stuckFixes, type Stall } from "./stalls.js";
 import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullState, type StuckFix } from "./facts.js";
 import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
+import { MOVED_MAY_SAY, movedStartOf, movedWords } from "./moves.js";
 import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
 import { CARD_TOOLS } from "./tools-cards.js";
@@ -227,6 +228,9 @@ const TRACKER: Tool[] = [
       const stepName = args.step_name === undefined ? null : withoutSecretShapes(args.step_name.replace(/\s+/g, " ").trim(), "[hidden]").slice(0, STEP_NAME_MOST) || null;
       const resets = args.resets_at === undefined ? null : resetTime(args.resets_at, context.now);
       if (typeof resets === "string") throw new NotValid(resets);
+      // A session of a build moved to another account (#7732) may only say it stopped: the start that took it over does the work now.
+      const moved = await movedStartOf(context.db, context.session.id);
+      if (moved && !MOVED_MAY_SAY.includes(args.state)) throw new NotValid(movedWords(moved.start, moved.by));
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note, model: args.model ?? null, step: args.step !== undefined && args.steps !== undefined ? { at: args.step, of: args.steps, name: stepName } : null }, context.now);
       // Said on the account, not only the session, so a later check-in does not erase when its limit was hit (usage.ts).
       if (args.state === "limit_hit") {
@@ -257,6 +261,7 @@ const TRACKER: Tool[] = [
       // Checked in on a held issue (#7035): the hold comes first, before anything else the answer says.
       const held = on?.hold ?? null;
       return {
+        ...(moved ? { moved: movedWords(moved.start, moved.by) } : {}),
         ...(held ? { hold: holdBlock(held) } : {}),
         checked_in: true,
         issue: args.issue ?? null,

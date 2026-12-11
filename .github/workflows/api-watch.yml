@@ -1,0 +1,137 @@
+name: API watch (staging)
+
+# Watch each new staging API revision for ten minutes after it takes traffic,
+# and move traffic back to the last proven revision by itself when it fails
+# (#7641). The watch, its signal and what it can't see: the header of
+# scripts/ci/api-watch.mjs. Runbook: docs/ops/deployment/cloud-run.md
+# § Watching a new revision, and rolling back.
+#
+# ── Why its own workflow, not a step of Deploy staging ──────────────────────
+# Staging deploys about 40 times a day, and `_deploy.yml`'s job holds the
+# `db-migrate-staging` concurrency slot. Ten minutes in that slot per deploy
+# would put staging behind its merges within the hour and delay everything
+# that waits on Deploy staging (desktop-release, staging-app,
+# migration-snapshot, the PR re-checks). Here the watch holds no slot, so a
+# deploy finishes when it does today. It costs about 11 runner minutes per
+# deploy that moved the API. Production's watch is the last step of its deploy
+# job instead (`_deploy.yml`): a separate job there would need its own
+# `environment: production` and so a second approval.
+#
+# ── No concurrency group ────────────────────────────────────────────────────
+# Watches overlap freely. Each round reads the service first, and a watch
+# whose revision lost its traffic to a newer deploy ends `superseded` and
+# passes; the newer revision gets its own watch.
+#
+# ── Which revision ──────────────────────────────────────────────────────────
+# The one taking all traffic, when its `commit` label is the commit Deploy
+# staging deployed. That commit is read from the run's title
+# (`staging <sha>`, deploy-staging.yml's run-name), never the event's
+# `head_sha`, which is `main`'s tip when Deploy staging fired (#3114). A run
+# that moved no API (its plan was `current` or `stale`) finds another commit
+# serving and ends `nothing-to-watch`.
+#
+# ── Why `environment: staging` ──────────────────────────────────────────────
+# Google signs a job in as the deployer only when its GitHub environment
+# matches (scripts/gcp/lib.sh), and the rollback is a write as the deployer.
+# The environment also carries the Infisical credentials the probes read
+# their inputs with (the API host, and SENTRY_AUTH_TOKEN for the Sentry read).
+
+run-name: "watch ${{ github.event.workflow_run.display_title }}"
+
+on:
+  workflow_run:
+    workflows: ["Deploy staging"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  watch:
+    # A cancelled or skipped Deploy staging moved nothing worth watching. A
+    # failed one may have: its API can take traffic before a later step
+    # (the frontends' upload) fails.
+    if: |
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure') &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.display_title, 'staging ')
+    runs-on: ubuntu-latest
+    # The longest watch environments.mjs allows (12), one settling round, the
+    # wait to move the tag (5) and the setup.
+    timeout-minutes: 25
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    # One word (api-watch.mjs's verdicts): the runner drops an output that
+    # holds a value the Infisical injection masked, which a SHA can.
+    outputs:
+      verdict: ${{ steps.watch.outputs.verdict }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: staging
+        run: node scripts/ci/provider-ids.mjs
+
+      - name: Inject staging secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: Watch the new revision, and roll back if it fails
+        id: watch
+        env:
+          TARGET_ENVIRONMENT: staging
+          SERVICE_LABEL: frapp-api-staging
+          # The commit comes from the title (`staging <sha>`), read by
+          # resolve-deploy-sha.mjs's parser, never the event's head_sha.
+          DEPLOY_TITLE: ${{ github.event.workflow_run.display_title }}
+          TRUSTED_SHA: ${{ github.sha }}
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          GCP_REGION: ${{ steps.ids.outputs.gcp_region }}
+          CLOUD_RUN_SERVICE: ${{ steps.ids.outputs.cloud_run_service }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          API_WATCH_MINUTES: ${{ steps.ids.outputs.api_watch_minutes }}
+        run: node scripts/ci/api-watch.mjs
+
+  # The alert: raised on a rollback or a broken watch, closed by a clean one
+  # (api-watch-alert.mjs). The only job with a write scope, and it holds no
+  # secret, as deploy-staging.yml splits `deploy` from `deploy-outcome`.
+  watch-outcome:
+    needs: [watch]
+    if: always() && needs.watch.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Raise or close the API watch alert
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERDICT: ${{ needs.watch.outputs.verdict }}
+          WATCH_RESULT: ${{ needs.watch.result }}
+          # The title, not the watch job's output, which may be dropped (above).
+          DEPLOY_TITLE: ${{ github.event.workflow_run.display_title }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/ci/api-watch-alert.mjs

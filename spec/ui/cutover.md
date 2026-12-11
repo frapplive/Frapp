@@ -804,7 +804,9 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
    since the site moved to the new look's `frapp.css` (#6138). What still reads the theme from
    outside the app is `packages/theme`'s own specs, which hold `signet.css` to the web app and
    `packages/theme/src/signet.spec.ts` to the page it reads
-   (`spec/ui/design-system/foundations.md`); the sweep deletes them with the theme. The spec pages and sections
+   (`spec/ui/design-system/foundations.md`); the sweep deletes them with the theme. The two legacy
+   component folders' ignore entries in `.jscpd.json` go with the folders
+   ([`quality-gates.md` § jscpd](../../docs/ci-cd/quality-gates.md#jscpd--duplicate-detection)). The spec pages and sections
    the sweep deletes or rewrites are listed on
    [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
    page says the same at its own top.

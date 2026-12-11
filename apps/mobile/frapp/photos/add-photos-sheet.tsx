@@ -308,6 +308,7 @@ export function AddPhotosSheet({
           ListHeaderComponent={sources}
           style={styles.list}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={[styles.body, sending && styles.sending]}
           onEndReachedThreshold={0.5}
           onEndReached={() => {

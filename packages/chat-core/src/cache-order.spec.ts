@@ -376,3 +376,88 @@ describe("review cases (#7581)", () => {
     ]);
   });
 });
+
+describe("batch merge ordering and tie-breaking", () => {
+  test("places held rows before equal-instant incoming rows and preserves arrival order among incoming ties", () => {
+    const held = cacheFromPage(
+      [
+        row("held-1", "2026-12-10T10:00:00.000Z"),
+        row("held-2", "2026-12-10 10:00:00.000+00"),
+      ],
+      [],
+    );
+    const next = mergeServerRows(held, [
+      row("in-a", "2026-12-10T10:00:00+00:00"),
+      row("in-b", "2026-12-10 10:00:00+00"),
+      row("earlier", "2026-12-10T09:59:59.999999Z"),
+    ]);
+    expect(next.order).toEqual([
+      "earlier",
+      "held-1",
+      "held-2",
+      "in-a",
+      "in-b",
+    ]);
+  });
+
+  test("repositions already-held rows whose created_at changed in a batch merge", () => {
+    const held = cacheFromPage(ROWS, []);
+    const next = mergeServerRows(held, [
+      row("yesterday", "2026-12-10 17:00:00+00"),
+      row("today-3", "2026-12-10T07:00:00Z"),
+    ]);
+    expect(next.order).toEqual([
+      "today-3",
+      "today-1",
+      "today-2",
+      "yesterday",
+    ]);
+  });
+
+  test("reuses order array when batch updates held rows without changing their instant", () => {
+    const held = cacheFromPage(ROWS, []);
+    const next = mergeHeldPage(held, [
+      {
+        ...row("today-1", "2026-12-10T08:30:00.100000+00:00"),
+        content: "edited",
+        edited_at: "2026-12-10T09:00:00Z",
+      },
+    ]);
+    expect(next.order).toBe(held.order);
+    expect(next.byId["today-1"]?.content).toBe("edited");
+  });
+
+  test("emits duplicate server IDs once at their final timestamp", () => {
+    const held = cacheFromPage([ROWS[0]!, ROWS[2]!], []);
+    const next = mergeServerRows(held, [
+      row("dup", "2026-12-10T08:00:00Z"),
+      row("today-1", TODAY_ONE_TEXT),
+      row("dup", "2026-12-10T15:00:00Z"),
+    ]);
+    expect(next.order).toEqual([
+      "yesterday",
+      "today-1",
+      "today-2",
+      "dup",
+    ]);
+  });
+
+  test("orders unreadable timestamps last with held before incoming in batch merges", () => {
+    const held = cacheFromPage(
+      [ROWS[0]!, row("held-odd", "not a time")],
+      [],
+    );
+    const next = mergeServerRows(held, [
+      row("in-odd-1", "still not a time"),
+      ROWS[1]!,
+      row("in-odd-2", "nope"),
+    ]);
+    expect(next.order).toEqual([
+      "yesterday",
+      "today-1",
+      "held-odd",
+      "in-odd-1",
+      "in-odd-2",
+    ]);
+  });
+});

@@ -20,7 +20,7 @@
  * makes one short session.
  */
 
-import { RUNNING_STARTS, runningCutoffs, SESSION_OF, SILENT_SLOT_HOURS } from "./session-ties.js";
+import { LIMIT_STOPPED_STARTS, RUNNING_STARTS, runningCutoffs, SESSION_OF, SILENT_SLOT_HOURS } from "./session-ties.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
@@ -30,7 +30,7 @@ import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, type Depth, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
+import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, type Depth, keptBy, METER_FRESH_MINUTES, PLAN_OF_START, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
 import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
 import { outUntil } from "./meter.js";
@@ -131,7 +131,54 @@ export interface Queue {
    * that and pressed Start anyway, so a stale or script-less press cannot skip the question.
    */
   startNow(id: number, who: { githubId: number; login: string; owner: boolean }, again: boolean): Promise<StartedNow>;
+  /**
+   * "Move to another account" (#7732): a build paused at its account's usage limit (`isPaused`) gives up its slot and its
+   * work goes to the top of the line for another account, the one named or any with room but the one it left. Its plan
+   * stays built: the yes carries over, and the new start takes its plan over once it starts. Its asker or the owner may.
+   * The paused session is refused on its next call (get_start, check_in); moves.ts tells it to stop.
+   */
+  moveStart(start: number, who: { githubId: number; login: string; owner: boolean }, to: { githubId: number; label: string } | null): Promise<Moved | NotMoved>;
+  /**
+   * The builds Move to another account may move (#7732): each running build paused at its account's limit (`isPaused`),
+   * and each build whose session stopped itself at its limit (`limit_hit`, session-ties.ts `LIMIT_STOPPED_STARTS`), which
+   * holds no slot and is in no running list, oldest first.
+   */
+  movableStarts(): Promise<RunningStart[]>;
+  /** Only the second half of `movableStarts`: a page that has read the running starts already reads only these. */
+  stoppedAtLimit(): Promise<RunningStart[]>;
 }
+
+/** The builds Move to another account may move, from running starts already read and the ones stopped at the limit (#7732). */
+export const movableOf = (running: readonly RunningStart[], stopped: readonly RunningStart[], at: Date): RunningStart[] =>
+  [...running.filter((one) => isPaused(one, at) && builds(one)), ...stopped].sort((a, b) => a.start - b.start);
+
+/** What a move did: the start it moved, from which account, its new row in line and the start made from it when one started at once, and what it kept. */
+export interface Moved extends Released {
+  from: string;
+  /** The account named, or null for any with room. */
+  to: string | null;
+  row: number;
+  /** The start made from the row when it started at once; null while it waits in line. */
+  started: { id: number; account: string } | null;
+  /** Why the row still waits, when it does. */
+  reason: string | null;
+  /** The session the paused start became, which is told to stop; null when none reached the console. */
+  session: string | null;
+  issue: number | null;
+}
+
+/** Why a move did nothing: the start holds no slot, the person may not, it is not paused, it builds nothing, the account named is the one it is in, or no built plan is found for it. */
+export type NotMoved = { refused: "not_holding" | "not_allowed" | "not_paused" | "not_build" | "same_account" | "no_plan" };
+
+/**
+ * A start is paused (#7732) the way its tile says so (facts.ts `queueTileOf`): a session of it reached the console, it is
+ * not watching its pull request, and its account is at its usage limit now.
+ */
+/** A start that builds: a build, or a resume of one. Only such a start is moved to another account (#7732). */
+export const builds = (one: Pick<RunningStart, "kind" | "resumes">) => one.kind === "build" || (one.kind === "resume" && one.resumes === "build");
+
+export const isPaused = (one: Pick<RunningStart, "session" | "limitUntil">, at: Date) =>
+  one.session !== null && one.session.state !== "waiting_for_review" && one.limitUntil !== null && one.limitUntil.getTime() > at.getTime();
 
 /** What came of "Start now": its start, first in line with why it still waits, or why nothing was done. */
 export type StartedNow =
@@ -189,6 +236,10 @@ export interface RunningStart {
   title: string | null;
   account: string;
   accountGithubId: number;
+  /** The account's person's login, so two people's accounts of one name are told apart (#7732); absent where not read. */
+  accountLogin?: string;
+  /** For a resume: the kind of work it picks up (#6887); absent for any other start. */
+  resumes?: AnyKind | null;
   /** Who asked for it: with the owner, the one person who may release it. */
   byGithubId: number;
   startedAt: Date;
@@ -247,6 +298,8 @@ interface QueueRecord {
   scheduled_job?: string | null;
   due_at?: Date | string | null;
   depth?: string | null;
+  avoid_github_id?: string | number | null;
+  avoid_label?: string | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, a held row, or one waiting after an issue still open, has none. */
@@ -307,7 +360,28 @@ const askOf = (row: QueueRecord): StartAsk => ({
   ...(row.kind === "job" ? { scheduledJob: row.scheduled_job ?? null, dueAt: row.due_at ? new Date(row.due_at) : null } : {}),
   ...(row.pace_waived ? { pace: false as const } : {}),
   ...(isDepth(row.depth) ? { depth: row.depth } : {}),
+  // A build moved off its account (#7732): starts.ts reads whether the start it names was moved, and builds its plan as it is.
+  ...(row.kind === "build" && row.requeued_from !== null ? { movedFrom: Number(row.requeued_from) } : {}),
+  ...(row.avoid_github_id != null && row.avoid_label != null ? { avoid: { githubId: Number(row.avoid_github_id), label: row.avoid_label } } : {}),
 });
+
+/**
+ * A moved build's plan (#7732) stays built while its row waits. When that row leaves the line without starting (refused,
+ * cancelled), the plan waits for a yes again, as one whose build never started does, so `backToYes` can open its card.
+ */
+async function unmove(db: Db, row: { id: string | number; requeued_from: string | number | null; plan_id: string | number | null }): Promise<void> {
+  if (row.requeued_from === null || row.plan_id === null) return;
+  const { rows: back } = await db.query(
+    "update console.agent_plans p set state = 'waiting', build_start_id = null, decided_by_login = null, decided_at = null where p.id = $1 and p.state = 'built' " +
+      "and exists (select 1 from console.agent_starts m where m.id = $2 and m.moved_at is not null and m.moved_to_start_id is null) " +
+      "and not exists (select 1 from console.agent_plans n where n.issue = p.issue and n.posted_at > p.posted_at and n.id <> p.id) returning p.id",
+    [row.plan_id, row.requeued_from],
+  );
+  // The row is a plain build of a waiting plan from now on: a yes given to it again builds that plan, not the moved one's.
+  if (back.length) await db.query("update console.agent_queue set requeued_from = null, avoid_github_id = null, avoid_label = null where id = $1", [row.id]);
+}
+
+
 
 export function createQueue({
   db,
@@ -331,8 +405,7 @@ export function createQueue({
   const outcomes = new Map<number, Started | NotStarted>();
   const wanted = new Set<number>();
 
-  const runningStarts = async (): Promise<RunningStart[]> => {
-    const { rows } = await db.query<{
+  type StartRecord = {
       id: string | number;
       kind: AnyKind;
       issue: number | null;
@@ -351,7 +424,13 @@ export function createQueue({
       steps: number | null;
       step_name: string | null;
       scheduled_job: string | null;
-    }>(RUNNING_STARTS, runningCutoffs(now()));
+      account_login?: string | null;
+      resumes?: AnyKind | null;
+  };
+  const runningStarts = async (): Promise<RunningStart[]> => toRunning((await db.query<StartRecord>(RUNNING_STARTS, runningCutoffs(now()))).rows);
+  /** A build its session stopped at its account's limit (#7732), read as a running start is. */
+  const stoppedAtLimit = async (): Promise<RunningStart[]> => toRunning((await db.query<StartRecord>(LIMIT_STOPPED_STARTS, [runningCutoffs(now())[1], now()])).rows);
+  const toRunning = async (rows: StartRecord[]): Promise<RunningStart[]> => {
     // An account out of usage by its own fresh meter reading (a window at 100%, not only past its stop line, where what
     // runs still works) pauses what runs in it, as a limit someone said does (#7467).
     const at = now();
@@ -375,6 +454,8 @@ export function createQueue({
         job: row.scheduled_job,
         account: row.account_label,
         accountGithubId: Number(row.account_github_id),
+        ...(row.account_login ? { accountLogin: row.account_login } : {}),
+        ...(row.resumes ? { resumes: row.resumes } : {}),
         byGithubId: Number(row.by_github_id),
         startedAt,
         limitUntil: laterOf(row.limit_until === null ? null : new Date(row.limit_until), meterHeld.get(`${Number(row.account_github_id)}:${row.account_label}`) ?? null),
@@ -418,6 +499,7 @@ export function createQueue({
 
   async function refused(row: QueueRecord, error: NotStarted | string) {
     const words = (typeof error === "string" ? error : error.message).slice(0, 400);
+    if (row.kind === "build") await unmove(db, row);
     // A build said yes to whose plan still waits goes back to waiting for a yes, and its card opens again, as a refused card's yes always did.
     if (row.kind === "build" && row.plan_id !== null && (await backToYes(Number(row.id), Number(row.plan_id), words))) return;
     await db.query("update console.agent_queue set state = 'refused', reason = $2, changed_at = $3 where id = $1", [row.id, words, now()]);
@@ -500,8 +582,9 @@ export function createQueue({
         }
         const position = await edge(tx, true);
         const { rows } = await tx.query<{ id: string | number }>(
-          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, depth, position, state, reason, requeued_from, created_at, changed_at) " +
-            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, depth, $2, 'waiting', $3, $4, $5, $5 " +
+          // A moved build's row keeps the account it avoids (#7732): its start not being picked up does not send it back there.
+          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, avoid_github_id, avoid_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, depth, position, state, reason, requeued_from, created_at, changed_at) " +
+            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, avoid_github_id, avoid_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, depth, $2, 'waiting', $3, $4, $5, $5 " +
             "from console.agent_queue where id = $1 returning id",
           [one.row, position, why.slice(0, 400), one.start, now()],
         );
@@ -519,10 +602,12 @@ export function createQueue({
     // Until the console holds the key a stored token opens with (connected to GitHub, just after a restart), nothing can start: the line waits as it is.
     if (!starts.canStore()) return;
     // A row the console did not live to finish starting may have started its agent: it leaves the line, and Started says whether it went.
-    const { rows: lost } = await db.query<{ plan_id: string | number | null }>(
-      "update console.agent_queue set state = 'removed', reason = 'The console restarted while starting it. Started shows whether its agent went.', changed_at = $1 where state = 'starting' and changed_at < $2 returning plan_id",
+    const { rows: lost } = await db.query<{ id: string | number; kind: QueueKind; requeued_from: string | number | null; plan_id: string | number | null }>(
+      "update console.agent_queue set state = 'removed', reason = 'The console restarted while starting it. Started shows whether its agent went.', changed_at = $1 where state = 'starting' and changed_at < $2 returning id, kind, requeued_from, plan_id",
       [now(), new Date(now().getTime() - STARTING_SECONDS * 1000)],
     );
+    // A moved build lost this way (#7732) gives its plan back for a yes, as a refused one does; its card opens below.
+    for (const row of lost) if (row.kind === "build") await unmove(db, row);
     // Rows nothing is left to start for leave the line: one whose issue or pull request was closed meanwhile, and a build whose plan no longer waits (built, or replaced).
     const { rows: shut } = await db.query<{ plan_id: string | number | null }>(
       "update console.agent_queue q set state = 'removed', reason = '#' || q.issue || ' was closed.', changed_at = $1 where q.state in ('needs_yes', 'waiting', 'held') and q.issue is not null " +
@@ -537,7 +622,9 @@ export function createQueue({
     }
     await db.query(
       "update console.agent_queue q set state = 'removed', reason = 'Its plan no longer waits.', changed_at = $1 where q.state in ('needs_yes', 'waiting', 'held') and q.kind = 'build' " +
-        "and not exists (select 1 from console.agent_plans p where p.id = q.plan_id and p.state = 'waiting')",
+        "and not exists (select 1 from console.agent_plans p where p.id = q.plan_id and p.state = 'waiting') " +
+        // A build moved off its account (#7732) keeps its plan built: the yes carries over to the start it waits for.
+        "and not (q.requeued_from is not null and exists (select 1 from console.agent_starts m join console.agent_plans p on p.id = q.plan_id and p.state = 'built' where m.id = q.requeued_from and m.moved_at is not null and m.moved_to_start_id is null))",
       [now()],
     );
     // A build in line is its plan's yes (#7187), so its plan's card is not left open: rows queued before that was so, or whose
@@ -558,7 +645,8 @@ export function createQueue({
     const requeued = await requeueUntaken();
     if (closed.length || unasked.length || requeued) changed();
     const { rows: line } = await db.query<{ id: string | number; named: boolean; waived: boolean; kind: QueueKind; issue: number | null }>(
-      `select q.id, q.kind, q.issue, q.account_github_id is not null as named, q.pace_waived as waived from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
+      // A moved build that avoids its old account is tried on its own, as a named one is: no other row's fullness says anything of it.
+      `select q.id, q.kind, q.issue, (q.account_github_id is not null or q.avoid_github_id is not null) as named, q.pace_waived as waived from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
     );
     if (!line.length) return;
     // A plan or a build whose issue something still open blocks waits where it is (#7181): this pass starts it once they close.
@@ -839,6 +927,9 @@ export function createQueue({
     });
   }
 
+  /** What a start kept, read when it lets its slot go (starts.ts `keptBy`). */
+  const keptOf = (holding: RunningStart) => keptBy(db, holding.kind, holding.issue, holding.session?.id ?? null);
+
   return {
     async add(ask) {
       // A deep start with nowhere to go is refused now, in words, not left in line to be refused at the top (#7010).
@@ -935,12 +1026,13 @@ export function createQueue({
     runOnce,
     nudge,
     async cancel(id, who) {
-      const { rows } = await db.query<{ id: string | number; issue: number | null; kind: QueueKind; plan_id: string | number | null; was: QueueState }>(
+      const { rows } = await db.query<{ id: string | number; issue: number | null; kind: QueueKind; plan_id: string | number | null; requeued_from: string | number | null; was: QueueState }>(
         "update console.agent_queue q set state = 'removed', reason = $3, changed_at = $4 from (select id, state as was from console.agent_queue where id = $1) w " +
-          "where q.id = w.id and q.state in ('needs_yes', 'waiting', 'held') and ($2::boolean or q.by_github_id = $5) returning q.id, q.issue, q.kind, q.plan_id, w.was",
+          "where q.id = w.id and q.state in ('needs_yes', 'waiting', 'held') and ($2::boolean or q.by_github_id = $5) returning q.id, q.issue, q.kind, q.plan_id, q.requeued_from, w.was",
         [id, who.owner, `Cancelled by ${who.login}.`, now(), who.githubId],
       );
       if (!rows[0]) return false;
+      if (rows[0].kind === "build") await unmove(db, rows[0]);
       // A build said yes to and then cancelled takes the yes back: its plan waits for one again, with its card open.
       if (rows[0].kind === "build" && rows[0].was !== "needs_yes" && rows[0].plan_id !== null) await backToYes(id, Number(rows[0].plan_id), `Cancelled by ${who.login}.`);
       await audit(db, "queue_cancelled", who, { row: id, kind: rows[0].kind, issue: rows[0].issue });
@@ -994,21 +1086,76 @@ export function createQueue({
         [start, now(), who.login, holding.session ? holding.session.lastSeenAt : null],
       );
       if (!rows[0]) return { refused: "not_stuck" };
-      // A fix's start is on its pull request itself; any other start kept its session's branch and that branch's pull request,
-      // else the open one that closes its issue.
-      const { rows: kept } = await db.query<{ branch: string | null; pull: number | string | null }>(
-        "select g.branch, coalesce(" +
-          "(select max(d.number) from console.github_pulls d join console.github_items p on p.number = d.number and p.is_pull where g.branch is not null and d.head_ref = g.branch and p.state = 'open'), " +
-          "(select min(p.number) from console.github_items p where $1::int is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[$1::int]))) as pull " +
-          "from (select $2::text as id) w left join console.agent_sessions g on g.id = w.id",
-        [holding.issue, holding.session?.id ?? null],
-      );
-      const released: Released = { start, branch: kept[0]?.branch ?? null, pull: holding.kind === "chore" ? holding.issue : num(kept[0]?.pull ?? null) };
+      const released: Released = { start, ...(await keptOf(holding)) };
       await audit(db, "start_released", who, { start, kind: holding.kind, issue: holding.issue, account: holding.account, branch: released.branch, pull: released.pull });
       changed();
       // The slot it held is free: the next row takes it.
       nudge();
       return released;
+    },
+    async movableStarts() {
+      return movableOf(await runningStarts(), await stoppedAtLimit(), now());
+    },
+    stoppedAtLimit,
+    async moveStart(start, who, to) {
+      // A build its session stopped at the limit holds no slot, but its work waits all the same: it is moved as a paused one is.
+      const running = (await runningStarts()).find((one) => one.start === start);
+      const stopped = running ? undefined : (await stoppedAtLimit()).find((one) => one.start === start);
+      const holding = running ?? stopped;
+      if (!holding) return { refused: "not_holding" };
+      if (!who.owner && holding.byGithubId !== who.githubId) return { refused: "not_allowed" };
+      if (!stopped && !isPaused(holding, now())) return { refused: "not_paused" };
+      if (holding.kind !== "build" && holding.kind !== "resume") return { refused: "not_build" };
+      if (to && to.githubId === holding.accountGithubId && to.label === holding.account) return { refused: "same_account" };
+      const made = await db.transaction(async (tx): Promise<{ row: number } | NotMoved> => {
+        await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
+        const { rows: found } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null; issue: number | null; depth: string | null; by_github_id: string | number; by_login: string }>(
+          "select kind, resumes, issue, depth, by_github_id, by_login from console.agent_starts where id = $1",
+          [start],
+        );
+        const earlier = found[0];
+        if (!earlier || (earlier.kind === "resume" && earlier.resumes !== "build")) return { refused: "not_build" };
+        // The plan it builds, still built: the yes the new start carries.
+        const { rows: plans } = await tx.query<{ id: string | number }>(PLAN_OF_START, [start]);
+        const plan = plans[0] ? Number(plans[0].id) : null;
+        if (plan === null) return { refused: "no_plan" };
+        // Unlike Release, a paused session may have called a moment ago: it is moved all the same, and told to stop.
+        const { rows: freed } = await tx.query("update console.agent_starts set released_at = $2, released_by_login = $3, moved_at = $2 where id = $1 and released_at is null returning id", [
+          start,
+          now(),
+          who.login,
+        ]);
+        if (!freed.length) return { refused: "not_holding" };
+        // Its row goes first in line, asked by whoever asked for the start, at the depth it ran at.
+        const position = await edge(tx, true);
+        const { rows } = await tx.query<{ id: string | number }>(
+          "insert into console.agent_queue (kind, issue, plan_id, account_github_id, account_label, avoid_github_id, avoid_label, by_github_id, by_login, depth, position, state, reason, requeued_from, created_at, changed_at) " +
+            "values ('build', $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'waiting', null, $11, $12, $12) returning id",
+          [earlier.issue, plan, to?.githubId ?? null, to?.label ?? null, holding.accountGithubId, holding.account, earlier.by_github_id, earlier.by_login, isDepth(earlier.depth) ? earlier.depth : null, position, start, now()],
+        );
+        return { row: Number(rows[0]?.id) };
+      });
+      if ("refused" in made) return made;
+      const kept = await keptOf(holding);
+      await audit(db, "start_moved", who, { start, kind: holding.kind, issue: holding.issue, from: holding.account, to: to?.label ?? "any", row: made.row, branch: kept.branch, pull: kept.pull }).catch((error: unknown) =>
+        logged("queue_record_failed", made.row, error),
+      );
+      changed();
+      // The row is first in line: a pass starts it now when an account has room, and the answer says where it went.
+      await runOnce().catch((error: unknown) => logged("queue_start_failed", made.row, error));
+      const after = await one(made.row);
+      const startedNow = after?.state === "started" && after.startId !== null ? await startedOf(after.startId).catch(() => null) : null;
+      return {
+        start,
+        ...kept,
+        from: holding.account,
+        to: to?.label ?? null,
+        row: made.row,
+        started: startedNow ? { id: startedNow.id, account: startedNow.account } : null,
+        reason: startedNow ? null : (after?.reason ?? null),
+        session: holding.session?.id ?? null,
+        issue: holding.issue,
+      };
     },
   };
 }
