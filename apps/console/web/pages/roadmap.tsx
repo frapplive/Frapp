@@ -156,6 +156,21 @@ const StuckChip = ({ epic, tab }: { epic: RoadmapEpic; tab: RoadmapTab }) =>
     </Link>
   ) : null;
 
+/** An epic's go (#7017): who gave it and when, and Revoke for its giver or the owner. Its steps' plans build on it with no card. */
+const GoChip = ({ epic, press, busy }: { epic: RoadmapEpic; press: Press; busy: string | null }) =>
+  epic.go ? (
+    <>
+      <span className="chip" title={`${epic.go.words}: its steps' plans that raise no new decision build with no card`}>
+        {epic.go.words}
+      </span>
+      {epic.go.revoke ? (
+        <Button quiet label={`Revoke the go on #${epic.number}`} disabled={busy !== null} onPress={() => press(`revoke-${epic.number}`, `/roadmap/${epic.number}/revoke-go`, {}, "Not revoked.")}>
+          Revoke
+        </Button>
+      ) : null}
+    </>
+  ) : null;
+
 /** One active epic: its bar, its finished issues a day, who is on it, and its Next row. */
 function EpicCard({ epic, press, busy }: { epic: RoadmapEpic; press: Press; busy: string | null }) {
   return (
@@ -180,6 +195,7 @@ function EpicCard({ epic, press, busy }: { epic: RoadmapEpic; press: Press; busy
         ) : null}
         {epic.pulls ? <span className="chip">{epic.pulls}</span> : null}
         <StuckChip epic={epic} tab="active" />
+        <GoChip epic={epic} press={press} busy={busy} />
       </div>
       <div className="rnx">
         <span className="lb">Next</span>
@@ -202,6 +218,7 @@ function QuietRow({ epic, word, owner, press, busy }: { epic: RoadmapEpic; word:
           <SegmentBar bar={epic.bar} thin />
           <span className="fa nw">{epic.idle}</span>
           <StuckChip epic={epic} tab="quiet" />
+          <GoChip epic={epic} press={press} busy={busy} />
         </span>
         <span className="rnx qn">
           <NextAction next={epic.next} press={press} busy={busy} />

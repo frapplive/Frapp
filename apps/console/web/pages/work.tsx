@@ -15,7 +15,10 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallRestartPath, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+
+/** The key Start all's press is held under, apart from any row's. */
+const START_ALL_KEY = "start-all";
 
 /** Where a row is moved to, as `POST /queue/:id/move` reads it. */
 type Place = { to: "top" } | { to: "end" } | { to: "before"; before: number };
@@ -56,6 +59,7 @@ interface Presses {
   onFix: (row: WorkRow) => void;
   onGrant: (row: WorkRow, gaps: readonly number[]) => void;
   onRestart: (row: WorkRow, issue: number) => void;
+  onHold: (row: WorkRow) => void;
 }
 
 /** The one button a row has, only when it needs the reader. */
@@ -110,6 +114,23 @@ function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onResta
       Merge
       <Icon name="out" className="mno" />
     </a>
+  );
+}
+
+/** A step started on an epic's go (#7017): a quiet line saying whose go, and Hold for its giver or the owner. */
+function GoNote({ row, busy, onHold }: { row: WorkRow; busy: boolean; onHold: (row: WorkRow) => void }) {
+  if (!row.go) return null;
+  return (
+    <>
+      <span className="chip wgo" title={row.go.words}>
+        {row.go.words}
+      </span>
+      {row.go.hold ? (
+        <Button quiet label={`Hold: ${subject(row)}`} onPress={() => onHold(row)} disabled={busy}>
+          Hold
+        </Button>
+      ) : null}
+    </>
   );
 }
 
@@ -196,6 +217,7 @@ function RunRow({ row, run, tied, marked, open, busy, said, presses, menu }: Omi
             </span>
           ) : null}
           {row.chip ? <PressChip chip={row.chip} /> : null}
+          <GoNote row={row} busy={busy} onHold={presses.onHold} />
           <RowButton row={row} open={open} busy={busy} {...presses} />
         </span>
         {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, now)}</span> : null}
@@ -281,6 +303,7 @@ function Row({ row, tied, marked, open, busy, said, drag, presses, menu }: RowPr
       ) : null}
       <span className="we">
         {row.chip ? <PressChip chip={row.chip} /> : null}
+        <GoNote row={row} busy={busy} onHold={presses.onHold} />
         <RowButton row={row} open={open} busy={busy} {...presses} />
       </span>
       {menu.length ? <Menu label={`More for ${subject(row)}`} items={menu} /> : <span className="rmenu" />}
@@ -311,7 +334,7 @@ export function WorkPage() {
   const { data, isError } = useQuery(queryOf<WorkData>(WORK_READ));
   const [said, setSaid] = useState<Said>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ bad: boolean; words: string } | null>(null);
   // One press at a time across the page, so no answer clears what another press said.
   const [pressing, setPressing] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState<string | null>(null);
@@ -330,7 +353,7 @@ export function WorkPage() {
       setReviewing(null);
       if (words) {
         if (plan) setSaid({ key: `issue-${answered.issue}`, bad: false, words });
-        else setNotice(words);
+        else setNotice({ bad: false, words });
       }
     },
     stillShown: (id) => {
@@ -382,7 +405,7 @@ export function WorkPage() {
     try {
       const response = await postForm(path, fields);
       const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
-      if (response.ok && leaves) setNotice(body?.notice ?? null);
+      if (response.ok && leaves) setNotice(body?.notice ? { bad: false, words: body.notice } : null);
       else if (response.ok) setSaid(body?.notice ? { key: row.key, bad: false, words: body.notice } : null);
       // The row came to wait on an issue after the page was drawn: the server asks the question this page did not.
       else if (body?.confirm && body.problem) setConfirming({ key: row.key, words: body.problem });
@@ -394,6 +417,28 @@ export function WorkPage() {
     setPressing(null);
   };
   const build = (row: WorkRow, at: number) => void press(row, `/queue/${at}/build`, {}, "Not built.");
+  const hold = (row: WorkRow) => {
+    if (row.go) void press(row, `/goes/card/${row.go.card}/hold`, {}, "Not held.");
+  };
+  /** Start all (#7017): one press answers every counted card with its recommended building option; one notice says what came of each. */
+  const startAll = async () => {
+    if (busy || !data?.startAll) return;
+    const cards = data.startAll.cards;
+    setPressing(START_ALL_KEY);
+    setSaid(null);
+    setProblem(null);
+    setNotice(null);
+    try {
+      const response = await postForm(START_ALL_PATH, { cards: cards.join(",") });
+      const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; bad?: boolean } | null;
+      if (response.ok) setNotice({ bad: body?.bad === true, words: body?.notice ?? "" });
+      else setNotice({ bad: true, words: `Nothing was started. ${body?.problem ?? `The console answered ${response.status}.`}` });
+    } catch {
+      setNotice({ bad: true, words: "Nothing was started. The console did not answer." });
+    }
+    await reread();
+    setPressing(null);
+  };
   const startNow = (row: WorkRow, again = false) => {
     if (row.row === null) return;
     if (row.menu.confirm !== null && !again) {
@@ -534,7 +579,7 @@ export function WorkPage() {
           busy={busy}
           said={said}
           drag={section.key === "up_next" ? dragOf(row) : null}
-          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: (one) => void fix(one), onGrant: grant, onRestart: restart }}
+          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: (one) => void fix(one), onGrant: grant, onRestart: restart, onHold: hold }}
           menu={menuOf(row)}
         />
         {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (
@@ -577,8 +622,9 @@ export function WorkPage() {
           </p>
         ) : null}
         {notice ? (
-          <p className="note" role="status">
-            {notice}
+          // Over the sections, not on a row: a press that empties Needs you (Start all, Granted, Restart) still says what came of it.
+          <p className={`note${notice.bad ? " bad" : ""}`} role={notice.bad ? "alert" : "status"}>
+            {notice.words}
           </p>
         ) : null}
         {data
@@ -592,9 +638,20 @@ export function WorkPage() {
                 </details>
               ) : (
                 <section key={section.key} className="st" id={section.key} aria-label={section.title}>
-                  <h2 className="sec">
-                    {section.title} {section.rows.length ? <span className="mu">{section.rows.length}</span> : null}
-                  </h2>
+                  <div className="wsh">
+                    <h2 className="sec">
+                      {section.title} {section.rows.length ? <span className="mu">{section.rows.length}</span> : null}
+                    </h2>
+                    {section.key === "needs_you" && data.startAll ? (
+                      <>
+                        {data.startAll.note ? <span className="mt wsn">{data.startAll.note}</span> : null}
+                        <Button label={`${data.startAll.label}: answer each plan with its recommended option${data.startAll.note ? `. ${data.startAll.note}` : ""}`} onPress={() => void startAll()} disabled={busy}>
+                          {pressing === START_ALL_KEY ? "Starting…" : data.startAll.label}
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+
                   <div className="grp">{section.rows.length ? rowsOf(section) : <div className="r mt">{section.empty}</div>}</div>
                 </section>
               ),
