@@ -92,10 +92,11 @@ const VIEWS = [
  * and Back closes it: opening pushes the address and closing goes Back over
  * it (`@/lib/address/address`, as the new chat's thread does), so Back never
  * reopens what was closed. An address the read in hand doesn't hold is read
- * again once before it is called gone (#4084's rule, `useGoneAfterRecheck`). Beside it the board or list holds the width every pane
- * must work at (576), where its header folds, and the prospect takes the
- * rest; in a narrow window it takes the page, with a back crumb to the list
- * (R15Shell's one column).
+ * again once before it is called gone (#4084's rule, `useGoneAfterRecheck`). Beside it the board or list shares the room with the
+ * prospect until it reaches the narrow width (576), and the prospect takes
+ * the rest (#7636), so in a window under ~1,300 px the list is narrower than
+ * 576 and its columns fold; in a narrow window the prospect takes the page,
+ * with a back crumb to the list (R15Shell's one column).
  *
  * Board and List are remembered on each device, as today
  * (`@repo/hooks/list-layout`), and Board is where a member lands the first
@@ -290,7 +291,9 @@ export function RecruitmentPage() {
           back={single ? { to: term, onBack: closeProspect } : undefined}
         />
       ) : (
-        <Pane width={single ? "fill" : "side"}>
+        // Fills like the prospect it stands in for, so nothing jumps when
+        // the prospect arrives.
+        <Pane width="fill">
           <PaneHeader
             title={term}
             compact
@@ -355,7 +358,15 @@ export function RecruitmentPage() {
 
   return (
     <>
-      <Pane width={prospect || codePane ? "narrow" : "fill"}>
+      <Pane
+        // The list fills, so the row reaches the window's right edge beside
+        // the code card, a fixed side pane (#7636). Beside the prospect, which
+        // fills too, the two share the room until the list reaches the narrow
+        // width, and the prospect takes the rest: a narrow window never
+        // squeezes the prospect behind a fixed list.
+        width="fill"
+        className={prospect ? "fr:max-w-pane-narrow" : undefined}
+      >
         <PaneHeader
           title={term}
           meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}

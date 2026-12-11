@@ -169,7 +169,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
 
   return (
     <>
-      <Pane width={member ? "narrow" : "fill"}>
+      <Pane width="fill">
         {mode.on ? (
           <GiveRoleBar mode={mode} dir={dir} />
         ) : (
