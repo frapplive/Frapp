@@ -1,23 +1,40 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { answerOf, postForm, signOut } from "../api.js";
+import { postForm, signOut } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Face } from "../kit/face.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { PageHeader } from "../kit/page-header.js";
+import { readAnswer, usePress, type Outcome } from "../kit/press.js";
 import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import { JOB_RUN_PATH, JOB_SETTINGS_PATH, SETTINGS_READ, SHELL_READ, type SettingsAnswer, type SettingsData, type SettingsJob } from "../routes.js";
 import { Notice, type Line } from "../kit/notice.js";
 
+/** One write on Settings, sent with its press's signal: the server's notice or problem as an outcome. Settings is read again behind it, never waited on. */
+function useSettingsSend() {
+  const client = useQueryClient();
+  return async (path: string, fields: Record<string, string>, signal: AbortSignal): Promise<Outcome> => {
+    // A throw or the press's time running out is said by the press layer itself.
+    try {
+      return (await readAnswer<SettingsAnswer>(await postForm(path, fields, signal))).outcome;
+    } finally {
+      void client.invalidateQueries({ queryKey: SETTINGS_READ.key });
+    }
+  };
+}
 
+/** An outcome said in place, beside the form that holds what was typed. */
+const lineOf = (outcome: Outcome | null): Line => (outcome ? { bad: !outcome.ok, words: outcome.words ?? "" } : null);
 
 /** One of the owner's forms: its numbers (or a switch), and Save. Everyone else reads the same numbers, and is told only the owner changes them. */
 function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; owner: boolean }) {
-  const client = useQueryClient();
+  const press = usePress();
+  const send = useSettingsSend();
+  const key = `settings-${form.id}`;
   const stored = Object.fromEntries(form.fields.map((field) => [field.name, String(field.value)]));
   const storedKey = JSON.stringify(stored);
   const [values, setValues] = useState(stored);
@@ -29,21 +46,13 @@ function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; ow
     if (JSON.stringify(values) === from) setValues(stored);
   }
   const [line, setLine] = useState<Line>(null);
-  const [busy, setBusy] = useState(false);
+  /** Save, said in place beside the numbers typed (a quiet press): a refusal keeps them, and nothing else on the page waits. */
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    setBusy(true);
+    if (press.pending(key)) return;
     setLine(null);
-    try {
-      const response = await postForm(form.path, values);
-      const answer = await answerOf<SettingsAnswer>(response);
-      setLine("problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
-    } catch {
-      setLine({ bad: true, words: "Nothing was saved. The console did not answer." });
-    }
-    await client.invalidateQueries({ queryKey: SETTINGS_READ.key });
-    setBusy(false);
+    const outcome = await press.run(key, `Save ${form.title}`, (signal) => send(form.path, values, signal), { quiet: true });
+    if (outcome) setLine(lineOf(outcome));
   };
   return (
     <section className="st" id={form.id} aria-label={form.title}>
@@ -92,7 +101,7 @@ function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; ow
         {owner ? (
           <div className="stb">
             <span className="fx" />
-            <Button type="submit" disabled={busy}>
+            <Button type="submit" pending={press.pending(key)}>
               Save
             </Button>
           </div>
@@ -111,7 +120,10 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
  * Below: when it next runs, how its last run went (a link to Work or to its session), and why a run was skipped.
  */
 function JobForm({ job, owner }: { job: SettingsJob; owner: boolean }) {
-  const client = useQueryClient();
+  const press = usePress();
+  const send = useSettingsSend();
+  const saveKey = `job-${job.slug}`;
+  const runKey = `job-run-${job.slug}`;
   const stored = { enabled: job.enabled ? "1" : "0", weekdays: [...job.weekdays].sort().join(","), at: job.at };
   const storedKey = JSON.stringify(stored);
   const [values, setValues] = useState(stored);
@@ -122,7 +134,6 @@ function JobForm({ job, owner }: { job: SettingsJob; owner: boolean }) {
     if (JSON.stringify(values) === from) setValues(stored);
   }
   const [line, setLine] = useState<Line>(null);
-  const [busy, setBusy] = useState(false);
   const days = new Set(values.weekdays.split(",").filter(Boolean).map(Number));
   const toggle = (day: number) => {
     const next = new Set(days);
@@ -130,26 +141,19 @@ function JobForm({ job, owner }: { job: SettingsJob; owner: boolean }) {
     else next.add(day);
     setValues((was) => ({ ...was, weekdays: [...next].sort().join(",") }));
   };
-  const send = async (path: string, fields: Record<string, string>) => {
-    if (busy) return;
-    setBusy(true);
-    setLine(null);
-    try {
-      const answer = await answerOf<SettingsAnswer>(await postForm(path, fields));
-      setLine("problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
-    } catch {
-      setLine({ bad: true, words: "Nothing was done. The console did not answer." });
-    }
-    await client.invalidateQueries({ queryKey: SETTINGS_READ.key });
-    setBusy(false);
-  };
-  const save = (event: FormEvent) => {
+  /** Save, said in place beside what was typed (a quiet press); a refusal keeps it. */
+  const save = async (event: FormEvent) => {
     event.preventDefault();
-    void send(JOB_SETTINGS_PATH, { job: job.slug, ...values });
+    if (press.pending(saveKey)) return;
+    setLine(null);
+    const outcome = await press.run(saveKey, `Save ${job.name}`, (signal) => send(JOB_SETTINGS_PATH, { job: job.slug, ...values }, signal), { quiet: true });
+    if (outcome) setLine(lineOf(outcome));
   };
+  /** Run now holds nothing typed, so its toast says how it ended; Save stays live beside it. */
+  const runNow = () => void press.run(runKey, `Run ${job.name} now`, (signal) => send(JOB_RUN_PATH, { job: job.slug }, signal));
   const id = (name: string) => `job-${job.slug}-${name}`;
   return (
-    <form className="grp stf" onSubmit={save} aria-label={job.name}>
+    <form className="grp stf" onSubmit={(event) => void save(event)} aria-label={job.name}>
       <div className="fg">
         <span className="tt">{job.name}</span>
         <p className="note">{job.does}</p>
@@ -198,11 +202,11 @@ function JobForm({ job, owner }: { job: SettingsJob; owner: boolean }) {
       </dl>
       {owner ? (
         <div className="stb">
-          <Button quiet disabled={busy} onPress={() => void send(JOB_RUN_PATH, { job: job.slug })}>
+          <Button quiet pending={press.pending(runKey)} onPress={runNow}>
             Run now
           </Button>
           <span className="fx" />
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" pending={press.pending(saveKey)}>
             Save
           </Button>
         </div>

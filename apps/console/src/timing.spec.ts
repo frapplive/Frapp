@@ -168,8 +168,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // their fix views and presses, today's merges and the titles of what rows wait on.
   // Measured 15. Since #7600 it also reads what was the Inbox's (home.ts `waitingOn` for agents, gaps, by-hand issues and
   // stuck claims, what an answer to each question does now, and the cards answered today): measured 28, where the
-  // Inbox's own read was 29.
-  "/work.json": 28,
+  // Inbox's own read was 29. One more for the steps started on an epic's go (#7017, goes.ts `goStarts`), read beside the others.
+  "/work.json": 29,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,

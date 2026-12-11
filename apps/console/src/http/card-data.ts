@@ -59,8 +59,9 @@ export const CARRY_ON_WORDS = "The agent carries on with the recommended answer 
  * 2b) the answer is handed to the agent that asked, or starts one that carries on when that agent has stopped; any
  * other starts nothing.
  */
-const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer" | "carryOn">, option: Card["options"][number]) => {
-  if (option.builds && card.planId !== null) return OPTION_LEADS_WORD.build;
+const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer" | "carryOn" | "givesGo">, option: Card["options"][number]) => {
+  // A yes to a plan whose work is its steps is also their plans' go (goes.ts, #7017): said before the press.
+  if (option.builds && card.planId !== null) return card.givesGo ? OPTION_LEADS_WORD.go : OPTION_LEADS_WORD.build;
   // The agent already went on with its recommended option: picking it hands nothing over and starts nothing (cards.ts `resume`).
   if (card.planId === null && card.carryOn && option.recommended) return OPTION_LEADS_WORD.none;
   if (card.planId === null && card.onAnswer === "starts") return `Starts an agent on #${card.issue} to carry on`;

@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 
+import { PressProvider } from "../kit/press.js";
 import { Skeleton } from "../kit/skeleton.js";
 import { listen } from "../live.js";
 import { contentShown, sendOnLeave } from "../opens.js";
@@ -14,7 +15,7 @@ import { TopBar } from "./top-bar.js";
 /**
  * The signed-in window around every React page: the bar that says something
  * is loading, the sidebar, and one pane with the sites' and accounts' bar on top. It listens for changes while it is
- * open (live.ts), and opens Find from the keyboard. `ScrollRestoration` puts a page back where it was scrolled
+ * open (live.ts), and opens Find from the keyboard. Every press runs through its press layer, whose toasts sit in the corner (kit/press.tsx). `ScrollRestoration` puts a page back where it was scrolled
  * to when Back or Forward returns to it, a full load from a server page too.
  */
 export function Shell() {
@@ -39,7 +40,7 @@ export function Shell() {
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate, pathname]);
   return (
-    <>
+    <PressProvider>
       <div className="wash" aria-hidden="true">
         <i />
         <i />
@@ -54,7 +55,7 @@ export function Shell() {
         {read && route ? <Pending read={read} page={route.path.includes(":") ? pathname : route.id} open={key} /> : null}
       </main>
       <ScrollRestoration />
-    </>
+    </PressProvider>
   );
 }
 

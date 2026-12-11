@@ -180,6 +180,7 @@ describe("the Work read of the line", () => {
         parent: null,
         chips: [],
         run: { mark: "starting", word: "Starting", step: null, where: "Account A · just now", continuesAt: null, checks: null },
+        go: null,
       },
     ]);
     expect(lineOf(data)).toEqual([

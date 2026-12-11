@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AccountRow, AccountsData, ShellData, StartLine } from "../routes.js";
-import { answer, drawApp, liveStream } from "../testing/render.js";
+import { answer, drawApp, liveStream, hold } from "../testing/render.js";
 
 const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_a/fire";
@@ -86,14 +86,32 @@ describe("Starting agents (#7405)", () => {
     expect(within(screen.getByRole("region", { name: "Claude accounts" })).getByRole("link", { name: "MCP gateway" }).getAttribute("href")).toBe("/settings/gateway");
   });
 
-  it("starts a test agent from an account's menu, and says what came of it in place", async () => {
+  it("starts a test agent from an account's menu, and says what came of it in its toast", async () => {
     const { asked } = await opened("/settings/accounts", accounts([account()]), (path) =>
       path === "/settings/accounts/test" ? { status: 201, body: { href: "/settings/accounts", notice: "Test agent started in Account A" } } : undefined,
     );
     fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Start a test agent" }));
-    expect(await screen.findByText("Test agent started in Account A")).toBeTruthy();
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("Test agent started in Account A")).toBeTruthy();
+    expect(within(toasts).getByText("Sent: Start a test agent in Account A")).toBeTruthy();
     expect(posted(asked)).toEqual(["POST /settings/accounts/test label=Account+A"]);
+  });
+
+  it("keeps the page live while a test agent is on its way, and marks the limit at once (#7647)", async () => {
+    const { asked } = await opened("/settings/accounts", accounts([account()]), (path) => ({ status: 202, body: { href: "/settings/accounts", notice: `Done ${path}` } }));
+    const release = hold("/settings/accounts/test");
+    fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Start a test agent" }));
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    await within(toasts).findByText("Sending: Start a test agent in Account A");
+    const mark = screen.getByRole("button", { name: "Mark" }) as HTMLButtonElement;
+    for (const one of [mark, screen.getByRole("button", { name: "Replace" }), screen.getByRole("button", { name: "More for Account A" })]) expect((one as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(mark);
+    expect(await within(toasts).findByText("Done /settings/accounts/limit")).toBeTruthy();
+    expect(posted(asked)).toEqual(["POST /settings/accounts/limit label=Account+A&hours=5"]);
+    release();
+    expect(await within(toasts).findByText("Done /settings/accounts/test")).toBeTruthy();
   });
 
   it("adds a deep task by the same four steps, naming the stronger model, and stores and tests it as deep (#7010)", async () => {
@@ -124,7 +142,7 @@ describe("Starting agents (#7405)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Test the deep task" }));
-    expect(await screen.findByText("Test agent started in Account A")).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Test agent started in Account A")).toBeTruthy();
     expect(posted(asked)).toEqual(["POST /settings/accounts/test label=Account+A&depth=deep"]);
     fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Remove the deep task" }));
@@ -139,7 +157,7 @@ describe("Starting agents (#7405)", () => {
     const { asked } = await opened("/settings/accounts", accounts([account()]), (path) => (path === "/settings/accounts/limit" ? { status: 202, body: { href: "/settings/accounts", notice: "Marked at its limit" } } : undefined));
     fireEvent.change(screen.getByLabelText("How long Account A is at its limit"), { target: { value: "24" } });
     fireEvent.click(screen.getByRole("button", { name: "Mark" }));
-    expect(await screen.findByText("Marked at its limit")).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Marked at its limit")).toBeTruthy();
     expect(posted(asked)).toEqual(["POST /settings/accounts/limit label=Account+A&hours=24"]);
   });
 
@@ -148,7 +166,7 @@ describe("Starting agents (#7405)", () => {
       path === "/settings/accounts/limit/clear" ? { status: 202, body: { href: "/settings/accounts", notice: "Limit cleared" } } : undefined,
     );
     fireEvent.click(screen.getByRole("button", { name: "Its limit has lifted" }));
-    expect(await screen.findByText("Limit cleared")).toBeTruthy();
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Limit cleared")).toBeTruthy();
     expect(posted(asked)).toEqual(["POST /settings/accounts/limit/clear label=Account+A"]);
   });
 

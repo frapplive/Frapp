@@ -466,7 +466,7 @@ describe("an agent's page (#7402)", () => {
     ).toBe("");
   });
 
-  it("says at the top a refusal for a card that left the page meanwhile", async () => {
+  it("says in a toast a refusal for a card that left the page meanwhile", async () => {
     const reads: Record<string, unknown> = {
       "/shell.json": SHELL,
       [`/agents/${ID}.json`]: AGENT,
@@ -483,7 +483,10 @@ describe("an agent's page (#7402)", () => {
     liveStream();
     drawApp(`/agents/${ID}`);
     fireEvent.click(await screen.findByRole("button", { name: /Hold.*Starts nothing/ }));
-    expect(await screen.findByText("Not done. A newer plan was posted on #7402.")).toBeTruthy();
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("A newer plan was posted on #7402.")).toBeTruthy();
+    expect(within(toasts).getByText("Not sent: Hold: #7402")).toBeTruthy();
+    expect(within(toasts).getByRole("button", { name: "Retry: Hold: #7402" })).toBeTruthy();
     expect(
       screen.queryByRole("article", {
         name: "Agents and the agent page are React pages",

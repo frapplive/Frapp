@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { leave } from "../api.js";
 import type { DeploysData, ErrorsData, ShellData, SpeedData } from "../routes.js";
-import { answer, drawApp, liveStream } from "../testing/render.js";
+import { answer, drawApp, liveStream, hold } from "../testing/render.js";
 
 const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 
@@ -268,11 +268,32 @@ describe("Health › Errors", () => {
     expect(asked.some((one) => one.startsWith("POST /errors/7000000001/file "))).toBe(true);
   });
 
-  it("says why an error was not filed, and keeps the page", async () => {
+  it("says why an error was not filed in its toast, and keeps the page", async () => {
     opened("/health/errors", {}, () => ({ status: 403, body: { problem: "The console is not connected to GitHub, so nothing can be filed from here." } }));
     fireEvent.click(await screen.findByRole("button", { name: "File and plan it: TypeError: x is undefined" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("The console is not connected to GitHub, so nothing can be filed from here.");
-    expect(screen.getByRole("button", { name: "File and plan it: TypeError: x is undefined" }).hasAttribute("disabled")).toBe(false);
+    const toasts = screen.getByRole("log", { name: "Presses" });
+    expect(await within(toasts).findByText("The console is not connected to GitHub, so nothing can be filed from here.")).toBeTruthy();
+    expect(within(toasts).getByText("Not sent: File and plan it: TypeError: x is undefined")).toBeTruthy();
+    expect(within(toasts).getByRole("button", { name: "Retry: File and plan it: TypeError: x is undefined" })).toBeTruthy();
+    const button = screen.getByRole("button", { name: "File and plan it: TypeError: x is undefined" });
+    expect([button.hasAttribute("disabled"), button.getAttribute("aria-busy")]).toEqual([false, null]);
+  });
+
+  it("keeps every other error's press live while one is on its way, and sends a second at once (#7647)", async () => {
+    const two: ErrorsData = { ...ERRORS, rows: [...ERRORS.rows, { ...ERRORS.rows[0]!, id: "7000000003", title: "RangeError: too deep", action: { kind: "file", label: "File and plan it" } }] };
+    const asked = opened("/health/errors", { "/health/errors.json": two }, (path) => ({ status: 403, body: { problem: `Refused ${path}` } }));
+    const first = await screen.findByRole("button", { name: "File and plan it: TypeError: x is undefined" });
+    const release = hold("/errors/7000000001/file");
+    fireEvent.click(first);
+    await waitFor(() => expect(first.getAttribute("aria-busy")).toBe("true"));
+    const second = screen.getByRole("button", { name: "File and plan it: RangeError: too deep" });
+    expect([first.hasAttribute("disabled"), second.hasAttribute("disabled"), second.getAttribute("aria-busy")]).toEqual([false, false, null]);
+    fireEvent.click(second);
+    await waitFor(() => expect(asked.some((one) => one.startsWith("POST /errors/7000000003/file "))).toBe(true));
+    expect(asked.some((one) => one.startsWith("POST /errors/7000000001/file "))).toBe(false);
+    release();
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Refused /errors/7000000001/file")).toBeTruthy();
+    await waitFor(() => expect(first.getAttribute("aria-busy")).toBeNull());
   });
 
   it("reads all of them with ?errors=all, and draws no section when there are none", async () => {

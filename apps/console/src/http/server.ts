@@ -1357,6 +1357,7 @@ export function createApp(options: AppOptions) {
     db,
     starts,
     queue,
+    log,
     cards,
     now,
     send,
