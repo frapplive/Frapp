@@ -6,7 +6,7 @@
 //   node scripts/resources-one-trip-measure.mjs --chapter <id> --token <jwt> \
 //     --reader-url <postgres url of a resources_reader login> \
 //     [--warm 200] [--cold 20] [--min 40] [--max 60] [--out <file.json>]
-//     [--api-log <file>]
+//     [--api-log <file>] [--gap-ms 650]
 //
 // For each way (today, a, b) it starts two latency proxies
 // (`latency-proxy.mjs`: PostgREST :54321 → :64321, Postgres :54322 → :64322,
@@ -48,7 +48,13 @@ function fail(message) {
 }
 
 function args() {
-  const options = { warm: "200", cold: "20", min: "40", max: "60" };
+  const options = {
+    warm: "200",
+    cold: "20",
+    min: "40",
+    max: "60",
+    "gap-ms": "650",
+  };
   const rest = process.argv.slice(2);
   for (let i = 0; i < rest.length; i += 2) {
     if (!rest[i].startsWith("--") || rest[i + 1] === undefined)
@@ -158,7 +164,15 @@ async function startApi(path) {
   throw new Error(`The API for path ${path} did not start`);
 }
 
+// The API allows a member 100 reads a minute (`ThrottlerModule`, `read`), so
+// reads start at least --gap-ms apart; a faster way would otherwise be
+// answered 429 and look like it failed. The gap is not part of a read's time.
+let lastStart = 0;
+
 async function read(url, trips) {
+  const wait = lastStart + Number(options["gap-ms"]) - performance.now();
+  if (wait > 0) await sleep(wait);
+  lastStart = performance.now();
   const id = `req_${randomUUID()}`;
   const started = performance.now();
   const response = await fetch(`http://127.0.0.1:${API_PORT}${url}`, {
