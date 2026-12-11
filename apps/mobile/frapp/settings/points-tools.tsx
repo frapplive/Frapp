@@ -261,19 +261,32 @@ const CATEGORIES = [
   { value: "FINE", label: ADJUST_WORDS.fine },
 ] as const;
 
-function AdjustForm({ onClose }: { onClose: () => void }) {
-  const form = useAdjustPointsForm({ tell });
+/**
+ * Adjust points: the ledger's, and a member's own page's, opened on them
+ * (3D7, #7439).
+ */
+export function AdjustForm({
+  onClose,
+  member,
+}: {
+  onClose: () => void;
+  member?: string;
+}) {
+  const form = useAdjustPointsForm({ tell, member });
   const { hold } = usePaidWriteHold();
   const unmet = hold ?? form.unmet;
   return (
     <View style={styles.form}>
-      <Picker<string>
-        label={ADJUST_WORDS.member}
-        value={form.draft.member || null}
-        placeholder={ADJUST_WORDS.pickMember}
-        options={form.members}
-        onChange={(member) => form.set({ member })}
-      />
+      {/* From a member's page the title names them: no one to pick. */}
+      {member ? null : (
+        <Picker<string>
+          label={ADJUST_WORDS.member}
+          value={form.draft.member || null}
+          placeholder={ADJUST_WORDS.pickMember}
+          options={form.members}
+          onChange={(next) => form.set({ member: next })}
+        />
+      )}
       <Field label={ADJUST_WORDS.amount}>
         <TextField
           size="base"

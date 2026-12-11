@@ -1,16 +1,22 @@
 import type { SettingsPageView } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
-import type { NotificationPlace } from "@repo/hooks/notification-rows";
+import type {
+  NotificationPlace,
+  NotificationTarget,
+} from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
+import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
   DOCUMENTS_TYPE_PARAM,
   MINUTES_TYPE_PARAM_VALUE,
   NEW_ACTION_LABELS,
+  ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  WEB_ADDRESS_PARAMS,
   type NewActionKey,
   type ShellPlace,
 } from "@repo/validation";
@@ -240,6 +246,34 @@ export const MEMBER_PARAM = "member";
  */
 export function memberPath(userId: string): string {
   return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
+/**
+ * Where a person opens (#7546): your own row opens your Profile tab, as web
+ * opens your Profile beside the list, and anyone else's their member page.
+ * A tab path, so `useShellNav` goes down to it rather than pushing a second
+ * copy of the tabs (`isTabPath`).
+ */
+export function personPath(
+  userId: string,
+  viewerId: string | null | undefined,
+): string {
+  return viewerId && userId === viewerId
+    ? TABS.profile.path
+    : memberPath(userId);
+}
+
+/**
+ * Your Profile on a tab, `/x/profile?open=points|service|study` (3D7,
+ * #7439), as web's `/profile?open=`; with `logHours`, New's Log hours too
+ * (`&new=1`). A tab path: opened by going down to the tabs (`isTabPath`).
+ */
+export function profilePath(
+  door: ProfileDoor,
+  { logHours = false }: { logHours?: boolean } = {},
+): string {
+  const open = `${TABS.profile.path}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
+  return logHours ? `${open}&${ONE_SHOT_ADDRESS_PARAMS.new}=1` : open;
 }
 
 /** The prospect screen's name for who it shows: their candidate id, as web's `?prospect=`. */
@@ -507,6 +541,22 @@ export function notificationPath(
     return null;
   }
   return NOTIFICATION_PATHS[place];
+}
+
+/**
+ * The path a notice's target opens (3D7, #7439), as web's `targetAddress`:
+ * a new member's page, your Profile on its Points or Hours tab, or else the
+ * place's own path; `null` where this member's shell lacks the place.
+ */
+export function notificationTargetPath(
+  target: NotificationTarget | null,
+  places: readonly ShellPlace[],
+): string | null {
+  const page = notificationPath(target?.place ?? null, places);
+  if (!target || !page) return null;
+  if (target.memberUserId) return memberPath(target.memberUserId);
+  if (target.profileDoor) return profilePath(target.profileDoor);
+  return page;
 }
 
 /**

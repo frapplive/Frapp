@@ -44,8 +44,11 @@ export const PHOTO_SIZE_REFUSAL = `Profile photos can be up to ${MAX_UPLOAD_LABE
 /** See the module header. Never rejects. */
 export async function pickAndSetProfilePhoto(
   mutations: ProfilePhotoMutations,
+  /** The camera's Take a photo (R15Profile's photo sheet), or the library. */
+  source: "library" | "camera" = "library",
 ): Promise<ProfilePhotoResult> {
   return pickUploadAndConfirmImage({
+    source,
     kind: "image",
     cropSquare: true,
     avatar: "photo",

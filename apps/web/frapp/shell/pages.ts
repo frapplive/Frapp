@@ -1,8 +1,10 @@
+import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
   COUNCIL_CHAPTERS_COPY,
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  WEB_ADDRESS_PARAMS,
   type ShellPlace,
 } from "@repo/validation";
 
@@ -101,6 +103,24 @@ export const PAGE_PATHS = {
    */
   chapters: "/chapters",
 } as const;
+
+/**
+ * Your Profile on a tab, `/profile?open=points|service|study` (3D7, #7439):
+ * the address today's `/points`, `/service` and `/study` send to, and the
+ * one today's Profile reads (`standingHref`).
+ */
+export function profilePath(door: ProfileDoor): string {
+  return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
+}
+
+/**
+ * A member's page beside the Directory, `/members?member=<userId>` (3D3,
+ * #7435): a row, Find, the bell. Your own opens your Profile there, as the
+ * Directory draws it (`directory-page.tsx`).
+ */
+export function memberAddress(userId: string): string {
+  return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
+}
 
 /** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [

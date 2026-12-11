@@ -2,7 +2,10 @@ import {
   oldSettingsWebLink,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
+import type { ProfileDoor } from "@repo/hooks/profile-records";
+import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { HOME_PATH } from "./routes";
+import { profilePath } from "./shell/pages";
 import {
   BACKWORK_VIEW_ADDRESS,
   MOVED_TASK_PARAMS,
@@ -74,8 +77,6 @@ const ONBOARDING = 6459;
 const DISCORD_IMPORT_VIEW = settingsTarget(
   "/settings?tab=chat&tool=discord-import",
 );
-/** The Directory's and Profile's old links (3D7, #7439). */
-const DIRECTORY_LINKS = 7439;
 
 const HOME: FlipEntry = { kind: "home" };
 
@@ -105,10 +106,17 @@ function settingsTarget(address: string): string {
   return link.to === "today" ? "" : oldSettingsWebPath(link);
 }
 
-/** Profile's Points and Hours tabs, which no address opens yet. */
-const PROFILE_TAB_WAITS =
-  "Profile opens a tab from its address (today's `?open=`), so the old " +
-  "link lands on the tab and not on About (3D7)";
+/**
+ * Today's `/points`, `/service` and `/study` redirect to today's Profile
+ * panels (`standingHref`); the new Profile opens the same `?open=` as a tab
+ * (3D7, #7439), and `/service` keeps New's Log hours (`new`).
+ */
+function profileDoor(door: ProfileDoor, extra: Record<string, string> = {}) {
+  return redirect(profilePath(door), { by: extra });
+}
+
+/** New's mark, carried as the flip's `:key` from `/service` to Log hours. */
+const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
 /**
  * Activity's links in Calendar (3A5, 3A8, 3A9): a task, its review or its
@@ -196,19 +204,14 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/meetings/[id]": HOME,
   "/meetings/[id]/notes": HOME,
   "/meetings/[id]/transcript": HOME,
-  "/members": home({ new: DIRECTORY_LINKS }),
+  "/members": HOME,
   "/messages": HOME,
   "/photos": {
     kind: "building",
     issue: 7694,
     waits: "Photos and albums under More",
   },
-  "/points": {
-    kind: "building",
-    issue: DIRECTORY_LINKS,
-    waits: PROFILE_TAB_WAITS,
-    then: "/profile",
-  },
+  "/points": profileDoor("points"),
   // An outside sign-in's return is served by the page that finishes it
   // (3F3, #7445), not sent on with the rest.
   "/preferences": redirect(PREFERENCES_REDIRECT.to, {
@@ -219,28 +222,20 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
       ]),
     ),
   }),
-  "/profile": home({ open: DIRECTORY_LINKS, new: DIRECTORY_LINKS }),
+  "/profile": HOME,
   "/reports": redirect(settingsTarget(SETTINGS_REDIRECTS["/reports"])),
   "/roles": redirect(settingsTarget(SETTINGS_REDIRECTS["/roles"])),
   "/rush": home({ view: OWED, new: OWED }),
-  "/service": {
-    kind: "building",
-    issue: DIRECTORY_LINKS,
-    waits: PROFILE_TAB_WAITS,
-    then: "/profile",
-  },
+  "/service": profileDoor("service", {
+    [NEW]: `${profilePath("service")}&${NEW}=:${NEW}`,
+  }),
   "/settings": home({
     channel: CHAT,
     zone: OWED,
     member: OWED,
     new: OWED,
   }),
-  "/study": {
-    kind: "building",
-    issue: DIRECTORY_LINKS,
-    waits: PROFILE_TAB_WAITS,
-    then: "/profile",
-  },
+  "/study": profileDoor("study"),
   "/whats-new": HOME,
 };
 

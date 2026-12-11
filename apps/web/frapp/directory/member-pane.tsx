@@ -1,8 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, UserPlus } from "lucide-react";
+import {
+  Ban,
+  MessageSquareOff,
+  Pencil,
+  Timer,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
@@ -18,13 +25,32 @@ import {
   useMemberBody,
   useMemberMessage,
   useMemberPage,
+  useMemberPointsHistory,
   useRemoveMemberAsk,
-  type MemberAsk,
+  type MemberMenuIcon,
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
 import { messageRowDescription } from "@repo/chat-core/message-member";
+import {
+  useLiftTimeoutAsk,
+  useUnblockAsk,
+  useUnmuteAsk,
+} from "@repo/hooks/ask-first";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
+import {
+  ADJUST_WORDS,
+  POINTS_LEDGER_WORDS,
+  usePointWords,
+} from "@repo/hooks/points-tools";
+import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
+import {
+  AskFirst,
+  BlockDialog,
+  MuteDialog,
+  TimeOutDialog,
+} from "../chat/moderation-dialogs";
+import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -36,9 +62,9 @@ import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 
 /**
@@ -53,8 +79,12 @@ import { toast } from "../ui/toast";
  *
  * The rare actions are behind "...", each only for someone who may use it,
  * as the member read says (`viewer_can_edit_profile`, `viewer_can_remove`,
- * and `roles:manage` for Give a role): Edit name and year, Give a role, and
- * Remove from the chapter last and red, after asking.
+ * and `roles:manage` for Give a role): Edit name and year, Give a role,
+ * then Time out or Lift timeout, Mute in all channels and Unmute, Block or
+ * Unblock (#7529; `memberMenuActions`), and Remove from the chapter last and
+ * red, after asking. A running timeout and each mute show under their name,
+ * as today's profile shows them. The forms are chat's own
+ * (`chat/moderation-dialogs.tsx`).
  */
 export function MemberPane({
   userId,
@@ -73,6 +103,21 @@ export function MemberPane({
 }) {
   const page = useMemberPage(userId, dir, MENU_ICONS);
   const { read, profile, name, member, givable, asking, setAsking } = page;
+  const target = { userId, name };
+  const askedFor = (what: typeof asking) => (asking === what ? target : null);
+  const closeAsk = () => setAsking(null);
+  // Lift timeout, Unmute and Unblock ask first (#7529): their words and
+  // writes are `@repo/hooks/ask-first`'s, shown in chat's `AskFirst`.
+  const memberId = profile?.id ?? null;
+  const unmuteTarget = page.unmuting
+    ? {
+        ...target,
+        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+      }
+    : null;
+  const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
+  const unmute = useUnmuteAsk(unmuteTarget, memberId);
+  const unblock = useUnblockAsk(askedFor("unblock"));
 
   const header = (more?: readonly MenuEntry[]) => (
     <PaneHeader
@@ -113,6 +158,7 @@ export function MemberPane({
           member={member}
           name={name}
           dir={dir}
+          moderationLines={page.moderationLines}
           onAddRole={givable.length > 0 ? () => setAsking("role") : undefined}
         />
       </PaneBody>
@@ -142,16 +188,50 @@ export function MemberPane({
             chapterName={dir.chapterName ?? WORDS.title}
             onRemoved={onClose}
           />
+          <TimeOutDialog target={askedFor("timeOut")} onClose={closeAsk} />
+          <AskFirst
+            open={asking === "liftTimeout"}
+            onClose={closeAsk}
+            {...lift}
+          />
+          <MuteDialog
+            target={
+              asking === "muteEverywhere" ? { ...target, channel: null } : null
+            }
+            onClose={closeAsk}
+          />
+          <AskFirst
+            open={page.unmuting !== null}
+            onClose={() => page.setUnmuting(null)}
+            {...unmute}
+          />
         </>
       ) : null}
+      <BlockDialog
+        target={
+          asking === "block"
+            ? { ...target, inDirectory: dir.rowFor(userId) !== null }
+            : null
+        }
+        onClose={closeAsk}
+        onNotAMember={closeAsk}
+      />
+      <AskFirst
+        open={asking === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </Pane>
   );
 }
 
-const MENU_ICONS: Record<MemberAsk, ReactNode> = {
+const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
   edit: <Pencil />,
   role: <UserPlus />,
   remove: <Trash2 />,
+  timeOut: <Timer />,
+  mute: <MessageSquareOff />,
+  block: <Ban />,
 };
 
 /** Web's toasts: the title, then why. */
@@ -164,11 +244,14 @@ function MemberBody({
   member,
   name,
   dir,
+  moderationLines,
   onAddRole,
 }: {
   member: MemberPageMember;
   name: string;
   dir: Directory;
+  /** A running timeout and each mute (`useMemberPage`). */
+  moderationLines: readonly string[];
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
 }) {
@@ -204,6 +287,11 @@ function MemberBody({
           {line ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
           ) : null}
+          {moderationLines.map((each) => (
+            <p key={each} className="fr:m-0 fr:text-meta fr:text-warn">
+              {each}
+            </p>
+          ))}
         </div>
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           {messageState.kind !== "hidden" ? (
@@ -303,7 +391,91 @@ function MemberBody({
           </div>
         </Group>
       ) : null}
+      <PointsHistory
+        userId={userId}
+        name={name}
+        shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
+      />
     </div>
+  );
+}
+
+/**
+ * Another member's points (R15Profile; 3D7, #7439): for an officer who
+ * reads the ledger, every line behind their number this semester, as your
+ * own Points tab draws yours, and Adjust, opened on them
+ * (`useMemberPointsHistory`). Nothing for anyone else.
+ */
+function PointsHistory({
+  userId,
+  name,
+  shows,
+}: {
+  userId: string;
+  name: string;
+  shows: boolean;
+}) {
+  const history = useMemberPointsHistory(userId, shows);
+  const words = usePointWords();
+  const [adjusting, setAdjusting] = useState(false);
+  if (!history.shown) return null;
+  const { read, lines } = history;
+  return (
+    <Section
+      title={PROFILE_RECORDS_WORDS.history}
+      count={lines.length > 0 ? lines.length : undefined}
+    >
+      {history.canAdjust ? (
+        <Button
+          size="small"
+          className="fr:self-start"
+          onClick={() => setAdjusting(true)}
+        >
+          {POINTS_LEDGER_WORDS.adjust(words)}
+        </Button>
+      ) : null}
+      {read.isError && read.data === undefined ? (
+        <ErrorCard
+          title={PROFILE_RECORDS_WORDS.theirPointsFailed}
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          retrying={read.isFetching}
+        />
+      ) : read.data === undefined ? (
+        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading}>
+          <SkeletonRow lead="none" />
+        </Skeleton>
+      ) : lines.length === 0 ? (
+        <EmptyLine>{PROFILE_RECORDS_WORDS.noPoints}</EmptyLine>
+      ) : (
+        <Group aria-label={PROFILE_RECORDS_WORDS.history}>
+          {lines.map((line) => (
+            <Row
+              key={line.id}
+              title={line.title}
+              meta={line.meta || undefined}
+              trailing={
+                <span
+                  aria-label={line.spoken}
+                  className="fr:text-label fr:font-semibold fr:tabular-nums fr:text-text"
+                >
+                  {line.amount}
+                </span>
+              }
+            />
+          ))}
+        </Group>
+      )}
+      <Dialog
+        open={adjusting}
+        onOpenChange={setAdjusting}
+        title={ADJUST_WORDS.titleFor(name, words)}
+      >
+        {adjusting ? (
+          <AdjustForm member={userId} onClose={() => setAdjusting(false)} />
+        ) : null}
+      </Dialog>
+    </Section>
   );
 }
 

@@ -62,6 +62,37 @@ export function useMyPoints(
   });
 }
 
+/**
+ * One member's points, as an officer with `points:view_all` reads them on
+ * that member's page (R15Profile, "another member's points"; 3D7, #7439):
+ * `GET /v1/points/members/{userId}`, the same `{ balance, transactions }`
+ * `useMyPoints` reads for your own.
+ */
+export function useMemberPoints(
+  userId: string,
+  window?: PointWindow,
+  options?: { enabled?: boolean },
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: ["points", chapterId, "member", userId, window],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/points/members/{userId}",
+        {
+          signal,
+          params: { path: { userId }, query: { window } },
+        },
+      );
+      if (error) throw error;
+      return data as unknown;
+    },
+    staleTime: 30_000,
+    enabled: (options?.enabled ?? true) && !!chapterId && !!userId,
+  });
+}
+
 export function useLeaderboard(
   window?: PointWindow,
   semesterArchiveId?: string,

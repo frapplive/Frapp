@@ -10,10 +10,7 @@ import {
   User,
 } from "lucide-react";
 import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
-import {
-  MEMBER_STATUS_HINT,
-  MEMBER_STATUS_LABEL,
-} from "@repo/hooks/member-status";
+import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import {
   PREVIEW_WORDS,
   SHELL_WORDS,
@@ -29,7 +26,7 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
-import { OWN_STATUSES, useOwnStatus } from "./own-status";
+import { ownStatusEntries, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
 import { useLeavePreview } from "./use-leave-preview";
@@ -100,13 +97,7 @@ export function AccountMenu({
             label: MEMBER_STATUS_LABEL[status],
             icon: <Circle aria-hidden="true" />,
             onSelect: () => undefined,
-            submenu: OWN_STATUSES.map((option) => ({
-              label: MEMBER_STATUS_LABEL[option],
-              detail: MEMBER_STATUS_HINT[option],
-              icon: <Circle aria-hidden="true" />,
-              checked: option === status,
-              onSelect: () => setStatus(option),
-            })),
+            submenu: ownStatusEntries(status, setStatus),
           } satisfies MenuEntry,
         ]
       : []),

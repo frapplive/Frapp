@@ -17,6 +17,7 @@ import {
   directoryModulesOn,
   directoryViews,
 } from "@repo/hooks/directory-views";
+import { profileAddressProps } from "@repo/hooks/use-profile-opening";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
@@ -24,7 +25,12 @@ import {
   replaceAddress,
 } from "@/lib/address/address";
 import { useChapterModules } from "../chat/chapter-modules";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import {
+  CHAT_PATH,
+  PLACE_PATHS,
+  memberAddress,
+  shellPage,
+} from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -96,9 +102,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const openMember = (userId: string) => {
     if (own) {
       if (userId !== dir.viewerId) {
-        router.push(
-          `${PLACE_PATHS.directory}?${P.member}=${encodeURIComponent(userId)}`,
-        );
+        router.push(memberAddress(userId));
       }
       return;
     }
@@ -134,6 +138,11 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
         <ProfilePane
           key="own"
           dir={dir}
+          // At `/profile`, the tab the address names (`?open=`, 3D7 #7439):
+          // today's `/points`, `/service` and `/study` land here.
+          {...(own
+            ? profileAddressProps((name) => params.get(name), replaceAddress)
+            : {})}
           onClose={closeMember}
           back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
         />

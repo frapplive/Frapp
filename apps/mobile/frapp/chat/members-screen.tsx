@@ -4,12 +4,13 @@ import {
   channelMemberTitle,
   useChannelMemberGroups,
   useMyPermissions,
+  useViewerUserId,
   type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { can, SIDE_PANE_WORDS } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
-import { memberPath } from "../shell/places";
+import { personPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { size, space } from "../theme";
 import { Face } from "../ui/face";
@@ -50,6 +51,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
   );
   const { avatarFor, avatarTintFor } = names;
   const nav = useShellNav();
+  const viewerId = useViewerUserId();
 
   let body;
   if (members.isError && !members.data) {
@@ -97,7 +99,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
                     title={channelMemberTitle(row, group.label)}
                     src={avatarFor(row.userId)}
                     tint={avatarTintFor(row.userId)}
-                    onOpen={() => nav(memberPath(row.userId))}
+                    onOpen={() => nav(personPath(row.userId, viewerId))}
                   />
                 ))}
               </Group>

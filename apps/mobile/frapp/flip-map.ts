@@ -11,6 +11,7 @@ import {
   TABS,
   directoryPath,
   oldSettingsLinkPath,
+  profilePath,
   settingsPageRoute,
 } from "./shell/places";
 
@@ -70,10 +71,6 @@ function settingsScreen(route: OldPhoneSettingsRoute): FlipEntry {
   return opens(oldSettingsLinkPath(oldPhoneSettingsLink(route, {})) ?? "");
 }
 
-/** Profile's Points and Hours tabs, which no route opens yet. */
-const PROFILE_TAB_WAITS =
-  "Profile opens its Points or Hours tab from a route, so an old link " +
-  "lands on the tab and not on About (3D7)";
 
 const SETTINGS_SCREENS = Object.fromEntries(
   OLD_PHONE_SETTINGS_ROUTES.filter(
@@ -148,12 +145,8 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
     issue: 7694,
     waits: "Photos and albums on the chapter's page",
   },
-  "/points": {
-    kind: "building",
-    issue: 7439,
-    waits: PROFILE_TAB_WAITS,
-    then: TABS.profile.path,
-  },
+  // Points, Service hours and Study are your Profile's tabs (3D7, #7439).
+  "/points": opens(profilePath("points")),
   "/role-tier": opens(settingsPageRoute({ id: "roles" }, { view: "tier" }), {
     carries: { tierId: "item" },
   }),
@@ -163,18 +156,8 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/rush-prospect": opens(SHELL_PATHS.prospect),
   "/rush": opens(PLACE_PATHS.recruitment),
   "/search": opens(SHELL_PATHS.search),
-  "/service-hours": {
-    kind: "building",
-    issue: 7439,
-    waits: PROFILE_TAB_WAITS,
-    then: TABS.profile.path,
-  },
-  "/study": {
-    kind: "building",
-    issue: 7439,
-    waits: PROFILE_TAB_WAITS,
-    then: TABS.profile.path,
-  },
+  "/service-hours": opens(profilePath("service")),
+  "/study": opens(profilePath("study")),
   // Draft tasks are the meeting's Tasks tab (R7Phones).
   "/suggested-tasks": opens(SHELL_PATHS.event),
   "/task-details": opens(SHELL_PATHS.task),

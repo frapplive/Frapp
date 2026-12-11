@@ -58,6 +58,7 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useViewerUserId: () => "me",
     useChannels: () => ({
       data: [{ id: "c1", name: "general", type: "TEXT" }],
       isError: false,
@@ -189,6 +190,20 @@ describe("a channel's members on the phone", () => {
     expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
       "/x/member?member=a",
     );
+  });
+
+  it("opens your own row on your Profile tab (#7546)", async () => {
+    state.members = [member("me", true)];
+    await draw();
+    const row = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Name me"),
+    );
+    await act(async () => row.props.onPress());
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith("/x/profile");
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
   });
 
   it("tells the details whether the member manages channels", async () => {

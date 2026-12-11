@@ -381,6 +381,9 @@ export function usePointsLedger(options?: { member?: string | null }) {
 export const ADJUST_REASON_MIN = 8;
 
 export const ADJUST_WORDS = {
+  /** Opened from a member's page, it names them (`spec/behavior/points.md`). */
+  titleFor: (name: string, words: PointWords) =>
+    `Adjust ${name}'s ${words.points}`,
   member: "Member",
   pickMember: "Pick a member",
   amount: "Amount",
@@ -475,15 +478,18 @@ export function adjustDraftUnmet(
  */
 export function useAdjustPointsForm({
   tell,
+  member = "",
 }: {
   tell: (line: string) => void;
+  /** The member it opens on: from their own page (3D7, #7439). */
+  member?: string;
 }) {
   const words = usePointWords();
   const adjust = useAdjustPoints();
   const membersQuery = useMembers();
   const viewerId = useViewerUserId();
   const [draft, setDraft] = useState<AdjustDraft>({
-    member: "",
+    member,
     amount: "10",
     category: "MANUAL",
     reason: "",

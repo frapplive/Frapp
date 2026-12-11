@@ -25,11 +25,9 @@ import {
   useUserSettings,
   type useUserSettingSwitch,
 } from "@repo/hooks";
-import {
-  confirmUnblockMember,
-  useBlockActions,
-} from "@/lib/chat/block-actions";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
+import { AskFirst } from "../chat/moderation-sheets";
+import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
@@ -171,7 +169,10 @@ function SwitchRow({
 export function BlockedMembersScreen() {
   const blocked = useBlockedUserIds();
   const { nameFor } = useMemberDisplayNames();
-  const { unblock, isPending } = useBlockActions();
+  const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
+    null,
+  );
+  const unblock = useUnblockAsk(asking);
   const rows = [...blocked.ids]
     // A member the roster can't name reads "Member 1a2b3c4d", as today's
     // list reads them, so two such rows can be told apart.
@@ -213,13 +214,7 @@ export function BlockedMembersScreen() {
                     size="base"
                     label={CHAT_PAGE_WORDS.unblock}
                     accessibilityLabel={`${CHAT_PAGE_WORDS.unblock} ${row.name}`}
-                    pending={isPending}
-                    onPress={() =>
-                      confirmUnblockMember({
-                        name: row.name,
-                        run: () => unblock(row.id),
-                      })
-                    }
+                    onPress={() => setAsking({ userId: row.id, name: row.name })}
                   />
                 }
               />
@@ -232,6 +227,12 @@ export function BlockedMembersScreen() {
             : BLOCKED_MEMBERS_SCOPE}
         </Text>
       </View>
+      {/* The same ask a member's page makes (`UnblockDialog`, #7529). */}
+      <AskFirst
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        {...unblock}
+      />
     </Screen>
   );
 }

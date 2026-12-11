@@ -830,7 +830,7 @@ Closes with the glass close s18 also uses (`components/glass-close-button.tsx`)
 Route: _sheet_ on `you.tsx`.
 
 Sheet — **not built** in today's app, and the You tab has **no** Adjust points row: the sheet needs a member picker plus amount/category/reason, and a permanently disabled row was removed under Guideline 2.1 (#2300).
-_2026-12-11:_ the new look's phone has it: Chapter settings › Points and hours › Points ledger, its **Adjust points** button (the chapter's word for points when it has one) (`apps/mobile/frapp/settings/points-tools.tsx`, 3F9, #7451). Adjusting from a member's screen is still to come (#6008).
+_2026-12-11:_ the new look's phone has it: Chapter settings › Points and hours › Points ledger, its **Adjust points** button (the chapter's word for points when it has one) (`apps/mobile/frapp/settings/points-tools.tsx`, 3F9, #7451). _2026-12-11:_ and on a member's screen, under that member's points History, for `points:adjust` (`apps/mobile/frapp/directory/member-screen.tsx`, 3D7, #7439).
 Server rules (reason required, audit-logged) stand: [`../../behavior/points.md`](../../behavior/points.md)
 
 ## Removed screens

@@ -23,7 +23,7 @@ import {
   addPledgeClassLabel,
 } from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
-import { memberPath } from "../shell/places";
+import { personPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
@@ -68,7 +68,7 @@ import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
  * on the phone"). Filters that are on show as chips you can take off, with
  * how many are left.
  *
- * A row opens the member's page (`memberPath`), a screen of its own (R8Phones:
+ * A row opens the member's page (`personPath`: yours is your Profile tab), a screen of its own (R8Phones:
  * no small card first).
  *
  * Sorted in the chapter's fraternal order, Actives are grouped by class with
@@ -111,7 +111,8 @@ export function DirectoryScreen({
   const classesRead = usePledgeClasses({ enabled: dir.can.order });
   const noClasses = dir.can.order && classesRead.data?.length === 0;
   const [addingClass, setAddingClass] = useState(false);
-  const openMember = (userId: string) => nav(memberPath(userId));
+  // Your own row opens your Profile, as web's does (#7546).
+  const openMember = (userId: string) => nav(personPath(userId, dir.viewerId));
   const setList = (next: DirectoryList) => {
     mode.leave();
     setEditing(false);

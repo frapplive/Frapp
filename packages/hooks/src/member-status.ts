@@ -270,6 +270,41 @@ export function untilLabel(endsAt: number, now: Date): string {
 }
 
 /**
+ * When what shows under your name ends (R15Profile, "a status with an
+ * end"): your line's end when you wrote one, else your status's, as
+ * `untilLabel` says it, or `null` when it doesn't end.
+ */
+export function ownStatusUntil(
+  own: Pick<OwnStatus, "line" | "lineEndsAt" | "statusEndsAt"> | null,
+  now: Date,
+): string | null {
+  if (!own) return null;
+  const end = own.line ? own.lineEndsAt : own.statusEndsAt;
+  return typeof end === "number" && Number.isFinite(end)
+    ? untilLabel(end, now)
+    : null;
+}
+
+/**
+ * Do Not Disturb's lengths as a new-tree menu lists them (R15Profile): each
+ * with its words, the clock time "Until tomorrow" ends at, and the end to
+ * send, worked out when picked.
+ */
+export function dndChoices(now: Date): {
+  duration: DndDuration;
+  label: string;
+  detail: string | null;
+  endsAt: () => string | null;
+}[] {
+  return DND_DURATIONS.map(({ duration, label }) => ({
+    duration,
+    label,
+    detail: duration === "tomorrow" ? clockTime(tomorrowMorning(now)) : null,
+    endsAt: () => dndEndsAt(duration, new Date()),
+  }));
+}
+
+/**
  * What shows under your name (#7437, and web's account menu): your own line
  * if you wrote one, else your status in a word. Away, its word comes first,
  * so your line never hides it (#6680). `away` is `awayWordFor(status)` from

@@ -181,6 +181,15 @@ describe("a record's link, on the phone's new chat (#7609)", () => {
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
+  it("goes down to your Profile tab on the tab a link names, never pushing it (3D7)", () => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    route.pathname = SHELL_PATHS.channel;
+    vi.mocked(router.dismissTo).mockClear();
+    openBodyLink(`${STAGING}/profile?open=points`);
+    expect(router.dismissTo).toHaveBeenCalledWith("/x/profile?open=points");
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it("opens a document's mention on its file screen, on production's origin or the build's own", () => {
     process.env.EXPO_PUBLIC_APP_URL = STAGING;
     expect(frappLinkPath(recordMentionToken("document", ID))).toBe(

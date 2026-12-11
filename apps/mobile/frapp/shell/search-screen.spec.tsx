@@ -262,6 +262,17 @@ describe("the phone's search", () => {
     expect(said).toContain("Spring banquet");
   });
 
+  it("opens your own result on your Profile tab (#7546)", async () => {
+    state.search.data = {
+      payload: { members: [{ user_id: "u1", display_name: "Maya Banquet" }] },
+    };
+    await draw();
+    await type("banquet");
+    await press("Maya Banquet");
+    expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/profile"]]);
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("opens the place a result lives in", async () => {
     state.search.data = {
       payload: {
