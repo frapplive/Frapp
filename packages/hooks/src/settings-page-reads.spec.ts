@@ -74,10 +74,14 @@ describe("SETTINGS_PAGE_READS", () => {
   describe("Members and invites, row by row", () => {
     const key = (...parts: string[]) => JSON.stringify(parts);
 
+    // The class row takes `members:order` (#6529), not `roles:manage`.
     it("gives a chair with only the pledge-class row its one read", () => {
-      expect(keysOf("members", ctx(["roles:manage", "members:view"]))).toEqual([
-        key("pledge-classes", "c1"),
-      ]);
+      expect(keysOf("members", ctx(["members:order", "members:view"]))).toEqual(
+        [key("pledge-classes", "c1")],
+      );
+      expect(keysOf("members", ctx(["roles:manage", "members:view"]))).toEqual(
+        [],
+      );
     });
 
     it("never asks the invite routes without members:invite", () => {
