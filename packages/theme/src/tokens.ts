@@ -137,6 +137,30 @@ export const color = {
   houseGold: "#e7c86b",
   houseGoldWash: "rgba(231, 200, 107, 0.14)",
 
+  /**
+   * The house of rooms (onboarding, #6559; boards `L-House2`, `M-Found`,
+   * `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`). A lit room is warm
+   * light behind a window: its core, the glass round it, its edge and the
+   * glow it throws. A dark room is a member not on Frapp yet. The roof, the
+   * body and the door are the house itself; grey is a room whose light went
+   * out (an expired invite); the blueprint line is the founder's empty
+   * outline before anyone moves in.
+   */
+  houseLitCore: "#5a4a36",
+  houseLit: "#2a241d",
+  houseLitEdge: "rgba(255, 226, 180, 0.28)",
+  houseGlow: "rgba(255, 196, 120, 0.16)",
+  houseDark: "#0c0b10",
+  houseDarkEdge: "rgba(255, 255, 255, 0.05)",
+  houseEdge: "rgba(255, 255, 255, 0.12)",
+  houseRoofEdge: "rgba(255, 255, 255, 0.14)",
+  houseDoorTop: "#4a3d2c",
+  houseDoorBottom: "#2c241b",
+  houseDoorEdge: "rgba(255, 226, 180, 0.22)",
+  houseGrey: "#232227",
+  houseGreyEdge: "rgba(255, 255, 255, 0.1)",
+  houseBlueprint: "rgba(255, 255, 255, 0.3)",
+
   /** The keyboard focus ring. */
   focus: "rgba(255, 255, 255, 0.7)",
 } as const;
@@ -918,7 +942,8 @@ export const composerAnatomy = {
 /**
  * Shadows. A pane has none: it floats by the gap around it, its line and its
  * luminance. Only a layer above the page casts one, as the boards draw it: a
- * soft, dark, downward shadow, never a glow.
+ * soft, dark, downward shadow, never a glow. The one exception is the house
+ * of rooms' light (`roomGlow`, `doorGlow`, #6559), which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -934,6 +959,12 @@ export const shadow = {
   float: { y: 18, blur: 50, color: "rgba(0, 0, 0, 0.55)" },
   /** A dialog. */
   dialog: { y: 30, blur: 90, color: "rgba(0, 0, 0, 0.6)" },
+  /**
+   * Not a shadow but light: the glow a lit room and the house's door throw
+   * round them (#6559). The only two that sit on the page itself.
+   */
+  roomGlow: { y: 0, blur: 16, color: "rgba(255, 196, 120, 0.16)" },
+  doorGlow: { y: 0, blur: 22, color: "rgba(255, 200, 130, 0.14)" },
 } as const satisfies Record<string, Shadow>;
 
 export type ShadowToken = keyof typeof shadow;
@@ -992,6 +1023,8 @@ export type OpacityToken = keyof typeof opacity;
 /**
  * The four motion classes, and nothing outside them. Durations in ms; a
  * curve is a cubic bezier's four numbers, which CSS and Reanimated both take.
+ * The house of rooms' own timings (`house`, #6559) are its signature moment
+ * and its ambient breath, and nothing else reads them.
  *
  * - `micro`: a press, a hover, a tick.
  * - `standard`: something opening, closing or moving in place.
@@ -1093,6 +1126,55 @@ export const float = {
 
 export type FloatToken = keyof typeof float;
 
+/**
+ * The house of rooms (#6559): its geometry, at the size `L-House2` draws it
+ * (a 390 point phone), and its motion. In px on web, points on the phone.
+ * The house is drawn at this size and scaled as one piece to fit where it
+ * sits, so a chapter of nine classes and one of two keep the same
+ * proportions. Its colours are the `house…` entries of `color`.
+ */
+export const house = {
+  /** A room: one member's rounded square. */
+  room: 32,
+  /** Between two rooms, across a floor and between floors. */
+  roomGap: 5,
+  roomRadius: 9,
+  /** The body's inset round its rooms. */
+  bodyPad: 12,
+  bodyRadius: 16,
+  /** The fewest rooms a floor is drawn with, so a small class's house is still a house. */
+  floorWidthMin: 5,
+  /** The roof's height over the body, and how far it reaches past each side. */
+  roofHeight: 84,
+  roofOverhang: 14,
+  /** The chimney on the roof's right slope. */
+  chimneyWidth: 20,
+  chimneyHeight: 34,
+  /** The chapter's mark in the gable: the mark's large size. */
+  gable: size.faceLarge,
+  /** The door is a room and a half tall, two rooms wide, standing on the ground. */
+  doorRadius: 12,
+  /** The space between the body and the floor names beside it, and their column. */
+  labelGap: 10,
+  labelWidth: 80,
+  /** The dashed line of the blueprint and the gold outline: dash, gap. */
+  dash: 4,
+  /** The time between one room's light and the next, as the house fills. */
+  stagger: 28,
+  /** One room's light coming on: a flicker, then steady. */
+  flicker: 600,
+  /** The ring that leaves your room as it arrives. */
+  ring: 1300,
+  /** How far that ring grows, in rooms. */
+  ringReach: 5,
+  /** The one wave that runs through the lit rooms when you arrive. */
+  wave: 900,
+  /** Your empty room, breathing while it waits for you. */
+  breathe: 2400,
+} as const;
+
+export type HouseToken = keyof typeof house;
+
 /* -------------------------------------------------------------------------- */
 /* What the browser or the system draws                                       */
 /* -------------------------------------------------------------------------- */
@@ -1156,6 +1238,7 @@ export const tokens = {
   timing,
   float,
   scrollbar,
+  house,
 } as const;
 
 export type Tokens = typeof tokens;
