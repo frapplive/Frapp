@@ -62,6 +62,7 @@ const ROSTER = [
   'GET chat-sidebar',
   'GET events',
   'GET events/:id',
+  'GET events/channel-meetings',
   'GET goals/mine',
   'GET groups',
   'GET meetings',

@@ -9074,6 +9074,47 @@
         ]
       }
     },
+    "/v1/events/channel-meetings": {
+      "get": {
+        "description": "For every channel the caller can read that has one: the earliest event that hasn't ended, among the events that show in the channel and that the caller can read (#7689). An event shows in the channel it names (`shows_in_channel_id`), else in the one channel whose readers are exactly the people it invites. A channel with no such event is left out. One read for the whole chat.",
+        "operationId": "EventController_channelMeetings_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelMeetingDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Each chat channel's next meeting, for the caller",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
     "/v1/events/{id}": {
       "get": {
         "operationId": "EventController_getOne_v1",
@@ -9212,6 +9253,118 @@
           }
         ],
         "summary": "Delete an event, or cancel a recurring series from now forward",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/v1/events/{id}/agenda-items": {
+      "post": {
+        "description": "Anyone who can read the event adds an item (#7689): the people it invites, and whoever can edit events. The item is stamped `added_by`, and `from_message` when it names a chat message the caller can read. Until the meeting starts it joins the agenda's own items; from the start, an editor's item goes to New business and anyone else gets `409 event.agenda_locked`; once it is over, `409 event.agenda_over`. An id the agenda already holds adds nothing. A full agenda is a 409. Answers the event as saved.",
+        "operationId": "EventController_addAgendaItem_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddEventAgendaItemDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an item to a meeting's agenda",
+        "tags": [
+          "Events"
+        ]
+      }
+    },
+    "/v1/events/{id}/agenda-items/{itemId}": {
+      "delete": {
+        "description": "The member who added the item, or whoever can edit events (#7689). The agenda's own items lock at the meeting's start (`409 event.agenda_locked`). An item already gone changes nothing. Answers the event as saved.",
+        "operationId": "EventController_removeAgendaItem_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Take an item off a meeting's agenda",
         "tags": [
           "Events"
         ]
@@ -36859,6 +37012,23 @@
           "times"
         ]
       },
+      "EventAgendaFromMessageDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "channel_id",
+          "message_id"
+        ]
+      },
       "EventAgendaItemDto": {
         "type": "object",
         "properties": {
@@ -36890,6 +37060,16 @@
             "nullable": true,
             "maxLength": 64,
             "description": "Who put the item on the agenda, a user id (#7283): the agenda shows \"Added by {name}\". Read-only: the API stamps it on an item id it has not stored before, a save keeps the stored value for the same item id, and whatever is sent is ignored."
+          },
+          "from_message": {
+            "nullable": true,
+            "description": "The chat message the item was added from (#7689), which the agenda links back to. Read-only: set by `POST /v1/events/:id/agenda-items`, kept by the item id on a save, and whatever is sent is ignored.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventAgendaFromMessageDto"
+              }
+            ]
           },
           "indented": {
             "type": "boolean",
@@ -37172,6 +37352,12 @@
             "nullable": true,
             "description": "The chapter's event type this was made as, or null. Cleared when the type is deleted."
           },
+          "shows_in_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller."
+          },
           "created_by": {
             "type": "string",
             "format": "uuid",
@@ -37218,6 +37404,27 @@
           "event_type_id",
           "created_by",
           "created_at"
+        ]
+      },
+      "ChannelMeetingDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event": {
+            "description": "The earliest event that hasn't ended, among those that show in the channel and that the caller can read.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel_id",
+          "event"
         ]
       },
       "EventDetailResponseDto": {
@@ -37402,6 +37609,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "The chapter's event type this was made as, or null. Cleared when the type is deleted."
+          },
+          "shows_in_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller."
           },
           "created_by": {
             "type": "string",
@@ -37626,6 +37839,12 @@
             "nullable": true,
             "description": "One of the chapter's event types (`GET /v1/event-types`), or null for none. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400."
           },
+          "shows_in_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chat channel whose header shows this event (#7689): the channel the event is made from, or an officer's pick. Omitted or null, the same people rule decides (the one channel whose readers are the people the event invites). A channel the caller can't read, a direct conversation, or one from another chapter is refused. Posts nothing to the channel, and shows the event there only to members who can read the event."
+          },
           "channel_id": {
             "type": "string",
             "description": "When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.)"
@@ -37821,6 +38040,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "The chapter's event type this was made as, or null. Cleared when the type is deleted."
+          },
+          "shows_in_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller."
           },
           "created_by": {
             "type": "string",
@@ -38040,6 +38265,12 @@
             "nullable": true,
             "description": "One of the chapter's event types (`GET /v1/event-types`), or null to clear it; omitted leaves it. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400."
           },
+          "shows_in_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The chat channel whose header shows this event (#7689); null goes back to the same people rule, omitted leaves it. With `scope: 'series'` it is set on every meeting the edit rewrites. Refused as on create."
+          },
           "scope": {
             "type": "string",
             "enum": [
@@ -38049,6 +38280,33 @@
             "description": "Which occurrences this applies to. `instance` (default) affects only this event. `series` affects the whole recurring series from now forward — occurrences that have already started are never modified or deleted, so attendance history is preserved."
           }
         }
+      },
+      "AddEventAgendaItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`).",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "from_message": {
+            "description": "The chat message the item comes from. It must be one the caller can read; the item then links back to it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EventAgendaFromMessageDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ]
       },
       "EventTypeDto": {
         "type": "object",

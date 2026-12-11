@@ -5,7 +5,9 @@ import {
   eventRunsIntoToday,
   formatContinuingRowTime,
   formatEventDayTime,
+  formatEventDayOwner,
   formatEventRelativeWhen,
+  formatEventStartsAt,
   formatEventRowTime,
   formatEventWhen,
 } from "./event-when";
@@ -242,5 +244,28 @@ describe("allDayCheckInWords (#6144)", () => {
       ),
     ).toBe(null);
     expect(allDayCheckInWords({}, window, thursday)).toBe(null);
+  });
+});
+
+describe("formatEventStartsAt and formatEventDayOwner (#7689)", () => {
+  const now = new Date(2026, 11, 10, 12, 0);
+  const timed = (day: number, hour: number, minute = 0) => ({
+    start_time: new Date(2026, 11, day, hour, minute).toISOString(),
+  });
+
+  it("says the day and the clock of a timed event", () => {
+    expect(formatEventStartsAt(timed(10, 18, 30), now)).toBe(
+      "Today at 6:30 PM",
+    );
+    expect(formatEventStartsAt(timed(11, 18, 30), now)).toBe(
+      "Tomorrow at 6:30 PM",
+    );
+  });
+
+  it("names the day as a line's owner within the week, and nothing past it", () => {
+    expect(formatEventDayOwner(timed(10, 18), now)).toBe("today's");
+    expect(formatEventDayOwner(timed(11, 18), now)).toBe("tomorrow's");
+    expect(formatEventDayOwner(timed(13, 18), now)).toBe("Sunday's");
+    expect(formatEventDayOwner(timed(20, 18), now)).toBe(null);
   });
 });

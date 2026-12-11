@@ -329,6 +329,16 @@ describe("checkEventForm", () => {
     expect(body.start_time).toBeUndefined();
   });
 
+  it("names the channel an officer picked to show it in, and nothing otherwise (#7689)", () => {
+    expect(okBody(draftNamed("Studio night")).shows_in_channel_id).toBe(
+      undefined,
+    );
+    expect(
+      okBody(draftNamed("Studio night", { showsIn: "c-studio" }))
+        .shows_in_channel_id,
+    ).toBe("c-studio");
+  });
+
   it("takes an all-day event today, by this device's day, but not yesterday", () => {
     expect(
       checkEventForm(

@@ -31,7 +31,11 @@ vi.mock("../ui/toast", () => ({ toast: page.toast }));
 
 /** Today's moderation forms in the new look (#7590). */
 beforeEach(() => {
-  page.member = { id: "mem-sam", viewer_can_timeout: true, viewer_can_mute: true };
+  page.member = {
+    id: "mem-sam",
+    viewer_can_timeout: true,
+    viewer_can_mute: true,
+  };
   page.timeOut.mockClear();
   page.mute.mockClear();
   page.block.mockReset();
@@ -107,7 +111,9 @@ describe("Block", () => {
       />,
     );
     expect(page.block).not.toHaveBeenCalled();
-    expect(screen.getByRole("dialog")).toHaveTextContent(/stay in the directory/);
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      /stay in the directory/,
+    );
     rerender(
       <BlockDialog
         target={{ ...SAM, inDirectory: false }}

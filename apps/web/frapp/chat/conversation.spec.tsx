@@ -10,6 +10,7 @@ import {
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import {
   CLOSE_POLL_CONFIRM_LABEL,
   CLOSE_POLL_CONFIRM_TITLE,
@@ -134,6 +135,9 @@ const page = vi.hoisted(() => ({
   ),
   offline: false,
   setQueryData: vi.fn(),
+  /** The channel's next meeting, and whether its read was asked for. */
+  meeting: null as null | Record<string, unknown>,
+  meetingAsked: [] as boolean[],
   /** What the channel's album read answers, and whether it was asked. */
   album: undefined as unknown,
   albumAsked: [] as boolean[],
@@ -381,6 +385,20 @@ vi.mock("./timeline", () => ({
     return <div data-testid="timeline">{props.footer}</div>;
   },
 }));
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useChannelMeeting: (_channelId: string, options?: { enabled?: boolean }) => {
+    page.meetingAsked.push(options?.enabled !== false);
+    return options?.enabled === false ? null : page.meeting;
+  },
+  useMessageToAgenda: () => ({ add: vi.fn(), addingFrom: null }),
+}));
+vi.mock("./meeting-pane", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./meeting-pane")>()),
+  MeetingPane: ({ eventId }: { eventId: string }) => (
+    <div data-testid="pane">meeting {eventId}</div>
+  ),
+}));
 vi.mock("./members-pane", () => ({
   MembersPane: () => <div data-testid="pane">members</div>,
 }));
@@ -469,6 +487,8 @@ beforeEach(() => {
   page.setDraft.mockClear();
   page.toggleGif.mockClear();
   page.typingUsers = [];
+  page.meeting = null;
+  page.meetingAsked = [];
   page.album = undefined;
   page.albumAsked = [];
   page.keepAlbum = vi.fn();
@@ -989,7 +1009,10 @@ describe("today's rows on a message (#7590)", () => {
         ? []
         : [entry.label, ...labels(entry.submenu ?? [])],
     );
-  const find = (entries: readonly MenuEntry[], label: string): MenuEntry | null => {
+  const find = (
+    entries: readonly MenuEntry[],
+    label: string,
+  ): MenuEntry | null => {
     for (const entry of entries) {
       if (entry === "separator") continue;
       if (entry.label === label) return entry;
@@ -1036,7 +1059,10 @@ describe("today's rows on a message (#7590)", () => {
     const picks = vi.fn();
     page.setDraftPicks = picks;
     render(<Conversation channel={CHANNEL} />);
-    pick((page.kit as RowKit).menuOf(message("m1")), MESSAGE_MENU_WORDS.mention);
+    pick(
+      (page.kit as RowKit).menuOf(message("m1")),
+      MESSAGE_MENU_WORDS.mention,
+    );
     expect(page.setDraft).toHaveBeenCalledWith("hi @Person u2 ");
     expect(picks).toHaveBeenCalledWith({
       people: [{ user_id: "u2", label: "Person u2" }],
@@ -1090,11 +1116,13 @@ describe("today's rows on a message (#7590)", () => {
   it("draws a message's flag after its words", () => {
     render(<Conversation channel={CHANNEL} />);
     const flagged = { ...message("m1"), flag: "important", flagged_by: "u3" };
-    expect((page.kit as RowKit).flagOf?.(flagged as ChatMessage)).toMatchObject({
-      label: "Important",
-      important: true,
-      flaggedBy: "Person u3",
-    });
+    expect((page.kit as RowKit).flagOf?.(flagged as ChatMessage)).toMatchObject(
+      {
+        label: "Important",
+        important: true,
+        flaggedBy: "Person u3",
+      },
+    );
   });
 });
 
@@ -1862,5 +1890,43 @@ describe("emoji in people's names (#6796)", () => {
     const line = screen.getByText(/is typing/);
     expect(line).toHaveTextContent("Person 🏈 is typing…");
     expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+  });
+});
+
+describe("the channel's next meeting in its header (#7689)", () => {
+  const MEETING = {
+    id: "e1",
+    name: "Recording committee",
+    start_time: "2099-01-02T23:30:00.000Z",
+    end_time: "2099-01-03T00:30:00.000Z",
+    agenda: [],
+  };
+
+  it("draws no card in a channel with no meeting coming", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(
+      screen.queryByRole("button", {
+        name: CHANNEL_MEETING_WORDS.opens(MEETING.name),
+      }),
+    ).toBeNull();
+  });
+
+  it("opens the meeting beside the chat, and a second press closes it", async () => {
+    page.meeting = MEETING;
+    render(<Conversation channel={CHANNEL} />);
+    await press(CHANNEL_MEETING_WORDS.opens(MEETING.name));
+    expect(pane()).toBe("meeting e1");
+    await press(CHANNEL_MEETING_WORDS.opens(MEETING.name));
+    expect(pane()).not.toBe("meeting e1");
+  });
+
+  it("never asks in a direct conversation, or where Calendar is off", () => {
+    render(<Conversation channel={DIRECT} />);
+    expect(page.meetingAsked.every((asked) => !asked)).toBe(true);
+    cleanup();
+    page.meetingAsked = [];
+    page.modules = { events: false };
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.meetingAsked.every((asked) => !asked)).toBe(true);
   });
 });

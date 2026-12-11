@@ -28,6 +28,7 @@ export type MessageMenuRowId =
   | "pin"
   | "unpin"
   | "remindMe"
+  | "addToAgenda"
   | "markUnread"
   | "favoriteGif"
   | "unfavoriteGif"
@@ -94,6 +95,11 @@ export type MessageMenuRowsInput = {
    * whether it is starred. Absent: no row.
    */
   gifFavorite?: "add" | "remove" | null;
+  /**
+   * The channel has a next meeting whose agenda is still open, and the
+   * message has words to put on it (#7689). Offered on anyone's message.
+   */
+  canAddToAgenda?: boolean;
   /** The sender's Remove preview (#4806, `canRemoveLinkPreview`). */
   canRemovePreview?: boolean;
   /** Time out the sender (#6006): `timeOutOfferedIn` and `canTimeOutSender`. */
@@ -121,6 +127,9 @@ export type MessageMenuRowsInput = {
  * A message with photos offers them to the computer or the camera roll right
  * after Copy text (`savePhotos`, #7567), so a member needn't open the viewer
  * first; {@link savePhotosLabel} words it for each app.
+ *
+ * In a channel with a next meeting, Add to agenda follows Remind me
+ * (#7689): the two rows that carry a message forward to a later moment.
  *
  * Today's chat offers the rest too, and the new look keeps them (#7590):
  * Flag and Mention lead the rare rows after Close poll, the GIF star sits
@@ -151,6 +160,7 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   if (input.canMention) rare.push("mention");
   if (input.canPin) rare.push(input.pinned ? "unpin" : "pin");
   if (input.canRemind) rare.push("remindMe");
+  if (input.canAddToAgenda) rare.push("addToAgenda");
   if (input.canMarkUnread) rare.push("markUnread");
   if (input.gifFavorite) {
     rare.push(input.gifFavorite === "add" ? "favoriteGif" : "unfavoriteGif");
@@ -183,6 +193,7 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   pin: MESSAGE_MENU_WORDS.pin,
   unpin: MESSAGE_MENU_WORDS.unpin,
   remindMe: MESSAGE_MENU_WORDS.remindMe,
+  addToAgenda: MESSAGE_MENU_WORDS.addToAgenda,
   markUnread: MESSAGE_MENU_WORDS.markUnread,
   favoriteGif: ADD_GIF_FAVORITE_LABEL,
   unfavoriteGif: REMOVE_GIF_FAVORITE_LABEL,

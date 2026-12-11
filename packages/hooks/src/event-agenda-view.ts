@@ -26,7 +26,12 @@ export function useEventAgendaOnPage(
   hold: string | null,
   onProblem: (title: string, detail?: string) => void,
 ): EventAgenda {
-  return useEventAgenda(page, { canEdit: page.canEdit && !hold, onProblem });
+  return useEventAgenda(page, {
+    canEdit: page.canEdit && !hold,
+    // Whoever reads the event may add to its agenda (#7689).
+    canAdd: !hold,
+    onProblem,
+  });
 }
 
 /** "Agenda N": checked off of all once the meeting runs, else how many. */

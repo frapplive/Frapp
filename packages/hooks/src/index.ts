@@ -45,6 +45,7 @@ export * from "./dm-search";
 export * from "./document-download";
 export * from "./drive-settings";
 export * from "./error-copy";
+export * from "./channel-meeting";
 export * from "./event-agenda";
 export * from "./event-card-check-in";
 export * from "./event-edit-target";

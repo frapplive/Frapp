@@ -19,11 +19,12 @@ export type SidePane =
 /**
  * A pane the member opened, for this visit only: from the header, Search,
  * Pinned (from a direct conversation's menu), or the channel's details
- * behind "..."; from the composer's plus, a poll's, an event's or a task's
- * form, whose draft is kept while it is away (`@repo/hooks/create-drafts`).
+ * behind "...", or the channel's next meeting from its card (#7689); from
+ * the composer's plus, a poll's, an event's or a task's form, whose draft is kept while it is away (`@repo/hooks/create-drafts`).
  * Not remembered as Members is; a conversation never opens on one.
  */
-export type AskedPane = "search" | "pinned" | "details" | CreateKind;
+export type AskedPane =
+  "search" | "pinned" | "details" | "meeting" | CreateKind;
 
 /**
  * Which pane is open. In order: the thread the address names, where the

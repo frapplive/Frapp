@@ -41,6 +41,11 @@ import {
   useToggleMessageGifFavorite,
   useUnbookmarkMessage,
 } from "@repo/hooks";
+import {
+  canAddMessageToAgenda,
+  useMessageToAgenda,
+  type ChannelMeetingEvent,
+} from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
 import type { ForwardDestination } from "@repo/hooks/forward-destinations";
 import {
@@ -117,8 +122,7 @@ export type MessageActionsInput = {
    * the sheet then has no Forward.
    */
   forwardTo?:
-    | ((target: ForwardTarget, destination: ForwardDestination) => void)
-    | null;
+    ((target: ForwardTarget, destination: ForwardDestination) => void) | null;
   /**
    * Stages a reply to the message above the composer (#6990); `null` where
    * the screen can't, and the sheet then has no Reply.
@@ -152,6 +156,11 @@ export type MessageActionsInput = {
   removePreview?: (messageId: string) => Promise<void>;
   /** Puts `@Name` in the draft; `null` where there is none to add to. */
   mention?: ((message: ChatMessage, name: string) => void) | null;
+  /**
+   * The channel's next meeting (#7689): the sheet's "Add to agenda" puts
+   * the message on it. Left out where there is none, and in a thread.
+   */
+  meeting?: ChannelMeetingEvent | null;
 };
 
 /**
@@ -215,7 +224,13 @@ export function useMessageActions(input: MessageActionsInput): {
     flag,
     removePreview,
     mention,
+    meeting = null,
   } = input;
+  const { add: addToAgenda } = useMessageToAgenda({
+    channelId,
+    meeting,
+    toast,
+  });
   const timeOutHere =
     !!channel && timeOutOfferedIn(can("members:timeout", permissions), channel);
   const muteHere =
@@ -334,6 +349,13 @@ export function useMessageActions(input: MessageActionsInput): {
       // A deleted one has no sheet today (`canOpenMessageActions`), so this
       // only holds the two apps to one rule if that ever changes.
       canRemind: !acting.is_deleted,
+      // Web's rule (`canAddMessageToAgenda`), read as the sheet opens.
+      canAddToAgenda: canAddMessageToAgenda(
+        meeting,
+        new Date(),
+        acting,
+        copyText,
+      ),
       canClosePoll: false,
       canForward: actions.canForward,
       // The phone's place for it: after Reply in thread (R6Phones).
@@ -351,8 +373,7 @@ export function useMessageActions(input: MessageActionsInput): {
     const id = acting.id;
     const failed = (title: string) => (error: unknown) =>
       toast({ line: toastLine(title, errorCopy(error)) });
-    const copy = (text: string, done: string) =>
-      copyToClipboard(text, done);
+    const copy = (text: string, done: string) => copyToClipboard(text, done);
     const on: MessageSheetHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
@@ -361,8 +382,7 @@ export function useMessageActions(input: MessageActionsInput): {
         ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
         : undefined,
       savePhotos: () => void savePhotosOf(acting, actingPhotos),
-      save: () =>
-        void bookmark(id).catch(failed(MESSAGE_ACTION_FAILED.save)),
+      save: () => void bookmark(id).catch(failed(MESSAGE_ACTION_FAILED.save)),
       unsave: () =>
         void unbookmark(id).catch(failed(MESSAGE_ACTION_FAILED.unsave)),
       pin: () =>
@@ -370,6 +390,7 @@ export function useMessageActions(input: MessageActionsInput): {
       unpin: () =>
         void setPinned?.(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
       remindMe: () => setReminding({ id, step: "times" }),
+      addToAgenda: () => addToAgenda(acting, copyText),
       markUnread: () => markUnread?.(id),
       forward: forwardTo
         ? () =>
@@ -446,6 +467,8 @@ export function useMessageActions(input: MessageActionsInput): {
     toggleGif,
     timeOutHere,
     muteHere,
+    meeting,
+    addToAgenda,
   ]);
 
   // Flag's choices (#3921): Important first, the one it has ticked
@@ -460,19 +483,18 @@ export function useMessageActions(input: MessageActionsInput): {
           line: toastLine(MESSAGE_ACTION_FAILED.flag, errorCopy(error)),
         }),
       );
-    return flagChoices(current, isAuditLog).map(
-      (choice): MenuEntry =>
-        choice === "separator"
-          ? choice
-          : {
-              label:
-                choice.kind === "remove"
-                  ? MESSAGE_MENU_WORDS.removeFlag
-                  : choice.label,
-              icon: choice.kind === "remove" ? "close" : "flags",
-              checked: choice.kind === "flag" ? choice.checked : undefined,
-              onSelect: () => pick(flagPicked(current, choice)),
-            },
+    return flagChoices(current, isAuditLog).map((choice): MenuEntry =>
+      choice === "separator"
+        ? choice
+        : {
+            label:
+              choice.kind === "remove"
+                ? MESSAGE_MENU_WORDS.removeFlag
+                : choice.label,
+            icon: choice.kind === "remove" ? "close" : "flags",
+            checked: choice.kind === "flag" ? choice.checked : undefined,
+            onSelect: () => pick(flagPicked(current, choice)),
+          },
     );
   }, [flagged, flag, isAuditLog]);
 
@@ -583,7 +605,10 @@ export function useMessageActions(input: MessageActionsInput): {
   );
 
   return {
-    openActions: useCallback((message: ChatMessage) => setActingId(message.id), []),
+    openActions: useCallback(
+      (message: ChatMessage) => setActingId(message.id),
+      [],
+    ),
     heldId: acting ? actingId : null,
     pickReaction: picker.open,
     node,

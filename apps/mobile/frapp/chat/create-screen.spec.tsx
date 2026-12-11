@@ -24,6 +24,12 @@ const state = vi.hoisted(() => ({
   createTask: vi.fn(),
 }));
 
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useShowsInOptions: () => [
+    { value: "auto", label: "The channel for who's invited" },
+  ],
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;

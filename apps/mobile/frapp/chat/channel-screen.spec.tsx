@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
@@ -291,6 +292,16 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   )),
   useSetMessageReminder: () => ({ mutate: state.setReminder }),
 }));
+/** The channel's next meeting (#7689), and its "Add to agenda". */
+const meetingState = vi.hoisted(() => ({
+  meeting: null as null | Record<string, unknown>,
+  add: vi.fn(),
+}));
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useChannelMeeting: () => meetingState.meeting,
+  useMessageToAgenda: () => ({ add: meetingState.add, addingFrom: null }),
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
@@ -443,6 +454,7 @@ import {
   channelPath,
   channelPinnedPath,
   channelSearchPath,
+  eventPath,
   createPath,
 } from "@/frapp/shell/places";
 import {
@@ -2830,6 +2842,46 @@ describe("a channel on the phone", () => {
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         createPath("ch1", "poll"),
       );
+    });
+
+    it("shows the channel's next meeting as a line under its name, which opens it (#7689)", async () => {
+      meetingState.meeting = {
+        id: "e1",
+        name: "Recording committee",
+        start_time: "2026-12-06T23:30:00.000Z",
+        end_time: "2026-12-07T00:30:00.000Z",
+        agenda: [],
+      };
+      await draw();
+      await press(CHANNEL_MEETING_WORDS.opens("Recording committee"));
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(eventPath("e1"));
+      meetingState.meeting = null;
+    });
+
+    it("adds a held message to the next meeting's agenda from its sheet (#7689)", async () => {
+      meetingState.meeting = {
+        id: "e1",
+        name: "Recording committee",
+        start_time: "2099-12-06T23:30:00.000Z",
+        end_time: "2099-12-07T00:30:00.000Z",
+        agenda: [],
+      };
+      meetingState.add.mockClear();
+      await draw();
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(
+            "Who's driving Friday?",
+          ),
+      );
+      await act(async () => row!.props.onLongPress());
+      await press(MESSAGE_MENU_WORDS.addToAgenda);
+      expect(meetingState.add).toHaveBeenCalledWith(
+        expect.objectContaining({ id: expect.any(String) }),
+        "Who's driving Friday?",
+      );
+      meetingState.meeting = null;
     });
 
     it("marks the channel's title as a door with a right chevron", async () => {

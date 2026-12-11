@@ -108,6 +108,25 @@ describe("eventEditPatch", () => {
     );
   });
 
+  it("sends the channel an officer picked, null to hand it back, and nothing when unchanged (#7689)", () => {
+    const untouched = { ...UNCHANGED, shows_in_channel_id: null };
+    expect(isEmptyEventPatch(eventEditPatch(STORED, "WEEKLY", untouched))).toBe(
+      true,
+    );
+    expect(
+      eventEditPatch(STORED, "WEEKLY", {
+        ...UNCHANGED,
+        shows_in_channel_id: "c-studio",
+      }),
+    ).toEqual({ shows_in_channel_id: "c-studio" });
+    expect(
+      eventEditPatch({ ...STORED, shows_in_channel_id: "c-studio" }, "WEEKLY", {
+        ...UNCHANGED,
+        shows_in_channel_id: null,
+      }),
+    ).toEqual({ shows_in_channel_id: null });
+  });
+
   it("sends a rename alone, with no time or location to page the chapter", () => {
     expect(
       eventEditPatch(STORED, "WEEKLY", { ...UNCHANGED, name: " Renamed " }),

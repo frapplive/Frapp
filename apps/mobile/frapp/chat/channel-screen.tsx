@@ -41,7 +41,13 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import type { CreateKind } from "@repo/hooks/create-drafts";
+import {
+  CHANNEL_MEETING_WORDS,
+  channelMeetingTitleLine,
+  useChannelMeeting,
+} from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -70,6 +76,7 @@ import {
   channelPinnedPath,
   channelSearchPath,
   createPath,
+  eventPath,
   membersPath,
   threadPath,
   type TabKey,
@@ -77,6 +84,7 @@ import {
 import { color, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
+import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
@@ -204,6 +212,14 @@ export function ChannelScreen({
     () => router.push(channelPinnedPath(channelId)),
   );
   const hasMembers = channel !== null && !direct;
+  // The channel's next meeting, as one line under its name (#7689, Paul's
+  // pick 2026-12-11: no strip under the header). A press opens the meeting.
+  const modules = useChapterModules();
+  const meeting = useChannelMeeting(channelId, {
+    enabled: hasMembers && modules.isEnabled("events"),
+  });
+  const clock = useNowDate();
+  const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   return (
     <ConversationFrame
       header={
@@ -229,6 +245,13 @@ export function ChannelScreen({
           // Web's name for the same door, its three dots (#7038).
           titleLabel={SIDE_PANE_WORDS.detailsOf(`# ${name}`)}
           titleCue="open"
+          titleLine={meetingLine ?? undefined}
+          onTitleLine={
+            meeting ? () => router.push(eventPath(meeting.id)) : undefined
+          }
+          titleLineLabel={
+            meeting ? CHANNEL_MEETING_WORDS.opens(meeting.name) : undefined
+          }
         />
       }
     >
@@ -519,6 +542,11 @@ function Conversation({
       whileOut(minutesSend(meetingId, note, mentionPicks)),
     [whileOut, minutesSend],
   );
+  // The same read the header's line makes (#7689), from the cache.
+  const eventsOn = useChapterModules().isEnabled("events");
+  const meeting = useChannelMeeting(channel.id, {
+    enabled: !direct && !capability.isAuditLog && eventsOn,
+  });
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -549,8 +577,8 @@ function Conversation({
     removePreview: chat.removePreview,
     // An edit open in the composer holds its field, so Mention would land
     // in the draft hidden under it: it waits until the edit closes.
-    mention:
-      canPost && out === 0 && staged?.kind !== "edit" ? mention : null,
+    mention: canPost && out === 0 && staged?.kind !== "edit" ? mention : null,
+    meeting,
   });
   const { openActions, heldId } = messageActions;
 

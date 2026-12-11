@@ -14,6 +14,7 @@ import {
   Min,
   ValidateIf,
   ValidateNested,
+  IsNotEmpty,
 } from 'class-validator';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { Type } from 'class-transformer';
@@ -38,6 +39,7 @@ import {
   tooLongRefusal,
   type EventAgendaItem,
   type EventAgendaSection,
+  type EventAgendaFromMessage,
   type EventAgendaTabledFrom,
   type EventAttachment,
   type EventAttendancePicks,
@@ -106,6 +108,21 @@ export class EventAgendaTabledFromDto implements EventAgendaTabledFrom {
   times: number;
 }
 
+/**
+ * The chat message an agenda item was added from (#7689). Read-only on the
+ * item, like `added_by`: the API sets it on `POST /v1/events/:id/agenda-items`
+ * and a save keeps the stored value for the same item id.
+ */
+export class EventAgendaFromMessageDto implements EventAgendaFromMessage {
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  channel_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  message_id: string;
+}
+
 /** One agenda item (#4934, `spec/behavior/events.md` § Agenda and attachments). */
 export class EventAgendaItemDto implements EventAgendaItem {
   @ApiProperty({
@@ -148,6 +165,17 @@ export class EventAgendaItemDto implements EventAgendaItem {
   @IsString()
   @MaxLength(64)
   added_by?: string | null;
+
+  @ApiPropertyOptional({
+    type: EventAgendaFromMessageDto,
+    nullable: true,
+    description:
+      'The chat message the item was added from (#7689), which the agenda links back to. Read-only: set by `POST /v1/events/:id/agenda-items`, kept by the item id on a save, and whatever is sent is ignored.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => EventAgendaFromMessageDto)
+  from_message?: EventAgendaFromMessageDto | null;
 
   @ApiPropertyOptional({
     description:
@@ -492,6 +520,17 @@ export class CreateEventDto {
   event_type_id?: string | null;
 
   @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The chat channel whose header shows this event (#7689): the channel the event is made from, or an officer's pick. Omitted or null, the same people rule decides (the one channel whose readers are the people the event invites). A channel the caller can't read, a direct conversation, or one from another chapter is refused. Posts nothing to the channel, and shows the event there only to members who can read the event.",
+  })
+  @IsOptional()
+  @IsUUID()
+  shows_in_channel_id?: string | null;
+
+  @ApiPropertyOptional({
     description:
       'When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.)',
   })
@@ -696,6 +735,15 @@ export class EventResponseDto implements Event {
       "The chapter's event type this was made as, or null. Cleared when the type is deleted.",
   })
   event_type_id: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The chat channel an officer picked for this event to show in (#7689), or null when the same people rule decides. `GET /v1/events/channel-meetings` answers which channel each upcoming event shows in for the caller.',
+  })
+  shows_in_channel_id?: string | null;
 
   @ApiProperty({
     type: String,
@@ -1048,6 +1096,17 @@ export class UpdateEventDto {
   @IsUUID()
   event_type_id?: string | null;
 
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      "The chat channel whose header shows this event (#7689); null goes back to the same people rule, omitted leaves it. With `scope: 'series'` it is set on every meeting the edit rewrites. Refused as on create.",
+  })
+  @IsOptional()
+  @IsUUID()
+  shows_in_channel_id?: string | null;
+
   // No `default:` here on purpose. `openapi-typescript` promotes any property
   // carrying a schema default to *required* in the generated SDK type (the same
   // reason `CreateEventDto.point_value` generates non-optional), which would
@@ -1102,3 +1161,46 @@ export type EventResponseDtoMissingFields = AssertNever<
 export type EventResponseDtoExtraFields = AssertNever<
   Exclude<keyof EventResponseDto, keyof Event>
 >;
+
+/** `POST /v1/events/:id/agenda-items` (#7689). */
+export class AddEventAgendaItemDto {
+  @ApiProperty({
+    maxLength: 64,
+    description:
+      "The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`).",
+    format: 'uuid',
+  })
+  @IsUUID()
+  id: string;
+
+  @ApiProperty({ maxLength: EVENT_AGENDA_ITEM_MAX })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(EVENT_AGENDA_ITEM_MAX, {
+    message: tooLongRefusal('an agenda item', EVENT_AGENDA_ITEM_MAX),
+  })
+  text: string;
+
+  @ApiPropertyOptional({
+    type: EventAgendaFromMessageDto,
+    description:
+      'The chat message the item comes from. It must be one the caller can read; the item then links back to it.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => EventAgendaFromMessageDto)
+  from_message?: EventAgendaFromMessageDto;
+}
+
+/** One channel's next meeting, for the caller (#7689). */
+export class ChannelMeetingDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({
+    type: EventResponseDto,
+    description:
+      "The earliest event that hasn't ended, among those that show in the channel and that the caller can read.",
+  })
+  event: EventResponseDto;
+}

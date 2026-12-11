@@ -1097,6 +1097,7 @@ Where this stands, action by action; the field-by-field record, and the guard th
 | Put an event or a weekly, every-other-week or monthly series on the calendar: name, day, times, place, details, who's invited, event type, points | `POST /v1/events` | Yes (`create_event`) |
 | Make an event all-day or multi-day, tentative or calendar-only, invite people by name, with notes, an agenda, links, a check-in zone and opening time, any other repeat, or post it to a chat | `POST /v1/events` | Not yet: #6323 |
 | Edit or delete an event, or the rest of its series | `PATCH /v1/events/:id`, `DELETE /v1/events/:id` | Not yet: #6322 |
+| Add an item to a meeting's agenda, or take one off | `POST /v1/events/:id/agenda-items`, `DELETE /v1/events/:id/agenda-items/:itemId` | Not yet: #6322 |
 | Check in, set the check-in screen, mark who came, excuses, agenda suggestions | `/v1/events/:eventId/attendance/*`, `.../excuses/*`, `.../agenda-suggestions/*` | Not yet: #6326 |
 | Read events | `GET /v1/events`, `GET /v1/events/:id` | Yes (`events`, `open_event`) |
 

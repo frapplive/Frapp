@@ -38,6 +38,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import { AgendaOfferLine } from "./agenda-offer";
 import { AlbumOfferLine } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
@@ -194,6 +195,7 @@ function SentMessageBody({
   const receipt = kit.receiptOf(message);
   const flag = kit.flagOf?.(message) ?? null;
   const albumOffer = kit.albumOfferOf(message);
+  const agendaOffer = kit.agendaOfferOf?.(message) ?? null;
   const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
   const time = formatClockShort(message.created_at);
@@ -379,6 +381,7 @@ function SentMessageBody({
           />
         ) : null}
         {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
+        {agendaOffer ? <AgendaOfferLine offer={agendaOffer} /> : null}
         {message.gif ? <Gif gif={message.gif} /> : null}
         <Reactions
           message={message}

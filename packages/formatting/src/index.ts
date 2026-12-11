@@ -73,6 +73,8 @@ export {
   formatEventRowTime,
   formatEventWhen,
   formatEventWhenOr,
+  formatEventDayOwner,
+  formatEventStartsAt,
 } from "./event-when";
 export {
   type DateLean,

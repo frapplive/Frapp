@@ -80,11 +80,13 @@ import { SeriesQuestion } from "../calendar/series-question";
 import { WhoSheet } from "../calendar/who-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
+import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { DateField, TimeField } from "../ui/date-field";
 import { Group } from "../ui/row";
 import { Header } from "../ui/header";
+import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -514,6 +516,7 @@ function EventFormFrame({
   question?: ReactNode;
 }) {
   const guard = useUnsavedGuard({ changed });
+  const showsInOptions = useShowsInOptions();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
   const [finding, setFinding] = useState(false);
@@ -734,6 +737,24 @@ function EventFormFrame({
               checked={draft.attendance.calendarOnly === true}
               onChange={(on) => update(withEventFormCalendarOnly(draft, on))}
             />
+            {grants.setsRequirements ? (
+              <View style={styles.showsIn}>
+                <Text style={styles.showsInLabel}>
+                  {EVENT_FORM_LABELS.showsIn}
+                </Text>
+                <Picker
+                  label={EVENT_FORM_LABELS.showsIn}
+                  value={draft.showsIn ?? SHOWS_IN_AUTO}
+                  options={showsInOptions}
+                  onChange={(value) =>
+                    update({
+                      ...draft,
+                      showsIn: value === SHOWS_IN_AUTO ? null : value,
+                    })
+                  }
+                />
+              </View>
+            ) : null}
           </Group>
         ) : null}
       </View>
@@ -779,4 +800,14 @@ const styles = StyleSheet.create({
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
   failure: { ...text("meta"), color: color.bad },
   more: { alignSelf: "flex-start", paddingHorizontal: size.screenInset },
+  // Shows in (#7689): its words, then its pill, as a switch row sets its.
+  showsIn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[3],
+    minHeight: size.touch,
+    paddingHorizontal: space[4],
+  },
+  showsInLabel: { ...text("body"), color: color.text, flexShrink: 1 },
 });

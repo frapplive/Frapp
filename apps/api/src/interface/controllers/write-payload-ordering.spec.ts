@@ -5,6 +5,12 @@ import type { EventService } from '../../application/services/event.service';
 import type { FinancialInvoiceService } from '../../application/services/financial-invoice.service';
 import type { BackworkService } from '../../application/services/backwork.service';
 import type { RbacService } from '../../application/services/rbac.service';
+import { EventChannelService } from '../../application/services/event-channel.service';
+
+/** No create or update here names a channel, so its check passes. */
+const CHANNELS = {
+  assertShowsIn: jest.fn().mockResolvedValue(undefined),
+} as unknown as EventChannelService;
 
 /**
  * The spread ordering in the write controllers, pinned (#849).
@@ -31,9 +37,12 @@ describe('Write payload ordering — server-decided keys survive a DTO collision
 
   it('EventController.create keeps the server chapter and author', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'evt-1' });
-    const controller = new EventController({
-      create,
-    } as unknown as EventService);
+    const controller = new EventController(
+      {
+        create,
+      } as unknown as EventService,
+      CHANNELS,
+    );
 
     await controller.create(
       CHAPTER_ID,
@@ -61,9 +70,12 @@ describe('Write payload ordering — server-decided keys survive a DTO collision
   // #4746: a series edit regenerates a legacy token in the request's zone.
   it('EventController.update hands on the scope, the actor and the request zone', async () => {
     const update = jest.fn().mockResolvedValue({ id: 'evt-1' });
-    const controller = new EventController({
-      update,
-    } as unknown as EventService);
+    const controller = new EventController(
+      {
+        update,
+      } as unknown as EventService,
+      CHANNELS,
+    );
 
     await controller.update(
       CHAPTER_ID,

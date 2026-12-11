@@ -266,6 +266,8 @@ export interface EventEditPatch {
   check_in_opens_minutes?: number;
   /** `null` clears the type. */
   event_type_id?: string | null;
+  /** `null` gives the channel back to the same people rule (#7689). */
+  shows_in_channel_id?: string | null;
   /** `[]` clears the zone. */
   check_in_zone?: GeofencePoint[];
   check_in_zone_name?: string;
@@ -283,6 +285,7 @@ export interface EventEditStored extends EventTimingFields {
   check_in_opens_minutes?: number | null;
   attendance: EventAttendanceFields;
   event_type_id: string | null;
+  shows_in_channel_id?: string | null;
   check_in_zone?: unknown;
   check_in_zone_name?: string | null;
 }
@@ -313,6 +316,8 @@ export interface EventEditValues {
   check_in_opens_minutes?: number;
   attendance?: EventAttendanceWire;
   event_type_id?: string | null;
+  /** The channel an officer picked for it, or `null` for the rule's own. */
+  shows_in_channel_id?: string | null;
   /** The series rule the form now holds; compared with the target's. */
   recurrence_rule?: string | null;
   /** Finite points only; `[]` is no zone. */
@@ -484,6 +489,12 @@ export function eventEditPatch(
     values.event_type_id !== stored.event_type_id
   ) {
     patch.event_type_id = values.event_type_id;
+  }
+  if (
+    values.shows_in_channel_id !== undefined &&
+    values.shows_in_channel_id !== (stored.shows_in_channel_id ?? null)
+  ) {
+    patch.shows_in_channel_id = values.shows_in_channel_id;
   }
   if (
     values.recurrence_rule !== undefined &&
