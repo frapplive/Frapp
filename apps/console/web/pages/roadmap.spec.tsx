@@ -249,7 +249,8 @@ describe("what is stuck, and To triage (#7646)", () => {
   it("lists the issues in triage and the ones done by hand, each with its priority, and Start plan only on one in triage", async () => {
     await opened("/roadmap?tab=triage");
     const list = await screen.findByRole("region", { name: "To triage" });
-    expect(within(screen.getByRole("navigation", { name: "Roadmap views" })).getByRole("link", { name: "To triage 3" }).getAttribute("aria-current")).toBe("page");
+    // The tabs come from the epics' own read, which may land after To triage's.
+    expect(within(await screen.findByRole("navigation", { name: "Roadmap views" })).getByRole("link", { name: "To triage 3" }).getAttribute("aria-current")).toBe("page");
     expect(within(list).getByRole("link", { name: "A new idea" }).getAttribute("href")).toBe("/issues/81");
     expect(within(list).getByText("#81 · Asked by Paul · Changed 2h ago")).toBeTruthy();
     expect((within(list).getByRole("combobox", { name: "Priority of #81: No priority" }) as HTMLSelectElement).value).toBe("none");
