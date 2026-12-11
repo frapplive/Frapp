@@ -156,7 +156,7 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
         meter.readAt ? `Usage read ${agoWords(new Date(meter.readAt), now)}` : null,
         // An account with a deep task (#7010) says what each of its two tasks runs on.
         account.deep
-          ? `Standard agents run on ${facts.tasks?.get(taskKey(account.githubId, account.label, "standard")) ?? model ?? "a model not reported yet"}; deep ones on ${facts.tasks?.get(taskKey(account.githubId, account.label, "deep")) ?? "a model not reported yet"}`
+          ? `Standard agents run on ${facts.tasks?.get(taskKey(account.githubId, account.label, "standard")) ?? "a model not reported yet"}; deep ones on ${facts.tasks?.get(taskKey(account.githubId, account.label, "deep")) ?? "a model not reported yet"}`
           : model
             ? `Its agents run on ${model}`
             : null,

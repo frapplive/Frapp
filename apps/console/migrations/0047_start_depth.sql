@@ -14,9 +14,13 @@
 -- build, null for standard.
 --
 -- Only columns with defaults or that may be null are added, so the release
--- before still boots and starts on this schema. Its storing of an address
--- (`on conflict (github_id, label)`) is refused once the key widens, which
--- only matters while a release is rolled back.
+-- before still boots on this schema, and starts as before while no deep task
+-- is stored. Rolled back after one is, it reads two address rows for that
+-- account: its row is listed twice, a start may pick the deep row and fail as
+-- token_unreadable, and its setup's last step errors. Delete the deep rows
+-- (`delete from console.agent_start_addresses where depth = 'deep'`) before
+-- rolling back past this migration. Its storing of an address (`on conflict
+-- (github_id, label)`) is refused either way once the key widens.
 alter table console.agent_start_addresses add column depth text not null default 'standard' check (depth in ('standard', 'deep'));
 alter table console.agent_start_addresses drop constraint agent_start_addresses_pkey;
 alter table console.agent_start_addresses add primary key (github_id, label, depth);

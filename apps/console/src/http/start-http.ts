@@ -150,8 +150,9 @@ export function createStartRoutes(host: StartHost) {
     const [accounts, made, gaps, reach, usage, models] = await Promise.all([starts.accounts(), starts.recent(), openGaps(db), reachOf(db), accountUsage(db, now()), taskModels(db, now())]);
     // The setup's last step shows this reader's newest test in each of their own accounts, of each of its tasks (#7010).
     const own = accounts.filter((account) => account.githubId === session.githubId);
+    // A deep test is read only where the account has a deep task: elsewhere there is none to show.
     const testsOf = async (depth: Depth) => {
-      const tests = await Promise.all(own.map(async (account) => [account.label, await starts.lastTest(session, account.label, depth)] as const));
+      const tests = await Promise.all(own.filter((account) => depth === "standard" || account.deep).map(async (account) => [account.label, await starts.lastTest(session, account.label, depth)] as const));
       return new Map(tests.flatMap(([label, test]) => (test ? [[label, test] as const] : [])));
     };
     const [lastTests, deepTests] = await Promise.all([testsOf("standard"), testsOf("deep")]);

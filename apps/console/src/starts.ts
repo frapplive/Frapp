@@ -141,7 +141,8 @@ const MAY_BE_DEEP: ReadonlySet<AnyKind> = new Set<AnyKind>(["plan", "build", "re
 export const DEEP_WHEN = "architecture, infrastructure, migrations that move data, security, auth, a rebuild, or anything planned as more than one pull request";
 
 /** Why a deep start is refused in an account without a deep task, or when no account has one. It never falls back to standard. */
-export const noDeepWords = (label: string | null) => (label ? `${label} has no deep task. Add one in Accounts.` : "No Claude account has a deep task yet. Add one in Accounts.");
+export const noDeepWords = (label: string | null) =>
+  label ? `${label} has no deep task. Add one in Settings, Starting agents.` : "No Claude account has a deep task yet. Add one in Settings, Starting agents.";
 
 /** The deep task of an account, when its person stored one: what `Account` says of the standard task, said of it. */
 export interface DeepTask {
@@ -957,7 +958,8 @@ const METER_OUT = (now: string) =>
   `and (e->>'resetsAt' is null or (e->>'resetsAt')::timestamptz > ${now}))`;
 const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string) => {
   const untaken =
-    "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
+    // The standard task's starts (#7010): a deep task that never picks up does not make the account look silent to standard starts.
+    "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.depth = 'standard' and s.taken_at is null " +
     `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
     `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)`;
   return (
@@ -968,14 +970,14 @@ const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string)
 };
 /** The newest test start in the account since `oldest` (SILENT_HOURS ago: an older one cannot change `nextTest`), whatever came of it. */
 const LAST_TEST = (oldest: string) =>
-  `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.created_at > ${oldest}) as last_test`;
+  `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.depth = 'standard' and s.created_at > ${oldest}) as last_test`;
 /** The newest build Anthropic took that no session has, made after `oldest` (BUILD_HOLD_MINUTES ago) with nothing from the account checked in since (`nextTest`). */
 const BUILD_UNTAKEN = (oldest: string) =>
-  "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'build' " +
+  "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'build' and s.depth = 'standard' " +
   `and s.outcome = 'started' and s.taken_at is null and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as build_untaken`;
 /** A test that may still check in (`nextTest`): one that reached Anthropic, or may have, made after `oldest`, untaken, with nothing from the account checked in since. */
 const TEST_OUT = (oldest: string) =>
-  "exists (select 1 from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' " +
+  "exists (select 1 from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.depth = 'standard' " +
   `and ${COUNTED} and s.taken_at is null and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as test_out`;
 /** Signed in (#6879): an open connection still holds a live access token, or a refresh token not yet spent (agent-door.ts sweeps the expired). */
 const SIGNED_IN = (now: string) =>
@@ -1372,7 +1374,11 @@ export function createStarts({
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
-      const depth = depthOf(ask, waiting, resumedDepth);
+      let depth = depthOf(ask, waiting, resumedDepth);
+      // Deep only by a plan's recommendation or the start a resume picks up, not by the ask (#7010): with no deep task stored
+      // anywhere it runs standard, as the card and the issue page show beforehand, rather than being refused every time (a
+      // build could never be built, a person's answer never handed over). The start row says which it fired.
+      if (depth === "deep" && !ask.depth && !(await accounts(tx)).some((one) => one.ready && one.deep)) depth = "standard";
       const account = await choose(ask, tx, resumes, depth);
       const task = taskOf(account, depth);
       if (!task) throw new NotStarted(depth === "deep" ? noDeepWords(account.label) : `${account.label} has no start address yet.`);
@@ -1464,10 +1470,15 @@ export function createStarts({
         // A deep start goes only where the account can be started, so the standard task comes first (#7010).
         const { rows: standard } = await db.query("select 1 from console.agent_start_addresses where github_id = $1 and label = $2 and depth = 'standard'", [who.githubId, label]);
         if (!standard.length) throw new NotStarted("Store the account's standard task first, then add a deep one.");
-        // The same task twice would make every deep start a standard one, unseen.
-        const { rows: same } = await db.query("select 1 from console.agent_start_addresses where github_id = $1 and label = $2 and depth = 'standard' and url = $3", [who.githubId, label, url]);
-        if (same.length) throw new NotStarted("That is the standard task's address. A deep task is a second scheduled task, on a stronger model.");
       }
+      // The same task in both rows would run every start of one depth on the other's model, unseen.
+      const { rows: same } = await db.query("select 1 from console.agent_start_addresses where github_id = $1 and label = $2 and depth <> $3 and url = $4", [who.githubId, label, depth, url]);
+      if (same.length)
+        throw new NotStarted(
+          depth === "deep"
+            ? "That is the standard task's address. A deep task is a second scheduled task, on a stronger model."
+            : "That is the deep task's address. The standard task is its own scheduled task.",
+        );
       await db.query(
         "insert into console.agent_start_addresses (github_id, github_login, label, depth, url, token_sealed, set_at) values ($1, $2, $3, $4, $5, $6, $7) " +
           "on conflict (github_id, label, depth) do update set github_login = excluded.github_login, url = excluded.url, token_sealed = excluded.token_sealed, set_at = excluded.set_at, prompt_seen_at = null, prompt_version = null",

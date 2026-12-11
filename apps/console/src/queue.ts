@@ -30,7 +30,7 @@ import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, taskOf, type Depth, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
+import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, type Depth, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
 import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
 import { outUntil } from "./meter.js";
@@ -843,12 +843,16 @@ export function createQueue({
     async add(ask) {
       // A deep start with nowhere to go is refused now, in words, not left in line to be refused at the top (#7010).
       if (ask.depth === "deep") {
+        // A kind that is never deep is refused here as starts.ts would refuse it at the top.
         depthOf(ask, null, null);
-        // A spec's queue without accounts leaves the check to starts.ts, which refuses the same at the top.
-        const all = starts.accounts ? await starts.accounts() : null;
-        const named = all && ask.account ? all.find((one) => one.githubId === ask.account?.githubId && one.label === ask.account.label) : null;
-        if (named && !taskOf(named, "deep")) throw new NotStarted(noDeepWords(named.label));
-        if (all && !all.some((one) => taskOf(one, "deep"))) throw new NotStarted(noDeepWords(null));
+        // One small read, the same rule `choose` holds at the top: a deep task stored on an open connection, the named account's when one is named.
+        const { rows } = await db.query<{ named: boolean | null; any: boolean }>(
+          "select (select exists (select 1 from console.agent_start_addresses where github_id = $1 and label = $2 and depth = 'deep')) as named, " +
+            "exists (select 1 from console.agent_start_addresses d join console.agent_connections k on k.github_id = d.github_id and k.label = d.label where d.depth = 'deep' and k.revoked_at is null) as any",
+          [ask.account?.githubId ?? null, ask.account?.label ?? null],
+        );
+        if (ask.account && rows[0]?.named === false) throw new NotStarted(noDeepWords(ask.account.label));
+        if (!rows[0]?.any) throw new NotStarted(noDeepWords(null));
       }
       const { id, already } = await enter(ask);
       wanted.add(id);

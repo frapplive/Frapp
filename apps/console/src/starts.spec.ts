@@ -750,8 +750,8 @@ describe("the tools for starting agents", () => {
 
   it("take a depth on a start, a queue row and a plan, refuse deep where no account has a deep task, and say it back (#7010)", async () => {
     const { starts, fired, run } = await desk();
-    await expect(run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet. Add one in Accounts.");
-    await expect(run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep", account: "Account A" })).rejects.toThrow("Account A has no deep task. Add one in Accounts.");
+    await expect(run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet. Add one in Settings, Starting agents.");
+    await expect(run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep", account: "Account A" })).rejects.toThrow("Account A has no deep task. Add one in Settings, Starting agents.");
     expect(fired).toEqual([]);
 
     await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
@@ -1377,16 +1377,42 @@ describe("a deep start (#7010)", () => {
 
   it("is refused in words where no deep task is stored, and never fires the standard task instead", async () => {
     const { db, starts, fired } = await standardOnly();
-    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: inA, by: owner, depth: "deep" }))).message).toBe("Account A has no deep task. Add one in Accounts.");
-    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" }))).message).toBe("No Claude account has a deep task yet. Add one in Accounts.");
+    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: inA, by: owner, depth: "deep" }))).message).toBe("Account A has no deep task. Add one in Settings, Starting agents.");
+    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" }))).message).toBe("No Claude account has a deep task yet. Add one in Settings, Starting agents.");
     // A kind that is never deep says so, rather than running standard.
     expect((await refusal(starts.start({ kind: "chore", issue: 1, job: "fix_ci", account: null, by: owner, depth: "deep" }))).message).toBe("A fix always runs on the standard task.");
     expect(fired).toEqual([]);
     // The queue refuses the same before a row joins the line.
     const queue = createQueue({ db, starts, now: () => clock });
-    await expect(queue.add({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet. Add one in Accounts.");
-    await expect(queue.add({ kind: "plan", issue: 1, account: inA, by: owner, depth: "deep" })).rejects.toThrow("Account A has no deep task. Add one in Accounts.");
+    await expect(queue.add({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet. Add one in Settings, Starting agents.");
+    await expect(queue.add({ kind: "plan", issue: 1, account: inA, by: owner, depth: "deep" })).rejects.toThrow("Account A has no deep task. Add one in Settings, Starting agents.");
     expect((await db.query("select 1 from console.agent_queue")).rows).toEqual([]);
+  });
+
+  it("builds a plan that recommends deep on the standard task while no account has a deep task, and refuses only a deep ask", async () => {
+    const { starts, fired } = await standardOnly();
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    await expect(starts.start({ kind: "build", issue: 1, account: null, by: owner, plan, depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet.");
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    expect([built.depth, fired.at(-1)?.url]).toEqual(["standard", URL_A]);
+  });
+
+  it("leaves the account picking up starts when only its deep task's starts go untaken", async () => {
+    const { db, starts } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    await starts.start({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" });
+    await starts.start({ kind: "test", issue: null, account: inA, by: owner, depth: "deep" });
+    clock = new Date(NOON.getTime() + 20 * 60_000);
+    expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, testOut: false, lastTestAt: null });
+    // The same starts on the standard task would make it silent.
+    await db.query("update console.agent_starts set depth = 'standard'");
+    expect((await starts.accounts())[0]?.silentSince).toEqual(NOON);
+  });
+
+  it("refuses the same task's address for both depths, either way round", async () => {
+    const { starts } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    expect((await refusal(starts.setAddress(owner, "Account A", URL_B, TOKEN_B))).message).toBe("That is the deep task's address. The standard task is its own scheduled task.");
   });
 
   it("builds at the depth its plan recommended unless the yes picks another, and a resume keeps its start's", async () => {

@@ -115,10 +115,10 @@ describe("the Inbox page (#7180)", () => {
   });
 
   it("holds Deep off, saying why, while no account has a deep task", async () => {
-    await opened({ ...INBOX, decisions: [card(1, { depth: { recommended: "deep", deepOff: "No Claude account has a deep task yet. Add one in Accounts." } })] });
+    await opened({ ...INBOX, decisions: [card(1, { depth: { recommended: "deep", deepOff: "No Claude account has a deep task yet. Add one in Settings, Starting agents." } })] });
     const depths = within(screen.getByRole("article", { name: "Outcome 1" })).getByRole("group", { name: "Build depth" });
     const deep = within(depths).getByRole("button", { name: /Deep/ }) as HTMLButtonElement;
-    expect([deep.disabled, deep.title]).toEqual([true, "No Claude account has a deep task yet. Add one in Accounts."]);
+    expect([deep.disabled, deep.title]).toEqual([true, "No Claude account has a deep task yet. Add one in Settings, Starting agents."]);
     expect(within(depths).getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe("true");
   });
 

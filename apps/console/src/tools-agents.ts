@@ -175,7 +175,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "The Claude accounts and what each is doing",
     description:
       `The Claude accounts connected to the console: the state of each (ready, out_of_usage with until, not_picking_up with since, or needs_setup with its step), whether an agent can be started in it, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}${ANSWER_RESERVE > 0 ? `, of which the last ${ANSWER_RESERVE} are kept for Hub answers, so plan_room_this_hour is what a plan or build may use` : "; plan_room_this_hour is what a plan or build may use"}). ` +
-      "Each also has the work the console saw in it today and in the last 7 days (starts, sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
+      "Each also has the work the console saw in it today and in the last 7 days (starts by kind, with `deep` counting again those of them that ran on its deep task, so it is not added to the total; sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
       "Each says whether its task runs the current saved prompt (prompt_current), the version its newest start reported (prompt_version, null when none has) and the current one; an old prompt still plans and builds, but its person should paste the new one. " +
       'Each has "depths": its standard task and its deep task (#7010, a second saved task on a stronger model; null when its person has not added one), each with when it was stored, what its agents said it runs on (runs_on, null until one has), and its prompt. The hour\'s room is the account\'s, shared by both. ' +
       'Also the plans not yet built (plans_waiting), each with its number for get_plan and start_agent, whether it still waits for a person\'s yes (waits_for_a_yes) and where it stands: "Plan N waits for a yes", "Build queued, place N", "Build held in the queue", "Build starting", or "Closed, no build" when its card was answered with something that builds nothing. Only one that waits for a yes is waiting on a person.',
@@ -263,7 +263,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         ...(await pressFields(context, placed, args.kind, args.issue)),
         kind: args.kind,
         issue: args.issue,
-        ...(started ? { depth: started.depth } : args.depth ? { depth: args.depth } : {}),
+        // The depth it runs at: the start's own, or what a new row in line was asked for; a row already in line keeps its own.
+        ...(started ? { depth: started.depth } : args.depth && !placed.already ? { depth: args.depth } : {}),
         ...(warnings.length ? { warnings } : {}),
         next: !started ? waitingNext(placed) : placed.already ? RUNNING_NEXT : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
