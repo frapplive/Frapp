@@ -19,6 +19,7 @@ const SECTION_BY_PATH: Readonly<Record<string, BootstrapSection>> = {
   "/v1/users/me/permissions": "permissions",
   "/v1/users/me/legal-acceptance": "legal_acceptance",
   "/v1/users/me/whats-new": "whats_new",
+  "/v1/users/me/new-frapp": "new_frapp_preview",
   "/v1/chapters": "chapters",
   "/v1/chapters/current": "current_chapter",
   "/v1/settings": "settings",
@@ -51,6 +52,7 @@ const USER_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
   "user",
   "legal_acceptance",
   "whats_new",
+  "new_frapp_preview",
   "chapters",
   "settings",
 ]);
@@ -129,6 +131,7 @@ const SHELL_SECTIONS: ReadonlySet<BootstrapSection> = new Set([
   "permissions",
   "legal_acceptance",
   "whats_new",
+  "new_frapp_preview",
   "chapters",
   "current_chapter",
   "member_roster",

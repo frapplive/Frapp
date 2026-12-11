@@ -18624,6 +18624,8 @@ export interface components {
             legal_acceptance?: components["schemas"]["LegalAcceptanceDto"] | null;
             /** @description As `GET /v1/users/me/whats-new`. */
             whats_new?: components["schemas"]["WhatsNewSeenDto"] | null;
+            /** @description As `GET /v1/users/me/new-frapp`. */
+            new_frapp_preview?: components["schemas"]["NewFrappPreviewDto"] | null;
             /** @description As `GET /v1/chapters`. */
             chapters?: {
                 [key: string]: unknown;

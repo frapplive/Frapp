@@ -55823,6 +55823,16 @@
               }
             ]
           },
+          "new_frapp_preview": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/new-frapp`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewFrappPreviewDto"
+              }
+            ]
+          },
           "chapters": {
             "type": "array",
             "items": {

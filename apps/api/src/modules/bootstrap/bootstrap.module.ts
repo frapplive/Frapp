@@ -9,6 +9,7 @@ import { ChatModule } from '../chat/chat.module';
 import { ChatBlockModule } from '../chat-block/chat-block.module';
 import { MemberModule } from '../member/member.module';
 import { EventModule } from '../event/event.module';
+import { NewFrappPreviewModule } from '../new-frapp-preview/new-frapp-preview.module';
 import { NotificationModule } from '../notification/notification.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { StudyModule } from '../study/study.module';
@@ -24,6 +25,7 @@ import { UserModule } from '../user/user.module';
     ChatModule,
     EventModule,
     MemberModule,
+    NewFrappPreviewModule,
     NotificationModule,
     RbacModule,
     StudyModule,
