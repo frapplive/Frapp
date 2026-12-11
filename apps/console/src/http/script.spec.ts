@@ -450,3 +450,53 @@ describe("a page come back to with Back (#7027)", () => {
     expect(field.value).toMatch(/^[A-Za-z0-9_-]{24}$/);
   });
 });
+
+describe("Find keyboard shortcut", () => {
+  const findMarkup = () =>
+    `<nav class="sd"><div class="mid acts"><a class="fld" href="/find" data-find="all"><span class="fx">Find</span><span class="kbd" aria-hidden="true">Ctrl+K</span></a></div></nav>` +
+    page(`<textarea name="text"></textarea>`) +
+    `<dialog id="find"><form role="search"><input name="q" type="search"><button type="button" data-close>esc</button></form><div class="kinds"><button type="button" data-kind="all">All</button></div><div id="find-list"></div></dialog>`;
+
+  const mountFind = () => {
+    doc.body.innerHTML = findMarkup();
+    const dialog = doc.getElementById("find") as HTMLDialogElement;
+    const showModal = vi.fn(() => {
+      dialog.open = true;
+    });
+    const close = vi.fn(() => {
+      dialog.open = false;
+    });
+    Object.defineProperty(dialog, "showModal", { configurable: true, value: showModal });
+    Object.defineProperty(dialog, "close", { configurable: true, value: close });
+    new Function(SCRIPT)();
+    return { dialog, showModal };
+  };
+
+  it("opens Find on Ctrl+K and Cmd+K, ignores bare / and Ctrl+Alt+K", () => {
+    const { dialog, showModal } = mountFind();
+    const slash = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "/" });
+    expect(doc.body.dispatchEvent(slash)).toBe(true);
+    expect(showModal).not.toHaveBeenCalled();
+
+    const altGr = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "k", ctrlKey: true, altKey: true });
+    expect(doc.body.dispatchEvent(altGr)).toBe(true);
+    expect(showModal).not.toHaveBeenCalled();
+
+    const ctrlK = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "k", ctrlKey: true });
+    expect(doc.body.dispatchEvent(ctrlK)).toBe(false);
+    expect(showModal).toHaveBeenCalledTimes(1);
+
+    dialog.open = false;
+    showModal.mockClear();
+    const textarea = doc.querySelector("textarea") as HTMLTextAreaElement;
+    const cmdK = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "K", metaKey: true });
+    expect(textarea.dispatchEvent(cmdK)).toBe(false);
+    expect(showModal).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates the Find shortcut badge to ⌘K on Apple devices", () => {
+    vi.stubGlobal("navigator", { ...win.navigator, platform: "MacIntel" });
+    mountFind();
+    expect(doc.querySelector("[data-find] .kbd")?.textContent).toBe("⌘K");
+  });
+});

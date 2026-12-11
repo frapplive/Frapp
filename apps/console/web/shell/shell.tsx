@@ -22,15 +22,14 @@ export function Shell() {
   const client = useQueryClient();
   useEffect(() => listen(client), [client]);
   useEffect(() => sendOnLeave(), []);
-  // Find from anywhere, as on the server pages: "/" outside a field, or Ctrl+K or Cmd+K. On Find itself the box takes the keys.
+  // Find from anywhere, as on the server pages: Ctrl+K or Cmd+K.
   const navigate = useNavigate();
   const { pathname, search, key } = useLocation();
   const route = movedRoute(pathname);
   const read = route?.read(new URLSearchParams(search), pathname) ?? null;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
-      const asked = (event.key === "/" && !typing && !event.ctrlKey && !event.metaKey && !event.altKey) || (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey));
+      const asked = event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey) && !event.altKey;
       if (!asked) return;
       event.preventDefault();
       if (pathname === "/find") document.querySelector<HTMLInputElement>('[role="search"] input')?.focus();

@@ -513,6 +513,11 @@ export const SCRIPT = `(() => {
     going(link, null);
   });
 
+  const findHint = document.querySelector("[data-find] .kbd");
+  if (findHint && /Mac|iPhone|iPad|iPod/i.test((navigator.platform || "") + " " + (navigator.userAgent || ""))) {
+    findHint.textContent = "⌘K";
+  }
+
   const dialog = document.getElementById("find");
   if (!dialog || typeof dialog.showModal !== "function") return;
   const input = dialog.querySelector("input[name=q]");
@@ -641,8 +646,7 @@ export const SCRIPT = `(() => {
     for (const menu of document.querySelectorAll("details.menu[open]")) if (!target || !menu.contains(target)) menu.open = false;
   });
   document.addEventListener("keydown", (event) => {
-    const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName));
-    if ((event.key === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing && !event.metaKey && !event.ctrlKey && !event.altKey)) {
+    if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey) && !event.altKey) {
       event.preventDefault();
       open("all");
     } else if (event.key === "Escape" && !dialog.open) {

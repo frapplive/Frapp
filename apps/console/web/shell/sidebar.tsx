@@ -54,6 +54,7 @@ export function Sidebar() {
   const { pathname } = useLocation();
   const agents = shell?.agents ?? [];
   const [stillIn, setStillIn] = useState(false);
+  const findShortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(`${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`) ? "⌘K" : "Ctrl+K";
   return (
     <nav className="sd glass" aria-label="Console">
       <div className="mid top">
@@ -67,7 +68,7 @@ export function Sidebar() {
           <Icon name="find" />
           <span className="fx">Find</span>
           <span className="kbd" aria-hidden="true">
-            /
+            {findShortcut}
           </span>
         </Link>
       </div>

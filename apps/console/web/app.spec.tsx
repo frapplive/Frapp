@@ -111,20 +111,36 @@ describe("the sidebar", () => {
 });
 
 describe("the keyboard", () => {
-  it("puts the cursor in Find's box on / or Ctrl+K, and leaves a / typed into a field alone", async () => {
+  it("puts the cursor in Find's box on Ctrl+K or Cmd+K, ignores bare / and Ctrl+Alt+K, and shows the platform shortcut hint", async () => {
     answer(READS);
     liveStream();
     drawApp("/find?q=sign-in");
     const box = await screen.findByRole("searchbox", { name: "Find" });
+    expect(document.querySelector(".acts .kbd")?.textContent).toBe("Ctrl+K");
     box.blur();
     expect(document.activeElement).not.toBe(box);
-    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(false);
+    // Bare "/" no longer opens or focuses Find.
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // AltGr combinations do not misfire.
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true, altKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // Ctrl+K focuses Find and prevents the browser's own shortcut.
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(false);
     expect(document.activeElement).toBe(box);
-    // Typed into the box, a slash is a slash.
-    expect(fireEvent.keyDown(box, { key: "/" })).toBe(true);
     box.blur();
-    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    // Cmd+K (including uppercase under Caps Lock) focuses Find too.
+    expect(fireEvent.keyDown(document.body, { key: "K", metaKey: true })).toBe(false);
     expect(document.activeElement).toBe(box);
+  });
+
+  it("shows ⌘K in the sidebar Find badge on Apple devices", async () => {
+    vi.stubGlobal("navigator", { ...navigator, platform: "MacIntel" });
+    answer(READS);
+    liveStream();
+    drawApp("/find?q=sign-in");
+    await screen.findByRole("searchbox", { name: "Find" });
+    expect(document.querySelector(".acts .kbd")?.textContent).toBe("⌘K");
   });
 });
 
