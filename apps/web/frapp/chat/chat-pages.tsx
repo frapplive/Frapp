@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { SquarePen } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -25,7 +25,7 @@ import {
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
-  useFrappClient,
+  useFrappClientIfAny,
   useMemberDisplayNames,
   useReopenConversation,
   useSidebarPreferences,
@@ -563,8 +563,8 @@ function useNamedConversation(
   const named = params.get(CHANNEL_PARAM);
   const viewerId = useChatViewerId();
   const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
-  const apiClient = useFrappClient();
+  const queryClient = useContext(QueryClientContext);
+  const apiClient = useFrappClientIfAny();
   const { show } = useOpenChannel();
   const last = viewerId ? readLastChannel(viewerId, chapterId, view) : undefined;
   // The name the list was last read again for (`conversationState`).
@@ -585,7 +585,7 @@ function useNamedConversation(
       ? last
       : null;
   useEffect(() => {
-    if (!chapterId || !candidateId || state.kind === "open") return;
+    if (!queryClient || !apiClient || !chapterId || !candidateId || state.kind === "open") return;
     prefetchConversationMessages(queryClient, apiClient, candidateId, viewerId);
   }, [chapterId, candidateId, state.kind, queryClient, apiClient, viewerId]);
   const checking = state.kind === "checking";
