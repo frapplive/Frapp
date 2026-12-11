@@ -1123,6 +1123,30 @@ export interface Database {
         Returns: DiscordImportFile[];
       };
       /**
+       * `20261211033614` (#7606, PROOF ONLY) — the folders a member sees,
+       * each with their level, as `{row, my_level, my_can_add}[]` JSON
+       * (`readFoldersAnswer`).
+       */
+      document_folders_for: {
+        Args: { p_chapter_id: string; p_user_id: string };
+        Returns: unknown;
+      };
+      /**
+       * `20261211033614` (#7606, PROOF ONLY) — the documents a member sees,
+       * as `{documents, minutes}` JSON (`readDocumentsAnswer`).
+       */
+      documents_list_for: {
+        Args: {
+          p_chapter_id: string;
+          p_user_id: string;
+          p_by_folder: boolean;
+          p_folder: string | null;
+          p_title_pattern: string | null;
+          p_with_minutes: boolean;
+        };
+        Returns: unknown;
+      };
+      /**
        * `20261112165000` (#4310) — the run for (chapter, kind, dedupe key),
        * new or existing; `returns setof ai_runs`.
        */

@@ -1,0 +1,114 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+/**
+ * How many outbound calls one request made, by where they went (#7606).
+ *
+ * Sentry's `http.client` spans per `http.server` span count every outbound
+ * HTTPS call, so "12 trips" on a read mixed database reads with Auth and
+ * Storage calls. This counts them apart, for every request and with no
+ * sampling: `db` is a PostgREST call (`/rest/v1/`, RPCs included) or a
+ * statement on a direct Postgres connection, `auth` is Supabase Auth
+ * (`/auth/v1/`), `storage` is Supabase Storage (`/storage/v1/`), and `other`
+ * is anything else that went through the Supabase client's fetch.
+ *
+ * `requestTripsMiddleware` opens one store per request, and the totals go on
+ * the request's Sentry span as `db.trips`, `db.ms`, `auth.calls` and
+ * `storage.calls` when the response finishes, in the shape #7512's recorder
+ * reads. Code outside a request (workers, crons) has no store and counts
+ * nothing.
+ */
+export interface RequestTrips {
+  /** PostgREST calls and direct Postgres statements. */
+  db: number;
+  /** Milliseconds spent waiting on `db` calls, summed (parallel calls overlap). */
+  dbMs: number;
+  auth: number;
+  storage: number;
+  other: number;
+  /**
+   * Each call's kind and target, in the order they ended, kept only when
+   * `LOG_REQUEST_TRIPS=1` (measuring on the local stack); otherwise empty.
+   */
+  calls: string[];
+}
+
+export type TripKind = 'db' | 'auth' | 'storage' | 'other';
+
+const storage = new AsyncLocalStorage<RequestTrips>();
+
+function emptyTrips(): RequestTrips {
+  return { db: 0, dbMs: 0, auth: 0, storage: 0, other: 0, calls: [] };
+}
+
+/** Runs `fn` with a fresh count; every trip made inside it is counted there. */
+export function runCountingTrips<T>(fn: () => T): T {
+  return storage.run(emptyTrips(), fn);
+}
+
+/**
+ * Runs `fn` and answers what it made, for a test or a measurement script.
+ * A count already open around the caller is left as it was.
+ */
+export async function countTrips<T>(
+  fn: () => Promise<T>,
+): Promise<{ result: T; trips: RequestTrips }> {
+  const trips = emptyTrips();
+  const result = await storage.run(trips, fn);
+  return { result, trips: { ...trips, calls: [...trips.calls] } };
+}
+
+/** The open count, or `undefined` outside one. */
+export function currentTrips(): Readonly<RequestTrips> | undefined {
+  return storage.getStore();
+}
+
+/** Where a call to the Supabase origin went, by its path. */
+export function tripKindOf(pathname: string): TripKind {
+  if (pathname.startsWith('/rest/v1/')) return 'db';
+  if (pathname.startsWith('/auth/v1/')) return 'auth';
+  if (pathname.startsWith('/storage/v1/')) return 'storage';
+  return 'other';
+}
+
+const KEEP_CALLS = process.env.LOG_REQUEST_TRIPS === '1';
+
+/**
+ * Records one call that took `ms` (only a `db` call's time is kept), and
+ * names it (`target`: a path, never a query string) when calls are kept.
+ */
+export function recordTrip(kind: TripKind, ms: number, target?: string): void {
+  const trips = storage.getStore();
+  if (!trips) return;
+  trips[kind] += 1;
+  if (kind === 'db') trips.dbMs += ms;
+  if (KEEP_CALLS && target) trips.calls.push(`${kind} ${target}`);
+}
+
+/**
+ * Counts `call` as one trip of `kind`, timing it from the start to when its
+ * promise settles. Outside a count it only runs `call`.
+ */
+export function countedTrip<T>(
+  kind: TripKind,
+  call: () => Promise<T>,
+  target?: string,
+): Promise<T> {
+  if (!storage.getStore()) return call();
+  const started = performance.now();
+  return call().finally(() =>
+    recordTrip(kind, performance.now() - started, target),
+  );
+}
+
+/** The span attributes a request's count becomes. */
+export function tripAttributes(
+  trips: Readonly<RequestTrips>,
+): Record<string, number> {
+  return {
+    'db.trips': trips.db,
+    'db.ms': Math.round(trips.dbMs),
+    'auth.calls': trips.auth,
+    'storage.calls': trips.storage,
+    'other.calls': trips.other,
+  };
+}
