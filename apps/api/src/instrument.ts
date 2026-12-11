@@ -14,8 +14,11 @@
  * `Sentry.init`. SDK v11 instruments `@nestjs/common`'s `@Injectable()` and
  * `@Catch()` by rewriting those files as they load, and the hooks that do it
  * are registered inside `init`. A copy loaded earlier stays unrewritten, and
- * every middleware, guard, pipe, interceptor and filter span is lost without
- * a warning. That is why the missing-salt warning is logged by `main.ts`
+ * the spans those rewrites make are lost without a warning. Most of them
+ * (guards, pipes, interceptors) are dropped on purpose by `ignoreSpans`
+ * (#3580), but the exception filter's span, which a 5xx's error event points
+ * at, and the `@nestjs/core` rewrite's `handler` spans, which carry a
+ * request's own time, are what this order protects. That is why the missing-salt warning is logged by `main.ts`
  * rather than here: `Logger` lives in `@nestjs/common`.
  * `instrument.spec.ts` loads this file with every `@nestjs/*` package mocked
  * to throw, and checks that `main.ts` imports it first.

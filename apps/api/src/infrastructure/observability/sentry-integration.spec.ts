@@ -494,7 +494,12 @@ describe('Sentry SDK integration', () => {
     // or left pointing at a span that never shipped.
     Sentry.startSpan(
       { name: 'GET /v1/bootstrap', op: 'http.server', forceTransaction: true },
-      () =>
+      () => {
+        // Kept: a 5xx's error event points at the exception filter's span.
+        Sentry.startSpan(
+          { name: 'AllExceptionsFilter', op: 'middleware' },
+          () => undefined,
+        );
         Sentry.startSpan({ name: 'ThrottlerGuard', op: 'middleware' }, () =>
           Sentry.startSpan(
             { name: 'middleware.express', op: 'middleware.express' },
@@ -508,20 +513,32 @@ describe('Sentry SDK integration', () => {
                   ),
               ),
           ),
-        ),
+        );
+      },
     );
     await Sentry.flush(2000);
 
     expect(sentTransactions).toHaveLength(1);
     const transaction = sentTransactions[0] as {
       contexts?: { trace?: { span_id?: string } };
-      spans?: { op?: string; span_id?: string; parent_span_id?: string }[];
+      spans?: {
+        op?: string;
+        description?: string;
+        span_id?: string;
+        parent_span_id?: string;
+      }[];
     };
     const spans = transaction.spans ?? [];
     expect(spans.map((span) => span.op).sort()).toEqual([
       'handler',
       'http.client',
+      'middleware',
     ]);
+    expect(
+      spans
+        .filter((span) => span.op === 'middleware')
+        .map((s) => s.description),
+    ).toEqual(['AllExceptionsFilter']);
     const handler = spans.find((span) => span.op === 'handler');
     const client = spans.find((span) => span.op === 'http.client');
     expect(handler?.parent_span_id).toBe(transaction.contexts?.trace?.span_id);

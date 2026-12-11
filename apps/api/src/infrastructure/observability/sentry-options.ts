@@ -141,11 +141,17 @@ export function withSafeSentryIntegrations(
  * Spans the API never sends (#3580). Nest and Express wrap every guard,
  * pipe, interceptor and middleware (`ValidationPipe`, `jsonParser`, `helmet`,
  * `cors`, `compression`, `ThrottlerGuard` and the rest) in a span whose op
- * is `middleware`: about 21 of the ~30 spans in each sampled request, and on
- * 2026-12-11 about two thirds of every span the Sentry org received, close
- * to running out its span quota. They say nothing a request's own latency
- * doesn't: the time that matters sits in the `handler` and `http.client`
- * (Supabase) spans, which stay.
+ * is `middleware`, most of each request's spans and, when measured, most of
+ * the org's span quota (`spec/behavior/observability.md` § Sampling). They
+ * say nothing a request's own latency doesn't: the time that matters sits
+ * in the `handler` and `http.client` (Supabase) spans, which stay.
+ *
+ * One kind of `middleware` span is kept: an exception filter's
+ * (`AllExceptionsFilter`, named by its class). It runs only when a request
+ * fails, so it costs next to nothing, and a 5xx's error event points at it:
+ * dropped, the error would lose its place in the trace. An error captured
+ * inside a guard (`ChapterGuard`) still lands in the right trace, but on the
+ * request's span rather than the guard's.
  *
  * The prefix also catches a `middleware.*` op, should a framework
  * integration name one that way. Under `traceLifecycle: 'static'` the SDK
@@ -153,7 +159,9 @@ export function withSafeSentryIntegrations(
  * children up to its parent, and counts it as a client discard, so a dropped
  * span costs no quota and leaves no gap in the tree.
  */
-export const SENTRY_IGNORED_SPANS = [{ op: /^middleware/ }];
+const SENTRY_IGNORED_SPANS = [
+  { op: /^middleware/, name: /^(?!.*ExceptionsFilter$)/ },
+];
 
 /**
  * The single source of truth for how Sentry is configured (issues #481, #682).
@@ -192,13 +200,14 @@ export function buildSentryOptions(dsn: string): NodeOptions {
      * The API decides for itself whether a trace is kept, at its own rate
      * (#3580). Without a sampler the SDK follows an incoming `sentry-trace`
      * header's decision, and mobile samples every trace during the beta, so
-     * every API request the app made was kept too: about 95% of the org's
-     * spans. A sampler's answer wins over the parent's, so this keeps
-     * `tracesSampleRate` of mobile-driven requests like any other.
+     * every API request the app made was kept too. A sampler's answer wins
+     * over the parent's, so this keeps `tracesSampleRate` of mobile- and
+     * web-driven requests like any other.
      *
      * The SDK compares the rate with the trace's own `sample_rand` (carried
-     * in `baggage`), so the mobile traces the API keeps are kept whole, app
-     * and API together, not as API fragments of random traces.
+     * in `baggage`), so while the API's rate is no higher than the caller's,
+     * every API trace it keeps is one the caller kept too, and arrives whole.
+     * Above the caller's rate, the extra traces arrive as API-only fragments.
      *
      * `tracesSampleRate` stays set to the same value so tracing reads as on
      * wherever the SDK checks it.
