@@ -300,9 +300,10 @@ function AlbumPage({
     ];
   };
 
-  const pages: PhotoPage[] = photos.map((photo, index) => ({
+  // The pager adds "Photo 2 of 3" itself: the album's name goes first.
+  const pages: PhotoPage[] = photos.map((photo) => ({
     id: photo.id,
-    label: photoName(index, photos.length),
+    label: album.title,
     original: {
       uri: photo.url,
       cacheKey: albumPhotoCacheKey(photo.id, "original"),

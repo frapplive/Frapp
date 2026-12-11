@@ -428,6 +428,22 @@ describe("An album on the phone", () => {
     expect(text()).not.toContain(PHOTOS_COPY.pickCover);
   });
 
+  it("offers no photo menu while a cover is being picked", async () => {
+    h.album = album({ can_edit: true });
+    await drawAlbum();
+    await press(/^More for/);
+    await press(PHOTOS_COPY.changeCover);
+    // A photo held during the pick opens nothing: only the pick is live.
+    expect(find("Photo 2 of 3", "onLongPress")).toHaveLength(0);
+  });
+
+  it("offers no Change cover with only one photo to pick", async () => {
+    h.album = album({ can_edit: true, photos: [photo("p-1")] });
+    await drawAlbum();
+    await press(/^More for/);
+    expect(menuRows()).not.toContain(PHOTOS_COPY.changeCover);
+  });
+
   it("deletes the album after asking, and goes back to Photos", async () => {
     h.album = album({ can_edit: true });
     await drawAlbum();
@@ -442,6 +458,10 @@ describe("An album on the phone", () => {
     await drawAlbum();
     await press("Photo 2 of 3");
     expect(text()).toContain("2 of 3");
+    // The album's name, then its place: never the place twice.
+    const pager = "onAccessibilityAction";
+    expect(find("Spring formal, Photo 2 of 3", pager)).not.toHaveLength(0);
+    expect(find("Photo 2 of 3, Photo 2 of 3", pager)).toHaveLength(0);
     expect(find(/^Save to /)).not.toHaveLength(0);
   });
 });

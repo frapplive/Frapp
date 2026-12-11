@@ -1,4 +1,10 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +72,7 @@ vi.mock("../shell/use-shell-access", () => ({
 }));
 
 const { PhotosPage } = await import("./photos-page");
+const { swipeStep } = await import("./album-viewer");
 
 const cover = (id: string) => ({
   url: `https://storage.test/${id}.jpg`,
@@ -469,5 +476,97 @@ describe("an album (#7694)", () => {
     expect(screen.queryByText("Couldn't load this album")).toBeNull();
     await waitFor(() => expect(window.location.search).toBe(""));
     expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("closes the album its own menu deleted, back to Photos", async () => {
+    state.albumRead = {
+      data: fullAlbum({ can_edit: true }),
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    state.deleteAlbum.mockResolvedValue("a");
+    setAddress("/photos");
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Spring formal/ }),
+    );
+    expect(window.location.search).toBe("?album=a");
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Spring formal" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete album" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete album" }),
+    );
+    expect(state.deleteAlbum).toHaveBeenCalledWith("a");
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.queryByText("This album was deleted.")).toBeNull();
+  });
+
+  it("hides each photo's menu while a cover is being picked", async () => {
+    state.albumRead = {
+      data: fullAlbum({ can_edit: true }),
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    setAddress("/photos?album=a");
+    renderPage();
+    expect(
+      screen.getByRole("button", { name: "More for Photo 2 of 3" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Spring formal" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change cover" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: "More for Photo 2 of 3" }),
+    ).toBeNull();
+  });
+
+  it("holds Change cover while there is only one photo to pick", async () => {
+    state.albumRead = {
+      data: fullAlbum({ can_edit: true, photos: [photo("p1")] }),
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    setAddress("/photos?album=a");
+    renderPage();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Spring formal" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Change cover" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("steps by a sideways swipe: left to the next photo, right to the one before", async () => {
+    expect(swipeStep({ x: 200, y: 0 }, { x: 100, y: 10 })).toBe(1);
+    expect(swipeStep({ x: 100, y: 0 }, { x: 200, y: 10 })).toBe(-1);
+    // A tap, or a mostly vertical move, is no step.
+    expect(swipeStep({ x: 100, y: 0 }, { x: 110, y: 0 })).toBeNull();
+    expect(swipeStep({ x: 100, y: 0 }, { x: 160, y: 200 })).toBeNull();
+
+    state.albumRead = {
+      data: fullAlbum(),
+      isPending: false,
+      isError: false,
+      error: null,
+    };
+    setAddress("/photos?album=a");
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "Photo 1 of 3" }));
+    const viewer = await screen.findByRole("dialog", { name: "Spring formal" });
+    const surface = within(viewer).getByTestId("album-photo-swipe");
+    fireEvent.pointerDown(surface, { clientX: 300, clientY: 100 });
+    fireEvent.pointerUp(surface, { clientX: 150, clientY: 110 });
+    expect(within(viewer).getByText("2 of 3")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,6 +6,8 @@ const state = vi.hoisted(() => ({
   run: vi.fn(),
   pending: false,
   channelPhotos: [] as unknown[],
+  hasNextPage: false,
+  fetchNextPage: vi.fn(),
 }));
 
 vi.mock("./use-add-to-album", () => ({
@@ -25,9 +27,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
     isError: false,
     data: { pages: [{ photos: state.channelPhotos }] },
-    hasNextPage: false,
+    hasNextPage: state.hasNextPage,
     isFetchingNextPage: false,
-    fetchNextPage: vi.fn(),
+    fetchNextPage: state.fetchNextPage,
   }),
 }));
 
@@ -63,6 +65,8 @@ beforeEach(() => {
   state.run.mockReset().mockResolvedValue({});
   state.pending = false;
   state.channelPhotos = [channelPhoto("x1"), channelPhoto("x2")];
+  state.hasNextPage = false;
+  state.fetchNextPage.mockReset();
   onDone.mockReset();
   onBack.mockReset();
   URL.createObjectURL = vi.fn(() => "blob:local");
@@ -173,5 +177,59 @@ describe("Add photos (#7694)", () => {
     expect(
       screen.getByRole("button", { name: "Remove one.jpg" }),
     ).toBeInTheDocument();
+  });
+
+  it("takes no channel pick past 50, and says so", async () => {
+    draw();
+    await userEvent.upload(
+      screen.getByTestId("album-upload-input"),
+      Array.from({ length: 50 }, (_, i) => jpeg(`p${i}.jpg`)),
+    );
+    await pickChannelPhoto("Photo 1 of 2");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Up to 50 photos at a time.",
+    );
+    expect(
+      screen.getByRole("button", { name: "Photo 1 of 2" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("takes photos dropped on the pane, on Upload", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("radio", { name: "From a channel" }),
+    );
+    const pane = screen
+      .getByRole("radio", { name: "Upload" })
+      .closest("[aria-busy], div.fr\\:overflow-y-auto") as HTMLElement;
+    fireEvent.drop(pane, {
+      dataTransfer: { files: [jpeg("dropped.jpg")], types: ["Files"] },
+    });
+    expect(screen.getByRole("radio", { name: "Upload" })).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Remove dropped.jpg" }),
+    ).toBeInTheDocument();
+  });
+
+  it("reads a channel's next page as its foot comes near", async () => {
+    let reach: (() => void) | undefined;
+    const Observer = vi.fn(function (
+      this: unknown,
+      callback: (entries: { isIntersecting: boolean }[]) => void,
+    ) {
+      reach = () => callback([{ isIntersecting: true }]);
+      return { observe: vi.fn(), disconnect: vi.fn() };
+    });
+    vi.stubGlobal("IntersectionObserver", Observer);
+    try {
+      state.hasNextPage = true;
+      draw();
+      await pickChannelPhoto("Photo 1 of 2");
+      expect(reach).toBeDefined();
+      reach!();
+      expect(state.fetchNextPage).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
