@@ -1,25 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
   arrangeEntries,
+  categoryDropOrder,
   categoryMovedAnnouncement,
   moveCategory,
   moveChannelEntry,
   movedAnnouncement,
-} from "./arrange-channels";
-import type { ChannelSummary } from "./channel-list";
+  type ArrangeChannelInput,
+} from "./channel-arrange";
 
 function channel(
   id: string,
   category_id: string | null,
   display_order?: number,
   type = "PUBLIC",
-): ChannelSummary {
+): ArrangeChannelInput {
   return {
     id,
     name: id,
     type,
-    member_ids: [],
-    hidden: false,
     category_id,
     ...(display_order === undefined ? {} : { display_order }),
   };
@@ -114,5 +113,26 @@ describe("moveCategory (#4478)", () => {
     expect(categoryMovedAnnouncement(["b", "a"], "Social", "a")).toBe(
       "Social moved to 2 of 2 categories",
     );
+  });
+});
+
+describe("categoryDropOrder (#7696)", () => {
+  // [Channels] announcements general [Exec] board [Social]
+  const entries = arrangeEntries(CHANNELS, CATEGORIES);
+
+  it("moves a heading to its place among the category headings above it", () => {
+    expect(categoryDropOrder(entries, 5, 3)).toEqual(["social", "exec"]);
+    expect(categoryDropOrder(entries, 3, 5)).toEqual(["social", "exec"]);
+  });
+
+  it("puts a heading dropped among the default group's rows first", () => {
+    expect(categoryDropOrder(entries, 5, 1)).toEqual(["social", "exec"]);
+  });
+
+  it("refuses the default group, a channel row and a drop in place", () => {
+    expect(categoryDropOrder(entries, 0, 3)).toBeNull();
+    expect(categoryDropOrder(entries, 1, 3)).toBeNull();
+    expect(categoryDropOrder(entries, 3, 2)).toBeNull();
+    expect(categoryDropOrder(entries, 3, 4)).toBeNull();
   });
 });

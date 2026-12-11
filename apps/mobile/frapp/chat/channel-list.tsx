@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  ARRANGE_CHANNELS_LABEL,
   FILTER_CHANNELS_LABEL,
   FILTER_CHANNELS_ON_LABEL,
   NO_MATCHING_CHANNELS,
@@ -87,13 +88,18 @@ export type ListedChannel = {
  * Unread only, Hide muted and Fold all are under the filter symbol at the
  * right end of the line over the list, the entries, order and words of
  * web's (#6980). The symbol wears the chapter's colour while a filter is on.
+ * For an officer who manages channels, the same menu ends with Arrange
+ * channels under a line (#7696), where today's long press on a row offered it.
  */
 export function ChannelList({
   onOpen,
+  onArrange,
   holding = false,
   returnTo = null,
 }: {
   onOpen: (channelId: string) => void;
+  /** Opens Arrange channels; given only to who may arrange them. */
+  onArrange?: () => void;
   /**
    * The swipe left's action, offered to a screen reader on every row
    * ("Return to #Brothers", `swipe-to-last.tsx`), since a swipe isn't
@@ -180,6 +186,13 @@ export function ChannelList({
           onSelect: entry.onSelect,
         },
   );
+  if (onArrange) {
+    listMenu.push("separator", {
+      label: ARRANGE_CHANNELS_LABEL,
+      icon: "handle",
+      onSelect: onArrange,
+    });
+  }
   const filtersOn = filterRule.filtersOn;
   const head = (
     <View style={styles.head}>

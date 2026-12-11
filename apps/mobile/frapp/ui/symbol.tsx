@@ -31,7 +31,10 @@ const GLYPH = {
   search: "search",
   notifications: "bell",
   open: "chevron-right",
-  /** Picks a row up to move it: Arrange channels (#7423, proposed). */
+  /**
+   * Picks a row up to move it, at the row's end: Arrange channels (#7696;
+   * Paul picked the drawn handle, 2026-12-11). Other lists draw `grip`.
+   */
   handle: "menu",
   expand: "chevron-down",
   check: "check",
