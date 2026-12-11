@@ -1,5 +1,15 @@
-import type { Toast } from "./press.js";
 import { StatusMark } from "./status-mark.js";
+
+/** One press as the tray shows it (kit/press.tsx keeps them). */
+export interface Toast {
+  id: number;
+  key: string;
+  label: string;
+  state: "sending" | "sent" | "failed";
+  words: string | null;
+  /** False when a refusal's Retry could not help. */
+  retry: boolean;
+}
 
 /**
  * The toast tray, bottom right (#7647): one small line per press. Sending while it is on its way, Sent when it is done

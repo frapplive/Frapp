@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { postForm } from "../api.js";
 import { Button } from "./button.js";
-import { MOST_TOASTS, PRESS_TIMEOUT_MS, PressProvider, SENT_FADE_MS, TIMED_OUT, trimmed, usePress, type Outcome, type Send, type Toast } from "./press.js";
+import { MOST_TOASTS, PRESS_TIMEOUT_MS, PressProvider, SENT_FADE_MS, TIMED_OUT, trimmed, usePress, type Outcome, type Send } from "./press.js";
+import type { Toast } from "./toasts.js";
 
 /** A press whose answer a spec gives when it likes. */
 function held() {

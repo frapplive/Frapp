@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { bindOnce, newOnce } from "../api.js";
-import { Toasts } from "./toasts.js";
+import { Toasts, type Toast } from "./toasts.js";
 
 /**
  * One press layer for every console page (#7647). A press is sent at once and runs on its own: its own button alone shows
@@ -37,15 +37,6 @@ export const MOST_TOASTS = 5;
 export const TIMED_OUT = `The console did not answer in ${PRESS_TIMEOUT_MS / 1000} seconds. It may still have been done: Retry sends the same press, which is never done twice.`;
 export const NO_ANSWER = "The console did not answer.";
 
-export interface Toast {
-  id: number;
-  key: string;
-  label: string;
-  state: "sending" | "sent" | "failed";
-  words: string | null;
-  /** False when a refusal's Retry could not help. */
-  retry: boolean;
-}
 
 interface Options {
   /**
