@@ -16,6 +16,7 @@ import type { ISchoolRepository } from '#domain/repositories/school.repository.i
 import type { School, SchoolMember } from '#domain/entities/school.entity';
 import {
   SchoolService,
+  hashCodeIp,
   hashSchoolCode,
   hashSchoolCodeIp,
 } from './school.service';
@@ -442,6 +443,38 @@ describe('SchoolService', () => {
         service.proposeLinkFromDirectory('ch-1', 'dir-1', USER_ID),
       ).resolves.toBeNull();
       expect(repo.proposeChapterLink).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('hashCodeIp', () => {
+    it('hashes distinct IPv6 addresses in the same /64 prefix identically', () => {
+      const a = hashSchoolCodeIp('2001:db8:abcd:1234::1');
+      const b = hashSchoolCodeIp('2001:db8:abcd:1234::2');
+      const normalized = hashSchoolCodeIp('2001:db8:abcd:1234::/64');
+      const otherPrefix = hashSchoolCodeIp('2001:db8:abcd:5678::1');
+
+      expect(a).not.toBeNull();
+      expect(a).toBe(b);
+      expect(a).toBe(normalized);
+      expect(a).not.toBe(otherPrefix);
+    });
+
+    it('normalizes IPv4-mapped IPv6 addresses to match their IPv4 address', () => {
+      expect(hashSchoolCodeIp('::ffff:203.0.113.9')).toBe(
+        hashSchoolCodeIp('203.0.113.9'),
+      );
+    });
+
+    it('keeps hash scopes separate for the same IP', () => {
+      expect(hashCodeIp('2001:db8:abcd:1234::1', 'school-code-ip')).not.toBe(
+        hashCodeIp('2001:db8:abcd:1234::1', 'interest-form-ip'),
+      );
+    });
+
+    it('returns null when the IP is undefined or empty', () => {
+      expect(hashSchoolCodeIp(undefined)).toBeNull();
+      expect(hashSchoolCodeIp('')).toBeNull();
+      expect(hashSchoolCodeIp('   ')).toBeNull();
     });
   });
 });
