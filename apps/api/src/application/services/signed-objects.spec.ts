@@ -89,7 +89,7 @@ describe('signed-objects LRU cache', () => {
     expect(storage.getSignedDownloadUrls).toHaveBeenCalledTimes(2);
   });
 
-  it('serves a stale URL when re-signing throws while at least 60s remain, then stops past the cutoff', async () => {
+  it('serves a stale URL when re-signing throws while more than a quarter of its lifetime remains, logs it, and stops at the cutoff', async () => {
     const target = obj('chapters/ch-1/chat/c1/m1/photo.png');
 
     const first = await signForcedDownloads(
@@ -105,8 +105,8 @@ describe('signed-objects LRU cache', () => {
 
     storage.getSignedDownloadUrls.mockRejectedValue(new Error('storage down'));
 
-    // 58m59s elapsed -> 61s left -> still served from stale fallback.
-    jest.advanceTimersByTime(58 * 60_000 + 59_000);
+    // 44m59s elapsed -> 15m01s left (> 1/4 of 60m) -> served from stale fallback and logged.
+    jest.advanceTimersByTime(44 * 60_000 + 59_000);
     const stillValid = await signForcedDownloads(
       storage as unknown as IStorageProvider,
       [target],
@@ -116,8 +116,18 @@ describe('signed-objects LRU cache', () => {
       label,
     );
     expect(stillValid.get(objectKey(target))).toBe(originalUrl);
+    expect(logger.warn).toHaveBeenCalledWith(
+      'Serving stale cached signed URLs for chat attachments after Storage error',
+      expect.objectContaining({
+        channelId: 'c1',
+        bucket: 'chat',
+        count: 1,
+      }),
+    );
 
-    // 59m00s elapsed -> 60s left -> cutoff reached (`now < expiresAt - 60_000` is false).
+    logger.warn.mockClear();
+
+    // 45m00s elapsed -> 15m00s left -> cutoff reached (`now < staleUntil` is false).
     jest.advanceTimersByTime(1_000);
     const pastCutoff = await signForcedDownloads(
       storage as unknown as IStorageProvider,
@@ -128,9 +138,13 @@ describe('signed-objects LRU cache', () => {
       label,
     );
     expect(pastCutoff.has(objectKey(target))).toBe(false);
+    expect(logger.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining('Serving stale cached signed URLs'),
+      expect.anything(),
+    );
   });
 
-  it('serves a stale URL when Storage omits a path during re-signing, and logs once past cutoff', async () => {
+  it('does not serve a stale URL when Storage omits a path, evicts it, and logs a warning', async () => {
     const target = obj('chapters/ch-1/chat/c1/m1/photo.png');
 
     const first = await signForcedDownloads(
@@ -141,13 +155,14 @@ describe('signed-objects LRU cache', () => {
       { channelId: 'c1' },
       label,
     );
-    const originalUrl = first.get(objectKey(target));
+    expect(first.get(objectKey(target))).toBeDefined();
 
     storage.getSignedDownloadUrls.mockResolvedValue({});
 
-    // 40m elapsed -> 20m left -> stale URL served without per-object warn.
-    jest.advanceTimersByTime(40 * 60_000);
-    const fallback = await signForcedDownloads(
+    // 31m elapsed -> past reuse window, well inside 1/4-TTL stale window,
+    // but Storage answered without this path so it must NOT be served stale.
+    jest.advanceTimersByTime(31 * 60_000);
+    const omitted = await signForcedDownloads(
       storage as unknown as IStorageProvider,
       [target],
       3600,
@@ -155,20 +170,7 @@ describe('signed-objects LRU cache', () => {
       { channelId: 'c1' },
       label,
     );
-    expect(fallback.get(objectKey(target))).toBe(originalUrl);
-    expect(logger.warn).not.toHaveBeenCalled();
-
-    // 60m elapsed -> expired -> omitted and logged.
-    jest.advanceTimersByTime(20 * 60_000);
-    const expired = await signForcedDownloads(
-      storage as unknown as IStorageProvider,
-      [target],
-      3600,
-      logger as unknown as Logger,
-      { channelId: 'c1' },
-      label,
-    );
-    expect(expired.has(objectKey(target))).toBe(false);
+    expect(omitted.has(objectKey(target))).toBe(false);
     expect(logger.warn).toHaveBeenCalledWith(
       'Could not sign a chat attachment; omitting it',
       expect.objectContaining({
@@ -176,6 +178,20 @@ describe('signed-objects LRU cache', () => {
         storagePath: target.storage_path,
       }),
     );
+
+    // Because the omitted path was evicted from cache, a subsequent Storage
+    // throw at 32m also cannot resurrect the stale URL.
+    storage.getSignedDownloadUrls.mockRejectedValue(new Error('storage down'));
+    jest.advanceTimersByTime(60_000);
+    const afterThrow = await signForcedDownloads(
+      storage as unknown as IStorageProvider,
+      [target],
+      3600,
+      logger as unknown as Logger,
+      { channelId: 'c1' },
+      label,
+    );
+    expect(afterThrow.has(objectKey(target))).toBe(false);
   });
 
   it('evicts the least recently used entry past MAX_CACHED_URLS while refreshing hits', async () => {
@@ -268,7 +284,7 @@ describe('signed-objects LRU cache', () => {
     }
   });
 
-  it('separates cache entries by forceDownload, ttlSeconds, bucket, and downloadAs', async () => {
+  it('separates cache entries by forceDownload, ttlSeconds, and bucket', async () => {
     const path = 'chapters/ch-1/chat-archive/imports/imp-1/media/item.png';
     const archiveObj = obj(path, 'chat-archive');
 
@@ -299,15 +315,6 @@ describe('signed-objects LRU cache', () => {
       label,
       { forceDownload: true },
     );
-    const customName = await signDownloadUrls(
-      storage as unknown as IStorageProvider,
-      [archiveObj],
-      3600,
-      logger as unknown as Logger,
-      {},
-      label,
-      { forceDownload: true, downloadAs: 'custom.png' },
-    );
     const otherBucket = await signDownloadUrls(
       storage as unknown as IStorageProvider,
       [obj(path, 'chat')],
@@ -318,13 +325,10 @@ describe('signed-objects LRU cache', () => {
       { forceDownload: true },
     );
 
-    expect(storage.getSignedDownloadUrls).toHaveBeenCalledTimes(5);
+    expect(storage.getSignedDownloadUrls).toHaveBeenCalledTimes(4);
     expect(forced.get(objectKey(archiveObj))).toContain('dl=1');
     expect(inline.get(objectKey(archiveObj))).toContain('dl=0');
     expect(shortTtl.get(objectKey(archiveObj))).toContain('ttl=600');
-    expect(customName.get(objectKey(archiveObj))).not.toBe(
-      forced.get(objectKey(archiveObj)),
-    );
     expect(otherBucket.get(objectKey(obj(path, 'chat')))).toContain(
       'signed:chat/',
     );

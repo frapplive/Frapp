@@ -11,22 +11,24 @@ export interface StoredObject {
 /** Options controlling how {@link signDownloadUrls} requests and caches URLs. */
 export interface SignDownloadUrlsOptions {
   forceDownload: boolean;
-  downloadAs?: string;
 }
 
 interface CachedSignedUrl {
   url: string;
   /** Timestamp (ms) until which this URL is reused without calling Storage. */
   reuseUntil: number;
-  /** Timestamp (ms) when the signed URL expires on the Storage provider. */
-  expiresAt: number;
+  /**
+   * Timestamp (ms) until which this URL may be served as a stale fallback when
+   * Storage throws during re-signing (leaves at least a quarter of its TTL).
+   */
+  staleUntil: number;
 }
 
 /** Bound on the per-provider reuse cache; the least recently used entry goes first past it. */
 export const MAX_CACHED_URLS = 5000;
 
-/** Minimum remaining lifetime (ms) required to serve a stale URL when re-signing fails. */
-const STALE_EXPIRY_BUFFER_MS = 60_000;
+/** Minimum fraction of a signed URL's TTL that must remain to serve it stale on Storage error. */
+const STALE_MIN_REMAINING_FRACTION = 1 / 4;
 
 /**
  * Per-provider bounded LRU cache of signed download URLs. Keying the WeakMap
@@ -52,9 +54,8 @@ function cacheKey(
   storagePath: string,
   ttlSeconds: number,
   forceDownload: boolean,
-  downloadAs?: string,
 ): string {
-  return `${bucket}\0${storagePath}\0${ttlSeconds}\0${forceDownload ? '1' : '0'}\0${downloadAs ?? ''}`;
+  return `${bucket}\0${storagePath}\0${ttlSeconds}\0${forceDownload ? '1' : '0'}`;
 }
 
 /** Drop the least recently used entries past the bound. */
@@ -78,10 +79,10 @@ export function objectKey(object: StoredObject): string {
  *
  * Batched per bucket (#1231): a signed URL is one provider round trip whether
  * it signs one path or many, and one bucket's failure must not take another's
- * objects down with it. When re-signing fails or omits a path, a previously
- * cached entry with at least 60 seconds left before expiry is served as a
- * stale-while-valid fallback; otherwise the failure is logged and the object
- * is omitted.
+ * objects down with it. When Storage throws during re-signing, a previously
+ * cached entry with more than a quarter of its lifetime left is served as a
+ * stale-while-valid fallback and logged; a path Storage omits from a successful
+ * response is evicted from cache, logged, and omitted.
  */
 export async function signDownloadUrls(
   storage: IStorageProvider,
@@ -98,7 +99,7 @@ export async function signDownloadUrls(
 
   const now = Date.now();
   const cache = cacheFor(storage);
-  const { forceDownload, downloadAs } = options;
+  const { forceDownload } = options;
 
   const pathsByBucket = new Map<string, Set<string>>();
   for (const { bucket, storage_path } of objects) {
@@ -112,13 +113,7 @@ export async function signDownloadUrls(
     [...pathsByBucket].map(async ([bucket, pathSet]) => {
       const toSign: string[] = [];
       for (const storagePath of pathSet) {
-        const key = cacheKey(
-          bucket,
-          storagePath,
-          ttlSeconds,
-          forceDownload,
-          downloadAs,
-        );
+        const key = cacheKey(bucket, storagePath, ttlSeconds, forceDownload);
         const cached = cache.get(key);
         if (cached && now < cached.reuseUntil) {
           // Resolved into the per-call map before any trimming can happen.
@@ -154,44 +149,48 @@ export async function signDownloadUrls(
         );
       }
 
-      const reuseUntil = now + (ttlSeconds * 1000) / 2;
-      const expiresAt = now + ttlSeconds * 1000;
+      const ttlMs = ttlSeconds * 1000;
+      const reuseUntil = now + ttlMs / 2;
+      const staleUntil = now + ttlMs * (1 - STALE_MIN_REMAINING_FRACTION);
+      let staleServedCount = 0;
 
       for (const storagePath of toSign) {
-        const key = cacheKey(
-          bucket,
-          storagePath,
-          ttlSeconds,
-          forceDownload,
-          downloadAs,
-        );
+        const key = cacheKey(bucket, storagePath, ttlSeconds, forceDownload);
         const url = signed?.[storagePath];
         if (url) {
           urls.set(objectKey({ bucket, storage_path: storagePath }), url);
           cache.delete(key);
-          cache.set(key, { url, reuseUntil, expiresAt });
+          cache.set(key, { url, reuseUntil, staleUntil });
           didWriteCache = true;
-        } else {
-          // Past its reuse window an entry is still served when re-signing
-          // failed or omitted it, while it has at least a minute left to live.
+        } else if (signed === null) {
+          // Only serve a stale URL when Storage threw, and only while more than
+          // a quarter of its lifetime remains.
           const stale = cache.get(key);
-          if (stale && now < stale.expiresAt - STALE_EXPIRY_BUFFER_MS) {
+          if (stale && now < stale.staleUntil) {
             urls.set(
               objectKey({ bucket, storage_path: storagePath }),
               stale.url,
             );
-          } else {
-            if (stale) cache.delete(key);
-            if (signed !== null) {
-              // Only per object for a path missing from an otherwise signed
-              // bucket: a whole-bucket failure already logged once above.
-              logger.warn(`Could not sign a ${label.one}; omitting it`, {
-                ...context,
-                storagePath,
-              });
-            }
+            staleServedCount += 1;
+          } else if (stale) {
+            cache.delete(key);
           }
+        } else {
+          // Storage answered without this path (e.g. object deleted): never
+          // serve a stale cached URL; drop it, log, and omit.
+          cache.delete(key);
+          logger.warn(`Could not sign a ${label.one}; omitting it`, {
+            ...context,
+            storagePath,
+          });
         }
+      }
+
+      if (staleServedCount > 0) {
+        logger.warn(
+          `Serving stale cached signed URLs for ${label.many} after Storage error`,
+          { ...context, bucket, count: staleServedCount },
+        );
       }
     }),
   );
