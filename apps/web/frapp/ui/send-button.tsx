@@ -1,12 +1,26 @@
 "use client";
 
-import { ArrowUp, Check } from "lucide-react";
+import { ArrowUp, Check, Plus, type LucideIcon } from "lucide-react";
+import { composerAnatomy } from "@repo/theme/tokens";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
 /**
- * Send, in the composer and in Ask's field: one shape wherever it is drawn.
+ * The composer's glyphs (`composerAnatomy.glyph`, the phone's `Symbol`
+ * names) as web draws them.
+ */
+export const COMPOSER_GLYPH: Record<
+  (typeof composerAnatomy.glyph)[keyof typeof composerAnatomy.glyph],
+  LucideIcon
+> = { plus: Plus, send: ArrowUp, check: Check };
+
+/**
+ * Send, in the composer and in Ask's field: one shape wherever it is drawn,
+ * and the phone's `ui/send-button.tsx` drawn from the same anatomy
+ * (`composerAnatomy`, #7626): a control across (`size-control`), the main
+ * button's fill and glyph colour while ready, `fill-active` and `text-off`
+ * while grey. `send-button.spec.tsx` holds these classes to the anatomy.
  * Round and concentric with the box it sits flush in (`rounded-send`,
  * #7599), grey with its reason on hover while there is nothing to send
  * (Paul, 2026-11-28), the main button when it is ready, and a check while
@@ -17,7 +31,7 @@ export function SendButton({
   blocked,
   reason,
   reasonId,
-  editing = false,
+  glyph = "send",
   onClick,
 }: {
   label: string;
@@ -26,9 +40,11 @@ export function SendButton({
   reason: string | null;
   /** The id of the element that holds `reason` for a screen reader. */
   reasonId: string;
-  editing?: boolean;
+  /** An up arrow, or a check while it saves an edit. */
+  glyph?: "send" | "save";
   onClick: () => void;
 }) {
+  const Glyph = COMPOSER_GLYPH[composerAnatomy.glyph[glyph]];
   return (
     <HoverWord word={reason} steady>
       <button
@@ -36,6 +52,7 @@ export function SendButton({
         aria-label={label}
         aria-disabled={blocked}
         aria-describedby={reason ? reasonId : undefined}
+        data-glyph={composerAnatomy.glyph[glyph]}
         onClick={onClick}
         className={cn(
           "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-send fr:border-0 fr:p-0",
@@ -45,11 +62,7 @@ export function SendButton({
           FOCUS_CLASS,
         )}
       >
-        {editing ? (
-          <Check aria-hidden="true" className="fr:size-icon-small" />
-        ) : (
-          <ArrowUp aria-hidden="true" className="fr:size-icon-small" />
-        )}
+        <Glyph aria-hidden="true" className="fr:size-icon-small" />
       </button>
     </HoverWord>
   );

@@ -30,6 +30,8 @@ import {
 } from "./testing/harness.js";
 import {
   createTimings,
+  poolWaited,
+  poolWaitsRead,
   metered,
   once,
   meteredDb,
@@ -166,8 +168,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // their fix views and presses, today's merges and the titles of what rows wait on.
   // Measured 15. Since #7600 it also reads what was the Inbox's (home.ts `waitingOn` for agents, gaps, by-hand issues and
   // stuck claims, what an answer to each question does now, and the cards answered today): measured 28, where the
-  // Inbox's own read was 29.
-  "/work.json": 28,
+  // Inbox's own read was 29. One more for the steps started on an epic's go (#7017, goes.ts `goStarts`), read beside the others.
+  "/work.json": 29,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,
@@ -221,7 +223,7 @@ describe("the meter", () => {
     });
     expect(meter.queries).toBe(3);
     expect(serverTiming(meter)).toMatch(
-      /^total;dur=[\d.]+, db;dur=[\d.]+;desc="3 queries, [23] waves", gh;dur=0, other;dur=[\d.]+$/,
+      /^total;dur=[\d.]+, db;dur=[\d.]+;desc="3 queries, [23] waves", pool;dur=0;desc="added up over its queries", gh;dur=0;desc="0 calls", other;dur=[\d.]+$/,
     );
   });
 
@@ -254,12 +256,28 @@ describe("the meter", () => {
     expect(meter.waves).toBe(3);
     // Busy 0-40 and 50-100: 90 of 120, so 30 left (the gap at 40-50 and the 20 at the end).
     expect(walls(meter)).toEqual({ total: 120, db: 70, gh: 30, other: 30 });
-    expect(serverTiming(meter)).toBe('total;dur=120, db;dur=70;desc="4 queries, 3 waves", gh;dur=30, other;dur=30');
-    expect(logFields(meter)).toEqual({ db_wall_ms: 70, queries: 4, waves: 3, gh_ms: 30, other_ms: 30 });
+    expect(meter.ghCalls).toBe(1);
+    expect(serverTiming(meter)).toBe('total;dur=120, db;dur=70;desc="4 queries, 3 waves", pool;dur=0;desc="added up over its queries", gh;dur=30;desc="1 calls", other;dur=30');
+    expect(logFields(meter)).toEqual({ db_wall_ms: 70, queries: 4, waves: 3, pool_ms: 0, gh_ms: 30, gh_calls: 1, other_ms: 30 });
     // A query still in flight counts up to the moment asked.
     begin(meter, "db");
     now = 130;
     expect(walls(meter)).toEqual({ total: 130, db: 80, gh: 30, other: 30 });
+  });
+
+  it("adds a query's wait for a pool connection to its request, and keeps every wait for Speed's stats (#7665)", async () => {
+    const meter = await metered(async (meter) => {
+      poolWaited(40);
+      poolWaited(60);
+      return meter;
+    });
+    expect(meter.poolMs).toBe(100);
+    expect(serverTiming(meter)).toContain('pool;dur=100;desc="added up over its queries"');
+    // A background job's wait has no request, and is kept for the stats all the same.
+    poolWaited(500);
+    const read = poolWaitsRead();
+    expect(read?.p95Ms).toBeGreaterThanOrEqual(500);
+    expect(read?.count).toBeGreaterThanOrEqual(3);
   });
 
   it("shares a read made twice in a request that only reads, and never in one that writes", async () => {
@@ -273,12 +291,13 @@ describe("the meter", () => {
   it("keeps the slowest pages with their median, worst and queries, and the database round trip", () => {
     let loop: { p99Ms: number; maxMs: number } | null = null;
     let clock = 0;
-    const timings = createTimings({ most: 4, loop: () => loop, clock: () => clock });
+    const timings = createTimings({ most: 4, loop: () => loop, pool: () => null, clock: () => clock });
     expect(timings.read()).toEqual({
       slowest: [],
       roundTrip: null,
       loop: null,
       series: [],
+      pool: null,
     });
     loop = { p99Ms: 1.5, maxMs: 30 };
     timings.record({ path: "/hub", ms: 10, queries: 4 });
@@ -307,6 +326,7 @@ describe("the meter", () => {
         { at: 300_000, medianMs: 90 },
         { at: 600_000, medianMs: 20 },
       ],
+      pool: null,
     });
   });
 
@@ -367,7 +387,7 @@ describe("every answer carries its timing", () => {
     for (const response of answers) {
       const { header, total, queries } = timingOf(response);
       expect(header).toMatch(
-        /^total;dur=[\d.]+, db;dur=[\d.]+;desc="\d+ queries, \d+ waves", gh;dur=[\d.]+, other;dur=[\d.]+$/,
+        /^total;dur=[\d.]+, db;dur=[\d.]+;desc="\d+ queries, \d+ waves", pool;dur=[\d.]+;desc="added up over its queries", gh;dur=[\d.]+;desc="\d+ calls", other;dur=[\d.]+$/,
       );
       expect(total).toBeGreaterThanOrEqual(0);
       expect(queries).toBeGreaterThanOrEqual(0);

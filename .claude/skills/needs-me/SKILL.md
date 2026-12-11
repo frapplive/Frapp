@@ -44,7 +44,8 @@ except open `[human]` items, which count at any age.
 
 The two `fp=… in:body` searches may miss older markers written as HTML comments; whether search
 indexes comment text hasn't been re-measured. The `[human]` and `[pr-followup]` title prefixes are
-reliable, so lean on the Human Action List and the triage inbox to cover the gap, and never conclude
+reliable, so lean on the Human Action List and an `in:title "[human]"` search to cover the gap (since
+2026-12-10 `[human]` items leave the triage inbox for the Backlog, #7651), and never conclude
 from an empty `fp=` result that nothing is waiting.
 
 Then:

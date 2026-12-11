@@ -107,6 +107,8 @@ const card = {
   pull: null,
   returned: null,
   carryOn: false,
+  go: null,
+  givesGo: false,
     finding: false,
   askedFrom: null,
   answerHandedAt: null,

@@ -494,17 +494,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     params: Object.values(P.photos),
     ids: [P.photos.album],
     frapp: [
+      // An album (3H, #7694); its Add photos is opened from the album.
       {
         when: [P.photos.album],
-        pathname: "/photo-album",
+        pathname: "/x/photo-album",
         params: { [P.photos.album]: "id" },
         implied: [P.photos.panel],
       },
     ],
-    frappMissing: {
-      [P.photos.album]:
-        "Photos has no new-look screen yet: an album opens today's /photo-album, pushed over the chat, rather than a signed-out browser.",
-    },
     phone: [
       // `panel=add` is web's Add photos over the album, which the phone
       // opens from the album's own +: implied, so the link still lands.

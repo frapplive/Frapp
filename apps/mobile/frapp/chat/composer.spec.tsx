@@ -1,3 +1,4 @@
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -12,6 +13,14 @@ const state = vi.hoisted(() => ({
   permissions: ["polls:create"] as string[] | undefined,
   permissionsFailed: false,
   modules: "ready" as "ready" | "loading" | "offline" | "error",
+  // The home bar's inset (#7626: the composer owns its bottom edge).
+  inset: 0,
+}));
+
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaProvider: "SafeAreaProvider",
+  SafeAreaView: "SafeAreaView",
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: state.inset, left: 0 }),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -112,9 +121,22 @@ import {
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
-import { opacity, radius, sendCorner, size } from "@/frapp/theme";
+import {
+  composerAnatomy,
+  opacity,
+  radius,
+  sendCorner,
+  size,
+} from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
+import { Symbol } from "@/frapp/ui/symbol";
+import {
+  COMPOSER_STATES,
+  composerStateSends,
+  composerStateTarget,
+  type ComposerState,
+} from "@repo/chat-core/composer-states";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import {
   type ComposerAttach,
@@ -276,7 +298,7 @@ describe("the composer's plus on the phone", () => {
       expect(
         flat(typeof style === "function" ? style({ pressed: false }) : style)
           .borderRadius,
-      ).toBe(sendCorner(size.controlSmall));
+      ).toBe(sendCorner(composerAnatomy.control));
     }
   });
 
@@ -463,7 +485,7 @@ describe("the composer's plus on the phone", () => {
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe("Add someone first");
     // Grey, but still takes the press that says why.
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     expect(said()).toHaveLength(0);
     await press(COMPOSER_WORDS.send);
     expect(onSend).not.toHaveBeenCalled();
@@ -471,7 +493,7 @@ describe("the composer's plus on the phone", () => {
     // Met: the line goes and Send sends.
     await draw({ draft: "Rides at six?", needs: null, onSend });
     expect(said()).toHaveLength(0);
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(onSend).toHaveBeenCalledTimes(1);
   });
@@ -503,7 +525,7 @@ describe("the composer's plus on the phone", () => {
 
   it("sends photos with no words, and waits while one is still going up", async () => {
     await draw({ attach: attachOf({ photos: [photo("p1")] }) });
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
 
     await draw({ attach: attachOf({ photos: [photo("p1", "uploading")] }) });
     const [going] = byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)));
@@ -511,10 +533,13 @@ describe("the composer's plus on the phone", () => {
     expect(going!.props.style).toEqual(
       expect.arrayContaining([{ opacity: opacity.away }]),
     );
-    expect(sendButton().props.disabled).toBe(true);
+    // Grey, and a press says why over the box (#7626, as web's).
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe(
       COMPOSER_WORDS.stillUploading,
     );
+    await press(COMPOSER_WORDS.send);
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.stillUploading);
   });
 
   it("tries a photo that didn't upload again on a tap", async () => {
@@ -824,7 +849,7 @@ describe("a message waiting to be forwarded on the phone", () => {
   it("draws no strip with nothing waiting", async () => {
     await draw({ target: null });
     expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(0);
-    expect(sendButton().props.disabled).toBe(true);
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
   });
 
   it("is removed by its own button, and nothing is forwarded", async () => {
@@ -841,7 +866,7 @@ describe("a message waiting to be forwarded on the phone", () => {
     const onSend = vi.fn();
     const onCancelTarget = vi.fn();
     await draw({ onForward, onSend, onCancelTarget });
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(onForward).toHaveBeenCalledWith("m1", "", []);
     // Never as a message of its own.
@@ -866,7 +891,7 @@ describe("a message waiting to be forwarded on the phone", () => {
       0,
     );
     // A photo still going up doesn't hold a forward, which carries none.
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     // Drawn again once nothing waits.
     await draw({ attach, target: null });
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
@@ -1049,7 +1074,7 @@ describe("minutes waiting to be sent on the phone", () => {
     const onSend = vi.fn();
     const onCancelTarget = vi.fn();
     await draw({ onSendMinutes, onForward, onSend, onCancelTarget });
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(onSendMinutes).toHaveBeenCalledWith("meeting-1", "", []);
     expect(onForward).not.toHaveBeenCalled();
@@ -1348,5 +1373,200 @@ describe("a thread reply's GIF (useThreadGifAttach)", () => {
       );
     });
     expect(seen).toBeNull();
+  });
+});
+
+/**
+ * The state contract (#7626): the phone's composer drawn in every state of
+ * the shared list, with the parts, their order, Send's state, what a press
+ * does and its glyph that web's composer is held to as well
+ * (`apps/web/frapp/chat/composer-files.spec.tsx`). A shell that drifts
+ * fails here, in the required test job.
+ */
+describe("the phone's composer against the shared composer states", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const drawState = async (s: ComposerState) => {
+    const { input } = s;
+    const handlers = {
+      onSend: vi.fn(),
+      onSaveEdit: vi.fn(async () => undefined),
+      onForward: vi.fn(async () => undefined),
+      onSendMinutes: vi.fn(async () => undefined),
+      onCancelTarget: vi.fn(),
+    };
+    const attach = attachOf({
+      photos: Array.from({ length: input.files }, (_, i) =>
+        photo(`p${i}`, input.uploading ? "uploading" : "ready"),
+      ),
+      pickPhotos: input.adds.photos ? vi.fn() : null,
+      gif: input.adds.gif
+        ? { provider: "KLIPY", send: vi.fn(), off: null }
+        : null,
+    });
+    const ui = (
+      <FrappUi>
+        <Composer
+          placeholder="Message # Brothers"
+          draft={input.target === "edit" ? "" : input.text}
+          onDraft={vi.fn()}
+          canSend={input.canSend}
+          error={input.error}
+          mentions={null}
+          hold={input.hold}
+          needs={input.needs}
+          busy={input.busy}
+          attach={attach}
+          target={composerStateTarget(input.target)}
+          {...handlers}
+        />
+      </FrappUi>
+    );
+    await act(async () => {
+      tree = create(ui);
+    });
+    // An edit opens on the message's words; the state's are typed over them.
+    if (input.target === "edit") {
+      const field = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === "composer-field",
+      );
+      await act(async () => field.props.onChangeText(input.text));
+    }
+    return handlers;
+  };
+  const inOrder = (ids: readonly string[]) =>
+    tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          ids.includes(node.props.testID as string),
+      )
+      .map((node) => node.props.testID as string);
+  const send = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "send-button",
+    );
+
+  it.each(COMPOSER_STATES.map((s) => [s.name, s] as const))(
+    "%s",
+    async (_name, s) => {
+      const handlers = await drawState(s);
+      const parts = ["drop", "error", "staged", "target", "status", "box"];
+      expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
+        s.expect.parts.map((part) => `composer-${part}`),
+      );
+      const box = {
+        plus: "composer-plus",
+        field: "composer-field",
+        send: "send-button",
+      };
+      expect(inOrder(Object.values(box))).toEqual(
+        s.expect.box.map((part) => box[part]),
+      );
+      expect(send().props.accessibilityState.disabled).toBe(
+        s.expect.send === "off",
+      );
+      expect(send().findByType(Symbol).props.name).toBe(
+        composerAnatomy.glyph[s.expect.glyph],
+      );
+      // Only an inert Send sets `disabled`, which React Native would read
+      // over `accessibilityState` (#7626 review).
+      expect(send().props.disabled).toBe(
+        s.expect.press === "wait" ? true : undefined,
+      );
+
+      await act(async () => send().props.onPress());
+      const said = screenText(tree!);
+      const calls = {
+        send: handlers.onSend,
+        save: handlers.onSaveEdit,
+        forward: handlers.onForward,
+        minutes: handlers.onSendMinutes,
+      };
+      const went = Object.values(calls).reduce(
+        (sum, handler) => sum + handler.mock.calls.length,
+        0,
+      );
+      switch (s.expect.press) {
+        case "send":
+          expect(
+            calls[composerStateSends(s.input.target)],
+          ).toHaveBeenCalledOnce();
+          expect(went).toBe(1);
+          break;
+        case "needs":
+          expect(went).toBe(0);
+          expect(said).toContain(s.input.needs!);
+          break;
+        case "say":
+          expect(went).toBe(0);
+          expect(inOrder(["composer-status"])).toHaveLength(1);
+          break;
+        case "wait":
+          expect(went).toBe(0);
+          break;
+      }
+    },
+  );
+});
+
+/**
+ * The composer's own edges on the phone (#7626): the anatomy's gap over its
+ * first part, and under the box the home bar's inset with the keyboard down
+ * or one gap over the keyboard with it up (an iPhone here). The screens it
+ * sits in add nothing.
+ */
+describe("the phone composer's edges", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    state.inset = 0;
+    vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+  });
+  const wrap = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Composer
+            placeholder="Message # Brothers"
+            draft=""
+            onDraft={vi.fn()}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={null}
+          />
+        </FrappUi>,
+      );
+    });
+    const node = tree!.root.find(
+      (n) => typeof n.type === "string" && n.props.testID === "composer",
+    );
+    return Object.assign({}, ...[node.props.style].flat(2)) as Record<
+      string,
+      unknown
+    >;
+  };
+
+  it("sits clear of the home bar with the keyboard down", async () => {
+    state.inset = 34;
+    const style = await wrap();
+    expect(style.paddingBottom).toBe(34);
+    expect(style.paddingTop).toBe(composerAnatomy.above);
+  });
+
+  it("rests one gap over an iPhone's keyboard, the home bar's inset dropped", async () => {
+    state.inset = 34;
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    const style = await wrap();
+    expect(style.paddingBottom).toBe(composerAnatomy.edge);
   });
 });

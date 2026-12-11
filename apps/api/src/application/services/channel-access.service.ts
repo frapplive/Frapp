@@ -220,8 +220,8 @@ export interface ChannelMemberEntry {
    */
   role_name: string | null;
   /**
-   * The member's title: their highest-ranked role's name, or `null` for the
-   * Everyone role (no title) or no role.
+   * The member's title: their highest-ranked office's name (`officeTitle`,
+   * #7635), or `null` when they hold no office.
    */
   title: string | null;
   /** The highest tier any of their roles is in, the group the list files them under; `null` for none. */

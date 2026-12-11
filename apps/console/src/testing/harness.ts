@@ -39,10 +39,33 @@ function wrap(queryable: Queryable, transaction: Db["transaction"], close: Db["c
   };
 }
 
-/** A real Postgres, in this process, with the console's migrations applied. */
-export async function testDatabase(): Promise<Db> {
-  const pglite = new PGlite();
-  const db = wrap(
+/**
+ * The console's migrations applied once per test worker, kept as a data
+ * directory each test's database starts from (#7688). Starting a PGlite and
+ * replaying every migration cost about two seconds a test, and the suite's
+ * four hundred database tests ran past CI's limit; a copy of a migrated
+ * database starts in about a quarter of a second, with the same rows.
+ */
+let migrated: Promise<Blob> | null = null;
+
+function migratedDataDir(): Promise<Blob> {
+  migrated ??= (async () => {
+    const pglite = new PGlite();
+    await migrate(dbOf(pglite), readMigrations(MIGRATIONS));
+    const dataDir = await pglite.dumpDataDir("none");
+    await pglite.close();
+    return dataDir;
+  })();
+  // A failed template is not kept, so the next test tries again and reports its own error.
+  migrated.catch(() => {
+    migrated = null;
+  });
+  return migrated;
+}
+
+/** A PGlite as the console's `Db`, its transactions included. */
+function dbOf(pglite: PGlite): Db {
+  return wrap(
     pglite,
     (work) =>
       pglite.transaction((tx) =>
@@ -56,8 +79,11 @@ export async function testDatabase(): Promise<Db> {
       ) as Promise<never>,
     () => pglite.close(),
   );
-  await migrate(db, readMigrations(MIGRATIONS));
-  return db;
+}
+
+/** A real Postgres, in this process, with the console's migrations applied. */
+export async function testDatabase(): Promise<Db> {
+  return dbOf(new PGlite({ loadDataDir: await migratedDataDir() }));
 }
 
 /** The session's token in the first form on a page that has one. */

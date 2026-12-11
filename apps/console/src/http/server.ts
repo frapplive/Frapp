@@ -28,7 +28,7 @@ const JOBS_TICK_MS = 60_000;
 /** How often answered `ask` cards nobody took are swept for a resume (cards.ts `sweep`). */
 const RESUME_SWEEP_MS = 300_000;
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
-import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
+import { MARK_512_PNG, MARK_ICO, MARK_MASKABLE_PNG, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type Person, type WaitingKind } from "../home.js";
 import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
@@ -48,7 +48,7 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
@@ -93,6 +93,8 @@ import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
+import { MANIFEST_PATH, MARK_512_PATH, MARK_MASKABLE_PATH, webManifest } from "./web-manifest.js";
+import { createOpens, parseOpens, type Opens } from "../opens.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
@@ -146,6 +148,8 @@ export interface AppOptions {
   connectionsChanged?: (provider: Provider) => void;
   /** Where each request's time is kept for Health (timing.ts); made here when not given. */
   timings?: Timings;
+  /** What browsers measured opening each page (opens.ts, #7665); made here when not given. */
+  opens?: Opens;
   /** The official Claude CLI on the machine (claude-cli.ts, #7467 step 0); made from the machine's environment when not given. */
   cli?: Cli;
   /** The longest a read is kept (fact-cache.ts), unless something it shows is announced as changed first. A test that writes the database behind the console's back sets 0, which keeps none. */
@@ -165,7 +169,7 @@ export interface AppOptions {
  */
 const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   // Not `no-referrer`: under that policy a browser sends `Origin: null` with
   // the console's own form posts, which the write check below must refuse.
@@ -237,6 +241,7 @@ const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 const HOOKS_AT_ONCE = 4;
 /** The shape of GitHub's signature header; anything else is refused before a byte of the body is read. */
 const HOOK_SIGNATURE = /^sha256=[0-9a-f]{64}$/;
+const WEB_MANIFEST = webManifest();
 const etagOf = (body: string | Buffer) => `"${createHash("sha256").update(body).digest("base64url").slice(0, 16)}"`;
 const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string }> = {
   "/assets/console.css": { body: STYLES, type: "text/css; charset=utf-8", etag: etagOf(STYLES) },
@@ -246,6 +251,10 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
   "/assets/mark.png": { body: MARK_PNG, type: "image/png", etag: etagOf(MARK_PNG) },
   // A phone's home screen: square and with nothing see-through, because the phone rounds it and paints black where it can see through.
   "/assets/mark-touch.png": { body: MARK_TOUCH_PNG, type: "image/png", etag: etagOf(MARK_TOUCH_PNG) },
+  // The console installed as an app (#7021): its manifest, read before anyone signs in, and the icons it names.
+  [MANIFEST_PATH]: { body: WEB_MANIFEST, type: "application/manifest+json", etag: etagOf(WEB_MANIFEST) },
+  [MARK_512_PATH]: { body: MARK_512_PNG, type: "image/png", etag: etagOf(MARK_512_PNG) },
+  [MARK_MASKABLE_PATH]: { body: MARK_MASKABLE_PNG, type: "image/png", etag: etagOf(MARK_MASKABLE_PNG) },
   // Asked for by address alone, before any page has been read.
   "/favicon.ico": { body: MARK_ICO, type: "image/x-icon", etag: etagOf(MARK_ICO) },
 };
@@ -332,6 +341,7 @@ export function createApp(options: AppOptions) {
   // Every call counts against the request it runs for (timing.ts), whichever piece of the server makes it.
   const db = meteredDb(options.db);
   const timings = options.timings ?? createTimings();
+  const opens = options.opens ?? createOpens();
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
   const log = options.log ?? ((line: string) => console.log(line));
@@ -737,6 +747,14 @@ export function createApp(options: AppOptions) {
     if (meter) meter.signedIn = true;
 
     if (liveRoute.signedIn(request, response, url, found.session)) return;
+    // What the browser measured opening pages (#7665, web/opens.ts): numbers only, from the console's own page. Answered
+    // here, before the sidebar is read for a page and before a write announces a change, which this is not: announcing
+    // would mark every open tab's reads stale for a report about speed.
+    if (method === "POST" && path === OPENS_PATH) {
+      const form = await requireCsrf(request, found.session);
+      opens.record(parseOpens(form.get("opens")));
+      return send(response, 204, "", {}, "text/plain");
+    }
     // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
     // Queue and Pull requests became Work (#7420): an old link lands on its row or its section there.
     const onWork = reading ? workFrom(path, url.searchParams) : null;
@@ -753,7 +771,9 @@ export function createApp(options: AppOptions) {
     if (reading && path === HEALTH_PATH && url.searchParams.get("errors") === "all") return redirect(response, `${ERRORS_PATH}${url.search}`);
     if (reading && movedRoute(path)) {
       if (!web) return send(response, 503, messagePage("Unavailable", "This build of the console has no pages bundle. Build it with: npm run build -w frapp-console"));
-      return send(response, 200, appShell(found.session.csrfToken, web));
+      // The page's first reads go out with the page (#7665): its own, and the sidebar's.
+      const first = movedRoute(path)?.read(url.searchParams, path).url;
+      return send(response, 200, appShell(found.session.csrfToken, web, [...(first ? [first] : []), SHELL_READ.url]));
     }
     if (reading && path === SHELL_READ.url) {
       const person = personFor(config, found.session);
@@ -856,7 +876,7 @@ export function createApp(options: AppOptions) {
       // The owner's answer carries "Connect Vercel" when its key is not stored, so it is kept apart from everyone else's.
       return keptJson(request, response, read, String(person.owner), async () =>
         source === "console"
-          ? consoleSpeed(timings.read())
+          ? consoleSpeed(timings.read(), opens.read())
           : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner)), by(read));
     }
     if (path === `${ERRORS_PATH}.json`) {
@@ -1337,6 +1357,7 @@ export function createApp(options: AppOptions) {
     db,
     starts,
     queue,
+    log,
     cards,
     now,
     send,

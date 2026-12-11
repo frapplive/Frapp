@@ -4,6 +4,7 @@ import {
   RUSH_CONTACT_KIND_LABELS,
   RUSH_CONTACT_KINDS,
   RUSH_CONTACT_LOOKBACK_DAYS,
+  isRushWorkOpen,
   shiftRushDayKey,
 } from "@repo/validation";
 import {
@@ -270,7 +271,9 @@ export function useRushProspectThread({
     /** The role writes notes it can't read. */
     notesHidden: !!mode && !mode.read && mode.write,
     holdLine: !writable && (canWork || canWrite) ? hold : null,
-    logContact: writable && canWork,
+    // Nothing is left to log once the work is over (R15Recruit: an accepted
+    // prospect has "no Log a contact"; a closed one keeps only notes).
+    logContact: writable && canWork && isRushWorkOpen(candidate),
     composer: writable && canWrite,
   };
 }
@@ -321,6 +324,7 @@ export function useRushProspectThreadItems({
       candidate,
       contacts: contacts.data,
       notes: readNotes ? (notes.data ?? []) : [],
+      today: rushTodayKey(),
     }),
     origin: rushProspectOriginLine(candidate, form.data?.source_label ?? null),
     faces,

@@ -456,26 +456,28 @@ function Thread({
     >
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
         <View style={styles.fill}>{body}</View>
-        <View style={{ paddingBottom: insets.bottom }}>
-          {canReply ? (
-            <Composer
-              placeholder={SIDE_PANE_WORDS.threadPlaceholder}
-              draft={draft}
-              onDraft={setDraft}
-              onSend={sendDraft}
-              canSend={!!viewerId}
-              mentions={composerMentions}
-              error={null}
-              hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-              onTyping={thread.emitTyping}
-              attach={gifAttach}
-            />
-          ) : (
+        {canReply ? (
+          <Composer
+            placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+            draft={draft}
+            onDraft={setDraft}
+            onSend={sendDraft}
+            canSend={!!viewerId}
+            mentions={composerMentions}
+            error={null}
+            hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+            onTyping={thread.emitTyping}
+            attach={gifAttach}
+          />
+        ) : (
+          // The composer keeps itself clear of the home bar (#7626); the
+          // line in its place does the same.
+          <View style={{ paddingBottom: insets.bottom }}>
             <Text style={styles.refusal}>
               {COMPOSER_WORDS.readOnly(channel.name)}
             </Text>
-          )}
-        </View>
+          </View>
+        )}
       </KeyboardAvoidingArea>
       {reactors.sheet}
       {picker.node}
@@ -497,7 +499,8 @@ function ReplyLine({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingTop: space[1.5], paddingBottom: space[2] },
+  // No foot: the composer owns the gap over it (`composerAnatomy.above`, #7626).
+  list: { paddingTop: space[1.5] },
   center: {
     flex: 1,
     justifyContent: "center",

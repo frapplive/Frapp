@@ -88,7 +88,7 @@ const COMMIT_ENV_NAMES = ["DEPLOYED_GIT_COMMIT", "RENDER_GIT_COMMIT"];
  */
 const RESERVED_ENV_NAMES = new Set(["PORT", "K_SERVICE", "K_REVISION", "K_CONFIGURATION"]);
 const ENV_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const RUN_API = "https://run.googleapis.com/v2";
+export const RUN_API = "https://run.googleapis.com/v2";
 const SECRETS_API = "https://secretmanager.googleapis.com/v1";
 const OPERATION_POLL_INTERVAL_MS = 5_000;
 const OPERATION_TIMEOUT_MS = 10 * 60 * 1000;
@@ -98,7 +98,7 @@ const REVISION = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION";
 const shortName = (resource) => (typeof resource === "string" ? resource.split("/").pop() : "");
 
 
-function authed(token, init = {}) {
+export function authed(token, init = {}) {
   return { ...init, headers: { ...(init.headers ?? {}), Authorization: `Bearer ${token}`, Accept: "application/json" } };
 }
 
@@ -282,7 +282,8 @@ async function waitForOperation({ operation, token, what, fetchImpl = fetch, clo
   return result;
 }
 
-async function getService({ name, token, fetchImpl }) {
+/** The service resource, or null when there is no such service. */
+export async function getService({ name, token, fetchImpl }) {
   const response = await fetchWithRetry(`${RUN_API}/${name}`, authed(token), { fetchImpl });
   if (response.status === 404) return null;
   return readGoogleJson(response, `Cloud Run, reading ${shortName(name)}`);

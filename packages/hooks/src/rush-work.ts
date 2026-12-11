@@ -1,6 +1,6 @@
 import { statusOf } from "@repo/api-sdk";
 import { localIsoDate } from "@repo/formatting";
-import { rushBidWaiting } from "./rush-bids";
+import { rushBidWaiting, rushDayInSentence } from "./rush-bids";
 import { rushAddedByLine, rushProspectCount } from "./rush-pipeline";
 import type { RushContact, RushPipelineCandidate } from "./use-rush-pipeline";
 import {
@@ -38,17 +38,6 @@ type WorkCandidate = Pick<
   | "owner_id"
   | "owner_name"
 >;
-
-/**
- * `formatRushDay` inside a sentence: "Last contacted today", "Follow-up
- * tomorrow". Weekdays and months keep their capital.
- */
-export function rushDayInSentence(day: string, today: string): string {
-  const said = formatRushDay(day, today);
-  return said === "Today" || said === "Yesterday" || said === "Tomorrow"
-    ? said.toLowerCase()
-    : said;
-}
 
 /** "48 prospects · 3 follow-ups due today"; the second part only above 0. */
 export function rushListSubtitle(openCount: number, dueCount: number): string {

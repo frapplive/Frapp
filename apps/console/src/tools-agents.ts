@@ -8,7 +8,8 @@
  */
 
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
-import { answerOf, aroundCardWords, askedIt, CHANGE_STATES, mayAnswer, OPTIONS_MOST, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
+import { answerOf, aroundCardWords, askedIt, CHANGE_STATES, mayAnswer, OPTIONS_MOST, recommendedBuild, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
+import { goAbove, NEW_DECISION_RULE, type Go } from "./goes.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
@@ -148,6 +149,30 @@ const startOf = (start: StartRow) => ({
   ...(start.reason ? { reason: start.reason } : {}),
   at: start.at.toISOString(),
 });
+
+/**
+ * A step's plan that raises no new decision builds on the go above it (#7017): its card is answered with its recommended
+ * building option as the go's giver, through the one path a press takes (cards.ts `answer`), so parked, blockers, pacing
+ * and the meter hold as they do for a press. It stays a card when the recommended option does not build, when the go's
+ * giver may not answer it, or when the answer is refused; the answer says which.
+ */
+async function buildOnGo(context: ToolContext, go: Go, plan: number): Promise<{ used: true; on: number; by: string; state: "started" | "waiting" } | { used: false; on: number; why: string }> {
+  const card = context.cards ? await context.cards.forPlan(plan) : null;
+  if (!context.cards || !card || card.state !== "open") return { used: false, on: go.issue, why: "Its card could not be read, so it waits for a person." };
+  const option = recommendedBuild(card);
+  if (option === null) return { used: false, on: go.issue, why: "Its recommended option does not build, so it waits for a person." };
+  const giver = personFor({ allowlist: context.people }, { githubId: go.byGithubId, login: go.byLogin });
+  if (!mayAnswer(card, giver)) return { used: false, on: go.issue, why: `${go.byLogin} may not answer a card from this account, so it waits for a person.` };
+  try {
+    const answered = await context.cards.answer(card.id, { option, heldStaysOpen: true }, { githubId: giver.githubId, login: giver.login, owner: giver.owner, go: go.id });
+    if (!answered.done) return { used: false, on: go.issue, why: "Its card was already answered." };
+    return { used: true, on: go.issue, by: go.byLogin, state: answered.started ? "started" : "waiting" };
+  } catch (error) {
+    // Never thrown: the plan is already posted (post_plan), and its card waits for a person instead.
+    if (error instanceof NotStarted || error instanceof NotValid) return { used: false, on: go.issue, why: `Not started on the go: ${error.message}` };
+    return { used: false, on: go.issue, why: "Not started on the go: the console failed to answer its card, so it waits for a person." };
+  }
+}
 
 /** The account an agent named: by its name, and by its person when two people use the same name. */
 function named(all: readonly Account[], name: string, person: string | undefined, caller: { githubId: number }): Account {
@@ -488,11 +513,13 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Post your plan for an issue",
     description:
-      `For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Give "depth": "deep" to recommend the build run on the account's stronger task, for ${DEEP_WHEN}; everything else is standard. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.`,
+      `For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Give "depth": "deep" to recommend the build run on the account's stronger task, for ${DEEP_WHEN}; everything else is standard. Set "files_steps" when the plan's work is its issue's sub-issues (it files them or works through them): a yes on its card is then a go for their plans. On a step of an issue that has a go, "new_decision" is required: ${NEW_DECISION_RULE} Then check in as waiting_for_review and stop: a build is started separately, by a person, the session they speak to, or a go.`,
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
       plan: { type: "string", description: "The plan, in Markdown.", max: PLAN_MOST },
+      files_steps: { type: "boolean", description: "True when the plan's work is its issue's sub-issues (it files them, or works through them): a yes on its card is then a go, and each step's plan that raises no new decision builds on it with no card.", optional: true },
+      new_decision: { type: "boolean", description: `Required on a plan for an issue whose parent (or an issue above that) has a go; ignored elsewhere. ${NEW_DECISION_RULE}`, optional: true },
       question: { type: "string", description: 'What the card asks, in about twelve plain words. Left out, it asks "Build the plan for #N?".', max: 400, optional: true },
       options: {
         type: "list",
@@ -551,6 +578,9 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
       const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because }, { mayBuildNothing: investigating });
       const facts = planFacts({ outcome: args.outcome, changes: args.changes, you_will_see: args.you_will_see, pull: args.pull, size: args.size });
+      // A step of an issue with a go (#7017) says whether it raises a decision that go did not settle: asked before anything is posted.
+      const go = investigating ? null : await goAbove(context.db, found.number);
+      if (go && args.new_decision === undefined) throw new NotValid(`#${go.issue} above this issue has a go from ${go.byLogin}, so say whether this plan raises a new decision. ${NEW_DECISION_RULE}`);
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
@@ -561,6 +591,15 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         () => true,
         () => false,
       );
+      // The plan is posted: from here a failure is said in the answer, never thrown, since a second post would make a second plan.
+      const saidKept =
+        args.files_steps !== undefined || (go && args.new_decision !== undefined)
+          ? await context.db.query("update console.agent_plans set files_steps = $2, new_decision = $3 where id = $1", [plan, args.files_steps ?? null, go ? (args.new_decision ?? null) : null]).then(
+              () => true,
+              () => false,
+            )
+          : true;
+      const onGo = go && args.new_decision === false && !found.labels.includes("incident") ? await buildOnGo(context, go, plan) : null;
       return {
         issue: found.number,
         plan,
@@ -568,7 +607,12 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         depth: args.depth ?? "standard",
         card: { question: card.question, options: card.options.map((option) => option.label) },
         ...(factsKept ? {} : { facts_kept: false, facts_note: "The card was posted without its outcome, changes and size: they could not be stored. Its question and options show." }),
-        next: "Check in as waiting_for_review and stop. Do not start the build yourself.",
+        ...(onGo ? { go: onGo } : {}),
+        ...(saidKept ? {} : { steps_kept: false, steps_note: '"files_steps" and "new_decision" could not be stored, so a yes to this plan gives no go. The plan and its card were posted.' }),
+        next:
+          onGo?.used === true
+            ? `Its build was started on ${go?.byLogin ?? "the"}'s go of #${go?.issue ?? ""}, with no card. Check in as waiting_for_review and stop. Do not start the build yourself.`
+            : "Check in as waiting_for_review and stop. Do not start the build yourself.",
       };
     },
   }),

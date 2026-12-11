@@ -7,6 +7,7 @@ import {
   photoCountLabel,
   photosFailure,
   removeAlbumPhotoConfirm,
+  searchAlbumsLabel,
 } from "./photo-albums";
 
 describe("Photos' words (#6263)", () => {
@@ -14,6 +15,11 @@ describe("Photos' words (#6263)", () => {
     expect(photoCountLabel(0)).toBe("0 photos");
     expect(photoCountLabel(1)).toBe("1 photo");
     expect(photoCountLabel(12)).toBe("12 photos");
+  });
+
+  it("says how many albums Photos' search looks through", () => {
+    expect(searchAlbumsLabel(1)).toBe("Search 1 album");
+    expect(searchAlbumsLabel(6)).toBe("Search 6 albums");
   });
 
   it("names how many photos an add will take", () => {

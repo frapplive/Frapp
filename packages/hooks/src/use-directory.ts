@@ -23,14 +23,13 @@ import {
   can,
   compareRolesByRank,
   heldRoles,
-  isActiveRole,
   isBaseRole,
   needsBaseRole,
   PHONE_REACH_FILTER_OPTIONS,
   PHONE_REACH_LABEL,
   permissionsNotGivable,
   tierPositionsOf,
-  topRoleTitle,
+  officeTitle,
   type PhoneReachFilter,
 } from "@repo/validation";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
@@ -234,12 +233,6 @@ export function useDirectory(input: {
   const rankableRoles = useMemo(
     () => roles.filter((role) => !role.everyone),
     [roles],
-  );
-  // A title never names the Actives base role, which every active holds
-  // (R8Dir), as a row's line doesn't (`directoryRowLine`).
-  const titleRoles = useMemo(
-    () => rankableRoles.filter((role) => !isActiveRole(role)),
-    [rankableRoles],
   );
 
   const rowOf = (member: MemberProfile): DirectoryRow => {
@@ -627,9 +620,9 @@ export function useDirectory(input: {
     /** A member's phone reach, for an officer who sees the chapter's. */
     reachOf: (userId: string) =>
       seesPhoneReach ? reach?.byUserId.get(userId) : undefined,
-    /** A member's title, their highest-ranked office, once the roles and tiers are read. */
+    /** A member's title, their highest-ranked office (`officeTitle`), once the roles and tiers are read. */
     titleOf: (roleIds: readonly string[]): string | null =>
-      lineReady ? topRoleTitle(titleRoles, roleIds, positions) : null,
+      lineReady ? officeTitle(rankableRoles, roleIds, positions) : null,
     /** The roles a member holds, highest first, the Everyone role left out. */
     heldRolesOf: (roleIds: readonly string[]): ChapterRole[] =>
       heldRoles(rankableRoles, [...roleIds]).sort((a, b) =>

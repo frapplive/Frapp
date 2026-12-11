@@ -467,6 +467,24 @@ describe("Park on the Roadmap (#7068, #7181)", () => {
     expect((await roadmapOf(page)).quiet).toEqual([]);
   });
 
+  it("holds and releases an issue for the owner from its POSTs, with a reason, and starts nothing (#7035)", async () => {
+    const { post, issues, audited, origin, comments } = await signedIn([issue(5, { labelled: ["P2"] })]);
+    const json = { Origin: origin, Accept: "application/json" };
+    const bare = await post("/issues/5/hold", { reason: "  " }, json);
+    expect([bare.status, JSON.parse(bare.html)]).toEqual([422, { problem: "Say why it is held, in one line." }]);
+    const held = await post("/issues/5/hold", { reason: "spacing only" }, json);
+    expect([held.status, JSON.parse(held.html)]).toEqual([200, { notice: "Held #5", hold: { by: "octo-owner", at: NOON.toISOString(), reason: "spacing only" } }]);
+    expect(labelsOf(issues.get(5))).toEqual(["P2", "parked"]);
+    const released = await post("/issues/5/release", {}, json);
+    expect([released.status, JSON.parse(released.html)]).toEqual([200, { notice: "Hold released on #5", hold: null }]);
+    expect(labelsOf(issues.get(5))).toEqual(["P2"]);
+    expect(comments.get(5)?.map((comment) => comment.body.split(" No agent")[0]?.split(".")[0])).toEqual(["Held by octo-owner: spacing only", "Hold released by octo-owner"]);
+    expect((await audited()).map((row) => [row.action, row.detail.number])).toEqual([
+      ["issue_parked", 5],
+      ["issue_unparked", 5],
+    ]);
+  });
+
   it("needs the form's token", async () => {
     const { origin, issues } = await signedIn(quietEpic());
     const forged = await fetch(`${origin}/roadmap/50/park`, { method: "POST", redirect: "manual", headers: { Accept: "application/json" }, body: new URLSearchParams({}) });

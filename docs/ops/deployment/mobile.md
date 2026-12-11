@@ -826,6 +826,12 @@ production --runtime-version <version>` and `npm run eas -- update:republish --g
 The `preview` and `development` channels go through the same argument and env handling. There
 are no store-build records for those channels, so the native check is skipped there.
 
+A ring channel ([`apps/mobile/store/ring-channels.json`](../../../apps/mobile/store/ring-channels.json),
+#7638) is a second channel one profile's installed binaries can be switched to at runtime. The
+guard publishes to it exactly as to that profile's own channel (same environment, env and checks)
+and adds `EXPO_PUBLIC_FRAPP_RING=<ring>`. Today the only one is `staging-beta`, the staging
+profile's, for the ring proof; production has none until #7339 adds it.
+
 ### 6.8 Frapp Staging
 
 Frapp Staging is the second app that installs beside the store app and talks to staging

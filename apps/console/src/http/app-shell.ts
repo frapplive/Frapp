@@ -16,14 +16,25 @@ import { join } from "node:path";
 import { APP_ROOT_ID } from "../../web/routes.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import { escapeHtml } from "./text.js";
+import { APP_BACKGROUND, MANIFEST_PATH } from "./web-manifest.js";
 
-/** What every page of the console starts its `<head>` with, a server page (pages.ts `document`) and the React shell alike: how it is read, and the mark. */
+/**
+ * What every page of the console starts its `<head>` with, a server page (pages.ts `document`) and the React shell alike:
+ * how it is read, the mark, and what lets a phone install it as an app of its own (#7021). `viewport-fit=cover` lets the
+ * page draw under the notch and the home bar, so the styles pad those away with `env(safe-area-inset-*)`, which is
+ * always 0 without it. The status bar is see-through, over the body's own colour.
+ */
 export const PAGE_HEAD =
   `<meta charset="utf-8">` +
-  `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+  `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">` +
   `<meta name="robots" content="noindex">` +
   `<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
-  `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">`;
+  `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
+  `<link rel="manifest" href="${MANIFEST_PATH}">` +
+  `<meta name="theme-color" content="${APP_BACKGROUND}">` +
+  `<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">` +
+  `<meta name="apple-mobile-web-app-title" content="Console">` +
+  `<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">`;
 
 /** The bundle as the server holds it: each file's address and its bytes. */
 export interface WebAssets {
@@ -50,12 +61,19 @@ export function readWebAssets(directory: string): WebAssets | null {
  * The page a moved route answers with. It carries no inline script and no
  * style, as the content security policy requires, and nothing read from the
  * database but the session, so it is sent at once.
+ *
+ * `reads` are the JSON reads the page will make first: its own and the
+ * sidebar's (#7665). Each is preloaded, so the browser asks for it while the
+ * script downloads instead of after it has run, and the app's own fetch of
+ * the same address is handed that answer (web/api.ts `getJson` asks the same
+ * way: same-origin credentials, CORS mode).
  */
-export function appShell(csrfToken: string, assets: WebAssets): string {
+export function appShell(csrfToken: string, assets: WebAssets, reads: readonly string[] = []): string {
   return (
     `<!doctype html><html lang="en"><head>${PAGE_HEAD}` +
     `<meta name="console-csrf" content="${escapeHtml(csrfToken)}">` +
     `<title>Frapp Console</title>` +
+    reads.map((url) => `<link rel="preload" as="fetch" href="${escapeHtml(url)}" crossorigin="anonymous">`).join("") +
     `<link rel="stylesheet" href="${assets.style.path}">` +
     `<script type="module" src="${assets.script.path}"></script>` +
     // A browser that runs no script is told why the page is empty, and where the pages that need none are.

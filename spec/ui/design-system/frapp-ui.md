@@ -326,7 +326,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 ### Viewer
 
-One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), and later an album's and a task's.
+One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and later a task's.
 The screen draws what is open and its top bar inside it; the viewer owns the dim, the surface, the focus and closing.
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a press on the dim that starts and ends there close it; on closing the focus goes back to the thing it was showing.
@@ -413,6 +413,23 @@ Web's announcement is its toast library's own, the line and then the action's na
 On the phone, with VoiceOver or TalkBack on, a toast that has an action does not leave by itself: it stays until its action is pressed, it is dismissed, or a new toast replaces it, and it carries a Dismiss control (and answers VoiceOver's two-finger scrub) for that.
 It stays through a move to another screen too, so a screen that offers an action in a toast makes sure the action still makes sense from anywhere, or takes its toast down when it leaves.
 Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
+
+## Onboarding
+
+### House
+
+The house of rooms (#6559; boards `L-House2`, `M-Found`, `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`, `O-Paths`): the chapter as a house, carried on every onboarding screen and the officer checklist.
+One floor per class with the oldest at the top and the newest on the ground floor by the door; a lit room with a face (initials without a photo) for each member, a dark room for each personal invite still waiting, your room by the door in the chapter's colour, the chapter's mark in the gable.
+Alumni are never drawn, a class with no one active has no floor, and a member with no class (and, until an invite carries a class, everyone invited) sits on an unlabelled floor above the ground floor.
+Who lives where is `layoutHouse` in `@repo/hooks/house-layout`, so web (`apps/web/frapp/onboarding/house.tsx`) and the phone (`apps/mobile/frapp/onboarding/house.tsx`) draw one house; it reads `GET /v1/house` through `useHouse` and `houseInputFrom`.
+
+Its seven states are one value: `blueprint` (the founder's empty outline), `building` (the lights come on, one by one), `lit`, `arriving` (your room, with a ring and one ripple through the house), `greyed` (an expired invite: the lights go grey and your room loses its colour), `outline` (the gold outline, Frapp speaking before it knows you) and `newFaces` (back after time away, the members who joined since ringed).
+It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
+Its motion is opacity and transform only, from one clock: the Web Animations API on web, one Reanimated clock on the UI thread on the phone.
+
+**Frame budget:** 60 frames a second while 47 rooms light (Northfield's house, the gallery's last House sample), with no frame over 16.7ms once the lights start; the one frame that mounts the house comes before the first light.
+Web was measured on a production build at 4× CPU throttle (#6559): the light-up held 16.7ms at the median and the 95th percentile, with at most one 33ms frame in three runs, and the mount took one frame of 50 to 100ms.
+The phone's is timed by hand on the slowest phone in the chapter, from the gallery's House view.
 
 ## On the phone
 

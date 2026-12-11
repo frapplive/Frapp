@@ -592,8 +592,8 @@ jobs:
     if: ${{ !inputs.dry_run_only && inputs.scope != 'migrations-only' }}
     runs-on: ubuntu-latest
     environment: production
-    # The deploy job's own limit (105 minutes), its queue, then the upload.
-    timeout-minutes: 150
+    # The deploy job's own limit (140 minutes), its queue, then the upload.
+    timeout-minutes: 185
     permissions:
       contents: read
       # This run's jobs (to wait for the deploy), and the kept signed builds.

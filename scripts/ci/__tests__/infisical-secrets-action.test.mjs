@@ -304,6 +304,9 @@ describe("Infisical call sites", () => {
       // `inputs.environment` (#2805). Production's slug is `prod`.
       ["_deploy.yml", "deploy", "staging"],
       ["_deploy.yml", "deploy", "prod"],
+      // Production's pre-migration backup reads its destination from `staging`
+      // into a file (`export-file`), never the job env (#7639).
+      ["_deploy.yml", "deploy", "staging"],
       // The migration gates on pull_request read the published snapshot and
       // inject nothing (#2518). This is the read that publishes it, in the
       // `automation` environment (main-only, #2583). It injects both, because
@@ -312,6 +315,9 @@ describe("Infisical call sites", () => {
       ["migration-snapshot.yml", "publish", "prod"],
       ["staging-conformance.yml", "conformance", "staging"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
+      // The ring proof's web half (#7638) builds production's own commit, as `_deploy.yml`'s
+      // production site does, in the `production` environment. Deleted with the workflow.
+      ["ring-proof.yml", "web", "prod"],
       // Staging app's `record` writes the Frapp Staging builds a tester can
       // install into staging's database, with staging's service key (#6487).
       ["staging-app.yml", "record", "staging"],
@@ -343,7 +349,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 17);
+    assert.equal(actual.length, 19);
   });
 
   it("leaves no hand-written injection or preflight anywhere", () => {
@@ -677,7 +683,8 @@ describe("local actions resolve at every call site", () => {
     const verdicts = (text) => localActionCalls(text).map((c) => c.state);
 
     it("passes the file as it is", () => {
-      assert.deepEqual(verdicts(deploy), ["trusted", "trusted", "trusted"]);
+      // supabase-cli, the two injections, and production's backup destination (#7639).
+      assert.deepEqual(verdicts(deploy), ["trusted", "trusted", "trusted", "trusted"]);
     });
 
     it("fails without the move to the trusted ref", () => {

@@ -835,42 +835,44 @@ function Conversation({
       </View>
       {messageActions.node}
       {reactors.sheet}
-      <View style={{ paddingBottom: insets.bottom }}>
-        {/* Who is typing, over the composer, as the thread says it and
-            today's channel did (#7590). */}
-        <TypingLine
-          typingUsers={chat.typingUsers}
-          blockState={blockState}
-          viewerId={viewerId}
-          nameOf={(id) => people.nameOf?.(id) ?? ""}
-        />
-        {refusal ? (
+      {/* Who is typing, over the composer, as the thread says it and
+          today's channel did (#7590). */}
+      <TypingLine
+        typingUsers={chat.typingUsers}
+        blockState={blockState}
+        viewerId={viewerId}
+        nameOf={(id) => people.nameOf?.(id) ?? ""}
+      />
+      {refusal ? (
+        // The composer keeps itself clear of the home bar (#7626); the
+        // line in its place does the same.
+        <View style={{ paddingBottom: insets.bottom }}>
           <Text style={styles.refusal}>{refusal}</Text>
-        ) : (
-          <Composer
-            placeholder={
-              direct
-                ? COMPOSER_WORDS.personPlaceholder(title)
-                : COMPOSER_WORDS.channelPlaceholder(title)
-            }
-            draft={chat.draft}
-            onDraft={chat.setDraft}
-            onSend={sendDraft}
-            canSend={chat.canSend}
-            error={chat.sendError}
-            mentions={composerMentions}
-            draftPicks={chat.draftPicks}
-            onDraftPicksChange={chat.setDraftPicks}
-            attach={attach}
-            target={target}
-            onCancelTarget={cancelTarget}
-            onForward={sendForward}
-            onSendMinutes={sendMinutes}
-            onSaveEdit={saveEdit}
-            hold={forward.hold}
-          />
-        )}
-      </View>
+        </View>
+      ) : (
+        <Composer
+          placeholder={
+            direct
+              ? COMPOSER_WORDS.personPlaceholder(title)
+              : COMPOSER_WORDS.channelPlaceholder(title)
+          }
+          draft={chat.draft}
+          onDraft={chat.setDraft}
+          onSend={sendDraft}
+          canSend={chat.canSend}
+          error={chat.sendError}
+          mentions={composerMentions}
+          draftPicks={chat.draftPicks}
+          onDraftPicksChange={chat.setDraftPicks}
+          attach={attach}
+          target={target}
+          onCancelTarget={cancelTarget}
+          onForward={sendForward}
+          onSendMinutes={sendMinutes}
+          onSaveEdit={saveEdit}
+          hold={forward.hold}
+        />
+      )}
     </KeyboardAvoidingArea>
   );
 }

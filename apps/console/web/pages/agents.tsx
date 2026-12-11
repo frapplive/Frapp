@@ -6,6 +6,7 @@ import { postForm, ReadFailed } from "../api.js";
 import { useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { CardView, useCardAnswer } from "../kit/card.js";
+import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
 import { Menu } from "../kit/menu.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
@@ -125,32 +126,37 @@ export function AgentsAtWorkPage() {
 function MessageBox({ data }: { data: AgentData }) {
   const client = useQueryClient();
   const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
+  const press = usePress();
+  const key = `message-${data.id}`;
+  const sending = press.pending(key);
   const [said, setSaid] = useState<Exclude<MessageAnswer, { again: true }> | null>(null);
   const send = async () => {
-    if (sending || !text.trim()) return;
-    setSending(true);
+    if (!text.trim()) return;
     setSaid(null);
-    let answer: MessageAnswer;
-    try {
-      const response = await postForm(`${AGENTS_AT_WORK_PATH}/${data.id}/message`, { text });
-      answer = ((await response.json().catch(() => null)) as MessageAnswer | null) ?? {
-        problem: `The console answered ${response.status}.`,
-      };
-    } catch {
-      answer = { problem: "The console did not answer." };
-    }
-    // The same press received twice was sent once: the first answer stands.
-    if ("again" in answer) answer = { notice: "Message already sent" };
-    setSaid(answer);
-    if ("notice" in answer) setText("");
-    await Promise.all([
-      client.invalidateQueries({
-        queryKey: agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${data.id}`).key,
-      }),
-      client.invalidateQueries({ queryKey: SHELL_READ.key }),
-    ]);
-    setSending(false);
+    // Said in place, beside the box, so it is a quiet press: no toast, but its own timeout, and nothing else waits on it.
+    const outcome = await press.run(
+      key,
+      `Message to ${data.account}`,
+      async (signal): Promise<Outcome> => {
+        let answer: MessageAnswer;
+        try {
+          const response = await postForm(`${AGENTS_AT_WORK_PATH}/${data.id}/message`, { text }, signal);
+          answer = ((await response.json().catch(() => null)) as MessageAnswer | null) ?? {
+            problem: `The console answered ${response.status}.`,
+          };
+        } catch {
+          answer = { problem: signal.aborted ? TIMED_OUT : NO_ANSWER };
+        }
+        // The same press received twice was sent once: the first answer stands.
+        if ("again" in answer) answer = { notice: "Message already sent" };
+        if ("notice" in answer) setText("");
+        void client.invalidateQueries({ queryKey: agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${data.id}`).key });
+        void client.invalidateQueries({ queryKey: SHELL_READ.key });
+        return "notice" in answer ? { ok: true, words: answer.notice } : { ok: false, words: answer.problem };
+      },
+      { quiet: true },
+    );
+    if (outcome) setSaid(outcome.ok ? { notice: outcome.words ?? "" } : { problem: outcome.words });
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -182,7 +188,7 @@ function MessageBox({ data }: { data: AgentData }) {
           </span>
         ) : null}
         <span className="fx" />
-        <Button type="submit" disabled={sending}>
+        <Button type="submit" pending={sending}>
           {sending ? "Sending…" : "Send"}
         </Button>
       </div>
@@ -213,10 +219,7 @@ function AgentView({ id }: { id: string }) {
   });
   const back = useBack(AGENTS_AT_WORK_PATH);
   const reread = () => Promise.all([client.invalidateQueries({ queryKey: read.key }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
-  const { pressing, refused, problem, notice, answer } = useCardAnswer({
-    reread,
-    stillShown: (card) => client.getQueryData<AgentData>(read.key)?.card?.id === card,
-  });
+  const { chosen, refused, answer } = useCardAnswer({ reread });
   const missing = error instanceof ReadFailed && error.status === 404;
   useEffect(() => {
     document.title = `${data ? `${data.account} · ${data.title}` : missing ? "No such agent" : "Agent"} · Frapp Console`;
@@ -267,24 +270,14 @@ function AgentView({ id }: { id: string }) {
     <>
       {header}
       <div className="col">
-        {problem ? (
-          <p className="note bad" role="alert">
-            {problem}
-          </p>
-        ) : null}
-        {notice ? (
-          <p className="note" role="status">
-            {notice}
-          </p>
-        ) : null}
         <div className="g21">
           <div className="stack">
             {data.card ? (
               <CardView
                 key={data.card.id}
                 card={data.card}
-                pressing={pressing}
-                refused={refused?.card === data.card.id ? refused.words : null}
+                pending={chosen.get(data.card.id) ?? null}
+                refused={refused.get(data.card.id) ?? null}
                 onAnswer={(card, chosen, fields) => void answer(card, chosen, fields)}
               />
             ) : null}

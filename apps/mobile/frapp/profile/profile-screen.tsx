@@ -27,6 +27,7 @@ import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { pickAndSetProfilePhoto } from "@/lib/more/profile-photo";
 import { useChapterModules } from "../chat/chapter-modules";
+import { useRingProofAllowed } from "../dev/ring-proof";
 import {
   SHELL_PATHS,
   editProfilePath,
@@ -76,6 +77,7 @@ export function ProfileScreen() {
   const open = useShellNav();
   const { signOut } = useAuthSession();
   const { leave, leaving } = useLeavePreview();
+  const ringProof = useRingProofAllowed();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
   const member = useMemberByUserId(profile?.id ?? "").data;
@@ -147,6 +149,16 @@ export function ProfileScreen() {
       icon: "filter",
       onSelect: () => open(SHELL_PATHS.glassTest),
     },
+    // The ring proof (#7638): drawn for one tester's account on staging only.
+    ...(ringProof
+      ? [
+          {
+            label: "Ring switch test",
+            icon: "filter" as const,
+            onSelect: () => open(SHELL_PATHS.ringProof),
+          },
+        ]
+      : []),
     // Your corners and spacing (#6720). A row here until your Settings are
     // built and hold the page (#6456).
     {

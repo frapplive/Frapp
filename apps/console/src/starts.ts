@@ -25,12 +25,14 @@ import { clock, ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, startsHeld, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
 import { NotValid } from "./github-act.js";
+import { onHoldWords, type Hold } from "./hold-words.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { scheduledJobOf, type JobDefinition } from "./job-list.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
-import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
+import { dropGoOf, lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 import { markHanded, RESUME_HELD } from "./card-answers.js";
+import { NEW_DECISION_RULE } from "./go-rule.js";
 import { sessionIdIn } from "./session-key.js";
 import { SESSION_OF, WORK_NOT_OVER } from "./session-ties.js";
 import { STARTS_AN_HOUR } from "./settings.js";
@@ -437,6 +439,7 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "1. Call get_issue for the issue, and read it and its comments.",
     "2. Read AGENTS.md and the code the issue touches. Change no file and push nothing.",
     '3. Write a plan: what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. Post it with post_plan, call check_in with state "waiting_for_review", and stop.',
+    `4. With post_plan: set "files_steps" true when the plan's work is the issue's sub-issues (it files them, or works through them), so a yes on its card is a go for their plans. When the issue's parent, or an issue above it, has a go, post_plan asks for "new_decision". ${NEW_DECISION_RULE}`,
   ].join("\n"),
   build: [
     "This is a build start for the issue in this answer.",
@@ -640,24 +643,34 @@ export const INCIDENT_BUILD_STEPS = [
  * investigation posted, which `claim` checks (left out of `kind`, it is read as a plan).
  */
 export function notStartable(
-  item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean; /** Its open blockers (facts.ts `blockedBy`), when they were read. */ blockedBy?: readonly number[] },
+  item: {
+    number: number;
+    isPull: boolean;
+    state: string;
+    labels: readonly string[];
+    byHand: boolean;
+    /** Its open blockers (facts.ts `blockedBy`), when they were read. */
+    blockedBy?: readonly number[];
+    /** Who held it, when and why, when it is parked and that was read (work.ts `Item.hold`); a refusal names them (#7035). */
+    hold?: Hold | null;
+  },
   kind: AnyKind = "plan",
 ): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
   // A resume (#6887) picks up a plan's or a build's work on the same issue, which passed every other gate when it started.
   if (kind === "resume") {
-    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    if (item.state === "parked" || item.labels.includes("parked")) return onHoldWords(item.number, item.hold);
     return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
   }
   if (item.labels.includes("incident")) {
     if (kind !== "investigate" && kind !== "build") return `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
-    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    if (item.state === "parked" || item.labels.includes("parked")) return onHoldWords(item.number, item.hold);
     return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
   }
   if (kind === "investigate") return `#${item.number} is not an incident. Investigate is for an open incident.`;
   // The label, not the state: an issue in progress or in review keeps that state while it is parked.
-  if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+  if (item.state === "parked" || item.labels.includes("parked")) return onHoldWords(item.number, item.hold);
   if (item.byHand) return `#${item.number} is a person's to do by hand.`;
   // A new plan of an issue something still open blocks (#7181). A build is the yes to a plan already posted: it joins the
   // line and waits there until the blockers close (queue.ts), wherever the yes is given.
@@ -1711,14 +1724,15 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
       if (plan !== null) {
         // Its row in the start queue waits for a yes again, as the plan does (#7018).
         await lineUpGivenBack(tx, start, now);
-        await tx.query(
+        const { rows: opened } = await tx.query<{ id: string | number }>(
           "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, " +
-            "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, returned_start = $2 " +
+            "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, returned_start = $2, go_id = null " +
             "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
             // Only a card whose answer was this yes: an option that builds, or none (the yes given from the issue's page or a tool). A "Hold", or words typed, stays.
-            "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",
+            "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false)) returning id",
           [plan, start],
         );
+        for (const reopened of opened) await dropGoOf(tx, Number(reopened.id));
       }
       given.push({ start, issue: row.issue, plan });
     }

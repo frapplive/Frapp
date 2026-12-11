@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 
-import { App, routesFor } from "../app.js";
+import { App, hashGoingTo, routesFor } from "../app.js";
 import type { LiveSource } from "../live.js";
 import { createClient } from "../query.js";
 
@@ -22,7 +22,9 @@ export function draw(ui: ReactNode, { at = "/", client = createClient() }: { at?
 /** The whole app at an address, with a history kept in memory. */
 export function drawApp(at: string) {
   const client = createClient();
-  const router = createMemoryRouter(routesFor(client), { initialEntries: [at] });
+  const made: { router?: ReturnType<typeof createMemoryRouter> } = {};
+  const hash = hashGoingTo(() => made.router);
+  const router = (made.router = createMemoryRouter(routesFor(client, () => (made.router ? hash() : new URL(at, "http://console.test").hash)), { initialEntries: [at] }));
   return { ...render(<App client={client} router={router} />), client, router };
 }
 
@@ -44,6 +46,21 @@ export function answer(reads: Record<string, unknown>, status = 200, write?: (pa
     }),
   );
   return asked;
+}
+
+/** Holds every POST to `path` unanswered until the returned release is called; everything else is answered as before. */
+export function hold(path: string) {
+  const answered = globalThis.fetch;
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "POST" && String(input) === path) await held;
+      return answered(input, init);
+    }),
+  );
+  return release;
 }
 
 /** A live stream that sends what a spec tells it to. */

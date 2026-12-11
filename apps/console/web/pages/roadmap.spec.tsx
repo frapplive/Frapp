@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { RoadmapData, RoadmapEpic, ShellData, StuckRowData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
@@ -10,6 +10,7 @@ const epic = (number: number, over: Partial<RoadmapEpic> = {}): RoadmapEpic => (
   number,
   title: `Epic ${number}`,
   href: `/issues/${number}`,
+  go: null,
   bar: {
     segments: [
       { key: "done", count: 1 },
@@ -114,6 +115,9 @@ async function opened(at = "/roadmap", said: (path: string) => { status: number;
   return { asked, ...drawn };
 }
 
+/** The toast tray, where every press says how it ended (#7647). */
+const tray = () => within(screen.getByRole("log", { name: "Presses" }));
+
 const posts = (asked: readonly string[]) => asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").trim());
 
 describe("the Roadmap page (#7181)", () => {
@@ -161,15 +165,40 @@ describe("the Roadmap page (#7181)", () => {
   it("says where Start plan went, and stays on the Roadmap (#7420)", async () => {
     const { asked, router } = await opened("/roadmap", () => ({ status: 200, body: { notice: "#11 added · 3rd up next", href: "/work#row-12" } }));
     fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
-    expect((await screen.findByText("#11 added · 3rd up next")).getAttribute("role")).toBe("status");
+    expect(await tray().findByText("#11 added · 3rd up next")).toBeTruthy();
+    expect(tray().getByText("Sent: Start a plan on #11")).toBeTruthy();
     expect(router.state.location.pathname).toBe("/roadmap");
     expect(posts(asked)).toEqual(["POST /issues/11/start kind=plan&account="]);
   });
 
-  it("says a refused start on the page, and starts nothing else meanwhile", async () => {
+  it("says a refused start in its toast, with Retry", async () => {
     await opened("/roadmap", () => ({ status: 409, body: { problem: "#11 is closed." } }));
     fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Not started. #11 is closed.");
+    expect(await tray().findByText("Not started. #11 is closed.")).toBeTruthy();
+    expect(tray().getByRole("button", { name: "Retry: Start a plan on #11" })).toBeTruthy();
+  });
+
+  it("keeps the page live while one start is on its way: another epic's Start plan still posts (#7647)", async () => {
+    const twoStarts = { ...DATA, active: [epic(10), epic(40)] };
+    const held: { release?: () => void } = {};
+    const { asked } = await opened("/roadmap", undefined, twoStarts);
+    const answered = globalThis.fetch;
+    // The first start hangs until released; the answer table answers the rest.
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      input === "/issues/11/start"
+        ? new Promise<Response>((resolve) => {
+            held.release = () => resolve(new Response(JSON.stringify({ notice: "#11 added · 1st up next" }), { status: 200 }));
+          })
+        : answered(input, init),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start a plan on #11" }).getAttribute("aria-busy")).toBe("true"));
+    const other = screen.getByRole("button", { name: "Start a plan on #41" }) as HTMLButtonElement;
+    expect(other.disabled).toBe(false);
+    fireEvent.click(other);
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /issues/41/start kind=plan&account="]));
+    held.release?.();
+    expect(await tray().findByText("#11 added · 1st up next")).toBeTruthy();
   });
 
   it("opens the Stuck list on the page from the tile and from an epic's chip, with the tile's number of rows", async () => {
@@ -204,11 +233,11 @@ describe("the Roadmap page (#7181)", () => {
     const { asked, router } = await opened("/roadmap?show=stuck", said);
     const list = await screen.findByRole("region", { name: "Stuck" });
     fireEvent.click(within(list).getByRole("button", { name: "Give back: #102" }));
-    expect(await screen.findByText("Released #102")).toBeTruthy();
+    expect(await tray().findByText("Released #102")).toBeTruthy();
     fireEvent.click(within(list).getByRole("button", { name: "Fix checks: #401" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Not done on #401. Someone is on it.");
+    expect(await tray().findByText("Not done on #401. Someone is on it.")).toBeTruthy();
     fireEvent.click(within(list).getByRole("button", { name: "Restart: #101" }));
-    expect(await screen.findByText("#101 added · 1st up next")).toBeTruthy();
+    expect(await tray().findByText("#101 added · 1st up next")).toBeTruthy();
     expect(router.state.location.pathname).toBe("/roadmap");
     expect(posts(asked)).toEqual(["POST /inbox/stalls/102/release", "POST /pulls/401/fix", "POST /inbox/stalls/101/restart"]);
   });
@@ -221,8 +250,19 @@ describe("the Roadmap page (#7181)", () => {
     // Its stuck chip opens the list on this tab, and Close comes back to it.
     expect(within(idle).getByRole("link", { name: "1 stuck" }).getAttribute("href")).toBe("/roadmap?tab=quiet&show=stuck&epic=50");
     fireEvent.click(within(idle).getByRole("button", { name: "Park #50" }));
-    expect(await screen.findByText("Parked #50")).toBeTruthy();
+    expect(await tray().findByText("Parked #50")).toBeTruthy();
     expect(posts(asked)).toEqual(["POST /roadmap/50/park"]);
+  });
+
+  it("shows an epic's go, with Revoke only where the reader may take it back (#7017)", async () => {
+    const withGo = { ...DATA, active: DATA.active.map((one) => (one.number === 10 ? { ...one, go: { words: "Go by octo-owner, December 10", revoke: true } } : one.number === 20 ? { ...one, go: { words: "Go by octo-mate, December 9", revoke: false } } : one)) };
+    const { asked } = await opened("/roadmap", () => ({ status: 200, body: { notice: "Revoked the go on #10" } }), withGo);
+    const ten = await screen.findByRole("article", { name: "Epic 10" });
+    expect(within(ten).getByText("Go by octo-owner, December 10")).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: "Epic 20" })).queryByRole("button", { name: /Revoke/ })).toBeNull();
+    fireEvent.click(within(ten).getByRole("button", { name: "Revoke the go on #10" }));
+    expect(await screen.findByText("Revoked the go on #10")).toBeTruthy();
+    expect(posts(asked)).toEqual(["POST /roadmap/10/revoke-go"]);
   });
 
   it("offers no Park to anyone but the owner", async () => {

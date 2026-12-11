@@ -8,6 +8,7 @@ import { sweepTalk } from "./agent-talk.js";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
 import { closeIncluded } from "./close-included.js";
 import { closeOnMerge } from "./close-on-merge.js";
+import { sweepHolds } from "./holds.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
 import { createActs, type Acts } from "./github-act.js";
@@ -28,6 +29,7 @@ import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
 import { cliFromEnv } from "./claude-cli.js";
 import { METER_EVERY_MS, readMeters, sameReads, type MeterRead } from "./meter.js";
+import { poolWaited } from "./timing.js";
 import { connectionKey, createConnections, sentryLookup, vercelLookup, type KeySource, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
 import { oneAtATime, pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
@@ -45,7 +47,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const secrets = await loadSecrets({ projectId: config.gcpProjectId, env });
   const caPath = join(here, "supabase-ca.crt");
   const ca = existsSync(caPath) ? readFileSync(caPath, "utf8") : null;
-  const db = connect(secrets.databaseUrl, { ca });
+  const db = connect(secrets.databaseUrl, { ca, waited: poolWaited });
 
   const applied = await migrate(db, readMigrations(env.CONSOLE_MIGRATIONS ?? join(here, "migrations")));
   console.log(JSON.stringify({ event: "migrated", applied }));
@@ -84,6 +86,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
         if (items) {
           void closeMerged();
           void closeIncludedPulls();
+          void holdSweep();
         }
       };
       acts = createActs({ db, app, log: (line) => console.error(line) });
@@ -116,6 +119,34 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       console.error(JSON.stringify({ event: "close_on_merge_failed", reason: error instanceof Error ? error.message : String(error) }));
     } finally {
       closing = false;
+    }
+  };
+  // The owner's holds (holds.ts, #7035): a label set or taken off on GitHub is recorded, and each new hold is told to the
+  // agents on it. A change that arrives while a sweep runs is swept straight after it, not left for the next change.
+  let holding = false;
+  let holdAgain = false;
+  const holdSweep = async () => {
+    if (holding) {
+      holdAgain = true;
+      return;
+    }
+    holding = true;
+    try {
+      do {
+        holdAgain = false;
+        // Each pass's failure is its own: a change that came in while it ran is still swept after it.
+        try {
+          const swept = await sweepHolds({ db, now: new Date(), log: (line) => console.error(line) });
+          if (swept.found.length || swept.released.length || swept.told.length) {
+            console.log(JSON.stringify({ event: "holds_swept", ...swept }));
+            announce(live, ["issues", "agents"]);
+          }
+        } catch (error) {
+          console.error(JSON.stringify({ event: "hold_sweep_failed", reason: error instanceof Error ? error.message : String(error) }));
+        }
+      } while (holdAgain);
+    } finally {
+      holding = false;
     }
   };
   // What the console closes by itself after a merge: the open pull requests the merge already included (close-included.ts).

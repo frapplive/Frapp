@@ -35,6 +35,8 @@ const PAGE_PLACES: readonly ShellPlace[] = [
   "directory",
   "resources",
   "recruitment",
+  // The chapter's albums (Paul, 2026-12-11, the 3H sheet: P3HPhoneChapter).
+  "photos",
 ];
 
 /**
@@ -68,7 +70,7 @@ export function useHasChapterSettings(): boolean {
 /**
  * The chapter's page (R10Phones; Paul, 2026-11-30, 11:50 AM): everything
  * that is the chapter's, in one place. Its mark and name, then the
- * Directory, Resources and Recruitment, then Chapter settings and Switch
+ * Directory, Resources, Recruitment and Photos, then Chapter settings and Switch
  * chapter, each drawn only for someone who has it (`shellPlaces`).
  *
  * Switch chapter opens a sheet of the member's chapters: one short pick

@@ -49,6 +49,9 @@ export const PHOTOS_COPY = {
   emptyChapter: "No albums yet",
   emptyAlbum: "No photos yet",
   loadFailed: "Couldn't load Photos",
+  /** What a screen reader hears while the albums, or one album, load. */
+  loadingAlbums: "Loading albums",
+  loadingAlbum: "Loading album",
   albumLoadFailed: "Couldn't load this album",
   albumGone: "This album was deleted.",
   uploading: "Uploading",
@@ -86,6 +89,11 @@ export function photosFailure(what: string, detail: string): string {
 /** "1 photo", "12 photos". */
 export function photoCountLabel(count: number): string {
   return `${count} ${count === 1 ? "photo" : "photos"}`;
+}
+
+/** "Search 6 albums": Photos' search field says what it searches. */
+export function searchAlbumsLabel(count: number): string {
+  return `Search ${count} ${count === 1 ? "album" : "albums"}`;
 }
 
 /** The "Add N photos" button once some are picked, else "Add photos". */

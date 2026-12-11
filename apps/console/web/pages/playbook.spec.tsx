@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { LessonAnswer, LessonData, PlaybookData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
@@ -112,16 +112,42 @@ describe("one lesson (#7404)", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/playbook"));
   });
 
-  it("retires a disputed lesson from its State box and says so; a refusal says why", async () => {
+  it("retires a disputed lesson from its State box and says so in its toast; a refusal says why", async () => {
     let refuse = false;
     const { asked } = await opened("/playbook/4", (path) => (path === "/playbook/4/retire" ? { status: refuse ? 422 : 200, body: refuse ? { problem: "Not now." } : { notice: "Lesson retired" } } : undefined));
     const state = screen.getByRole("region", { name: "State" });
+    const tray = screen.getByRole("log", { name: "Presses" });
     fireEvent.click(within(state).getByRole("button", { name: "Retire" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Lesson retired");
+    expect(await within(tray).findByText("Lesson retired")).toBeTruthy();
     expect(posts(asked)).toEqual(["POST /playbook/4/retire"]);
     refuse = true;
     fireEvent.click(within(state).getByRole("button", { name: "Retire" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Not now.");
+    expect(await within(tray).findByText("Not now.")).toBeTruthy();
+    expect(within(tray).getByText("Not sent: Retire: lesson 4")).toBeTruthy();
+  });
+
+  it("keeps the lesson live while Retire is on its way: Mark as moved still posts (#7647)", async () => {
+    const held: { release?: () => void } = {};
+    const { asked } = await opened("/playbook/4?move=1", (path) => (path === "/playbook/4/moved" ? { status: 200, body: { notice: "Marked as moved into the repo" } } : undefined));
+    const answered = globalThis.fetch;
+    // Retire hangs until released; the answer table answers the rest.
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      input === "/playbook/4/retire"
+        ? new Promise<Response>((resolve) => {
+            held.release = () => resolve(new Response(JSON.stringify({ notice: "Lesson retired" }), { status: 200 }));
+          })
+        : answered(input, init),
+    );
+    const state = screen.getByRole("region", { name: "State" });
+    fireEvent.click(within(state).getByRole("button", { name: "Retire" }));
+    await waitFor(() => expect(within(state).getByRole("button", { name: "Retire" }).getAttribute("aria-busy")).toBe("true"));
+    const mark = within(state).getByRole("button", { name: "Mark as moved" }) as HTMLButtonElement;
+    expect(mark.disabled).toBe(false);
+    fireEvent.change(within(state).getByLabelText("Where it is in the repo"), { target: { value: "AGENTS.md" } });
+    fireEvent.click(mark);
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /playbook/4/moved where=AGENTS.md"]));
+    held.release?.();
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Lesson retired")).toBeTruthy();
   });
 
   it("asks where a lesson is in the repo from its menu, and posts it", async () => {

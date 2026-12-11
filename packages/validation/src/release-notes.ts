@@ -123,6 +123,13 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-11",
+    title: "New in this update",
+    changes: [
+      "Directory, Rush and Backwork upload in the new look now use the whole window with a member or file open.",
+    ],
+  },
+  {
     date: "2026-12-10",
     title: "New in this update",
     changes: [
@@ -133,6 +140,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Settings pages open faster in the new look, with each page's data loaded before you get there.",
       "Send in chat and Frapp Intelligence now follows the message box's corners: round by default, on web and phone.",
       "Directory: officers drag members into fraternal order, and Take attendance lists everyone in that order.",
+      "Directory: pledge classes are set up in the fraternal order view, which replaced Settings' Pledge class page.",
     ],
     web: [
       "Frapp links in a chat message now open in the same window instead of a new tab, so you keep your place.",

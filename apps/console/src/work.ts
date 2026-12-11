@@ -11,6 +11,7 @@
 
 import type { Db } from "./db.js";
 import { blockedBy, blockersNamed, pullNow, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
+import type { Hold } from "./hold-words.js";
 import { once } from "./timing.js";
 import { issueQuery } from "../web/routes.js";
 
@@ -28,7 +29,7 @@ export const isPriority = (value: string): value is Priority => (PRIORITIES as r
 /**
  * Where an open issue can be put on the board. The Backlog is the one without
  * a label. `parked` is not one of these: it is the owner's hold, a label that
- * sits on top of a state. Only `park` in github-act.ts adds it, for the owner alone, and the console never removes it.
+ * sits on top of a state. Only `park` in github-act.ts adds it and `unpark` takes it off, for the owner alone (#7035).
  */
 export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
 export type BoardState = (typeof BOARD_STATES)[number];
@@ -606,6 +607,8 @@ export interface Item {
   ready: Readiness | null;
   /** For an issue, the open issues that still block it (facts.ts `blockedBy`); empty for a pull request. */
   blockedBy: number[];
+  /** For a parked issue, who held it, when and why (holds.ts); "held on GitHub" (`by: null`) when the console has no record of who. Null otherwise. */
+  hold: Hold | null;
 }
 
 interface LinkedRecord {
@@ -631,6 +634,16 @@ const toLinked = (record: LinkedRecord): Linked => ({
 /** Unfinished work first, the furthest along at the top; then what is done. */
 const STATE_ORDER: Record<WorkState, number> = { in_review: 0, in_progress: 1, backlog: 2, triage: 3, parked: 4, done: 5, dropped: 6 };
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
+
+/** The hold in force on a parked issue (console.holds, 0049). One the console has no holder for reads as held on GitHub. */
+async function holdOf(db: Db, number: number): Promise<Hold> {
+  const { rows } = await db.query<{ reason: string | null; held_by_name: string | null; held_at: Date | string }>(
+    "select reason, held_by_name, held_at from console.holds where issue = $1 and released_at is null",
+    [number],
+  );
+  const row = rows[0];
+  return row?.held_by_name ? { by: row.held_by_name, at: new Date(row.held_at), reason: row.reason } : { by: null, at: null, reason: row?.reason ?? null };
+}
 
 export async function item(db: Db, number: number): Promise<Item | null> {
   const { rows } = await db.query<
@@ -671,6 +684,8 @@ export async function item(db: Db, number: number): Promise<Item | null> {
   ]);
   const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by }]);
   const labels = names(row.labels);
+  const held = !row.is_pull && labels.includes("parked");
+  const hold = held ? await holdOf(db, number) : null;
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
   const facts = row.is_pull ? factsOf(row) : null;
@@ -699,6 +714,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     facts,
     ready: row.is_pull && pullStateOf(row) === "open" ? readinessOf(facts) : null,
     blockedBy: blockers.get(number) ?? [],
+    hold,
   };
 }
 

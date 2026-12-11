@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 
 import { leave, postForm } from "../api.js";
@@ -7,6 +6,7 @@ import { Failed } from "../kit/failed.js";
 import { Bars } from "../kit/bars.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chart } from "../kit/chart.js";
+import { readAnswer, usePress, useStillShown, type Outcome } from "../kit/press.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -85,6 +85,7 @@ export function SpeedPage() {
             ) : null}
             {/* The members' own why, unless the source's above already said it (a Sentry key not stored says both). */}
             {data.members ? <BarsSection chart={data.members} goal={data.goalMs} goalLabel={data.goal} empty={data.members.empty === data.empty ? null : data.members.empty} /> : null}
+            {data.opens ? <BarsSection chart={data.opens} goal={data.goalMs} goalLabel={data.goal} empty={data.opens.empty} /> : null}
             {data.members ? (
               <BarsSection chart={data.routes} goal={data.goalMs} goalLabel={data.goal} />
             ) : (
@@ -114,7 +115,8 @@ export function SpeedPage() {
 
 type ErrorRow = ErrorsData["rows"][number];
 
-function ErrorEnd({ row, onFile, busy }: { row: ErrorRow; onFile: (id: string) => void; busy: boolean }) {
+/** Where a row ends: its issue, words saying why it is not filed, or the press that files it, pending while its own press is on its way. */
+function ErrorEnd({ row, onFile, pending }: { row: ErrorRow; onFile: (row: ErrorRow) => void; pending: boolean }) {
   const action = row.action;
   if (action.kind === "issue") {
     return (
@@ -125,7 +127,7 @@ function ErrorEnd({ row, onFile, busy }: { row: ErrorRow; onFile: (id: string) =
   }
   if (action.kind === "words") return <span className="mt" title={action.why}>{action.words}</span>;
   return (
-    <Button quiet label={`${action.label}: ${row.title}`} onPress={() => onFile(row.id)} disabled={busy}>
+    <Button quiet label={`${action.label}: ${row.title}`} onPress={() => onFile(row)} pending={pending}>
       {action.label}
     </Button>
   );
@@ -135,34 +137,32 @@ function ErrorEnd({ row, onFile, busy }: { row: ErrorRow; onFile: (id: string) =
 export function ErrorsPage() {
   useTitle("Errors");
   const [search] = useSearchParams();
+  const client = useQueryClient();
   const { data, isError } = useQuery(queryOf<ErrorsData>(errorsRead(search)));
-  const [pressing, setPressing] = useState<string | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  /** "File and plan it": the console files the issue and the page goes to it, where the frame says what came of it. */
-  const file = async (id: string) => {
-    setPressing(id);
-    setProblem(null);
-    try {
-      const response = await postForm(`/errors/${id}/file`);
-      const body = (await response.json().catch(() => null)) as (ErrorFiled & { again?: boolean }) | null;
-      if (body && "href" in body) return leave.to(body.href);
-      setProblem(body && "problem" in body ? body.problem : `The console answered ${response.status}.`);
-    } catch {
-      setProblem("The console did not answer.");
-    }
-    setPressing(null);
-  };
+  // Each error is filed as a press of its own (kit/press.tsx, #7647): only its own button waits, and its toast says how it ended.
+  const press = usePress();
+  const shown = useStillShown();
+  const keyOf = (id: string) => `file-error-${id}`;
+  /** "File and plan it": the console files the issue and the page goes to it, where the frame says what came of it. A refusal is said in its toast. */
+  const file = (row: ErrorRow) =>
+    void press.run(keyOf(row.id), `${row.action.kind === "file" ? row.action.label : "File"}: ${row.title}`, async (signal): Promise<Outcome> => {
+      const response = await postForm(`/errors/${row.id}/file`, {}, signal);
+      const { body, outcome } = await readAnswer<ErrorFiled & { again?: boolean }>(response);
+      if (body && "href" in body) {
+        // A press outlives its page: a reader who has gone elsewhere stays there, and the toast says it was filed.
+        if (shown.current) leave.to(body.href);
+        return { ok: true, words: shown.current ? null : `Filed: ${body.href}` };
+      }
+      void client.invalidateQueries({ queryKey: ["health", "errors"] });
+      // An answer with nowhere to go did nothing the page can show.
+      return outcome.ok ? { ok: false, words: `The console answered ${response.status}.` } : outcome;
+    });
 
   return (
     <>
       <Header />
       <div className="col hp">
         <Failed failed={isError} />
-        {problem ? (
-          <p className="note bad" role="alert">
-            {problem}
-          </p>
-        ) : null}
         {data?.note ? <p className="note">{data.note}</p> : null}
         <Section title="New errors">
           {(data?.rows ?? []).map((row) => (
@@ -172,7 +172,7 @@ export function ErrorsPage() {
               mark={<StatusMark symbol={row.symbol} word={row.word} />}
               title={<Link to={row.href}>{row.title}</Link>}
               detail={row.facts}
-              end={<ErrorEnd row={row} onFile={(id) => void file(id)} busy={pressing !== null} />}
+              end={<ErrorEnd row={row} onFile={file} pending={press.pending(keyOf(row.id))} />}
             />
           ))}
         </Section>

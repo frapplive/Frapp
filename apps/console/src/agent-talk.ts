@@ -583,8 +583,11 @@ async function sessionsWhere(db: Db, where: string, values: unknown[], limit: nu
 }
 
 /** One session by its id, however long ago it last called. */
+/** The shape of an agent session's id (agent-door.ts makes them): what an address naming one must hold before anything is read. */
+export const isSessionId = (id: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(id);
+
 export async function agentById(db: Db, id: string, now: Date): Promise<WorkingAgent | null> {
-  if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
+  if (!isSessionId(id)) return null;
   const [agent] = await withWork(db, await sessionsWhere(db, "s.id = $1", [id], 1), now);
   return agent ?? null;
 }

@@ -1,5 +1,6 @@
 import { ASK_COPY } from "./ask";
 import { isModuleEnabled } from "./module-enablement";
+import { PHOTOS_COPY } from "./photo-albums";
 import { can, canAll, canAny, canCreateChannel } from "./permissions";
 import type { TenantKind } from "./tenant-slug";
 
@@ -10,7 +11,8 @@ import type { TenantKind } from "./tenant-slug";
  * different doors (Paul, 2026-11-30: on web Messages, Calendar and Resources
  * are rows and More holds the Directory and Recruitment; on the phone the
  * Directory, Resources and Recruitment are on the chapter's page with
- * Chapter settings and Switch chapter). Which of them a member has is one
+ * Chapter settings and Switch chapter). Photos joins More on web and the
+ * chapter's page on the phone (Paul, 2026-12-11, the 3H sheet; #7694). Which of them a member has is one
  * rule, here, so neither app shows a door the other hides (P6) and neither
  * shows one that opens on a refusal (P1.4): a place a member can never use
  * is not drawn.
@@ -25,6 +27,7 @@ export const SHELL_PLACES = [
   "resources",
   "directory",
   "recruitment",
+  "photos",
   "chapterSettings",
 ] as const;
 
@@ -37,6 +40,7 @@ export const SHELL_PLACE_NAMES: Record<ShellPlace, string> = {
   resources: "Resources",
   directory: "Directory",
   recruitment: "Recruitment",
+  photos: PHOTOS_COPY.title,
   chapterSettings: "Chapter settings",
 };
 
@@ -127,6 +131,11 @@ export function hasShellPlace(place: ShellPlace, access: ShellAccess): boolean {
         on("rush") &&
         canAll(["members:view", "rush:view"], permissions)
       );
+    case "photos":
+      // The chapter's albums (#6263, 3H #7694): every member reads and adds
+      // (`members:view`, which every tier holds), with no module. A council
+      // has none: every album read is a chapter route.
+      return !council && can("members:view", permissions);
     case "chapterSettings":
       return mayOpenChapterSettings(permissions);
   }

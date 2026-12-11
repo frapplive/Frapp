@@ -598,7 +598,7 @@ describe('MemberService', () => {
       ]);
     });
 
-    it('names each member by their highest-ranked role, tier before display_order, and never by Everyone (#6449)', async () => {
+    it('names each member by their highest-ranked office, never by a tag outside the tiers or Everyone (#6449, #7635)', async () => {
       mockRepo.findByChapter.mockResolvedValue([
         memberFixture({
           id: 'member-1',
@@ -619,11 +619,20 @@ describe('MemberService', () => {
           chapter_id: 'chapter-1',
           role_ids: [],
         }),
+        // #7635: a tag outside the tiers and a role members pick themselves
+        // are no title.
+        memberFixture({
+          id: 'member-4',
+          user_id: 'user-4',
+          chapter_id: 'chapter-1',
+          role_ids: ['role-floor', 'role-gym', 'role-everyone'],
+        }),
       ]);
       mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
         { id: 'user-1', display_name: 'Marcus Reid', avatar_url: null },
         { id: 'user-2', display_name: 'Dana Lowe', avatar_url: null },
         { id: 'user-3', display_name: 'Sam Ortiz', avatar_url: null },
+        { id: 'user-4', display_name: 'Rae Quinn', avatar_url: null },
       ]);
       mockRoleRepo.findByChapter.mockResolvedValue([
         roleFixture({
@@ -637,6 +646,13 @@ describe('MemberService', () => {
           name: 'Events Chair',
           display_order: 4,
           tier_id: 'tier-cabinet',
+        }),
+        roleFixture({
+          id: 'role-gym',
+          name: 'Gym',
+          display_order: 1,
+          tier_id: 'tier-cabinet',
+          self_assignable: true,
         }),
         roleFixture({
           id: 'role-everyone',
@@ -655,6 +671,7 @@ describe('MemberService', () => {
 
       expect(result.map((entry) => entry.title)).toEqual([
         'Events Chair',
+        null,
         null,
         null,
       ]);

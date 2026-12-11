@@ -17,6 +17,7 @@ import {
   type ShadowToken,
   type TypeRoleName,
 } from "@repo/theme/tokens";
+import { composerAnatomy } from "@repo/theme/tokens";
 import { SHAPE_IN_FORCE } from "./shape";
 
 /**
@@ -35,11 +36,13 @@ import { SHAPE_IN_FORCE } from "./shape";
 export {
   accent,
   color,
+  composerAnatomy,
   curve,
   emoji,
   eventTypeColor,
   faceTint,
   glass,
+  house,
   layer,
   motion,
   opacity,
@@ -75,7 +78,7 @@ export const size: { readonly [K in keyof typeof tokenSize]: number } = {
  * however each platform treats a corner larger than that.
  */
 export function sendCorner(side: number): number {
-  return Math.min(radius.send, side / 2);
+  return Math.min(radius[composerAnatomy.sendCorner], side / 2);
 }
 
 /**

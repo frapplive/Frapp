@@ -22,6 +22,11 @@ export interface Read {
   key: readonly string[];
   url: string;
   facts: readonly string[];
+  /**
+   * True for the read of one item (an agent, a lesson, a call): moving to another item never draws the last one's data
+   * while the next one's is on its way (#7665), where a list keeps its rows on screen while a filter is read.
+   */
+  item?: boolean;
 }
 
 /** The state symbols the server draws with (src/http/pages.ts `Symbol`), as the browser's kit names them. */
@@ -183,6 +188,11 @@ export interface WorkRow {
   run: WorkRun | null;
   /** On a card answered from a chat (#7019): what the person said there, as a link to their message or their words. */
   said?: { href: string } | { words: string };
+  /**
+   * A step whose build started, or waits in line, on an epic's go (#7017): "Started on pdcarlson's go of #6440", and
+   * whether this reader may Hold it (the go's giver or the owner, while it has no pull request). Null for any other row.
+   */
+  go: { words: string; card: number; hold: boolean } | null;
 }
 
 export interface WorkSectionData {
@@ -202,11 +212,19 @@ export interface WorkData {
   /** How many starts hold a slot now: the filled dots. */
   running: number;
   owner: boolean;
+  /**
+   * "Start N builds" over Needs you (#7017): the plans' cards this reader may answer whose recommended option builds, each
+   * answered with that option as their own pick. Null when fewer than two: one row has its own button.
+   */
+  startAll: { count: number; cards: readonly number[]; label: string; /** Said beside the button when a yes it gives is an epic's go. */ note: string | null } | null;
   /** Its sections in order; Needs you only when it holds a row (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing"). */
   sections: readonly WorkSectionData[];
   /** "Copied from GitHub 3m ago", or that it never was. */
   synced: string;
 }
+
+/** Start all over Work's Needs you (#7017): one POST naming the cards it answers (`cards`, comma separated). */
+export const START_ALL_PATH = "/queue/build-all";
 
 /** The Work read: a start, a plan, a card, a pull request or an issue each change a row. */
 export const WORK_READ: Read = { key: ["work"], url: `${WORK_PATH}.json`, facts: ["agents", "plans", "pulls", "issues", "cards", "gaps", "stalls"] };
@@ -451,7 +469,21 @@ export interface SpeedData {
   empty: string | null;
   /** The owner's press under `empty` when the source's key is missing ("Connect Vercel", #7401); null otherwise. */
   emptyAction: LineAction | null;
+  /**
+   * How long opening each console page took in people's browsers (#7665): click to content, its median with its slowest
+   * 5% behind it, a full load, a first open and a repeat open apart. Only for the console's own pages; null otherwise.
+   */
+  opens: (SpeedBars & { empty: string | null }) | null;
 }
+
+/**
+ * How a page was opened, as the browser measures it (web/opens.ts, #7665): a full load of the address (`load`), or a
+ * click in the app whose read was not kept yet (`first`) or already was (`repeat`).
+ */
+export const OPEN_KINDS = ["load", "first", "repeat"] as const;
+export type OpenKind = (typeof OPEN_KINDS)[number];
+/** Where the browser sends what it measured: a form of `opens` (JSON, at most 20) and the session's token. */
+export const OPENS_PATH = "/speed/opens";
 
 /** Speed's read for an address: its source, and its environment for the app's. Speed is announced with Health's own changes. */
 export function speedRead(search: URLSearchParams): Read {
@@ -863,6 +895,11 @@ export interface RoadmapEpic {
   /** On Idle: "Idle 9 days". */
   idle: string;
   next: RoadmapNext;
+  /**
+   * Its go (#7017): "Go by pdcarlson, Dec 10", so its steps' plans that raise no new decision build with no card; and
+   * whether this reader may Revoke it (its giver or the owner). Null when it has none.
+   */
+  go: { words: string; revoke: boolean } | null;
 }
 
 /** What unsticks one stuck row, as a press: its words, and where it posts. */
@@ -1065,7 +1102,7 @@ export function lessonIn(path: string): number | null {
 export function lessonRead(path: string): Read {
   const id = lessonIn(path) ?? 0;
   // Its From line is an issue or a pull request as the copy has it, whose title can change under it.
-  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook", "issues", "pulls"] };
+  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook", "issues", "pulls"], item: true };
 }
 
 /** How a lesson stands, as a row and its page show it. Every word is the server's. */
@@ -1199,7 +1236,7 @@ export function callIn(path: string): number | null {
 /** One call's read: a call is written once, but its session's next calls join it as neighbours. */
 export function callRead(path: string): Read {
   const id = callIn(path) ?? 0;
-  return { key: ["gateway", "call", String(id)], url: `${callPageHref(id)}.json`, facts: ["calls"] };
+  return { key: ["gateway", "call", String(id)], url: `${callPageHref(id)}.json`, facts: ["calls"], item: true };
 }
 
 /** One call as a line: in the log, and as a neighbour on a call's page. */
@@ -1516,6 +1553,18 @@ export interface MovedRoute {
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
   read(search: URLSearchParams, path: string): Read;
+  /**
+   * The most its read may cost the server on a cold open (#7665): database queries, waves (round trips in a row, what
+   * the person waits on) and calls to GitHub (a page should make none). src/opens-budget.spec.ts opens every route and
+   * holds it to this, so a page that grows past it fails there: look at what it reads before raising it.
+   */
+  budget: ReadBudget;
+}
+
+export interface ReadBudget {
+  queries: number;
+  waves: number;
+  github: number;
 }
 
 /** The Agents page's address (#7402): what each agent is doing. Health › Agents (`AGENTS_PATH`) is the accounts'. */
@@ -1607,7 +1656,7 @@ export interface AgentData {
 /** One agent's read, by the id in its address. Its notes and messages, its calls, its plan's card and its work each change it. */
 export function agentRead(_search: URLSearchParams, path = ""): Read {
   const id = path.slice(AGENTS_AT_WORK_PATH.length + 1);
-  return { key: ["agent", id], url: `${agentHref(id)}.json`, facts: ["agents", "talk", "plans", "cards", "issues", "pulls"] };
+  return { key: ["agent", id], url: `${agentHref(id)}.json`, facts: ["agents", "talk", "plans", "cards", "issues", "pulls"], item: true };
 }
 
 /** What a message sent from an agent's page tells it: what came of it, why it was not sent, or that the same press was already sent. */
@@ -1615,49 +1664,55 @@ export type MessageAnswer = { notice: string } | { problem: string } | { again: 
 
 /** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for Work's count; a pull request's change reaches it on its minute's refresh, as Pull requests' count did. */
 export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", facts: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
+/** The sidebar's read's budget (`MovedRoute.budget`): it comes with every first open. */
+export const SHELL_BUDGET: ReadBudget = { queries: 23, waves: 2, github: 0 };
 
 export const ROUTES: readonly MovedRoute[] = [
   {
     id: "find",
     path: "/find",
     read: findRead,
+    budget: { queries: 2, waves: 2, github: 0 },
   },
-  { id: "work", path: WORK_PATH, read: () => WORK_READ },
+  // One more for the epics with a go (#7634, goes.ts `goStarts`), read beside the rest.
+  { id: "work", path: WORK_PATH, read: () => WORK_READ, budget: { queries: 31, waves: 3, github: 0 } },
   {
     id: "metrics",
     path: METRICS_PATH,
     read: metricsRead,
+    budget: { queries: 10, waves: 2, github: 0 },
   },
-  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
-  { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ },
-  { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ },
-  { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
-  { id: "health-speed", path: SPEED_PATH, read: speedRead },
-  { id: "health-errors", path: ERRORS_PATH, read: errorsRead },
-  { id: "health-deploys", path: DEPLOYS_PATH, read: () => DEPLOYS_READ },
+  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ, budget: { queries: 10, waves: 2, github: 2 } },
+  { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ, budget: { queries: 2, waves: 2, github: 0 } },
+  { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ, budget: { queries: 2, waves: 2, github: 0 } },
+  { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ, budget: { queries: 10, waves: 2, github: 0 } },
+  { id: "health-speed", path: SPEED_PATH, read: speedRead, budget: { queries: 4, waves: 3, github: 0 } },
+  { id: "health-errors", path: ERRORS_PATH, read: errorsRead, budget: { queries: 3, waves: 2, github: 1 } },
+  { id: "health-deploys", path: DEPLOYS_PATH, read: () => DEPLOYS_READ, budget: { queries: 1, waves: 1, github: 1 } },
   {
     id: "roadmap",
     path: ROADMAP_PATH,
     read: roadmapRead,
+    budget: { queries: 13, waves: 2, github: 0 },
   },
-  { id: "agents", path: AGENTS_AT_WORK_PATH, read: agentsRead },
-  { id: "agent", path: `${AGENTS_AT_WORK_PATH}/:id`, read: agentRead },
-  { id: "playbook", path: PLAYBOOK_PATH, read: playbookRead },
+  { id: "agents", path: AGENTS_AT_WORK_PATH, read: agentsRead, budget: { queries: 7, waves: 3, github: 0 } },
+  { id: "agent", path: `${AGENTS_AT_WORK_PATH}/:id`, read: agentRead, budget: { queries: 13, waves: 5, github: 0 } },
+  { id: "playbook", path: PLAYBOOK_PATH, read: playbookRead, budget: { queries: 4, waves: 2, github: 0 } },
   // New lesson reads the list: its suggestions are the list's areas and tools, and the list it came from is already held.
   // Before `/playbook/:id`, which "new" would match too.
-  { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()) },
-  { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path) },
-  { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path) },
-  { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ },
+  { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()), budget: { queries: 4, waves: 2, github: 0 } },
+  { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path), budget: { queries: 3, waves: 3, github: 0 } },
+  { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path), budget: { queries: 3, waves: 3, github: 0 } },
+  { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ, budget: { queries: 9, waves: 4, github: 0 } },
   // Starting agents, and its dialogs over it: each reads the page's one read.
-  { id: "accounts", path: ACCOUNTS_PATH, read: () => ACCOUNTS_READ },
-  { id: "accounts-replace", path: ACCOUNTS_REPLACE_PATH, read: () => ACCOUNTS_READ },
-  { id: "accounts-remove", path: ACCOUNTS_REMOVE_PATH, read: () => ACCOUNTS_READ },
+  { id: "accounts", path: ACCOUNTS_PATH, read: () => ACCOUNTS_READ, budget: { queries: 10, waves: 3, github: 0 } },
+  { id: "accounts-replace", path: ACCOUNTS_REPLACE_PATH, read: () => ACCOUNTS_READ, budget: { queries: 10, waves: 3, github: 0 } },
+  { id: "accounts-remove", path: ACCOUNTS_REMOVE_PATH, read: () => ACCOUNTS_READ, budget: { queries: 10, waves: 3, github: 0 } },
   // Health's key dialogs over Overview: the dialog's own read; Overview reads its own as it always does.
-  { id: "health-connect", path: CONNECT_PATH, read: connectRead },
-  { id: "health-disconnect", path: DISCONNECT_PATH, read: connectRead },
-  { id: "gateway", path: GATEWAY_PATH, read: gatewayRead },
-  { id: "call", path: `${GATEWAY_PATH}/calls/:id`, read: (_search, path) => callRead(path) },
+  { id: "health-connect", path: CONNECT_PATH, read: connectRead, budget: { queries: 2, waves: 2, github: 0 } },
+  { id: "health-disconnect", path: DISCONNECT_PATH, read: connectRead, budget: { queries: 2, waves: 2, github: 0 } },
+  { id: "gateway", path: GATEWAY_PATH, read: gatewayRead, budget: { queries: 7, waves: 2, github: 0 } },
+  { id: "call", path: `${GATEWAY_PATH}/calls/:id`, read: (_search, path) => callRead(path), budget: { queries: 5, waves: 3, github: 0 } },
 ];
 
 const matches = (pattern: string, path: string) => {

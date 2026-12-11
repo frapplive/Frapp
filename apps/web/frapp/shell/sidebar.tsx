@@ -6,6 +6,7 @@ import {
   ChevronDown,
   FileText,
   Hash,
+  Images,
   LayoutGrid,
   Plus,
   Search,
@@ -55,11 +56,15 @@ const PLACES: Record<
   resources: { href: PLACE_PATHS.resources, icon: FileText, row: "resources" },
   directory: { href: PLACE_PATHS.directory, icon: Users, row: "more" },
   recruitment: { href: PLACE_PATHS.recruitment, icon: UserPlus, row: "more" },
+  photos: { href: PLACE_PATHS.photos, icon: Images, row: "more" },
 };
 
-/** The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM). */
+/**
+ * The sidebar's own rows; More holds the rest (Paul, 2026-11-30, 1:54 PM),
+ * with Photos last (Paul, 2026-12-11, the 3H sheet; #7694).
+ */
 const ROW_PLACES = ["messages", "calendar", "resources"] as const;
-const MORE_PLACES = ["directory", "recruitment"] as const;
+const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
 
 const NAV_ROW_BASE_CLASS =
   "fr:flex fr:h-nav-row fr:w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body fr:font-semibold";

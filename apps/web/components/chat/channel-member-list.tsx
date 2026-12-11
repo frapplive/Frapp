@@ -41,7 +41,7 @@ export interface ChannelMemberRow {
   roleColor: string | null;
   /** Where their highest-ranked role sits in the chapter's roles; lower first. */
   roleRank: number | null;
-  /** Their title (highest-ranked role), or `null` for none or the Everyone role. */
+  /** Their title (highest-ranked office, `officeTitle`), or `null` for none. */
   title: string | null;
   /** The highest tier they are in, the group this row sits in. */
   tierId: string | null;

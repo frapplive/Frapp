@@ -15,9 +15,9 @@ const allOn = {};
 const member = ["members:view"];
 
 describe("shellPlaces", () => {
-  it("gives a plain member Messages, Calendar, Resources and the Directory", () => {
+  it("gives a plain member Messages, Calendar, Resources, the Directory and Photos", () => {
     expect(shellPlaces({ permissions: member, enabledModules: allOn })).toEqual(
-      ["messages", "calendar", "resources", "directory"],
+      ["messages", "calendar", "resources", "directory", "photos"],
     );
   });
 
@@ -38,7 +38,13 @@ describe("shellPlaces", () => {
         rush: false,
       },
     });
-    expect(places).toEqual(["messages", "directory", "chapterSettings"]);
+    // Photos has no module: the chapter's albums stay.
+    expect(places).toEqual([
+      "messages",
+      "directory",
+      "photos",
+      "chapterSettings",
+    ]);
   });
 
   it("keeps Resources while any of its three shelves is open", () => {
