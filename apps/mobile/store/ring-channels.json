@@ -1,0 +1,6 @@
+{
+  "about": "Update channels a build profile's binaries can be switched to at runtime (a ring, #7638 for #7339). `npm run eas -- update --channel <name>` publishes to one with its profile's env and checks, plus EXPO_PUBLIC_FRAPP_RING=<ring>. Read by scripts/eas-update.mjs; eas.json can't hold this, since EAS refuses unknown keys there.",
+  "channels": {
+    "staging-beta": { "profile": "staging", "ring": "beta" }
+  }
+}

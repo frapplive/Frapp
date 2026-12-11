@@ -1231,7 +1231,23 @@ describe("the shared job is the only thing that migrates or ships production", (
       const other = withoutComments(readFileSync(join(dir, file), "utf8"));
       assert.doesNotMatch(other, /node scripts\/run-migration\.mjs/, `${file} applies migrations`);
       assert.doesNotMatch(other, /deploy-cloud-run\.mjs/, `${file} deploys the API`);
+      if (file === RING_PROOF) continue;
       assert.doesNotMatch(other, /DEPLOY_TARGET: production/, `${file} ships the production frontends`);
     }
   });
+
+  // The one exception, temporary: the ring proof (#7638, plan 307, approved by the owner
+  // 2026-12-11) builds the commit production already serves and stages it beside production
+  // with `--skip-domain`, behind production's approval, to learn whether Vercel lets #7340 move
+  // the domain later. It may ship no other commit. Deleted with the workflow.
+  it("lets the ring proof build only the commit production already serves", () => {
+    const text = withoutComments(readFileSync(join(REPO_ROOT, ".github", "workflows", RING_PROOF), "utf8"));
+    assert.match(text, /latestReleaseTag/, "it must build the latest v* tag, the commit production serves");
+    assert.match(text, /DEPLOY_SHA: \$\{\{ steps\.tag\.outputs\.sha \}\}/, "its build must name the tag's commit");
+    assert.match(text, /--prod --skip-domain/, "its upload must leave the production domain where it is");
+    assert.doesNotMatch(text, /DEPLOY_PHASE: upload/, "it must not upload through the deploy script, which moves the domain");
+    assert.match(text, /name: production\n/, "it must run in production's environment, so the owner approves it");
+  });
 });
+
+const RING_PROOF = "ring-proof.yml";
