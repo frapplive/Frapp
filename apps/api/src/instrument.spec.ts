@@ -7,9 +7,10 @@ import * as ts from 'typescript';
  *
  * SDK v11 instruments `@nestjs/common`'s `@Injectable()` / `@Catch()` by
  * rewriting those files as they load, with hooks `Sentry.init` registers. If
- * `@nestjs/common` loads first, the decorators stay unrewritten and every
- * middleware, guard, pipe, interceptor and filter span disappears, with no
- * error and every other spec green. That is how the API shipped until #2722:
+ * `@nestjs/common` loads first, the decorators stay unrewritten and their
+ * spans disappear (the exception filter's among them, which a 5xx's error
+ * event points at; the guard, pipe and interceptor ones are dropped on
+ * purpose since #3580), with no error and every other spec green. That is how the API shipped until #2722:
  * a `Logger` import above `Sentry.init`.
  *
  * Two halves, both needed: `instrument.ts`'s own graph must not reach Nest,

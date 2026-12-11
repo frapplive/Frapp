@@ -1656,3 +1656,27 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     ).rejects.toThrow(/agent_starts_resume_card/);
   });
 });
+
+describe("move_start, the agent door's Move to another account (#7732)", () => {
+  it("lists a paused build under paused_builds, refuses a person who did not ask for it, and moves it for the owner", async () => {
+    const { db, run, cards } = await desk();
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "Change the one line." });
+    const [card] = await cards.open();
+    await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true });
+    const build = Number((await db.query<{ id: string | number }>("select id from console.agent_starts where kind = 'build'")).rows[0]?.id);
+    const connection = Number((await db.query<{ id: string | number }>("select id from console.agent_connections where label = 'Account A'")).rows[0]?.id);
+    // Its session works on #1, then checks in at its limit, as the console tells it to.
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, session_link, state, checked_in_at) values ('paused', $1, 'claude', $2, $2, 1, 'https://claude.ai/code/session_01', 'limit_hit', $2)",
+      [connection, NOON],
+    );
+    expect(await run("queue_list", "hub")).toMatchObject({ paused_builds: [{ start: build, issue: 1, account: "Account A", stopped: true }] });
+    await expect(run("move_start", "hub", { start: build }, "teammate")).rejects.toThrow("Only the person who asked for a start, or the owner, moves it to another account.");
+    await expect(run("move_start", "hub", { start: build, account: "Account A" })).rejects.toThrow("That is the account it is paused in. Pick another, or any with room.");
+    // No other account can be started here, so it waits in line for one, and the plan keeps its yes.
+    const moved = await run("move_start", "hub", { start: build });
+    expect(moved).toMatchObject({ moved: build, from: "Account A", to: "any with room", waiting: true, told: true });
+    expect((await db.query("select state, decided_by_login from console.agent_plans where id = $1", [posted.plan])).rows[0]).toEqual({ state: "built", decided_by_login: OWNER.login });
+    expect(await run("queue_list", "hub")).toMatchObject({ paused_builds: [] });
+  });
+});

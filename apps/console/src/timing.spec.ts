@@ -171,7 +171,9 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // Inbox's own read was 29. One more for the steps started on an epic's go (#7017, goes.ts `goStarts`), read beside the others.
   // One more since everything stuck lives in Needs you (#7646): the stuck list (stalls.ts `stuckNow`, its claims the ones
   // `waitingOn` already read this request) and the claims paused on usage (`outOfUsageNow`), read beside the others. Measured 29 → 30.
-  "/work.json": 30,
+  // One more for the builds stopped at their limit that Move to another account offers (#7732, queue.ts `stoppedAtLimit`),
+  // read beside the others; the paused running ones come from the running starts already read. Measured 30 → 31.
+  "/work.json": 31,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,

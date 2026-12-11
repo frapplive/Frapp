@@ -66,7 +66,8 @@ export async function waitForJob({
   fetchImpl = fetch,
   clock = createClock(),
   pollIntervalMs = 30_000,
-  overallTimeoutMs = 165 * 60_000,
+  // The deploy job's limit (160, _deploy.yml) plus 25 for its queue.
+  overallTimeoutMs = 185 * 60_000,
   logger = console,
 }) {
   return pollUntilTerminal({

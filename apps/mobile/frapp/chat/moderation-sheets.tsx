@@ -105,6 +105,7 @@ export function TimeOutSheet({
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.line}>{CHAT_TIMEOUT_COPY.effect}</Text>
@@ -243,6 +244,7 @@ export function MuteSheet({
     >
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.line}>{CHAT_MUTE_COPY.effect(whereName)}</Text>

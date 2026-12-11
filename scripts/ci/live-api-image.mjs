@@ -16,6 +16,11 @@
 // digest (`assertDigestRef`), and the registry keeps the newest 50 images
 // (scripts/gcp/bootstrap.sh), so the one serving is still there to pull.
 //
+// It also lists the revision tagged `known-good`, at 0%, when no traffic
+// reaches it: the API watch moves traffic back to it when a new build fails
+// (#7641, api-watch.mjs), so the deploy has to know it runs on the migrated
+// database too, not only the build serving at this moment.
+//
 // ── Verdicts ────────────────────────────────────────────────────────────────
 // No service, no serving revision, a revision whose image isn't a digest in
 // this environment's registry, or one with no commit: each fails, never skips.
@@ -31,10 +36,16 @@
 
 import { writeFileSync } from "node:fs";
 
-import { RUN_API, assertDigestRef, authed, getService, servingTargets } from "./deploy-cloud-run.mjs";
+import {
+  KNOWN_GOOD_TAG,
+  assertDigestRef,
+  getRevision,
+  getService,
+  servingTargets,
+  taggedRevision,
+} from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
-import { fetchWithRetry } from "./lib/http.mjs";
+import { deployerAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -74,12 +85,12 @@ export async function liveApiImages({ project, region, service, imageName, token
   if (serving.length === 0) {
     throw new Error(`No revision of ${service} takes traffic, so there is no build serving today to boot.`);
   }
+  const knownGood = taggedRevision(existing, KNOWN_GOOD_TAG);
+  const targets = [...serving];
+  if (knownGood && !serving.some((t) => t.revision === knownGood)) targets.push({ revision: knownGood, percent: 0 });
   const builds = [];
-  for (const { revision, percent } of serving) {
-    const body = await readGoogleJson(
-      await fetchWithRetry(`${RUN_API}/${name}/revisions/${revision}`, authed(token), { fetchImpl }),
-      `Cloud Run, reading revision ${revision}`,
-    );
+  for (const { revision, percent } of targets) {
+    const body = await getRevision({ name, revision, token, fetchImpl });
     builds.push({ ...revisionBuild(body, { imageName }), percent });
   }
   return builds;
@@ -98,7 +109,10 @@ async function main() {
     imageName: requireEnv("CLOUD_RUN_IMAGE"),
     token,
   });
-  for (const b of builds) console.log(`Serving today: ${b.revision} (${b.percent}%), commit ${b.commit}, ${b.image}.`);
+  for (const b of builds) {
+    const role = b.percent > 0 ? "Serving today" : `Rollback target (${KNOWN_GOOD_TAG})`;
+    console.log(`${role}: ${b.revision} (${b.percent}%), commit ${b.commit}, ${b.image}.`);
+  }
   writeFileSync(
     requireEnv("SERVING_FILE"),
     builds.map((b) => `${b.revision} ${b.image} ${b.commit} ${b.percent}\n`).join(""),

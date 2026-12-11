@@ -39,10 +39,12 @@ import {
   opacity,
   scrollbar,
   size,
+  space,
   text,
 } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
+import { besidePosition } from "@/frapp/ui/beside";
 import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
@@ -691,20 +693,25 @@ describe("a picker", () => {
     );
     expect(texts()).toEqual(["Pledge class"]);
     act(() => pressable("Sort by, Pledge class").props.onPress());
-    // The sheet is headed by what is being picked, with Done beside it.
+    // Three choices open beside the pill, not in a sheet (Paul,
+    // 2026-12-11): no title row, no Done.
+    expect(tree!.root.findAllByType(Sheet).map((s) => s.props.open)).toEqual([
+      false,
+    ]);
     expect(texts()).toEqual(
-      expect.arrayContaining(["Sort by", PHONE_WORDS.done, "Name"]),
+      expect.arrayContaining(["Name", "Pledge class", "Most points"]),
     );
+    expect(texts()).not.toContain(PHONE_WORDS.done);
     expect(pressable("Pledge class").props.accessibilityState).toEqual({
       checked: true,
     });
     act(() => pressable("Most points").props.onPress());
     expect(onChange).toHaveBeenCalledWith("points");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    expect(texts()).not.toContain("Sort by");
+    expect(texts()).not.toContain("Name");
   });
 
-  it("picking the value it already has changes nothing, and Done closes", async () => {
+  it("picking the value it already has changes nothing, and a tap outside closes", async () => {
     const onChange = vi.fn();
     await draw(
       <Picker
@@ -718,8 +725,21 @@ describe("a picker", () => {
     act(() => pressable("Pledge class").props.onPress());
     expect(onChange).not.toHaveBeenCalled();
     act(() => pressable("Sort by, Pledge class").props.onPress());
-    act(() => pressable(PHONE_WORDS.done).props.onPress());
-    expect(texts()).not.toContain("Sort by");
+    act(() => pressable(CONTROL_WORDS.close).props.onPress());
+    expect(texts()).not.toContain("Name");
+  });
+
+  it("past eight choices it opens a sheet, with its search line", async () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      value: `role-${index}`,
+      label: `Role ${index}`,
+    }));
+    await draw(
+      <Picker label="Role" value="role-0" onChange={vi.fn()} options={many} />,
+    );
+    act(() => pressable("Role, Role 0").props.onPress());
+    expect(tree!.root.findByType(Sheet).props.open).toBe(true);
+    expect(texts()).toEqual(expect.arrayContaining(["Role", PHONE_WORDS.done]));
   });
 
   it("with nothing picked it is a dashed pill showing its placeholder", async () => {
@@ -1009,7 +1029,7 @@ describe("a date and a time", () => {
     expect(formatTimeLabel(null)).toBe("");
   });
 
-  it("on an iPhone the calendar opens in a sheet: a day tapped is the value, and Done closes", async () => {
+  it("on an iPhone the calendar opens beside the pill, never a sheet: a day tapped is the value, and a tap outside closes", async () => {
     const onChange = vi.fn();
     await draw(
       <DateField
@@ -1024,14 +1044,50 @@ describe("a date and a time", () => {
     act(() => pressable("Due, Add a date").props.onPress());
     const picker = () => tree!.root.findByType("DateTimePicker" as never);
     expect(picker().props).toMatchObject({ mode: "date", display: "inline" });
+    expect(tree!.root.findAllByType(Sheet)).toEqual([]);
+    // Opening it writes nothing: only a day tapped does.
+    expect(onChange).not.toHaveBeenCalled();
     act(() => picker().props.onValueChange({}, new Date(2026, 11, 24, 12)));
     expect(onChange).toHaveBeenCalledWith("2026-12-24");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     // The calendar reports a change when only its month is turned, too, so
-    // a change never closes the sheet: Done does.
+    // a change never closes the bubble: a tap outside does.
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toHaveLength(1);
-    act(() => pressable(PHONE_WORDS.done).props.onPress());
+    act(() => pressable(CONTROL_WORDS.close).props.onPress());
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toEqual([]);
+  });
+
+  it("on an iPhone the time's wheels open beside the pill, never a sheet", async () => {
+    const onChange = vi.fn();
+    await draw(<TimeField label="Ends" value="17:00" onChange={onChange} />);
+    act(() => pressable("Ends, 5:00 PM").props.onPress());
+    const picker = tree!.root.findByType("DateTimePicker" as never);
+    expect(picker.props).toMatchObject({ mode: "time", display: "spinner" });
+    expect(tree!.root.findAllByType(Sheet)).toEqual([]);
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => picker.props.onValueChange({}, new Date(2023, 0, 1, 17, 30)));
+    expect(onChange).toHaveBeenCalledWith("17:30");
+  });
+
+  it("stands the bubble under its pill, lined up with the pill's end, and over it when there is no room under", () => {
+    const frame = { width: 390, height: 844 };
+    const inset = { top: 54, bottom: 42, side: 16 };
+    const bubble = { width: 320, height: 220 };
+    // A time pill at the right of the Starts row.
+    const pill = { x: 260, y: 400, width: 110, height: 26 };
+    expect(besidePosition(pill, bubble, frame, inset)).toEqual({
+      left: 50,
+      top: 400 + 26 + space[2],
+    });
+    // Near the foot of the screen: over the pill instead.
+    const low = { ...pill, y: 700 };
+    expect(besidePosition(low, bubble, frame, inset)).toEqual({
+      left: 50,
+      top: 700 - space[2] - 220,
+    });
+    // A pill at the left edge never pushes the bubble off the screen.
+    const leftPill = { x: 16, y: 400, width: 80, height: 26 };
+    expect(besidePosition(leftPill, bubble, frame, inset).left).toBe(16);
   });
 
   it("on Android it is the system's own dialog", async () => {
@@ -1080,14 +1136,16 @@ describe("a date and a time inside a Field (#6906)", () => {
     );
   });
 
-  it("titles its sheet with the field's label", async () => {
+  it("names its bubble with the field's label", async () => {
     await draw(
       <Field label="Ends">
         <DateField value="2026-12-12" onChange={vi.fn()} now={now} />
       </Field>,
     );
     act(() => pressable("Ends, Saturday, December 12").props.onPress());
-    expect(texts()).toContain("Ends");
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityLabel === "Ends"),
+    ).not.toHaveLength(0);
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toHaveLength(1);
   });
 });
@@ -1147,7 +1205,9 @@ describe("a radio row (#6987)", () => {
     const onChange = vi.fn();
     await draw(<Which value="this" onChange={onChange} />);
     act(() =>
-      pressable("All upcoming events, Past ones stay as they were").props.onPress(),
+      pressable(
+        "All upcoming events, Past ones stay as they were",
+      ).props.onPress(),
     );
     expect(onChange).toHaveBeenCalledWith("upcoming");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);

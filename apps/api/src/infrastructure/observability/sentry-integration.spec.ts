@@ -50,9 +50,10 @@ import {
  * leave the process and the `.invalid` DSN is never resolved, on any runner.
  *
  * **Scope of "production options", stated precisely.** `dsn`, `environment`,
- * `dataCollection`, `traceLifecycle` and both `beforeSend*` hooks come from the
- * builder and are what the assertions below exercise. `tracesSampleRate`
- * (forced to 1 so the transaction test is deterministic), `transport`,
+ * `dataCollection`, `traceLifecycle`, `ignoreSpans` and both `beforeSend*`
+ * hooks come from the builder and are what the assertions below exercise.
+ * `tracesSampleRate` and `tracesSampler` (forced to 1 so the transaction
+ * tests are deterministic), `transport`,
  * `integrations` and `defaultIntegrations` are overridden here, so this file
  * would *not* notice production adding any of the last three — the default integration set leaks a
  * test environment per worker (`jest --detectLeaks` fails), and a real
@@ -100,9 +101,12 @@ describe('Sentry SDK integration', () => {
       // Spread verbatim: `beforeSend` is production's, unwrapped, so a `null`
       // return still drops the event exactly as it does in the API.
       ...buildSentryOptions(FIXTURE_DSN),
-      // Every span sampled, so the transaction test below is deterministic.
-      // The production rate is asserted against the builder further down.
+      // Every span sampled, so the transaction tests below are deterministic.
+      // The production rate and sampler are asserted against the builder
+      // further down. The sampler has to be overridden too: when one is set,
+      // the SDK uses it and never reads `tracesSampleRate`.
       tracesSampleRate: 1,
+      tracesSampler: () => 1,
       defaultIntegrations: false,
       integrations: [
         Sentry.contextLinesIntegration(),
@@ -232,6 +236,35 @@ describe('Sentry SDK integration', () => {
       }
     });
 
+    it('samples at its own rate, whatever an incoming trace decided (#3580)', () => {
+      // Mobile samples every trace during the beta and sends its decision in
+      // `sentry-trace`. Without its own sampler the API kept every request
+      // the app made. The sampler must answer the env rate for a sampled
+      // parent, an unsampled one, and none.
+      const previous = process.env.SENTRY_TRACES_SAMPLE_RATE;
+      const context = (parentSampled: boolean | undefined) => ({
+        name: 'GET /v1/bootstrap',
+        attributes: {},
+        parentSampled,
+        inheritOrSampleWith: (fallback: number) =>
+          parentSampled === undefined ? fallback : Number(parentSampled),
+      });
+      try {
+        delete process.env.SENTRY_TRACES_SAMPLE_RATE;
+        const sampler = options().tracesSampler!;
+        expect(sampler(context(true))).toBe(0.1);
+        expect(sampler(context(false))).toBe(0.1);
+        expect(sampler(context(undefined))).toBe(0.1);
+
+        process.env.SENTRY_TRACES_SAMPLE_RATE = '0.25';
+        expect(options().tracesSampler!(context(true))).toBe(0.25);
+      } finally {
+        if (previous === undefined)
+          delete process.env.SENTRY_TRACES_SAMPLE_RATE;
+        else process.env.SENTRY_TRACES_SAMPLE_RATE = previous;
+      }
+    });
+
     it('falls back to 0.1 for malformed, empty, or out-of-range traces rates', () => {
       const previous = process.env.SENTRY_TRACES_SAMPLE_RATE;
       const warn = jest
@@ -251,6 +284,14 @@ describe('Sentry SDK integration', () => {
         warn.mockClear();
         process.env.SENTRY_TRACES_SAMPLE_RATE = '2';
         expect(options().tracesSampleRate).toBe(0.1);
+        expect(
+          options().tracesSampler!({
+            name: 'GET /v1/bootstrap',
+            attributes: {},
+            parentSampled: true,
+            inheritOrSampleWith: () => 1,
+          }),
+        ).toBe(0.1);
 
         warn.mockClear();
         delete process.env.SENTRY_TRACES_SAMPLE_RATE;
@@ -443,6 +484,65 @@ describe('Sentry SDK integration', () => {
     expect(json).not.toContain(email);
     expect(json).not.toContain('url.query');
     expect(sentTransactions[0].transaction).toBe('GET /v1/chapters');
+  });
+
+  it('drops middleware spans and keeps what ran under them (#3580)', async () => {
+    // Read off the transport, so this is the installed SDK applying the
+    // builder's `ignoreSpans`, not the filter read back to itself. The
+    // handler sits under a middleware span, as Nest nests them, so it must
+    // arrive moved up to the request's own span rather than dropped with it
+    // or left pointing at a span that never shipped.
+    Sentry.startSpan(
+      { name: 'GET /v1/bootstrap', op: 'http.server', forceTransaction: true },
+      () => {
+        // Kept: a 5xx's error event points at the exception filter's span.
+        Sentry.startSpan(
+          { name: 'AllExceptionsFilter', op: 'middleware' },
+          () => undefined,
+        );
+        Sentry.startSpan({ name: 'ThrottlerGuard', op: 'middleware' }, () =>
+          Sentry.startSpan(
+            { name: 'middleware.express', op: 'middleware.express' },
+            () =>
+              Sentry.startSpan(
+                { name: 'BootstrapController.get', op: 'handler' },
+                () =>
+                  Sentry.startSpan(
+                    { name: 'GET /rest/v1/chapters', op: 'http.client' },
+                    () => undefined,
+                  ),
+              ),
+          ),
+        );
+      },
+    );
+    await Sentry.flush(2000);
+
+    expect(sentTransactions).toHaveLength(1);
+    const transaction = sentTransactions[0] as {
+      contexts?: { trace?: { span_id?: string } };
+      spans?: {
+        op?: string;
+        description?: string;
+        span_id?: string;
+        parent_span_id?: string;
+      }[];
+    };
+    const spans = transaction.spans ?? [];
+    expect(spans.map((span) => span.op).sort()).toEqual([
+      'handler',
+      'http.client',
+      'middleware',
+    ]);
+    expect(
+      spans
+        .filter((span) => span.op === 'middleware')
+        .map((s) => s.description),
+    ).toEqual(['AllExceptionsFilter']);
+    const handler = spans.find((span) => span.op === 'handler');
+    const client = spans.find((span) => span.op === 'http.client');
+    expect(handler?.parent_span_id).toBe(transaction.contexts?.trace?.span_id);
+    expect(client?.parent_span_id).toBe(handler?.span_id);
   });
 
   it('scrubs PII out of tag values', async () => {

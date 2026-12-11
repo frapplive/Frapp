@@ -138,6 +138,32 @@ export function withSafeSentryIntegrations(
 }
 
 /**
+ * Spans the API never sends (#3580). Nest and Express wrap every guard,
+ * pipe, interceptor and middleware (`ValidationPipe`, `jsonParser`, `helmet`,
+ * `cors`, `compression`, `ThrottlerGuard` and the rest) in a span whose op
+ * is `middleware`, most of each request's spans and, when measured, most of
+ * the org's span quota (`spec/behavior/observability.md` § Sampling). They
+ * say nothing a request's own latency doesn't: the time that matters sits
+ * in the `handler` and `http.client` (Supabase) spans, which stay.
+ *
+ * One kind of `middleware` span is kept: an exception filter's
+ * (`AllExceptionsFilter`, named by its class). It runs only when a request
+ * fails, so it costs next to nothing, and a 5xx's error event points at it:
+ * dropped, the error would lose its place in the trace. An error captured
+ * inside a guard (`ChapterGuard`) still lands in the right trace, but on the
+ * request's span rather than the guard's.
+ *
+ * The prefix also catches a `middleware.*` op, should a framework
+ * integration name one that way. Under `traceLifecycle: 'static'` the SDK
+ * drops a matching child span before `beforeSendTransaction` runs, moves its
+ * children up to its parent, and counts it as a client discard, so a dropped
+ * span costs no quota and leaves no gap in the tree.
+ */
+const SENTRY_IGNORED_SPANS = [
+  { op: /^middleware/, name: /^(?!.*ExceptionsFilter$)/ },
+];
+
+/**
  * The single source of truth for how Sentry is configured (issues #481, #682).
  *
  * This lives apart from `main.ts` for one reason: `main.ts` ends in
@@ -148,13 +174,18 @@ export function withSafeSentryIntegrations(
  * test that asserts against its own literals proves nothing about production.
  *
  * `tracesSampleRate` is parsed by `@repo/observability`: a malformed, empty, or
- * out-of-range value falls back to `0.1` and is logged at boot (#2040).
+ * out-of-range value falls back to `0.1` and is logged at boot (#2040). The
+ * sampler returns the same value, whatever an incoming trace decided (#3580).
  *
  * Init itself lives in `instrument.ts`, imported first from `main.ts`, so
  * the SDK's load-time module hooks are registered before any `@nestjs/*` or
  * Express module loads (see that file's header).
  */
 export function buildSentryOptions(dsn: string): NodeOptions {
+  const tracesSampleRate = parseTracesSampleRate(
+    process.env.SENTRY_TRACES_SAMPLE_RATE,
+    { envName: 'SENTRY_TRACES_SAMPLE_RATE' },
+  );
   return {
     dsn,
     environment: process.env.NODE_ENV ?? 'development',
@@ -164,10 +195,25 @@ export function buildSentryOptions(dsn: string): NodeOptions {
      * helper as `--release` so classic matching agrees with the envelope.
      */
     release: readDeployedCommit(),
-    tracesSampleRate: parseTracesSampleRate(
-      process.env.SENTRY_TRACES_SAMPLE_RATE,
-      { envName: 'SENTRY_TRACES_SAMPLE_RATE' },
-    ),
+    tracesSampleRate,
+    /**
+     * The API decides for itself whether a trace is kept, at its own rate
+     * (#3580). Without a sampler the SDK follows an incoming `sentry-trace`
+     * header's decision, and mobile samples every trace during the beta, so
+     * every API request the app made was kept too. A sampler's answer wins
+     * over the parent's, so this keeps `tracesSampleRate` of mobile- and
+     * web-driven requests like any other.
+     *
+     * The SDK compares the rate with the trace's own `sample_rand` (carried
+     * in `baggage`), so while the API's rate is no higher than the caller's,
+     * every API trace it keeps is one the caller kept too, and arrives whole.
+     * Above the caller's rate, the extra traces arrive as API-only fragments.
+     *
+     * `tracesSampleRate` stays set to the same value so tracing reads as on
+     * wherever the SDK checks it.
+     */
+    tracesSampler: () => tracesSampleRate,
+    ignoreSpans: SENTRY_IGNORED_SPANS,
     /**
      * Sentry owns the API's tracing (ADR-22), and under SDK v11 it does so
      * without an OpenTelemetry tracer provider: it isolates requests with
