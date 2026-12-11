@@ -73,9 +73,12 @@ review).
 
 A page of the new tree that throws lands on the new tree's own error page (`app/(frapp)/x/error.tsx`,
 inside the shell), and its layout throwing on one with a window of its own (`app/(frapp)/error.tsx`),
-never on today's. An address the new tree takes but has no page for (`/events/anything`) still gets
-today's not-found page, which runs under today's root: Next serves unmatched addresses from the root
-`not-found.tsx` only, and the new tree's pages that take a path under them come with their stages.
+never on today's. An address the new tree takes but has no page for (`/events/anything`) draws the
+new tree's not-found page inside the shell (3H, #7693): Next serves an unmatched address from the
+root `not-found.tsx` only, so the new tree has a catch-all page (`app/(frapp)/x/[...missing]`) that
+calls `notFound()`, which `app/(frapp)/x/not-found.tsx` answers in the new look. Every real page is
+more specific than the catch-all, so it answers only what nothing else does. Until 2026-12-11 such an
+address got today's not-found page under today's root.
 
 ### The new tree's gate
 

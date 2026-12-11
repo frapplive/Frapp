@@ -156,12 +156,11 @@ describe("every new-tree page is in the new shell's table", () => {
     "%s draws its header from the table, by its own address",
     (route) => {
       // The header (the title, and the close where the page closes) is
-      // drawn from the table by whatever the page hands its address to: the
-      // placeholder today, the page's own header once its stage builds it.
-      // Either way the file names the address it is served at.
+      // drawn from the table by the page's own header, by its address: the
+      // file names the address it is served at and reads the table.
       const source = newTreePageSource(route);
       expect(source).toContain(`"${realPathFor(route)}"`);
-      expect(source).toMatch(/PlaceholderPage|shellPage\(/);
+      expect(source).toMatch(/shellPage\(/);
     },
   );
 

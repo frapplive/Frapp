@@ -1,12 +1,10 @@
 import { StyleSheet, View } from "react-native";
+import { LOADING_WORDS } from "@repo/validation";
 import { size, space } from "../theme";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
-
-/** What a screen reader hears while it loads, when the screen has no name. */
-export const LOADING_WORDS = { label: "Loading" } as const;
 
 /**
  * The new Frapp on its way (3H, #7693; board P3HPhoneLoading): while the
@@ -17,7 +15,7 @@ export const LOADING_WORDS = { label: "Loading" } as const;
 export function LoadingScreen({ title }: { title?: string }) {
   return (
     <Screen header={title ? <Header title={title} /> : undefined}>
-      <Skeleton label={title ? `Loading ${title}` : LOADING_WORDS.label}>
+      <Skeleton label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}>
         <View style={styles.body}>
           <View style={styles.inset}>
             <SkeletonLine width="short" />

@@ -7,15 +7,19 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+const leave = vi.hoisted(() => ({ mutate: vi.fn() }));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useSetNewFrappPreview: () => ({ mutate: leave.mutate, isPending: false }),
+}));
 
-import { NOT_FOUND_WORDS } from "@repo/validation";
+import { FRAPP_ERROR_WORDS, NOT_FOUND_WORDS, PREVIEW_WORDS } from "@repo/validation";
 import { HOME_PATH } from "@/frapp/shell/places";
 import { NotFoundScreen } from "@/frapp/shell/not-found-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 import {
-  FRAPP_ERROR_WORDS,
+  FrappLayoutError,
   frappStackScreenLayout,
   frappTabScreenLayout,
 } from "./frapp-error";
@@ -103,11 +107,52 @@ describe("the new Frapp's error boundary on the phone", () => {
     expect(screenText(tree!)).not.toContain(FRAPP_ERROR_WORDS.broke);
   });
 
+  it("clears when the screen is opened for something else", async () => {
+    await mount(frappStackScreenLayout, { id: "1" });
+    expect(screenText(tree!)).toContain(FRAPP_ERROR_WORDS.broke);
+    control.throws = false;
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          {frappStackScreenLayout({
+            route: { name: "event", params: { id: "2" } },
+            navigation,
+            children: <Fails />,
+          })}
+        </FrappUi>,
+      );
+    });
+    expect(screenText(tree!)).not.toContain(FRAPP_ERROR_WORDS.broke);
+  });
+
   it("clears when the member leaves the screen", async () => {
     await mount(frappTabScreenLayout);
     control.throws = false;
     await act(async () => blur?.());
     expect(screenText(tree!)).not.toContain(FRAPP_ERROR_WORDS.broke);
+  });
+});
+
+describe("the new Frapp's layout failing on the phone", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("draws the card with Retry and the way out of the preview", async () => {
+    let tree: ReactTestRenderer | undefined;
+    const retry = vi.fn();
+    await act(async () => {
+      tree = create(<FrappLayoutError error={new Error("boom")} retry={retry} />);
+    });
+    const drawn = screenText(tree!);
+    expect(drawn).toContain(FRAPP_ERROR_WORDS.broke);
+    expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+    const out = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === PREVIEW_WORDS.leave,
+    );
+    await act(async () => out.props.onPress());
+    expect(leave.mutate).toHaveBeenCalledWith(false, expect.anything());
+    act(() => tree!.unmount());
   });
 });
 

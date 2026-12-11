@@ -13,14 +13,13 @@ import {
 import {
   APP_GATE_WORDS,
   NO_ACCESS_WORDS,
-  PREVIEW_WORDS,
   SHELL_WORDS,
   isTenantKind,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
-import { useLeavePreview } from "../shell/use-leave-preview";
+import { LeavePreviewButton } from "../shell/leave-preview-button";
 import { size, space } from "../theme";
 import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
@@ -122,7 +121,7 @@ export function AppGate({ children }: { children: ReactNode }) {
           }}
         />
         <View style={styles.out}>
-          <LeavePreview />
+          <LeavePreviewButton />
         </View>
       </GateFrame>
     );
@@ -143,7 +142,7 @@ export function AppGate({ children }: { children: ReactNode }) {
             label={SHELL_WORDS.signOut}
             onPress={() => void signOut()}
           />
-          <LeavePreview />
+          <LeavePreviewButton />
         </View>
       </GateFrame>
     );
@@ -152,24 +151,6 @@ export function AppGate({ children }: { children: ReactNode }) {
   if (verdict === "hold") return <LoadingScreen />;
   // On the way to one of today's screens: nothing of the app.
   return <GateFrame>{null}</GateFrame>;
-}
-
-/**
- * The preview's way out, on the pages the gate stops at. The Profile tab's
- * menu carries it for everyone the gate lets through; an account stopped
- * here can't reach that menu, and the launch jump would bring them back to
- * this page every time. It goes with the preview switch at the flip.
- */
-function LeavePreview() {
-  const { leave, leaving } = useLeavePreview();
-  return (
-    <Button
-      variant="quiet"
-      label={PREVIEW_WORDS.leave}
-      pending={leaving}
-      onPress={leave}
-    />
-  );
 }
 
 const styles = StyleSheet.create({

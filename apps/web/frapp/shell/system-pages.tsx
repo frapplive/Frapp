@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { NOT_FOUND_WORDS } from "@repo/validation";
+import { LOADING_WORDS, NOT_FOUND_WORDS } from "@repo/validation";
 import { realPathFor } from "../preview.js";
 import { HOME_PATH } from "../routes";
 import { Pane, PaneBody } from "../ui/pane";
@@ -58,7 +58,7 @@ export function FrappLoading() {
       {title ? <PaneHeader title={title} /> : null}
       <PaneBody>
         <Skeleton
-          label={title ? `Loading ${title}` : "Loading"}
+          label={title ? LOADING_WORDS.page(title) : LOADING_WORDS.label}
           className="fr:flex fr:flex-col fr:gap-3"
         >
           <SkeletonLine width="short" />

@@ -13,7 +13,10 @@ import { useAppInstall } from "@/lib/app-install";
 import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
 import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
 import {
-  desktopAppSettingFor,
+  DESKTOP_COMPUTERS,
+  desktopAppLine,
+  desktopBarOffer,
+  desktopOpenChannel,
   dismissGetTheDesktopApp,
   useDesktopPlatformInBrowser,
   useGetTheDesktopAppDismissed,
@@ -62,7 +65,10 @@ export const SHELL_NOTICE_WORDS = {
   previewLine: "Changes are off until you exit",
   exitPreview: "Exit preview",
   appTitle: "Frapp works best in the app",
-  appLine: "Chat, events and notifications on your phone",
+  // Store-facing words: Paul approves them (`writing.md` § Get the app),
+  // so the board's shorter line gave way to today's.
+  appLine:
+    "Chat, events and check-in on your phone, with notifications. The app is in beta, so if the store says it isn't available yet, keep using Frapp here.",
   getApp: "Get the app",
   openApp: "Open the app",
   closeApp: "Dismiss the Get the app suggestion",
@@ -70,13 +76,6 @@ export const SHELL_NOTICE_WORDS = {
 
 const BAR_CLASS =
   "fr:flex fr:min-h-control-large fr:shrink-0 fr:items-center fr:gap-3 fr:rounded-group fr:px-control-inset fr:py-1.5";
-
-// Linux (#6550) promises no unread mark: only some Linux desktops draw one.
-const COMPUTER: Record<DesktopPlatform, { name: string; adds: string }> = {
-  windows: { name: "Windows", adds: "See unread messages on your taskbar" },
-  mac: { name: "Mac", adds: "See unread messages on your Dock" },
-  linux: { name: "Linux", adds: "Keep chat in its own window" },
-};
 
 const noSubscribe = () => () => {};
 
@@ -109,14 +108,15 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
     () => desktopOpenLink(window.location.hostname),
     () => desktopOpenLink(""),
   );
-  // Held until the account answers, so Download never flips to Open in view.
-  // A failed read falls back to Download.
-  if (settings.isPending) return null;
-  const setting = desktopAppSettingFor(platform);
-  const hasApp = setting !== null && settings.data?.[setting] === true;
-  const released = Boolean(data?.[platform]);
-  if (!hasApp && !released) return null;
-  const computer = COMPUTER[platform];
+  // The rule is today's bar's, shared (`desktopBarOffer`).
+  const offer = desktopBarOffer({
+    platform,
+    settingsPending: settings.isPending,
+    settings: settings.data,
+    downloads: data,
+  });
+  if (!offer) return null;
+  const { hasApp, released } = offer;
 
   return (
     <Glass
@@ -129,8 +129,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
         className="fr:size-icon fr:shrink-0 fr:text-text-muted"
       />
       <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-        {computer.adds} and get notifications {hasApp ? "in" : "with"} the{" "}
-        {appName} desktop app.
+        {desktopAppLine(platform, hasApp, appName)}
       </p>
       {hasApp ? (
         <>
@@ -148,10 +147,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
                 // Read at the press, so the app lands on the channel in view.
                 event.currentTarget.href = desktopOpenLink(
                   window.location.hostname,
-                  window.location.pathname === "/chat" ||
-                    window.location.pathname === "/messages"
-                    ? new URLSearchParams(window.location.search).get("channel")
-                    : null,
+                  desktopOpenChannel(),
                 );
                 dismissGetTheDesktopApp();
               }}
@@ -166,7 +162,7 @@ function DesktopBar({ platform }: { platform: DesktopPlatform }) {
             href={desktopDownloadUrl(platform)}
             onClick={dismissGetTheDesktopApp}
           >
-            {SHELL_NOTICE_WORDS.downloadFor(computer.name)}
+            {SHELL_NOTICE_WORDS.downloadFor(DESKTOP_COMPUTERS[platform].name)}
           </a>
         </Button>
       )}
@@ -242,7 +238,6 @@ function GetTheAppBar() {
             </Face>
           }
           title={SHELL_NOTICE_WORDS.appTitle}
-          meta={SHELL_NOTICE_WORDS.appLine}
           trailing={
             <IconButton
               size="small"
@@ -254,6 +249,9 @@ function GetTheAppBar() {
           }
         />
       </Group>
+      <p className="fr:m-0 fr:px-control-inset fr:text-small fr:text-text-muted">
+        {SHELL_NOTICE_WORDS.appLine}
+      </p>
       <div className="fr:flex fr:justify-end fr:gap-2">
         <Button asChild size="small">
           <a href={openAppUrl(phone, app)}>{SHELL_NOTICE_WORDS.openApp}</a>

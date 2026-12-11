@@ -1,13 +1,23 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  FRESH_RELEASE_NOTE_CAPTION,
   RELEASE_NOTES,
+  freshReleaseLinesIn,
   allReleaseNoteChanges,
   formatReleaseNoteDate,
   releaseNoteVersion,
 } from "@repo/validation";
 
-const state = vi.hoisted(() => ({ record: vi.fn(), push: vi.fn() }));
+const state = vi.hoisted(() => ({
+  record: vi.fn(),
+  push: vi.fn(),
+  fresh: [] as readonly string[],
+}));
+
+vi.mock("@/lib/whats-new-fresh", () => ({
+  useFreshReleaseLines: () => state.fresh,
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/x/whats-new",
@@ -27,6 +37,7 @@ describe("WhatsNewPage", () => {
     resetWhatsNewForTests();
     state.record.mockReset();
     state.push.mockReset();
+    state.fresh = [];
   });
 
   const total = allReleaseNoteChanges().length;
@@ -66,5 +77,22 @@ describe("WhatsNewPage", () => {
     render(<WhatsNewPage />);
     fireEvent.click(screen.getByRole("button", { name: /close/i }));
     expect(state.push).toHaveBeenCalledWith("/chat");
+  });
+
+  it("sets the lines the latest update brought in semibold, under one caption", () => {
+    // One line of an entry that holds others reads as fresh; an entry
+    // that is all fresh marks nothing (`freshReleaseNoteLines`).
+    const note = RELEASE_NOTES.find(
+      (entry) => allReleaseNoteChanges([entry]).length > 1,
+    )!;
+    const newest = allReleaseNoteChanges([note])[0]!.line;
+    state.fresh = [newest];
+    const marked = freshReleaseLinesIn(RELEASE_NOTES, state.fresh);
+    expect(marked.has(newest)).toBe(true);
+    render(<WhatsNewPage />);
+    expect(screen.getByText(FRESH_RELEASE_NOTE_CAPTION)).toBeInTheDocument();
+    const line = screen.getAllByText(newest)[0]!;
+    expect(line).toHaveClass("fr:font-semibold");
+    expect(line.textContent).toContain("New: ");
   });
 });

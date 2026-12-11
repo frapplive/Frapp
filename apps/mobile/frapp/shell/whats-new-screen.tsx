@@ -5,11 +5,10 @@ import { useRecordWhatsNewSeen } from "@repo/hooks";
 import {
   FRESH_RELEASE_NOTE_CAPTION,
   RELEASE_NOTES,
-  SHELL_WORDS,
   WHATS_NEW_PAGE_WORDS,
   allReleaseNoteChanges,
   formatReleaseNoteDate,
-  freshReleaseNoteLines,
+  freshReleaseLinesIn,
   nothingMatchesLine,
   releaseNoteChangeMeta,
   releaseNoteChangesByDate,
@@ -62,20 +61,18 @@ export function WhatsNewScreen() {
     [all, query],
   );
   const freshLines = useFreshReleaseLines();
-  const fresh = useMemo(() => {
-    const lines = new Set<string>();
-    for (const note of RELEASE_NOTES) {
-      for (const line of freshReleaseNoteLines(note, freshLines)) lines.add(line);
-    }
-    return lines;
-  }, [freshLines]);
+  const fresh = useMemo(
+    () => freshReleaseLinesIn(RELEASE_NOTES, freshLines),
+    [freshLines],
+  );
 
   return (
     <Screen
       header={
         <Header
           lead="back"
-          backTo={SHELL_WORDS.profile}
+          // Pushed from Profile, Settings and the sheet's See all updates,
+          // so the way back names no one place.
           onLead={() => router.back()}
           title={WHATS_NEW_PAGE_WORDS.title}
         />

@@ -124,10 +124,30 @@ describe("ShellNotices", () => {
     expect(state.push).toHaveBeenCalledWith("/settings?tab=roles&role=r1");
   });
 
+  it("shows no preview bar in another chapter than the one the preview began in", () => {
+    onComputer(MAC);
+    state.downloads = { windows: null, mac: null, linux: null };
+    useRolePreviewStore.setState({
+      preview: {
+        chapterId: "c2",
+        roleId: "r1",
+        roleName: "Recruitment Chair",
+        permissions: [],
+        returnTo: "/settings?tab=roles&role=r1",
+      },
+    });
+    render(<ShellNotices />);
+    expect(screen.queryByRole("button", { name: "Exit preview" })).toBeNull();
+  });
+
   it("offers the app on a phone, and its close holds", () => {
     state.phone = "ios";
     const first = render(<ShellNotices />);
     expect(screen.getByRole("region", { name: "Frapp works best in the app" })).toBeInTheDocument();
+    // Store-facing words, kept as `writing.md` holds them.
+    expect(
+      screen.getByText(/The app is in beta, so if the store says it isn't available yet, keep using Frapp here\./),
+    ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Get the app" }).getAttribute("href")).toBe(
       "https://apps.apple.com/app/id6812025642",
     );

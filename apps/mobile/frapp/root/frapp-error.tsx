@@ -3,7 +3,9 @@ import { StyleSheet, View } from "react-native";
 import * as Sentry from "@sentry/react-native";
 import { usePathname, type ErrorBoundaryProps } from "expo-router";
 import { createReportOnce } from "@repo/observability";
+import { FRAPP_ERROR_WORDS } from "@repo/validation";
 import { GateFrame } from "../gate/gate-frame";
+import { LeavePreviewButton } from "../shell/leave-preview-button";
 import { size } from "../theme";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -13,8 +15,8 @@ import { ErrorCard } from "../ui/states";
  * The new Frapp's own error screen on the phone (3H, #7693; board
  * P3HPhoneError): a screen that throws inside the new tree lands here, in
  * the new look, never on today's `components/route-error.tsx` screen. The
- * words are web's (`apps/web/frapp/root/frapp-error.tsx`), so a failure reads
- * one way on both apps.
+ * words are web's (`FRAPP_ERROR_WORDS` in `@repo/validation`), so a failure
+ * reads one way on both apps.
  *
  * Its rules are today's (`components/route-error.tsx`, #3378): each screen
  * of the new stack and each of its tabs sits in its own boundary
@@ -25,11 +27,6 @@ import { ErrorCard } from "../ui/states";
  * or the member leaves it. `FrappLayoutError` is the stack's layout itself
  * failing, drawn in place of the layout.
  */
-export const FRAPP_ERROR_WORDS = {
-  broke: "Something broke on our side",
-  brokeLine: "The error has been reported. Trying again usually clears it.",
-} as const;
-
 /** Which boundary caught it, as the `error_boundary` tag. */
 type FrappBoundaryKind = "frapp-layout" | "frapp-screen" | "frapp-tab";
 
@@ -59,7 +56,10 @@ function FrappErrorCard({ onRetry }: { onRetry: () => void }) {
  * expo-router's `ErrorBoundary` for the new stack's layout: the layout and
  * its providers are gone, so it draws on the gate's frame, which needs
  * nothing above it but the safe area, with the kit's house colour. Retry
- * mounts the layout again.
+ * mounts the layout again. With no shell there is no back and no Profile
+ * menu, and the launch jump would bring a member back to this screen, so
+ * Leave preview is offered beside the card, as on the gate's stop screens:
+ * today's app's boundary used to catch this with a way back to its Chat.
  */
 export function FrappLayoutError({ error, retry }: ErrorBoundaryProps) {
   const routePath = usePathname();
@@ -72,6 +72,9 @@ export function FrappLayoutError({ error, retry }: ErrorBoundaryProps) {
   return (
     <GateFrame>
       <FrappErrorCard onRetry={() => void retry()} />
+      <View style={styles.out}>
+        <LeavePreviewButton />
+      </View>
     </GateFrame>
   );
 }
@@ -212,4 +215,5 @@ export class FrappScreenBoundary extends Component<BoundaryProps, BoundaryState>
 
 const styles = StyleSheet.create({
   card: { paddingTop: size.screenInset },
+  out: { flexDirection: "row", paddingHorizontal: size.screenInset },
 });

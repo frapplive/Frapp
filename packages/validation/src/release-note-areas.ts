@@ -265,3 +265,19 @@ export function searchReleaseNoteChanges(
     return words.every((word) => haystack.includes(word));
   });
 }
+
+/**
+ * Every line, across the notes, that this device's latest update brought
+ * (`freshReleaseNoteLines` per entry): the lines What's new sets in
+ * semibold, the same on web and the phone.
+ */
+export function freshReleaseLinesIn(
+  notes: readonly ReleaseNote[],
+  fresh: readonly string[],
+): Set<string> {
+  const lines = new Set<string>();
+  for (const note of notes) {
+    for (const line of freshReleaseNoteLines(note, fresh)) lines.add(line);
+  }
+  return lines;
+}

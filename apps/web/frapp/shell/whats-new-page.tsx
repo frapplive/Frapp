@@ -9,7 +9,7 @@ import {
   WHATS_NEW_PAGE_WORDS,
   allReleaseNoteChanges,
   formatReleaseNoteDate,
-  freshReleaseNoteLines,
+  freshReleaseLinesIn,
   nothingMatchesLine,
   releaseNoteChangeMeta,
   releaseNoteChangesByDate,
@@ -48,8 +48,11 @@ export function WhatsNewPage() {
   const fresh = useFreshReleaseLines();
   useMarkSeen();
 
-  const all = useMemo(() => allReleaseNoteChanges(), []);
-  const marked = useMemo(() => freshLines(fresh), [fresh]);
+  const all = useMemo(() => allReleaseNoteChanges(RELEASE_NOTES), []);
+  const marked = useMemo(
+    () => freshReleaseLinesIn(RELEASE_NOTES, fresh),
+    [fresh],
+  );
   const days = useMemo(
     () => releaseNoteChangesByDate(searchReleaseNoteChanges(all, query)),
     [all, query],
@@ -125,15 +128,6 @@ function Change({
       </span>
     </div>
   );
-}
-
-/** Every line this browser's latest deploy brought, across the notes. */
-function freshLines(fresh: readonly string[]): Set<string> {
-  const lines = new Set<string>();
-  for (const note of RELEASE_NOTES) {
-    for (const line of freshReleaseNoteLines(note, fresh)) lines.add(line);
-  }
-  return lines;
 }
 
 /**

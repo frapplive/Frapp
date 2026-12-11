@@ -23,6 +23,7 @@ import {
 } from "./release-notes";
 import {
   allReleaseNoteChanges,
+  freshReleaseLinesIn,
   searchReleaseNoteChanges,
   RELEASE_NOTE_AREAS,
   releaseNoteArea,
@@ -801,5 +802,17 @@ describe("allReleaseNoteChanges / searchReleaseNoteChanges", () => {
       "Calendar's Month view shows week numbers.",
     ]);
     expect(searchReleaseNoteChanges(all, "threads nothing")).toEqual([]);
+  });
+});
+
+describe("freshReleaseLinesIn", () => {
+  it("gathers, across every entry, the lines this update brought", () => {
+    const notes: ReleaseNote[] = [
+      { date: "2026-12-02", title: "Newer", changes: ["A.", "B."] },
+      { date: "2026-12-01", title: "Older", changes: ["C."] },
+    ];
+    const one = notes.flatMap((note) => [...freshReleaseNoteLines(note, ["B."])]);
+    expect([...freshReleaseLinesIn(notes, ["B."])]).toEqual(one);
+    expect(freshReleaseLinesIn(notes, []).size).toBe(0);
   });
 });

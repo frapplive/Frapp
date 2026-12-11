@@ -23,8 +23,13 @@ vi.mock("expo-router", () => ({
     ({ children }: { children?: unknown }) => children ?? null,
     { Screen: "Stack.Screen" },
   ),
+  Tabs: Object.assign(
+    ({ children }: { children?: unknown }) => children ?? null,
+    { Screen: "Tabs.Screen" },
+  ),
   useRouter: () => router,
 }));
+vi.mock("@/frapp/shell/tab-bar", () => ({ ShellTabBar: "ShellTabBar" }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
@@ -39,6 +44,7 @@ vi.mock("@/frapp/shell/loading-screen", () => ({
 vi.mock("@/frapp/root/frapp-error", () => ({
   FrappLayoutError: "FrappLayoutError",
   frappStackScreenLayout: () => null,
+  frappTabScreenLayout: () => null,
 }));
 vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
@@ -47,10 +53,15 @@ vi.mock("@/frapp/shell/new-frapp-notice", () => ({
   NewFrappNotice: "NewFrappNotice",
 }));
 
-import { Stack } from "expo-router";
-import { frappStackScreenLayout } from "@/frapp/root/frapp-error";
+import { Stack, Tabs } from "expo-router";
+import {
+  frappStackScreenLayout,
+  frappTabScreenLayout,
+} from "@/frapp/root/frapp-error";
+import NewFrappTabs from "@/app/(app)/(frapp)/x/(tabs)/_layout";
 import { channelScreenOptions } from "@/frapp/shell/stack";
 import NewFrappLayout, {
+  ErrorBoundary,
   unstable_settings,
 } from "@/app/(app)/(frapp)/x/_layout";
 
@@ -110,6 +121,24 @@ describe("the new Frapp's route guard on the phone", () => {
     // The first-time notice too (#6484), so every way in shows it.
     expect(gate.findAllByType("NewFrappNotice" as never)).toHaveLength(1);
     expect(drawn.root.findAllByType("NewFrappNotice" as never)).toHaveLength(1);
+  });
+
+  it("draws the new look's error in place of the layout when it throws (3H, #7693)", () => {
+    const retry = vi.fn();
+    const error = new Error("boom");
+    act(() => {
+      tree = create(<ErrorBoundary error={error} retry={retry} />);
+    });
+    const fallback = tree!.root.findByType("FrappLayoutError" as never);
+    expect(fallback.props).toMatchObject({ error, retry });
+  });
+
+  it("puts each of the four tabs in the new look's own error boundary (3H, #7693)", () => {
+    act(() => {
+      tree = create(<NewFrappTabs />);
+    });
+    const tabs = tree!.root.findByType(Tabs as never);
+    expect(tabs.props.screenLayout).toBe(frappTabScreenLayout);
   });
 
   it("opens the stack on the tabs, so a link to a pushed screen has them under it", () => {
