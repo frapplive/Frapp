@@ -1,4 +1,4 @@
-import type { WorkData } from "../web/routes.js";
+import type { ItemData, WorkData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { MODEL_ASK } from "./tools-hub.js";
 
@@ -474,23 +474,31 @@ describe("the button on the pages", () => {
     const work = await read("/work.json");
     expect(work.html).not.toContain("/investigate");
     expect(JSON.parse((await read("/shell.json")).html)).toMatchObject({ incident: true });
-    expect((await read("/issues/20")).html).toContain('action="/issues/20/investigate"');
+    // The incident's page is React's (#7400): its read puts Investigate on the Now line.
+    const item = async (number: number) => JSON.parse((await read(`/issues/${number}.json`)).html) as ItemData;
+    expect((await item(20)).now?.presses).toContainEqual({ kind: "investigate", issue: 20 });
 
     const answer = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
     expect(answer.status).toBe(303);
     const location = answer.headers.get("location") ?? "/";
     expect(location).toMatch(/^\/issues\/20\?done=investigate_started&start=\d+$/);
     expect(fake.fired).toHaveLength(1);
-    const landed = await read(location);
-    expect(landed.text).toContain("Investigating #20 in Account A");
-    expect(landed.html).not.toContain('action="/issues/20/investigate"');
-    expect(landed.text).toContain("Account A's agent is investigating it");
-    expect((await read("/issues/21")).html).toContain('action="/issues/21/investigate"');
+    // The page it lands on draws its notice from the redirect's codes (notice.json), and its Now line from its read.
+    const notice = JSON.parse((await read(`/notice.json${new URL(location, "http://console").search}`)).html) as { notice: { words: string } | null };
+    expect(notice.notice?.words).toContain("Investigating #20 in Account A");
+    const landed = await item(20);
+    expect(landed.now?.presses).not.toContainEqual({ kind: "investigate", issue: 20 });
+    expect(landed.now?.words).toContain("Account A's agent is investigating it");
+    expect((await item(21)).now?.presses).toContainEqual({ kind: "investigate", issue: 21 });
 
     // A second press starts nothing: it lands back on the incident, which says it was already started (#7182).
     const second = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
     expect(second.status).toBe(303);
     expect(second.headers.get("location")).toMatch(/again=1/);
+    expect(fake.fired).toHaveLength(1);
+    // Pressed from the React page, it asks for JSON: 201 with the words to say and where it went, and still nothing new started.
+    const asJson = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" }, { Origin: running.origin, Accept: "application/json" });
+    expect([asJson.status, asJson.headers.get("location"), await asJson.json()]).toEqual([201, "/issues/20", { notice: "An investigation of #20 is already under way." }]);
     expect(fake.fired).toHaveLength(1);
 
     // Its session takes the start and posts its finding: the finding is a card on a row of Work's Needs you (#7600), which counts it.

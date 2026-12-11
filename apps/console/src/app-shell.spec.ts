@@ -79,15 +79,16 @@ describe("a route that has moved to React", () => {
     expect(await response.text()).toContain("This build of the console has no pages bundle.");
   });
 
-  it("leaves a route not moved yet to the server's own page", async () => {
+  it("leaves an address no React page answers to the server's own page", async () => {
     const { running, browser } = await signedIn();
-    // An issue's page is the server's until #7400; Settings, Starting agents, the MCP gateway and Health's key dialogs moved in #7403/#7405.
-    await storeItems(running.db, [issue(6)], new Date());
-    const html = await (await browser.get("/issues/6")).text();
-    expect([html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([true, false]);
-    // The old pages' Find dialog still lands on Find.
-    expect(html).toContain('<form class="cmdin" method="get" action="/find" role="search">');
-    for (const path of ["/settings", "/settings/gateway", "/settings/accounts", "/health/connect"]) {
+    // Every signed-in page moved to React with #7400 (an issue's, a pull request's, New issue), after Settings, Starting
+    // agents, the MCP gateway and Health's key dialogs (#7403/#7405). What is left to the server is its message pages, such as Not found.
+    const missing = await browser.get("/work/nothing");
+    expect(missing.status).toBe(404);
+    const html = await missing.text();
+    expect([html.includes('<link rel="stylesheet" href="/assets/console.css">'), html.includes('id="app"')]).toEqual([true, false]);
+    await storeItems(running.db, [issue(6), issue(7, { pull_request: {} })], new Date());
+    for (const path of ["/issues/6", "/pulls/7", "/issues/new", "/settings", "/settings/gateway", "/settings/accounts", "/health/connect"]) {
       const shell = await (await browser.get(path)).text();
       expect([path, shell.includes('id="app"')]).toEqual([path, true]);
     }
@@ -124,7 +125,9 @@ describe("the sidebar's read", () => {
     // checks are left out of both on purpose (pages.ts `SIDEBAR_AREAS`): the count catches up on the minute's read.
     expect(SHELL_READ.facts).toEqual([...SIDEBAR_AREAS, "plans"]);
     // Every read names lists the console announces, or one item in the form it announces them (src/changes.ts `Fact`).
-    for (const fact of [...LIVE_FACTS, ...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams(), route.path).facts)]) expect(parseFacts(fact)).toEqual([fact]);
+    // A route with a named part reads one thing: it is asked at an address that names one (`/issues/:number` as `/issues/7`).
+    const reads = ROUTES.flatMap((route) => route.read(new URLSearchParams(), route.path.replace(/:\w+/g, "7")).facts);
+    for (const fact of [...LIVE_FACTS, ...SHELL_READ.facts, ...reads]) expect(parseFacts(fact)).toEqual([fact]);
   });
 });
 

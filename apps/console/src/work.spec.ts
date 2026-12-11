@@ -5,11 +5,11 @@ import { GithubRefused, type GithubApp } from "./github-app.js";
 import { createGithubCopy, storeItems, type GithubIssue } from "./github-copy.js";
 import { markdown } from "./http/markdown.js";
 import { SCRIPT } from "./http/script.js";
-import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
+import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf, WEB } from "./testing/harness.js";
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
 import { find, issueBoard, item, parseFilter, pullBoard, pullGroups } from "./work.js";
-import type { HealthData, IssuesData, RoadmapData, WorkData } from "../web/routes.js";
+import type { CommentsData, HealthData, IssuesData, ItemData, RoadmapData, WorkData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -759,9 +759,9 @@ describe("the Work pages", () => {
     expect(data.sections.flatMap((section) => section.rows.map((row) => row.href)).every((href) => /^\/issues\/\d+$/.test(href))).toBe(true);
   });
 
-  it("escape what a title and a name carry on the pages the server still draws, and hand the rest over as text", async () => {
+  it("write nothing a title or a name carries into a page, and hand it over as text", async () => {
     const { page } = await signedIn(board);
-    // The Roadmap (#7181) and Pull requests (#7182) are React pages; their reads are the server's JSON, which React draws as text.
+    // An issue's and a pull request's pages are React pages (#7400): the address answers the shell, which carries nothing of the item.
     for (const path of ["/issues/14", "/pulls/40"]) {
       const { status, html } = await page(path);
       expect([path, status]).toEqual([path, 200]);
@@ -770,8 +770,12 @@ describe("the Work pages", () => {
       // The content security policy would drop both; a page that needs one is broken.
       expect(html).not.toMatch(/\sstyle=/);
       expect(html).not.toMatch(/\son[a-z]+=/);
-      expect([...html.matchAll(/<script[^>]*>/g)].map((match) => match[0])).toEqual(['<script src="/assets/console.js" defer>']);
+      expect([...html.matchAll(/<script[^>]*>/g)].map((match) => match[0])).toEqual([`<script type="module" src="${WEB.script.path}">`]);
     }
+    // Their reads are the server's JSON, which React draws as text.
+    const read = JSON.parse((await page("/issues/14.json")).html) as ItemData;
+    expect(read.title).toBe('<script>alert("x")</script>');
+    expect(read.details.find((detail) => detail.label === "Asked by")).toMatchObject({ kind: "people", people: [{ name: "<b>someone</b>", agent: false }] });
     // All issues is drawn by React, which draws a title as text.
     expect(rowsOf(await allIssues(page), "backlog")?.rows.find((row) => row.number === 14)).toMatchObject({ title: '<script>alert("x")</script>', askedBy: "<b>someone</b>" });
   });
@@ -800,9 +804,9 @@ describe("the Work pages", () => {
 
   it("draw an issue's page under the Roadmap, whose All issues tab its Back goes to (#7181)", async () => {
     const { page } = await signedIn(board);
-    const { html } = await page("/issues/11");
-    expect([...html.matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1])).toEqual(["/roadmap"]);
-    expect(html).toContain('<a class="ib bk" href="/roadmap?tab=issues" aria-label="Back to issues"');
+    // The read says where Back goes when nothing of the app is before it: All issues for an issue, Work for a pull request (#7420).
+    expect((JSON.parse((await page("/issues/11.json")).html) as ItemData).home).toBe("/roadmap?tab=issues");
+    expect((JSON.parse((await page("/pulls/40.json")).html) as ItemData).home).toBe("/work");
   });
 
   it("offer the whole of a section that was cut", async () => {
@@ -906,8 +910,9 @@ describe("the Work pages", () => {
     expect([refused.status, await refused.json()]).toEqual([409, { problem: "#11 is closed." }]);
     const landed = await browser.post("/issues/12/start", { csrf, kind: "plan", account: "" }, asJson);
     // Said on the Roadmap, which stays where it is (#7420): where the start went, and its row on Work.
-    expect([landed.status, await landed.json()]).toEqual([200, { notice: "#12 added · 1st up next", href: expect.stringMatching(/^\/work#row-\d+$/) }]);
-    // A form from the issue's page is shown the refusal on the issue, as before.
+    expect([landed.status, await landed.json()]).toEqual([201, { notice: "#12 added · 1st up next", href: expect.stringMatching(/^\/work#row-\d+$/) }]);
+    expect(landed.headers.get("location")).toMatch(/^\/work#row-\d+$/);
+    // A form sent without a script is told the refusal on a page of its own.
     const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "" });
     expect(elsewhere.status).toBe(409);
     expect(textOf(await elsewhere.text())).toContain("#11 is closed.");
@@ -936,7 +941,14 @@ describe("the Work pages", () => {
       chip: { lead: "Blocked by", first: { number: 12, href: "/issues/12" }, rest: " and 2 more", all: "Blocked by #12, #13, #14" },
     });
     expect(next(20)).toEqual({ kind: "start", issue: 21, title: "Free step", why: "first free step in the epic's order", href: "/issues/21" });
-    expect((await page("/issues/11")).html).toContain("Blocked by <a class=\"mono\" href=\"/issues/12\">#12</a> and 2 more");
+    // The issue's read says the same in its Agents section, in place of Start.
+    expect((JSON.parse((await page("/issues/11.json")).html) as ItemData).agents?.control).toEqual({
+      kind: "blocked",
+      lead: "Blocked by",
+      first: { number: 12, href: "/issues/12" },
+      rest: " and 2 more",
+      all: "Blocked by #12, #13, #14",
+    });
     const refused = await browser.post("/issues/11/start", { csrf: await browser.csrf(), kind: "plan", account: "" });
     expect(refused.status).toBe(409);
     expect(textOf(await refused.text())).toContain("#11 is blocked by #12 and 2 more, still open. It can start once they close.");
@@ -1005,24 +1017,31 @@ describe("an issue's page", () => {
 
   it("shows the issue inside the console: its state, its facts, its body and what it is linked to", async () => {
     const { page } = await signedIn(items);
-    const { status, html, text } = await page("/issues/11");
-    expect(status).toBe(200);
-    expect(html).toContain("<title>#11 Sign-in page · Frapp Console</title>");
-    expect(text).toContain("octo-author opened this for Paul, November 1");
-    expect(text).toContain("State On the board: In review, changed 1h ago");
+    // The address answers the React page (#7400); every word it shows is in the item's read.
+    expect((await page("/issues/11")).html).toContain('<div id="app"></div>');
+    const response = await page("/issues/11.json");
+    expect(response.status).toBe(200);
+    const data = JSON.parse(response.html) as ItemData;
+    expect([data.number, data.title, data.kind, data.pull]).toEqual([11, "Sign-in page", "Issue", false]);
+    expect(data.byline).toEqual({ author: "octo-author", words: "opened this for Paul, November 1" });
+    expect(data.state[0]).toMatchObject({ mark: { word: "In review" }, title: "On the board: In review, changed 1h ago" });
     // The Now line, drawn from its pull request as the copy holds it (#6950): first under the title, before the byline.
-    const top = text.indexOf("Pull request #40 open, not read yet");
-    expect(top).toBeGreaterThan(-1);
-    expect(top).toBeLessThan(text.indexOf("opened this"));
-    expect(html).not.toContain('class="s run"');
-    expect(text).toContain("Pull requests 1 Sign-in #40");
-    expect(text).toContain("Epic The console Priority High Asked by P Paul On it O octo-builder Opened November 1, 2026");
-    // The state and the priority are said once, as words; the labels left are the ones that say something else.
-    expect(text).toContain("Labels area:console");
-    expect(html).toContain('<a class="lk2 el" href="/issues/10">The console</a>');
-    expect(html).toContain('<a class="r d" href="/pulls/40">');
-    expect(html).toContain('href="https://github.com/frapplive/Frapp/issues/11"');
+    expect(data.now?.words).toContain("Pull request #40 open, not read yet");
+    expect(data.now?.mark.symbol).not.toBe("run");
+    expect(data.linked).toMatchObject({ title: "Pull requests", count: 1, rows: [{ title: "Sign-in", number: 40, href: "/pulls/40" }] });
+    expect(data.details).toEqual([
+      { label: "Epic", kind: "link", value: "The console", href: "/issues/10" },
+      { label: "Priority", kind: "text", value: "High", faint: false },
+      { label: "Asked by", kind: "people", people: [{ name: "Paul", agent: false }], none: "" },
+      { label: "On it", kind: "people", people: [{ name: "octo-builder", agent: false }], none: "No one yet" },
+      { label: "Opened", kind: "text", value: expect.stringMatching(/^November 1, 2026/), faint: false },
+      // The state and the priority are said once, as words; the labels left are the ones that say something else.
+      { label: "Labels", kind: "chips", values: ["area:console"] },
+    ]);
+    expect(data.githubHref).toBe("https://github.com/frapplive/Frapp/issues/11");
     // The body is rendered: a heading under the page's own, emphasis, a task list, and links that stay in the console where they can.
+    const html = data.description.html ?? "";
+    expect(data.description.title).toBe("Description");
     expect(html).toContain("<h4>What</h4>");
     expect(html).toContain("<strong>proper</strong>");
     expect(html).toContain('<a class="mono" href="/issues/10">#10</a>');
@@ -1035,9 +1054,16 @@ describe("an issue's page", () => {
 
   it("puts an epic's issues first, the unfinished ones in view", async () => {
     const { page } = await signedIn(items);
-    const { html, text } = await page("/issues/10");
-    expect(text).toContain("Issues under it 1 of 2 done Sign-in page #11 1 done Issue 12 #12 Description Nothing was written.");
-    expect(html).toContain('<details class="fin">');
+    const data = JSON.parse((await page("/issues/10.json")).html) as ItemData;
+    expect(data.kind).toBe("Epic");
+    expect(data.children).toMatchObject({
+      title: "Issues under it",
+      count: "1 of 2 done",
+      open: [{ title: "Sign-in page", number: 11, href: "/issues/11" }],
+      // The finished ones are folded under their count.
+      finished: { words: "1 done", rows: [{ title: "Issue 12", number: 12, href: "/issues/12" }] },
+    });
+    expect(data.description).toEqual({ title: "Description", html: null, empty: "Nothing was written." });
   });
 
   it("answers at the address its kind has, and says so when the copy has no such number", async () => {
@@ -1045,50 +1071,59 @@ describe("an issue's page", () => {
     // "#40" in a body links to an issue's address; a pull request answers at its own.
     expect(await page("/issues/40")).toMatchObject({ status: 303, location: "/pulls/40" });
     expect(await page("/pulls/11")).toMatchObject({ status: 303, location: "/issues/11" });
-    const missing = await page("/issues/999");
+    const missing = await page("/issues/999.json");
     expect(missing.status).toBe(404);
-    expect(missing.text).toContain("The console's copy of GitHub has no such issue or pull request.");
+    expect(JSON.parse(missing.html)).toEqual({ problem: "The console's copy of GitHub has no such issue or pull request." });
     for (const path of ["/issues/abc", "/issues/11/edit", "/work/nothing", "/issues/1234567890"]) expect([path, (await page(path)).status]).toEqual([path, 404]);
   });
 
-  it("reads its comments from GitHub when it is opened, and keeps them a minute", async () => {
+  it("reads its comments from GitHub on their own, and keeps them a minute", async () => {
     const { page, asked } = await signedIn(items, () => [
       { user: { login: "octo-reviewer" }, body: "Looks **right**. <script>alert(1)</script>", created_at: "2026-12-04T16:00:00Z" },
       { user: null, body: null, created_at: "2026-12-04T16:30:00Z" },
     ]);
-    const { html, text } = await page("/issues/11");
-    expect(text).toContain("Comments 2 O octo-reviewer 1h ago Looks right . &lt;script&gt;alert(1)&lt;/script&gt;");
-    expect(html).toContain("Looks <strong>right</strong>. &lt;script&gt;alert(1)&lt;/script&gt;");
-    expect(text).toContain("U Unknown 30m ago");
-    await page("/issues/11");
+    // The item's read says how many there are, and asks GitHub nothing: the page draws before GitHub answers.
+    expect((JSON.parse((await page("/issues/11.json")).html) as ItemData).comments).toBe(2);
+    expect(asked).toEqual([]);
+    const comments = async (number: number) => JSON.parse((await page(`/issues/${number}/comments.json`)).html) as CommentsData;
+    const read = await comments(11);
+    expect(read.rows).toEqual([
+      { key: "0", author: "octo-reviewer", when: "1h ago", at: expect.any(String), html: "<p>Looks <strong>right</strong>. &lt;script&gt;alert(1)&lt;/script&gt;</p>" },
+      { key: "1", author: "Unknown", when: "30m ago", at: expect.any(String), html: "" },
+    ]);
+    expect([read.more, read.problem]).toEqual([null, null]);
+    await comments(11);
     expect(asked).toEqual(["/issues/11/comments?per_page=100"]);
     // An issue with no comments asks GitHub nothing.
-    await page("/issues/10");
+    expect((await comments(10)).rows).toEqual([]);
     expect(asked).toHaveLength(1);
   });
 
   it("says later comments are left out only when the issue has more than the page shows", async () => {
     const hundred = Array.from({ length: 100 }, (_, index) => ({ user: { login: "octo-reviewer" }, body: `Comment ${index}`, created_at: "2026-12-04T16:00:00Z" }));
+    const more = async (page: (path: string) => Promise<{ html: string }>) => (JSON.parse((await page("/issues/11/comments.json")).html) as CommentsData).more;
     const exactly = await signedIn([issue(11, { comments: 100 })], () => hundred);
-    expect((await exactly.page("/issues/11")).text).not.toContain("Later comments are not shown here.");
+    expect(await more(exactly.page)).toBeNull();
     await running?.stop();
     const over = await signedIn([issue(11, { comments: 140 })], () => hundred);
-    expect((await over.page("/issues/11")).text).toContain("Later comments are not shown here.");
+    expect(await more(over.page)).toBe("Later comments are not shown here.");
   });
 
   it("still shows the issue when its comments cannot be read, or the console is not connected", async () => {
     const refused = await signedIn(items, (path) => {
       throw new GithubRefused(502, path);
     });
-    const { status, text } = await refused.page("/issues/11");
-    expect(status).toBe(200);
-    expect(text).toContain("Sign-in page");
-    expect(text).toContain("Comments could not be read just now: GitHub did not answer.");
+    const item = await refused.page("/issues/11.json");
+    expect(item.status).toBe(200);
+    expect((JSON.parse(item.html) as ItemData).title).toBe("Sign-in page");
+    const failed = await refused.page("/issues/11/comments.json");
+    expect(failed.status).toBe(200);
+    expect(JSON.parse(failed.html)).toEqual({ rows: [], more: null, problem: "Comments could not be read just now: GitHub did not answer." });
     expect(refused.logs.some((line) => line.includes('"event":"comments_failed"') && line.includes('"number":11'))).toBe(true);
     await running?.stop();
 
     const alone = await signedIn(items);
-    expect((await alone.page("/issues/11")).text).toContain("The console is not connected to GitHub, so comments are not shown.");
+    expect((JSON.parse((await alone.page("/issues/11/comments.json")).html) as CommentsData).problem).toBe("The console is not connected to GitHub, so comments are not shown.");
     expect(alone.asked).toEqual([]);
   });
 });

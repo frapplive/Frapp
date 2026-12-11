@@ -25,7 +25,9 @@ describe("a link", () => {
     expect(kindOf("/find?q=x", "https://console.frapp.live")).toBe("app");
     expect(kindOf("/roadmap?tab=quiet", "https://console.frapp.live")).toBe("app");
     expect(kindOf("/work", "https://console.frapp.live")).toBe("app");
-    expect(kindOf("/issues/12", "https://console.frapp.live")).toBe("page");
+    // An issue's page moved to React (#7400); signing in is still the server's own page.
+    expect(kindOf("/issues/12", "https://console.frapp.live")).toBe("app");
+    expect(kindOf("/auth/login", "https://console.frapp.live")).toBe("page");
     expect(kindOf("https://console.frapp.live/find", "https://console.frapp.live")).toBe("app");
     expect(kindOf("https://github.com/frapplive/Frapp/issues/12", "https://console.frapp.live")).toBe("out");
   });

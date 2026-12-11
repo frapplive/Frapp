@@ -65,9 +65,9 @@ import { storeItems } from "./github-copy.js";
 import { WORK_NOT_OVER } from "./session-ties.js";
 import { notStartable } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";
-import type { AgentData, AgentsAtWorkData, CardReply, ShellData, WorkData } from "../web/routes.js";
+import type { AgentData, AgentsAtWorkData, CardReply, ItemData, ShellData, WorkData } from "../web/routes.js";
 
 /**
  * What is true of an agent's work, as one sentence (#6875): every case of
@@ -571,16 +571,20 @@ describe("the pages", () => {
     ]);
     await held(db, 10, "claude/one");
     const browser = await signedIn();
-    const one = await (await browser.get("/issues/1")).text();
-    expect(textOf(one)).toContain("#10 · open · checks passing · ready to merge");
-    expect(one.indexOf("#10 · open")).toBeLessThan(one.indexOf("The description."));
-    expect(one).toContain('href="https://github.com/frapplive/Frapp/pull/10"');
-    expect(textOf(one)).toContain("Issue #1");
-    expect(textOf(await (await browser.get("/issues/2")).text())).toContain("In review, no pull request linked");
-    expect(textOf(await (await browser.get("/issues/3")).text())).toContain("No pull request yet");
-    expect(textOf(await (await browser.get("/issues/4")).text())).toContain("#40 merged, issue still open");
-    expect(textOf(await (await browser.get("/issues/5")).text())).toContain("Epic #5");
-    expect(textOf(await (await browser.get("/pulls/10")).text())).toContain("Pull request #10");
+    // Each page's words are its read (#7400): the page draws them as they come.
+    const item = async (path: string) => (await (await browser.get(`${path}.json`)).json()) as ItemData;
+    const one = await item("/issues/1");
+    // Its pull request is the first thing under the title, before the description, and opens on GitHub.
+    expect(one.pulls).toMatchObject({ title: "Pull request", count: null });
+    expect(one.pulls?.rows.map((row) => [row.title, row.href])).toEqual([["#10 · open · checks passing · ready to merge", "https://github.com/frapplive/Frapp/pull/10"]]);
+    expect(one.description.html).toContain("The description.");
+    expect([one.kind, one.number]).toEqual(["Issue", 1]);
+    expect((await item("/issues/2")).pulls?.rows.map((row) => [row.mark?.word, row.title])).toEqual([["In review, no pull request linked", "In review, no pull request linked"]]);
+    expect((await item("/issues/3")).pulls?.rows.map((row) => row.title)).toEqual(["No pull request yet"]);
+    // A merged one that left its issue open says so, with a press that closes the issue where this reader can write.
+    const four = await item("/issues/4");
+    expect(four.pulls?.rows.map((row) => [row.title, row.presses])).toEqual([["#40 merged, issue still open", four.write.can ? [{ kind: "close", label: "Close issue" }] : []]]);
+    expect([(await item("/issues/5")).kind, (await item("/pulls/10")).kind]).toEqual(["Epic", "Pull request"]);
   });
 });
 

@@ -118,7 +118,7 @@ describe("a plan started from an issue's page or the Roadmap", () => {
     const fromRoadmap = await owner.form("/issues/3/start", { kind: "plan", account: "", back: "/roadmap" });
     expect(fromRoadmap.headers.get("location")).toMatch(/^\/work#row-\d+$/);
     // The Roadmap asks for JSON, and is answered with where the start went, in words it says in place (#7420).
-    expect(await owner.write("/issues/4/start", { kind: "plan", account: "" })).toEqual({ status: 200, body: { notice: "#4 added · 3rd up next", href: expect.stringMatching(/^\/work#row-\d+$/) } });
+    expect(await owner.write("/issues/4/start", { kind: "plan", account: "" })).toEqual({ status: 201, body: { notice: "#4 added · 3rd up next", href: expect.stringMatching(/^\/work#row-\d+$/) } });
 
     const queue = await owner.work();
     expect(runningOf(queue).map((tile) => [tile.row, tile.number])).toEqual([[rowIn(first.location), 1]]);

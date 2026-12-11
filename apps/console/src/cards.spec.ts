@@ -19,7 +19,7 @@ import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
-import { WORK_READ, type CardReply, type DecisionCard, type WorkData, type WorkRow } from "../web/routes.js";
+import { WORK_READ, type CardReply, type DecisionCard, type ItemData, type WorkData, type WorkRow } from "../web/routes.js";
 
 /**
  * Decision cards: the card a plan is posted with, the shapes that are
@@ -838,14 +838,20 @@ describe("cards on Work (#7180, #7600: the Inbox folded into Work)", () => {
 
     // On their issues' pages, neither plan reads as waiting for a yes once it was answered: one is queued, one closed with no build.
     expect(await press(`/cards/${other}/answer`, { option: "2" })).toEqual({ status: 200, body: { notice: "Answer sent" } });
-    const one = textOf(await (await browser.get("/issues/1")).text());
+    const item = async (number: number) => (await (await browser.get(`/issues/${number}.json`)).json()) as ItemData;
+    const said = (page: ItemData) => [page.now?.words ?? "", ...[...page.state, ...(page.agents?.rows ?? [])].map((one) => `${one.title} ${one.detail ?? ""}`)].join("\n");
+    const one = await item(1);
     // Said once, by the line at the top: the Agents section has the queue's own row for it, not a second plan row.
-    expect(one.match(/Build queued, place 1/g) ?? []).toHaveLength(1);
-    expect(one).toContain("Waiting for a free slot, number 1 in line.");
-    expect(one).not.toContain("waits for a yes");
-    const two = textOf(await (await browser.get("/issues/2")).text());
-    expect(two).toContain(`Plan ${held.plan}: closed, no build`);
-    expect(two).not.toContain("waits for a yes");
+    expect(one.now?.words).toContain("Build queued, place 1");
+    expect(said(one).match(/Build queued, place 1/g) ?? []).toHaveLength(1);
+    const keys = (one.agents?.rows ?? []).map((row) => row.key);
+    expect(keys.filter((key) => key.startsWith("queue-"))).toHaveLength(1);
+    expect(keys.filter((key) => key.startsWith("plan-"))).toEqual([]);
+    expect(said(one)).toContain("Waiting for a free slot, number 1 in line.");
+    expect(JSON.stringify(one)).not.toContain("waits for a yes");
+    const two = await item(2);
+    expect(said(two)).toContain(`Plan ${held.plan}: closed, no build`);
+    expect(JSON.stringify(two)).not.toContain("waits for a yes");
   });
 
   it("lands on the row of a build queued before the card's first press (#7187)", async () => {

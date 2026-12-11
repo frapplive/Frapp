@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import type { RoadmapData } from "../web/routes.js";
+import type { CommentsData, ItemData, RoadmapData } from "../web/routes.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -134,7 +134,7 @@ function timingOf(response: Response) {
 
 const PAGES = [
   "/roadmap/issues.json",
-  "/issues/1",
+  "/issues/1.json",
   "/work.json",
   "/agents.json",
   "/health.json",
@@ -161,7 +161,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it). Measured 7.
   "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
-  "/issues/1": 45,
+  // The issue's page became a React read (#7400), with no sidebar and its comments read on their own: was 45 as a server
+  // page. Measured 20 on a first load: the session, the item, its talk, stall and fixes, what GitHub grants, and the Agents
+  // section's reads with the Now line (start-http.ts `forIssue`).
+  "/issues/1.json": 20,
   // Work's read (#7420), with no sidebar: the running starts and the line, the reader's cards, the open pull requests with
   // their fix views and presses, today's merges and the titles of what rows wait on.
   // Measured 15. Since #7600 it also reads what was the Inbox's (home.ts `waitingOn` for agents, gaps, by-hand issues and
@@ -476,8 +479,9 @@ describe("queries per page", () => {
  * answers the rest. Every page still reads the session and the connected accounts' names for their marks (marks.ts).
  * Health's Overview is a JSON read since #7183 (server.ts `keptJson`): a second load with nothing announced is its kept
  * answer, so it reads the session alone. Its fresh round trip and session count are read when the answer is made again.
+ * An issue's page is its JSON read since #7400, kept per person the same way.
  */
-const WARM_MOST = { "/work.json": 1, "/roadmap.json": 1, "/issues/1": 4, "/health.json": 1 } as const;
+const WARM_MOST = { "/work.json": 1, "/roadmap.json": 1, "/issues/1.json": 1, "/health.json": 1 } as const;
 
 describe("what #7177 changed", () => {
   it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {
@@ -506,7 +510,7 @@ describe("what #7177 changed", () => {
   it("drops an item page's kept reads when a change names it, and keeps them for one that names another", async () => {
     const live = createLive();
     const { browser } = await console_(OWNER, undefined, { keptMs: 60_000, live });
-    const queries = async () => timingOf(await browser.get("/issues/1")).queries;
+    const queries = async () => timingOf(await browser.get("/issues/1.json")).queries;
     await queries();
     const warm = await queries();
     // Health is an area neither the page nor its sidebar drops on: only the issue it names counts.
@@ -562,9 +566,8 @@ describe("what #6947 changed", () => {
     expect(await queries()).toBe(kept);
   });
 
-  it("answers an issue's page without waiting on a GitHub that does not answer, and says its comments are loading", async () => {
+  it("answers an issue's read without waiting on a GitHub that does not answer, and reads its comments on their own", async () => {
     let answer: (() => void) | undefined;
-    const live = createLive();
     const { browser } = await console_(
       OWNER,
       <T>() =>
@@ -589,25 +592,21 @@ describe("what #6947 changed", () => {
                 resetAt: null,
               })),
         ),
-      { live },
     );
-    const published: unknown[] = [];
-    const listener = { publish: live.publish.bind(live) };
-    live.publish = (topic, change) => {
-      published.push(change);
-      listener.publish(topic, change);
-    };
+    // The item's read (#7400) never asks GitHub: the page draws it at once, and its comments come in their own read.
     const started = performance.now();
-    const response = await browser.get("/issues/1");
+    const response = await browser.get("/issues/1.json");
     expect(performance.now() - started).toBeLessThan(1_500);
-    const html = await response.text();
-    expect(html).toContain("Loading comments.");
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as ItemData).comments).toBe(2);
     expect(timingOf(response).gh).toBeLessThan(1_000);
-    // When GitHub answers, the page is told to fetch itself again, and then shows them.
+    expect(answer).toBeUndefined();
+    // The comments' read is the one that waits on GitHub, and shows them once it answers.
+    const comments = browser.get("/issues/1/comments.json");
+    await expect.poll(() => answer).toBeDefined();
     answer?.();
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(published).toContainEqual({ areas: ["talk"], issue: 1, facts: ["issue:1"] });
-    expect(await (await browser.get("/issues/1")).text()).toContain("First!");
+    const read = (await (await comments).json()) as CommentsData;
+    expect(read.rows.map((row) => row.html)).toEqual(["<p>First!</p>"]);
   });
 
   it("answers Health without waiting on GitHub for longer than the Hub does, and shows where the time went", async () => {

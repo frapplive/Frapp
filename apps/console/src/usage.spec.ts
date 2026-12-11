@@ -8,7 +8,7 @@ import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue } from "./testing/fake-github.js";
 import { OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
-import type { AccountsData } from "../web/routes.js";
+import type { AccountsData, ItemData } from "../web/routes.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import { accountsData, limitLine } from "./http/accounts-data.js";
@@ -335,12 +335,6 @@ describe("the usage on the pages", () => {
     running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const read = async (path: string) => {
-      const response = await browser.get(path);
-      const html = await response.text();
-      return { status: response.status, html, text: textOf(html) };
-    };
-
     // The Agents page shows what each agent is doing, not the accounts (#7402): their usage is on Starting agents and Metrics.
     const accounts = async () => ((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts;
     const lines = (rows: AccountsData["accounts"], label: string) => rows.find((row) => row.label === label)?.lines.map((line) => line.text).join(" ") ?? "";
@@ -377,9 +371,16 @@ describe("the usage on the pages", () => {
     // On an issue's page, an account at its limit is offered but cannot be pressed.
     await createStarts({ db, fire: () => Promise.resolve({ ok: false, reason: "http_500" }), key: () => KEY, now: () => clock }).setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);
     await markLimit(db, { githubId: OWNER.id, label: "Account A" }, { until: new Date("2026-12-04T23:00:00Z"), by: OWNER.login, byAgent: false }, clock);
-    const issuePage = (await read("/issues/1")).html;
-    expect(issuePage).toMatch(/<button class="mi off" type="submit" name="account" value="[^"]*:Account A" disabled>Plan it in Account A \(at its limit\)<\/button>/);
-    expect(issuePage).toContain('<button class="mi" type="submit" name="account" value="">Plan it, any free account (waits in line)</button>');
+    // The issue's read (#7400) carries the Agents section's start menu, each choice with its form and whether it can be pressed.
+    const issuePage = (await (await browser.get("/issues/1.json")).json()) as ItemData;
+    const control = issuePage.agents?.control;
+    const choices = control?.kind === "menu" ? control.choices : [];
+    expect(choices.find((choice) => choice.label === "Plan it in Account A (at its limit)")).toEqual({
+      label: "Plan it in Account A (at its limit)",
+      fields: { kind: "plan", account: expect.stringMatching(/^\d+:Account A$/) },
+      disabled: true,
+    });
+    expect(choices).toContainEqual({ label: "Plan it, any free account (waits in line)", fields: { kind: "plan", account: "" }, disabled: false });
     const { rows } = await db.query<{ action: string }>("select action from console.audit_log where action like 'account_limit%' order by id");
     expect(rows.map((row) => row.action)).toEqual(["account_limit_marked", "account_limit_cleared"]);
   });

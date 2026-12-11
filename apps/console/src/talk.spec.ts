@@ -9,8 +9,8 @@ import { conversation, readText, sendMessage, sweepTalk } from "./agent-talk.js"
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
-import type { AgentData, AgentsAtWorkData } from "../web/routes.js";
+import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import type { AgentData, AgentsAtWorkData, ItemData } from "../web/routes.js";
 
 /**
  * How agents talk through the console, end to end with the official MCP
@@ -461,19 +461,20 @@ describe("the pages", () => {
     await call(a.client, "check_in", { issue: 11, state: "working" });
     await call(a.client, "post_note", { issue: 11, kind: "progress", text: "Halfway." });
     const browser = await signedIn();
+    const item = async (number: number) => (await (await browser.get(`/issues/${number}.json`)).json()) as ItemData;
     for (const number of [11, 10]) {
-      const page = await (await browser.get(`/issues/${number}`)).text();
+      const page = await item(number);
       // One Agents section, with one count: the agent that checked in by itself is a row in it.
-      expect(page).toMatch(/<div class="sec">Agents <span class="n">1<\/span>/);
-      expect(page.match(/<div class="sec">Agents/g) ?? []).toHaveLength(1);
-      expect(page).toContain(`href="/agents/${a.id}"`);
-      expect(textOf(page)).toContain("Notes from agents 1");
-      expect(textOf(page)).toContain("Halfway.");
+      expect(page.agents?.count).toBe(1);
+      expect(page.agents?.rows.map((row) => row.href)).toEqual([`/agents/${a.id}`]);
+      expect(page.notes).toHaveLength(1);
+      expect(page.notes[0]?.html).toContain("Halfway.");
     }
     // The epic's notes say which issue each is on.
-    expect(await (await browser.get("/issues/10")).text()).toContain('<a class="mono mu" href="/issues/11">#11</a>');
-    const quiet = await (await browser.get("/issues/20")).text();
-    expect(quiet).not.toContain('class="r t ag"');
-    expect(textOf(quiet)).not.toContain("Notes from agents");
+    expect((await item(10)).notes[0]?.issue).toEqual({ number: 11, href: "/issues/11" });
+    expect((await item(11)).notes[0]?.issue).toBeNull();
+    const quiet = await item(20);
+    expect(quiet.agents?.rows ?? []).toEqual([]);
+    expect(quiet.notes).toEqual([]);
   });
 });

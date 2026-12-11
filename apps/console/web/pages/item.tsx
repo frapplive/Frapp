@@ -167,7 +167,7 @@ function RowView({ row, item, pressing }: { row: ItemRow; item: ItemData; pressi
   }
   const words = (
     <>
-      <span className={`tt${row.detail ? "" : " el"}`}>
+      <span className="tt">
         {row.title}
         {row.number !== null ? <span className="mono mu"> #{row.number}</span> : null}
       </span>
@@ -529,10 +529,9 @@ function ItemView({ path }: { path: string }) {
         <Icon name={asked.pull ? "pulls" : data?.kind === "Epic" ? "roadmap" : "plan"} />
         {kindMark} <span className="mono">#{asked.number}</span>
       </span>
-      <h1 className="el" title={data?.title}>
+      <h1 className="ith" title={data?.title}>
         {data?.title ?? ""}
       </h1>
-      <span className="fx" />
       {data ? <Menu label={`More for this ${data.pull ? "pull request" : "issue"}`} items={ending} /> : null}
     </header>
   );

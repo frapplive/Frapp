@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
-import type { WorkData, WorkSection } from "../web/routes.js";
+import type { ItemData, WorkData, WorkSection } from "../web/routes.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { copyState, createGithubCopy, type GithubIssue } from "./github-copy.js";
 import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
@@ -699,6 +699,21 @@ describe("the Pull requests tab and a pull request's page", () => {
     };
   }
 
+  /** A pull request's page is React's (#7400): its read, `/pulls/N.json`, carries every word the page shows. */
+  async function items(github: Awaited<ReturnType<typeof copying>>) {
+    const page = await pages(github);
+    return async (path: string) => JSON.parse((await page(`${path}.json`)).html) as ItemData;
+  }
+  /** The way to a merge as the page reads it, top to bottom: its title, each row's name and words, and when GitHub was read. */
+  const mergeText = (data: ItemData) =>
+    data.merge ? [data.merge.title, ...data.merge.rows.flatMap((row) => [row.title, row.detail ?? ""]), data.merge.read ?? ""].filter(Boolean).join(" ") : "";
+  /** The Details block as the page reads it: each label, then its value. */
+  const detailsText = (data: ItemData) =>
+    data.details
+      .flatMap((detail) => [detail.label, detail.kind === "text" || detail.kind === "mono" || detail.kind === "link" ? detail.value : detail.kind === "changes" ? `${detail.added} ${detail.removed} ${detail.files}` : ""])
+      .filter(Boolean)
+      .join(" ");
+
   it("sort open pull requests into ready, in the queue and not ready, each with its checks, review and size", async () => {
     const runs = (failed: number, running: number) => [
       ...Array.from({ length: 30 - failed - running }, (_, index) => ({ name: `job ${index}`, status: "completed", conclusion: "success" })),
@@ -788,25 +803,24 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.state.queue = [41];
     await github.copy.refresh();
     github.at(later(3));
-    const page = await pages(github);
+    const item = await items(github);
 
-    const notReady = await page("/pulls/40");
-    expect(notReady.text).toMatch(
+    const notReady = await item("/pulls/40");
+    expect(mergeText(notReady)).toMatch(
       /Not ready Checks 2 of 3 failed: web-tests, api-tests Review None yet Into main No conflict Merge queue GitHub merges it once it may Read from GitHub 3m ago/,
     );
-    expect(notReady.text).toMatch(/Branch claude\/branch-a Changes \+212 −38 in 1 file Opened/);
-    expect(notReady.html).toContain('<span class="s bad" role="img" aria-label="Failed" title="Failed"></span>');
-    expect(notReady.html).not.toMatch(/<button[^>]*>[^<]*[Mm]erge/);
+    expect(detailsText(notReady)).toMatch(/Branch claude\/branch-a Changes \+212 −38 in 1 file Opened/);
+    expect(notReady.merge?.rows.find((row) => row.key === "checks")?.mark).toEqual({ symbol: "bad", word: "Failed" });
+    // Merging stays on GitHub: nothing on the way to a merge is a press here.
+    expect(notReady.merge?.rows.flatMap((row) => row.presses)).toEqual([]);
 
-    const queued = await page("/pulls/41");
-    expect(queued.text).toMatch(/In the merge queue Checks 1 of 1 passed Review Approved Into main No conflict Merge queue In the queue Read from GitHub/);
-    expect(queued.text).toMatch(/in 9 files/);
+    const queued = await item("/pulls/41");
+    expect(mergeText(queued)).toMatch(/In the merge queue Checks 1 of 1 passed Review Approved Into main No conflict Merge queue In the queue Read from GitHub/);
+    expect(detailsText(queued)).toMatch(/in 9 files/);
 
     // Not read yet, and one that is no longer open: no verdict on either.
-    expect((await page("/pulls/42")).text).toMatch(/Merging Not read from GitHub yet/);
-    const done = await page("/pulls/43");
-    expect(done.text).not.toContain("Merge queue");
-    expect(done.text).not.toContain("Not read from GitHub yet");
+    expect(mergeText(await item("/pulls/42"))).toMatch(/Merging Not read from GitHub yet/);
+    expect((await item("/pulls/43")).merge).toBeNull();
   });
 
   it("say a conflict, a pull request behind its base, and what could not be read", async () => {
@@ -817,9 +831,9 @@ describe("the Pull requests tab and a pull request's page", () => {
     });
     github.state.refuse = { queue: 403 };
     await github.copy.refresh();
-    const page = await pages(github);
-    expect((await page("/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
-    expect((await page("/pulls/41")).text).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
-    expect((await page("/pulls/42")).text).toMatch(/Into main GitHub has not said whether it conflicts/);
+    const item = await items(github);
+    expect(mergeText(await item("/pulls/40"))).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
+    expect(mergeText(await item("/pulls/41"))).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
+    expect(mergeText(await item("/pulls/42"))).toMatch(/Into main GitHub has not said whether it conflicts/);
   });
 });

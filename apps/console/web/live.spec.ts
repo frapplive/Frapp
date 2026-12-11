@@ -20,6 +20,7 @@ describe("the live stream", () => {
     const stream = liveStream();
     listen(createClient(), stream.source);
     expect(stream.url).toBe(`/live?facts=${LIVE_FACTS.join(",")}`);
+    // An item's own fact (`issue:7`) is never asked for: the stream sends it without asking (#7400).
     expect([...LIVE_FACTS].sort()).toEqual(["agents", "calls", "cards", "errors", "gaps", "health", "issues", "journeys", "plans", "playbook", "pulls", "stalls", "talk"]);
   });
 
@@ -113,8 +114,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Work, Metrics, Health's seven tabs, the Roadmap, Agents and each agent's page, the Playbook, Settings, Starting agents and its dialogs, Health's key dialogs, and the MCP gateway and each call, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/work", "/metrics", "/health", "/health/access", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/agents", "/agents/:id", "/playbook", "/playbook/new", "/playbook/:id", "/playbook/:id/edit", "/settings", "/settings/accounts", "/settings/accounts/replace", "/settings/accounts/remove", "/health/connect", "/health/disconnect", "/settings/gateway", "/settings/gateway/calls/:id"]);
+  it("knows Find, Work, Metrics, Health's seven tabs, the Roadmap, Agents and each agent's page, the Playbook, New issue, each issue's and pull request's page, Settings, Starting agents and its dialogs, Health's key dialogs, and the MCP gateway and each call, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/work", "/metrics", "/health", "/health/access", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/agents", "/agents/:id", "/playbook", "/playbook/new", "/playbook/:id", "/playbook/:id/edit", "/issues/new", "/issues/:number", "/pulls/:number", "/settings", "/settings/accounts", "/settings/accounts/replace", "/settings/accounts/remove", "/health/connect", "/health/disconnect", "/settings/gateway", "/settings/gateway/calls/:id"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/work")?.id).toBe("work");
     // Queue and Pull requests are Work now (#7420): their old addresses are the server's redirects, not pages.
@@ -152,10 +153,12 @@ describe("the table of moved routes", () => {
     for (const path of ["/settings/gateway.json", "/settings/gateway/calls/12.json", "/settings/connections/3/end"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // A press's chip moves when an agent or the line does, not only when a pull request changes (#7182).
     expect(WORK_READ.facts).toEqual(expect.arrayContaining(["pulls", "agents", "plans", "cards"]));
-    // A pull request's own page and the Fix press stay the server's (#7182).
-    for (const path of ["/pulls.json", "/pulls/12", "/pulls/12/fix"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    // New issue, an issue's page and a pull request's page (#7400): New issue before an issue's, and only one to nine digits are a number.
+    expect(["/issues/new", "/issues/12", "/pulls/12", "/issues/123456789"].map((path) => movedRoute(path)?.id)).toEqual(["issue-new", "issue", "pull", "issue"]);
+    // Their reads, the Fix press and the item writes stay the server's, as does an address that is not a number.
+    for (const path of ["/pulls.json", "/pulls/12.json", "/issues/12.json", "/issues/new.json", "/issues/12/comments.json", "/pulls/12/fix", "/issues/12/investigate", "/issues/12/start", "/issues/12/comment", "/issues/abc", "/issues/1234567890", "/pulls/new"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // The old Stuck page's address (a redirect to the Roadmap's list), and the reads and the writes stay the server's.
-    for (const path of ["/", "/find/", "/find.json", "/finder", "/work.json", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/cards/12/answer", "/gaps/granted", "/stalls/12/restart", "/health/access.json", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    for (const path of ["/", "/find/", "/find.json", "/finder", "/work.json", "/queue.json", "/queue/12/move", "/metrics.json", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/cards/12/answer", "/gaps/granted", "/stalls/12/restart", "/health/access.json", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });
 
   it("reads Speed by its source and environment, and Errors by whether all are asked for", () => {

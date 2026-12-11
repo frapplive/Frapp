@@ -12,8 +12,8 @@ import { personFor, waitingOn } from "./home.js";
 import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
 import { INSTRUCTIONS } from "./tools.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Browser, type Running } from "./testing/harness.js";
-import { GRANTED_PATH, type AccessData, type AccountsData, type WorkData, type WorkRow } from "../web/routes.js";
+import { OWNER, start, testDatabase, type Browser, type Running } from "./testing/harness.js";
+import { ACCOUNTS_PATH, GRANTED_PATH, type AccessData, type AccountsData, type ItemData, type WorkData, type WorkRow } from "../web/routes.js";
 
 /**
  * What an agent could not reach (#6884), end to end with the official MCP
@@ -416,16 +416,16 @@ describe("start warnings", () => {
       "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
     const browser = await signedIn();
-    expect(textOf(await (await browser.get("/issues/11")).text())).not.toContain("Needs the Sentry");
+    const warningsOn = async (number: number) => ((await (await browser.get(`/issues/${number}.json`)).json()) as ItemData).agents?.warnings ?? [];
+    expect((await warningsOn(11)).map((line) => line.words).join("\n")).not.toContain("Needs the Sentry");
     await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
-    const warned = await (await browser.get("/issues/11")).text();
-    expect(textOf(warned)).toContain("Needs the Sentry connector, by its words. Account A reported that it cannot reach it.");
-    // The account is linked to its row in Settings, which carries that id.
-    const anchor = /href="\/settings\/accounts#(account-[^"]+)">Account A<\/a>/.exec(warned)?.[1];
-    expect(anchor).toBe(`account-${OWNER.id}-Account-A`);
-    expect(((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts.map((row) => row.anchor)).toContain(anchor);
+    const warned = await warningsOn(11);
+    expect(warned.map((line) => line.words)).toContain("Needs the Sentry connector, by its words. Account A reported that it cannot reach it.");
+    // The warning leads to the accounts in Settings, where each account's row carries its anchor.
+    expect(warned[0]?.href).toBe(ACCOUNTS_PATH);
+    expect(((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts.map((row) => row.anchor)).toContain(`account-${OWNER.id}-Account-A`);
     // An issue whose words name no connector it lacks says nothing.
-    expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("Needs the Sentry");
+    expect((await warningsOn(12)).map((line) => line.words).join("\n")).not.toContain("Needs the Sentry");
   });
 
   it("are answered by start_agent, from the plan's words too, and a start is never refused for them", async () => {

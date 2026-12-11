@@ -15,9 +15,10 @@ import { SHELL_READ, WORK_PATH, type ShellData } from "../routes.js";
  * The sidebar's places, top to bottom (#7174 Layout). Each count is drawn
  * only above zero.
  */
-const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number }[] = [
-  { title: "Work", to: WORK_PATH, icon: "queue", count: (shell) => shell.work },
-  { title: "Roadmap", to: "/roadmap", icon: "roadmap" },
+const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number; under?: string }[] = [
+  // A pull request's own page is Work's, and an issue's page and New issue are the Roadmap's, whose All issues lists them (#7400).
+  { title: "Work", to: WORK_PATH, icon: "queue", count: (shell) => shell.work, under: "/pulls/" },
+  { title: "Roadmap", to: "/roadmap", icon: "roadmap", under: "/issues/" },
   { title: "Metrics", to: "/metrics", icon: "metrics" },
   { title: "Health", to: "/health", icon: "health" },
 ];
@@ -56,7 +57,7 @@ export function Sidebar() {
       <div className="nv">
         <div className="sbp">
           {PLACES.map((place) => (
-            <Link key={place.title} to={place.to} className="rw" current={pathname === place.to}>
+            <Link key={place.title} to={place.to} className="rw" current={pathname === place.to || (place.under !== undefined && pathname.startsWith(place.under))}>
               <Icon name={place.icon} />
               <span className="el">{place.title}</span>
               {place.title === "Health" && shell?.incident ? <span className="sbd bad" role="img" aria-label="Open incident" title="Open incident" /> : null}

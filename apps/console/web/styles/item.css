@@ -1,6 +1,9 @@
 /* An issue's or a pull request's own page and New issue (web/pages/item.tsx, new-issue.tsx, #7400): the kind mark before
    the title, buttons at the end of a row, a quiet fact line, the byline, the folded finished issues, a padded description,
    the priority chip's list and New issue's row of choices. */
+/* The title takes what the row leaves and is cut short there, so the ⋮ stays on its line, on a phone too. */
+.hd h1.ith{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:820px){.hd h1.ith{font-size:21px}.ikm{margin-right:0}}
 .ikm{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:13px;font-weight:600;color:var(--mut);margin-right:10px}
 .ikm svg{width:16px;height:16px}
 .itm .sec .n{margin-left:6px;font-weight:400;color:var(--mut2);font-variant-numeric:tabular-nums}

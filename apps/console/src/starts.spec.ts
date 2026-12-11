@@ -17,7 +17,7 @@ import { STARTS_AN_HOUR } from "./settings.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
-import type { AccountRow, AccountsAnswer, AccountsData, AgentData, SettingsData } from "../web/routes.js";
+import type { AccountRow, AccountsAnswer, AccountsData, AgentData, ItemAnswer, ItemData, ItemRow, SettingsData } from "../web/routes.js";
 import { toolNamed } from "./tools.js";
 
 /**
@@ -821,9 +821,16 @@ describe("the pages for starting agents", () => {
     };
     const json = async <T,>(path: string, from = browser) => (await (await from.get(path)).json()) as T;
     const accounts = (from = browser) => json<AccountsData>("/settings/accounts.json", from);
+    /** An issue's read, as its React page reads it (#7400). */
+    const item = (number: number) => json<ItemData>(`/issues/${number}.json`);
+    /** A start as an issue's page sends it: in JSON, saying it can ask first. */
+    const ask = async (path: string, form: Record<string, string>) => {
+      const response = await browser.post(path, { csrf, ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return { status: response.status, location: response.headers.get("location"), body: (await response.json()) as ItemAnswer };
+    };
     const row = async (label: string, from = browser) => (await accounts(from)).accounts.find((one) => one.label === label);
     const said = (one: AccountRow | undefined) => one?.lines.map((line) => line.text).join(" ") ?? "";
-    return { db, browser, post, press, read, json, accounts, row, said, ...fake, running };
+    return { db, browser, post, press, read, json, item, ask, accounts, row, said, ...fake, running };
   }
 
   it("store an account's address, start a test agent in it, and show what was started", async () => {
@@ -922,24 +929,26 @@ describe("the pages for starting agents", () => {
   });
 
   it("start a plan from an issue's page, then the build once a plan waits", async () => {
-    const { db, post, read, fired, running: app_ } = await app();
+    const { db, post, item, fired, running: app_ } = await app();
     const a = await connection(db, OWNER, "Account A");
     await connection(db, OWNER, "Account B");
+    const labels = (page: ItemData) => (page.agents?.control?.kind === "menu" ? page.agents.control.choices.map((choice) => choice.label) : []);
+    const startRows = (page: ItemData) => (page.agents?.rows ?? []).map((one) => `${one.title} ${one.detail ?? ""}`);
 
     // With no account that can be started, the control is greyed and leads to where one is set up.
-    const none = await read("/issues/1");
-    expect(none.html).toContain('class="btn gh sm off" href="/settings/accounts"');
+    const none = await item(1);
+    expect(none.agents?.control).toMatchObject({ kind: "setup", label: "Start an agent", href: "/settings/accounts" });
     const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
 
-    const page = await read("/issues/1");
-    expect(page.text).toContain("Agents Start an agent");
-    expect(page.text).toContain("Plan it, any free account");
-    expect(page.text).toContain("Plan it in Account A");
-    expect(page.text).not.toContain("Plan it in Account B");
-    expect(page.text).toContain("None started.");
+    const page = await item(1);
+    expect(page.agents?.control).toMatchObject({ kind: "menu", label: "Start an agent" });
+    expect(labels(page)).toContain("Plan it, any free account");
+    expect(labels(page).some((label) => label.startsWith("Plan it in Account A"))).toBe(true);
+    expect(labels(page).some((label) => label.startsWith("Plan it in Account B"))).toBe(false);
+    expect([page.agents?.rows, page.agents?.empty]).toEqual([[], "None started."]);
     // A closed issue has nothing to start.
-    expect((await read("/issues/2")).text).not.toContain("Start an agent");
+    expect(JSON.stringify((await item(2)).agents)).not.toContain("Start an agent");
 
     // A build is refused on the page while no plan waits.
     const early = await post("/issues/1/start", { kind: "build", account: "" });
@@ -952,21 +961,25 @@ describe("the pages for starting agents", () => {
     // It lands on its row on Work (#7179, #7420).
     expect([planned.status, planned.headers.get("location")]).toEqual([303, "/work#row-1"]);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, account: "Account A" });
-    expect((await read("/issues/1")).text).toContain("Plan start 1 · Account A · by octo-owner");
+    expect(startRows(await item(1)).join("\n")).toContain("Plan start 1 · Account A · by octo-owner");
 
     // The agent posts its plan; the page then offers the build.
     await session(db, a, "p".repeat(43), 1, "waiting_for_review");
     await starts.planPosted(1, "The plan.", { ...owner, label: "Account A", session: "p".repeat(43) });
-    const waiting = await read("/issues/1");
-    expect(waiting.text).toMatch(/Plan \d+ waits for a yes/);
+    const waiting = await item(1);
+    expect(JSON.stringify(waiting.agents?.rows)).toMatch(/Plan \d+ waits for a yes/);
     // The Now line says it first, who acts, and the one control: answering it.
-    expect(waiting.text).toMatch(/Open on GitHub Plan (\d+) waits for a yes A person acts next Answer plan \1/);
+    const waits = /^Plan (\d+) waits for a yes/.exec(waiting.now?.words ?? "");
+    expect(waits).not.toBeNull();
+    expect(waiting.now?.who).toBe("A person acts next");
+    expect(waiting.now?.presses).toEqual([{ kind: "link", label: `Answer plan ${waits?.[1]}`, href: expect.any(String) }]);
     // Anthropic taking the start is not the plan being done: no start on the page wears the check.
-    expect(waiting.html).not.toContain('aria-label="Started"');
-    expect(waiting.text).toContain("Build the plan, any free account");
-    expect(waiting.text).toContain("Plan it again");
+    expect((waiting.agents?.rows ?? []).map((one: ItemRow) => one.mark?.word)).not.toContain("Started");
+    expect(labels(waiting)).toContain("Build the plan, any free account");
+    expect(labels(waiting)).toContain("Plan it again");
     // The press is a yes to the plan the page showed: one posted since is not built by it.
-    const shown = Number(/name="plan" value="(\d+)"/.exec(waiting.html)?.[1]);
+    const shown = Number(waiting.agents?.control?.kind === "menu" ? waiting.agents.control.choices[0]?.fields.plan : NaN);
+    expect(shown).toBeGreaterThan(0);
     const newer = await starts.planPosted(1, "Another plan.", { ...owner, label: "Account A", session: "q".repeat(43) });
     const stale = await post("/issues/1/start", { kind: "build", account: "", plan: String(shown) });
     expect(stale.status).toBe(409);
@@ -974,9 +987,9 @@ describe("the pages for starting agents", () => {
     const built = await post("/issues/1/start", { kind: "build", account: "", plan: String(newer) });
     expect(built.status).toBe(303);
     expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, plan: newer });
-    const done = await read("/issues/1");
-    expect(done.text).not.toMatch(/waits for a yes/);
-    expect(done.text).toContain("Build start 2 · Account A · by octo-owner");
+    const done = await item(1);
+    expect(JSON.stringify(done)).not.toMatch(/waits for a yes/);
+    expect(startRows(done).join("\n")).toContain("Build start 2 · Account A · by octo-owner");
 
     // What Anthropic refuses comes back on the issue's page as a sentence.
     expect((await post("/issues/1/start", { kind: "ship", account: "" })).status).toBe(409);
@@ -987,7 +1000,7 @@ describe("the pages for starting agents", () => {
   it("lead an issue's page with what is happening now, and ask before a second start while an agent is live (#6950)", async () => {
     // #6720's shape: claimed by Account B, quiet for 25 hours and flagged as stalled, its pull request closed.
     const items = [issue(5, { labelled: ["in-progress", "claimed:account-b"] }), issue(2, { state: "closed", state_reason: "completed" })];
-    const { db, post, read, fired } = await app(items);
+    const { db, post, item, ask, fired } = await app(items);
     const b = await connection(db, OWNER, "Account B");
     await connection(db, OWNER, "Account A");
     const quiet = new Date(NOON.getTime() - 25 * 3_600_000);
@@ -998,18 +1011,25 @@ describe("the pages for starting agents", () => {
     await db.query("insert into console.stalls (number, flagged_at, last_activity_at, last_by) values (5, $1, $2, 'Account B')", [NOON, quiet]);
     const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const labels = (page: ItemData) => (page.agents?.control?.kind === "menu" ? page.agents.control.choices.map((choice) => choice.label) : []);
+    const spins = (page: ItemData) => JSON.stringify(page).includes('"symbol":"run"');
 
-    const frozen = await read("/issues/5");
+    const frozen = await item(5);
     // The first thing under the title says it is stalled, whose it is, and what can be done; nothing spins.
-    const top = frozen.text.indexOf("Stuck: Account B, no activity for 25 hours.");
-    expect(top).toBeGreaterThan(-1);
-    expect(top).toBeLessThan(frozen.text.indexOf("opened this"));
+    expect(frozen.now?.words).toContain("Stuck: Account B, no activity for 25 hours.");
     // Released from here, since the Inbox stopped listing stalls (#7076), or another agent started from the Agents section.
-    expect(frozen.html).toMatch(/<div class="grp now">[\s\S]*?<form method="post" action="\/stalls\/5\/release" data-once>[\s\S]*?>Release it<\/button><\/form><a class="btn gh sm" href="#agents">Start another agent<\/a>/);
-    expect(frozen.html).not.toContain('class="s run"');
+    expect(frozen.now?.presses).toEqual([
+      { kind: "release", issue: 5 },
+      { kind: "link", label: "Start another agent", href: "#agents" },
+    ]);
+    expect(spins(frozen)).toBe(false);
     // The State block: Stalled leads, and the board's label is a small fact under it, never with the running symbol.
-    const state = frozen.text.slice(frozen.text.indexOf("State Stuck"));
-    expect(state).toMatch(/^State Stuck since .* On the board: In progress, changed /);
+    expect(frozen.state.map((one) => [one.key, one.mark?.symbol ?? null])).toEqual([
+      ["stall", "wt"],
+      ["board", null],
+    ]);
+    expect(frozen.state[0]?.title).toMatch(/^Stuck since /);
+    expect(frozen.state[1]?.title).toMatch(/^On the board: In progress, changed /);
 
     // A stalled claim is not live: the start goes straight through.
     const first = await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` });
@@ -1017,40 +1037,46 @@ describe("the pages for starting agents", () => {
     expect(fired).toHaveLength(1);
 
     // The plan just started is what is happening now, and the only thing that spins.
-    const started = await read("/issues/5");
-    expect(started.text).toContain("Account A's agent was started to plan it and has not checked in yet, started just now");
-    expect(started.text).toContain("Plan it, any free account (asks first)");
+    const started = await item(5);
+    expect(started.now?.words).toContain("Account A's agent was started to plan it and has not checked in yet, started just now");
+    expect(labels(started)).toContain("Plan it, any free account (asks first)");
 
     // Its session checks in and works. A second start then waits for a deliberate second press, built into the page, naming who is on it.
     clock = new Date(NOON.getTime() + 11 * 60_000);
     await calling(db, await connection(db, OWNER, "Account A"), "w".repeat(43), 5);
-    const working = await read("/issues/5");
-    expect(working.text).toContain("Account A's agent is working, last call just now");
-    expect(working.html).toContain('class="s run"');
-    const asked = await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` });
+    const working = await item(5);
+    expect(working.now?.words).toContain("Account A's agent is working, last call just now");
+    expect(spins(working)).toBe(true);
+    const asked = await ask("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A`, ask: "1" });
     expect(asked.status).toBe(409);
-    expect(textOf(await asked.text())).toContain("Account A's agent is working, started just now. Start another? Cancel Start another");
+    // "Start another" sends back the fields the answer names, with again, and nothing typed by hand.
+    expect(asked.body).toEqual({ confirm: { words: expect.stringContaining("Account A's agent is working, started just now"), fields: { kind: "plan", account: `${OWNER.id}:Account A` } } });
     expect(fired).toHaveLength(1);
-    // "Start another" sends the form the page drew: its hidden fields, again included, and nothing typed by hand.
-    const askedHtml = await (await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` })).text();
-    const form = /<form[^>]*action="\/issues\/5\/start"[^>]*>((?:(?!<\/form>).)*Start another(?:(?!<\/form>).)*)<\/form>/s.exec(askedHtml)?.[1] ?? "";
-    const fields = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1], match[2]]).filter(([name]) => name !== "csrf" && name !== "once"));
-    expect(fields).toEqual({ kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
-    const again = await post("/issues/5/start", fields as Record<string, string>);
-    expect(again.status).toBe(303);
+    // A press that cannot ask first is refused, naming who is on it, in JSON and on a page of its own.
+    const unasked = await ask("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` });
+    expect(unasked.status).toBe(409);
+    expect("problem" in unasked.body && unasked.body.problem).toMatch(/^Account A's agent is working, started just now.* Open #5 to start another\.$/);
+    const plain = await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` });
+    expect(plain.status).toBe(409);
+    expect(textOf(await plain.text())).toContain("Open #5 to start another.");
+    expect(fired).toHaveLength(1);
+    const fields = "confirm" in asked.body ? asked.body.confirm.fields : {};
+    const again = await ask("/issues/5/start", { ...fields, again: "1" });
+    expect([again.status, again.location]).toEqual([201, expect.stringMatching(/^\/work#row-\d+$/)]);
+    expect(again.body).toMatchObject({ notice: expect.any(String), href: again.location });
     // A plan of its own that still holds its slot is what it lands on, not a second agent (#7182).
     expect(fired).toHaveLength(1);
 
     // Silent past LIVE_MINUTES, it no longer spins, says how long it has been silent, and a start goes straight through.
     clock = new Date(NOON.getTime() + 35 * 60_000);
-    const later = await read("/issues/5");
-    expect(later.text).toContain("Working, no call for 24 minutes");
-    expect(later.html).not.toContain('class="s run"');
+    const later = await item(5);
+    expect(JSON.stringify(later)).toContain("Working, no call for 24 minutes");
+    expect(spins(later)).toBe(false);
     expect((await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` })).status).toBe(303);
   });
 
   it("tell accounts apart by their marks, and say an agent's start by its number", async () => {
-    const { db, post, read } = await app();
+    const { db, post, read, item } = await app();
     // Two names that end in a word with the same initial, which the old one-letter mark drew alike.
     const burner = await connection(db, OWNER, "Burner Account");
     await connection(db, OWNER, "Frapp Devs Admin");
@@ -1065,15 +1091,17 @@ describe("the pages for starting agents", () => {
     expect(saved.status).toBe(303);
     expect((await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Burner Account` })).status).toBe(303);
     // Before its session checks in, the start is its own row, with its number.
-    expect((await read("/issues/1")).text).toContain("Plan start 1 · Burner Account · by octo-owner");
+    expect(((await item(1)).agents?.rows ?? []).map((one) => `${one.title} ${one.detail ?? ""}`).join("\n")).toContain("Plan start 1 · Burner Account · by octo-owner");
     // The session checks in with its own link, which carries the same session id as the one Anthropic answered with.
     const id = "s".repeat(43);
     await session(db, burner, id, 1);
     await db.query("update console.agent_sessions set session_link = $2 where id = $1", [id, "https://claude.ai/code/session_01?from=check-in"]);
     await db.query("insert into console.agent_calls (session_id, connection_id, method, tool, outcome, at) values ($1, $2, 'tools/call', 'check_in', 'ok', $3)", [id, burner, clock]);
-    for (const path of ["/issues/1", "/agents.json"]) expect((await read(path)).text, path).toContain("start 1 · ");
+    const rowsOn = async () => ((await item(1)).agents?.rows ?? []).map((one) => `${one.title} ${one.detail ?? ""}`).join("\n");
+    expect(await rowsOn()).toContain("start 1 · ");
+    expect((await read("/agents.json")).text).toContain("start 1 · ");
     // The session's row stands in for the start's own on the issue's page: the two links are the same session.
-    expect((await read("/issues/1")).text).not.toContain("Plan start 1 · Burner Account");
+    expect(await rowsOn()).not.toContain("Plan start 1 · Burner Account");
     // The plan it posts is said by its number on its page.
     const plan = await createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock }).planPosted(1, "The plan.", { ...owner, label: "Burner Account", session: id });
     const own = JSON.parse((await read(`/agents/${id}.json`)).html) as AgentData;
@@ -1086,9 +1114,9 @@ describe("the pages for starting agents", () => {
     // A session that gave no link is tied to its start by its account and issue: its row on the issue's page
     // stands in for the start's own, and keeps the number.
     await db.query("update console.agent_sessions set session_link = null where id = $1", [id]);
-    const unlinked = await read("/issues/1");
-    expect(unlinked.text).toContain("start 1 · #1");
-    expect(unlinked.text).not.toContain("Plan start 1 · Burner Account");
+    const unlinked = await rowsOn();
+    expect(unlinked).toContain("start 1 · #1");
+    expect(unlinked).not.toContain("Plan start 1 · Burner Account");
 
     // An account keeps its mark when its own oldest connection is ended while a newer one of its is open,
     // and gives it up only when none is.

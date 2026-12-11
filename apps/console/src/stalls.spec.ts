@@ -11,9 +11,12 @@ import { agentsSeen } from "./agent-door.js";
 import { roadmap } from "./roadmap.js";
 import { outOfUsageNow, releaseOne, stallCandidates, stalledNow, stallOf, stuckNow, stuckRows, sweepStalls, underEpic } from "./stalls.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
-import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
-import type { IssuesData, RoadmapAnswer, RoadmapData, SettingsData } from "../web/routes.js";
+import type { IssuesData, ItemData, ItemPress, RoadmapAnswer, RoadmapData, SettingsData } from "../web/routes.js";
+
+/** Every Release it press on an issue's page: beside its Now line and in its State block. */
+const releasesOn = (page: ItemData): ItemPress[] => [...(page.now?.presses ?? []), ...page.state.flatMap((row) => row.presses)].filter((press) => press.kind === "release");
 
 /**
  * A claim nobody works on any more (#6884): flagged at the flag time,
@@ -469,21 +472,25 @@ describe("the pages", () => {
     expect(await (await browser.get("/work.json")).text()).not.toContain("stall-1");
     const all = (await (await browser.get("/roadmap/issues.json")).json()) as IssuesData;
     expect(all.sections.flatMap((section) => section.rows).find((row) => row.number === 1)?.chips).toEqual([{ words: "Stuck", bad: false }, { words: "High", bad: false }]);
-    const html = await (await browser.get("/issues/1")).text();
-    const text = textOf(html);
+    const page = (await (await browser.get("/issues/1.json")).json()) as ItemData;
+    const stall = page.state.find((row) => row.key === "stall");
     // When it goes, not how the rule works.
-    expect(text).toContain("Releases itself in 8 hours");
-    expect(text).not.toContain("at the release time");
-    // Its press is the Now line's action, which drops under the words on a phone, beside starting another agent.
-    expect(html).toMatch(/<div class="grp now"><div class="r ac" role="status">[\s\S]*?<div class="ra"><form method="post" action="\/stalls\/1\/release"/);
-    expect(html).toContain('<a class="btn gh sm" href="#agents">Start another agent</a>');
+    expect(stall?.detail).toContain("Releases itself in 8 hours");
+    expect(stall?.detail).not.toContain("at the release time");
+    // Its press is the Now line's action, beside starting another agent, and the State block does not say it twice.
+    expect(page.now?.presses).toEqual([
+      { kind: "release", issue: 1 },
+      { kind: "link", label: "Start another agent", href: "#agents" },
+    ]);
+    expect(stall?.presses).toEqual([]);
 
-    const pressed = await browser.post("/inbox/stalls/1/release", { csrf: csrfOf(html) });
+    const pressed = await browser.post("/inbox/stalls/1/release", { csrf: await browser.csrf() });
     expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/issues/1?done=released&n=1"]);
     expect(labelsOf(github.issues.get(1))).toEqual(["P2"]);
     expect(github.comments.get(1)?.[0]?.body).toContain(`${STRANGER.login}, from the Frapp console`);
     expect((await stallOf(db, 1))?.releasedAt).toEqual(after(4));
-    expect(await (await browser.get("/issues/1")).text()).not.toContain('action="/stalls/1/release"');
+    const released = (await (await browser.get("/issues/1.json")).json()) as ItemData;
+    expect(releasesOn(released)).toEqual([]);
   });
 
   it("offers Release it under the state when the Now line leads with the open pull request, and says a refused release on the issue's page (#7076)", async () => {
@@ -496,15 +503,21 @@ describe("the pages", () => {
     running = await start({ db, now: () => after(4), allowlist: [OWNER, STRANGER] });
     const browser = running.browser();
     await browser.signIn(STRANGER);
-    const html = await (await browser.get("/issues/1")).text();
-    // One press on the page, in the State block, since the Now line speaks of the pull request.
-    expect(html.match(/action="\/stalls\/1\/release"/g)).toHaveLength(1);
-    expect(html).toMatch(/<div class="r ac"><span class="s wt"[^>]*><\/span><div class="bx"><div class="tt">Stuck since[\s\S]*?<div class="ra"><form method="post" action="\/stalls\/1\/release"/);
-    const refused = await browser.post("/stalls/1/release", { csrf: csrfOf(html) });
-    expect(refused.status).toBe(403);
-    const page = await refused.text();
-    expect(page).toContain("<title>#1 Quiet work");
-    expect(textOf(page)).toContain("The console is not connected to GitHub, so nothing can be released from here.");
+    const page = (await (await browser.get("/issues/1.json")).json()) as ItemData;
+    // One press on the page, in the State block, since the Now line speaks of the pull request: the stall leads it.
+    expect(releasesOn(page)).toEqual([{ kind: "release", issue: 1 }]);
+    expect(page.state[0]).toMatchObject({ key: "stall", mark: { symbol: "wt" }, presses: [{ kind: "release", issue: 1 }] });
+    expect(page.state[0]?.title).toMatch(/^Stuck since/);
+    const problem = "The console is not connected to GitHub, so nothing can be released from here.";
+    // Asked in JSON, as the issue's page asks: why, in place.
+    const refused = await browser.post("/stalls/1/release", { csrf: await browser.csrf() }, { Origin: (running as Running).origin, Accept: "application/json" });
+    expect([refused.status, await refused.json()]).toEqual([403, { problem }]);
+    // A plain form is told on a page of its own.
+    const plain = await browser.post("/stalls/1/release", { csrf: await browser.csrf() });
+    expect(plain.status).toBe(403);
+    const said = textOf(await plain.text());
+    expect(said).toContain("Not done");
+    expect(said).toContain(problem);
   });
 
   it("lets the owner set the two times on Settings, and shows them to anyone else without a form", async () => {
@@ -728,7 +741,7 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     const { db, items } = await seeded();
     const { browser, github } = await browserOn(db, items);
     const pressed = await pressJson(browser, "/stalls/101/release");
-    expect(pressed).toEqual({ status: 200, body: { notice: "Released #101" } });
+    expect(pressed).toEqual({ status: 201, body: { notice: "Released #101" } });
     expect(labelsOf(github?.issues.get(101))).toEqual(["P2"]);
     expect(numbersOf(await roadmapJson(browser)).sort()).toEqual([111, 201, 300]);
     // Pressed on the issue's own page: it lands back there, whatever the form names as its way back.
