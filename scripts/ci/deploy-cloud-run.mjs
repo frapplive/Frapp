@@ -262,6 +262,17 @@ export function trafficForPromotion(traffic, revision) {
   ];
 }
 
+/**
+ * Where the instance bounds go (#7641): the minimum on the service, so it
+ * follows traffic and a revision kept only for its `known-good` tag runs no
+ * instance; the maximum on each revision, the bound each one may scale to.
+ * The API watch drill (api-watch-drill.mjs) writes its service through this
+ * too, so its check of an idle revision tests the deploy's own split.
+ */
+export function scalingFor({ minInstances, maxInstances }) {
+  return { service: { minInstanceCount: minInstances }, template: { maxInstanceCount: maxInstances } };
+}
+
 /** The service as the deploy owns it. */
 export function buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets, traffic }) {
   return {
@@ -271,15 +282,12 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
     // The API does its own auth; this lets the balancer's callers in without
     // an allUsers binding, which the organization's sharing policy would refuse.
     invokerIamDisabled: true,
-    // The minimum is the service's, so it follows traffic: a revision kept
-    // only for its `known-good` tag runs no instance (#7641). The maximum stays
-    // per revision, the bound each one may scale to.
-    scaling: { minInstanceCount: minInstances },
+    scaling: scalingFor({ minInstances, maxInstances }).service,
     template: {
       revision,
       labels: { commit: sha.toLowerCase() },
       serviceAccount: runtimeAccount,
-      scaling: { maxInstanceCount: maxInstances },
+      scaling: scalingFor({ minInstances, maxInstances }).template,
       containers: [
         {
           name: "api",
@@ -352,6 +360,14 @@ export async function getService({ name, token, fetchImpl }) {
   return readGoogleJson(response, `Cloud Run, reading ${shortName(name)}`);
 }
 
+/** One revision resource of the service. */
+export async function getRevision({ name, revision, token, fetchImpl }) {
+  return readGoogleJson(
+    await fetchWithRetry(`${RUN_API}/${name}/revisions/${revision}`, authed(token), { fetchImpl }),
+    `Cloud Run, reading revision ${revision}`,
+  );
+}
+
 export async function writeService({ name, body, token, what, updateMask = null, fetchImpl, clock, logger }) {
   const url = new URL(`${RUN_API}/${name}`);
   if (updateMask) url.searchParams.set("updateMask", updateMask);
@@ -402,33 +418,49 @@ export async function deployCloudRun({
   logger.log?.(`[${label}] ${pinned.length} secrets pinned to their current versions.`);
   for (const { id, reason } of skipped) logger.log?.(`[${label}] Left out ${id}: ${reason}.`);
 
-  const existing = await getService({ name, token, fetchImpl });
   const revision = revisionName(service, sha, now());
-  const traffic = trafficForDeploy(existing, revision);
-  const guarded = traffic.length > 1;
-  if (guarded) {
-    const host = new URL(candidateUrl).hostname;
+  let existing;
+  let traffic;
+  let guarded;
+  let body;
+  // The first write carries the etag of the read its traffic came from, so it
+  // is refused if anything moved traffic in between, such as the API watch
+  // rolling back (#7641): writing it anyway would put the old split back. A
+  // refusal (409 or 412) is that race, never a write that went through, so it
+  // reads the service again and writes once more from the fresh read; the
+  // watch's tag move can land in that gap, since it can't see a deploy that
+  // hasn't written yet (api-watch.mjs).
+  for (let attempt = 1; ; attempt += 1) {
+    existing = await getService({ name, token, fetchImpl });
+    traffic = trafficForDeploy(existing, revision);
+    guarded = traffic.length > 1;
+    if (guarded && attempt === 1) {
+      const host = new URL(candidateUrl).hostname;
+      try {
+        await resolveHost(host);
+      } catch (error) {
+        throw new Error(
+          `${host} doesn't resolve (${error.code ?? error.message}), so the new revision couldn't be checked before it ` +
+            `takes traffic. Add the candidateRecord scripts/gcp/load-balancer.sh prints (cloud-run.md § Address). Nothing was written.`,
+        );
+      }
+    }
+    body = {
+      ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic }),
+      ...(existing?.etag ? { etag: existing.etag } : {}),
+    };
+    logger.log?.(
+      `[${label}] Writing ${service} with revision ${revision} (${image})` +
+        (guarded ? `, tagged ${CANDIDATE_TAG} with no traffic.` : existing ? ", taking traffic at once: no revision serves yet." : ", a new service."),
+    );
     try {
-      await resolveHost(host);
+      await writeService({ name, body, token, what: `Deploying ${revision}`, fetchImpl, clock, logger });
+      break;
     } catch (error) {
-      throw new Error(
-        `${host} doesn't resolve (${error.code ?? error.message}), so the new revision couldn't be checked before it ` +
-          `takes traffic. Add the candidateRecord scripts/gcp/load-balancer.sh prints (cloud-run.md § Address). Nothing was written.`,
-      );
+      if (attempt >= 2 || !existing?.etag || !/answered HTTP (409|412)\b/.test(error.message)) throw error;
+      logger.log?.(`[${label}] The service changed since it was read (${error.message.slice(0, 200)}); reading it again.`);
     }
   }
-  const body = {
-    ...buildService({ runtimeAccount, image, revision, sha, minInstances, maxInstances, secrets: pinned, traffic }),
-    // Refused if anything moved traffic since the read the traffic above came
-    // from, such as the watch rolling back (#7641): writing it anyway would
-    // put the old split back.
-    ...(existing?.etag ? { etag: existing.etag } : {}),
-  };
-  logger.log?.(
-    `[${label}] Writing ${service} with revision ${revision} (${image})` +
-      (guarded ? `, tagged ${CANDIDATE_TAG} with no traffic.` : existing ? ", taking traffic at once: no revision serves yet." : ", a new service."),
-  );
-  await writeService({ name, body, token, what: `Deploying ${revision}`, fetchImpl, clock, logger });
 
   if (guarded) {
     const written = await getService({ name, token, fetchImpl });

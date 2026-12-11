@@ -66,7 +66,9 @@
 // The tag moves only while no `candidate` tag is on the service: a deploy
 // between its first write and its traffic move holds an etag this write would
 // invalidate, failing that deploy. It waits up to TAG_MOVE_WAIT_MS for one to
-// finish, then leaves the tag on the older proven revision and says so.
+// finish, then leaves the tag on the older proven revision and says so. A
+// deploy that has read the service but not yet written it can't be seen; its
+// first write retries once when the etag is refused (deploy-cloud-run.mjs).
 //
 // The rollback takes a traffic list, so a wider dial later (the owner's
 // chapter first, then 10% / 50% / everyone) passes its own steps; none are
@@ -75,8 +77,12 @@
 // ── Known limits, stated rather than solved ─────────────────────────────────
 // A rollback moves code, not data: rows a bad build wrote stay. The deploy
 // boots the rollback target on the migrated database before applying
-// (live-api-image.mjs lists it), which is what keeps it runnable. A rollback
-// moves the API only; a web build that shipped with it stays.
+// (live-api-image.mjs lists it), but that boot is a floor: readiness and the
+// client checks, not every route, so a migration that breaks a member route
+// the old build reads still passes it. The rollback target also keeps the
+// secret versions pinned when it was deployed, so a credential revoked since
+// reaches it at its cold start. A rollback moves the API only; a web build
+// that shipped with it stays.
 //
 // ── Verdicts (the `verdict` output: one word, nothing else) ─────────────────
 //   clean            — every round passed; `known-good` moved to it
@@ -91,7 +97,8 @@
 // The output carries one word because the Infisical injection masks values
 // and the runner drops an output holding one (verify-sentry-sourcemaps.mjs).
 //
-// Env inputs: TARGET_ENVIRONMENT, DEPLOY_SHA (the commit the deploy shipped),
+// Env inputs: TARGET_ENVIRONMENT, DEPLOY_SHA (the commit the deploy shipped;
+// staging passes DEPLOY_TITLE, Deploy staging's run title, instead),
 // GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_SERVICE, CLOUD_RUN_DEPLOYER,
 // CLOUD_RUN_PROVIDER, API_HEALTHCHECK_URL, API_WATCH_MINUTES, TRUSTED_SHA (for
 // the client checks). Optional: WATCH_REVISION (production passes the revision
@@ -107,18 +114,18 @@ import {
   CANDIDATE_TAG,
   KNOWN_GOOD_TAG,
   REVISION,
-  RUN_API,
-  authed,
+  getRevision,
   getService,
   servingTargets,
   taggedRevision,
   writeService,
 } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
+import { deployerAccessToken } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock } from "./lib/polling.mjs";
+import { stagingRunSha } from "./resolve-deploy-sha.mjs";
 import { SMOKE_RETRY_METHODS, runSmokeChecks } from "./smoke-deployed-api.mjs";
 import { DEFAULT_SENTRY_URL, SENTRY_ORG } from "./verify-sentry-sourcemaps.mjs";
 import { verifyServedCommit } from "./verify-served-commit.mjs";
@@ -150,16 +157,15 @@ export function servesAll(service, revision) {
 }
 
 /**
- * Traffic for a rollback: all of it to `knownGood`, which keeps its tag. A
- * `candidate` target (a newer deploy between its write and its traffic move)
- * is kept at 0%, so that deploy's check isn't cut off under it; its own
- * etag-guarded traffic move is then refused, and it fails for a person.
+ * Traffic for a rollback: all of it to `knownGood`, which keeps its tag, and
+ * nothing else. A `candidate` tag (a newer deploy between its first write and
+ * its traffic move) is dropped too: that deploy's etag-guarded writes are
+ * refused after this one, including the one that would drop its tag, so
+ * keeping it would leave an unproven revision, which holds every secret,
+ * answering on the public candidate host. That deploy then fails for a person.
  */
-export function rollbackTraffic(service, knownGood) {
-  const candidates = (service?.traffic ?? [])
-    .filter((t) => t.tag === CANDIDATE_TAG && t.revision !== knownGood)
-    .map((t) => ({ type: REVISION, revision: t.revision, percent: 0, tag: CANDIDATE_TAG }));
-  return [{ type: REVISION, revision: knownGood, percent: 100, tag: KNOWN_GOOD_TAG }, ...candidates];
+export function rollbackTraffic(knownGood) {
+  return [{ type: REVISION, revision: knownGood, percent: 100, tag: KNOWN_GOOD_TAG }];
 }
 
 /**
@@ -245,7 +251,10 @@ function lostTraffic(service, revision) {
   if (serving.length === 1 && serving[0].revision === knownGood && knownGood !== revision) {
     return { verdict: "moved-by-hand", reason: `traffic went back to ${knownGood} (${KNOWN_GOOD_TAG}) during the watch; nothing rolled back` };
   }
-  return { verdict: "superseded", reason: `${revision} no longer takes all traffic (now: ${now}); its successor gets its own watch` };
+  return {
+    verdict: "superseded",
+    reason: `${revision} no longer takes all traffic (now: ${now}): a newer deploy, whose revision gets its own watch, or a person`,
+  };
 }
 
 // ── The watch ────────────────────────────────────────────────────────────────
@@ -292,7 +301,8 @@ export async function watchRevision({
       if (readFailures >= READ_FAILURES_TO_STOP) {
         return done({ verdict: "error", reason: `the service could not be read ${readFailures} times in a row (${error.message}); the watch stopped and rolled nothing back` });
       }
-      if (clock.now() + intervalMs > deadline && failedRounds === 0) break;
+      // Never a reason to end the watch: a round whose read failed probed
+      // nothing, so the watch goes on until a round does, or the reads stop.
       await clock.sleep(intervalMs);
       continue;
     }
@@ -334,7 +344,7 @@ async function rollBack({ service, revision, because, readService, writeTraffic,
   }
   logger.log?.(`[watch] ${because}. Moving all traffic back to ${knownGood}.`);
   try {
-    await writeTraffic({ traffic: rollbackTraffic(service, knownGood), etag: service.etag, what: `Moving traffic back to ${knownGood}` });
+    await writeTraffic({ traffic: rollbackTraffic(knownGood), etag: service.etag, what: `Moving traffic back to ${knownGood}` });
   } catch (error) {
     // Refused, most likely by the etag: something changed the service since
     // this round read it. If the watched revision lost its traffic, that is
@@ -388,10 +398,7 @@ async function moveKnownGood({ revision, readService, writeTraffic, clock, logge
 
 /** A revision's commit label, read from Cloud Run. */
 export async function revisionCommit({ name, revision, token, fetchImpl = fetch }) {
-  const body = await readGoogleJson(
-    await fetchWithRetry(`${RUN_API}/${name}/revisions/${revision}`, authed(token), { fetchImpl }),
-    `Cloud Run, reading revision ${revision}`,
-  );
+  const body = await getRevision({ name, revision, token, fetchImpl });
   return (body?.labels?.commit ?? "").toLowerCase();
 }
 
@@ -494,8 +501,10 @@ function watchMinutes() {
 
 async function main() {
   const label = process.env.SERVICE_LABEL ?? "API";
-  const sha = requireEnv("DEPLOY_SHA").toLowerCase();
-  if (!COMMIT.test(sha)) throw new Error(`DEPLOY_SHA must be a full commit SHA (got ${sha}).`);
+  // Production passes its commit; staging passes Deploy staging's run title,
+  // read by the one parser of it (resolve-deploy-sha.mjs).
+  const sha = (process.env.DEPLOY_SHA || stagingRunSha({ display_title: process.env.DEPLOY_TITLE }) || "").toLowerCase();
+  if (!COMMIT.test(sha)) throw new Error(`Neither DEPLOY_SHA nor DEPLOY_TITLE names a full commit SHA (got "${sha}").`);
   const environment = requireEnv("TARGET_ENVIRONMENT");
   const minutes = watchMinutes();
   const healthUrl = requireEnv("API_HEALTHCHECK_URL");

@@ -57,8 +57,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       startsWith(github.event.workflow_run.display_title, 'staging ')
     runs-on: ubuntu-latest
-    # The watch (10) plus at most one settling round, the wait to move the tag
-    # (5) and the setup.
+    # The longest watch environments.mjs allows (12), one settling round, the
+    # wait to move the tag (5) and the setup.
     timeout-minutes: 25
     environment: staging
     permissions:
@@ -79,20 +79,6 @@ jobs:
         with:
           install: none
 
-      # Through the environment, not interpolated into the script body.
-      - name: Read the deployed commit from the run title
-        id: sha
-        env:
-          TITLE: ${{ github.event.workflow_run.display_title }}
-        run: |
-          set -euo pipefail
-          SHA="$(grep -oE '\b[0-9a-f]{40}\b' <<<"$TITLE" | head -n1 || true)"
-          if [ -z "$SHA" ]; then
-            echo "::error::The Deploy staging run's title ('$TITLE') names no commit."
-            exit 1
-          fi
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-
       - name: Read the provider ids
         id: ids
         env:
@@ -111,7 +97,9 @@ jobs:
         env:
           TARGET_ENVIRONMENT: staging
           SERVICE_LABEL: frapp-api-staging
-          DEPLOY_SHA: ${{ steps.sha.outputs.sha }}
+          # The commit comes from the title (`staging <sha>`), read by
+          # resolve-deploy-sha.mjs's parser, never the event's head_sha.
+          DEPLOY_TITLE: ${{ github.event.workflow_run.display_title }}
           TRUSTED_SHA: ${{ github.sha }}
           GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
           GCP_REGION: ${{ steps.ids.outputs.gcp_region }}

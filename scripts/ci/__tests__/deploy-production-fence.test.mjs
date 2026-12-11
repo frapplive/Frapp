@@ -886,11 +886,16 @@ describe("installs run before any secret, and the trust split holds", () => {
   // own (a second environment gate, playbook lesson 206), runs last, from the
   // trusted copy, on a real full run only, and watches the revision this run
   // deployed.
-  it("watches the new API revision last, from the trusted copy, on a real full production run only", () => {
+  it("watches the new API revision last, from the trusted copy, on a real full production run that moved the API", () => {
     const copy = sharedSteps()[at("Keep a trusted copy of the served-commit check")];
     const watch = sharedSteps().at(-1);
     assert.equal(watch.name, "Watch the new API revision, and roll back if it fails (production)");
-    assert.equal(watch.if, "${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}");
+    // Not the default success(): a check that fails after the traffic move
+    // (served commit, client checks, Vercel) is what the watch must undo.
+    assert.equal(
+      watch.if,
+      "${{ !cancelled() && inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' && steps.cloud-run.outcome == 'success' }}",
+    );
     assert.match(watch.body, /run: node "\$TRUSTED_CI\/api-watch\.mjs"/);
     assert.equal(watch.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"));
     assert.equal(watch.env.get("WATCH_REVISION"), "${{ steps.cloud-run.outputs.revision }}");

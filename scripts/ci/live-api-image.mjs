@@ -38,16 +38,14 @@ import { writeFileSync } from "node:fs";
 
 import {
   KNOWN_GOOD_TAG,
-  RUN_API,
   assertDigestRef,
-  authed,
+  getRevision,
   getService,
   servingTargets,
   taggedRevision,
 } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
-import { fetchWithRetry } from "./lib/http.mjs";
+import { deployerAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -92,10 +90,7 @@ export async function liveApiImages({ project, region, service, imageName, token
   if (knownGood && !serving.some((t) => t.revision === knownGood)) targets.push({ revision: knownGood, percent: 0 });
   const builds = [];
   for (const { revision, percent } of targets) {
-    const body = await readGoogleJson(
-      await fetchWithRetry(`${RUN_API}/${name}/revisions/${revision}`, authed(token), { fetchImpl }),
-      `Cloud Run, reading revision ${revision}`,
-    );
+    const body = await getRevision({ name, revision, token, fetchImpl });
     builds.push({ ...revisionBuild(body, { imageName }), percent });
   }
   return builds;

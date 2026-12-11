@@ -143,6 +143,8 @@ describe("Cloud Run (#5228)", () => {
       ["no max", config((c) => (delete c.environments.staging.cloudRun.maxInstances, c)), "staging"],
       ["no watch time", config((c) => (delete c.environments.staging.cloudRun.watchMinutes, c)), "staging"],
       ["a watch of no time", config((c) => ((c.environments.staging.cloudRun.watchMinutes = 0), c)), "staging"],
+      // Longer than the watch step's and job's time limits hold (#7641).
+      ["a watch past the time limits", config((c) => ((c.environments.staging.cloudRun.watchMinutes = 13), c)), "staging"],
       [
         "one project for both",
         config((c) => ((c.environments.production.cloudRun = cloudRun({ minInstances: 1 })), c)),

@@ -297,6 +297,16 @@ raises as a P1 at its next daily run. The fast API rollback ADR-24 plans is roll
 digest ([#2506](https://github.com/pdcarlson/Frapp/issues/2506)), which isn't
 built. Until it is, take the API off a change with the forward revert above.
 
+*Updated 2026-12-11 ([#7641](https://github.com/frapplive/Frapp/issues/7641), Paul's
+"test in prod mindset with a rollback setup", 2026-12-10):* one traffic move is now
+built and sanctioned. Every deploy watches the new API revision once it takes traffic.
+If the revision fails, the deploy itself moves traffic back to the last revision that
+finished a clean watch, and fails its run, which raises its alert
+([`cloud-run.md` § Watching a new revision](deployment/cloud-run.md#watching-a-new-revision-and-rolling-back)).
+A fault found after a watch passed still goes through the forward revert above. A move
+by hand stays outside this playbook; if one is made anyway, move the `known-good` tag
+with it (that section's command).
+
 ## Backup reality
 
 Established from the Supabase Management API and Supabase's own documentation on

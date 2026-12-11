@@ -31,6 +31,7 @@
 import { defineAlert, raiseAlert, resolveAlert, withAgentNote } from "./lib/alert-issue.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { stagingRunSha } from "./resolve-deploy-sha.mjs";
 
 // Title is the lookup key. Rename only in a change that also closes every
 // open alert carrying the old wording.
@@ -46,7 +47,7 @@ const WHAT_IT_MEANS = {
   "rolled-back":
     "The new build failed its watch, and the watch moved all traffic back to the last revision that finished a clean watch (`known-good`). Staging serves that build now. Nothing was redeployed: the next merge deploys as usual and gets its own watch, so fix or revert the change before it ships again.",
   "not-rolled-back":
-    "The new build failed its watch, and the watch could NOT move traffic back: the rollback was refused because the service changed under it, or there was no proven revision to go back to. **Staging may still be serving the failing build.** Read the run's summary, then move traffic by hand if needed (`docs/ops/deployment/cloud-run.md` § Rolling back).",
+    "The new build failed its watch, and the watch could NOT move traffic back: the rollback was refused because the service changed under it, or there was no proven revision to go back to. **Staging may still be serving the failing build.** Read the run's summary, then move traffic by hand if needed: https://github.com/frapplive/Frapp/blob/main/docs/ops/deployment/cloud-run.md#watching-a-new-revision-and-rolling-back",
   error:
     "The watch itself broke (it could not read the Cloud Run service, or sign in), so the new build was not judged and nothing was rolled back.",
 };
@@ -114,7 +115,7 @@ async function main() {
     verdict: (process.env.VERDICT ?? "").trim(),
     result: (process.env.WATCH_RESULT ?? "").trim(),
     runUrl: requireEnv("RUN_URL"),
-    sha: /\b[0-9a-f]{40}\b/.exec(process.env.DEPLOY_TITLE ?? "")?.[0] ?? "",
+    sha: stagingRunSha({ display_title: process.env.DEPLOY_TITLE }) ?? "",
   });
   if (out.action === "raise" && out.alert?.action === "failed") {
     console.error("::error::The alert issue could not be written.");

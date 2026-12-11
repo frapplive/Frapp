@@ -202,16 +202,22 @@ describe("watchRevision", () => {
     assert.match(result.reason, /no proven revision to move back to/);
   });
 
-  it("keeps a deploy's candidate at 0% through a rollback", async () => {
+  it("drops a deploy's candidate tag in a rollback, so no unproven revision answers on the candidate host", async () => {
+    assert.deepEqual(rollbackTraffic(OLD), [{ type: REVISION, revision: OLD, percent: 100, tag: KNOWN_GOOD_TAG }]);
     const midDeploy = service([
       { type: REVISION, revision: NEW, percent: 100 },
       { type: REVISION, revision: OLD, tag: KNOWN_GOOD_TAG },
       { type: REVISION, revision: "frapp-api-ccccccc-next", tag: CANDIDATE_TAG },
     ]);
-    assert.deepEqual(rollbackTraffic(midDeploy, OLD), [
-      { type: REVISION, revision: OLD, percent: 100, tag: KNOWN_GOOD_TAG },
-      { type: REVISION, revision: "frapp-api-ccccccc-next", percent: 0, tag: CANDIDATE_TAG },
-    ]);
+    const { writes } = await run({ services: [midDeploy], probes: [failing(), failing()] });
+    assert.ok(writes[0].traffic.every((t) => t.tag !== CANDIDATE_TAG));
+  });
+
+  it("does not roll a revision back onto itself when it already carries known-good", async () => {
+    const self = service([{ type: REVISION, revision: NEW, percent: 100, tag: KNOWN_GOOD_TAG }, { type: REVISION, revision: OLD }]);
+    const { result, writes } = await run({ services: [self], probes: [failing(), failing()] });
+    assert.equal(result.verdict, "not-rolled-back");
+    assert.equal(writes.length, 0);
   });
 
   it("waits for a deploy's candidate check before moving the tag, then gives up and says so", async () => {
@@ -224,6 +230,21 @@ describe("watchRevision", () => {
     assert.equal(result.verdict, "clean");
     assert.equal(writes.length, 0);
     assert.match(result.reason, /known-good was NOT moved \(a deploy is checking frapp-api-ccccccc-next/);
+  });
+
+  it("counts only failed reads in a row: three scattered ones don't stop it", async () => {
+    const e = () => new Error("blip");
+    const { result } = await run({ minutes: 6, services: [watched(), e(), watched(), e(), watched(), e(), watched()] });
+    assert.equal(result.verdict, "clean");
+  });
+
+  it("never ends a watch on rounds whose read failed: it reads on past the deadline", async () => {
+    const { result } = await run({ minutes: 1, services: [watched(), new Error("x"), new Error("y"), watched()], probes: [pass, failing(), pass] });
+    // Round 1 at 0, two failed reads at 1 and 2 minutes (past the deadline),
+    // then a round that probes and fails, then one more that settles it.
+    assert.equal(result.rounds.length, 3);
+    assert.equal(result.rounds[1].ok, false);
+    assert.equal(result.verdict, "clean");
   });
 
   it("tolerates a failed read of the service, and stops after three in a row", async () => {

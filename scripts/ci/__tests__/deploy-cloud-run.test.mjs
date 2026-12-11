@@ -15,6 +15,7 @@ import {
   revisionName,
   servingTargets,
   trafficForDeploy,
+  writeService,
 } from "../deploy-cloud-run.mjs";
 import { deployerAccessToken, providerAudience } from "../lib/gcp.mjs";
 
@@ -309,6 +310,37 @@ describe("deployCloudRun", () => {
     assert.equal(writes[1].body.etag, '"e2"');
   });
 
+  it("reads the service again and writes once more when its etag is refused (the watch moved a tag in between)", async () => {
+    const { fetchImpl: inner, calls } = google();
+    let refused = false;
+    const fetchImpl = async (url, init = {}) => {
+      if ((init.method ?? "GET") === "PATCH" && !refused) {
+        refused = true;
+        calls.push({ method: "PATCH", url: String(url), body: JSON.parse(init.body) });
+        return json(409, { error: { message: "etag mismatch" } });
+      }
+      return inner(url, init);
+    };
+    const verify = async () => ({ status: "success", message: "ok" });
+    await deployCloudRun(baseArgs({ fetchImpl, verify }));
+    const writes = calls.filter((c) => c.method === "PATCH");
+    assert.equal(writes.length, 3);
+    assert.equal(writes[0].body.template.revision, writes[1].body.template.revision);
+  });
+
+  it("does not retry a first write refused for any other reason", async () => {
+    const { fetchImpl: inner, calls } = google();
+    const fetchImpl = async (url, init = {}) => {
+      if ((init.method ?? "GET") === "PATCH") {
+        calls.push({ method: "PATCH" });
+        return json(400, { error: { message: "bad" } });
+      }
+      return inner(url, init);
+    };
+    await assert.rejects(deployCloudRun(baseArgs({ fetchImpl })), /HTTP 400/);
+    assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  });
+
   it("refuses to check when the tag landed on another revision", async () => {
     const { fetchImpl, calls } = fakeGoogle({ service: existingService(), secrets: ["API_URL"], versions: { API_URL: { n: 2 } }, tagOn: "frapp-api-old" });
     const verify = async () => ({ status: "success", message: "ok" });
@@ -347,6 +379,31 @@ describe("deployCloudRun", () => {
     await deployCloudRun(baseArgs({ fetchImpl, verify, resolveHost }));
     assert.deepEqual(checked, []);
     assert.equal(calls.filter((c) => c.method === "PATCH").length, 1);
+  });
+});
+
+describe("writeService (#7641)", () => {
+  const capture = () => {
+    const urls = [];
+    const fetchImpl = async (url) => {
+      urls.push(new URL(String(url)));
+      return json(200, { name: "op", done: true });
+    };
+    return { urls, fetchImpl };
+  };
+
+  it("writes traffic alone when given updateMask, never creating a service", async () => {
+    const { urls, fetchImpl } = capture();
+    await writeService({ name: SERVICE_NAME, body: { traffic: [] }, token: "t", what: "w", updateMask: "traffic", fetchImpl, clock: noSleep, logger: quiet });
+    assert.equal(urls[0].searchParams.get("updateMask"), "traffic");
+    assert.equal(urls[0].searchParams.has("allowMissing"), false);
+  });
+
+  it("writes the whole service, creating it if missing, without one", async () => {
+    const { urls, fetchImpl } = capture();
+    await writeService({ name: SERVICE_NAME, body: {}, token: "t", what: "w", fetchImpl, clock: noSleep, logger: quiet });
+    assert.equal(urls[0].searchParams.get("allowMissing"), "true");
+    assert.equal(urls[0].searchParams.has("updateMask"), false);
   });
 });
 

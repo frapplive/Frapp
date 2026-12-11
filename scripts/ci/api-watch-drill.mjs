@@ -15,9 +15,13 @@
 //      /v1/client-policy), with all traffic and `known-good` left on the good
 //      one, as deploy-cloud-run.mjs leaves it.
 //   4. Runs the watch on it and expects `rolled-back` to the good revision.
-//   5. Reads the service back: the good revision takes all traffic, and it
-//      carries no revision-level minimum, so a revision kept only for its tag
-//      runs nothing (the minimum is the service's, and 0 here).
+//   5. Reads the service back: the good revision takes all traffic, and the
+//      broken one, now at 0%, carries no minimum of its own while the
+//      service's is 1, so a revision kept at 0% (as `known-good` is) runs
+//      nothing. The drill writes its bounds through deploy-cloud-run.mjs's
+//      `scalingFor`, the deploy's own split, so this tests that split. It runs
+//      at a service minimum of 1 for its few minutes, and sets it back to 0
+//      before it ends.
 // The step summary quotes both watches and each check. Any check that fails
 // exits 1.
 //
@@ -26,7 +30,9 @@
 // policy refuses that ingress, the first write fails and says so; the drill
 // then needs a balancer route (scripts/gcp/load-balancer.sh), the owner's
 // step. It is left in place at zero instances, which costs nothing, and the
-// next drill reuses it.
+// next drill reuses it. This checks the split and the drill's own service; it
+// can't read billing, and production's tagged revision is shown by reading it
+// back after a production deploy (cloud-run.md).
 //
 // Env inputs: GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_RUNTIME, CLOUD_RUN_DEPLOYER,
 // CLOUD_RUN_PROVIDER, DRILL_IMAGE (the stand-in, by digest), DEPLOY_SHA (the
@@ -42,18 +48,17 @@ import { makeProbe, summarize, watchRevision } from "./api-watch.mjs";
 import {
   KNOWN_GOOD_TAG,
   REVISION,
-  RUN_API,
   assertDigestRef,
-  authed,
+  getRevision,
   getService,
   revisionName,
+  scalingFor,
   servingTargets,
   taggedRevision,
   writeService,
 } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
-import { fetchWithRetry } from "./lib/http.mjs";
+import { deployerAccessToken } from "./lib/gcp.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock } from "./lib/polling.mjs";
 import { dashboardOrigins, gitFileReader } from "./smoke-deployed-api.mjs";
@@ -61,6 +66,8 @@ import { verifyServedCommit } from "./verify-served-commit.mjs";
 
 export const DRILL_SERVICE = "frapp-api-drill";
 const DRILL_PORT = 8080;
+/** The service minimum while the drill runs: above 0, so an idle revision's own minimum would show. */
+export const DRILL_MIN_INSTANCES = 1;
 
 /** The broken revision's commit: another SHA, so the probes can tell the two apart. */
 export function badCommit(sha) {
@@ -69,15 +76,16 @@ export function badCommit(sha) {
 
 /** The drill service with one revision of the stand-in, and the traffic given. */
 export function drillService({ runtimeAccount, image, revision, commit, mode, allowedOrigin, traffic, etag }) {
+  const scaling = scalingFor({ minInstances: DRILL_MIN_INSTANCES, maxInstances: 1 });
   return {
     ingress: "INGRESS_TRAFFIC_ALL",
     invokerIamDisabled: true,
-    scaling: { minInstanceCount: 0 },
+    scaling: scaling.service,
     template: {
       revision,
       labels: { commit, drill: "api-watch" },
       serviceAccount: runtimeAccount,
-      scaling: { maxInstanceCount: 1 },
+      scaling: scaling.template,
       containers: [
         {
           name: "drill",
@@ -98,9 +106,10 @@ export function drillService({ runtimeAccount, image, revision, commit, mode, al
 }
 
 /** The checks on the drill's outcome: one `{ check, ok, detail }` per line of the summary. */
-export function judgeDrill({ goodWatch, badWatch, service, goodRevision, good, bad }) {
+export function judgeDrill({ goodWatch, badWatch, service, idleRevision, good, bad }) {
   const serving = servingTargets(service);
-  const minimum = goodRevision?.scaling?.minInstanceCount ?? 0;
+  const ownMinimum = idleRevision?.scaling?.minInstanceCount ?? 0;
+  const serviceMinimum = service?.scaling?.minInstanceCount ?? 0;
   return [
     { check: "the good build's watch is clean", ok: goodWatch.verdict === "clean", detail: `${goodWatch.verdict}: ${goodWatch.reason}` },
     { check: "a clean watch tags it known-good", ok: /known-good moved to|already on/.test(goodWatch.reason ?? ""), detail: goodWatch.reason },
@@ -114,9 +123,9 @@ export function judgeDrill({ goodWatch, badWatch, service, goodRevision, good, b
     { check: "the broken build takes none", ok: !serving.some((t) => t.revision === bad), detail: `${bad}` },
     { check: "known-good stays on the good build", ok: taggedRevision(service, KNOWN_GOOD_TAG) === good, detail: `${taggedRevision(service, KNOWN_GOOD_TAG)}` },
     {
-      check: "the tagged revision has no revision-level minimum (an idle tag costs nothing)",
-      ok: minimum === 0,
-      detail: `revision minInstanceCount ${goodRevision?.scaling?.minInstanceCount ?? "unset"}; service minInstanceCount ${service?.scaling?.minInstanceCount ?? "unset"}`,
+      check: "a revision at 0% carries no minimum of its own while the service's is above 0 (an idle revision costs nothing)",
+      ok: serviceMinimum > 0 && ownMinimum === 0,
+      detail: `${bad}: minInstanceCount ${idleRevision?.scaling?.minInstanceCount ?? "unset"}; service minInstanceCount ${service?.scaling?.minInstanceCount ?? "unset"}`,
     },
   ];
 }
@@ -212,11 +221,14 @@ async function main() {
 
   // 5. The service as the watch left it.
   const after = await readService();
-  const goodRevision = await readGoogleJson(
-    await fetchWithRetry(`${RUN_API}/${name}/revisions/${good}`, authed(token), { fetchImpl: fetch }),
-    `Cloud Run, reading ${good}`,
-  );
-  const checks = judgeDrill({ goodWatch, badWatch, service: after, goodRevision, good, bad });
+  const idleRevision = await getRevision({ name, revision: bad, token, fetchImpl: fetch });
+  const checks = judgeDrill({ goodWatch, badWatch, service: after, idleRevision, good, bad });
+  // Back to no minimum, so the drill service costs nothing between drills.
+  try {
+    await write({ scaling: { minInstanceCount: 0 }, etag: after.etag }, "Setting the drill service's minimum back to 0", "scaling");
+  } catch (error) {
+    console.log(`::warning::Could not set ${DRILL_SERVICE}'s minimum back to 0 (${error.message}); it keeps one instance warm until it is.`);
+  }
   const summary = drillSummary(checks, [summarize(goodWatch, { label: "Drill, good build" }), summarize(badWatch, { label: "Drill, broken build" })]);
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);

@@ -88,7 +88,7 @@ describe("the stand-in, against the watch's real probes", () => {
 });
 
 describe("the drill's service and verdict", () => {
-  it("runs the stand-in on its own public service, with no secret and no minimum", () => {
+  it("runs the stand-in on its own public service, with no secret, through the deploy's scaling split", () => {
     const body = drillService({
       runtimeAccount: "rt@p.iam.gserviceaccount.com",
       image: "img@sha256:x",
@@ -99,7 +99,10 @@ describe("the drill's service and verdict", () => {
       traffic: [],
     });
     assert.equal(body.ingress, "INGRESS_TRAFFIC_ALL");
-    assert.deepEqual(body.scaling, { minInstanceCount: 0 });
+    // The deploy's own split (scalingFor), with a minimum above 0, so the
+    // drill's check of an idle revision tests what the deploy writes.
+    assert.deepEqual(body.scaling, { minInstanceCount: 1 });
+    assert.deepEqual(body.template.scaling, { maxInstanceCount: 1 });
     const [container] = body.template.containers;
     assert.ok(container.env.every((v) => "value" in v), "no secret reference");
     assert.deepEqual(container.env.find((v) => v.name === "DRILL_MODE"), { name: "DRILL_MODE", value: "bad" });
@@ -110,16 +113,16 @@ describe("the drill's service and verdict", () => {
     assert.match(badCommit(SHA), /^[0-9a-f]{40}$/);
   });
 
-  it("passes only when the broken build went back to the good one, and the tag costs nothing", () => {
+  it("passes only when the broken build went back to the good one, and an idle revision has no minimum of its own", () => {
     const after = {
-      scaling: { minInstanceCount: 0 },
+      scaling: { minInstanceCount: 1 },
       trafficStatuses: [{ type: REVISION, revision: "g", percent: 100, tag: KNOWN_GOOD_TAG }, { type: REVISION, revision: "b" }],
     };
     const ok = judgeDrill({
       goodWatch: { verdict: "clean", reason: "every round passed for 2 minutes; known-good moved to g" },
       badWatch: { verdict: "rolled-back", rolledBackTo: "g", reason: "x" },
       service: after,
-      goodRevision: { scaling: { maxInstanceCount: 1 } },
+      idleRevision: { scaling: { maxInstanceCount: 1 } },
       good: "g",
       bad: "b",
     });
@@ -128,13 +131,20 @@ describe("the drill's service and verdict", () => {
       goodWatch: { verdict: "clean", reason: "known-good moved to g" },
       badWatch: { verdict: "not-rolled-back", reason: "x" },
       service: after,
-      goodRevision: { scaling: { minInstanceCount: 1 } },
+      idleRevision: { scaling: { minInstanceCount: 1 } },
       good: "g",
       bad: "b",
     });
     assert.deepEqual(
       warm.filter((c) => !c.ok).map((c) => c.check),
-      ["the broken build's watch rolls back", "to the good build", "the tagged revision has no revision-level minimum (an idle tag costs nothing)"],
+      [
+        "the broken build's watch rolls back",
+        "to the good build",
+        "a revision at 0% carries no minimum of its own while the service's is above 0 (an idle revision costs nothing)",
+      ],
     );
+    // A service minimum of 0 proves nothing about where the minimum goes.
+    const vacuous = judgeDrill({ goodWatch: { verdict: "clean", reason: "known-good moved to g" }, badWatch: { verdict: "rolled-back", rolledBackTo: "g" }, service: { ...after, scaling: { minInstanceCount: 0 } }, idleRevision: {}, good: "g", bad: "b" });
+    assert.equal(vacuous.at(-1).ok, false);
   });
 });
