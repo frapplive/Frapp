@@ -344,6 +344,7 @@ export function NewMessageScreen() {
           style={styles.fill}
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           indicatorStyle={scrollbar.indicatorOnPhone}
         >
           {found.length > 0 ? (

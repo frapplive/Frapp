@@ -68,6 +68,7 @@ export function ReportSheet({
     <Sheet open={messageId !== null} onClose={close} title={REPORT_FORM_TITLE}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.body}
       >
         <Text style={styles.prompt}>{REPORT_FORM_PROMPT}</Text>
