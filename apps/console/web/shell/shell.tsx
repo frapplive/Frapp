@@ -1,8 +1,12 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 
+import { Skeleton } from "../kit/skeleton.js";
 import { listen } from "../live.js";
+import { contentShown, sendOnLeave } from "../opens.js";
+import { queryOf } from "../query.js";
+import { movedRoute, type Read } from "../routes.js";
 import { Sidebar } from "./sidebar.js";
 import { StatusBar } from "./status-bar.js";
 import { TopBar } from "./top-bar.js";
@@ -16,9 +20,12 @@ import { TopBar } from "./top-bar.js";
 export function Shell() {
   const client = useQueryClient();
   useEffect(() => listen(client), [client]);
+  useEffect(() => sendOnLeave(), []);
   // Find from anywhere, as on the server pages: "/" outside a field, or Ctrl+K or Cmd+K. On Find itself the box takes the keys.
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const route = movedRoute(pathname);
+  const read = route?.read(new URLSearchParams(search), pathname) ?? null;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const typing = event.target instanceof HTMLElement && (event.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(event.target.tagName));
@@ -43,8 +50,41 @@ export function Shell() {
       <main className="pane">
         <StatusBar />
         <Outlet />
+        {read ? <Pending read={read} /> : null}
       </main>
       <ScrollRestoration />
+    </>
+  );
+}
+
+/**
+ * Under the page while its read is on its way (#7665): a skeleton where the content will be, never a blank pane or a
+ * spinner. Every page draws its header at once and its content once its read has come (app.tsx stops waiting for a
+ * slow read after a moment), so this is where that content would be. It only watches the read the page itself makes:
+ * it never asks for it. When the content is there, the open is measured (opens.ts).
+ */
+function Pending({ read }: { read: Read }) {
+  const { data, isError } = useQuery({ ...queryOf(read), enabled: false, placeholderData: undefined });
+  const ready = data !== undefined;
+  useEffect(() => {
+    if (ready) contentShown(read.key);
+  }, [ready, read.key]);
+  return ready || isError ? null : <Skeleton />;
+}
+
+/** What the window draws before the app's first page is ready: the shell's frame and a skeleton, never a blank page. */
+export function ShellSkeleton() {
+  return (
+    <>
+      <div className="wash" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+      <nav className="sd glass" aria-label="Console" />
+      <main className="pane">
+        <Skeleton />
+      </main>
     </>
   );
 }

@@ -59,7 +59,7 @@ import { pressesOn } from "../presses.js";
 import { chipOf, placedWords, WAITS_READ, workData, type MergedPull } from "./work-data.js";
 import { CARDS_MOST } from "./card-http.js";
 import { cardHref } from "./card-data.js";
-import { waitingOn } from "../home.js";
+import { waitingLater } from "../home.js";
 import type { FixView } from "../fixes.js";
 import { dayStart } from "../day.js";
 import type { PullRow } from "../work.js";
@@ -207,7 +207,7 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const reader = { githubId: session.githubId, owner };
-    const [running, line, cap, accounts, stall, open, merged, cards, answered] = await Promise.all([
+    const [running, line, cap, accounts, stall, open, merged, cards, answered, waitingCut] = await Promise.all([
       queue.runningStarts(),
       queue.line(),
       atATime(db),
@@ -218,16 +218,18 @@ export function createStartRoutes(host: StartHost) {
       // What an answer to an agent's question does now is said on its options (#6887), so it is read with them.
       host.cards.open(CARDS_MOST, reader, { answers: true }),
       host.cards.answered(ANSWERED_TODAY_MOST),
+      // What else waits on this reader (#7600, once the Inbox's), read beside the rest (#7665) and cut once the cards are
+      // known: read as the sidebar reads it, with the cards' issues left out so a thing waits once.
+      waitingLater(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ),
     ]);
-    // What else waits on this reader (#7600, once the Inbox's): read as the sidebar reads it, with the cards' issues left out so a thing waits once.
-    const waiting = await waitingOn(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ, new Set(cards.map((card) => card.issue)));
+    const waiting = waitingCut(new Set(cards.map((card) => card.issue)));
     // Restart on an agent's row only where the Stuck list offers it for the same claim (#7181): read only when one could be.
     const quiet = new Set(waiting.stuck.rows.map((stall) => stall.number));
     const candidates = waiting.agents.rows.flatMap((agent) => (agent.workingOn !== null && quiet.has(agent.workingOn) ? [agent.workingOn] : []));
-    const restartable = new Set(
-      candidates.length ? (await stuckNow(db, at)).flatMap((item) => (item.kind === "claim" && item.fix === "restart" && item.fixPull === null && candidates.includes(item.number) ? [item.number] : [])) : [],
-    );
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
+    // The titles of what rows wait on, beside the Stuck list's read rather than after it (#7665).
+    const [stuck, titles] = await Promise.all([candidates.length ? stuckNow(db, at) : [], titlesOf(waitedOn)]);
+    const restartable = new Set(stuck.flatMap((item) => (item.kind === "claim" && item.fix === "restart" && item.fixPull === null && candidates.includes(item.number) ? [item.number] : [])));
     return workData({
       now: at,
       owner,
@@ -242,7 +244,7 @@ export function createStartRoutes(host: StartHost) {
       pulls: open.pulls,
       fixes: open.fixes,
       merged,
-      titles: await titlesOf(waitedOn),
+      titles,
       readAt: open.readAt,
     });
   }

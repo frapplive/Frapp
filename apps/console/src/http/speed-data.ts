@@ -20,6 +20,7 @@ import { MEMBER_WAIT_WORD, SPEED_MEANS, SPEED_WORD } from "../facts.js";
 import { keyMissing, keyNotStored, MEMBER_PROJECTS, MEMBER_SOURCES, type MemberSource, type SpeedRead } from "../speed.js";
 import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
+import type { OpenRow } from "../opens.js";
 import { speedHref, SPEED_ENVS, SPEED_SOURCES, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedSource } from "../../web/routes.js";
 import { count, plural } from "./text.js";
 
@@ -93,11 +94,27 @@ function switches(source: SpeedSource, env: SpeedEnv): Pick<SpeedData, "sources"
 }
 
 
-/** Speed for the console's own pages, from what timing.ts kept. */
-export function consoleSpeed(read: ReturnType<Timings["read"]>): SpeedData {
+const OPEN_WORD: Record<OpenRow["kind"], string> = { load: "full load", first: "first open", repeat: "repeat open" };
+const kb = (bytes: number) => `${count(Math.round(bytes / 102.4) / 10)} KB`;
+
+/** The opens' bars (#7665): each page and kind of open, its median click to content with its slowest 5% behind it. */
+export function opensBars(rows: readonly OpenRow[]): SpeedBars & { empty: string | null } {
+  return {
+    title: "Click to content in the browser, slowest first",
+    note: "From the click, or the start of a full load, to the page's content drawn, as people's browsers measured it since the console last started. A repeat open is one whose read the browser already kept.",
+    legend: LEGEND,
+    bars: rows.slice(0, BARS_MOST * 2).map((row) => twoBar(`${row.route}/${row.kind}`, `${row.path} · ${OPEN_WORD[row.kind]}`, row.medianMs, row.p95Ms, `${plural(row.opens, "open")} · ${plural(row.reads, "read")} · ${kb(row.bytes)}`)),
+    empty: rows.length ? null : "No opens measured since the console last started.",
+  };
+}
+
+/** Speed for the console's own pages, from what timing.ts kept and what browsers measured (opens.ts). */
+export function consoleSpeed(read: ReturnType<Timings["read"]>, opens: readonly OpenRow[] = []): SpeedData {
   const stats = [
     ...(read.roundTrip !== null ? [{ label: "Database round trip", value: ms(read.roundTrip) }] : []),
     ...(read.loop ? [{ label: "Event loop delay", value: `${ms(read.loop.p99Ms)} at worst for 99%` }] : []),
+    // A query that queued for one of the pool's connections (#7665): time the database was not the one taking.
+    ...(read.pool ? [{ label: "Wait for a database connection", value: `${ms(read.pool.medianMs)} median · ${ms(read.pool.p95Ms)} slowest 5%` }] : []),
   ];
   return {
     ...switches("console", "staging"),
@@ -112,6 +129,7 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>): SpeedData {
     line: { title: "Median page time over the console's last 500 loads", points: pointsOf(read.series.map((point) => ({ at: new Date(point.at), ms: point.medianMs }))), note: null },
     empty: read.slowest.length ? null : "No pages timed since the console last started.",
     emptyAction: null,
+    opens: opensBars(opens),
   };
 }
 
@@ -267,5 +285,6 @@ export async function appSpeed(
     },
     empty: routes.rows.length ? (missing ? `${whyEmpty(read)} These are the last figures read.` : null) : whyEmpty(read),
     emptyAction: missing ? (connect(source)[0] ?? null) : null,
+    opens: null,
   };
 }

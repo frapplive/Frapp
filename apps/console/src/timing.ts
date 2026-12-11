@@ -36,6 +36,13 @@ export interface Meter {
   ghWallMs: number;
   /** Time with a query or a GitHub wait in flight, closed spans only. */
   busyMs: number;
+  /** How many waits on GitHub the request made (#7665): a page should make none. */
+  ghCalls: number;
+  /**
+   * Time its queries spent waiting for a free database connection before they were sent (#7665), added up. Part of
+   * `db`: a request whose queries queue behind others' for the pool shows it here, not as a slow database.
+   */
+  poolMs: number;
   /** What is in flight now, and since when each kind has been. */
   inFlight: { db: number; gh: number; dbSince: number; ghSince: number; busySince: number };
   /** Set when the answer was a page (HTML) or a React page's JSON read: only those go in Health › Speed. */
@@ -62,6 +69,8 @@ export function metered<T>(work: (meter: Meter) => Promise<T>, { reading = false
     dbWallMs: 0,
     ghWallMs: 0,
     busyMs: 0,
+    ghCalls: 0,
+    poolMs: 0,
     inFlight: { db: 0, gh: 0, dbSince: 0, ghSince: 0, busySince: 0 },
     ...(reading ? { shared: new Map() } : {}),
   };
@@ -105,6 +114,7 @@ export function begin(meter: Meter, kind: Kind, query = true): void {
     }
     flight.db += 1;
   } else {
+    meter.ghCalls += 1;
     if (flight.gh === 0) flight.ghSince = at;
     flight.gh += 1;
   }
@@ -145,6 +155,29 @@ export function walls(meter: Meter, at: number = meter.clock()) {
   return { total, db, gh, other: Math.max(0, total - busy) };
 }
 
+/** The last few hundred waits for a free database connection, a request's or a background job's: what Speed's stats say (#7665). */
+const POOL_WAITS_MOST = 500;
+const poolWaits: number[] = [];
+
+/**
+ * A query waited `ms` for a free connection of the pool (db.ts `connect`). Added to the current request's meter, and kept
+ * for Speed's stats whoever asked: five connections shared by the pages, the agents' calls and the background jobs queue
+ * up when they are all in use, and that wait is otherwise read as a slow database.
+ */
+export function poolWaited(ms: number): void {
+  const meter = meters.getStore();
+  if (meter) meter.poolMs += ms;
+  poolWaits.push(ms);
+  if (poolWaits.length > POOL_WAITS_MOST) poolWaits.shift();
+}
+
+/** The waits for a connection as Speed says them: the middle one and the slowest 5%, or null before any query. */
+export function poolWaitsRead(): { medianMs: number; p95Ms: number; count: number } | null {
+  if (!poolWaits.length) return null;
+  const sorted = [...poolWaits].sort((a, b) => a - b);
+  return { medianMs: round(median(sorted)), p95Ms: round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] as number), count: sorted.length };
+}
+
 /** Runs `work` outside any request's meter: a read that may outlive the request that started it. */
 export const detached = <T>(work: () => T): T => meters.exit(work);
 
@@ -172,13 +205,13 @@ const round = (ms: number) => Math.round(ms * 10) / 10;
 /** The `Server-Timing` header for a meter, as it stands at `at`: numbers and fixed names only. */
 export function serverTiming(meter: Meter, at: number = meter.clock()): string {
   const { total, db, gh, other } = walls(meter, at);
-  return `total;dur=${round(total)}, db;dur=${round(db)};desc="${meter.queries} queries, ${meter.waves} waves", gh;dur=${round(gh)}, other;dur=${round(other)}`;
+  return `total;dur=${round(total)}, db;dur=${round(db)};desc="${meter.queries} queries, ${meter.waves} waves", pool;dur=${round(meter.poolMs)}, gh;dur=${round(gh)};desc="${meter.ghCalls} calls", other;dur=${round(other)}`;
 }
 
 /** The fields the request's log line carries. */
 export function logFields(meter: Meter, at: number = meter.clock()) {
   const { db, gh, other } = walls(meter, at);
-  return { db_wall_ms: round(db), queries: meter.queries, waves: meter.waves, gh_ms: round(gh), other_ms: round(other) };
+  return { db_wall_ms: round(db), queries: meter.queries, waves: meter.waves, pool_ms: round(meter.poolMs), gh_ms: round(gh), gh_calls: meter.ghCalls, other_ms: round(other) };
 }
 
 /**
@@ -227,6 +260,8 @@ export interface Timings {
     loop: LoopDelay | null;
     /** The median load per `SERIES_MS` window, oldest first: what Speed's line draws. Windows with no load are left out. */
     series: { at: number; medianMs: number }[];
+    /** The waits for a free database connection (`poolWaited`), or null before any query. */
+    pool: ReturnType<typeof poolWaitsRead>;
   };
 }
 
@@ -282,8 +317,9 @@ export function createTimings({
   samplesMost = 60,
   rows = 8,
   loop = eventLoop,
+  pool = poolWaitsRead,
   clock = () => Date.now(),
-}: { most?: number; samplesMost?: number; rows?: number; loop?: () => LoopDelay | null; clock?: () => number } = {}): Timings {
+}: { most?: number; samplesMost?: number; rows?: number; loop?: () => LoopDelay | null; pool?: () => ReturnType<typeof poolWaitsRead>; clock?: () => number } = {}): Timings {
   const kept: Timed[] = [];
   const samples: number[] = [];
   return {
@@ -313,6 +349,7 @@ export function createTimings({
         roundTrip: samples.length ? round(median(samples)) : null,
         loop: loop(),
         series: seriesOf(kept),
+        pool: pool(),
       };
     },
   };

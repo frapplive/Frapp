@@ -1,5 +1,7 @@
 import pg from "pg";
 
+import { poolWaited } from "./timing.js";
+
 /** The little of a Postgres client the console uses, so a test can stand in an in-process database. */
 export interface Db {
   query<R = Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<{ rows: R[] }>;
@@ -81,24 +83,47 @@ export function connect(databaseUrl: string, { ca = null }: { ca?: string | null
   const pool = new pg.Pool({
     connectionString: withoutTlsSettings(databaseUrl),
     ssl: tlsOptions(databaseUrl, ca),
-    // One small machine and a free database: a handful of connections is plenty.
-    max: 5,
+    // One small machine and a free database. Five was too few once a dozen agents' calls, the pages and the background
+    // jobs shared them (#7665: live calls spent ~250 ms a query, most of it queued for a connection). Supabase's session
+    // pooler gives the free plan's database 15; ten leaves room for a backup's own. Speed's "Wait for a database
+    // connection" says whether they still queue.
+    max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     statement_timeout: 15_000,
   });
   // An idle connection the pooler drops must not take the process down.
   pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
+  /** A free connection, and how long it took to get one (timing.ts `poolWaited`). */
+  const acquire = async () => {
+    const asked = performance.now();
+    const client = await pool.connect();
+    poolWaited(performance.now() - asked);
+    return client;
+  };
+  /** One statement on a connection of its own. Like `pool.query`, a connection whose statement failed is let go, never handed out again. */
+  const onConnection = async <T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const client = await acquire();
+    try {
+      const result = await work(client);
+      client.release();
+      return result;
+    } catch (error) {
+      client.release(error as Error);
+      throw error;
+    }
+  };
   return {
     async query<R>(text: string, params?: readonly unknown[]) {
-      const result = await pool.query(text, params as unknown[] | undefined);
+      // As `pool.query` does, with the wait for a free connection timed (#7665).
+      const result = await onConnection((client) => client.query(text, params as unknown[] | undefined));
       return { rows: result.rows as R[] };
     },
     async exec(sql) {
-      await pool.query(sql);
+      await onConnection((client) => client.query(sql));
     },
     async transaction<T>(work: (tx: Db) => Promise<T>) {
-      const client = await pool.connect();
+      const client = await acquire();
       try {
         await client.query("begin");
         const result = await work(clientDb(client));
