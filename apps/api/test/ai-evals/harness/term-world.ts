@@ -981,6 +981,23 @@ export function createTermWorld(
           : null,
       );
     },
+    locateMessages: (input) =>
+      quietly(
+        new Map(
+          input.chapterId === chapterId
+            ? messageRows
+                .filter((entry) => input.messageIds.includes(entry.id))
+                .map((entry) => [
+                  entry.id,
+                  {
+                    channel_id: entry.channel_id,
+                    created_at: entry.created_at,
+                    thread_root_id: null,
+                  },
+                ])
+            : [],
+        ),
+      ),
   };
   const consent = {
     check: () => quietly({ allowed: true as const }),

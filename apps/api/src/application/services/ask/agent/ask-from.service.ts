@@ -9,6 +9,7 @@ import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import type { AskGivenRef } from '#domain/utils/ai-report-receipt';
 import { EventService } from '../../event.service';
 import { TaskService } from '../../task.service';
+import { channelRead, type AskHistoryRead } from '../ask-history-reads';
 import { oneLine } from '../ask-lines';
 import type { AgentToolContext } from './agent-tool';
 import { ASK_FROM_SOURCE_TITLE } from './ask-agent-prompt';
@@ -25,6 +26,8 @@ export interface AskFromPart {
   ref: AskGivenRef;
   /** What the asker is shown when it holds a post back. */
   label: string;
+  /** What Ask History checks again on each open of a kept answer (#7425). */
+  read: AskHistoryRead;
 }
 
 /**
@@ -134,6 +137,7 @@ export class AskFromService {
       // taken to.
       ref: { type: 'channel', id: channel.id },
       label: 'The channel you asked from',
+      read: channelRead(channel.id),
     };
   }
 
@@ -159,6 +163,7 @@ export class AskFromService {
         ...(eventLimitsAudience(event) ? { events: [event.id] } : {}),
       },
       label: 'The event you had open',
+      read: { type: 'event', event_id: event.id },
     };
   }
 
@@ -188,6 +193,7 @@ export class AskFromService {
       // A task is its assignee's and the officers', never the channel's.
       ref: { type: 'tool', name: 'from:task', reach: 'asker' },
       label: 'The task you had open',
+      read: { type: 'task', task_id: task.id },
     };
   }
 }

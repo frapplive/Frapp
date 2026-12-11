@@ -112,6 +112,17 @@ export interface IChatCatchUpRepository {
   }): Promise<CatchUpMessagePlace | null>;
 
   /**
+   * {@link locateMessage} for many: each of `messageIds` that is still one
+   * this repository would read, by id. An id that finds nothing is left out.
+   * Ask History asks it on each open, to tell whether a message a kept
+   * answer read is still there (#7425).
+   */
+  locateMessages(input: {
+    chapterId: string;
+    messageIds: readonly string[];
+  }): Promise<Map<string, CatchUpMessagePlace>>;
+
+  /**
    * Which of these thread roots are a recruitment candidate's card. The
    * replies under one are talk about a prospect, and no rush
    * data reaches a model (`spec/behavior/ai.md`), so every read leaves them

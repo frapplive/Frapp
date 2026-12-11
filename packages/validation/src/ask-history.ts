@@ -81,9 +81,14 @@ export const AskConversationTurnSchema = z.object({
   /** The card the turn ended in, or null. */
   card: AskConversationCardSchema.nullable(),
   /**
-   * The answer was taken out because it used channel messages whose author
-   * no longer shares them with AI. `answer.text` is then empty: a client
-   * shows {@link ASK_HISTORY_COPY}`.removedAnswer` in its place.
+   * The answer was taken out: it used channel messages whose author no
+   * longer shares them with AI, or, when the chat was opened, something its
+   * owner can no longer open (a channel, a message, a document, minutes,
+   * backwork, a live read their role no longer allows, or a member they have
+   * blocked; #7425). `answer.text` is then empty and `answer.sources` too,
+   * and the question and any card ids stay. A client shows
+   * {@link ASK_HISTORY_COPY}`.removedAnswer` in its place, which gives no
+   * reason, so it never says which kind of thing went.
    */
   removed: z.boolean(),
   created_at: z.string(),
@@ -106,5 +111,5 @@ export type AskConversationRename = z.infer<typeof AskConversationRenameSchema>;
 export const ASK_HISTORY_COPY = {
   /** In place of an answer taken out (`removed`). */
   removedAnswer:
-    "This answer used messages that are no longer available to Frapp.",
+    "This answer used something you can no longer open.",
 } as const;

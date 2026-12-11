@@ -12,6 +12,7 @@ import {
 import type { FrappSupabaseClient } from '../database.types';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { chunkIds } from '#domain/utils/chunk-ids';
 
 /**
  * The message's own channel, named by its foreign key (two relationships
@@ -73,14 +74,18 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
   async findRushRootIds(
     rootIds: readonly string[],
   ): Promise<ReadonlySet<string>> {
-    if (rootIds.length === 0) return new Set();
-    const { data, error } = await this.supabase
-      .from('chat_messages')
-      .select('id')
-      .in('id', [...rootIds])
-      .eq('kind', 'rush');
-    if (error) throw new SupabaseQueryError(error);
-    return new Set((data ?? []).map((row) => row.id));
+    const rush = new Set<string>();
+    // In chunks: a long chat's roots can outgrow one request (`chunkIds`).
+    for (const chunk of chunkIds([...new Set(rootIds)])) {
+      const { data, error } = await this.supabase
+        .from('chat_messages')
+        .select('id')
+        .in('id', chunk)
+        .eq('kind', 'rush');
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) rush.add(row.id);
+    }
+    return rush;
   }
 
   async unreadStart(input: {
@@ -166,33 +171,60 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
     chapterId: string;
     messageId: string;
   }): Promise<CatchUpMessagePlace | null> {
-    const { data, error } = await this.supabase
-      .from('chat_messages')
-      .select(
-        'channel_id, created_at, thread_root_id, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
-      )
-      .eq('id', input.messageId)
-      .eq('chat_channels.chapter_id', input.chapterId)
-      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
-      .eq('chat_channels.is_audit_log', false)
-      .eq('is_deleted', false)
-      .in('kind', WRITTEN_KINDS)
-      .neq('content', '')
-      .maybeSingle();
-    if (error) throw new SupabaseQueryError(error);
-    if (!data) return null;
-    const row = data as unknown as CatchUpMessagePlace;
-    if (
-      row.thread_root_id !== null &&
-      (await this.findRushRootIds([row.thread_root_id])).size > 0
-    ) {
-      return null;
+    const found = await this.locateMessages({
+      chapterId: input.chapterId,
+      messageIds: [input.messageId],
+    });
+    return found.get(input.messageId) ?? null;
+  }
+
+  async locateMessages(input: {
+    chapterId: string;
+    messageIds: readonly string[];
+  }): Promise<Map<string, CatchUpMessagePlace>> {
+    const ids = [...new Set(input.messageIds)];
+    const rows: Array<CatchUpMessagePlace & { id: string }> = [];
+    for (const chunk of chunkIds(ids)) {
+      const { data, error } = await this.supabase
+        .from('chat_messages')
+        .select(
+          'id, channel_id, created_at, thread_root_id, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
+        )
+        .in('id', chunk)
+        .eq('chat_channels.chapter_id', input.chapterId)
+        .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
+        .eq('chat_channels.is_audit_log', false)
+        .eq('is_deleted', false)
+        .in('kind', WRITTEN_KINDS)
+        .neq('content', '');
+      if (error) throw new SupabaseQueryError(error);
+      rows.push(
+        ...((data ?? []) as unknown as Array<
+          CatchUpMessagePlace & { id: string }
+        >),
+      );
     }
-    return {
-      channel_id: row.channel_id,
-      created_at: row.created_at,
-      thread_root_id: row.thread_root_id,
-    };
+    const rush = await this.findRushRootIds([
+      ...new Set(
+        rows.flatMap((row) =>
+          row.thread_root_id === null ? [] : [row.thread_root_id],
+        ),
+      ),
+    ]);
+    return new Map(
+      rows
+        .filter(
+          (row) => row.thread_root_id === null || !rush.has(row.thread_root_id),
+        )
+        .map((row) => [
+          row.id,
+          {
+            channel_id: row.channel_id,
+            created_at: row.created_at,
+            thread_root_id: row.thread_root_id,
+          },
+        ]),
+    );
   }
 
   async readThread(input: {

@@ -211,6 +211,28 @@ export class CorpusRetrievalService {
   }
 
   /**
+   * Of these sources of one type, the ones `userId` could open right now in
+   * this chapter, by that type's own rule (`CorpusSourceAdapter.readableBy`):
+   * anything gone, or not theirs to open, is left out. No model call. For
+   * Ask History, which asks again on each open whether its member may still
+   * open what a kept answer read (#7425). Chat windows are not asked here:
+   * a kept answer names its messages, which the channel check answers.
+   */
+  async readableAmong(
+    chapterId: string,
+    userId: string,
+    sourceType: string,
+    sourceIds: readonly string[],
+  ): Promise<Set<string>> {
+    if (sourceIds.length === 0 || sourceType === CHAT_SOURCE_TYPE) {
+      return new Set();
+    }
+    const adapter = corpusAdapterFor(this.adapters, sourceType);
+    if (!adapter) return new Set();
+    return adapter.readableBy(chapterId, userId, [...new Set(sourceIds)]);
+  }
+
+  /**
    * One indexed source's passages in the order they sit in it: a document
    * read page by page (#4900). No model call. The member must be able to
    * open the source, by the rule a retrieval applies

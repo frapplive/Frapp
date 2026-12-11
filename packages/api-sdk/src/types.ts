@@ -7830,7 +7830,7 @@ export interface paths {
         };
         /**
          * One kept chat, with its turns
-         * @description Opening a chat restarts its 90 days. Turns come in the order they were asked.
+         * @description Opening a chat restarts its 90 days. Turns come in the order they were asked. Each answer is checked again first, as the caller now: one that read something they can no longer open (a channel, a message, a document, minutes, backwork or a live read their role no longer allows, or a member they have blocked) comes back taken out, with `removed` true, no text and no sources.
          */
         get: operations["AskHistoryController_read_v1"];
         put?: never;
@@ -17619,7 +17619,7 @@ export interface components {
             } | null;
             /** @description The card the turn ended in, in place of an answer. */
             card: components["schemas"]["AskConversationCardDto"] | null;
-            /** @description The answer was taken out because it used channel messages whose author no longer shares them with AI. Its text is empty; a client shows `ASK_HISTORY_COPY.removedAnswer` in its place. */
+            /** @description The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again. */
             removed: boolean;
             /** Format: date-time */
             created_at: string;

@@ -87,7 +87,7 @@ export class AskConversationTurnDto implements AskConversationTurn {
 
   @ApiProperty({
     description:
-      'The answer was taken out because it used channel messages whose author no longer shares them with AI. Its text is empty; a client shows `ASK_HISTORY_COPY.removedAnswer` in its place.',
+      'The answer was taken out: it used channel messages whose author no longer shares them with AI, or, when the chat was opened, something the caller can no longer open (a channel, a message, a document, minutes, backwork, a live read their role no longer allows, or a member they have blocked). Its text is empty and it has no sources; the question and any card ids stay. A client shows `ASK_HISTORY_COPY.removedAnswer` in its place. When a check could not be read (a database error), the answer comes back the same way in that response only, and a later open may show it again.',
   })
   removed: boolean;
 
