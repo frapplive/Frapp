@@ -230,6 +230,26 @@ function revertCategory(
   );
 }
 
+/** The read useNotifications makes, for prefetching (#7605). */
+export function notificationsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+  limit?: number,
+) {
+  return queryOptions({
+    queryKey: notificationKeys.list(chapterId, limit),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/notifications", {
+        signal,
+        params: { query: { limit: limit ?? INBOX_FIRST_PAGE_SIZE } },
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 10_000,
+  });
+}
+
 /**
  * The member's in-app notifications in the active chapter.
  *
@@ -281,16 +301,7 @@ export function useNotifications(limit?: number) {
       withPendingReads(withoutCleared(data, clearing), pending);
   }, [pendingKey, clearingKey]);
   return useQuery({
-    queryKey: notificationKeys.list(chapterId, limit),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/notifications", {
-        signal,
-        params: { query: { limit: limit ?? INBOX_FIRST_PAGE_SIZE } },
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 10_000,
+    ...notificationsQuery(client, chapterId, limit),
     enabled: !!chapterId,
     select,
   });

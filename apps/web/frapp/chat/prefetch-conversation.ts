@@ -6,6 +6,7 @@ import { mergePersistedNotices } from "@repo/chat-core/chat-client";
 import {
   createHistoryPageFetcher,
   readNewestPage,
+  recordHistoryStart,
 } from "@repo/chat-core/history";
 import { chatMessagesKey, type ChannelCache } from "@repo/chat-core/types";
 import type { FrappClient } from "@repo/hooks";
@@ -68,8 +69,10 @@ export function candidateChannelIdForRoute(input: {
 /**
  * Prefetches the newest page of messages for `channelId` into the exact
  * `chatMessagesKey(channelId)` cache entry `useChatChannel` reads, with
- * `opening: false` so read-ahead never fires channel-open side reads before
- * `conversationState` confirms the conversation.
+ * `opening: true` so the SDK's channel-open batch (`#7465`) issues one
+ * combined `GET /v1/channels/{id}/open` and holds its answer for the
+ * mounting thread's side reads, and records `start` so a short channel
+ * still reports `hasOlder: false`.
  */
 export function prefetchConversationMessages(
   queryClient: QueryClient,
@@ -85,9 +88,13 @@ export function prefetchConversationMessages(
         apiClient,
         getRealtimeClient(),
       );
-      const { cache } = await readNewestPage(queryClient, channelId, fetchPage, {
-        opening: false,
-      });
+      const { cache, start } = await readNewestPage(
+        queryClient,
+        channelId,
+        fetchPage,
+        { opening: true },
+      );
+      recordHistoryStart(queryClient, channelId, start);
       return mergePersistedNotices(cache, {
         channelId,
         viewerId,

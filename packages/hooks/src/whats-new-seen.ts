@@ -1,10 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { isLaterReleaseNoteVersion } from "@repo/validation";
-import { useFrappClient } from "./use-frapp-client";
+import { useFrappClient, type FrappClient } from "./use-frapp-client";
 
 /**
  * The newest What's new entry any of the viewer's devices has shown (#4043),
@@ -36,12 +41,9 @@ export interface AccountWhatsNewSeen {
   readonly seen: string | null | undefined;
 }
 
-export function useAccountWhatsNewSeen(options?: {
-  enabled?: boolean;
-}): AccountWhatsNewSeen {
-  const client = useFrappClient();
-  const enabled = options?.enabled ?? true;
-  const query = useQuery({
+/** The read useAccountWhatsNewSeen makes, for prefetching (#7605). */
+export function whatsNewSeenQuery(client: FrappClient) {
+  return queryOptions({
     queryKey: whatsNewSeenQueryKey(),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/users/me/whats-new", {
@@ -52,6 +54,16 @@ export function useAccountWhatsNewSeen(options?: {
     },
     staleTime: 60_000,
     retry: 1,
+  });
+}
+
+export function useAccountWhatsNewSeen(options?: {
+  enabled?: boolean;
+}): AccountWhatsNewSeen {
+  const client = useFrappClient();
+  const enabled = options?.enabled ?? true;
+  const query = useQuery({
+    ...whatsNewSeenQuery(client),
     enabled,
   });
   const [waited, setWaited] = useState(false);

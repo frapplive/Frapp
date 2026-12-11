@@ -1,7 +1,16 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { putSignedUpload } from "./put-signed-upload";
 import {
@@ -78,9 +87,9 @@ export function currentChapterQueryKey(chapterId: string | null | undefined) {
   return chapterQueryKey("current", chapterId);
 }
 
-export function useListChapters(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  return useQuery({
+/** The read useListChapters / useAccessibleChapters makes, for prefetching (#7605). */
+export function accessibleChaptersQuery(client: FrappClient) {
+  return queryOptions({
     queryKey: chapterQueryKey("accessible"),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapters", { signal });
@@ -88,6 +97,13 @@ export function useListChapters(options?: { enabled?: boolean }) {
       return (data ?? []) as ChapterMembershipSummary[];
     },
     staleTime: 60_000,
+  });
+}
+
+export function useListChapters(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  return useQuery({
+    ...accessibleChaptersQuery(client),
     enabled: options?.enabled ?? true,
   });
 }
@@ -97,6 +113,24 @@ export function useListChapters(options?: { enabled?: boolean }) {
  * change across apps/web and apps/mobile (#4544), so knip lets the pair be.
  */
 export const useAccessibleChapters = useListChapters;
+
+/** The read useCurrentChapter makes, for prefetching (#7605). */
+export function currentChapterQuery(
+  client: FrappClient,
+  chapterId: string | null | undefined,
+) {
+  return queryOptions({
+    queryKey: chapterQueryKey("current", chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/chapters/current", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 300_000,
+  });
+}
 
 export function useCurrentChapter(options?: {
   chapterId?: string | null;
@@ -109,15 +143,7 @@ export function useCurrentChapter(options?: {
   const enabled = baseEnabled && !!chapterId;
 
   return useQuery({
-    queryKey: chapterQueryKey("current", chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/chapters/current", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 300_000,
+    ...currentChapterQuery(client, chapterId),
     enabled,
   });
 }
@@ -204,8 +230,6 @@ function useInvalidateCurrentChapter() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
 }
-
-type FrappClient = ReturnType<typeof useFrappClient>;
 
 /** Mint a signed upload URL for the active chapter's next logo. */
 async function mintChapterLogoUpload(

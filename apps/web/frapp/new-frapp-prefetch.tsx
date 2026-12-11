@@ -4,22 +4,21 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  CHANNEL_LIST_KEY,
-  CHANNEL_UNREAD_COUNTS_KEY,
+  accessibleChaptersQuery,
+  channelsQuery,
+  channelUnreadCountsQuery,
   chapterRosterQuery,
-  currentChapterQueryKey,
+  currentChapterQuery,
+  currentUserQuery,
   isUnderRoute,
-  legalAcceptanceQueryKey,
-  myPermissionsQueryKey,
-  notificationKeys,
+  legalAcceptanceQuery,
+  myPermissionsQuery,
+  notificationsQuery,
   useFrappClient,
   useNewFrappPreview,
   useViewerUserId,
-  whatsNewSeenQueryKey,
-  type ChapterMembershipSummary,
-  type ChannelUnreadCount,
+  whatsNewSeenQuery,
 } from "@repo/hooks";
-import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import {
   candidateChannelIdForRoute,
@@ -56,112 +55,29 @@ export function NewFrappPrefetch() {
     if (isPublic || previewRefused) return;
 
     // User-scoped AppGate reads: always co-fire with `useNewFrappPreview`.
-    void queryClient.prefetchQuery({
-      queryKey: ["chapters", "accessible"],
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/chapters", { signal });
-        if (error) throw error;
-        return (data ?? []) as ChapterMembershipSummary[];
-      },
-      staleTime: 60_000,
-    });
-    void queryClient.prefetchQuery({
-      queryKey: legalAcceptanceQueryKey(),
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET(
-          "/v1/users/me/legal-acceptance",
-          { signal },
-        );
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 300_000,
-    });
+    void queryClient.prefetchQuery(accessibleChaptersQuery(client));
+    void queryClient.prefetchQuery(legalAcceptanceQuery(client));
 
     // No chapter-scoped gate or shell prefetches without an active chapter.
     if (!activeChapterId) return;
 
     // Chapter-scoped AppGate reads.
-    void queryClient.prefetchQuery({
-      queryKey: myPermissionsQueryKey(activeChapterId),
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/users/me/permissions", {
-          signal,
-        });
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 60_000,
-      gcTime: 10 * 60_000,
-    });
-    void queryClient.prefetchQuery({
-      queryKey: currentChapterQueryKey(activeChapterId),
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/chapters/current", {
-          signal,
-        });
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 300_000,
-    });
+    void queryClient.prefetchQuery(myPermissionsQuery(client, activeChapterId));
+    void queryClient.prefetchQuery(
+      currentChapterQuery(client, activeChapterId),
+    );
 
     // FrappShell bootstrap sections (`user`, `whats_new`, `member_roster`,
     // `channels`, `channel_unread`, `notifications`), batched into the same
     // initial wave (shell layer + page layer in parallel).
-    void queryClient.prefetchQuery({
-      queryKey: ["user", "me"],
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/users/me", { signal });
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 300_000,
-    });
-    void queryClient.prefetchQuery({
-      queryKey: whatsNewSeenQueryKey(),
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/users/me/whats-new", {
-          signal,
-        });
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 60_000,
-    });
+    void queryClient.prefetchQuery(currentUserQuery(client));
+    void queryClient.prefetchQuery(whatsNewSeenQuery(client));
     void queryClient.prefetchQuery(chapterRosterQuery(client, activeChapterId));
-    void queryClient.prefetchQuery({
-      queryKey: CHANNEL_LIST_KEY,
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/channels", { signal });
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 60_000,
-    });
-    void queryClient.prefetchQuery({
-      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/channels/unread", {
-          signal,
-        });
-        if (error) throw error;
-        return (data ?? []) as ChannelUnreadCount[];
-      },
-      staleTime: 15_000,
-    });
-    void queryClient.prefetchQuery({
-      queryKey: notificationKeys.list(activeChapterId, undefined),
-      queryFn: async ({ signal }) => {
-        const { data, error } = await client.GET("/v1/notifications", {
-          signal,
-          params: { query: { limit: INBOX_FIRST_PAGE_SIZE } },
-        });
-        if (error) throw error;
-        return data;
-      },
-      staleTime: 10_000,
-    });
+    void queryClient.prefetchQuery(channelsQuery(client));
+    void queryClient.prefetchQuery(channelUnreadCountsQuery(client));
+    void queryClient.prefetchQuery(
+      notificationsQuery(client, activeChapterId, undefined),
+    );
   }, [isPublic, previewRefused, activeChapterId, client, queryClient]);
 
   useEffect(() => {
