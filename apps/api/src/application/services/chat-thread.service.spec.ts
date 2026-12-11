@@ -395,15 +395,16 @@ describe('ChatThreadService', () => {
     expect(threads.findReplies).not.toHaveBeenCalled();
   });
 
-  it('authorizes the channel before reading the root', async () => {
+  it('lets channel authorization rejection take precedence over a missing root', async () => {
     channelAccess.assertChannelAccess.mockRejectedValue(
       new NotFoundException('Channel not found'),
     );
+    messageRepo.findById.mockResolvedValue(null);
 
     await expect(
       service.getReplies('ch-chan-1', 'root-1', 'ch-1', 'user-1'),
     ).rejects.toThrow('Channel not found');
-    expect(messageRepo.findById).not.toHaveBeenCalled();
+    expect(threads.findReplies).not.toHaveBeenCalled();
   });
 
   it('masks replies from a member the caller blocked', async () => {
@@ -467,6 +468,62 @@ describe('ChatThreadService', () => {
       expect.any(String),
       'root-1',
     );
+  });
+
+  it('runs assertChannelAccess and messageRepo.findById in parallel inside resolveRoot', async () => {
+    let resolveAccess!: (value: ChatChannel) => void;
+    channelAccess.assertChannelAccess.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveAccess = resolve;
+        }),
+    );
+
+    const pending = service.getThread('ch-chan-1', 'root-1', 'ch-1', 'user-1');
+
+    // messageRepo.findById must already be invoked before assertChannelAccess resolves.
+    expect(channelAccess.assertChannelAccess).toHaveBeenCalledTimes(1);
+    expect(messageRepo.findById).toHaveBeenCalledWith('root-1');
+
+    resolveAccess(baseChannel);
+    await expect(pending).resolves.toEqual(
+      expect.objectContaining({
+        root: expect.objectContaining({ id: 'root-1' }),
+      }),
+    );
+  });
+
+  it('runs threads.markRead and notification clearing concurrently with the same readAt timestamp', async () => {
+    let resolveMarkRead!: () => void;
+    let markReadAt: string | undefined;
+    threads.markRead.mockImplementationOnce(
+      (_rootId, _channelId, _userId, readAt) => {
+        markReadAt = readAt;
+        return new Promise<void>((resolve) => {
+          resolveMarkRead = resolve;
+        });
+      },
+    );
+
+    const pending = service.markRead('ch-chan-1', 'root-1', 'ch-1', 'user-1');
+
+    // Wait for resolveRoot to finish so both markRead and notification clearing start.
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(threads.markRead).toHaveBeenCalledTimes(1);
+    expect(
+      notifications.markChatChannelNotificationsRead,
+    ).toHaveBeenCalledTimes(1);
+    expect(notifications.markChatChannelNotificationsRead).toHaveBeenCalledWith(
+      'user-1',
+      'ch-1',
+      'ch-chan-1',
+      markReadAt,
+      'root-1',
+    );
+
+    resolveMarkRead();
+    await expect(pending).resolves.toEqual({ last_read_at: markReadAt });
   });
 
   it('unfollows on `none`', async () => {

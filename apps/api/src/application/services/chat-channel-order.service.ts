@@ -11,6 +11,7 @@ import {
   type IChatCategoryRepository,
   type IChatChannelRepository,
 } from '#domain/repositories/chat.repository.interface';
+import { ChannelCacheService } from './channel-cache.service';
 
 /**
  * The chapter's order for its channel list (owner, 2026-11-11): an officer
@@ -30,6 +31,7 @@ export class ChatChannelOrderService {
     private readonly channelRepo: IChatChannelRepository,
     @Inject(CHAT_CATEGORY_REPOSITORY)
     private readonly categoryRepo: IChatCategoryRepository,
+    private readonly channelCache: ChannelCacheService,
   ) {}
 
   /**
@@ -65,6 +67,9 @@ export class ChatChannelOrderService {
       );
     }
     await this.channelRepo.reorder(chapterId, categoryId, channelIds);
+    for (const channelId of channelIds) {
+      this.channelCache.invalidate(channelId);
+    }
   }
 
   /** The chapter's category order. 404 when one is not in this chapter. */

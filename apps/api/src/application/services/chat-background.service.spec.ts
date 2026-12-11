@@ -86,14 +86,26 @@ function setup({
       channels.find((c) => c.id === id),
     ),
   };
+  const channelCache = {
+    invalidate: jest.fn(),
+  };
   const service = new ChatBackgroundService(
     channelRepo as never,
     messageRepo as never,
     chapterRepo as never,
     storage as never,
     access as never,
+    channelCache as never,
   );
-  return { service, channelRepo, messageRepo, chapterRepo, storage, access };
+  return {
+    service,
+    channelRepo,
+    messageRepo,
+    chapterRepo,
+    storage,
+    access,
+    channelCache,
+  };
 }
 
 describe('ChatBackgroundService (#3973)', () => {
@@ -194,7 +206,7 @@ describe('ChatBackgroundService (#3973)', () => {
 
   describe('setChannelBackground', () => {
     it('sets a photo only after it was uploaded, and announces it in the channel', async () => {
-      const { service, channelRepo, messageRepo } = setup();
+      const { service, channelRepo, messageRepo, channelCache } = setup();
       await service.setChannelBackground(
         'ch-1',
         CHAPTER,
@@ -214,6 +226,7 @@ describe('ChatBackgroundService (#3973)', () => {
         background_photo_path: PHOTO,
         background_message_id: 'msg-new',
       });
+      expect(channelCache.invalidate).toHaveBeenCalledWith('ch-1');
     });
 
     it("strips the photo's location before the background is saved (#6470)", async () => {

@@ -40,6 +40,18 @@ import { InFlightLookups } from './in-flight-lookups';
  */
 const READ_METHODS = new Set(['GET', 'HEAD']);
 
+/**
+ * Keys whose repositories evict per-request entries on every write
+ * (`invalidateRequestReads`), so a write handler can reuse the fresh rows
+ * `ChapterGuard` loaded in `get_request_context` without risking stale reads
+ * after its own mutation.
+ */
+const WRITE_INVALIDATED_PREFIXES = ['members:', 'roles:'] as const;
+
+function isWriteInvalidatedKey(key: string): boolean {
+  return WRITE_INVALIDATED_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
 const burstReads = new InFlightLookups<unknown>();
 
 /**
@@ -79,12 +91,33 @@ export function runWithRequestReads<T>(method: string, fn: () => T): T {
 }
 
 /**
- * Called as the handler is about to run. A write request's store stops
- * answering, so the handler's own reads see its own writes.
+ * Called as the handler is about to run. Seals general per-request keys and
+ * stops post-guard prefetches on write requests; `members:` and `roles:` keys
+ * remain readable from the fresh guard-loaded context and are evicted on any
+ * write via {@link invalidateRequestReads}.
  */
 export function sealRequestReadsForWrites(): void {
   const store = storage.getStore();
   if (store?.writes) store.sealed = true;
+}
+
+/**
+ * Evicts cached per-request reads matching `prefix` (or all entries if
+ * omitted) from the current request's store. Called after any write to
+ * `members` or `roles` so later reads in the same request query Postgres fresh.
+ */
+export function invalidateRequestReads(prefix?: string): void {
+  const store = storage.getStore();
+  if (!store) return;
+  if (!prefix) {
+    store.reads.clear();
+    return;
+  }
+  for (const key of store.reads.keys()) {
+    if (key.startsWith(prefix)) {
+      store.reads.delete(key);
+    }
+  }
 }
 
 /**
@@ -118,7 +151,7 @@ export async function readOncePerRequest<T>(
   read: () => Promise<T>,
 ): Promise<T> {
   const store = storage.getStore();
-  if (!store || store.sealed) return read();
+  if (!store || (store.sealed && !isWriteInvalidatedKey(key))) return read();
   return readOnceIn(store.reads, key, read);
 }
 

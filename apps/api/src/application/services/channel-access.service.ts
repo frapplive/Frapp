@@ -43,6 +43,7 @@ import {
   EMPTY_ACCESS_HOLDER,
   listsNameGroups,
 } from '#domain/utils/channel-access';
+import { ChannelCacheService } from './channel-cache.service';
 import type { ChannelOperation } from '#domain/utils/channel-access';
 import { RbacService, type ChapterMemberAccess } from './rbac.service';
 
@@ -350,6 +351,7 @@ export class ChannelAccessService {
     private readonly rbac: RbacService,
     @Inject(CHAT_MUTE_REPOSITORY)
     private readonly muteRepo: IChatMuteRepository,
+    private readonly channelCache: ChannelCacheService,
   ) {}
 
   /**
@@ -365,15 +367,19 @@ export class ChannelAccessService {
     access: ChannelAccessOperation = 'read',
   ): Promise<ChatChannel> {
     const operation: ChannelOperation = access === 'react' ? 'read' : access;
-    const channel = await this.channelRepo.findById(channelId, chapterId);
+    const cached = this.channelCache.getChannel(channelId);
+    if (cached && cached.chapter_id !== chapterId) {
+      throw new NotFoundException('Channel not found');
+    }
+    const [channel, member] = await Promise.all([
+      cached
+        ? Promise.resolve(cached)
+        : this.fetchAndCacheChannel(channelId, chapterId),
+      this.memberRepo.findByUserAndChapter(userId, chapterId),
+    ]);
     if (!channel) {
       throw new NotFoundException('Channel not found');
     }
-
-    const member = await this.memberRepo.findByUserAndChapter(
-      userId,
-      chapterId,
-    );
     const isChapterMember = Boolean(member);
 
     // What the caller holds (roles, tiers, `*`, `members:view`):
@@ -448,6 +454,18 @@ export class ChannelAccessService {
       throw chatMutedRefusal();
     }
 
+    return channel;
+  }
+
+  private async fetchAndCacheChannel(
+    channelId: string,
+    chapterId: string,
+  ): Promise<ChatChannel | null> {
+    const epoch = this.channelCache.getEpoch(channelId);
+    const channel = await this.channelRepo.findById(channelId, chapterId);
+    if (channel) {
+      this.channelCache.setChannel(channelId, channel, epoch);
+    }
     return channel;
   }
 

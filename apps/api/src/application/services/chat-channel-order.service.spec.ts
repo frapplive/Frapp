@@ -30,6 +30,7 @@ describe('ChatChannelOrderService', () => {
   let categories: jest.Mocked<
     Pick<IChatCategoryRepository, 'findById' | 'findByChapter' | 'reorder'>
   >;
+  let channelCache: { invalidate: jest.Mock };
   let service: ChatChannelOrderService;
 
   beforeEach(() => {
@@ -39,9 +40,11 @@ describe('ChatChannelOrderService', () => {
       findByChapter: jest.fn(),
       reorder: jest.fn(),
     };
+    channelCache = { invalidate: jest.fn() };
     service = new ChatChannelOrderService(
       channels as unknown as IChatChannelRepository,
       categories as unknown as IChatCategoryRepository,
+      channelCache as never,
     );
   });
 
@@ -59,6 +62,8 @@ describe('ChatChannelOrderService', () => {
     await service.reorderChannels(CHAPTER, 'cat', ['a', 'b']);
     expect(categories.findById).toHaveBeenCalledWith('cat', CHAPTER);
     expect(channels.reorder).toHaveBeenCalledWith(CHAPTER, 'cat', ['a', 'b']);
+    expect(channelCache.invalidate).toHaveBeenCalledWith('a');
+    expect(channelCache.invalidate).toHaveBeenCalledWith('b');
   });
 
   it('reads no category for the default group', async () => {

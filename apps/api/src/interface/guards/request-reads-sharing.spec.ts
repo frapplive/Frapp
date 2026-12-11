@@ -5,7 +5,10 @@ import { PermissionsGuard } from './permissions.guard';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { SupabaseRoleRepository } from '../../infrastructure/supabase/repositories/supabase-role.repository';
-import { runWithRequestReads } from '../../infrastructure/supabase/request-reads';
+import {
+  runWithRequestReads,
+  sealRequestReadsForWrites,
+} from '../../infrastructure/supabase/request-reads';
 import { forgetRequestContext } from '../../infrastructure/supabase/request-context-cache';
 import { REQUEST_CONTEXT_HOLD_MS } from '../../infrastructure/supabase/held-lookups';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
@@ -145,6 +148,97 @@ describe('one GET reads membership and roles once (#3728)', () => {
     });
 
     expect(reads).toEqual(['rpc:get_request_context']);
+  });
+
+  it('reuses guard-loaded member and roles in a POST handler and reads fresh after a member or role mutation', async () => {
+    const reflector = new Reflector();
+    const chapterGuard = new ChapterGuard(supabase, reflector);
+    const permissionsGuard = new PermissionsGuard(reflector, supabase);
+    const members = new SupabaseMemberRepository(supabase);
+    const roles = new SupabaseRoleRepository(supabase);
+    const request = {
+      method: 'POST',
+      headers: { 'x-chapter-id': CHAPTER },
+      supabaseUser: { id: 'auth-post' },
+    };
+
+    // Add write chain support (`update` / `single`) to the mock supabase client.
+    const baseFrom = supabase.from as jest.Mock;
+    baseFrom.mockImplementation((table: string) => {
+      reads.push(table);
+      const row =
+        table === 'members'
+          ? {
+              id: 'member-s',
+              user_id: 'user-s',
+              chapter_id: CHAPTER,
+              role_ids: ['role-b', 'role-a'],
+            }
+          : [
+              {
+                id: 'role-a',
+                chapter_id: CHAPTER,
+                permissions: ['members:view'],
+              },
+              { id: 'role-b', chapter_id: CHAPTER, permissions: [] },
+            ];
+      const answer = () => Promise.resolve({ data: row, error: null });
+      const singleAnswer = () =>
+        Promise.resolve({
+          data: Array.isArray(row) ? row[0] : row,
+          error: null,
+        });
+      const chain: Record<string, unknown> = {};
+      chain.select = () => chain;
+      chain.update = () => chain;
+      chain.eq = () => chain;
+      chain.is = () => chain;
+      chain.in = () => chain;
+      chain.maybeSingle = answer;
+      chain.single = singleAnswer;
+      chain.then = (
+        resolve: (value: unknown) => unknown,
+        reject: (reason: unknown) => unknown,
+      ) => answer().then(resolve, reject);
+      return chain;
+    });
+
+    await runWithRequestReads('POST', async () => {
+      prefetchChapterContext(supabase, 'auth-post', undefined, request.headers);
+      await settle();
+
+      await expect(chapterGuard.canActivate(context(request))).resolves.toBe(
+        true,
+      );
+      await expect(
+        permissionsGuard.canActivate(context(request)),
+      ).resolves.toBe(true);
+
+      // RequestReadsInterceptor runs before the handler.
+      sealRequestReadsForWrites();
+
+      // Handler reads member and roles: served from guard-loaded context (0 extra DB calls).
+      const m1 = await members.findByUserAndChapter('user-s', CHAPTER);
+      const r1 = await roles.findByIds(m1!.role_ids, CHAPTER);
+      expect(r1).toHaveLength(2);
+      expect(reads).toEqual(['rpc:get_request_context']);
+
+      // Mutating members evicts the per-request member entry -> next read hits Postgres.
+      await members.update('member-s', { has_completed_onboarding: true });
+      await members.findByUserAndChapter('user-s', CHAPTER);
+      expect(reads).toEqual(['rpc:get_request_context', 'members', 'members']);
+
+      // Mutating roles evicts the per-request roles entry -> next read hits Postgres.
+      await roles.update('role-a', { name: 'Updated' });
+      await roles.findByIds(m1!.role_ids, CHAPTER);
+      expect(reads).toEqual([
+        'rpc:get_request_context',
+        'members',
+        'members',
+        'roles',
+        'roles',
+      ]);
+    });
   });
 
   it('without the store, the same steps read each row every time', async () => {

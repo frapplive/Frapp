@@ -17,6 +17,7 @@ import {
   type PagedQueryResult,
 } from '../supabase.utils';
 import {
+  invalidateRequestReads,
   readOncePerRequest,
   readSharedInBurst,
   readOnceShared,
@@ -217,6 +218,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     forgetRequestContext(memberData.chapter_id);
     return data;
   }
@@ -232,6 +234,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     forgetRequestContext(data.chapter_id);
     return data;
   }
@@ -252,6 +255,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
+    if (data) invalidateRequestReads('members:');
     return data;
   }
 
@@ -282,8 +286,11 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    if (data) forgetRequestContext(data.chapter_id);
-    if (data) return { member: data, changed: true };
+    if (data) {
+      invalidateRequestReads('members:');
+      forgetRequestContext(data.chapter_id);
+      return { member: data, changed: true };
+    }
     // Already done: read the row as it stands.
     return {
       member: await this.update(id, { has_completed_onboarding: true }),
@@ -304,6 +311,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_role_ids: roleIds,
     });
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     forgetRequestContext(chapterId);
     return data?.[0] ?? null;
   }
@@ -321,6 +329,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_join: join,
     });
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     forgetRequestContext(chapterId);
     return data?.[0] ?? { outcome: 'not_assignable', role_ids: null };
   }
@@ -328,6 +337,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
   async delete(id: string): Promise<void> {
     const { error } = await this.supabase.from('members').delete().eq('id', id);
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     // The row is gone and named no chapter here: every chapter's.
     forgetRequestContext();
   }
@@ -345,6 +355,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_president_role_id: presidentRoleId,
     });
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     forgetRequestContext(chapterId);
     // The RPC returns both updated member rows on success, or zero rows when the
     // current member no longer holds the President role in the chapter (race lost
@@ -366,6 +377,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_president_role_id: presidentRoleId,
     });
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('members:');
     forgetRequestContext(chapterId);
     // `false` => the chapter's needs_president flag was already clear (race
     // lost to another claimant, or the chapter no longer needs one). The

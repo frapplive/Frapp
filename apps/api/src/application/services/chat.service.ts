@@ -2643,12 +2643,10 @@ export class ChatService {
           })
       : undefined;
     const readAt = new Date().toISOString();
-    const receipt = await this.readReceiptRepo.upsert(
-      channelId,
-      userId,
-      readAt,
-    );
-    await this.clearChannelNotifications(channelId, chapterId, userId, readAt);
+    const [receipt] = await Promise.all([
+      this.readReceiptRepo.upsert(channelId, userId, readAt),
+      this.clearChannelNotifications(channelId, chapterId, userId, readAt),
+    ]);
     return previous === undefined ? receipt : { ...receipt, previous };
   }
 

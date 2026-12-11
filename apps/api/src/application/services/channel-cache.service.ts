@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { ChatChannelPushRouting } from '#domain/entities/chat.entity';
+import type {
+  ChatChannel,
+  ChatChannelPushRouting,
+} from '#domain/entities/chat.entity';
 
 /** How long a cached channel row may inform an authorization decision, absent an explicit invalidation. */
 const CHANNEL_CACHE_TTL_MS = 30_000;
@@ -15,30 +18,32 @@ export type CachedChannelRow = ChatChannelPushRouting;
  * Shared cache of `chat_channels` rows, keyed by channel id.
  *
  * Lives in its own module (no `OnApplicationBootstrap`/Realtime lifecycle of
- * its own) specifically so it can be imported by both `ChatPushWorkerModule`
- * and `ChatModule` without pulling the push worker's Realtime subscription
- * into the request path — the same reason `ChatModule` provides
- * `SupabaseChatNotificationPreferenceRepository` directly instead of importing
- * `ChatPushWorkerModule` wholesale.
+ * its own) specifically so it can be imported by `ChatPushWorkerModule`,
+ * `ChannelAccessModule`, and `ChatModule` without pulling the push worker's
+ * Realtime subscription into the request path — the same reason `ChatModule`
+ * provides `SupabaseChatNotificationPreferenceRepository` directly instead of
+ * importing `ChatPushWorkerModule` wholesale.
  *
  * `member_ids` and `who_can_see` are authorization inputs, not
- * display data: they decide who receives a push containing message content.
+ * display data: they decide who receives a push containing message content and
+ * who may read or post in a channel.
  * The TTL bounds staleness as a backstop, but any write path that can change
- * either field must call {@link invalidate} — see `ChatService.updateChannel`
- * and `deleteChannel`, and the `member_ids` writers `leaveChannel`,
- * `addPrivateChannelMember` and `removePrivateChannelMember` (#1302). Outside
- * `ChatService`, `MemberService` evicts the channels a removed member leaves,
- * and the Discord import purge (`DiscordImportWorkerService.runPurgeSlice`)
- * evicts the channels it deletes (#2905).
+ * a channel row must call {@link invalidate} — see `ChatService.updateChannel`,
+ * `setDisplayLock`, `deleteChannel`, `nameGroupConversation`, `leaveChannel`,
+ * `addPrivateChannelMember`, `removePrivateChannelMember` (#1302),
+ * `ChatCategoryService.updateCategory`, `ChatBackgroundService.setChannelBackground`,
+ * `ChatChannelOrderService.reorderChannels`, `MemberService` (evicting the
+ * channels a removed member leaves), and the Discord import purge
+ * (`DiscordImportWorkerService.runPurgeSlice`, #2905).
  *
- * `set` is fenced by an epoch counter rather than writing unconditionally.
- * Without it, a read started before a write's `invalidate()` call can still
- * resolve *after* it — an in-flight `SELECT` racing an `UPDATE` — and
- * `set()` would silently re-cache the pre-write row for a fresh TTL,
- * defeating the eviction this class exists to provide. `invalidate` bumps
+ * `set` and `setChannel` are fenced by an epoch counter rather than writing
+ * unconditionally. Without it, a read started before a write's `invalidate()`
+ * call can still resolve *after* it — an in-flight `SELECT` racing an `UPDATE`
+ * — and a cache write would silently re-cache the pre-write row for a fresh
+ * TTL, defeating the eviction this class exists to provide. `invalidate` bumps
  * the epoch; a caller reading the channel must capture {@link getEpoch}
- * *before* issuing its read and pass that value back to `set`, which
- * discards the write if the epoch has since moved.
+ * *before* issuing its read and pass that value back to `set` / `setChannel`,
+ * which discards the write if the epoch has since moved.
  */
 @Injectable()
 export class ChannelCacheService {
@@ -46,30 +51,50 @@ export class ChannelCacheService {
     string,
     { row: CachedChannelRow; expiresAt: number }
   >();
+  private readonly channelCache = new Map<
+    string,
+    { row: ChatChannel; expiresAt: number }
+  >();
   private readonly epoch = new Map<string, number>();
 
   get(channelId: string): CachedChannelRow | null {
+    const now = Date.now();
+    const full = this.channelCache.get(channelId);
+    if (full && full.expiresAt > now) return full.row;
     const cached = this.cache.get(channelId);
-    if (cached && cached.expiresAt > Date.now()) return cached.row;
+    if (cached && cached.expiresAt > now) return cached.row;
+    return null;
+  }
+
+  /**
+   * Returns a cloned full `ChatChannel` row if cached and unexpired, or `null`.
+   * Always returns a `structuredClone` copy so callers cannot mutate cached
+   * entries.
+   */
+  getChannel(channelId: string): ChatChannel | null {
+    const cached = this.channelCache.get(channelId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return structuredClone(cached.row);
+    }
     return null;
   }
 
   /**
    * The channel's current epoch, bumped by every {@link invalidate}. Capture
    * this before starting an async read of the channel row, then pass it back
-   * to {@link set} so a read that started before an intervening write cannot
-   * clobber that write's eviction.
+   * to {@link set} or {@link setChannel} so a read that started before an
+   * intervening write cannot clobber that write's eviction.
    */
   getEpoch(channelId: string): number {
     return this.epoch.get(channelId) ?? 0;
   }
 
   /**
-   * Cache a freshly read row, unless `epoch` (captured via {@link getEpoch}
-   * before the read started) is stale — i.e. `invalidate` ran on this channel
-   * after the read began. A stale write is silently discarded rather than
-   * cached: the next read will simply refetch, which is what should have
-   * happened had the write finished first.
+   * Cache a freshly read routing row, unless `epoch` (captured via
+   * {@link getEpoch} before the read started) is stale — i.e. `invalidate` ran
+   * on this channel after the read began. A stale write is silently discarded
+   * rather than cached: the next read will simply refetch, which is what should
+   * have happened had the write finished first.
    */
   set(channelId: string, row: CachedChannelRow, epoch: number): void {
     if (epoch !== this.getEpoch(channelId)) return;
@@ -80,13 +105,26 @@ export class ChannelCacheService {
   }
 
   /**
-   * Evict a channel's cached authorization inputs and fence out any read
-   * already in flight. Call after any write that can change `member_ids` or
-   * `who_can_see`, and on delete — a missed write path restores the
-   * staleness window this cache exists to bound.
+   * Cache a freshly read full `ChatChannel` row, fenced by `epoch`. Stores a
+   * `structuredClone` copy so later mutations by the caller cannot corrupt the
+   * cached entry.
+   */
+  setChannel(channelId: string, row: ChatChannel, epoch: number): void {
+    if (epoch !== this.getEpoch(channelId)) return;
+    this.channelCache.set(channelId, {
+      row: structuredClone(row),
+      expiresAt: Date.now() + CHANNEL_CACHE_TTL_MS,
+    });
+  }
+
+  /**
+   * Evict a channel's cached rows and fence out any read already in flight.
+   * Call after any write that mutates a `chat_channels` row, and on delete — a
+   * missed write path restores the staleness window this cache exists to bound.
    */
   invalidate(channelId: string): void {
     this.cache.delete(channelId);
+    this.channelCache.delete(channelId);
     this.epoch.set(channelId, this.getEpoch(channelId) + 1);
   }
 }

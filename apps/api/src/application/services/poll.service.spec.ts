@@ -8,6 +8,7 @@ import {
 import * as Sentry from '@sentry/nestjs';
 import { PollService } from './poll.service';
 import { ChannelAccessService } from './channel-access.service';
+import { ChannelCacheService } from './channel-cache.service';
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import { ChatBlockService } from './chat-block.service';
 import { BLOCKED_MESSAGE_CONTENT } from './chat-block-mask';
@@ -209,6 +210,7 @@ describe('PollService', () => {
       providers: [
         PollService,
         ChannelAccessService,
+        ChannelCacheService,
         {
           provide: CHAT_MESSAGE_REPOSITORY,
           useValue: mockMessageRepo,

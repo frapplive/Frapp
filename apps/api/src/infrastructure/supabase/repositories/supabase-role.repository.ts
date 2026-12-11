@@ -13,6 +13,7 @@ import { Role } from '#domain/entities/role.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_CHECK_VIOLATION } from '#domain/constants/postgres-error-codes';
 import {
+  invalidateRequestReads,
   readOncePerRequest,
   readSharedInBurst,
   readOnceShared,
@@ -134,6 +135,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('roles:');
     return data;
   }
 
@@ -143,6 +145,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       .insert(rolesData)
       .select();
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('roles:');
     return data ?? [];
   }
 
@@ -154,6 +157,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('roles:');
     forgetRequestContext(data.chapter_id);
     return data;
   }
@@ -179,6 +183,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       if (error.code === PG_CHECK_VIOLATION) return 'stale';
       throw new SupabaseQueryError(error);
     }
+    invalidateRequestReads('roles:');
     forgetRequestContext(chapterId);
     return data ?? [];
   }
@@ -189,6 +194,8 @@ export class SupabaseRoleRepository implements IRoleRepository {
       p_role_id: id,
     });
     if (error) throw new SupabaseQueryError(error);
+    invalidateRequestReads('roles:');
+    invalidateRequestReads('members:');
     forgetRequestContext(chapterId);
     if (!data) return null;
     return {

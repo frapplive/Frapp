@@ -5,6 +5,7 @@ import type { ISemesterArchiveRepository } from '#domain/repositories/semester-a
 import type { SemesterArchive } from '#domain/entities/semester-archive.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { forgetRequestContext } from '../request-context-cache';
+import { invalidateRequestReads } from '../request-reads';
 
 @Injectable()
 export class SupabaseSemesterArchiveRepository implements ISemesterArchiveRepository {
@@ -85,6 +86,7 @@ export class SupabaseSemesterArchiveRepository implements ISemesterArchiveReposi
     });
     if (error) throw new SupabaseQueryError(error);
     // Every New Member's `role_ids` changed in one statement.
+    invalidateRequestReads('members:');
     forgetRequestContext(params.chapterId);
     return data;
   }

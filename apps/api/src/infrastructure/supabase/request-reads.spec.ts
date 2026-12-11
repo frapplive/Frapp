@@ -1,5 +1,7 @@
 import {
   hasSharedRead,
+  invalidateRequestReads,
+  keepForRequest,
   readOncePerRequest,
   readOnceShared,
   readSharedInBurst,
@@ -94,6 +96,61 @@ describe('request reads', () => {
       await readOncePerRequest('k', read);
     });
     expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('reuses guard-loaded member and role rows in a write handler until invalidated', async () => {
+    const memberRead = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'm1', role_ids: ['r2'] });
+    const rolesRead = jest
+      .fn()
+      .mockResolvedValueOnce([{ id: 'r2', permissions: ['chat:manage'] }]);
+
+    await runWithRequestReads('POST', async () => {
+      // Guards populate via get_request_context -> keepForRequest.
+      keepForRequest('members:u1:ch1', { id: 'm1', role_ids: ['r1'] });
+      keepForRequest('roles:ch1:r1', [{ id: 'r1', permissions: [] }]);
+
+      // Interceptor seals general keys before the handler runs.
+      sealRequestReadsForWrites();
+      expect(requestReadsActive()).toBe(false);
+
+      // Handler reuses guard-loaded member & roles and receives structuredClone copies.
+      const m1 = await readOncePerRequest<{ id: string; role_ids: string[] }>(
+        'members:u1:ch1',
+        memberRead,
+      );
+      m1.role_ids.push('mutated');
+      const m2 = await readOncePerRequest<{ id: string; role_ids: string[] }>(
+        'members:u1:ch1',
+        memberRead,
+      );
+      expect(m2).toEqual({ id: 'm1', role_ids: ['r1'] });
+      expect(m2).not.toBe(m1);
+
+      const r1 = await readOncePerRequest('roles:ch1:r1', rolesRead);
+      expect(r1).toEqual([{ id: 'r1', permissions: [] }]);
+      expect(memberRead).not.toHaveBeenCalled();
+      expect(rolesRead).not.toHaveBeenCalled();
+
+      // A member write invalidates members: keys -> subsequent read queries Postgres fresh.
+      invalidateRequestReads('members:');
+      const freshMember = await readOncePerRequest(
+        'members:u1:ch1',
+        memberRead,
+      );
+      expect(freshMember).toEqual({ id: 'm1', role_ids: ['r2'] });
+      expect(memberRead).toHaveBeenCalledTimes(1);
+      // Roles key is still intact until roles are invalidated.
+      await readOncePerRequest('roles:ch1:r1', rolesRead);
+      expect(rolesRead).not.toHaveBeenCalled();
+
+      // A role write invalidates roles: keys -> subsequent read queries Postgres fresh.
+      invalidateRequestReads('roles:');
+      const freshRoles = await readOncePerRequest('roles:ch1:r1', rolesRead);
+      expect(freshRoles).toEqual([{ id: 'r2', permissions: ['chat:manage'] }]);
+      expect(rolesRead).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('does not seal a read request at its handler', async () => {

@@ -7058,15 +7058,51 @@ describe('ChatService', () => {
       });
     });
 
-    it('leaves the notifications alone when the receipt fails', async () => {
+    it('rejects when the receipt upsert fails even as notification clearing runs in parallel', async () => {
       mockReadReceiptRepo.upsert.mockRejectedValueOnce(new Error('db down'));
 
       await expect(
         service.markChannelRead('ch-chan-1', 'ch-1', 'user-1'),
       ).rejects.toThrow('db down');
+    });
+
+    it('runs receipt upsert and notification clearing concurrently with the same readAt timestamp', async () => {
+      let resolveUpsert!: (value: unknown) => void;
+      let upsertReadAt: string | undefined;
+      mockReadReceiptRepo.upsert.mockImplementationOnce(
+        (_channelId, _userId, lastReadAt) => {
+          upsertReadAt = lastReadAt;
+          return new Promise((resolve) => {
+            resolveUpsert = resolve;
+          });
+        },
+      );
+
+      const pending = service.markChannelRead('ch-chan-1', 'ch-1', 'user-1');
+
+      // Wait for assertChannelAccess to resolve and start both concurrent writes.
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(mockReadReceiptRepo.upsert).toHaveBeenCalledTimes(1);
+      // Notification clearing must already have started before upsert resolves.
       expect(
         mockNotificationService.markChatChannelNotificationsRead,
-      ).not.toHaveBeenCalled();
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        mockNotificationService.markChatChannelNotificationsRead,
+      ).toHaveBeenCalledWith('user-1', 'ch-1', 'ch-chan-1', upsertReadAt);
+
+      resolveUpsert({
+        id: 'rr-1',
+        channel_id: 'ch-chan-1',
+        user_id: 'user-1',
+        last_read_at: upsertReadAt,
+        hidden_at: null,
+        updated_at: upsertReadAt,
+      });
+
+      const result = await pending;
+      expect(result.last_read_at).toBe(upsertReadAt);
     });
   });
 

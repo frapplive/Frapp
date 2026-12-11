@@ -38,6 +38,7 @@ import {
 import type { ChatChannel } from '#domain/entities/chat.entity';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { ChannelAccessService } from './channel-access.service';
+import { ChannelCacheService } from './channel-cache.service';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 const BRANDING_BUCKET = 'branding';
@@ -115,6 +116,7 @@ export class ChatBackgroundService {
     @Inject(STORAGE_PROVIDER)
     private readonly storageProvider: IStorageProvider,
     private readonly channelAccess: ChannelAccessService,
+    private readonly channelCache: ChannelCacheService,
   ) {}
 
   /**
@@ -241,6 +243,7 @@ export class ChatBackgroundService {
         background_message_id: null,
       });
     }
+    this.channelCache.invalidate(channel.id);
     return this.resolve(updated, chapterId);
   }
 

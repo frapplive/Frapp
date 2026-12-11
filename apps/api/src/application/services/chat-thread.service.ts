@@ -170,26 +170,28 @@ export class ChatThreadService {
     );
     this.assertThreadable(channel);
     const readAt = new Date().toISOString();
-    await this.threads.markRead(root.id, channel.id, userId, readAt);
     // The thread's pushes leave the inbox with it, as a channel read clears
     // the channel's (#3788). Best-effort: a stale inbox dot must not fail the
     // cursor that drives the counts.
-    await this.notifications
-      .markChatChannelNotificationsRead(
-        userId,
-        chapterId,
-        channel.id,
-        readAt,
-        root.id,
-      )
-      .catch((error: unknown) =>
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'chat-thread-read-clears-notifications',
-          message: `Could not clear thread notifications for ${root.id}`,
-          error,
-        }),
-      );
+    await Promise.all([
+      this.threads.markRead(root.id, channel.id, userId, readAt),
+      this.notifications
+        .markChatChannelNotificationsRead(
+          userId,
+          chapterId,
+          channel.id,
+          readAt,
+          root.id,
+        )
+        .catch((error: unknown) =>
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'chat-thread-read-clears-notifications',
+            message: `Could not clear thread notifications for ${root.id}`,
+            error,
+          }),
+        ),
+    ]);
     return { last_read_at: readAt };
   }
 
@@ -253,12 +255,18 @@ export class ChatThreadService {
     chapterId: string,
     userId: string,
   ): Promise<{ root: ChatMessage; channel: ChatChannel }> {
-    const channel = await this.channelAccess.assertChannelAccess(
-      channelId,
-      chapterId,
-      userId,
-    );
-    const root = await this.messageRepo.findById(rootId);
+    const [channelResult, rootResult] = await Promise.allSettled([
+      this.channelAccess.assertChannelAccess(channelId, chapterId, userId),
+      this.messageRepo.findById(rootId),
+    ]);
+    if (channelResult.status === 'rejected') {
+      throw channelResult.reason;
+    }
+    if (rootResult.status === 'rejected') {
+      throw rootResult.reason;
+    }
+    const channel = channelResult.value;
+    const root = rootResult.value;
     if (!root || root.channel_id !== channel.id || root.thread_root_id) {
       throw new NotFoundException('Thread not found');
     }

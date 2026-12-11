@@ -61,4 +61,74 @@ describe('ChannelCacheService', () => {
     service.invalidate('ch-1');
     expect(service.getEpoch('ch-1')).toBe(before + 1);
   });
+
+  describe('full ChatChannel caching (getChannel / setChannel)', () => {
+    const fullRow = {
+      ...row,
+      description: 'General discussion',
+      required_permissions: null,
+      category_id: null,
+      created_at: '2026-01-01T00:00:00.000Z',
+      archived_at: null,
+      is_default: true,
+      is_audit_log: false,
+      display_locked: false,
+      created_by: null,
+      member_ids: ['u-1'],
+    };
+
+    it('caches and returns a structuredClone copy of a full ChatChannel row', () => {
+      const input = structuredClone(fullRow);
+      service.setChannel('ch-1', input, service.getEpoch('ch-1'));
+
+      // Mutating the input object after caching must not corrupt the cache.
+      input.member_ids.push('mutated-input');
+
+      const first = service.getChannel('ch-1');
+      expect(first).toEqual(fullRow);
+      expect(first).not.toBe(input);
+
+      // Mutating a returned copy must not corrupt subsequent reads.
+      first!.member_ids!.push('mutated-output');
+      const second = service.getChannel('ch-1');
+      expect(second).toEqual(fullRow);
+      expect(second).not.toBe(first);
+    });
+
+    it('also satisfies get() push-routing lookups from the full channel cache', () => {
+      service.setChannel('ch-1', fullRow, service.getEpoch('ch-1'));
+      expect(service.get('ch-1')).toEqual(fullRow);
+    });
+
+    it('discards a setChannel() whose epoch predates an intervening invalidate', () => {
+      const staleEpoch = service.getEpoch('ch-1');
+      service.invalidate('ch-1');
+      service.setChannel('ch-1', fullRow, staleEpoch);
+      expect(service.getChannel('ch-1')).toBeNull();
+    });
+
+    it('evicts both routing and full channel entries on invalidate', () => {
+      const epoch = service.getEpoch('ch-1');
+      service.set('ch-1', row, epoch);
+      service.setChannel('ch-1', fullRow, epoch);
+
+      service.invalidate('ch-1');
+
+      expect(service.get('ch-1')).toBeNull();
+      expect(service.getChannel('ch-1')).toBeNull();
+    });
+
+    it('expires cached full channels after the 30-second TTL', () => {
+      const now = jest.spyOn(Date, 'now').mockReturnValue(1_000_000);
+      try {
+        service.setChannel('ch-1', fullRow, service.getEpoch('ch-1'));
+        now.mockReturnValue(1_000_000 + 29_999);
+        expect(service.getChannel('ch-1')).toEqual(fullRow);
+        now.mockReturnValue(1_000_000 + 30_000);
+        expect(service.getChannel('ch-1')).toBeNull();
+      } finally {
+        now.mockRestore();
+      }
+    });
+  });
 });

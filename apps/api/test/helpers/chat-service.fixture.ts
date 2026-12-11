@@ -249,8 +249,11 @@ export async function createChatServiceFixture() {
   const mockGroupRepo = createChapterGroupRepoMock();
 
   const mockChannelCache = {
-    get: jest.fn(),
+    get: jest.fn().mockReturnValue(null),
+    getChannel: jest.fn().mockReturnValue(null),
+    getEpoch: jest.fn().mockReturnValue(0),
     set: jest.fn(),
+    setChannel: jest.fn(),
     invalidate: jest.fn(),
   };
 

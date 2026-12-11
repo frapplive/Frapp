@@ -9,13 +9,15 @@ import {
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
 import { ChapterModule } from '../chapter/chapter.module';
+import { ChannelCacheModule } from '../channel-cache/channel-cache.module';
 import { RbacModule } from '../rbac/rbac.module';
 
 /**
  * Hosts the shared {@link ChannelAccessService} so the chat and poll surfaces
  * authorize through one code path. Imports `ChapterModule` (for
- * `MEMBER_REPOSITORY`) and `RbacModule` (for `RbacService`) and provides its
- * own channel and message repositories.
+ * `MEMBER_REPOSITORY`), `RbacModule` (for `RbacService`), and
+ * `ChannelCacheModule` (for `ChannelCacheService`) and provides its own
+ * channel and message repositories.
  *
  * The message repository is here because `assertMessageAccess` moved into this
  * service (#462) — message-level authorization is now shared by the chat hot
@@ -23,7 +25,7 @@ import { RbacModule } from '../rbac/rbac.module';
  * each caller.
  */
 @Module({
-  imports: [ChapterModule, RbacModule],
+  imports: [ChapterModule, RbacModule, ChannelCacheModule],
   providers: [
     ChannelAccessService,
     {

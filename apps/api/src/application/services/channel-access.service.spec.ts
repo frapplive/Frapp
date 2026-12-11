@@ -11,6 +11,7 @@ import {
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
 import { ARCHIVED_CHANNEL_REFUSAL } from '@repo/validation';
 import { RbacService } from './rbac.service';
+import { ChannelCacheService } from './channel-cache.service';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
@@ -50,6 +51,7 @@ const ALUMNUS: ChannelAccessHolder = {
 
 describe('ChannelAccessService', () => {
   let service: ChannelAccessService;
+  let channelCache: ChannelCacheService;
   let mockChannelRepo: jest.Mocked<IChatChannelRepository>;
   let mockMessageRepo: jest.Mocked<IChatMessageRepository>;
   let mockMemberRepo: jest.Mocked<IMemberRepository>;
@@ -172,10 +174,12 @@ describe('ChannelAccessService', () => {
 
     // Default: nobody is muted anywhere (#6334).
     mockMuteRepo = { findApplying: jest.fn().mockResolvedValue(null) };
+    channelCache = new ChannelCacheService();
 
     const moduleRef: TestingModule = await Test.createTestingModule({
       providers: [
         ChannelAccessService,
+        { provide: ChannelCacheService, useValue: channelCache },
         { provide: CHAT_CHANNEL_REPOSITORY, useValue: mockChannelRepo },
         { provide: CHAT_MESSAGE_REPOSITORY, useValue: mockMessageRepo },
         { provide: MEMBER_REPOSITORY, useValue: mockMemberRepo },
@@ -324,7 +328,7 @@ describe('ChannelAccessService', () => {
       mockRbac.getChannelAccessHolder.mockResolvedValue(holderOf(OFFICERS));
       await expect(
         service.assertChannelAccess('ch-announce', 'chap-1', 'user-1', 'post'),
-      ).resolves.toBe(readOnlyChannel);
+      ).resolves.toEqual(readOnlyChannel);
     });
 
     // #348: an archived Group DM (membership dropped to <= 1 via leave) stays
@@ -1502,7 +1506,7 @@ describe('ChannelAccessService', () => {
               'user-1',
               operation,
             ),
-          ).resolves.toBe(channel);
+          ).resolves.toEqual(channel);
         }
       },
     );
@@ -1611,6 +1615,115 @@ describe('ChannelAccessService', () => {
         service.assertChannelAccess('ch-dm', 'chap-1', 'user-1', 'post'),
       ).resolves.toBe(dm);
       expect(mockMuteRepo.findApplying).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('assertChannelAccess — channel cache & parallel lookups', () => {
+    it('hits ChannelCacheService on repeated calls and returns structuredClone copies', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...privateChannel,
+        member_ids: ['user-1'],
+      });
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+
+      const first = await service.assertChannelAccess(
+        'ch-private',
+        'chap-1',
+        'user-1',
+      );
+      first.member_ids!.push('forged');
+
+      const second = await service.assertChannelAccess(
+        'ch-private',
+        'chap-1',
+        'user-1',
+      );
+
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(1);
+      expect(second.member_ids).toEqual(['user-1']);
+      expect(second).not.toBe(first);
+    });
+
+    it('rejects a cross-chapter cached channel with 404 without hitting the repository', async () => {
+      mockChannelRepo.findById.mockResolvedValue(publicChannel);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+
+      // Warm cache for chap-1.
+      await service.assertChannelAccess('ch-public', 'chap-1', 'user-1');
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(1);
+
+      // Request same channel ID under chap-2 -> 404, no DB lookup.
+      await expect(
+        service.assertChannelAccess('ch-public', 'chap-2', 'user-1'),
+      ).rejects.toThrow(new NotFoundException('Channel not found'));
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(1);
+    });
+
+    it('discards a stale cache write when the epoch advances during an in-flight findById', async () => {
+      let resolveChannel!: (value: ChatChannel | null) => void;
+      mockChannelRepo.findById.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveChannel = resolve;
+          }),
+      );
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+
+      const pending = service.assertChannelAccess(
+        'ch-public',
+        'chap-1',
+        'user-1',
+      );
+      // Invalidate while the first findById is still in flight.
+      channelCache.invalidate('ch-public');
+      resolveChannel(publicChannel);
+      await pending;
+
+      // The stale row must not have been cached, so the next call refetches.
+      expect(channelCache.getChannel('ch-public')).toBeNull();
+      const updatedChannel = { ...publicChannel, name: 'renamed' };
+      mockChannelRepo.findById.mockResolvedValueOnce(updatedChannel);
+
+      const second = await service.assertChannelAccess(
+        'ch-public',
+        'chap-1',
+        'user-1',
+      );
+      expect(second.name).toBe('renamed');
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(2);
+    });
+
+    it('runs channelRepo.findById and memberRepo.findByUserAndChapter in parallel on cache miss', async () => {
+      let resolveChannel!: (value: ChatChannel | null) => void;
+      mockChannelRepo.findById.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveChannel = resolve;
+          }),
+      );
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+
+      const pending = service.assertChannelAccess(
+        'ch-public',
+        'chap-1',
+        'user-1',
+      );
+
+      // Member lookup must already be in flight before findById resolves.
+      expect(mockChannelRepo.findById).toHaveBeenCalledTimes(1);
+      expect(mockMemberRepo.findByUserAndChapter).toHaveBeenCalledTimes(1);
+
+      resolveChannel(publicChannel);
+      await expect(pending).resolves.toEqual(publicChannel);
+    });
+
+    it('preserves 404 before 403 error precedence when both channel and member are missing', async () => {
+      mockChannelRepo.findById.mockResolvedValue(null);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+
+      await expect(
+        service.assertChannelAccess('ch-missing', 'chap-1', 'user-1'),
+      ).rejects.toThrow(new NotFoundException('Channel not found'));
     });
   });
 });
