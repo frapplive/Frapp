@@ -367,7 +367,7 @@ describe("every answer carries its timing", () => {
     for (const response of answers) {
       const { header, total, queries } = timingOf(response);
       expect(header).toMatch(
-        /^total;dur=[\d.]+, db;dur=[\d.]+;desc="\d+ queries, \d+ waves", gh;dur=[\d.]+, other;dur=[\d.]+$/,
+        /^total;dur=[\d.]+, db;dur=[\d.]+;desc="\d+ queries, \d+ waves", pool;dur=[\d.]+, gh;dur=[\d.]+;desc="\d+ calls", other;dur=[\d.]+$/,
       );
       expect(total).toBeGreaterThanOrEqual(0);
       expect(queries).toBeGreaterThanOrEqual(0);

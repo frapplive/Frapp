@@ -36,6 +36,7 @@ const CONSOLE_SPEED: SpeedData = {
   line: { title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }], note: null },
   empty: null,
   emptyAction: null,
+  opens: null,
 };
 
 const API_SPEED: SpeedData = {
@@ -59,6 +60,7 @@ const WEB_SPEED: SpeedData = {
   line: { title: "Web server first byte median, hourly, hours with 10+ calls, Staging, last 24 hours", points: [], note: null },
   empty: "Not reading: VERCEL_READ_TOKEN not stored.",
   emptyAction: { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false },
+  opens: null,
 };
 
 const ERRORS: ErrorsData = {
@@ -175,6 +177,7 @@ describe("Health › Speed", () => {
         },
         empty: null,
         emptyAction: null,
+        opens: null,
       } satisfies SpeedData,
     });
     const members = await screen.findByRole("region", { name: "What members wait for in Production, last 24 hours" });

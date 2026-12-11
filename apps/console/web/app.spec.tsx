@@ -208,6 +208,15 @@ describe("Find", () => {
     expect(asked).toHaveLength(before);
   });
 
+  it("loads a link's page ahead the moment a finger or button presses it, which a phone does with no hover (#7665)", async () => {
+    const asked = answer(READS);
+    liveStream();
+    drawApp("/find?q=sign-in");
+    const issues = await screen.findByRole("link", { name: "Issues" });
+    fireEvent.pointerDown(issues);
+    await waitFor(() => expect(asked).toContain("/find.json?q=sign-in&kind=issues"));
+  });
+
   it("says the console did not answer when its read fails, and keeps the page", async () => {
     answer({ "/shell.json": SHELL });
     liveStream();
@@ -226,6 +235,26 @@ describe("Find", () => {
       unmount();
       left.mockRestore();
     }
+  });
+});
+
+describe("a page whose read is slow (#7665)", () => {
+  it("is drawn with a skeleton where its content will be, and its content in its place once the read lands", async () => {
+    let land: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => (url === "/health/uptime.json" ? new Promise<Response>((resolve) => (land = resolve)) : Promise.resolve(new Response(JSON.stringify(url === "/shell.json" ? SHELL : found("Sign-in page")))))),
+    );
+    liveStream();
+    const { router } = drawApp("/find?q=sign-in");
+    await screen.findByRole("link", { name: /Sign-in page/ });
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+    void act(() => router.navigate("/health/uptime"));
+    // The open does not wait for the server: the page is drawn, its content a skeleton, and Find's rows are gone.
+    expect(await screen.findByRole("status", { name: "Loading" }, { timeout: 2_000 })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Sign-in page/ })).toBeNull();
+    land(new Response(JSON.stringify({ rows: [], from: "Nov 12", to: "Dec 11" })));
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Loading" })).toBeNull());
   });
 });
 

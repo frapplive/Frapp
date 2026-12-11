@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router";
 
 import { Skeleton } from "../kit/skeleton.js";
@@ -50,7 +50,7 @@ export function Shell() {
       <main className="pane">
         <StatusBar />
         <Outlet />
-        {read ? <Pending read={read} /> : null}
+        {read && route ? <Pending read={read} page={route.id} /> : null}
       </main>
       <ScrollRestoration />
     </>
@@ -63,13 +63,18 @@ export function Shell() {
  * slow read after a moment), so this is where that content would be. It only watches the read the page itself makes:
  * it never asks for it. When the content is there, the open is measured (opens.ts).
  */
-function Pending({ read }: { read: Read }) {
+function Pending({ read, page }: { read: Read; page: string }) {
   const { data, isError } = useQuery({ ...queryOf(read), enabled: false, placeholderData: undefined });
   const ready = data !== undefined;
+  // A page that moves to another read of its own (a filter, a tab, the next search) keeps what it drew until the new
+  // one comes (query.ts `keepPreviousData`), so it gets no skeleton under it: only a page opened afresh does.
+  const [drawn, setDrawn] = useState<string | null>(null);
   useEffect(() => {
-    if (ready) contentShown(read.key);
-  }, [ready, read.key]);
-  return ready || isError ? null : <Skeleton />;
+    if (!ready) return;
+    contentShown(read.key);
+    setDrawn(page);
+  }, [ready, read.key, page]);
+  return ready || isError || drawn === page ? null : <Skeleton />;
 }
 
 /** What the window draws before the app's first page is ready: the shell's frame and a skeleton, never a blank page. */
