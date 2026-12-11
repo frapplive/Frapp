@@ -9,10 +9,17 @@ import type {
   AskConversationOwner,
   IAskHistoryRepository,
 } from '#domain/repositories/ask-history.repository.interface';
-import { openAiText, parseAiTextKeyRing } from '#domain/utils/ai-text-cipher';
+import {
+  openAiText,
+  parseAiTextKeyRing,
+  sealAiText,
+} from '#domain/utils/ai-text-cipher';
+import { AskHistoryAccessService } from './ask-history-access.service';
+import type { AskHistoryRead } from './ask-history-reads';
 import {
   AskHistoryService,
   askHistoryTurnContext,
+  type AskHistoryTurnRecord,
 } from './ask-history.service';
 
 const KEY = `hist1:${randomBytes(32).toString('base64')}`;
@@ -182,8 +189,120 @@ function memoryStore() {
   return { store, conversations, turns, leave };
 }
 
+/**
+ * What the owner can open now, as the real access check reads it through
+ * its lookups. Every id below starts open; a test takes one away.
+ */
+function accessWorld() {
+  const world = {
+    channels: new Set(['ch-general', 'ch-exec']),
+    messages: new Map<string, { channel_id: string; is_deleted: boolean }>([
+      ['m-1', { channel_id: 'ch-general', is_deleted: false }],
+      ['m-exec', { channel_id: 'ch-exec', is_deleted: false }],
+    ]),
+    documents: new Set(['doc-1', 'doc-private']),
+    minutes: new Set(['mtg-1']),
+    backwork: new Set(['bw-1']),
+    permissions: new Set([
+      'members:view',
+      'events:update',
+      'tasks:manage',
+      'backwork:upload',
+    ]),
+    blocked: new Set<string>(),
+    /** Lookups that throw, as a database that is down does. */
+    down: new Set<string>(),
+  };
+  const fail = (what: string) => {
+    if (world.down.has(what)) throw new Error(`${what} is down`);
+  };
+  const channels = {
+    filterAccessibleChannelIds: jest.fn(
+      async (_chapter: string, _user: string, ids: string[]) => {
+        fail('channels');
+        return new Set(ids.filter((id) => world.channels.has(id)));
+      },
+    ),
+  };
+  // As `locateMessages` does: a deleted message, or one gone, finds nothing.
+  const messages = {
+    locateMessages: jest.fn(
+      async (input: { chapterId: string; messageIds: readonly string[] }) => {
+        fail('messages');
+        return new Map(
+          input.messageIds.flatMap((id) => {
+            const row = world.messages.get(id);
+            return row && !row.is_deleted
+              ? [
+                  [
+                    id,
+                    {
+                      channel_id: row.channel_id,
+                      created_at: NOW.toISOString(),
+                      thread_root_id: null,
+                    },
+                  ] as const,
+                ]
+              : [];
+          }),
+        );
+      },
+    ),
+  };
+  const blocks = {
+    findBlockedUserIds: jest.fn(async () => {
+      fail('blocks');
+      return [...world.blocked];
+    }),
+  };
+  const corpus = {
+    readableAmong: jest.fn(
+      async (
+        _chapter: string,
+        _user: string,
+        type: string,
+        ids: readonly string[],
+      ) => {
+        fail(type);
+        const open =
+          type === 'chapter_document' ? world.documents : world.minutes;
+        return new Set(ids.filter((id) => open.has(id)));
+      },
+    ),
+  };
+  const backwork = {
+    findByIds: jest.fn(async (ids: string[]) => {
+      fail('backwork');
+      return ids.filter((id) => world.backwork.has(id)).map((id) => ({ id }));
+    }),
+  };
+  const rbac = {
+    getEffectivePermissions: jest.fn(async () => {
+      fail('permissions');
+      return [...world.permissions];
+    }),
+  };
+  const spec = (name: string, permission: string, module: string | null) =>
+    ({ name, permission, module, effect: 'read', description: '' }) as never;
+  const access = new AskHistoryAccessService(
+    channels as never,
+    messages,
+    blocks,
+    corpus as never,
+    backwork as never,
+    rbac as never,
+    [spec('roster', 'members:view', null)],
+    [
+      spec('event_attendance', 'events:update', 'events'),
+      spec('chapter_tasks', 'tasks:manage', 'tasks'),
+    ],
+  );
+  return { world, access, lookups: { channels, messages, corpus, rbac } };
+}
+
 function build() {
   const memory = memoryStore();
+  const access = accessWorld();
   let withdrawn: ((userId: string) => Promise<void>) | null = null;
   const consent = {
     onConsentWithdrawn: jest.fn((fn: (userId: string) => Promise<void>) => {
@@ -203,6 +322,7 @@ function build() {
     memory.store,
     members as never,
     consent as never,
+    access.access,
   );
   service.onModuleInit();
   const saveAnswer = (
@@ -211,6 +331,7 @@ function build() {
       conversationId?: string | null;
       question?: string;
       authors?: string[];
+      reads?: AskHistoryRead[];
       at?: Date;
     } = {},
   ) =>
@@ -220,6 +341,7 @@ function build() {
       question: over.question ?? 'When are dues due?',
       outcome: { answer: ANSWER },
       chatAuthorIds: over.authors ?? [],
+      reads: over.reads ?? [],
       now: over.at ?? NOW,
     });
   return {
@@ -227,6 +349,8 @@ function build() {
     memory,
     consent,
     members,
+    world: access.world,
+    lookups: access.lookups,
     saveAnswer,
     sayNo: (userId: string) => withdrawn!(userId),
   };
@@ -256,7 +380,7 @@ describe('AskHistoryService', () => {
       expect(row.sealed_title.startsWith('v1.')).toBe(true);
       expect(memory.turns[0].sealed).not.toContain('dues');
 
-      const chat = await service.read(saved!.id, ME, NOW);
+      const chat = await service.read(saved!.id, ME, NOW, null);
       expect(chat.title).toBe('When are dues due this semester?');
       expect(chat.turns).toHaveLength(1);
       expect(chat.turns[0]).toEqual(
@@ -286,7 +410,7 @@ describe('AskHistoryService', () => {
         question: 'Second?',
       });
       expect(second).toEqual({ id: first!.id, title: 'First?' });
-      const chat = await service.read(first!.id, ME, NOW);
+      const chat = await service.read(first!.id, ME, NOW, null);
       expect(chat.turns.map((turn) => turn.question)).toEqual([
         'First?',
         'Second?',
@@ -301,9 +425,10 @@ describe('AskHistoryService', () => {
         question: 'Make a task',
         outcome: { card: { status: 'proposed', suggestion_id: 'sg-1' } },
         chatAuthorIds: [],
+        reads: [],
         now: NOW,
       });
-      const chat = await service.read(saved!.id, ME, NOW);
+      const chat = await service.read(saved!.id, ME, NOW, null);
       expect(chat.turns[0]).toEqual(
         expect.objectContaining({
           answer: null,
@@ -358,7 +483,7 @@ describe('AskHistoryService', () => {
           new Set(authors.filter((author) => author !== 'user-2')),
       );
       const saved = await saveAnswer(ME, { authors: ['user-2', 'user-3'] });
-      const chat = await service.read(saved!.id, ME, NOW);
+      const chat = await service.read(saved!.id, ME, NOW, null);
       expect(chat.turns[0].removed).toBe(true);
     });
 
@@ -374,6 +499,7 @@ describe('AskHistoryService', () => {
           question: 'Q',
           outcome: { answer: ANSWER },
           chatAuthorIds: [],
+          reads: [],
           now: NOW,
         }),
       ).resolves.toBeNull();
@@ -388,9 +514,9 @@ describe('AskHistoryService', () => {
       expect((await service.list(ME, NOW)).map((c) => c.title)).toEqual([
         'Mine',
       ]);
-      await expect(service.read(theirs!.id, ME, NOW)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.read(theirs!.id, ME, NOW, null),
+      ).rejects.toBeInstanceOf(NotFoundException);
       await expect(
         service.rename(theirs!.id, ME, 'Taken', NOW),
       ).rejects.toBeInstanceOf(NotFoundException);
@@ -400,7 +526,7 @@ describe('AskHistoryService', () => {
       expect(
         await service.list({ userId: 'user-1', chapterId: OTHER_CHAPTER }, NOW),
       ).toEqual([]);
-      expect((await service.read(mine!.id, ME, NOW)).title).toBe('Mine');
+      expect((await service.read(mine!.id, ME, NOW, null)).title).toBe('Mine');
     });
   });
 
@@ -412,7 +538,9 @@ describe('AskHistoryService', () => {
       const saved = await saveAnswer(ME);
       const later = at(90 * DAY - 60 * 60 * 1000);
       expect((await service.sweep(later)).deleted).toBe(0);
-      expect((await service.read(saved!.id, ME, later)).turns).toHaveLength(1);
+      expect(
+        (await service.read(saved!.id, ME, later, null)).turns,
+      ).toHaveLength(1);
     });
 
     it('a chat at exactly 90 days is gone to reads, and the sweep deletes it', async () => {
@@ -420,9 +548,9 @@ describe('AskHistoryService', () => {
       const saved = await saveAnswer(ME);
       const later = at(90 * DAY);
       expect(await service.list(ME, later)).toEqual([]);
-      await expect(service.read(saved!.id, ME, later)).rejects.toBeInstanceOf(
-        NotFoundException,
-      );
+      await expect(
+        service.read(saved!.id, ME, later, null),
+      ).rejects.toBeInstanceOf(NotFoundException);
       expect((await service.sweep(later)).deleted).toBe(1);
       expect(memory.conversations).toHaveLength(0);
       expect(memory.turns).toHaveLength(0);
@@ -431,10 +559,12 @@ describe('AskHistoryService', () => {
     it('opening a chat restarts its 90 days', async () => {
       const { service, saveAnswer } = build();
       const saved = await saveAnswer(ME);
-      await service.read(saved!.id, ME, at(60 * DAY));
+      await service.read(saved!.id, ME, at(60 * DAY), null);
       const later = at(120 * DAY);
       expect((await service.sweep(later)).deleted).toBe(0);
-      expect((await service.read(saved!.id, ME, later)).turns).toHaveLength(1);
+      expect(
+        (await service.read(saved!.id, ME, later, null)).turns,
+      ).toHaveLength(1);
     });
 
     it('asking in a chat restarts its 90 days', async () => {
@@ -521,19 +651,19 @@ describe('AskHistoryService', () => {
       const untouched = await saveAnswer(ME, { authors: ['user-3'] });
       await sayNo('user-2');
 
-      const chat = await service.read(read!.id, ME, NOW);
+      const chat = await service.read(read!.id, ME, NOW, null);
       expect(chat.turns[0].question).toBe('When are dues due?');
       expect(chat.turns[0].removed).toBe(true);
       expect(chat.turns[0].answer).toEqual(
         expect.objectContaining({ text: '', citations: [] }),
       );
-      // The chat chip goes; the document's stays.
-      expect(chat.turns[0].answer!.sources.map((s) => s.kind)).toEqual([
-        'document',
-      ]);
-      expect(ASK_HISTORY_COPY.removedAnswer).toMatch(/no longer available/);
+      // Every chip goes: what is left names nothing it read.
+      expect(chat.turns[0].answer!.sources).toEqual([]);
+      expect(ASK_HISTORY_COPY.removedAnswer).toBe(
+        'This answer used something you can no longer open.',
+      );
 
-      const other = await service.read(untouched!.id, ME, NOW);
+      const other = await service.read(untouched!.id, ME, NOW, null);
       expect(other.turns[0].removed).toBe(false);
     });
 
@@ -554,12 +684,12 @@ describe('AskHistoryService', () => {
           new Set(authors.filter((author) => author !== 'user-2')),
       );
       expect((await service.sweep(NOW)).takenOut).toBe(1);
-      expect((await service.read(read!.id, ME, NOW)).turns[0].removed).toBe(
-        true,
-      );
-      expect((await service.read(kept!.id, ME, NOW)).turns[0].removed).toBe(
-        false,
-      );
+      expect(
+        (await service.read(read!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+      expect(
+        (await service.read(kept!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
       // Taken out once: the turn no longer holds anyone.
       expect((await service.sweep(NOW)).takenOut).toBe(0);
     });
@@ -594,6 +724,412 @@ describe('AskHistoryService', () => {
       memory.turns[0].sealed = 'v1.gone.n.t.c';
       await sayNo('user-2');
       expect(memory.turns).toHaveLength(0);
+    });
+  });
+
+  describe('checked again each time it opens, as its owner now (#7425)', () => {
+    const MESSAGE: AskHistoryRead = {
+      type: 'message',
+      channel_id: 'ch-general',
+      message_id: 'm-1',
+    };
+    const EXEC: AskHistoryRead = {
+      type: 'message',
+      channel_id: 'ch-exec',
+      message_id: 'm-exec',
+    };
+    const DOCUMENT: AskHistoryRead = { type: 'document', document_id: 'doc-1' };
+    const MINUTES: AskHistoryRead = { type: 'meeting', meeting_id: 'mtg-1' };
+    const BACKWORK: AskHistoryRead = { type: 'backwork', backwork_id: 'bw-1' };
+    const ATTENDANCE: AskHistoryRead = {
+      type: 'tool',
+      name: 'event_attendance',
+    };
+    const stored = (
+      memory: ReturnType<typeof memoryStore>,
+      index = 0,
+    ): AskHistoryTurnRecord =>
+      JSON.parse(
+        openAiText(
+          parseAiTextKeyRing(KEY),
+          memory.turns[index].sealed,
+          askHistoryTurnContext(memory.turns[index].user_id),
+        ),
+      ) as AskHistoryTurnRecord;
+    /** Rewrites a saved turn as one from before reads were kept. */
+    const fromBefore = (
+      memory: ReturnType<typeof memoryStore>,
+      answer: AskAnswer,
+      index = 0,
+    ) => {
+      const record = {
+        question: 'When are dues due?',
+        answer,
+        card: null,
+        removed: false,
+      };
+      memory.turns[index].sealed = sealAiText(
+        parseAiTextKeyRing(KEY),
+        JSON.stringify(record),
+        askHistoryTurnContext(memory.turns[index].user_id),
+      );
+    };
+    const cites = (
+      ...targets: Array<Record<string, unknown> & { type: string }>
+    ): AskAnswer => ({
+      ...ANSWER,
+      read_chat: false,
+      sources: targets.map((target, index) => ({
+        id: `s${index}`,
+        kind: 'document',
+        title: 'Private file',
+        detail: null,
+        date: null,
+        target,
+      })),
+    });
+
+    it('leaves a turn whose every read still passes as it was, and saves nothing', async () => {
+      const { saveAnswer, service, memory } = build();
+      const saved = await saveAnswer(ME, {
+        authors: ['user-3'],
+        reads: [MESSAGE, EXEC, DOCUMENT, MINUTES, BACKWORK, ATTENDANCE],
+      });
+      const before = memory.turns[0].sealed;
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].removed).toBe(false);
+      expect(chat.turns[0].answer!.text).toBe('Dues are due Friday.');
+      expect(memory.turns[0].sealed).toBe(before);
+      // The reads stay on the server: the client is never sent them.
+      expect(chat.turns[0]).not.toHaveProperty('reads');
+    });
+
+    it('takes out an answer from a channel the owner lost with their role, for good', async () => {
+      const { saveAnswer, service, memory, world } = build();
+      const saved = await saveAnswer(ME, { reads: [MESSAGE, EXEC] });
+      world.channels.delete('ch-exec');
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0]).toEqual(
+        expect.objectContaining({
+          question: 'When are dues due?',
+          removed: true,
+        }),
+      );
+      expect(chat.turns[0].answer).toEqual(
+        expect.objectContaining({
+          text: '',
+          citations: [],
+          sources: [],
+          entities: null,
+          own_words: null,
+        }),
+      );
+      // Saved that way: it does not come back when the role does.
+      expect(stored(memory)).toEqual(
+        expect.objectContaining({ removed: true, reads: [] }),
+      );
+      expect(stored(memory).answer!.text).toBe('');
+      world.channels.add('ch-exec');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer from a live read the owner’s role no longer allows', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, { reads: [ATTENDANCE] });
+      world.permissions.delete('events:update');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer from a live read whose module the chapter turned off', async () => {
+      const { saveAnswer, service } = build();
+      const saved = await saveAnswer(ME, { reads: [ATTENDANCE] });
+      expect(
+        (await service.read(saved!.id, ME, NOW, { events: false })).turns[0]
+          .removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer from a tool this server does not know', async () => {
+      const { saveAnswer, service } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'tool', name: 'gone_tool' }],
+      });
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer that read a member the owner has since blocked', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, {
+        authors: ['user-3'],
+        reads: [MESSAGE],
+      });
+      const other = await saveAnswer(ME, {
+        authors: ['user-4'],
+        reads: [MESSAGE],
+      });
+      world.blocked.add('user-3');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+      expect(
+        (await service.read(other!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+    });
+
+    it('takes out an answer whose message was deleted, gone, or is no longer in that channel', async () => {
+      const { saveAnswer, service, world } = build();
+      const deleted = await saveAnswer(ME, { reads: [MESSAGE] });
+      const gone = await saveAnswer(ME, { reads: [EXEC] });
+      const moved = await saveAnswer(ME, {
+        reads: [{ type: 'message', channel_id: 'ch-exec', message_id: 'm-1' }],
+      });
+      world.messages.set('m-1', { channel_id: 'ch-general', is_deleted: true });
+      world.messages.delete('m-exec');
+      for (const chat of [deleted, gone, moved]) {
+        expect(
+          (await service.read(chat!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      }
+    });
+
+    it('takes out an answer from a chat stretch whose channel was never known', async () => {
+      const { saveAnswer, service } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'message', channel_id: null, message_id: null }],
+      });
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer whose document was deleted or hidden from the owner', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, { reads: [DOCUMENT] });
+      world.documents.delete('doc-1');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer from minutes the owner can no longer see', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, { reads: [MINUTES] });
+      world.minutes.delete('mtg-1');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer from backwork that was removed, or that the owner may no longer open', async () => {
+      const { saveAnswer, service, world } = build();
+      const removed = await saveAnswer(ME, { reads: [BACKWORK] });
+      world.backwork.delete('bw-1');
+      expect(
+        (await service.read(removed!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+      world.backwork.add('bw-1');
+      const forbidden = await saveAnswer(ME, { reads: [BACKWORK] });
+      world.permissions.delete('backwork:upload');
+      expect(
+        (await service.read(forbidden!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('checks each turn on its own, and keeps the card ids of one taken out', async () => {
+      const { saveAnswer, service, world, memory } = build();
+      const first = await saveAnswer(ME, { reads: [DOCUMENT] });
+      await saveAnswer(ME, {
+        conversationId: first!.id,
+        reads: [MINUTES],
+      });
+      const record = stored(memory, 1);
+      record.answer = { ...record.answer!, proposals: ['sg-1'] };
+      memory.turns[1].sealed = sealAiText(
+        parseAiTextKeyRing(KEY),
+        JSON.stringify(record),
+        askHistoryTurnContext('user-1'),
+      );
+      world.minutes.delete('mtg-1');
+      const chat = await service.read(first!.id, ME, NOW, null);
+      expect(chat.turns.map((turn) => turn.removed)).toEqual([false, true]);
+      expect(chat.turns[1].answer!.proposals).toEqual(['sg-1']);
+    });
+
+    it('reads each kind once for the whole chat, never once per turn', async () => {
+      const { saveAnswer, service, lookups } = build();
+      const first = await saveAnswer(ME, { reads: [MESSAGE, DOCUMENT] });
+      for (let i = 0; i < 4; i += 1) {
+        await saveAnswer(ME, {
+          conversationId: first!.id,
+          reads: [EXEC, DOCUMENT, ATTENDANCE],
+        });
+      }
+      await service.read(first!.id, ME, NOW, null);
+      expect(lookups.channels.filterAccessibleChannelIds).toHaveBeenCalledTimes(
+        1,
+      );
+      expect(lookups.messages.locateMessages).toHaveBeenCalledTimes(1);
+      expect(lookups.corpus.readableAmong).toHaveBeenCalledTimes(1);
+      expect(lookups.rbac.getEffectivePermissions).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks no card and no answer already taken out, and reads nothing for them', async () => {
+      const { service, lookups } = build();
+      const saved = await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Make a task',
+        outcome: { card: { status: 'proposed', suggestion_id: 'sg-1' } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].card).toEqual({
+        status: 'proposed',
+        suggestion_id: 'sg-1',
+      });
+      expect(
+        lookups.channels.filterAccessibleChannelIds,
+      ).not.toHaveBeenCalled();
+      expect(lookups.corpus.readableAmong).not.toHaveBeenCalled();
+    });
+
+    describe('a check that cannot be read', () => {
+      it('withholds the answer from this response only, and saves nothing', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME, { reads: [DOCUMENT] });
+        const before = memory.turns[0].sealed;
+        world.down.add('chapter_document');
+        const chat = await service.read(saved!.id, ME, NOW, null);
+        expect(chat.turns[0].removed).toBe(true);
+        expect(chat.turns[0].answer!.text).toBe('');
+        expect(chat.turns[0].answer!.sources).toEqual([]);
+        expect(memory.turns[0].sealed).toBe(before);
+        // Once the check reads again, the answer is back.
+        world.down.clear();
+        const again = await service.read(saved!.id, ME, NOW, null);
+        expect(again.turns[0].removed).toBe(false);
+        expect(again.turns[0].answer!.text).toBe('Dues are due Friday.');
+      });
+
+      it('withholds an answer that read chat when the block list cannot be read', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME, {
+          authors: ['user-3'],
+          reads: [MESSAGE],
+        });
+        const before = memory.turns[0].sealed;
+        world.down.add('blocks');
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+        expect(memory.turns[0].sealed).toBe(before);
+      });
+
+      it('still takes out for good a turn another read fails outright', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME, { reads: [DOCUMENT, EXEC] });
+        world.down.add('chapter_document');
+        world.channels.delete('ch-exec');
+        await service.read(saved!.id, ME, NOW, null);
+        expect(stored(memory).removed).toBe(true);
+      });
+
+      it('shows the member the answer taken out when its save fails, and checks again next open', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME, { reads: [DOCUMENT] });
+        world.documents.delete('doc-1');
+        const replace = memory.store.replaceTurn;
+        memory.store.replaceTurn = async () => {
+          throw new Error('database is down');
+        };
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+        memory.store.replaceTurn = replace;
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+        expect(stored(memory).removed).toBe(true);
+      });
+    });
+
+    describe('a turn saved before reads were kept', () => {
+      it('is checked by the sources it cites', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME);
+        fromBefore(
+          memory,
+          cites(
+            { type: 'document', document_id: 'doc-1', page: null },
+            { type: 'meeting', meeting_id: 'mtg-1' },
+          ),
+        );
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(false);
+        world.documents.delete('doc-1');
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      });
+
+      it('is checked by its cited message and its authors', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME, { authors: ['user-3'] });
+        fromBefore(memory, {
+          ...cites({
+            type: 'message',
+            channel_id: 'ch-general',
+            message_id: 'm-1',
+          }),
+          read_chat: true,
+        });
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(false);
+        world.blocked.add('user-3');
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      });
+
+      it('is taken out when it read chat but cites no message, since its channels are not known', async () => {
+        const { saveAnswer, service, memory } = build();
+        const saved = await saveAnswer(ME, { authors: ['user-3'] });
+        fromBefore(
+          memory,
+          cites({ type: 'document', document_id: 'doc-1', page: null }),
+        );
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      });
+
+      it('is taken out when it cites live data, since which tool read it is not known', async () => {
+        const { saveAnswer, service, memory } = build();
+        const saved = await saveAnswer(ME);
+        fromBefore(memory, cites({ type: 'page', page: 'members' }));
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      });
+
+      it('is left as it was when it cites nothing and read no chat', async () => {
+        const { saveAnswer, service, memory } = build();
+        const saved = await saveAnswer(ME);
+        fromBefore(memory, cites());
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(false);
+      });
     });
   });
 });

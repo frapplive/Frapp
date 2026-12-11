@@ -10,6 +10,7 @@ import {
   type AskConversationInput,
 } from './ask-conversation.service';
 import type { AskInput } from './ask.service';
+import type { AskHistoryRead } from './ask-history-reads';
 
 type AskAnswerShape = Extract<AskStreamEvent, { type: 'done' }>['answer'];
 
@@ -67,6 +68,7 @@ function build(options: {
   events?: AskStreamEvent[];
   saved?: { id: string; title: string } | null;
   authors?: string[];
+  reads?: AskHistoryRead[];
 }) {
   /** How far the answer lane got: the events it was asked for. */
   const reached: string[] = [];
@@ -92,9 +94,12 @@ function build(options: {
             if (given.mayGoOn && !(await given.mayGoOn())) return;
           }
           reached.push(event.type === 'status' ? event.step : event.type);
-          // As `AskService` does from its `keep`: whose messages were read.
+          // As `AskService` does from its `keep`: what was read.
           if (event.type === 'done')
-            given.onChatAuthors?.(options.authors ?? []);
+            given.onSourcesRead?.({
+              authorIds: options.authors ?? [],
+              reads: options.reads ?? [],
+            });
           yield event;
         }
       } finally {
@@ -517,10 +522,16 @@ describe('AskConversationService', () => {
       expect(shown(events)).not.toContain('conversation');
     });
 
-    it('saves an answer with whose messages it read, and names the chat just before done', async () => {
+    it('saves an answer with whose messages it read and every source it read, and names the chat just before done', async () => {
+      const reads: AskHistoryRead[] = [
+        { type: 'message', channel_id: 'ch-1', message_id: 'm-1' },
+        { type: 'document', document_id: 'doc-1' },
+        { type: 'tool', name: 'event_attendance' },
+      ];
       const { run, history } = build({
         act: async () => NO_CARD,
         authors: ['author-1', 'author-2'],
+        reads,
       });
       const events = await run({ save: { conversationId: null } });
       expect(shown(events).slice(-2)).toEqual(['conversation', 'done']);
@@ -536,6 +547,7 @@ describe('AskConversationService', () => {
         question: 'Make a task for Jordan to book the bus',
         outcome: { answer: (DONE as { answer: unknown }).answer },
         chatAuthorIds: ['author-1', 'author-2'],
+        reads,
         now: NOW,
       });
     });
@@ -551,6 +563,7 @@ describe('AskConversationService', () => {
             card: { status: 'proposed', suggestion_id: 'suggestion-1' },
           },
           chatAuthorIds: [],
+          reads: [],
         }),
       );
     });

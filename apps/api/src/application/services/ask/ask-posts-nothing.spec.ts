@@ -214,6 +214,17 @@ const CALLS = new Set([
   'store.markOpened',
   'store.rename',
   'store.replaceTurn',
+  // Ask History's check on each open (#7425,
+  // `ask-history-access.service.ts`): reads only, as the owner, to decide
+  // whether a kept answer may still be shown.
+  'access.check',
+  'backwork.findByIds',
+  'blocks.findBlockedUserIds',
+  'channels.filterAccessibleChannelIds',
+  'corpus.readableAmong',
+  'messages.locateMessages',
+  'readToolNames.has',
+  'toolsByName.get',
   // A chat hint (#6298, `act/chat-hint.service.ts`): it reads the member's
   // own message and their waiting card for it, and proposes through Ask's
   // own acting service. It posts nothing into the channel it read.

@@ -348,6 +348,46 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
     }
   });
 
+  it('locateMessages finds each written message of a chapter channel, in this chapter only, in one read', async () => {
+    const found = await repo.locateMessages({
+      chapterId: CHAPTER_A,
+      messageIds: [
+        'a-reply',
+        'a-1',
+        'a-1',
+        // Each of these finds nothing, as for locateMessage.
+        'b-1',
+        'dm-1',
+        'audit-1',
+        'a-deleted',
+        'a-card',
+        'a-rush-reply',
+        'nowhere',
+      ],
+    });
+    expect([...found.keys()].sort()).toEqual(['a-1', 'a-reply']);
+    expect(found.get('a-reply')).toEqual({
+      channel_id: CHANNEL_A,
+      created_at: '2026-11-10T21:00:00.000Z',
+      thread_root_id: ROOT_A,
+    });
+    expect(filtersOf(0)).toEqual(
+      expect.arrayContaining([
+        ['chat_channels.chapter_id', CHAPTER_A],
+        ['chat_channels.type', ['PUBLIC', 'PRIVATE', 'ROLE_GATED']],
+        ['chat_channels.is_audit_log', false],
+        ['is_deleted', false],
+      ]),
+    );
+    // From the other chapter, this chapter's messages find nothing.
+    await expect(
+      repo.locateMessages({ chapterId: CHAPTER_B, messageIds: ['a-1'] }),
+    ).resolves.toEqual(new Map());
+    await expect(
+      repo.locateMessages({ chapterId: CHAPTER_A, messageIds: [] }),
+    ).resolves.toEqual(new Map());
+  });
+
   it("unreadStart finds where the member's unread stretch began", async () => {
     // What counted as unread to USER_A at midnight, newest first: ROOT_A,
     // the empty row, the card, a-1, a-old. Not a-2 (their own), the reply

@@ -115,6 +115,12 @@ import {
 } from './ask-tool';
 import { nameInLine, recordFactsLine } from './ask-lines';
 import {
+  readOfTarget,
+  uniqueReads,
+  type AskHistoryRead,
+  type AskSourcesRead,
+} from './ask-history-reads';
+import {
   passageDetail,
   passageIsChat,
   passageKind,
@@ -234,13 +240,15 @@ export interface AskInput {
    */
   mayGoOn?: () => Promise<boolean>;
   /**
-   * Told, when an answer is settled and before `done` is sent, whose channel
-   * messages were among the sources the model was given, cited or not. Ask
-   * History keeps these ids beside a saved turn so the answer can be taken
-   * out when one of them stops sharing with AI (#7364). Not told for a turn
-   * that ends unavailable or in a card.
+   * Told, when an answer is settled and before `done` is sent, what the
+   * model was given, cited or not: whose channel messages, and each record
+   * and live read (`AskSourcesRead`). Ask History keeps the authors beside a
+   * saved turn so the answer can be taken out when one of them stops sharing
+   * with AI (#7364), and the reads sealed on it so each later open checks
+   * them again as the member (#7425). Not told for a turn that ends
+   * unavailable or in a card.
    */
-  onChatAuthors?: (authorIds: readonly string[]) => void;
+  onSourcesRead?: (read: AskSourcesRead) => void;
 }
 
 /**
@@ -259,6 +267,11 @@ interface AskSourceEntry {
   authorIds: readonly string[];
   /** Where it came from, for the report receipt (`AskGivenRef`). */
   ref: AskGivenRef;
+  /**
+   * The record it is, for Ask History's check on each open (#7425). Null
+   * for a live read, which History keeps by its tool's name instead.
+   */
+  read: AskHistoryRead | null;
 }
 
 type AskEventFields = AskStreamEvent extends infer E
@@ -334,6 +347,15 @@ function passageEntry(
   return {
     chat,
     authorIds: chat ? passage.authorIds : [],
+    // A stretch of chat names its channel even when it has no anchor
+    // message; one with neither keeps a read no check passes.
+    read: chat
+      ? {
+          type: 'message',
+          channel_id: passage.channelId,
+          message_id: passage.messageId,
+        }
+      : readOfTarget(target),
     ref: chat
       ? { type: 'chat' }
       : passage.sourceType === 'chapter_document'
@@ -438,6 +460,13 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
     chat: source.chat,
     authorIds: source.chat ? source.authorIds : [],
     ref: agentSourceRef(source),
+    read: source.chat
+      ? (readOfTarget(source.target) ?? {
+          type: 'message',
+          channel_id: null,
+          message_id: null,
+        })
+      : readOfTarget(source.target),
     model: { id: source.id, title, text: source.text },
     view: {
       id: source.id,
@@ -592,6 +621,15 @@ export class AskService {
     @Optional()
     private readonly edits?: AiSuggestionChangeLogService,
   ) {}
+
+  /** The live reads by name, either path's: what History checks by tool. */
+  private get readToolNames(): ReadonlySet<string> {
+    return new Set(
+      [...this.tools, ...this.agentTools]
+        .filter((tool) => tool.effect === 'read')
+        .map((tool) => tool.name),
+    );
+  }
 
   /**
    * Refuses, before any stream begins, a member who cannot ask: the
@@ -1374,6 +1412,7 @@ export class AskService {
           return {
             chat: false,
             authorIds: [],
+            read: null,
             ref: {
               type: 'tool',
               name: tool.name,
@@ -1423,10 +1462,16 @@ export class AskService {
     now: Date,
   ): Promise<boolean> {
     // Every answer that is shown passes here, so Ask History hears from here
-    // whose messages it read (`AskInput.onChatAuthors`).
-    input.onChatAuthors?.([
-      ...new Set(entries.flatMap((entry) => entry.authorIds)),
-    ]);
+    // what it read (`AskInput.onSourcesRead`).
+    input.onSourcesRead?.({
+      authorIds: [...new Set(entries.flatMap((entry) => entry.authorIds))],
+      reads: uniqueReads([
+        ...entries.flatMap((entry) => (entry.read ? [entry.read] : [])),
+        ...run.tools
+          .filter((name) => this.readToolNames.has(name))
+          .map((name): AskHistoryRead => ({ type: 'tool', name })),
+      ]),
+    });
     if (!input.savedNoticeShown) return false;
     if (answer.status === 'unavailable') return false;
     if (entries.some((entry) => entry.chat)) return false;

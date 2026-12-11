@@ -31,6 +31,11 @@ import { openAiText, sealAiText } from '#domain/utils/ai-text-cipher';
 import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
 import { AiConsentService } from '../ai/ai-consent.service';
+import {
+  AskHistoryAccessService,
+  type AskHistoryVerdict,
+} from './ask-history-access.service';
+import { readsOfOldAnswer, type AskHistoryRead } from './ask-history-reads';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Turns the consent sweep reads at a time. */
@@ -42,6 +47,12 @@ export interface AskHistoryTurnRecord {
   answer: AskAnswer | null;
   card: AskConversationCard | null;
   removed: boolean;
+  /**
+   * Everything the answer was given, cited or not (#7425): what each open
+   * checks again as the owner. Absent on turns saved before it was kept,
+   * which are checked by the sources they cite (`readsOfOldAnswer`).
+   */
+  reads?: AskHistoryRead[];
 }
 
 /** How a finished turn ended: an answer, or a card in its place. */
@@ -96,10 +107,12 @@ function keptAnswer(answer: AskAnswer): AskAnswer {
 }
 
 /**
- * An answer taken out because it used channel messages whose author no
- * longer shares them with AI (`ai.md` § Chat as a source). The question
- * stays. The answer's words, its quotes and its chat chips go; what is left
- * names no one's messages.
+ * An answer taken out: because it read channel messages whose author no
+ * longer shares them with AI (`ai.md` § Chat as a source), or because its
+ * owner can no longer open something it read (#7425). The question stays,
+ * and so do the ids of any cards it came with. The answer's words, its
+ * quotes, its names and every source go: a private document's title is
+ * itself content. What is left names nothing it read.
  */
 function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
   return {
@@ -111,14 +124,13 @@ function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
             ...record.answer,
             text: '',
             citations: [],
-            sources: record.answer.sources.filter(
-              (source) => source.kind !== 'chat',
-            ),
+            sources: [],
             entities: null,
             own_words: null,
           },
     card: record.card,
     removed: true,
+    reads: [],
   };
 }
 
@@ -156,6 +168,7 @@ export class AskHistoryService implements OnModuleInit {
     private readonly store: IAskHistoryRepository,
     @Inject(MEMBER_REPOSITORY) private readonly members: IMemberRepository,
     private readonly consent: AiConsentService,
+    private readonly access: AskHistoryAccessService,
   ) {}
 
   onModuleInit(): void {
@@ -181,6 +194,8 @@ export class AskHistoryService implements OnModuleInit {
     question: string;
     outcome: AskHistoryOutcome;
     chatAuthorIds: readonly string[];
+    /** What the answer read (`AskSourcesRead.reads`). */
+    reads: readonly AskHistoryRead[];
     now: Date;
   }): Promise<AskSavedConversation | null> {
     try {
@@ -231,6 +246,7 @@ export class AskHistoryService implements OnModuleInit {
           'answer' in input.outcome ? keptAnswer(input.outcome.answer) : null,
         card: 'card' in input.outcome ? input.outcome.card : null,
         removed: false,
+        reads: [...input.reads],
       };
       const saved = await this.store.appendTurn({
         conversation,
@@ -293,11 +309,21 @@ export class AskHistoryService implements OnModuleInit {
     return summaries;
   }
 
-  /** One chat with its turns. Opening it restarts its 90 days. */
+  /**
+   * One chat with its turns. Opening it restarts its 90 days.
+   *
+   * Each answer is checked again first, as its owner now (#7425,
+   * `AskHistoryAccessService`): one that read something they can no longer
+   * open is taken out for good, as a consent take-out is. One whose check
+   * could not be read is withheld from this response only, and saved as it
+   * was, so a broken check neither serves the words nor erases them.
+   * `enabledModules` is the chapter's, as `ChapterGuard` read them.
+   */
   async read(
     id: string,
     owner: AskConversationOwner,
     now: Date,
+    enabledModules: Record<string, boolean> | null,
   ): Promise<AskConversation> {
     const ring = aiStoredTextKeyRing();
     if (ring === null) throw notFound();
@@ -312,13 +338,96 @@ export class AskHistoryService implements OnModuleInit {
       this.store.listTurns(row.id),
       this.store.markOpened(row.id, now),
     ]);
+    const opened = turns.flatMap((row) => {
+      const record = this.openTurn(row);
+      return record === null ? [] : [{ row, record }];
+    });
+    const checked = opened.flatMap(({ row, record }) =>
+      !record.removed && record.answer !== null
+        ? [{ row, record, answer: record.answer }]
+        : [],
+    );
+    const verdicts = await this.verdicts(
+      owner,
+      enabledModules,
+      checked.map(({ row, record, answer }) => ({
+        reads:
+          record.reads ??
+          readsOfOldAnswer(
+            answer,
+            answer.read_chat === true || row.chat_author_ids.length > 0,
+          ),
+        authorIds: row.chat_author_ids,
+      })),
+    );
+    const shown = new Map<string, AskHistoryTurnRecord>();
+    await Promise.all(
+      checked.map(async ({ row, record }, index) => {
+        const verdict = verdicts[index];
+        if (verdict === 'keep') return;
+        const out = takenOut(record);
+        shown.set(row.id, out);
+        if (verdict === 'remove') await this.saveTakenOut(row, out);
+      }),
+    );
     return {
       ...summary,
       last_opened_at: now.toISOString(),
-      turns: turns
-        .map((turn) => this.turn(turn))
-        .filter((turn): turn is AskConversationTurn => turn !== null),
+      turns: opened.map(({ row, record }) =>
+        this.turn(row, shown.get(row.id) ?? record),
+      ),
     };
+  }
+
+  /** The access check's verdicts, or `withhold` for all when it throws. */
+  private async verdicts(
+    owner: AskConversationOwner,
+    enabledModules: Record<string, boolean> | null,
+    turns: Parameters<AskHistoryAccessService['check']>[2],
+  ): Promise<AskHistoryVerdict[]> {
+    if (turns.length === 0) return [];
+    try {
+      return await this.access.check(owner, enabledModules, turns);
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ask-history-access',
+        message:
+          'Ask History: a chat could not be checked; its answers are withheld',
+        error,
+      });
+      return turns.map(() => 'withhold');
+    }
+  }
+
+  /**
+   * Saves a turn the check took out. A save that fails is reported; the
+   * member is still shown it taken out, and the next open checks again.
+   */
+  private async saveTakenOut(
+    row: AskConversationTurnRow,
+    record: AskHistoryTurnRecord,
+  ): Promise<void> {
+    try {
+      const ring = aiStoredTextKeyRing();
+      if (ring === null) return;
+      await this.store.replaceTurn(
+        row.id,
+        sealAiText(
+          ring,
+          JSON.stringify(record),
+          askHistoryTurnContext(row.user_id),
+        ),
+        [],
+      );
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ask-history-access-save',
+        message: 'Ask History: an answer taken out on open could not be saved',
+        error,
+      });
+    }
   }
 
   /** Renames one of the member's chats. */
@@ -515,27 +624,35 @@ export class AskHistoryService implements OnModuleInit {
         };
   }
 
-  private turn(row: AskConversationTurnRow): AskConversationTurn | null {
+  /** A turn's record, or null when it no longer opens. */
+  private openTurn(row: AskConversationTurnRow): AskHistoryTurnRecord | null {
     try {
-      const record = JSON.parse(
+      return JSON.parse(
         openAiText(
           aiStoredTextKeyRing(),
           row.sealed,
           askHistoryTurnContext(row.user_id),
         ),
       ) as AskHistoryTurnRecord;
-      return {
-        position: row.position,
-        question: record.question,
-        answer: record.answer,
-        card: record.card,
-        removed: record.removed,
-        created_at: row.created_at,
-      };
     } catch (error) {
       this.cannotOpen(error);
       return null;
     }
+  }
+
+  /** What the client is sent of a turn: never its reads. */
+  private turn(
+    row: AskConversationTurnRow,
+    record: AskHistoryTurnRecord,
+  ): AskConversationTurn {
+    return {
+      position: row.position,
+      question: record.question,
+      answer: record.answer,
+      card: record.card,
+      removed: record.removed,
+      created_at: row.created_at,
+    };
   }
 
   /** A chat or turn sealed with a key the server no longer holds. */
