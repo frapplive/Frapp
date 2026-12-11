@@ -122,7 +122,6 @@ export class AiSuggestionController {
   }
 
   @Get('states')
-  @VerifySessionLocally()
   @ApiOperation({
     summary: "Where each of the caller's own Ask cards stands now",
     description:
