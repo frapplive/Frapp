@@ -80,9 +80,11 @@ const DATA: RoadmapData = {
 
 const TRIAGE: TriageData = {
   copied: true,
+  notCopied: "Nothing has been copied from GitHub yet. Health says why.",
   rows: [
-    { number: 81, title: "A new idea", href: "/issues/81", mark: { symbol: "dr", word: "Triage" }, detail: "#81 · Asked by Paul · Changed 2h ago", priority: { words: "No priority", value: null }, start: true },
-    { number: 82, title: "[human] Rotate the key", href: "/issues/82", mark: { symbol: "hand", word: "By hand" }, detail: "#82 · Asked by Paul · Changed 1d ago", priority: { words: "Urgent", value: "P1" }, start: false },
+    { number: 81, title: "A new idea", href: "/issues/81", mark: { symbol: "dr", word: "Triage" }, detail: "#81 · Asked by Paul · Changed 2h ago", priority: { words: "No priority", value: null, clearable: true }, start: true, blockedBy: null },
+    { number: 82, title: "[human] Rotate the key", href: "/issues/82", mark: { symbol: "hand", word: "By hand" }, detail: "#82 · Asked by Paul · Changed 1d ago", priority: { words: "Urgent", value: "P1", clearable: false }, start: false, blockedBy: null },
+    { number: 83, title: "Waits on another", href: "/issues/83", mark: { symbol: "dr", word: "Triage" }, detail: "#83 · Asked by Paul · Changed 3h ago", priority: { words: "No priority", value: null, clearable: true }, start: false, blockedBy: "Blocked by #12" },
   ],
   empty: "Nothing waits for triage, and nothing is to be done by hand.",
   priorities: [
@@ -226,6 +228,11 @@ describe("what is stuck, and To triage (#7646)", () => {
     expect((within(list).getByRole("combobox", { name: "Priority of #82: Urgent" }) as HTMLSelectElement).value).toBe("P1");
     expect(within(list).getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Start a plan on #81"]);
     expect(within(list).getByRole("img", { name: "By hand" })).toBeTruthy();
+    // "No priority" is offered only on an issue still in triage; a blocked one says so in place of Start plan.
+    const options = (number: number, words: string) => [...within(list).getByRole("combobox", { name: `Priority of #${number}: ${words}` }).querySelectorAll("option")].map((one) => one.value);
+    expect(options(81, "No priority")).toEqual(["P1", "P2", "P3", "P4", "none"]);
+    expect(options(82, "Urgent")).toEqual(["P1", "P2", "P3", "P4"]);
+    expect(within(list).getByText("Blocked by #12")).toBeTruthy();
     // The epics are not drawn on this tab.
     expect(screen.queryAllByRole("article")).toEqual([]);
   });
@@ -248,5 +255,13 @@ describe("what is stuck, and To triage (#7646)", () => {
     const list = await screen.findByRole("region", { name: "To triage" });
     fireEvent.change(within(list).getByRole("combobox", { name: "Priority of #81: No priority" }), { target: { value: "P2" } });
     expect((await screen.findByRole("alert")).textContent).toBe("Priority not set on #81. That priority is not one the tracker has.");
+  });
+
+  it("says nothing has been copied yet on To triage, not that nothing waits", async () => {
+    answer({ "/shell.json": SHELL, "/roadmap.json": DATA, "/roadmap/triage.json": { ...TRIAGE, copied: false, rows: [] } });
+    liveStream();
+    drawApp("/roadmap?tab=triage");
+    expect(await screen.findByText(/Nothing has been copied from GitHub yet/)).toBeTruthy();
+    expect(screen.queryByText(TRIAGE.empty)).toBeNull();
   });
 });

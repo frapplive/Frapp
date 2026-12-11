@@ -25,7 +25,7 @@ import type { Session } from "../sessions.js";
 import { outOfUsageNow, releaseOne, stalledNow } from "../stalls.js";
 import { placedWords } from "./work-data.js";
 import { NotStarted, notStartable } from "../starts.js";
-import { copyRead, hrefOf, issueBoard, item as readItem, openIssues, parseFilter, PRIORITIES, toTriage, type IssueRow } from "../work.js";
+import { blockersOfNumbers, copyRead, hrefOf, issueBoard, item as readItem, openIssues, parseFilter, PRIORITIES, toTriage, type IssueRow } from "../work.js";
 import { ROADMAP_TABS, STUCK_HREF, WORK_PATH, workRowHref, ROADMAP_PATH, epicsRead, TRIAGE_READ, type IssuesData, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type TriageData } from "../../web/routes.js";
 import { issuesData, PRIORITY_WORD, type Filing } from "./issues-data.js";
 import { NOTICES } from "./notice.js";
@@ -185,25 +185,29 @@ export function roadmapData(map: Roadmap, read: { copied: boolean }, reader: Rea
   };
 }
 
-/** To triage's row for one issue (#7646): its mark, its line, its priority, and whether Start plan is offered. */
-export function triageRow(issue: IssueRow, now: Date): TriageData["rows"][number] {
+/** To triage's row for one issue (#7646): its mark, its line, its priority, and whether Start plan is offered (`blockedBy`: its open blockers). */
+function triageRow(issue: IssueRow, blockedBy: readonly number[], now: Date): TriageData["rows"][number] {
   return {
     number: issue.number,
     title: issue.title,
     href: hrefOf({ isPull: false, number: issue.number }),
     mark: issue.byHand ? { symbol: "hand", word: "By hand" } : { symbol: STATE_SYMBOL[issue.state], word: STATE_WORD[issue.state] },
     detail: [`#${issue.number}`, ...(issue.epic ? [issue.epic.title] : []), `Asked by ${issue.askedBy}`, `Changed ${ago(issue.changedAt, now)}`].join(" · "),
-    priority: { words: issue.priority ? (PRIORITY_WORD[issue.priority] ?? issue.priority) : "No priority", value: issue.priority },
-    // A plan starts on an issue in triage; one done by hand, or a live alert, is refused one (starts.ts `notStartable`).
-    start: issue.state === "triage" && !issue.byHand && !issue.incident,
+    // Only an issue still in triage can go without a priority (github-act.ts `setPriority`), as the issue page's menu says.
+    priority: { words: issue.priority ? (PRIORITY_WORD[issue.priority] ?? issue.priority) : "No priority", value: issue.priority, clearable: issue.state === "triage" },
+    // A plan starts on an issue in triage that nothing refuses it for (starts.ts `notStartable`): not one done by hand, a live
+    // alert, or one an open issue blocks. One that is blocked says so instead, as the Roadmap's Next does.
+    start: issue.state === "triage" && notStartable({ number: issue.number, isPull: false, state: issue.state, labels: issue.incident ? ["incident"] : [], byHand: issue.byHand, blockedBy }, "plan") === null,
+    blockedBy: blockedBy.length ? `Blocked by ${blockedBy.map((one) => `#${one}`).join(", ")}` : null,
   };
 }
 
-/** `GET /roadmap/triage.json` (#7646): the issues in triage and the ones done by hand, which left Work's Needs you. */
-export function triageData(issues: readonly IssueRow[], read: { copied: boolean }, now: Date): TriageData {
+/** `GET /roadmap/triage.json` (#7646): the issues in triage and the ones done by hand, which left Work's Needs you. `blockers`: each one's open blockers. */
+export function triageData(rows: readonly IssueRow[], blockers: ReadonlyMap<number, readonly number[]>, read: { copied: boolean }, now: Date): TriageData {
   return {
     copied: read.copied,
-    rows: toTriage(issues).map((issue) => triageRow(issue, now)),
+    notCopied: "Nothing has been copied from GitHub yet. Health says why.",
+    rows: rows.map((issue) => triageRow(issue, blockers.get(issue.number) ?? [], now)),
     empty: "Nothing waits for triage, and nothing is to be done by hand.",
     priorities: [...PRIORITIES.map((value) => ({ value, words: PRIORITY_WORD[value] ?? value })), { value: "none", words: "No priority" }],
   };
@@ -300,7 +304,9 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       if (path === TRIAGE_READ.url && !posting) {
         await host.keptJson(request, response, TRIAGE_READ, "all", async () => {
           const [issues, read] = await Promise.all([openIssues(db), copyRead(db)]);
-          return triageData(issues, read, now());
+          const rows = toTriage(issues);
+          const blockers = await blockersOfNumbers(db, rows.filter((issue) => issue.state === "triage" && !issue.byHand).map((issue) => issue.number));
+          return triageData(rows, blockers, read, now());
         });
         return true;
       }

@@ -520,7 +520,7 @@ describe("the button on the pages", () => {
     expect(fake.fired).toHaveLength(1);
   });
 
-  it("answers the Roadmap's Stuck list in JSON: where the fix landed, or why not (#7181)", async () => {
+  it("answers a press made from a page in JSON: where the fix landed, or why not (#7181)", async () => {
     const { db, browser, csrf, fired } = await app([issue(2), pullItem(41, "Fixes #2"), pullItem(43, "", { user: { login: "outsider" } })]);
     await held(db, 41, "claude/41", { conflicts: false, failed: 1 });
     await held(db, 43, "claude/43");

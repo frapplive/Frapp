@@ -9,11 +9,11 @@ import { noteRuleArrived, setStallHours, stallSettings, type StallSettings } fro
 import { withWork } from "./agent-talk.js";
 import { agentsSeen } from "./agent-door.js";
 import { roadmap } from "./roadmap.js";
-import { outOfUsageNow, releaseOne, stallCandidates, stalledNow, stallOf, stuckNow, stuckRows, sweepStalls, underEpic } from "./stalls.js";
+import { outOfUsageNow, releaseOne, stallCandidates, stalledNow, stallOf, stuckNow, stuckRows, sweepStalls } from "./stalls.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
-import type { IssuesData, RoadmapAnswer, RoadmapData, SettingsData, WorkData } from "../web/routes.js";
+import type { IssuesData, RoadmapAnswer, RoadmapData, SettingsData, ShellData, WorkData } from "../web/routes.js";
 
 /**
  * A claim nobody works on any more (#6884): flagged at the flag time,
@@ -545,10 +545,10 @@ describe("the pages", () => {
 
 /**
  * Stuck is one thing (#7173): the claims `stalledNow` holds. The Roadmap's
- * tile and chips count them and open the Stuck list, which lists the same
- * rows with Release; an account out of usage is not stuck.
+ * tile and chips count them and lead to Work's Needs you, which draws each
+ * as a row with its fix (#7646); an account out of usage is not stuck.
  */
-describe("the Stuck list on the Roadmap (#7181)", () => {
+describe("what is stuck, counted on the Roadmap and drawn on Work (#7181, #7646)", () => {
   /** An account's limit: reported by its agent at the claim's last call unless told otherwise. */
   const limit = (db: Db, label: string, until: Date | null, { hitAt = QUIET, byAgent = true } = {}) =>
     db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login, by_agent) values ($1, $2, $3, $4, 'octo-owner', $5)", [OWNER.id, label, hitAt, until, byAgent]);
@@ -614,8 +614,6 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(active?.next).toMatchObject({ kind: "fix", pull: 400 });
     expect(map.quiet.find((epic) => epic.number === 200)?.stuck).toBe(1);
 
-    expect(await stuckRows(db, await underEpic(db, 100))).toHaveLength(active?.stuck ?? -1);
-    expect(await stuckRows(db, await underEpic(db, 110))).toHaveLength(1);
 
     const { browser } = await browserOn(db, items, OWNER);
     // The tile counts from the saved rows, and it and each epic's chip lead to Work's Needs you (#7646). The Roadmap lists none.
@@ -628,10 +626,20 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     // Work's Needs you has a row for each, the owner seeing every one: what its agent last said, and when it gives itself back.
     const work = await workJson(browser);
     expect(numbersOf(work).sort()).toEqual([101, 111, 201, 300]);
-    expect(stuckRowsOn(work).find((row) => row.number === 101)?.detail).toBe("#101 · Account A · No activity for 4 hours · “Fixing the last failing spec” · Releases itself in 8 hours");
+    expect(stuckRowsOn(work).find((row) => row.number === 101)?.detail).toBe("#101 · Account A · No activity for 4 hours · Branch claude/one · “Fixing the last failing spec” · Releases itself in 8 hours");
     // Someone else sees the ones that wait on them: these were all the owner's accounts'.
-    const theirs = signedIn(STRANGER);
-    expect(numbersOf(await workJson(await theirs))).toEqual([]);
+    const theirs = await signedIn(STRANGER);
+    expect(numbersOf(await workJson(theirs))).toEqual([]);
+    // The sidebar's badge is the rows Needs you draws, stuck ones included (#7646).
+    const badge = async (one: typeof browser) => ((await (await one.get("/shell.json")).json()) as ShellData).work;
+    const needsYou = (data: WorkData) => data.sections.find((section) => section.key === "needs_you")?.rows.length ?? 0;
+    expect(await badge(browser)).toBe(needsYou(await workJson(browser)));
+    expect(await badge(browser)).toBeGreaterThanOrEqual(4);
+    // A claim last held by their own account waits on them: it is on their Work, and in their badge.
+    await db.query("update console.stalls set last_github_id = $1 where number = 300", [STRANGER.id]);
+    const later = await signedIn(STRANGER);
+    expect(numbersOf(await workJson(later))).toEqual([300]);
+    expect(await badge(later)).toBe(needsYou(await workJson(later)));
 
     // The old Stuck page's addresses, an old "Show all" for stalled claims, and the Roadmap's list, land on Work's Needs you.
     const old = async (path: string) => (await browser.get(path)).headers.get("location");
@@ -672,7 +680,6 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(map.tiles.stuck).toBe(stuck.length);
     // The epic's chip: its two claims and the one stuck pull request closing an issue under it.
     expect(map.active.find((epic) => epic.number === 100)?.stuck).toBe(3);
-    expect(await stuckNow(db, after(4), await underEpic(db, 100))).toHaveLength(3);
 
     const { browser } = await browserOn(db, [...items, ...more], OWNER);
     const data = await workJson(browser);
@@ -867,6 +874,5 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(await sweepStalls({ db, acts, now: after(12, 1) })).toEqual({ flagged: [], released: [1, 2] });
     expect((await outOfUsageNow(db, after(12, 1))).map((one) => one.number)).toEqual([3, 4]);
     // Cut to an epic's issues, as the page does for `?epic=N`.
-    expect((await outOfUsageNow(db, after(12, 1), new Set([4]))).map((one) => one.number)).toEqual([4]);
   });
 });

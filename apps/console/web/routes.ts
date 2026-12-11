@@ -987,19 +987,23 @@ export interface TriageRow {
   mark: { symbol: StatusSymbol; word: string };
   /** "#7646 · Asked by Paul · Changed 3h ago". */
   detail: string;
-  /** Its priority as the picker's button says it ("Urgent", "No priority"), and the one it has. */
-  priority: { words: string; value: string | null };
-  /** Start plan: only on an issue in triage. One done by hand is refused a start (starts.ts `notStartable`), so it has none. */
+  /** Its priority as the picker says it ("Urgent", "No priority"), the one it has, and whether "No priority" is offered (only while in triage). */
+  priority: { words: string; value: string | null; clearable: boolean };
+  /** Start plan: only on an issue in triage that a plan can start on. One done by hand, or a blocked one, is refused a start (starts.ts `notStartable`). */
   start: boolean;
+  /** "Blocked by #12, #13": said in place of Start plan on one an open issue blocks; null otherwise. */
+  blockedBy: string | null;
 }
 
 /** `GET /roadmap/triage.json`: To triage's rows, newest change first by priority, and the picker's choices. Every word is the server's. */
 export interface TriageData {
   copied: boolean;
+  /** Said in place of rows before the console has read GitHub once. */
+  notCopied: string;
   rows: readonly TriageRow[];
   /** Said in place of rows when there are none. */
   empty: string;
-  /** The priorities an issue can be given, in order, each with its word; "none" only takes one off an issue still in triage. */
+  /** The priorities an issue can be given, in order, each with its word; "none" is offered only on a row whose priority is `clearable`. */
   priorities: readonly { value: string; words: string }[];
 }
 

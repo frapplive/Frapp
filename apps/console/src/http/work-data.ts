@@ -469,8 +469,23 @@ const stuckButton = (claim: Extract<StuckItem, { kind: "claim" }>): WorkButton =
 /** A stuck thing's word (#7646): "Stuck · No activity for 5 hours", or a stuck pull request's own reason. */
 const stuckWord = (item: StuckItem, now: Date) => `${START_WORD.stuck} · ${item.kind === "claim" ? `No activity for ${quietFor(item.lastActivityAt, now)}` : item.why}`;
 
-/** What a stuck claim's agent last said, quoted, when it said anything. */
-const saidWords = (item: StuckItem): string[] => (item.kind === "claim" && item.said ? [`“${item.said}”`] : []);
+/** The words a session last checked in with, for a stuck claim whose agent left no note. */
+const STATE_SAID: Record<string, string> = {
+  starting: "Last said it was starting",
+  working: "Last said it was working",
+  blocked: "Last said it was blocked",
+  waiting_for_review: "Last said it was waiting for review",
+  done: "Last said it was done",
+  limit_hit: "Last said its account reached a usage limit",
+};
+
+/** What a stuck claim's agent last said: its note quoted, else the word it last checked in with. */
+const saidWords = (item: StuckItem): string[] => {
+  if (item.kind !== "claim") return [];
+  if (item.said) return [`“${item.said}”`];
+  const state = STATE_SAID[item.state ?? ""];
+  return state ? [state] : [];
+};
 
 /** A stuck claim with no row on Work (#7646): its issue, who held it, how long it has been quiet, and its one fix. */
 function stallRow(claim: Extract<StuckItem, { kind: "claim" }>, now: Date): WorkRow {
@@ -479,7 +494,15 @@ function stallRow(claim: Extract<StuckItem, { kind: "claim" }>, now: Date): Work
     title: claim.title ?? `Issue #${claim.number}`,
     href: hrefOf({ isPull: false, number: claim.number }),
     mark: STUCK_MARK,
-    detail: [`#${claim.number}`, ...(claim.lastBy ? [claim.lastBy] : []), `No activity for ${quietFor(claim.lastActivityAt, now)}`, ...saidWords(claim), releaseWords(claim, now)].join(" · "),
+    // Where its work was left (its pull request, else its branch), so whoever presses knows what to pick up from.
+    detail: [
+      `#${claim.number}`,
+      ...(claim.lastBy ? [claim.lastBy] : []),
+      `No activity for ${quietFor(claim.lastActivityAt, now)}`,
+      ...(claim.pull !== null ? [`Pull request #${claim.pull}`] : claim.branch ? [`Branch ${claim.branch}`] : []),
+      ...saidWords(claim),
+      releaseWords(claim, now),
+    ].join(" · "),
     button: stuckButton(claim),
   });
 }
@@ -665,7 +688,8 @@ export function workData(input: WorkInput): WorkData {
       continue;
     }
     const one = (item.fixPull !== null ? pullPiece(item.fixPull) : undefined) ?? pieces.get(issueKey(item.number));
-    if (one && !one.merged) one.stuck = item;
+    // A row holds one stuck claim: a second claim on the same pull request (one closing both issues) is a row of its own.
+    if (one && !one.merged && one.stuck?.kind !== "claim") one.stuck = item;
     else stalled.push(item);
   }
 
@@ -724,7 +748,9 @@ export function workData(input: WorkInput): WorkData {
   });
   // What waits on the reader that is no piece of work, the stuck claims that are no row (#7646), and the cards answered
   // today (#7600): rows of their own. A claim paused on its account's usage, with no row of its own, waits under Running.
-  const paused = (input.paused ?? []).filter((one) => !pieces.has(issueKey(one.number)) && !input.stuck.some((item) => item.kind === "claim" && item.number === one.number));
+  // One home here too: not beside its issue's row, nor beside its own pull request's row (the one it names, or one closing it).
+  const onWork = (one: OutOfUsage) => pieces.has(issueKey(one.number)) || [...pieces.values()].some((each) => each.pull !== null && (each.pull.number === one.pull || each.pull.closes.includes(one.number)));
+  const paused = (input.paused ?? []).filter((one) => !onWork(one) && !input.stuck.some((item) => item.kind === "claim" && item.number === one.number));
   const other = [
     ...waitRows(waitsOf(input.cards, input.waiting, stuckClaimsOf(input.stuck)), input).map((row) => ({ row, section: "needs_you" as WorkSection, at: 0 })),
     ...stalled.map((claim) => ({ row: stallRow(claim, input.now), section: "needs_you" as WorkSection, at: 0 })),

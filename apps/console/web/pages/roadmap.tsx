@@ -299,12 +299,15 @@ function TriageItem({ row, priorities, press, busy }: { row: TriageRow; prioriti
               aria-label={`Priority of #${row.number}: ${row.priority.words}`}
               onChange={(event) => press(`triage-${row.number}`, `/issues/${row.number}/priority`, { priority: event.target.value }, `Priority not set on #${row.number}.`)}
             >
-              {priorities.map((one) => (
-                <option key={one.value} value={one.value}>
-                  {one.words}
-                </option>
-              ))}
+              {priorities
+                .filter((one) => one.value !== "none" || row.priority.clearable || row.priority.value === null)
+                .map((one) => (
+                  <option key={one.value} value={one.value}>
+                    {one.words}
+                  </option>
+                ))}
             </select>
+            {row.blockedBy ? <span className="chip">{row.blockedBy}</span> : null}
             {row.start ? (
               <Button quiet label={`Start a plan on #${row.number}`} disabled={busy !== null} onPress={() => press(`triage-${row.number}`, `/issues/${row.number}/start`, { kind: "plan", account: "" }, "Not started.")}>
                 Start plan
@@ -326,6 +329,12 @@ function TriageTab({ data, failed, press, busy }: { data: TriageData | undefined
       </p>
     );
   if (!data) return null;
+  if (!data.copied)
+    return (
+      <p className="note">
+        {data.notCopied} <Link to="/health">Open Health</Link>
+      </p>
+    );
   return (
     <section className="st" aria-label="To triage">
       <h2 className="sec">

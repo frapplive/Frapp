@@ -608,6 +608,21 @@ describe("everything stuck, in Needs you (#7646)", () => {
     expect(find(data, "stall-11")).toBeUndefined();
   });
 
+  it("gives each of two stuck claims on one pull request a home: the pull request's row holds one, the other is a row of its own", () => {
+    const running = { checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } };
+    const data = workData(input({ pulls: [pull(42, [11, 13], running)], stuck: [claim(11, { fixPull: 42, fix: "give_back" }), claim(13, { fixPull: 42, fix: "give_back" })] }));
+    expect(keys(data, "needs_you").sort()).toEqual(["pull-42", "stall-13"]);
+    expect(find(data, "pull-42")?.button).toEqual({ kind: "give_back", issue: 11 });
+    expect(find(data, "stall-13")?.button).toEqual({ kind: "give_back", issue: 13 });
+    // The sidebar counts the same two rows.
+    expect(needsYouCount(data)).toBe(stuckRowsOf([{ number: 11, pull: 42 }, { number: 13, pull: 42 }], { plans: new Set(), pulls: [] }));
+  });
+
+  it("says where a stuck claim's work was left, and the word its agent last checked in with when it left no note", () => {
+    const data = workData(input({ stuck: [claim(30, { said: null, state: "blocked", branch: "claude/foo" })] }));
+    expect(find(data, "stall-30")?.detail).toBe("#30 · Account A · No activity for 5 hours · Branch claude/foo · Last said it was blocked · Releases itself in 19 hours");
+  });
+
   it("marks a stuck pull request nobody is on on its own row, keeping its Fix", () => {
     const data = workData(input({ pulls: [pull(40, [], conflicted)], fixes: new Map<number, NonNullable<FixView>>([[40, { kind: "fix", job: "fix_conflicts" }]]), stuck: [stuckPull(40)] }));
     expect(keys(data, "needs_you")).toEqual(["pull-40"]);
@@ -630,10 +645,13 @@ describe("everything stuck, in Needs you (#7646)", () => {
           { number: 10, title: "Paused one", account: "Account B", until, pull: 40 },
           // Already a row: its running start says it is paused there.
           { number: 11, title: "Issue 11", account: "Account A", until, pull: null },
+          // Its open pull request is a row of its own: that row is its one home.
+          { number: 12, title: "Issue 12", account: "Account A", until, pull: 41 },
         ],
+        pulls: [pull(41, [12], { checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } })],
       }),
     );
-    expect(keys(data, "running")).toEqual(["issue-11", "paused-10"]);
+    expect(keys(data, "running")).toEqual(["issue-11", "pull-41", "paused-10"]);
     expect(find(data, "paused-10")).toMatchObject({
       button: null,
       run: { mark: "paused", word: "Paused at Account B's limit", continuesAt: until.toISOString(), where: "Account B", step: null, checks: null },

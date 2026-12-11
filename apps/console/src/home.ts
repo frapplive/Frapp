@@ -115,7 +115,7 @@ export interface Waiting {
   gaps: Group<Gap>;
   /** The missing things any account's agent was stopped by (gaps.ts `stoppedKeys`): where this person's own are drawn follows it. */
   stoppedGaps: ReadonlySet<string>;
-  /** The stuck claims that wait on this person (stalls.ts `stallWaitsOn`). The whole Stuck list, pull requests included, is `stuckNow`. */
+  /** The stuck claims that wait on this person (stalls.ts `stallWaitsOn`). Everything stuck, pull requests included, is `stuckNow`, which Work's Needs you draws (#7646). */
   stuck: Group<Stall>;
   /** The person's own accounts that need them, each with what (starts.ts `accountNeeds`). */
   accounts: Group<FlaggedAccount>;
