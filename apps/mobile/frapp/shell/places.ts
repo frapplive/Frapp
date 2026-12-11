@@ -132,6 +132,8 @@ export const SHELL_PATHS = {
   newMessage: "/x/new-message",
   notifications: "/x/notifications",
   ask: "/x/ask",
+  /** Ask's History, pushed over Ask by its header's button (#7369). */
+  askHistory: "/x/ask-history",
   settings: "/x/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/x/settings-page",
