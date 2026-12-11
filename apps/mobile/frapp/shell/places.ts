@@ -100,6 +100,8 @@ export const SHELL_PATHS = {
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/x/channel-pinned",
+  /** Arrange channels, pushed over Chat or Settings (3H step 4, #7696). */
+  arrangeChannels: "/x/arrange-channels",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/x/event",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */

@@ -9,11 +9,18 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import {
+  arrangeEntries,
+  categoryMovedAnnouncement,
+  dropIndex,
+  moveCategory,
+  moveChannelEntry,
+  movedAnnouncement,
   useCategories,
   useChannels,
   usePermissionList,
   useReorderCategories,
   useReorderChannels,
+  type ArrangeEntry,
 } from "@repo/hooks";
 import { can } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -25,15 +32,6 @@ import { ICON_BUTTON_SIZE, IconButton } from "@/components/icon-button";
 import { pressHaptic, selectionHaptic } from "@/lib/haptics";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { selectCategories, selectChannels } from "@/lib/chat/channel-list";
-import {
-  arrangeEntries,
-  categoryMovedAnnouncement,
-  dropIndex,
-  moveCategory,
-  moveChannelEntry,
-  movedAnnouncement,
-  type ArrangeEntry,
-} from "@/lib/chat/arrange-channels";
 
 /** Every row and heading is one height, so a drag's distance is a count of rows. */
 const ROW_HEIGHT = 48;

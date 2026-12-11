@@ -45,6 +45,7 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: state.chapter }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    usePermissionList: () => state.permissions,
     useListChapters: () => ({ data: state.memberships }),
     useNotifications: () => ({ data: state.notifications }),
     useCurrentUser: () => ({

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
-import { useListChapters } from "@repo/hooks";
-import { SHELL_WORDS, chapterPageLabel } from "@repo/validation";
+import { useListChapters, usePermissionList } from "@repo/hooks";
+import { SHELL_WORDS, can, chapterPageLabel } from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
 import { useNewFrappLaunchChannel } from "../chat/launch-channel";
 import { useSwipeToLast } from "../chat/swipe-to-last";
@@ -54,6 +54,7 @@ export function ChatTab() {
       [open, reduceMotion],
     ),
   );
+  const arranges = can("channels:manage", usePermissionList());
   const chapterSettings = useHasChapterSettings();
   const door = chapterPageHasRows(
     places,
@@ -84,6 +85,9 @@ export function ChatTab() {
       <ChannelList
         holding={holding}
         onOpen={(channelId) => open(channelPath(channelId))}
+        onArrange={
+          arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
+        }
         returnTo={swipe.returnTo}
       />
     </Screen>,

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
+  ARRANGE_CHANNELS_LABEL,
   CATEGORY_NAME_MAX,
   CHAPTER_CHANNELS_WORDS as WORDS,
   CHAPTER_CHAT_WORDS,
@@ -40,14 +41,18 @@ import { Footnote } from "./feature-page-screen";
  * `apps/web/frapp/settings/chapter-channels.tsx`. New channel, then the
  * chapter's categories (add, rename, delete, hold and drag to arrange: new
  * on the phone), then every channel under its category, each opening its
- * settings where they are today.
+ * settings where they are today. Under the categories, Arrange channels opens
+ * the chapter's channel order (#7696), for who may arrange it.
  */
 export function ChannelsView({
   backTo,
   onOpenChannel,
+  onArrange,
 }: {
   backTo: string;
   onOpenChannel: (channelId: string) => void;
+  /** Opens Arrange channels; given only to who may arrange them. */
+  onArrange?: () => void;
 }) {
   const tree = useChannelTree();
   const permissions = usePermissionList();
@@ -76,6 +81,17 @@ export function ChannelsView({
           </Group>
         ) : null}
         <Categories categories={tree.categories} />
+        {onArrange ? (
+          <Group>
+            <Row
+              size="base"
+              lead={<Symbol name="handle" size="small" tint={color.textMuted} />}
+              title={ARRANGE_CHANNELS_LABEL}
+              trailing={opens}
+              onOpen={onArrange}
+            />
+          </Group>
+        ) : null}
         {tree.sections.length === 0 ? (
           <EmptyLine line={CHAPTER_CHAT_WORDS.noChannels} />
         ) : (

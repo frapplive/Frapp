@@ -247,6 +247,16 @@ describe("the phone's Chapter › Chat", () => {
     expect(state.saveChannel).toHaveBeenCalled();
   });
 
+  it("opens Arrange channels for who manages channels, and offers it to no one else (#7696)", async () => {
+    await draw(<ChannelsScreen />);
+    await press("Arrange channels");
+    expect(router.push).toHaveBeenCalledWith("/x/arrange-channels");
+    act(() => tree?.unmount());
+    state.permissions = ["channels:create"];
+    await draw(<ChannelsScreen />);
+    expect(named("Arrange channels")).toHaveLength(0);
+  });
+
   it("offers no New channel without channels:create", async () => {
     state.permissions = ["channels:manage"];
     await draw(<ChannelsScreen />);
