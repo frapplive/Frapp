@@ -91,11 +91,7 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   }),
   "/messages": opens(TABS.messages.path),
   "/you": opens(TABS.profile.path),
-  "/arrange-channels": {
-    kind: "building",
-    issue: 7696,
-    waits: "Arrange channels on the phone, with drag handles",
-  },
+  "/arrange-channels": opens(SHELL_PATHS.arrangeChannels),
   "/ask": opens(SHELL_PATHS.ask),
   // No day view (Schedule, Month, Tasks): Calendar on that day.
   "/calendar-day": opens(TABS.calendar.path),

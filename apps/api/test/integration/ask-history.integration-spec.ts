@@ -128,6 +128,7 @@ describeIntegration('Ask History storage', () => {
           conversation: chat!,
           sealed: SEALED,
           chatAuthorIds: authors,
+          suggestionIds: [],
           now: new Date(),
         }),
       ).toBe(true);
@@ -158,6 +159,7 @@ describeIntegration('Ask History storage', () => {
         conversation: chat!,
         sealed: SEALED,
         chatAuthorIds: [],
+        suggestionIds: [],
         now: new Date(),
       }),
     ).toBe(false);
@@ -187,6 +189,7 @@ describeIntegration('Ask History storage', () => {
       conversation: chat!,
       sealed: SEALED,
       chatAuthorIds: [],
+      suggestionIds: [],
       now: new Date(),
     });
     await supabase

@@ -1,10 +1,13 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 import {
+  ASK_HISTORY_MADE,
   ASK_HISTORY_RENAME_MAX_LENGTH,
   type AskAnswer,
   type AskConversation,
+  type AskConversationListItem,
   type AskConversationSummary,
+  type AskHistoryMade,
   type AskConversationTurn,
 } from '@repo/validation';
 import { Trim } from '../decorators/trim.decorator';
@@ -37,13 +40,30 @@ export class AskConversationSummaryDto implements AskConversationSummary {
   last_opened_at: string;
 }
 
+/** One row of History: the chat, how long it is and what it made (#7369). */
+export class AskConversationListItemDto
+  extends AskConversationSummaryDto
+  implements AskConversationListItem
+{
+  @ApiProperty({ minimum: 0, description: 'How many questions it holds.' })
+  questions: number;
+
+  @ApiProperty({
+    enum: ASK_HISTORY_MADE,
+    isArray: true,
+    description:
+      'The kinds of card it turned into real records (`event`, `task`, `points`), in that order, read live: a card dismissed, expired or still waiting adds nothing. Empty for chats saved before cards were counted.',
+  })
+  made: AskHistoryMade[];
+}
+
 export class AskConversationListDto {
   @ApiProperty({
-    type: [AskConversationSummaryDto],
+    type: [AskConversationListItemDto],
     description:
       'The caller’s chats in this chapter, newest opened first. Only the caller’s own: no route lists another member’s.',
   })
-  conversations: AskConversationSummaryDto[];
+  conversations: AskConversationListItemDto[];
 }
 
 export class AskConversationCardDto {

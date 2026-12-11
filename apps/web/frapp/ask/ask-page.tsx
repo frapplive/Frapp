@@ -1,6 +1,6 @@
 "use client";
 
-import { SquarePen } from "lucide-react";
+import { History, SquarePen } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -25,6 +25,7 @@ import {
 } from "@repo/hooks";
 import {
   ASK_COPY,
+  ASK_HISTORY_COPY,
   SHELL_WORDS,
   askSavedLine,
   can,
@@ -39,6 +40,7 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Skeleton, SkeletonLine } from "../ui/states";
 import { AskTurn } from "./ask-answer";
+import { AskHistoryPane } from "./ask-history";
 import { AskField } from "./ask-field";
 import { useAskHost } from "./ask-host";
 import { AskGreeting, AskStart } from "./ask-start";
@@ -128,7 +130,12 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     setProposal,
     resolveProposal,
     resolveCard,
+    conversationId,
+    open,
   } = useAsk();
+  // History is its own view on this page (R11History), not a route: the
+  // conversation and the draft stay as they were behind it.
+  const [view, setView] = useState<"chat" | "history">("chat");
   const status = useAskStatus();
   const refetchStatus = status.refetch;
   const { ensureConsent, consentDialog } = useMeetGate();
@@ -155,6 +162,16 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     host?.keepDraft(text);
   };
   const field = useRef<HTMLTextAreaElement>(null);
+  // Words handed over while the page is already open (Find, #7427) go into
+  // the field too; a hand-off from before it opened is already in `draft`.
+  const handed = host?.handed ?? null;
+  const seenHandOff = useRef(handed?.count ?? 0);
+  useEffect(() => {
+    if (!handed || handed.count === seenHandOff.current) return;
+    seenHandOff.current = handed.count;
+    setDraftState(handed.text);
+    setView("chat");
+  }, [handed]);
   const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
 
@@ -163,11 +180,12 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     void refetchStatus({ cancelRefetch: false });
   }, [refetchStatus]);
 
-  // The field takes the focus when the page opens, and follows the field
-  // when it moves between the start view and the foot of the thread.
+  // The field takes the focus when the page opens, follows the field when
+  // it moves between the start view and the foot of the thread, and comes
+  // back to it from History.
   useEffect(() => {
-    field.current?.focus({ preventScroll: true });
-  }, [starting]);
+    if (view === "chat") field.current?.focus({ preventScroll: true });
+  }, [starting, view]);
 
   // The field grows with what is typed.
   useLayoutEffect(() => {
@@ -181,6 +199,8 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     gate: ensureConsent,
+    // Ask's own page keeps its conversation in History (#7369).
+    save: true,
   });
 
   function send() {
@@ -199,6 +219,31 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
 
   const { attachView, attachThread, attachNewest, room, unpin, scrolled } =
     useFollowNewest(exchanges);
+
+  const startNew = () => {
+    reset();
+    setView("chat");
+    field.current?.focus({ preventScroll: true });
+  };
+
+  if (view === "history") {
+    return (
+      <>
+        <AskHistoryPane
+          currentId={conversationId}
+          onBack={() => setView("chat")}
+          onNew={startNew}
+          onOpen={(chat) => {
+            open(chat);
+            setView("chat");
+          }}
+          onCurrentDeleted={reset}
+          onClose={onClose}
+        />
+        {consentDialog}
+      </>
+    );
+  }
 
   const fieldBlock = (
     <div className={cn(COLUMN_CLASS, "fr:flex fr:flex-col fr:gap-2")}>
@@ -226,18 +271,20 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
       <PaneHeader
         title={ASK_COPY.name}
         action={
-          // Nothing to start over from before the first question (R11Start).
-          starting ? undefined : (
+          <>
             <IconButton
-              label={ASK_COPY.new_conversation}
-              onClick={() => {
-                reset();
-                field.current?.focus({ preventScroll: true });
-              }}
+              label={ASK_HISTORY_COPY.title}
+              onClick={() => setView("history")}
             >
-              <SquarePen aria-hidden="true" />
+              <History aria-hidden="true" />
             </IconButton>
-          )
+            {/* Nothing to start over from before the first question (R11Start). */}
+            {starting ? null : (
+              <IconButton label={ASK_COPY.new_conversation} onClick={startNew}>
+                <SquarePen aria-hidden="true" />
+              </IconButton>
+            )}
+          </>
         }
         onClose={onClose}
       />

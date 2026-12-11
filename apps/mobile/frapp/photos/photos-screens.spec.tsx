@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   deleteAlbum: vi.fn<(id: string) => Promise<unknown>>(),
   removePhoto: vi.fn<(input: unknown) => Promise<unknown>>(),
   save: vi.fn(),
+  saveStates: {} as Record<string, unknown>,
   addSheet: vi.fn(),
 }));
 
@@ -76,7 +77,7 @@ vi.mock("@/lib/use-save-photos", () => ({
   useSavePhotos: () => ({
     available: h.saveAvailable,
     save: h.save,
-    stateFor: () => null,
+    stateFor: (key: string) => h.saveStates[key] ?? null,
   }),
 }));
 // Add photos has its own spec; here it only says whether it is open.
@@ -169,6 +170,7 @@ beforeEach(() => {
   h.albumError = null;
   h.offline = null;
   h.saveAvailable = true;
+  h.saveStates = {};
   h.create.mockResolvedValue(summary({ id: "a-new", title: "Homecoming" }));
   h.update.mockResolvedValue({});
   h.deleteAlbum.mockResolvedValue({});
@@ -463,5 +465,23 @@ describe("An album on the phone", () => {
     expect(find("Spring formal, Photo 2 of 3", pager)).not.toHaveLength(0);
     expect(find("Photo 2 of 3, Photo 2 of 3", pager)).toHaveLength(0);
     expect(find(/^Save to /)).not.toHaveLength(0);
+  });
+
+  it("saves the photo shown from the viewer, and says how that photo's save went", async () => {
+    await drawAlbum();
+    await press("Photo 2 of 3");
+    const [save] = find(/^Save to /).slice(-1);
+    await act(async () => save!.props.onPress());
+    const [key, photos] = h.save.mock.calls.at(-1)!;
+    expect(photos).toHaveLength(1);
+    expect(key).toBe(photos[0].id);
+    h.saveStates = {
+      [key]: { key, status: "saved", message: "Saved to Photos" },
+    };
+    await drawAlbum();
+    await press("Photo 2 of 3");
+    expect(text()).toContain("Saved to Photos");
+    await press("Photo 1 of 3");
+    expect(text()).not.toContain("Saved to Photos");
   });
 });

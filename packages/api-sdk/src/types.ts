@@ -17690,7 +17690,7 @@ export interface components {
              */
             text: string;
         };
-        AskConversationSummaryDto: {
+        AskConversationListItemDto: {
             /** Format: uuid */
             id: string;
             /** @description The chat’s name: cut from its first question, or what the member renamed it to. */
@@ -17707,10 +17707,14 @@ export interface components {
              * @description When the member last opened it or asked in it. The chat is deleted 90 days after this.
              */
             last_opened_at: string;
+            /** @description How many questions it holds. */
+            questions: number;
+            /** @description The kinds of card it turned into real records (`event`, `task`, `points`), in that order, read live: a card dismissed, expired or still waiting adds nothing. Empty for chats saved before cards were counted. */
+            made: ("event" | "task" | "points")[];
         };
         AskConversationListDto: {
             /** @description The caller’s chats in this chapter, newest opened first. Only the caller’s own: no route lists another member’s. */
-            conversations: components["schemas"]["AskConversationSummaryDto"][];
+            conversations: components["schemas"]["AskConversationListItemDto"][];
         };
         AskConversationCardDto: {
             /** @description What the card was: `proposed`, `needs_event` or `unclear`, open on the wire. */
@@ -17754,6 +17758,24 @@ export interface components {
         };
         RenameAskConversationDto: {
             title: string;
+        };
+        AskConversationSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The chat’s name: cut from its first question, or what the member renamed it to. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When a turn was last added or the chat was renamed.
+             */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description When the member last opened it or asked in it. The chat is deleted 90 days after this.
+             */
+            last_opened_at: string;
         };
         AskConversationsDeletedDto: {
             /** @description How many chats were deleted. */

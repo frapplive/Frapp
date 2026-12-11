@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   ASK_HISTORY_TITLE_MAX_LENGTH,
+  ASK_HISTORY_COPY,
   AskStreamEventSchema,
+  askHistoryMadeKind,
   askHistoryTitle,
+  filterAskHistory,
   parseAskStreamEvent,
 } from "./index";
 
@@ -46,5 +49,32 @@ describe("the conversation event", () => {
     expect(
       parseAskStreamEvent(JSON.stringify({ ...frame, type: "nope" })),
     ).toBeNull();
+  });
+});
+
+describe("History's rows (#7369)", () => {
+  it("finds a chat by every word of its name", () => {
+    const rows = [
+      { title: "Make a task for Jordan to book the formal bus" },
+      { title: "Who still owes service hours" },
+    ];
+    expect(filterAskHistory(rows, "BUS formal")).toEqual([rows[0]]);
+    expect(filterAskHistory(rows, "  ")).toEqual(rows);
+    expect(filterAskHistory(rows, "zebra")).toEqual([]);
+  });
+
+  it("names a suggestion's kind as the symbol it shows, or none", () => {
+    expect(askHistoryMadeKind("new_event")).toBe("event");
+    expect(askHistoryMadeKind("event")).toBe("event");
+    expect(askHistoryMadeKind("task")).toBe("task");
+    expect(askHistoryMadeKind("points")).toBe("points");
+    expect(askHistoryMadeKind("something_new")).toBeNull();
+  });
+
+  it("counts questions in the row's words", () => {
+    expect(ASK_HISTORY_COPY.rowMeta("9:34 PM", 1)).toBe("9:34 PM · 1 question");
+    expect(ASK_HISTORY_COPY.rowMeta("9:34 PM", 6)).toBe(
+      "9:34 PM · 6 questions",
+    );
   });
 });

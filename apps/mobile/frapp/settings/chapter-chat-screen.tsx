@@ -48,7 +48,7 @@ import {
   can,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { settingsPageRoute } from "../shell/places";
+import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "../theme";
@@ -179,10 +179,14 @@ function ChatTools() {
 /** The chapter's channels and categories (`chapter-channels.tsx`). */
 export function ChannelsScreen() {
   const open = useShellNav();
+  const arranges = can("channels:manage", usePermissionList());
   return (
     <ChannelsView
       backTo={CHAT_TITLE}
       onOpenChannel={(channelId) => open(todayChannelSettings(channelId))}
+      onArrange={
+        arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
+      }
     />
   );
 }

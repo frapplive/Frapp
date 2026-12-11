@@ -215,6 +215,14 @@ const WEB_PLUMBING_MODULES = [
   // call it, so a browser loads Google's scripts and holds one sign-in
   // whichever app is showing. It imports only `@sentry/nextjs`.
   "google-drive-picker",
+  // The shell's Get the app notice in a phone's browser (3H, #7693): which
+  // phone this is, this environment's app and install link, and the
+  // browser's dismissal, one marker for both trees' notices so closing it
+  // in either closes it in both. They import only `@repo/validation` and
+  // `dismissed-suggestion`.
+  "use-phone-platform",
+  "app-install",
+  "get-the-app",
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",

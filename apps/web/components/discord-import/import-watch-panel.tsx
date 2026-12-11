@@ -14,7 +14,7 @@ import { EYEBROW } from "@/components/ui/typography";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "@/lib/utils";
-import type { CategoryProgress } from "./category-progress";
+import type { CategoryProgress } from "@repo/hooks/discord-import/category-progress";
 
 /** One channel or thread, as `GET :id/progress` names it. */
 interface WatchedChannel {

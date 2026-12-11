@@ -214,10 +214,9 @@ describe("new Frapp preview routing", () => {
       "/documents?type=minutes&new=minutes",
       "/documents?new=minutes",
       "/rush?view=follow-up",
-      // One channel's settings, Discord import, a zone, the ledger on one
-      // member and New stay on today's Chapter settings (3F10, #7452).
+      // One channel's settings, a zone, the ledger on one member and New
+      // stay on today's Chapter settings (3F10, #7452).
       "/settings?tab=chat&page=chat-admin&channel=c1",
-      "/settings?tab=chat&tool=discord-import",
       "/settings?tab=geofences&page=study-zones&zone=z1",
       "/settings?tab=points&page=points-ledger&member=m1",
       "/settings?tab=roles&new=1",
@@ -376,6 +375,7 @@ describe("new Frapp preview routing", () => {
         "section",
         "setting",
         "module",
+        "tool",
       ],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
@@ -741,6 +741,17 @@ describe("Settings' old links (3F10, #7452)", () => {
       "/settings?tab=roles&role=r1",
       () => "/settings/chapter/roles?view=role&item=r1",
     ],
+    // Discord import opens Chat's view (3H step 5, #7697), carrying its
+    // page and Discord's return; any other tool is today's.
+    [
+      "/settings?tab=chat&tool=discord-import&page=issues",
+      () => "/settings/chapter/chat?tab=chat&view=discord-import&page=issues",
+    ],
+    [
+      "/settings?tab=chat&tool=discord-import&wizard=bot&discord=pending&handshake=h1",
+      () =>
+        "/settings/chapter/chat?tab=chat&view=discord-import&discord=pending&handshake=h1&wizard=bot",
+    ],
     ["/settings?tab=chat&tool=x&page=y", () => "today"],
     [
       "/settings?tab=points",
@@ -768,11 +779,6 @@ describe("Settings' old links (3F10, #7452)", () => {
       () => "/settings/chapter/chat?tab=chat&view=reports",
     ],
   ])("serves %s from the window, which opens its page", (address, path) => {
-    if (address.includes("tool=")) {
-      // A tool is today's page's alone: no rewrite takes it.
-      expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
-      return;
-    }
     expect(opens(address)).toBe(path());
   });
 

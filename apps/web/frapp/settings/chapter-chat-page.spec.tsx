@@ -39,6 +39,17 @@ vi.mock("./chapter-channels", () => ({
     channelHref: (channelId: string) => string;
   }) => <a href={channelHref("c1")}>general</a>,
 }));
+// The import has its own specs (`discord-import/*.spec.tsx`).
+vi.mock("./discord-import/discord-import-view", () => ({
+  DiscordImportView: () => <p>The import</p>,
+  DiscordImportGate: ({ reason }: { reason: string }) => (
+    <p>{`Gate: ${reason}`}</p>
+  ),
+  useDiscordReturn: () => ({ handshake: null, resumeBot: false, page: null }),
+}));
+vi.mock("./discord-import/states", () => ({
+  DiscordImportRowValue: () => "Not started",
+}));
 // `useReportQueueActions` reads its siblings at their own paths.
 vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -119,8 +130,8 @@ describe("Chapter › Chat", () => {
     expect(screen.getByText("3 channels")).toBeInTheDocument();
     expect(screen.getByText("1 open")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /Discord import/ }),
-    ).toHaveAttribute("href", expect.stringContaining("tool=discord-import"));
+      screen.getByRole("button", { name: /Discord import/ }),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Birthday posts" }),
     ).toBeInTheDocument();
@@ -211,6 +222,34 @@ describe("Chapter › Chat", () => {
     render(<ChapterChatPage view="channels" />);
     expect(screen.queryByRole("link", { name: /general/ })).toBeNull();
     expect(screen.getByRole("tab", { name: "Chat" })).toBeInTheDocument();
+  });
+
+  it("opens Discord import from its row, with the way back to Chat", async () => {
+    render(<ChapterChatPage />);
+    await userEvent.click(screen.getByText("Discord import"));
+    expect(screen.getByText("The import")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Import from Discord" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Chat" })).toBeInTheDocument();
+  });
+
+  it("opens Discord import straight from its address, for who manages channels", () => {
+    render(<ChapterChatPage view="discord-import" />);
+    expect(screen.getByText("The import")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Chat" })).toBeNull();
+  });
+
+  it("says why, rather than dropping the view, for a role that can't manage channels", () => {
+    state.permissions = ["members:view"];
+    render(<ChapterChatPage view="discord-import" />);
+    expect(screen.queryByText("The import")).toBeNull();
+    expect(screen.getByText("Gate: denied")).toBeInTheDocument();
+  });
+
+  it("shows the Discord import row's state", () => {
+    render(<ChapterChatPage />);
+    expect(screen.getByText("Not started")).toBeInTheDocument();
   });
 
   it("gives a viewer without chat admin no tools and no birthday posts", () => {

@@ -68,6 +68,12 @@ const ANSWER: AskAnswer = {
 function memoryStore() {
   const conversations: AskConversationRow[] = [];
   const turns: AskConversationTurnRow[] = [];
+  const suggestions: {
+    id: string;
+    chapter_id: string;
+    kind: string;
+    status: string;
+  }[] = [];
   const owns = (row: AskConversationRow, owner: AskConversationOwner) =>
     row.user_id === owner.userId && row.chapter_id === owner.chapterId;
   const dropTurnsOf = (ids: Set<string>) => {
@@ -118,7 +124,13 @@ function memoryStore() {
             new Date(row.last_opened_at).getTime() > after.getTime(),
         )
         .sort((a, b) => b.last_opened_at.localeCompare(a.last_opened_at)),
-    appendTurn: async ({ conversation, sealed, chatAuthorIds, now }) => {
+    appendTurn: async ({
+      conversation,
+      sealed,
+      chatAuthorIds,
+      suggestionIds,
+      now,
+    }) => {
       const row = conversations.find((c) => c.id === conversation.id);
       if (!row) return false;
       const position = turns.filter((t) => t.conversation_id === row.id).length;
@@ -130,12 +142,34 @@ function memoryStore() {
         position,
         sealed,
         chat_author_ids: [...new Set(chatAuthorIds)],
+        suggestion_ids: [...new Set(suggestionIds)],
         created_at: now.toISOString(),
       });
       row.updated_at = now.toISOString();
       row.last_opened_at = now.toISOString();
       return true;
     },
+    tallyConversations: async (ids) => {
+      const tallies = new Map<
+        string,
+        { questions: number; suggestionIds: string[] }
+      >();
+      for (const turn of turns) {
+        if (!ids.includes(turn.conversation_id)) continue;
+        const tally = tallies.get(turn.conversation_id) ?? {
+          questions: 0,
+          suggestionIds: [],
+        };
+        tally.questions += 1;
+        tally.suggestionIds.push(...turn.suggestion_ids);
+        tallies.set(turn.conversation_id, tally);
+      }
+      return tallies;
+    },
+    findSuggestionOutcomes: async (chapterId, ids) =>
+      suggestions.filter(
+        (row) => row.chapter_id === chapterId && ids.includes(row.id),
+      ),
     listTurns: async (id) =>
       turns
         .filter((t) => t.conversation_id === id)
@@ -186,7 +220,7 @@ function memoryStore() {
     members.delete(`${owner.userId}:${owner.chapterId}`);
     dropWhere((row) => !owns(row, owner));
   };
-  return { store, conversations, turns, leave };
+  return { store, conversations, turns, suggestions, leave };
 }
 
 /**
@@ -368,6 +402,8 @@ function build() {
       question?: string;
       authors?: string[];
       reads?: AskHistoryRead[];
+      leansOn?: boolean;
+      answer?: AskAnswer;
       at?: Date;
     } = {},
   ) =>
@@ -375,9 +411,10 @@ function build() {
       owner,
       conversationId: over.conversationId ?? null,
       question: over.question ?? 'When are dues due?',
-      outcome: { answer: ANSWER },
+      outcome: { answer: over.answer ?? ANSWER },
       chatAuthorIds: over.authors ?? [],
       reads: over.reads ?? [],
+      leansOn: over.leansOn,
       now: over.at ?? NOW,
     });
   return {
@@ -473,6 +510,44 @@ describe('AskHistoryService', () => {
       );
     });
 
+    it('keeps the ids of the card it ended in, and of the cards its answer came with', async () => {
+      const { service, memory } = build();
+      await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Make a task',
+        outcome: { card: { status: 'proposed', suggestion_id: 'sg-1' } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Plan the formal',
+        outcome: { answer: { ...ANSWER, proposals: ['sg-2', 'sg-3'] } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Which event?',
+        outcome: { card: { status: 'needs_event', suggestion_id: null } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      expect(memory.turns.map((turn) => turn.suggestion_ids)).toEqual([
+        ['sg-1'],
+        ['sg-2', 'sg-3'],
+        [],
+      ]);
+      // Ids only: the sealed text is where the words are.
+      expect(memory.turns[0].sealed).not.toContain('Make a task');
+    });
+
     it('starts a new chat when the one named is not the asker’s', async () => {
       const { saveAnswer } = build();
       const theirs = await saveAnswer(THEM);
@@ -563,6 +638,121 @@ describe('AskHistoryService', () => {
         await service.list({ userId: 'user-1', chapterId: OTHER_CHAPTER }, NOW),
       ).toEqual([]);
       expect((await service.read(mine!.id, ME, NOW, null)).title).toBe('Mine');
+    });
+  });
+
+  describe('the list (#7369)', () => {
+    it('counts each chat’s questions and names what its cards made, read live', async () => {
+      const { service, saveAnswer, memory } = build();
+      const plain = await saveAnswer(ME, { question: 'Dues?' });
+      await saveAnswer(ME, { conversationId: plain!.id, question: 'When?' });
+      const made = await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Make things',
+        outcome: {
+          answer: { ...ANSWER, proposals: ['task-ok', 'pts-ok', 'ev-no'] },
+        },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      await service.save({
+        owner: ME,
+        conversationId: made!.id,
+        question: 'And an event',
+        outcome: { card: { status: 'proposed', suggestion_id: 'new-ev' } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      memory.suggestions.push(
+        {
+          id: 'task-ok',
+          chapter_id: CHAPTER,
+          kind: 'task',
+          status: 'accepted',
+        },
+        {
+          id: 'pts-ok',
+          chapter_id: CHAPTER,
+          kind: 'points',
+          status: 'accepted',
+        },
+        // Dismissed: made nothing.
+        {
+          id: 'ev-no',
+          chapter_id: CHAPTER,
+          kind: 'event',
+          status: 'dismissed',
+        },
+        {
+          id: 'new-ev',
+          chapter_id: CHAPTER,
+          kind: 'new_event',
+          status: 'accepted',
+        },
+      );
+      const list = await service.list(ME, NOW);
+      const byId = new Map(list.map((row) => [row.id, row]));
+      expect(byId.get(plain!.id)).toEqual(
+        expect.objectContaining({ questions: 2, made: [] }),
+      );
+      // In the board's order, whatever order they were made in.
+      expect(byId.get(made!.id)).toEqual(
+        expect.objectContaining({
+          questions: 2,
+          made: ['event', 'task', 'points'],
+        }),
+      );
+    });
+
+    it('shows nothing made for a card still waiting, dismissed or expired, or one in another chapter', async () => {
+      const { service, memory } = build();
+      const chat = await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Make a task',
+        outcome: { card: { status: 'proposed', suggestion_id: 'sg-1' } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      memory.suggestions.push({
+        id: 'sg-1',
+        chapter_id: OTHER_CHAPTER,
+        kind: 'task',
+        status: 'accepted',
+      });
+      expect((await service.list(ME, NOW))[0]).toEqual(
+        expect.objectContaining({ id: chat!.id, questions: 1, made: [] }),
+      );
+      memory.suggestions.splice(0);
+      for (const status of ['pending', 'accepting', 'dismissed', 'expired']) {
+        memory.suggestions.splice(0);
+        memory.suggestions.push({
+          id: 'sg-1',
+          chapter_id: CHAPTER,
+          kind: 'task',
+          status,
+        });
+        expect((await service.list(ME, NOW))[0].made).toEqual([]);
+      }
+    });
+
+    it('a deleted chat takes its turns’ card ids with it', async () => {
+      const { service, memory } = build();
+      const chat = await service.save({
+        owner: ME,
+        conversationId: null,
+        question: 'Make a task',
+        outcome: { card: { status: 'proposed', suggestion_id: 'sg-1' } },
+        chatAuthorIds: [],
+        reads: [],
+        now: NOW,
+      });
+      await service.remove(chat!.id, ME);
+      expect(memory.turns).toEqual([]);
     });
   });
 
@@ -878,6 +1068,36 @@ describe('AskHistoryService', () => {
       expect(
         (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
       ).toBe(true);
+    });
+
+    it('takes out a follow-up with the answer it leaned on (#7369)', async () => {
+      const { saveAnswer, service, world } = build();
+      // An answer from records, not chat: a client carries its words.
+      const fromRecords: AskAnswer = {
+        ...ANSWER,
+        sources: ANSWER.sources.filter((source) => source.kind !== 'chat'),
+        citations: [],
+        read_chat: false,
+      };
+      const first = await saveAnswer(ME, {
+        reads: [ATTENDANCE],
+        answer: fromRecords,
+      });
+      // "Summarize that in one line": sent with the first answer's words,
+      // it read nothing itself, and could restate them.
+      await saveAnswer(ME, {
+        conversationId: first!.id,
+        question: 'Summarize that',
+        leansOn: true,
+      });
+      // One that leaned on nothing is its own.
+      await saveAnswer(ME, {
+        conversationId: first!.id,
+        question: 'When are dues due?',
+      });
+      world.permissions.delete('events:update');
+      const turns = (await service.read(first!.id, ME, NOW, null)).turns;
+      expect(turns.map((turn) => turn.removed)).toEqual([true, true, false]);
     });
 
     it('takes out an answer from a live read whose module the chapter turned off', async () => {

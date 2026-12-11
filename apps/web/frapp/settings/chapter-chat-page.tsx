@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Paperclip } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
   chatReportActionLabel,
@@ -38,6 +38,7 @@ import {
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
+  useMyPermissions,
   usePermissionList,
   type ChatReport,
   type ChatReportStatus,
@@ -64,14 +65,21 @@ import {
   type OpenFeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
+import {
+  DiscordImportGate,
+  DiscordImportView,
+  useDiscordReturn,
+  type DiscordReturn,
+} from "./discord-import/discord-import-view";
+import { DiscordImportRowValue } from "./discord-import/states";
 import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Chapter › Chat (3F7, #7449; R12Chapter, R12Map): three tabs,
  * Chat, Announcements and Polls. Chat admin moves here: the Chat tab's Tools
  * are the chapter's channels and the report queue (Paul, 2026-11-11: reports
- * stay "on the DL", behind a row that counts them), then Discord import,
- * which opens today's wizard until 3H's one-sheet look (#6458). Birthday
+ * stay "on the DL", behind a row that counts them), then Discord import
+ * (3H step 5, #7697; `discord-import/`), each a view. Birthday
  * posts sits under Tools. Announcements holds the announcements channel,
  * where who can post is set; Polls holds its switch and Who can.
  *
@@ -80,16 +88,30 @@ import { RowValue } from "./notifications-page";
  */
 export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
   const access = useChatToolAccess();
+  const permissions = useMyPermissions();
+  const { isOffline } = useNetwork();
+  // Read, announced and taken off the address whatever the viewer may do:
+  // the one-time handshake never waits on the permission read.
+  const discordReturn = useDiscordReturn();
   // An address opens a tool only for who its row is shown to: a new
-  // report's notification opens the queue (`?view=reports`), and today's
-  // Chat admin link opens the channels (`?view=channels`, `old-links.ts`).
-  // Anyone else gets the page without it, and the queue asks nothing.
+  // report's notification opens the queue (`?view=reports`), today's Chat
+  // admin link opens the channels (`?view=channels`, `old-links.ts`), and
+  // today's Discord import link, Discord's return among them, opens the
+  // import (`?view=discord-import`). Anyone else gets the page without it,
+  // and the queue asks nothing.
   const opened =
     view === "reports" && access.reviews
       ? reportsView()
       : view === "channels" && access.manages
         ? channelsView()
-        : undefined;
+        : view === "discord-import"
+          ? discordImportOpened(
+              access.manages,
+              permissions,
+              isOffline,
+              discordReturn,
+            )
+          : undefined;
   // The view is read once, when the page mounts, so the page remounts when
   // the permissions arrive and the address's view becomes allowed.
   return (
@@ -118,15 +140,57 @@ function channelsView() {
   };
 }
 
+function discordImportView(discordReturn?: DiscordReturn) {
+  return {
+    key: "discord-import",
+    title: CHAPTER_CHAT_WORDS.discordImportTitle,
+    body: <DiscordImportView discordReturn={discordReturn} />,
+  };
+}
+
+/**
+ * Discord import opened by its address (Discord's return among them): the
+ * import for who manages channels, and otherwise today's gate, which says
+ * why rather than dropping the view. Still loading, the page waits, and
+ * remounts with the view when the permissions arrive.
+ */
+function discordImportOpened(
+  manages: boolean,
+  permissions: ReturnType<typeof useMyPermissions>,
+  isOffline: boolean,
+  discordReturn: DiscordReturn,
+) {
+  if (manages) return discordImportView(discordReturn);
+  const gate = (body: ReactNode) => ({
+    key: "discord-import-gate",
+    title: CHAPTER_CHAT_WORDS.discordImportTitle,
+    body,
+  });
+  const retry = () => void permissions.refetch();
+  if (permissions.data !== undefined) {
+    return gate(<DiscordImportGate reason="denied" />);
+  }
+  if (permissions.isError) {
+    return gate(
+      <DiscordImportGate
+        reason="error"
+        error={permissions.error}
+        onRetry={retry}
+      />,
+    );
+  }
+  if (isOffline || permissions.isPaused) {
+    return gate(<DiscordImportGate reason="offline" onRetry={retry} />);
+  }
+  return undefined;
+}
+
 /** Who sees the Chat tab's tools: Channels, and the report queue. */
 function useChatToolAccess() {
   return chatToolAccess(usePermissionList());
 }
 
 const CHANNELS_ENTRY = SETTINGS_INDEX.find((entry) => entry.id === "channels");
-const DISCORD_ENTRY = SETTINGS_INDEX.find(
-  (entry) => entry.id === "discord-import",
-);
 
 /**
  * A channel's own settings where they are today: Chat admin's channel page,
@@ -157,11 +221,18 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
     <Group>
       {manages ? <ChannelsRow onOpen={() => open(channelsView())} /> : null}
       {reviews ? <ReportsRow onOpen={() => open(reportsView())} /> : null}
-      {manages && DISCORD_ENTRY ? (
+      {manages ? (
         <Row
           title={CHAPTER_CHAT_WORDS.discordImport}
-          href={settingWebPath(DISCORD_ENTRY) ?? undefined}
-          trailing={<Opens />}
+          onOpen={() => open(discordImportView())}
+          trailing={
+            <>
+              <RowValue>
+                <DiscordImportRowValue />
+              </RowValue>
+              <Opens />
+            </>
+          }
         />
       ) : null}
     </Group>

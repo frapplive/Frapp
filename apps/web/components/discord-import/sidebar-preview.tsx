@@ -3,10 +3,12 @@
 import { LockGlyph } from "@/components/chat/chat-glyphs";
 import { EYEBROW } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
-import type { PreviewSection } from "./sidebar-groups";
+import {
+  PREVIEW_ROWS,
+  type PreviewSection,
+} from "@repo/hooks/discord-import/sidebar-groups";
 
-/** Rows a section lists before it says how many more it holds. */
-export const PREVIEW_ROWS = 6;
+export { PREVIEW_ROWS };
 
 /**
  * What chat will look like: the channels the import makes, in the sections

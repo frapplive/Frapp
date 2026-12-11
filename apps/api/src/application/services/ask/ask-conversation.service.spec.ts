@@ -544,6 +544,7 @@ describe('AskConversationService', () => {
       expect(history.save).toHaveBeenCalledWith({
         owner: { userId: 'user-1', chapterId: 'chapter-a' },
         conversationId: null,
+        leansOn: false,
         question: 'Make a task for Jordan to book the bus',
         outcome: { answer: (DONE as { answer: unknown }).answer },
         chatAuthorIds: ['author-1', 'author-2'],

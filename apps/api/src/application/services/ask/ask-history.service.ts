@@ -7,10 +7,14 @@ import {
 } from '@nestjs/common';
 import {
   ASK_HISTORY_KEEP_DAYS,
+  ASK_HISTORY_MADE,
+  askHistoryMadeKind,
   askHistoryTitle,
+  type AskHistoryMade,
   type AskAnswer,
   type AskConversation,
   type AskConversationCard,
+  type AskConversationListItem,
   type AskConversationSummary,
   type AskConversationTurn,
 } from '@repo/validation';
@@ -38,6 +42,7 @@ import {
 import { readsOfOldAnswer, type AskHistoryRead } from './ask-history-reads';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Turns the consent sweep reads at a time. */
 const SWEEP_PAGE = 500;
 
@@ -80,6 +85,17 @@ export function askHistoryTurnContext(userId: string): string {
 /** Chats last opened at or before this are gone. */
 export function askHistoryCutoff(now: Date): Date {
   return new Date(now.getTime() - ASK_HISTORY_KEEP_DAYS * DAY_MS);
+}
+
+/**
+ * The cards a turn ended in or came with, by suggestion id: the card in the
+ * answer's place, or the cards under the answer (`AskAnswer.proposals`).
+ */
+export function turnSuggestionIds(outcome: AskHistoryOutcome): string[] {
+  if ('card' in outcome) {
+    return outcome.card.suggestion_id ? [outcome.card.suggestion_id] : [];
+  }
+  return [...(outcome.answer.proposals ?? [])];
 }
 
 function notFound(): NotFoundException {
@@ -196,6 +212,12 @@ export class AskHistoryService implements OnModuleInit {
     chatAuthorIds: readonly string[];
     /** What the answer read (`AskSourcesRead.reads`). */
     reads: readonly AskHistoryRead[];
+    /**
+     * The question was sent with earlier answers' words (`history`), so its
+     * answer may restate them. It is then kept as having read what those
+     * answers read, and is taken out with them when the member loses it.
+     */
+    leansOn?: boolean;
     now: Date;
   }): Promise<AskSavedConversation | null> {
     try {
@@ -240,13 +262,17 @@ export class AskHistoryService implements OnModuleInit {
         });
         if (!conversation) return null;
       }
+      const inherited =
+        input.leansOn === true && 'answer' in input.outcome
+          ? await this.readsOfCarried(conversation.id)
+          : [];
       const record: AskHistoryTurnRecord = {
         question: input.question,
         answer:
           'answer' in input.outcome ? keptAnswer(input.outcome.answer) : null,
         card: 'card' in input.outcome ? input.outcome.card : null,
         removed: false,
-        reads: [...input.reads],
+        reads: [...input.reads, ...inherited],
       };
       const saved = await this.store.appendTurn({
         conversation,
@@ -256,6 +282,7 @@ export class AskHistoryService implements OnModuleInit {
           askHistoryTurnContext(owner.userId),
         ),
         chatAuthorIds: input.chatAuthorIds,
+        suggestionIds: turnSuggestionIds(input.outcome),
         now,
       });
       if (!saved) return null;
@@ -290,23 +317,86 @@ export class AskHistoryService implements OnModuleInit {
     }
   }
 
+  /**
+   * What the chat's earlier answers read, for those a client carries forward
+   * as `history` (`askHistory`: answered, and not from chat; an answer taken
+   * out is carried as nothing). A follow-up that may restate them is kept
+   * with these reads too, so the check on open takes it out with them
+   * (#7369). Chat is never carried, so no author is added.
+   */
+  private async readsOfCarried(
+    conversationId: string,
+  ): Promise<AskHistoryRead[]> {
+    const reads: AskHistoryRead[] = [];
+    for (const row of await this.store.listTurns(conversationId)) {
+      const record = this.openTurn(row);
+      const answer = record?.answer;
+      if (!record || record.removed || !answer) continue;
+      if (answer.status !== 'answered' || answer.read_chat === true) continue;
+      if (answer.sources.some((source) => source.kind === 'chat')) continue;
+      reads.push(...(record.reads ?? readsOfOldAnswer(answer, false)));
+    }
+    return reads;
+  }
+
   /** The member's chats in this chapter, newest opened first. */
   async list(
     owner: AskConversationOwner,
     now: Date,
-  ): Promise<AskConversationSummary[]> {
+  ): Promise<AskConversationListItem[]> {
     const ring = aiStoredTextKeyRing();
     if (ring === null) return [];
     const rows = await this.store.listConversations(
       owner,
       askHistoryCutoff(now),
     );
-    const summaries: AskConversationSummary[] = [];
-    for (const row of rows) {
+    const opened = rows.flatMap((row) => {
       const summary = this.summary(row);
-      if (summary) summaries.push(summary);
+      return summary ? [summary] : [];
+    });
+    if (opened.length === 0) return [];
+    const tallies = await this.store.tallyConversations(
+      opened.map((summary) => summary.id),
+    );
+    const made = await this.madeKinds(
+      owner.chapterId,
+      [...tallies.values()].flatMap((tally) => tally.suggestionIds),
+    );
+    return opened.map((summary) => {
+      const tally = tallies.get(summary.id);
+      const kinds = new Set<AskHistoryMade>();
+      for (const id of tally?.suggestionIds ?? []) {
+        const kind = made.get(id);
+        if (kind) kinds.add(kind);
+      }
+      return {
+        ...summary,
+        questions: tally?.questions ?? 0,
+        made: ASK_HISTORY_MADE.filter((kind) => kinds.has(kind)),
+      };
+    });
+  }
+
+  /**
+   * Which of these cards became a real record, by kind (#7369): read live,
+   * so a card dismissed, expired or still waiting makes nothing.
+   */
+  private async madeKinds(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<Map<string, AskHistoryMade>> {
+    const made = new Map<string, AskHistoryMade>();
+    if (suggestionIds.length === 0) return made;
+    const outcomes = await this.store.findSuggestionOutcomes(
+      chapterId,
+      suggestionIds,
+    );
+    for (const outcome of outcomes) {
+      if (outcome.status !== 'accepted') continue;
+      const kind = askHistoryMadeKind(outcome.kind);
+      if (kind) made.set(outcome.id, kind);
     }
-    return summaries;
+    return made;
   }
 
   /**

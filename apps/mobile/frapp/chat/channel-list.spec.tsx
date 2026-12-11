@@ -51,6 +51,7 @@ vi.mock("@repo/hooks", async () => {
     ...sidebar,
     ...sections,
     ...badge,
+    ARRANGE_CHANNELS_LABEL: "Arrange channels",
     useChapterAccent: () => null,
     useChannels: () => ({
       data: state.channels,
@@ -90,6 +91,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import {
+  ARRANGE_CHANNELS_LABEL,
   FILTER_CHANNELS_LABEL,
   FILTER_CHANNELS_ON_LABEL,
   FOLD_ALL_LABEL,
@@ -150,11 +152,17 @@ describe("the phone's channel list", () => {
   const draw = async (
     holding = false,
     returnTo: { label: string; onSelect: () => void } | null = null,
+    onArrange?: () => void,
   ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ChannelList onOpen={onOpen} holding={holding} returnTo={returnTo} />
+          <ChannelList
+            onOpen={onOpen}
+            onArrange={onArrange}
+            holding={holding}
+            returnTo={returnTo}
+          />
         </FrappUi>,
       );
     });
@@ -406,6 +414,22 @@ describe("the phone's channel list", () => {
     expect(menuItem(UNREAD_ONLY_LABEL).props.accessibilityState.checked).toBe(
       false,
     );
+  });
+
+  it("ends the menu with Arrange channels for who may arrange them (#7696)", async () => {
+    state.channels = chapter(9);
+    const onArrange = vi.fn();
+    await draw(false, null, onArrange);
+    expect(await openFilters()).toEqual([
+      UNREAD_ONLY_LABEL,
+      HIDE_MUTED_LABEL,
+      "separator",
+      FOLD_ALL_LABEL,
+      "separator",
+      ARRANGE_CHANNELS_LABEL,
+    ]);
+    await act(async () => menuItem(ARRANGE_CHANNELS_LABEL).props.onPress());
+    expect(onArrange).toHaveBeenCalledTimes(1);
   });
 
   it("turns each filter on and off through the account's saved preferences", async () => {

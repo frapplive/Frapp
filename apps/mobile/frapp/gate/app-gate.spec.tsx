@@ -135,6 +135,12 @@ describe("the new Frapp's gate on the phone", () => {
     draw();
     expect(showsApp()).toBe(false);
     expect(screenText(tree!)).toBe("");
+    // The still shape of a screen, not a blank ground (3H, #7693).
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityRole === "progressbar",
+      ).length,
+    ).toBeGreaterThan(0);
     expectNoLeaving();
   });
 
