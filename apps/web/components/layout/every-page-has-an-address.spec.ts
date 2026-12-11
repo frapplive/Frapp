@@ -167,6 +167,17 @@ const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
     "The bid confirmation, served at /recruitment/confirm.",
 };
 
+/**
+ * The new tree's pages at an address today's app serves outside
+ * `app/(dashboard)`, which the address table doesn't walk: Start a council
+ * (#7695), today's `(auth)` page, which has no row there either.
+ * Onboarding's addresses are Stage 4's (#6459).
+ */
+const NEW_TREE_OUTSIDE_DASHBOARD: Readonly<Record<string, string>> = {
+  "/x/start-council":
+    "Start a council, served at /start-council, today's (auth) page.",
+};
+
 const NEW_TREE_ROUTES = dashboardRoutes(
   path.resolve(__dirname, "../../app/(frapp)"),
 );
@@ -206,7 +217,8 @@ const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
   (route) =>
     !(route in NEW_TREE_PREVIEW_ONLY) &&
     !(route in NEW_TREE_NEW_ADDRESS) &&
-    !(route in NEW_TREE_PUBLIC),
+    !(route in NEW_TREE_PUBLIC) &&
+    !(route in NEW_TREE_OUTSIDE_DASHBOARD),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
 const keptValues: Readonly<

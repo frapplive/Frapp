@@ -250,4 +250,17 @@ describe("AppGate", () => {
     expect(state.routerReplace).toHaveBeenCalledWith("/messages");
     expect(replace).not.toHaveBeenCalled();
   });
+
+  it("opens a council's Chapters for a council, and sends a chapter home from it (#7695)", () => {
+    state.current = read({ kind: "council" });
+    state.pathname = "/x/chapters";
+    const view = drawGate();
+    expect(pageShows()).toBe(true);
+    view.unmount();
+
+    state.current = read({ kind: "chapter" });
+    drawGate();
+    expect(pageShows()).toBe(false);
+    expect(state.routerReplace).toHaveBeenCalledWith("/messages");
+  });
 });

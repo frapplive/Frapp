@@ -37,6 +37,11 @@ export const NEW_FRAPP_PREFIX = "/x";
  * itself is not served: it is Resources' Backwork view, so the switch sends
  * it to `/documents?view=backwork` (`backworkRedirects`).
  *
+ * `/chapters` is a council's Chapters, its home (3H step 3, #7695), and
+ * `/start-council` Start a council, which sits outside the shell and its
+ * account gate (`app/(frapp)/(standalone)/x/`): a founder may have no
+ * chapter yet.
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
@@ -54,6 +59,8 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/profile",
   "/settings",
   "/whats-new",
+  "/chapters",
+  "/start-council",
   "/gallery",
 ]);
 

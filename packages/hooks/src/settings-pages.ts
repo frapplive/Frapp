@@ -1,3 +1,4 @@
+import { COUNCIL_SETTINGS_COPY } from "@repo/validation";
 import {
   SETTINGS_INDEX,
   SETTINGS_PAGE_VIEWS,
@@ -281,16 +282,20 @@ export function settingsPagePath(page: SettingsPage): string {
  * What decides which pages a viewer has: the search's context, with the
  * platform drawing them, so web never lists a setting only the phone has
  * (Push notifications) and the reverse falls to the web dashboard as the
- * phone's search does. `council` is a council's space (#5933): its few
- * settings are on one page of today's app, so it has no Chapter pages
- * here, as Find and the phone's search leave its Settings out.
+ * phone's search does. `council` is a council's space (#5933): on web its
+ * Chapter group holds only what a council's routes serve (`council` on an
+ * entry, 3H step 3, #7695), its profile, Logs and Roles; the phone has no
+ * council settings in the new look (Paul, 2026-12-11: a council is web
+ * only), and Find leaves a council's Settings out.
  */
 export type SettingsPagesContext = Omit<SettingsSearchContext, "area"> & {
   council?: boolean;
 };
 
 function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
-  if (ctx.council && entry.area === "chapter") return false;
+  if (ctx.council && entry.area === "chapter") {
+    if (ctx.platform !== "web" || !entry.council) return false;
+  }
   return isSettingListed(entry, ctx);
 }
 
@@ -380,7 +385,15 @@ export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
       (entry) => entry.home.page,
     ),
   );
-  return SETTINGS_PAGES.filter((page) => listed.has(page.id));
+  const pages = SETTINGS_PAGES.filter((page) => listed.has(page.id));
+  // A council's profile is the council's, by name (today's Council settings).
+  return ctx.council
+    ? pages.map((page) =>
+        page.id === "chapter-profile"
+          ? { ...page, title: COUNCIL_SETTINGS_COPY.profile }
+          : page,
+      )
+    : pages;
 }
 
 /** The Chapter group's pages of a viewer's list. */
@@ -426,9 +439,7 @@ export function searchSettingsPages(
   ctx: SettingsPagesContext,
 ): SettingsMatchGroup[] {
   const matches = withHomeHints(
-    searchSettings(query, ctx).filter(
-      (match) => !(ctx.council && match.entry.area === "chapter"),
-    ),
+    searchSettings(query, ctx).filter((match) => listedHere(match.entry, ctx)),
   );
   return (["personal", "chapter"] as const)
     .map((area) => ({

@@ -57,6 +57,26 @@ function DocumentLink({ href, children }: { href: string; children: string }) {
 }
 
 /**
+ * The Terms checkbox's words: the owner-approved sentence with its two
+ * documents as links. Every create that asks for the Terms draws it (the
+ * Terms page, Start a council #7695).
+ */
+export function AcceptanceLabel() {
+  const parts = splitAcceptanceLabel();
+  return parts ? (
+    <>
+      {parts[0]}
+      <DocumentLink href={TERMS_URL}>{TERMS}</DocumentLink>
+      {parts[1]}
+      <DocumentLink href={PRIVACY_URL}>{PRIVACY}</DocumentLink>
+      {parts[2]}
+    </>
+  ) : (
+    LEGAL_ACCEPTANCE_LABEL
+  );
+}
+
+/**
  * The Terms, asked of a member who has not agreed to the current ones
  * (#2302), in the new look. It stands in place of the app: nothing behind it
  * is drawn, and nothing dismisses it but agreeing, signing out or deleting
@@ -80,7 +100,6 @@ export function TermsPage() {
   // about to go, and a second press would only race it.
   const agreeing = acceptTerms.isPending || acceptTerms.isSuccess;
   const busy = agreeing || leave.leaving !== null;
-  const parts = splitAcceptanceLabel();
 
   async function agree(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -130,17 +149,7 @@ export function TermsPage() {
             setError(null);
           }}
         >
-          {parts ? (
-            <>
-              {parts[0]}
-              <DocumentLink href={TERMS_URL}>{TERMS}</DocumentLink>
-              {parts[1]}
-              <DocumentLink href={PRIVACY_URL}>{PRIVACY}</DocumentLink>
-              {parts[2]}
-            </>
-          ) : (
-            LEGAL_ACCEPTANCE_LABEL
-          )}
+          <AcceptanceLabel />
         </Checkbox>
         {error ? (
           <p role="alert" className="fr:text-label fr:text-bad">

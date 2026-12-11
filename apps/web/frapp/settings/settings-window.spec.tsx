@@ -202,12 +202,26 @@ describe("the Settings window", () => {
     expect(screen.getByText("chat page: blocked")).toBeInTheDocument();
   });
 
-  it("gives a council no Chapter group (#5933)", () => {
+  it("gives a council its profile, Roles and Logs under Chapter (#7695)", () => {
     state.permissions = ["*"];
     state.council = true;
     render(<SettingsWindow area="personal" />);
-    expect(list().queryByText("Chapter")).toBeNull();
-    expect(list().getAllByRole("button")).toHaveLength(6);
+    // The six under User, then the council's three: what its routes serve.
+    expect(
+      list()
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual([
+      "Notifications",
+      "Chat",
+      "Appearance",
+      "Linked apps",
+      "Frapp Intelligence",
+      "Account",
+      "Council profile",
+      "Roles and permissions",
+      "Logs",
+    ]);
   });
 
   it("calls nothing someone else's until the AI read answers", () => {

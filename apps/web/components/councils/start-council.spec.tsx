@@ -47,13 +47,7 @@ vi.mock("@/components/onboarding/school-step", () => ({
   ),
 }));
 
-import {
-  StartCouncil,
-  councilDraftProblem,
-  councilNameValue,
-  delegateRoleName,
-  type CouncilDraft,
-} from "./start-council";
+import { StartCouncil, delegateRoleName } from "./start-council";
 
 const RPI = {
   id: "school-rpi",
@@ -70,15 +64,6 @@ const mine = (school = RPI) => ({
   verified_at: "2026-11-20T00:00:00Z",
 });
 
-const DRAFT: CouncilDraft = {
-  schoolId: RPI.id,
-  type: "ifc",
-  name: null,
-  titleKey: "president",
-  customTitle: "",
-  accepted: true,
-};
-
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.schools = {
@@ -90,36 +75,6 @@ beforeEach(() => {
   mocks.memberships = [];
   mocks.composerRole = [];
   mocks.create.mockResolvedValue({ id: "council-1", name: "RPI IFC" });
-});
-
-describe("the council name", () => {
-  it("offers the type's default at the school until the founder types one", () => {
-    expect(councilNameValue(DRAFT, RPI)).toBe("RPI IFC");
-    expect(councilNameValue({ ...DRAFT, type: "panhellenic" }, RPI)).toBe(
-      "RPI Panhellenic",
-    );
-    expect(councilNameValue({ ...DRAFT, name: "" }, RPI)).toBe("");
-    expect(councilNameValue({ ...DRAFT, type: null }, RPI)).toBe("");
-  });
-});
-
-describe("councilDraftProblem", () => {
-  it("names the first thing missing, in the form's order", () => {
-    expect(councilDraftProblem({ ...DRAFT, type: null }, "x")?.field).toBe(
-      "type",
-    );
-    expect(councilDraftProblem(DRAFT, "  ")?.field).toBe("name");
-    expect(councilDraftProblem({ ...DRAFT, titleKey: null }, "x")?.field).toBe(
-      "title",
-    );
-    expect(
-      councilDraftProblem({ ...DRAFT, titleKey: "custom" }, "x")?.field,
-    ).toBe("customTitle");
-    expect(councilDraftProblem({ ...DRAFT, accepted: false }, "x")?.field).toBe(
-      "terms",
-    );
-    expect(councilDraftProblem(DRAFT, "RPI IFC")).toBeNull();
-  });
 });
 
 describe("delegateRoleName", () => {

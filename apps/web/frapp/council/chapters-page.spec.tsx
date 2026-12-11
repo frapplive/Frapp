@@ -1,0 +1,299 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/** A council's Chapters in the new Frapp (3H step 3, #7695). */
+const state = vi.hoisted(() => ({
+  permissions: ["*"] as string[],
+  kind: "council" as "chapter" | "council",
+  chapters: {
+    data: undefined as unknown,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    error: null as unknown,
+  },
+  candidates: [] as unknown[],
+  council: { verified: false, council_type: "ifc", name: "RPI IFC" } as
+    | Record<string, unknown>
+    | undefined,
+  decide: vi.fn(),
+  invite: vi.fn(),
+  refetch: vi.fn(),
+  push: vi.fn(),
+  chaptersEnabled: [] as (boolean | undefined)[],
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCouncilChapters: (options?: { enabled?: boolean }) => {
+    state.chaptersEnabled.push(options?.enabled);
+    return { ...state.chapters, refetch: state.refetch };
+  },
+  useCouncilInviteCandidates: () => ({
+    data: state.candidates,
+    isPending: false,
+    isError: false,
+  }),
+  useCouncil: () => ({ data: state.council }),
+  useCurrentChapter: () => ({
+    data: {
+      id: "council-1",
+      name: "RPI IFC",
+      kind: state.kind,
+      university: "Rensselaer Polytechnic Institute",
+    },
+  }),
+  useDecideCouncilChapter: () => ({ mutateAsync: state.decide }),
+  useInviteChapter: () => ({ mutateAsync: state.invite, isPending: false }),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push }),
+}));
+
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: {
+      permissions: state.permissions,
+      enabledModules: {},
+      kind: state.kind,
+    },
+  }),
+}));
+
+// The Directory's invite has its own spec; here it says whether it's open.
+vi.mock("../directory/invite-dialog", () => ({
+  InviteDialog: ({ open }: { open: boolean }) =>
+    open ? <p>inviting delegates</p> : null,
+}));
+
+const { ChaptersPage } = await import("./chapters-page");
+
+const listing = {
+  org_archetype: "ifc",
+  university: "Rensselaer Polytechnic Institute",
+};
+
+function row(
+  id: string,
+  name: string,
+  status: string,
+  side: "chapter" | "council" = "council",
+) {
+  return {
+    chapter: { id: `chapter-${id}`, name, ...listing },
+    link: { id: `link-${id}`, status, proposed_by_side: side },
+  };
+}
+
+const ROWS = [
+  row("1", "Sigma Tau", "proposed", "chapter"),
+  row("2", "Northfield", "accepted"),
+  row("3", "Theta Xi", "suspended"),
+  row("4", "Omega Pi", "proposed", "council"),
+];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.permissions = ["*"];
+  state.kind = "council";
+  state.chapters = {
+    data: ROWS,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    error: null,
+  };
+  state.candidates = [];
+  state.council = { verified: false, council_type: "ifc", name: "RPI IFC" };
+  state.decide.mockResolvedValue({});
+  state.invite.mockResolvedValue({});
+  state.chaptersEnabled = [];
+});
+
+function section(title: RegExp) {
+  return screen.getByText(title).closest("section") as HTMLElement;
+}
+
+describe("a council's Chapters", () => {
+  it("names the council and lists requests, members and invites", () => {
+    render(<ChaptersPage />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Chapters" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/RPI IFC · Interfraternity Council/),
+    ).toBeInTheDocument();
+    expect(within(section(/Waiting on you/)).getByText("Sigma Tau")).toBeTruthy();
+    const members = section(/Member chapters/);
+    expect(within(members).getByText("Northfield")).toBeTruthy();
+    expect(within(members).getByText(/Suspended/)).toBeTruthy();
+    expect(within(section(/^Invited$/)).getByText("Omega Pi")).toBeTruthy();
+    expect(screen.getByText(/isn't verified yet/)).toBeInTheDocument();
+  });
+
+  it("accepts a request with its one button", async () => {
+    render(<ChaptersPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Accept: Sigma Tau" }),
+    );
+    expect(state.decide).toHaveBeenCalledWith({
+      linkId: "link-1",
+      status: "accepted",
+    });
+  });
+
+  it("declines a request from its menu", async () => {
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(screen.getByRole("button", { name: "More for Sigma Tau" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Decline/ }));
+    expect(state.decide).toHaveBeenCalledWith({
+      linkId: "link-1",
+      status: "declined",
+    });
+  });
+
+  it("asks before removing a member chapter", async () => {
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(
+      screen.getByRole("button", { name: "More for Northfield" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Remove from council/ }),
+    );
+    expect(state.decide).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", {
+      name: "Remove Northfield from the council?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Remove from council" }),
+    );
+    expect(state.decide).toHaveBeenCalledWith({
+      linkId: "link-2",
+      status: "ended",
+    });
+  });
+
+  it("asks before suspending, and reinstates a suspended one at once", async () => {
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(
+      screen.getByRole("button", { name: "More for Northfield" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: /Suspend/ }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Suspend Northfield?",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Suspend" }));
+    expect(state.decide).toHaveBeenLastCalledWith({
+      linkId: "link-2",
+      status: "suspended",
+    });
+
+    await user.click(screen.getByRole("button", { name: "More for Theta Xi" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Reinstate/ }));
+    expect(state.decide).toHaveBeenLastCalledWith({
+      linkId: "link-3",
+      status: "accepted",
+    });
+  });
+
+  it("cancels an invite from its menu", async () => {
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(screen.getByRole("button", { name: "More for Omega Pi" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Cancel invite/ }),
+    );
+    expect(state.decide).toHaveBeenCalledWith({
+      linkId: "link-4",
+      status: "ended",
+    });
+  });
+
+  it("invites a chapter from the header's list, suggested ones first", async () => {
+    state.candidates = [
+      { chapter: { id: "chapter-9", name: "Delta Rho", ...listing }, offered: false },
+      { chapter: { id: "chapter-8", name: "Alpha Kappa", ...listing }, offered: true },
+    ];
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(screen.getByRole("button", { name: "Invite a chapter" }));
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      expect.stringContaining("Alpha Kappa"),
+      expect.stringContaining("Delta Rho"),
+    ]);
+    await user.click(options[1]!);
+    expect(state.invite).toHaveBeenCalledWith("chapter-9");
+  });
+
+  it("opens Invite delegates and Council settings from its menu", async () => {
+    const user = userEvent.setup();
+    render(<ChaptersPage />);
+    await user.click(screen.getByRole("button", { name: "More for Chapters" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Invite delegates/ }),
+    );
+    expect(screen.getByText("inviting delegates")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More for Chapters" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Council settings/ }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/settings/chapter");
+  });
+
+  it("shows a delegate the member chapters alone, with nothing to do", () => {
+    state.permissions = ["members:view"];
+    render(<ChaptersPage />);
+    expect(screen.getByText("Northfield")).toBeInTheDocument();
+    expect(screen.queryByText("Sigma Tau")).toBeNull();
+    expect(screen.queryByText("Omega Pi")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Invite a chapter" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
+    expect(screen.queryByText(/isn't verified yet/)).toBeNull();
+  });
+
+  it("says when there are no chapters yet, and how they join", () => {
+    state.chapters.data = [];
+    render(<ChaptersPage />);
+    expect(screen.getByText(/No chapters yet\. Invite your school's/)).toBeTruthy();
+  });
+
+  it("draws a skeleton while loading and a retry when the read fails", async () => {
+    state.chapters = {
+      data: undefined,
+      isPending: true,
+      isError: false,
+      isFetching: true,
+      error: null,
+    };
+    const { rerender } = render(<ChaptersPage />);
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+
+    state.chapters = {
+      data: undefined,
+      isPending: false,
+      isError: true,
+      isFetching: false,
+      error: { status: 503 },
+    };
+    rerender(<ChaptersPage />);
+    expect(screen.getByText("Couldn't load your chapters")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("never reads a council route in a chapter's space", () => {
+    state.kind = "chapter";
+    render(<ChaptersPage />);
+    expect(state.chaptersEnabled.every((enabled) => enabled === false)).toBe(
+      true,
+    );
+    expect(screen.queryByRole("button", { name: "Invite a chapter" })).toBeNull();
+  });
+});

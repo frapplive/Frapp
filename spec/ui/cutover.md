@@ -95,6 +95,7 @@ answers, which is a page of member data on screen first. What the gate does with
 | Roles grant nothing in an only chapter         | Hands the account to today's `/no-access`                                         | Its own page, in place of the app: "No access yet", Check again, Sign out |
 | Joined, but the welcome was never finished     | Hands the account to today's `/welcome`, except on Settings                       | Hands the account to today's `/welcome`                                   |
 | A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
+| A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (a council is web only, 2026-12-11)   |
 
 Joining, the welcome and the no-access page are onboarding's screens (Stage 4), so the gate hands
 the account to the ones that exist and draws none of its own. The one it has to draw is the

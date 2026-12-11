@@ -9,7 +9,6 @@ import {
   useAccessibleChapters,
   useCreateCouncil,
   useMySchools,
-  type MySchool,
 } from "@repo/hooks";
 import {
   COUNCIL_CUSTOM_TITLE_KEY,
@@ -17,9 +16,13 @@ import {
   COUNCIL_PROFILES,
   COUNCIL_TITLE_MAX,
   COUNCIL_TYPES,
+  EMPTY_COUNCIL_DRAFT,
   SCHOOL_STEP_COPY,
-  defaultCouncilName,
+  councilDraftProblem,
+  councilNameValue,
   pickableCouncilTitles,
+  type CouncilDraft,
+  type CouncilDraftField,
   type CouncilType,
 } from "@repo/validation";
 import { AuthScreen } from "@/components/auth/auth-screen";
@@ -41,60 +44,10 @@ import {
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { CREATE_CHAPTER_PATH } from "@/lib/auth/join-visit";
 import { asArray } from "@/lib/utils";
-import { START_COUNCIL_COPY as COPY } from "@/components/councils/council-copy";
+import { START_COUNCIL_COPY as COPY } from "@repo/validation";
 
 /** Where the founder lands: the new council's chat, as a chapter's does. */
 const COUNCIL_LANDING_PATH = "/chat";
-
-/** What the form holds; `name` is `null` until the founder types one. */
-export interface CouncilDraft {
-  schoolId: string | null;
-  type: CouncilType | null;
-  name: string | null;
-  titleKey: string | null;
-  customTitle: string;
-  accepted: boolean;
-}
-
-export type CouncilDraftField =
-  "school" | "type" | "name" | "title" | "customTitle" | "terms";
-
-const EMPTY_DRAFT: CouncilDraft = {
-  schoolId: null,
-  type: null,
-  name: null,
-  titleKey: null,
-  customTitle: "",
-  accepted: false,
-};
-
-/**
- * The name field's value: the founder's own once typed, else the type's
- * default at their school ("RPI IFC"), which follows the type they pick.
- */
-export function councilNameValue(
-  draft: CouncilDraft,
-  school: MySchool["school"] | undefined,
-): string {
-  if (draft.name !== null) return draft.name;
-  if (!draft.type || !school) return "";
-  return defaultCouncilName(draft.type, school.short_name || school.name);
-}
-
-/** The first thing missing, in the form's order, or null when it can go. */
-export function councilDraftProblem(
-  draft: CouncilDraft,
-  name: string,
-): { field: CouncilDraftField; message: string } | null {
-  if (!draft.schoolId) return { field: "school", message: COPY.noSchool };
-  if (!draft.type) return { field: "type", message: COPY.typeRequired };
-  if (!name.trim()) return { field: "name", message: COPY.nameRequired };
-  if (!draft.titleKey) return { field: "title", message: COPY.titleRequired };
-  if (draft.titleKey === COUNCIL_CUSTOM_TITLE_KEY && !draft.customTitle.trim())
-    return { field: "customTitle", message: COPY.customTitleRequired };
-  if (!draft.accepted) return { field: "terms", message: COPY.termsRequired };
-  return null;
-}
 
 /**
  * Start a council (#5933; `school-layer.md` § 5.3, Winston's rules): any
@@ -127,7 +80,7 @@ export function StartCouncil() {
   const createCouncil = useCreateCouncil();
   const selectChapter = useSelectChapter();
   const { confirmDrop, confirmDropDialog } = useConfirmDropBulkUploads();
-  const [draft, setDraft] = useState<CouncilDraft>(EMPTY_DRAFT);
+  const [draft, setDraft] = useState<CouncilDraft>(EMPTY_COUNCIL_DRAFT);
   const [problem, setProblem] = useState<{
     field: CouncilDraftField;
     message: string;

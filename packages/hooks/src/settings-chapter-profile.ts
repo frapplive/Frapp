@@ -226,12 +226,16 @@ export function chatBackgroundValue(
  * The phone's Chapter settings reads the same through its own
  * `useChapterTab` (`apps/mobile/lib/settings/chapter-tab.ts`), which goes
  * with today's screens at the cutover's sweep.
+ *
+ * A council (`council: true`, web's Council profile, #7695) never asks for
+ * the config: the route refuses a council, and its page draws only what
+ * the profile routes serve.
  */
-export function useChapterProfileSettings() {
+export function useChapterProfileSettings(options?: { council?: boolean }) {
   const permissions = usePermissionList();
   const canView = can("chapter-config:view", permissions);
   const chapterQuery = useCurrentChapter();
-  const configQuery = useOrgConfig({ enabled: canView });
+  const configQuery = useOrgConfig({ enabled: canView && !options?.council });
   const chapter = chapterQuery.data;
   const config = configQuery.data;
   const name = chapter?.name ?? "";

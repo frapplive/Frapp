@@ -31,7 +31,7 @@ import { denseListClassName } from "@/components/shared/table-controls";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { COUNCIL_HOME_COPY } from "@/components/councils/council-copy";
+import { COUNCIL_HOME_COPY } from "@repo/validation";
 import { useDebouncedValue } from "@/lib/hooks/use-debounced-value";
 import { useNavPermissions } from "@/lib/hooks/use-nav-permissions";
 import { useTenantKind } from "@/lib/hooks/use-tenant-kind";

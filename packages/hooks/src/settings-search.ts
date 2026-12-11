@@ -191,6 +191,15 @@ export type SettingEntry = {
   newSettingsOnly?: true;
   /** Listed only where the server has AI. */
   needsAi?: boolean;
+  /**
+   * A council has it too, in the new Settings on web (3H step 3, #7695):
+   * the few Chapter settings a council's routes serve, its name, logo and
+   * accent (`PATCH /v1/chapters/current` and the logo routes), its Logs and
+   * its Roles. Every other Chapter setting reads the chapter's config,
+   * semesters, billing or pledge classes, which a council is refused, so a
+   * council's list leaves it out (`settingsPagesFor`).
+   */
+  council?: true;
   web?: {
     /** Chapter settings `?tab=`, or Settings `?section=`. */
     page: string;
@@ -312,6 +321,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter name",
     area: "chapter",
     section: "Chapter",
+    council: true,
     home: { page: "chapter-profile" },
     keywords: ["name", "rename", "organization name", "fraternity", "sorority"],
     requires: CONFIG,
@@ -365,6 +375,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Logo",
     area: "chapter",
     section: "Chapter",
+    council: true,
     home: { page: "chapter-profile", view: "mark" },
     keywords: ["crest", "image", "picture", "icon", "emblem", "chapter mark"],
     requires: CONFIG,
@@ -403,6 +414,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Accent color",
     area: "chapter",
     section: "Chapter",
+    council: true,
     home: { page: "chapter-profile", view: "accent" },
     keywords: ["color", "colour", "theme", "brand", "branding", "tint"],
     requires: CONFIG,
@@ -722,6 +734,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Logs",
     area: "chapter",
     section: "Logs",
+    council: true,
     home: { page: "logs" },
     keywords: ["audit", "audit log", "history", "changes", "who changed"],
     requires: CHAPTER_LOGS_PERMISSIONS,
@@ -808,6 +821,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Roles",
     area: "chapter",
     section: "Roles",
+    council: true,
     home: { page: "roles" },
     keywords: [
       "role",
@@ -831,6 +845,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "New role",
     area: "chapter",
     section: "Roles",
+    council: true,
     home: { page: "roles" },
     keywords: ["create role", "add role", "make a role", "new position"],
     requires: ["roles:manage"],
