@@ -414,6 +414,19 @@ On the phone, with VoiceOver or TalkBack on, a toast that has an action does not
 It stays through a move to another screen too, so a screen that offers an action in a toast makes sure the action still makes sense from anywhere, or takes its toast down when it leaves.
 Without a screen reader the phone shows no Dismiss; on Android a toast with an action stays as long as the person's "Time to take action" setting asks, and never less than five seconds.
 
+## Onboarding
+
+### House
+
+The house of rooms (#6559; boards `L-House2`, `M-Found`, `N-InviteStates`, `N-PhoneStates`, `N-WebDesktop`, `O-Paths`): the chapter as a house, carried on every onboarding screen and the officer checklist.
+One floor per class with the oldest at the top and the newest on the ground floor by the door; a lit room with a face (initials without a photo) for each member, a dark room for each personal invite still waiting, your room by the door in the chapter's colour, the chapter's mark in the gable.
+Alumni are never drawn, a class with no one active has no floor, and a member with no class (and, until an invite carries a class, everyone invited) sits on an unlabelled floor above the ground floor.
+Who lives where is `layoutHouse` in `@repo/hooks/house-layout`, so web (`apps/web/frapp/onboarding/house.tsx`) and the phone (`apps/mobile/frapp/onboarding/house.tsx`) draw one house; it reads `GET /v1/house` through `useHouse` and `houseInputFrom`.
+
+Its seven states are one value: `blueprint` (the founder's empty outline), `building` (the lights come on, one by one), `lit`, `arriving` (your room, with a ring and one ripple through the house), `greyed` (an expired invite: the lights go grey and your room loses its colour), `outline` (the gold outline, Frapp speaking before it knows you) and `newFaces` (back after time away, the members who joined since ringed).
+It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
+Its motion is opacity and transform only, from one clock: the Web Animations API on web, one Reanimated clock on the UI thread on the phone.
+
 ## On the phone
 
 The phone has every component above, under the same name.

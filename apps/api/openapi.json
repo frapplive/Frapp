@@ -15827,6 +15827,43 @@
         ]
       }
     },
+    "/v1/house": {
+      "get": {
+        "operationId": "HouseController_read_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The chapter's house: its classes oldest first, its active members, and how many invites wait",
+        "tags": [
+          "House"
+        ]
+      }
+    },
     "/v1/groups": {
       "get": {
         "operationId": "ChapterGroupController_list_v1",
@@ -44321,6 +44358,99 @@
           "member_id",
           "pledge_class_id",
           "fraternal_position"
+        ]
+      },
+      "HouseClassDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The class's name as the chapter writes it."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "HouseMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The membership id."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A signed address for their photo, or null for initials."
+          },
+          "pledge_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Their class, one of `classes`, or null: they sit on the unlabelled floor."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they joined the chapter, so a member back after time away sees who is new."
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "display_name",
+          "avatar_url",
+          "pledge_class_id",
+          "joined_at"
+        ]
+      },
+      "HouseDto": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "description": "The chapter's classes, oldest first: the top floor first, the newest on the ground floor.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseClassDto"
+            }
+          },
+          "members": {
+            "description": "The chapter's active members, in the chapter's fraternal order within each class.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseMemberDto"
+            }
+          },
+          "invited_pending": {
+            "type": "number",
+            "description": "How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who."
+          },
+          "viewer_member_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The caller's own membership, whose room is by the door, or null when the caller is an alumnus."
+          }
+        },
+        "required": [
+          "classes",
+          "members",
+          "invited_pending",
+          "viewer_member_id"
         ]
       },
       "ChapterGroupDto": {

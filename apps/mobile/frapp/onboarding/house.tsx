@@ -1,0 +1,467 @@
+import { useEffect, useMemo } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from "react-native-reanimated";
+import Svg, { Path } from "react-native-svg";
+import {
+  blueprintHouseInput,
+  houseBuildDuration,
+  houseIsOutline,
+  layoutHouse,
+  type HouseInput,
+  type HouseLayout,
+  type HouseRoom,
+  type HouseState,
+} from "@repo/hooks/house-layout";
+import { houseWords } from "@repo/validation";
+import { ChapterMark } from "../shell/chapter-mark";
+import { color, elevation, house, motion, opacity, text } from "../theme";
+import { Face } from "../ui/face";
+import { useAccent, useUi } from "../ui/provider";
+
+/**
+ * The house of rooms on the phone (Cutover 4.1, #6559): web's
+ * `apps/web/frapp/onboarding/house.tsx`, drawn from the same layout
+ * (`layoutHouse` in `@repo/hooks`), so the two apps show one house. One floor
+ * per class, oldest at the top; a lit room per member who is home, a dark one
+ * per invite still waiting; the chapter's mark in the gable; your room by the
+ * door in the chapter's colour.
+ *
+ * Motion runs on the UI thread from one shared clock: each room reads the
+ * clock and its own place in the order, so 47 rooms lighting cost one timing
+ * animation, not 47 timers on the JS thread. Reduce Motion shows the still
+ * house, and nothing waits on the motion.
+ */
+export function House({
+  input,
+  state,
+  chapter,
+  width,
+  tintFor,
+}: {
+  input?: HouseInput | null;
+  state: HouseState;
+  chapter?: {
+    name: string | null;
+    branding?: Record<string, unknown> | null;
+    logoUrl?: string | null;
+  } | null;
+  /** The width to draw it at; its own size when left out. */
+  width?: number;
+  tintFor?: (userId: string) => { fill: string; text: string } | null;
+}) {
+  const outline = houseIsOutline(state);
+  const layout = useMemo(
+    // The outlines are the house before anyone is known: always the empty one.
+    () => layoutHouse(input && !outline ? input : blueprintHouseInput(), house),
+    [input, outline],
+  );
+  const { reduceMotion } = useUi();
+  const accent = useAccent();
+  const scale = width ? width / layout.width : 1;
+  const words = houseWords(layout.home, layout.total);
+
+  const span = runLength(layout, state);
+  // The clock, in ms: at `span` the house is at rest.
+  const clock = useSharedValue(reduceMotion ? span : 0);
+  const breath = useSharedValue(1);
+  useEffect(() => {
+    cancelAnimation(clock);
+    cancelAnimation(breath);
+    if (reduceMotion || span === 0) {
+      clock.value = span;
+      breath.value = 1;
+      return;
+    }
+    clock.value = 0;
+    clock.value = withTiming(span, { duration: span, easing: Easing.linear });
+    breath.value = withRepeat(
+      withTiming(opacity.away, {
+        duration: house.breathe / 2,
+        easing: Easing.inOut(Easing.ease),
+      }),
+      -1,
+      true,
+    );
+    return () => {
+      cancelAnimation(clock);
+      cancelAnimation(breath);
+    };
+  }, [clock, breath, span, state, reduceMotion, layout]);
+
+  const mine = layout.rooms.find((room) => room.kind === "mine") ?? null;
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={outline ? words.outline : words.home}
+      testID={`house-${state}`}
+      style={{ width: layout.width * scale, height: layout.height * scale }}
+    >
+      <View
+        style={[
+          styles.frame,
+          {
+            width: layout.width,
+            height: layout.height,
+            transform: [
+              { translateX: (layout.width * (scale - 1)) / 2 },
+              { translateY: (layout.height * (scale - 1)) / 2 },
+              { scale },
+            ],
+          },
+        ]}
+      >
+        <HouseFrame
+          layout={layout}
+          outline={outline}
+          gold={state === "outline"}
+          clock={clock}
+          state={state}
+        />
+        {outline ? null : (
+          <View
+            style={[
+              styles.gable,
+              {
+                left: layout.gable.x,
+                top: layout.gable.y,
+                width: layout.gable.width,
+                height: layout.gable.height,
+              },
+            ]}
+          >
+            <ChapterMark
+              name={chapter?.name ?? null}
+              branding={chapter?.branding ?? null}
+              logoUrl={chapter?.logoUrl ?? null}
+              size="house"
+            />
+          </View>
+        )}
+        {layout.rooms.map((room) => (
+          <Room
+            key={room.key}
+            room={room}
+            state={state}
+            clock={clock}
+            breath={breath}
+            mine={mine}
+            accentEdge={accent.primary}
+            tint={
+              room.resident?.userId
+                ? (tintFor?.(room.resident.userId) ?? null)
+                : null
+            }
+          />
+        ))}
+        {outline
+          ? null
+          : layout.floors.map((floor) =>
+              floor.label ? (
+                <Text
+                  key={floor.key}
+                  numberOfLines={1}
+                  style={[
+                    styles.label,
+                    floor.ground && state !== "greyed" && styles.labelGround,
+                    {
+                      left: layout.labelX,
+                      top: floor.labelY - CAPTION_MIDDLE,
+                      maxWidth: house.labelWidth,
+                    },
+                  ]}
+                >
+                  {floor.label}
+                </Text>
+              ) : null,
+            )}
+      </View>
+    </View>
+  );
+}
+
+/** How long a state's motion runs, in ms; 0 for a state that holds still. */
+function runLength(layout: HouseLayout, state: HouseState): number {
+  if (state === "building") {
+    return motion.context.duration + houseBuildDuration(layout, house);
+  }
+  if (state === "arriving") {
+    return motion.signature.duration + house.ring + house.wave;
+  }
+  if (state === "newFaces")
+    return motion.context.duration + motion.signature.duration;
+  return 0;
+}
+
+/** The roof, the chimney, the body and the door. */
+function HouseFrame({
+  layout,
+  outline,
+  gold,
+  clock,
+  state,
+}: {
+  layout: HouseLayout;
+  outline: boolean;
+  gold: boolean;
+  clock: SharedValue<number>;
+  state: HouseState;
+}) {
+  const { roof, body, door, chimney } = layout;
+  const line = gold
+    ? color.houseGold
+    : outline
+      ? color.houseBlueprint
+      : color.houseRoofEdge;
+  const dash = outline ? [house.dash, house.dash] : undefined;
+  const building = state === "building";
+  // The house rises into place as it is built.
+  const rise = useAnimatedStyle(() => {
+    if (!building) return { opacity: 1, transform: [{ translateY: 0 }] };
+    const done = Math.min(1, clock.value / motion.context.duration);
+    return {
+      opacity: done,
+      transform: [{ translateY: (1 - done) * house.roomGap * 3 }],
+    };
+  });
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, rise]}>
+      <Svg
+        width={layout.width}
+        height={layout.height}
+        style={StyleSheet.absoluteFill}
+      >
+        <Path
+          d={`M${roof.left} ${roof.eave} L${roof.ridgeX} ${roof.top} L${roof.right} ${roof.eave}Z`}
+          fill={outline ? "none" : color.pane}
+          stroke={line}
+          strokeDasharray={dash}
+        />
+        {outline ? null : (
+          <Path
+            d={`M${chimney.map(([x, y]) => `${x} ${y}`).join(" L")}`}
+            fill={color.pane}
+            stroke={line}
+          />
+        )}
+      </Svg>
+      <View
+        style={[
+          styles.body,
+          outline ? [styles.dashed, { borderColor: line }] : styles.bodySolid,
+          { left: body.x, top: body.y, width: body.width, height: body.height },
+        ]}
+      />
+      <View
+        style={[
+          styles.door,
+          outline ? [styles.dashed, { borderColor: line }] : styles.doorSolid,
+          { left: door.x, top: door.y, width: door.width, height: door.height },
+        ]}
+      />
+    </Animated.View>
+  );
+}
+
+function Room({
+  room,
+  state,
+  clock,
+  breath,
+  mine,
+  accentEdge,
+  tint,
+}: {
+  room: HouseRoom;
+  state: HouseState;
+  clock: SharedValue<number>;
+  breath: SharedValue<number>;
+  mine: HouseRoom | null;
+  accentEdge: string;
+  tint: { fill: string; text: string } | null;
+}) {
+  const outline = houseIsOutline(state);
+  const greyed = state === "greyed";
+  const seat = room.kind === "mine" && !room.resident;
+  const ringed = room.ringed && state === "newFaces";
+  const lights = state === "building" && room.kind !== "dark";
+  const arriving = state === "arriving";
+  const isMine = room.kind === "mine";
+  const delay = motion.context.duration + room.order * house.stagger;
+  // Rooms from your room, for the one wave that runs out from it.
+  const reach =
+    mine && room.kind === "lit"
+      ? Math.round(Math.hypot(room.x - mine.x, room.y - mine.y) / house.room)
+      : 0;
+  const waveAt = motion.signature.duration + reach * house.stagger * 2;
+
+  const animated = useAnimatedStyle(() => {
+    const t = clock.value;
+    if (lights) {
+      // A bulb's flicker: up, nearly out, then on.
+      const p = (t - delay) / house.flicker;
+      const lit = p <= 0 ? 0 : p < 0.35 ? 0.6 : p < 0.5 ? 0.15 : 1;
+      return { opacity: lit, transform: [{ scale: 1 }] };
+    }
+    if (arriving && isMine) {
+      const p = Math.min(1, t / motion.signature.duration);
+      const settle = 1 - Math.pow(1 - p, 3);
+      return { opacity: p, transform: [{ scale: 0.4 + 0.6 * settle }] };
+    }
+    if (arriving && reach > 0) {
+      const p = (t - waveAt) / house.wave;
+      const dip =
+        p <= 0 || p >= 1 ? 1 : 1 - (1 - opacity.away) * Math.sin(Math.PI * p);
+      return { opacity: dip, transform: [{ scale: 1 }] };
+    }
+    if (ringed) {
+      const p = Math.max(
+        0,
+        Math.min(1, (t - motion.context.duration) / motion.signature.duration),
+      );
+      const pop =
+        p < 0.6 ? 0.8 + (0.28 * p) / 0.6 : 1.08 - (0.08 * (p - 0.6)) / 0.4;
+      return {
+        opacity: 1,
+        transform: [{ scale: p === 0 || p === 1 ? 1 : pop }],
+      };
+    }
+    if (seat && !greyed && !outline)
+      return { opacity: breath.value, transform: [{ scale: 1 }] };
+    return { opacity: 1, transform: [{ scale: 1 }] };
+  });
+
+  const ring = useAnimatedStyle(() => {
+    if (!(arriving && isMine)) return { opacity: 0 };
+    const p = (clock.value - motion.context.duration) / house.ring;
+    if (p <= 0 || p >= 1) return { opacity: 0 };
+    const out = 1 - Math.pow(1 - p, 3);
+    return {
+      opacity: 0.9 * (1 - p),
+      transform: [{ scale: 0.6 + (house.ringReach - 0.6) * out }],
+    };
+  });
+
+  const look = outline
+    ? [
+        styles.dashed,
+        {
+          borderColor:
+            state === "outline" ? color.houseGold : color.houseBlueprint,
+        },
+      ]
+    : room.kind === "dark"
+      ? styles.dark
+      : seat
+        ? [
+            styles.dashed,
+            styles.darkFill,
+            { borderColor: greyed ? color.lineStrong : accentEdge },
+          ]
+        : greyed
+          ? styles.grey
+          : [
+              styles.lit,
+              isMine && { borderColor: accentEdge },
+              ringed && [styles.ringed, { borderColor: accentEdge }],
+            ];
+  const shown = !outline && room.resident && room.kind !== "dark";
+  return (
+    <Animated.View
+      testID={`room-${room.kind}`}
+      style={[styles.room, look, { left: room.x, top: room.y }, animated]}
+    >
+      {shown ? (
+        <Face
+          name={room.resident!.name}
+          src={room.resident!.photo}
+          tint={greyed ? null : tint}
+          size="small"
+          away={greyed ? "Away" : null}
+        />
+      ) : null}
+      {arriving && isMine ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.ring, { borderColor: accentEdge }, ring]}
+        />
+      ) : null}
+    </Animated.View>
+  );
+}
+
+/** Half a floor name's line, to centre it on its floor. */
+const CAPTION_MIDDLE = (text("caption").lineHeight ?? 0) / 2;
+
+const styles = StyleSheet.create({
+  frame: { position: "absolute", top: 0, left: 0 },
+  gable: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  body: {
+    position: "absolute",
+    borderWidth: 1,
+    borderRadius: house.bodyRadius,
+  },
+  bodySolid: { backgroundColor: color.pane, borderColor: color.houseEdge },
+  door: {
+    position: "absolute",
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderTopLeftRadius: house.doorRadius,
+    borderTopRightRadius: house.doorRadius,
+  },
+  doorSolid: {
+    backgroundColor: color.houseDoorTop,
+    borderColor: color.houseDoorEdge,
+    ...elevation("doorGlow"),
+  },
+  dashed: { borderStyle: "dashed", borderWidth: 1 },
+  room: {
+    position: "absolute",
+    width: house.room,
+    height: house.room,
+    borderRadius: house.roomRadius,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lit: {
+    borderWidth: 1,
+    backgroundColor: color.houseLit,
+    borderColor: color.houseLitEdge,
+    ...elevation("roomGlow"),
+  },
+  ringed: { borderWidth: 2 },
+  dark: {
+    borderWidth: 1,
+    backgroundColor: color.houseDark,
+    borderColor: color.houseDarkEdge,
+  },
+  darkFill: { backgroundColor: color.houseDark },
+  grey: {
+    borderWidth: 1,
+    backgroundColor: color.houseGrey,
+    borderColor: color.houseGreyEdge,
+  },
+  ring: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: house.room,
+    borderWidth: 2,
+  },
+  label: { position: "absolute", ...text("caption"), color: color.textOff },
+  labelGround: { color: color.textMuted },
+});

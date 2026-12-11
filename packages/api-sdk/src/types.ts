@@ -4815,6 +4815,23 @@ export interface paths {
         patch: operations["PledgeClassController_rename_v1"];
         trace?: never;
     };
+    "/v1/house": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chapter's house: its classes oldest first, its active members, and how many invites wait */
+        get: operations["HouseController_read_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups": {
         parameters: {
             query?: never;
@@ -14345,6 +14362,47 @@ export interface components {
             /** Format: uuid */
             pledge_class_id: string | null;
             fraternal_position: number | null;
+        };
+        HouseClassDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The class's name as the chapter writes it. */
+            name: string;
+        };
+        HouseMemberDto: {
+            /**
+             * Format: uuid
+             * @description The membership id.
+             */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            /** @description A signed address for their photo, or null for initials. */
+            avatar_url: string | null;
+            /**
+             * Format: uuid
+             * @description Their class, one of `classes`, or null: they sit on the unlabelled floor.
+             */
+            pledge_class_id: string | null;
+            /**
+             * Format: date-time
+             * @description When they joined the chapter, so a member back after time away sees who is new.
+             */
+            joined_at: string;
+        };
+        HouseDto: {
+            /** @description The chapter's classes, oldest first: the top floor first, the newest on the ground floor. */
+            classes: components["schemas"]["HouseClassDto"][];
+            /** @description The chapter's active members, in the chapter's fraternal order within each class. */
+            members: components["schemas"]["HouseMemberDto"][];
+            /** @description How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who. */
+            invited_pending: number;
+            /**
+             * Format: uuid
+             * @description The caller's own membership, whose room is by the door, or null when the caller is an alumnus.
+             */
+            viewer_member_id: string | null;
         };
         ChapterGroupDto: {
             /** Format: uuid */
@@ -29276,6 +29334,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PledgeClassDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    HouseController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseDto"];
                 };
             };
             /** @description Error */
