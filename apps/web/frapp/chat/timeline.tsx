@@ -19,8 +19,10 @@ import {
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
   newMessagesPillLabel,
+  placeMovedIn,
   uncountedMessage,
   useNewMessages,
+  type MovedIn,
   type NewMessagesMark,
   type NewMessagesRow,
 } from "@repo/hooks";
@@ -31,6 +33,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import { MessageRow, type RowKit } from "./message-row";
+import { MovedInTile } from "./moved-in-tile";
 
 /** How near the top an older page starts loading, in pixels. */
 const LOAD_OLDER_WITHIN = 400;
@@ -63,6 +66,7 @@ export function Timeline({
   landing = null,
   jumping = false,
   footer,
+  movedIn,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -99,9 +103,26 @@ export function Timeline({
   jumping?: boolean;
   /** Under the last message: who is typing. */
   footer?: ReactNode;
+  /**
+   * The members who moved in lately, each drawn as a room tile where they
+   * arrived (`placeMovedIn`); the chapter's default channel passes them.
+   */
+  movedIn?: readonly MovedIn[];
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const atBottom = useRef(true);
+  // Drawn, never stored: no message row is written for a move-in.
+  const tiles = useMemo(
+    () =>
+      movedIn?.length
+        ? placeMovedIn(
+            rows.map(({ row }) => row.message.created_at),
+            movedIn,
+            { hasOlder },
+          )
+        : null,
+    [rows, movedIn, hasOlder],
+  );
   const [awayFromBottom, setAwayFromBottom] = useState(false);
 
   const newRows = useMemo<NewMessagesRow[]>(
@@ -339,6 +360,9 @@ export function Timeline({
                 {decorated.startsDay ? (
                   <DayLine label={dayDividerLabel(row.message.created_at)} />
                 ) : null}
+                {tiles?.get(index)?.map((arrival) => (
+                  <MovedInTile key={`moved-in:${arrival.id}`} arrival={arrival} />
+                ))}
                 {unread.dividerKey === key ? <NewLine /> : null}
                 <div data-row-index={index}>
                   <MessageRow
@@ -352,6 +376,9 @@ export function Timeline({
               </Fragment>
             );
           })}
+          {tiles?.get(rows.length)?.map((arrival) => (
+            <MovedInTile key={`moved-in:${arrival.id}`} arrival={arrival} />
+          ))}
           {footer}
         </div>
       </div>

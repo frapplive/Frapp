@@ -69,6 +69,7 @@ export * from "./invite-card";
 export * from "./invite-role-choices";
 export * from "./join-errors";
 export * from "./join-invite";
+export * from "./join-steps";
 export * from "./landing-channel";
 export * from "./legal-acceptance";
 export * from "./linked-apps";

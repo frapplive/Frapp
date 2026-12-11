@@ -170,12 +170,15 @@ const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
 /**
  * The new tree's pages at an address today's app serves outside
  * `app/(dashboard)`, which the address table doesn't walk: Start a council
- * (#7695), today's `(auth)` page, which has no row there either.
- * Onboarding's addresses are Stage 4's (#6459).
+ * (#7695) and joining (#6560), today's `(auth)` pages, which have no row
+ * there either. The rest of onboarding's addresses are Stage 4's (#6459).
  */
 const NEW_TREE_OUTSIDE_DASHBOARD: Readonly<Record<string, string>> = {
   "/x/start-council":
     "Start a council, served at /start-council, today's (auth) page.",
+  "/x/join": "Joining from an invite, served at /join, today's (auth) page.",
+  "/x/welcome":
+    "Your room and the front door after a join, served at /welcome, today's (auth) page.",
 };
 
 /**

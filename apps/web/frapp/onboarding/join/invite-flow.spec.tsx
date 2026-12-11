@@ -1,0 +1,330 @@
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { deadInviteCopy } from "@repo/hooks";
+import { JOIN_WORDS } from "@repo/validation";
+import { timing } from "@repo/theme/tokens";
+import { rememberJoinMark } from "@/lib/auth/join-visit";
+
+/**
+ * The invite's house on web (Cutover 4.2, #6560): each case of
+ * `N-InviteStates`, signed out and in, and what a sign-in from the page
+ * comes back to do. People are made up (Northfield, State University).
+ */
+const state = vi.hoisted(() => ({
+  details: {} as Record<string, unknown>,
+  session: { state: "signed-out" as string, user: null as unknown },
+  recheck: vi.fn(),
+  me: undefined as unknown,
+  memberships: [] as unknown[],
+  redeem: vi.fn(async () => ({ chapter_id: "ch1" })),
+  ask: vi.fn(async () => undefined),
+  record: vi.fn(),
+  select: vi.fn(async () => true),
+  replace: vi.fn(),
+  push: vi.fn(),
+  refresh: vi.fn(),
+  params: new URLSearchParams("token=tok-1"),
+  phone: null as null | "ios" | "android",
+  startOAuth: vi.fn(async () => ({ error: null, handedOff: false })),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    replace: state.replace,
+    push: state.push,
+    refresh: state.refresh,
+  }),
+  useSearchParams: () => state.params,
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useInviteDetails: () => state.details,
+  useAccessibleChapters: () => ({
+    data: state.memberships,
+    isLoading: false,
+    refetch: vi.fn(),
+  }),
+  useCurrentUser: () => ({ data: state.me }),
+  useRedeemInvite: () => ({ mutateAsync: state.redeem }),
+  useAskForNewLink: () => ({ mutateAsync: state.ask, isPending: false }),
+  useInviteFunnel: () => state.record,
+  useInviteCardViewed: () => undefined,
+}));
+vi.mock("./join-session", () => ({
+  useJoinSession: () => ({ ...state.session, recheck: state.recheck }),
+  signInProviderOf: () => null,
+}));
+vi.mock("@/lib/auth/select-chapter", () => ({
+  useSelectChapter: () => state.select,
+}));
+vi.mock("@/lib/auth/session", () => ({ signOutCurrentSession: vi.fn() }));
+vi.mock("@/lib/use-phone-platform", () => ({
+  usePhonePlatform: () => state.phone,
+}));
+vi.mock("@/lib/app-install", () => ({
+  useAppInstall: () => ({
+    app: { name: "Frapp", scheme: "frapp", id: "live.frapp" },
+    installUrl: "https://apps.apple.com/frapp",
+  }),
+}));
+vi.mock("@/lib/auth/oauth", () => ({
+  startWebOAuth: state.startOAuth,
+  describeOAuthKickoffError: () => "Unable to start sign-in.",
+  DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
+}));
+vi.mock("@/lib/supabase/client", () => ({
+  createSupabaseBrowserClient: () => ({ auth: {} }),
+}));
+vi.mock("../../shell/confirm-drop-uploads", () => ({
+  useConfirmDropUploads: () => ({ confirmDrop: async () => true, dialog: null }),
+}));
+vi.mock("qrcode", () => ({
+  default: { toDataURL: async () => "data:image/png;base64,qr" },
+}));
+
+const { InviteFlow } = await import("./invite-flow");
+
+const RECENT = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
+const LONG_AGO = "2026-01-10T00:00:00.000Z";
+
+function card(overrides: Record<string, unknown> = {}) {
+  return {
+    chapter_id: "ch1",
+    chapter_name: "Northfield",
+    university: "State University",
+    mark_text: "N",
+    accent_color: "#3b5bdb",
+    invited_by: "Marcus Hale",
+    role: "Member",
+    expires_at: "2099-01-01T00:00:00.000Z",
+    sent_at: "2026-11-28T15:00:00.000Z",
+    state: "live",
+    member_count: 47,
+    sharer: {
+      first_name: "Marcus",
+      last_initial: "H",
+      role_title: "Treasurer",
+      avatar_url: null,
+    },
+    house: {
+      classes: [{ id: "f26", name: "Fall 2026" }],
+      members: [
+        { id: "m1", initials: "OA", avatar_url: null, pledge_class_id: "f26", joined_at: RECENT },
+        { id: "m2", initials: "WN", avatar_url: null, pledge_class_id: "f26", joined_at: RECENT },
+      ],
+      invited_pending: 2,
+    },
+    ...overrides,
+  };
+}
+
+function showCard(overrides: Record<string, unknown> = {}) {
+  state.details = {
+    data: card(overrides),
+    isLoading: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.localStorage.clear();
+  state.params = new URLSearchParams("token=tok-1");
+  state.session = { state: "signed-out", user: null };
+  state.me = undefined;
+  state.memberships = [];
+  state.phone = null;
+  showCard();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("a live link someone shared", () => {
+  it("names who saved the seat, counts the house and offers the ways in", async () => {
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("heading", { name: "Marcus saved you a seat." }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Northfield · State University")).toBeInTheDocument();
+    expect(
+      screen.getByText("Marcus H., Treasurer · November 28"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(JOIN_WORDS.homeLine(2, 4)),
+    ).toBeInTheDocument();
+    for (const way of [JOIN_WORDS.apple, JOIN_WORDS.google, JOIN_WORDS.email]) {
+      expect(screen.getByRole("button", { name: way })).toBeInTheDocument();
+    }
+    expect(screen.getByText(JOIN_WORDS.termsPlaceholder, { exact: false })).toBeInTheDocument();
+    // A laptop offers the phone too.
+    expect(await screen.findByText(JOIN_WORDS.phoneInsteadTitle)).toBeInTheDocument();
+  });
+
+  it("marks this browser before Apple takes the page, to join on the way back", async () => {
+    render(<InviteFlow token="tok-1" />);
+    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.apple }));
+    expect(state.startOAuth).toHaveBeenCalledWith(
+      expect.anything(),
+      "apple",
+      window.location.origin,
+      "/join?token=tok-1&then=join",
+    );
+    expect(window.localStorage.getItem("frapp.join-then")).toContain("tok-1");
+  });
+
+  it("joins with one press when signed in, lights your room, then goes to Your room", async () => {
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes", avatar_url: null };
+    render(<InviteFlow token="tok-1" />);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.join("Northfield") }),
+    );
+    expect(state.redeem).toHaveBeenCalledWith({
+      token: "tok-1",
+      accept_terms_privacy: true,
+      check_existing_member: true,
+    });
+    await waitFor(() =>
+      expect(screen.getByText(JOIN_WORDS.homeCount(3, 4))).toBeInTheDocument(),
+    );
+    expect(state.select).toHaveBeenCalledWith("ch1");
+    expect(state.replace).not.toHaveBeenCalledWith("/welcome");
+    await act(async () => {
+      vi.advanceTimersByTime(timing.arrivedBeat);
+    });
+    expect(state.replace).toHaveBeenCalledWith("/welcome");
+  });
+
+  it("joins by itself when a sign-in this browser started comes back", async () => {
+    rememberJoinMark("tok-1", "join");
+    state.params = new URLSearchParams("token=tok-1&then=join");
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes" };
+    render(<InviteFlow token="tok-1" />);
+    // The mark comes off the address first.
+    expect(state.replace).toHaveBeenCalledWith("/join?token=tok-1");
+    await waitFor(() => expect(state.redeem).toHaveBeenCalledTimes(1));
+  });
+
+  it("never joins on a crafted return this browser didn't start", async () => {
+    state.params = new URLSearchParams("token=tok-1&then=join");
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("button", { name: JOIN_WORDS.join("Northfield") }),
+    ).toBeInTheDocument();
+    expect(state.redeem).not.toHaveBeenCalled();
+  });
+
+  it("sends a phone's browser to the app, the only way in", () => {
+    state.phone = "ios";
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("link", { name: JOIN_WORDS.openInApp("Frapp") }),
+    ).toHaveAttribute("href", "frapp://join?token=tok-1");
+    expect(screen.queryByRole("button", { name: JOIN_WORDS.apple })).toBeNull();
+  });
+});
+
+describe("the other invite cases (N-InviteStates)", () => {
+  it("a link nobody shared lets the chapter speak", () => {
+    showCard({ sharer: null });
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("heading", { name: JOIN_WORDS.noSharerTitle }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("From Northfield · 47 members")).toBeInTheDocument();
+  });
+
+  it("joining months later counts the newest class", () => {
+    const base = card();
+    showCard({
+      house: {
+        ...base.house,
+        members: base.house.members.map((member) => ({
+          ...member,
+          joined_at: LONG_AGO,
+        })),
+      },
+    });
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByText(JOIN_WORDS.classLine("Fall 2026", 2, 4)),
+    ).toBeInTheDocument();
+  });
+
+  it("an expired link greys the house, shows no counts, and asks for a fresh one", async () => {
+    showCard({ state: "expired", house: null });
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("heading", { name: JOIN_WORDS.expiredTitle }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(JOIN_WORDS.expiredLine("Marcus H."))).toBeInTheDocument();
+    expect(screen.queryByText(/are home/)).toBeNull();
+    expect(
+      document.querySelector('[data-house-state="greyed"]'),
+    ).not.toBeNull();
+    // Signed out on a laptop: asking needs an account, so the ways in open.
+    const ask = deadInviteCopy(card({ state: "expired" }) as never).ask;
+    await userEvent.click(screen.getByRole("button", { name: ask }));
+    expect(screen.getByRole("button", { name: JOIN_WORDS.apple })).toBeInTheDocument();
+  });
+
+  it("an expired link on a phone texts the sharer with the ask typed", () => {
+    state.phone = "android";
+    showCard({ state: "expired", house: null });
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("link", { name: "Text Marcus" }),
+    ).toHaveAttribute(
+      "href",
+      "sms:?&body=Can%20you%20send%20me%20a%20new%20Northfield%20link%3F",
+    );
+    expect(screen.getByRole("button", { name: JOIN_WORDS.haveLink })).toBeInTheDocument();
+  });
+
+  it("someone already in the chapter sees their room lit and opens it, never signing in again", async () => {
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes" };
+    state.memberships = [{ chapter_id: "ch1", member_id: "m1" }];
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("heading", { name: "Your room is here, Jordan." }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(JOIN_WORDS.homeCount(2, 4))).toBeInTheDocument();
+    expect(
+      screen.getByText(JOIN_WORDS.memberLine(RECENT, "Fall 2026")),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: JOIN_WORDS.apple })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.open("Northfield") }),
+    );
+    expect(state.select).toHaveBeenCalledWith("ch1");
+    expect(state.replace).toHaveBeenCalledWith("/messages");
+    expect(state.redeem).not.toHaveBeenCalled();
+  });
+
+  it("a link that isn't an invite says so and takes another", () => {
+    state.details = {
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      error: { status: 404 },
+      refetch: vi.fn(),
+    };
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByRole("heading", { name: JOIN_WORDS.unknownTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: JOIN_WORDS.pasteLabel }),
+    ).toBeInTheDocument();
+  });
+});

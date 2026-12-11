@@ -44,8 +44,10 @@ import {
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  movedInArrivals,
   otherMemberId,
   resolveAuthorLabel,
+  useHouse,
   useBookmarkedMessageIds,
   useBookmarkMessage,
   useChannelMembers,
@@ -227,6 +229,16 @@ export function Conversation({
   const members = useChannelMembers(channelId, { enabled: !direct });
   // Who `@` offers here and in a thread's reply (#6450 step 3d).
   const mentions = useComposerMentions(channelId);
+  // Who moved in lately, as room tiles in the chapter's default channel
+  // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
+  const house = useHouse({ enabled: channel.is_default === true });
+  const movedIn = useMemo(
+    () =>
+      channel.is_default && house.data
+        ? movedInArrivals(house.data.members)
+        : undefined,
+    [channel.is_default, house.data],
+  );
   const other = channel.type === "DM" ? otherMemberId(channel, viewerId) : null;
   // The hook's own callbacks are stable; the object around them is not, so
   // the rows' kit depends on these and not on it.
@@ -1387,6 +1399,7 @@ export function Conversation({
             loadOlder={() => void chat.loadOlder()}
             landing={jumping.landing}
             jumping={jumping.active}
+            movedIn={movedIn}
             footer={
               <p
                 aria-live="polite"

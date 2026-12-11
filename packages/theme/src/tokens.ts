@@ -542,6 +542,11 @@ export const size = {
    * enough for a phone across a table to read.
    */
   qrCode: 264,
+  /**
+   * The join page's "On your phone instead" code (`N-WebDesktop`, #6560):
+   * a phone held to a laptop's screen reads it.
+   */
+  qrCodeSmall: 72,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -1074,6 +1079,17 @@ export const timing = {
   searchDebounce: 200,
   /** How long a Copy button's check stands in for its symbol once copied. */
   copiedShown: 2000,
+  /**
+   * Joining (#6560): how long your room shows lit, with its ring, before the
+   * flow goes on to Your room; under reduced motion the still frame holds
+   * as long.
+   */
+  arrivedBeat: 1800,
+  /**
+   * Joining (#6560): the short beat the front door waits before it opens by
+   * itself. Go inside skips it.
+   */
+  frontDoorBeat: 1600,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,

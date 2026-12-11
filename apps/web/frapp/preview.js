@@ -42,6 +42,13 @@ export const NEW_FRAPP_PREFIX = "/x";
  * account gate (`app/(frapp)/(standalone)/x/`): a founder may have no
  * chapter yet.
  *
+ * `/join` and `/welcome` are joining (Cutover 4.2, #6560), outside the
+ * shell like Start a council: an invite's house, which shows before sign-in
+ * (the proxy lets an invite visit through signed out, `isInviteVisit`), the
+ * page for an account with no chapter, and Your room and the front door
+ * after a join. The gate's "no chapter" and "welcome" hand an account to
+ * them by these addresses (`JOIN_PATH`, `WELCOME_PATH` in `routes.ts`).
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
@@ -61,6 +68,8 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/whats-new",
   "/chapters",
   "/start-council",
+  "/join",
+  "/welcome",
   "/gallery",
 ]);
 
