@@ -10,7 +10,12 @@ import {
   useEventPage,
   type EventDetail,
 } from "./event-page";
-import { rollCallComparator, type FraternalOrderMember } from "./fraternal-order";
+import {
+  fraternalRank,
+  rollCallComparator,
+  usesFraternalOrder,
+  type FraternalRankMember,
+} from "./fraternal-order";
 import { useMembers } from "./use-members";
 import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
@@ -38,16 +43,20 @@ export { rollCallComparator } from "./fraternal-order";
  * (`apps/web/frapp/events/take-attendance.tsx`), the phone at
  * `/x/attendance?id=<id>` (`apps/mobile/frapp/events/take-attendance.tsx`).
  *
- * The list is the roster read (`useAttendanceRoster`), in the chapter's
- * fraternal order when it keeps one (#6526), as the Directory sorts
- * (`fraternal-order.ts` owns the rule). A chapter with none reads by name.
+ * The list is the roster read (`useAttendanceRoster`), one list in the
+ * chapter's fraternal order when it keeps one (#6526, #6529), as the
+ * Directory sorts (`fraternal-order.ts` owns the rule), each row led by the
+ * member's place in it (`fraternalRank`). A chapter with none reads by name,
+ * with no numbers.
+ *
+ * Rows stay put: a mark changes its row in place (#6529). Above the list,
+ * Everyone or Not marked; under Not marked, a row marked during this visit
+ * stays where it is until the filter is picked again, so a row never jumps
+ * from under the thumb mid-tap.
  *
  * A mark shows at once (roll call is a tap per person) and goes back if the
  * server refuses it; the write's own invalidation then re-reads what stands.
  */
-
-/** How many rows each group shows before "Show all N" (R3Attend). */
-export const TAKE_ATTENDANCE_SHOWN = 4;
 
 /** The three marks an organizer gives, in the row's order. */
 export const TAKE_ATTENDANCE_MARKS = ["PRESENT", "LATE", "EXCUSED"] as const;
@@ -59,19 +68,20 @@ export const TAKE_ATTENDANCE_WORDS = {
   done: "Done",
   loading: "Loading the list",
   cantLoad: "Couldn't load who's on this event",
-  find: "Find a name",
+  find: "Find a name or number",
+  /** The filter above the list, and what it is for a screen reader. */
+  filter: "Who to show",
+  everyone: "Everyone",
   notMarked: "Not marked",
-  marked: "Marked",
   markAll: (count: number) => `Mark all ${count} here`,
-  showAll: (count: number) => `Show all ${count}`,
-  showFewer: "Show fewer",
+  /** A row's place in the fraternal order, read aloud after the name. */
+  place: (place: number) => `number ${place}`,
   /** Find a name's heading: "3 names of 50". */
   matches: (count: number, of: number) =>
     `${count} ${count === 1 ? "name" : "names"} of ${of}`,
-  noMatches: "No one by that name.",
+  noMatches: "No one by that name or number.",
   nobody: "Nobody is on this event's list yet.",
   allMarked: "Everyone is marked.",
-  noneMarked: "Nobody is marked yet.",
   /** Why the screen has no list (`status: "closed"`). */
   closed: {
     not_yours: TAKE_ATTENDANCE_REFUSALS["attendance.organizer_only"],
@@ -209,6 +219,12 @@ export interface TakeAttendancePerson {
   name: string;
   /** The name to read aloud and search by, never "You". */
   fullName: string;
+  /**
+   * The member's place in the chapter's fraternal order (`fraternalRank`),
+   * which leads the row; `null` for someone with no class (they come last,
+   * A to Z), an alumnus, or any row in a chapter that keeps no classes.
+   */
+  place: number | null;
   avatarUrl: string | null;
   /** The held choice, or `null` (unmarked, or the sweep's absent). */
   mark: TakeAttendanceMark | null;
@@ -220,16 +236,24 @@ export interface TakeAttendancePerson {
   invited: boolean;
 }
 
-export interface TakeAttendanceGroups {
-  notMarked: TakeAttendancePerson[];
-  marked: TakeAttendancePerson[];
+/** The filter above the list: Everyone, or Not marked. */
+export type TakeAttendanceFilter = "everyone" | "not_marked";
+
+export interface TakeAttendanceList {
+  /** Everyone, in the roll call's order. Rows never reorder on a mark. */
+  people: TakeAttendancePerson[];
+  /**
+   * Whether rows lead with their place: the chapter keeps classes and the
+   * order's reads came back. Rows with no place then keep the column empty.
+   */
+  numbered: boolean;
+  /** Not marked's count: no mark, or counted absent. */
+  notMarked: number;
   /** The ids Mark all here sends: invited, with no mark. */
   markAllIds: string[];
   /** "38 here · 1 late · 1 excused · 10 not marked". */
   tally: string;
   total: number;
-  /** Everyone's id in the roll call's order, for Find a name. */
-  order: string[];
 }
 
 function markOf(row: AttendanceRosterRow): TakeAttendanceMark | null {
@@ -258,17 +282,17 @@ export function takeAttendanceTally(
 }
 
 /**
- * The list in two groups (R3Attend): Not marked (no mark, or counted
- * absent) and Marked (Here, Late or Excused), each in the roll call's
- * order. A row the event no longer invites shows only while it holds a
- * mark, so it can be cleared.
+ * The list (#6529): everyone in the roll call's order, one list, each with
+ * their place from `ranks` (`null` reads unnumbered). A row the event no
+ * longer invites shows only while it holds a mark, so it can be cleared.
  */
-export function takeAttendanceGroups(
+export function takeAttendanceList(
   roster: AttendanceRoster,
   compare: (a: AttendanceRosterRow, b: AttendanceRosterRow) => number,
+  ranks: ReadonlyMap<string, number> | null,
   viewerId: string | null,
   now: Date,
-): TakeAttendanceGroups {
+): TakeAttendanceList {
   const rows = roster.rows
     // Someone the event no longer invites shows only while they hold a mark
     // that can be cleared (Here, Late, Excused): an ABSENT can't be.
@@ -281,42 +305,63 @@ export function takeAttendanceGroups(
       userId: row.user_id,
       name: row.user_id === viewerId ? TAKE_ATTENDANCE_WORDS.you : fullName,
       fullName,
+      place: ranks?.get(row.user_id) ?? null,
       avatarUrl: row.avatar_url ?? null,
       mark: markOf(row),
       line: takeAttendanceLine(row, viewerId, now),
       invited: row.invited,
     };
   });
-  const notMarked = people.filter((person) => person.mark === null);
+  const unmarked = people.filter((person) => person.mark === null);
   return {
-    notMarked,
-    marked: people.filter((person) => person.mark !== null),
-    markAllIds: notMarked
+    people,
+    numbered: ranks !== null,
+    notMarked: unmarked.length,
+    markAllIds: unmarked
       .filter((person) => person.invited)
       .map((person) => person.userId),
     tally: takeAttendanceTally(rows),
     total: people.length,
-    order: people.map((person) => person.userId),
   };
 }
 
 /**
- * Find a name (R15Calendar): one list of everyone whose name holds what was
- * typed, marked or not, in the roll call's order. `null` while nothing is
+ * The rows the filter shows, in the list's order. Under Not marked, `kept`
+ * holds who was marked during this visit while it was picked: they stay in
+ * place, marked, until the filter is picked again, so a row never leaves
+ * from under the thumb.
+ */
+export function takeAttendanceShown(
+  list: Pick<TakeAttendanceList, "people">,
+  filter: TakeAttendanceFilter,
+  kept: ReadonlySet<string> = new Set(),
+): TakeAttendancePerson[] {
+  if (filter === "everyone") return list.people;
+  return list.people.filter(
+    (person) => person.mark === null || kept.has(person.userId),
+  );
+}
+
+/**
+ * Find a name or number (R15Calendar; #6529): everyone whose name holds what
+ * was typed, or, when a number is typed ("12" or "#12"), whoever holds that
+ * place; marked or not, in the roll call's order. `null` while nothing is
  * typed.
  */
 export function findTakeAttendanceNames(
-  groups: Pick<TakeAttendanceGroups, "notMarked" | "marked" | "order">,
+  list: Pick<TakeAttendanceList, "people">,
   query: string,
 ): TakeAttendancePerson[] | null {
-  const typed = foldForSearch(query.trim());
+  const trimmed = query.trim();
+  const typed = foldForSearch(trimmed);
   if (!typed) return null;
-  const rank = new Map(groups.order.map((id, index) => [id, index]));
-  return [...groups.notMarked, ...groups.marked]
-    .filter((person) => foldForSearch(person.fullName).includes(typed))
-    .sort(
-      (a, b) => (rank.get(a.userId) ?? 0) - (rank.get(b.userId) ?? 0),
-    );
+  const digits = /^#?\s*(\d+)$/.exec(trimmed)?.[1];
+  const place = digits === undefined ? null : Number(digits);
+  return list.people.filter((person) =>
+    place !== null
+      ? person.place === place
+      : foldForSearch(person.fullName).includes(typed),
+  );
 }
 
 /**
@@ -342,7 +387,13 @@ export type TakeAttendancePage =
       /** "Take attendance" while it is on; "Edit attendance" after. */
       title: string;
       when: string | null;
-      groups: TakeAttendanceGroups;
+      list: TakeAttendanceList;
+      /** Everyone or Not marked. */
+      filter: TakeAttendanceFilter;
+      /** Picks the filter; picking it again lets marked rows leave Not marked. */
+      setFilter: (filter: TakeAttendanceFilter) => void;
+      /** The rows the filter shows ({@link takeAttendanceShown}). */
+      shown: TakeAttendancePerson[];
       /** A tap on one of a row's three choices. */
       tap: (userId: string, mark: TakeAttendanceMark) => void;
       markAllHere: () => void;
@@ -464,6 +515,10 @@ export function useTakeAttendancePage(
   const markAll = useMarkAllHere();
   const marks = usePendingMarks(eventId);
   const [markingAll, setMarkingAll] = useState(false);
+  const [filter, pickFilter] = useState<TakeAttendanceFilter>("everyone");
+  // Who was marked under Not marked during this visit, kept in place until
+  // the filter is picked again.
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
 
   const orderSettled =
     (members.data !== undefined || members.isError) &&
@@ -471,11 +526,20 @@ export function useTakeAttendancePage(
   const compare = useMemo(
     () =>
       rollCallComparator(
-        (members.data as FraternalOrderMember[] | undefined) ?? null,
+        (members.data as FraternalRankMember[] | undefined) ?? null,
         (classes.data as { id: string }[] | undefined) ?? null,
       ),
     [members.data, classes.data],
   );
+  // Each active's place, which leads their row: only where the roll call
+  // reads in fraternal order (both reads back, and the chapter keeps classes).
+  const ranks = useMemo(() => {
+    const memberList = members.data as FraternalRankMember[] | undefined;
+    const classList = classes.data as { id: string }[] | undefined;
+    return memberList && classList && usesFraternalOrder(classList)
+      ? fraternalRank(memberList, classList)
+      : null;
+  }, [members.data, classes.data]);
   // The list as the organizer has marked it: the read, with the marks still
   // on their way laid over it, so a refetch an earlier mark started can't
   // put back a row a later tap moved.
@@ -484,14 +548,14 @@ export function useTakeAttendancePage(
     [roster.data, marks],
   );
   const minute = Math.floor(now.getTime() / 60_000);
-  const groups = useMemo(
+  const list = useMemo(
     () =>
       shown
-        ? takeAttendanceGroups(shown, compare, viewerId, new Date(now))
+        ? takeAttendanceList(shown, compare, ranks, viewerId, new Date(now))
         : null,
     // The lines' "just now" moves with the minute, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, compare, viewerId, minute],
+    [shown, compare, ranks, viewerId, minute],
   );
 
   if (page.status === "loading") return { status: "loading" };
@@ -517,7 +581,7 @@ export function useTakeAttendancePage(
   }
   // The order waits for its reads (they are the Directory's, usually kept),
   // so the list never reshuffles under a thumb; a failed one reads by name.
-  if (!orderSettled || !groups) return { status: "loading" };
+  if (!orderSettled || !list) return { status: "loading" };
 
   const tap = (userId: string, tapped: TakeAttendanceMark) => {
     const current = shown.rows.find((row) => row.user_id === userId);
@@ -534,6 +598,9 @@ export function useTakeAttendancePage(
             marked_by_name: null,
             marked_at: new Date().toISOString(),
           };
+    if (filter === "not_marked" && !kept.has(userId)) {
+      setKept(new Set([...kept, userId]));
+    }
     const token = marks.start([userId], change);
     // `mutateAsync`, not `mutate`'s own callbacks: those run only for the
     // latest call, so a tap that fails after a later one would never go back.
@@ -547,7 +614,8 @@ export function useTakeAttendancePage(
   };
 
   const markAllHere = () => {
-    const userIds = groups.markAllIds;
+    // Unlike a tap, Mark all here empties Not marked: nobody is left to mark.
+    const userIds = list.markAllIds;
     if (userIds.length === 0 || markingAll) return;
     const change: Partial<AttendanceRosterRow> = {
       status: "PRESENT",
@@ -590,7 +658,13 @@ export function useTakeAttendancePage(
         ? TAKE_ATTENDANCE_WORDS.edit
         : TAKE_ATTENDANCE_WORDS.take,
     when: page.when,
-    groups,
+    list,
+    filter,
+    setFilter: (next) => {
+      pickFilter(next);
+      setKept(new Set());
+    },
+    shown: takeAttendanceShown(list, filter, kept),
     tap,
     markAllHere,
     markingAll,

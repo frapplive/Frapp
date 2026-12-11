@@ -635,7 +635,7 @@ const toLinked = (record: LinkedRecord): Linked => ({
 const STATE_ORDER: Record<WorkState, number> = { in_review: 0, in_progress: 1, backlog: 2, triage: 3, parked: 4, done: 5, dropped: 6 };
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
 
-/** The hold in force on a parked issue (console.holds, 0046). One the console has no holder for reads as held on GitHub. */
+/** The hold in force on a parked issue (console.holds, 0048). One the console has no holder for reads as held on GitHub. */
 async function holdOf(db: Db, number: number): Promise<Hold> {
   const { rows } = await db.query<{ reason: string | null; held_by_name: string | null; held_at: Date | string }>(
     "select reason, held_by_name, held_at from console.holds where issue = $1 and released_at is null",

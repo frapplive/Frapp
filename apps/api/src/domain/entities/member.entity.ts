@@ -27,6 +27,14 @@ export interface Member {
    */
   order_number: number | null;
   /**
+   * The member's place inside their pledge class, lowest first (#6529), or
+   * null: a class nobody ordered reads by last name. Written by the
+   * Directory's drag (`set_fraternal_order`) and by the trigger that lands a
+   * member who joins a class at their last-name spot. Optional only so
+   * fixtures written before the column needn't name it.
+   */
+  fraternal_position?: number | null;
+  /**
    * The invite this membership was redeemed from (#5627), kept so the
    * "<name> joined" notices can wait until the member has given their name,
    * and read from then on by Directory's Invited list for who joined with

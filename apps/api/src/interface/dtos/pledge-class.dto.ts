@@ -99,7 +99,7 @@ export class PledgeClassAssignmentDto {
     minimum: 1,
     maximum: MEMBER_ORDER_NUMBER_MAX,
     description:
-      "The member's order within their class, or chapter-wide (a roll or bond number), or null for none. Not required to be unique.",
+      'Ignored since #6529: the member keeps the order number they have, and the fraternal order is set by PUT /v1/pledge-classes/members-order. Still validated, because shipped phone builds send it.',
   })
   @ValidateIf((_object, value) => value !== null)
   @IsInt()
@@ -136,4 +136,54 @@ export class MemberPledgeClassDto {
 
   @ApiProperty({ type: Number, nullable: true })
   order_number: number | null;
+}
+
+/** One class's members in their new order (#6529). */
+export class ClassMemberOrderDto {
+  @ApiProperty({ format: 'uuid', description: 'The pledge class.' })
+  @IsUUID()
+  id: string;
+
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    maxItems: PLEDGE_CLASS_ASSIGNMENTS_MAX,
+    description:
+      'Every member of the class after the drop (membership ids, members.id), first place first, alumni included. A member listed here who is in another listed class moves into this one.',
+  })
+  @IsArray()
+  @ArrayMaxSize(PLEDGE_CLASS_ASSIGNMENTS_MAX)
+  @ArrayUnique()
+  @IsUUID(undefined, { each: true })
+  member_ids: string[];
+}
+
+export class SetFraternalOrderDto {
+  @ApiProperty({
+    type: [ClassMemberOrderDto],
+    maxItems: 2,
+    description:
+      'The classes a drop touched: one, or two when a member moved from one class into another. The members listed must be exactly the members of the listed classes, or the write is refused with 409 (the order changed since it was read). All or none.',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => ClassMemberOrderDto)
+  classes: ClassMemberOrderDto[];
+}
+
+/** One member's class and place after a fraternal order write (#6529). */
+export class MemberFraternalPlaceDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The membership id (members.id).',
+  })
+  member_id: string;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  pledge_class_id: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  fraternal_position: number | null;
 }

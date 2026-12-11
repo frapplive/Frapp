@@ -1243,17 +1243,17 @@ describe("s13's pledge classes and fraternal order (#3939)", () => {
     expect(listed(tree)).toEqual(["Andre Silva", "Marcus Reid"]);
   });
 
-  it("offers the sort to a chapter that keeps numbers and no classes", () => {
+  // #6529: a typed number no longer makes an order; classes do.
+  it("doesn't offer the sort to a chapter that keeps numbers and no classes", () => {
     state.members = [
       { ...MARCUS, order_number: 2 },
       { ...ANDRE, order_number: 5 },
     ];
     const tree = render();
 
-    expect(sortValue(tree)).toBe("Name");
-    toggleOrder(tree);
-    expect(sortValue(tree)).toBe("Fraternal order");
-    expect(listed(tree)).toEqual(["Marcus Reid", "Andre Silva"]);
+    // With Name the only order, the Sort row isn't drawn.
+    expect(sortValue(tree)).toBeNull();
+    expect(listed(tree)).toEqual(["Andre Silva", "Marcus Reid"]);
   });
 
   it("keeps the Alumni tab's trailing chip as Filters, and its list by name", () => {
@@ -1359,6 +1359,9 @@ describe("s13's member rows", () => {
     avatarUrl: null,
     pledgeClassId: null,
     orderNumber: null,
+    fraternalPosition: null,
+    firstName: null,
+    lastName: null,
   };
 
   function pressableOf(onPress?: () => void) {
@@ -1431,6 +1434,9 @@ describe("s13's loading state", () => {
               avatarUrl: null,
               pledgeClassId: null,
               orderNumber: null,
+              fraternalPosition: null,
+              firstName: null,
+              lastName: null,
             }}
             onPress={vi.fn()}
           />
@@ -1635,6 +1641,9 @@ describe("s13's rows, profile and quiet chips (#5568)", () => {
     avatarUrl: null,
     pledgeClassId: null,
     orderNumber: null,
+    fraternalPosition: null,
+    firstName: null,
+    lastName: null,
   });
 
   function renderNode(node: React.ReactElement): ReactTestRenderer {

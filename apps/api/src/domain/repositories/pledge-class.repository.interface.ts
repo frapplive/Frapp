@@ -1,5 +1,6 @@
 import { Member } from '../entities/member.entity';
 import {
+  ClassMemberOrder,
   PledgeClass,
   PledgeClassAssignment,
 } from '../entities/pledge-class.entity';
@@ -33,7 +34,8 @@ export interface IPledgeClassRepository {
   delete(id: string, chapterId: string): Promise<void>;
   /**
    * Sets class and order number on each listed member of the chapter, all or
-   * none (`assign_member_pledge_classes`). Resolves to the rows it changed,
+   * none (`assign_member_pledge_classes`). The service passes each member's
+   * own number since #6529, so only the class changes. Resolves to the rows it changed,
    * or to which side was wrong when nothing was written: a listed member who
    * is not in the chapter, or a class that is not one of the chapter's.
    */
@@ -41,4 +43,15 @@ export interface IPledgeClassRepository {
     chapterId: string,
     assignments: PledgeClassAssignment[],
   ): Promise<Member[] | 'member_not_found' | 'class_not_found'>;
+  /**
+   * Writes each listed class's members in the order given, moving a member
+   * listed under another listed class into it, all or none
+   * (`set_fraternal_order`, #6529). `'stale'` when the lists aren't exactly
+   * the members of those classes now; `'class_not_found'` when a class isn't
+   * the chapter's.
+   */
+  setFraternalOrder(
+    chapterId: string,
+    classes: ClassMemberOrder[],
+  ): Promise<Member[] | 'stale' | 'class_not_found'>;
 }

@@ -3,6 +3,7 @@ import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import {
+  ClassMemberOrder,
   PledgeClass,
   PledgeClassAssignment,
 } from '#domain/entities/pledge-class.entity';
@@ -11,6 +12,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import {
   PG_FOREIGN_KEY_VIOLATION,
   PG_NO_DATA_FOUND,
+  PG_OPEN_TASK_CONFLICT,
   PG_UNIQUE_VIOLATION,
 } from '#domain/constants/postgres-error-codes';
 
@@ -107,6 +109,24 @@ export class SupabasePledgeClassRepository implements IPledgeClassRepository {
       // Both are the function refusing the whole write, not a fault: see
       // 20261110170000_chapter_pledge_classes.sql.
       if (error.code === PG_NO_DATA_FOUND) return 'member_not_found';
+      if (error.code === PG_FOREIGN_KEY_VIOLATION) return 'class_not_found';
+      throw new SupabaseQueryError(error);
+    }
+    return data ?? [];
+  }
+
+  async setFraternalOrder(
+    chapterId: string,
+    classes: ClassMemberOrder[],
+  ): Promise<Member[] | 'stale' | 'class_not_found'> {
+    const { data, error } = await this.supabase.rpc('set_fraternal_order', {
+      p_chapter_id: chapterId,
+      p_classes: classes,
+    });
+    if (error) {
+      // Both are the function refusing the whole write, not a fault: see
+      // 20261210234930_fraternal_order.sql. FR409 is Frapp's conflict code.
+      if (error.code === PG_OPEN_TASK_CONFLICT) return 'stale';
       if (error.code === PG_FOREIGN_KEY_VIOLATION) return 'class_not_found';
       throw new SupabaseQueryError(error);
     }

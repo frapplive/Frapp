@@ -152,27 +152,16 @@ export function deleteTierConfirm(
 }
 
 /*
- * Pledge class and Member fields (#6029's second half). The pledge class
- * pages draw the chapter's own word for a class (`classTerm`) as typed, in a
+ * Pledge class and Member fields (#6029's second half). The class tools (the
+ * Directory's order view and the new-look Settings class page, #6529) draw the chapter's own word for a class (`classTerm`) as typed, in a
  * heading or a label, never inflected: a plural or lowercased form of a
  * free-text word comes out wrong for "PC" or "Family".
  */
 export const PLEDGE_CLASS_SETTINGS_COPY = {
-  footnote: "Oldest first.",
   rename: "Rename",
-  members: "Members",
-  addMember: "Add a member",
-  nobodyYet: "Nobody is in it yet.",
-  everyoneIn: "Everyone is already in it.",
   empty: "Nothing here yet. Add the oldest one first.",
-  readOnly: "Only officers who manage roles can change this list.",
   /** The list's read failed (both apps' error state title). */
   loadFailed: "Couldn't load the list",
-  /** The roster read failed, so counts and the member editor are unavailable. */
-  membersLoadFailed: "Couldn't load the chapter's members.",
-  /** A class's page whose class is no longer in the list. */
-  gone: "It isn't in the list any more.",
-  goneDetail: "Someone may have deleted it.",
 } as const;
 
 /** The last row of the pledge class list, in the chapter's own word as typed. */
@@ -189,9 +178,9 @@ export function deletePledgeClassConfirm(
     title: `Delete ${name}?`,
     body:
       memberCount === null
-        ? "Any members in it are left without one. They keep their number."
+        ? "Any members in it are left without one."
         : memberCount > 0
-          ? `Its ${memberCountLabel(memberCount).toLowerCase()} ${memberCount === 1 ? "is" : "are"} left without one. They keep their number.`
+          ? `Its ${memberCountLabel(memberCount).toLowerCase()} ${memberCount === 1 ? "is" : "are"} left without one.`
           : "No members are in it.",
     action: `Delete ${name}`,
   };
@@ -317,3 +306,24 @@ export function moveId(
   [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
+
+/**
+ * The Directory's order view (#6529), on web and the phone: the drag's
+ * toasts, the class tools' words, and the phone's Edit order mode.
+ */
+export const FRATERNAL_ORDER_WORDS = {
+  editOrder: "Edit order",
+  done: "Done",
+  hint: "Drag a member to their place, or into another class. Each move saves at once.",
+  moved: (name: string) => `Moved ${name}`,
+  moveFailed: (name: string) => `Couldn't move ${name}`,
+  /** A 409: the class changed since it was read; the view is put back. */
+  conflict: "Someone changed this order. Reload and try again.",
+  undoFailed: "Couldn't undo the move",
+  renameTitle: (name: string) => `Rename ${name}`,
+  delete: (name: string) => `Delete ${name}`,
+  save: "Save",
+  nameFirst: "Type a name first",
+  /** Members with no class are ordered by name and hold no place. */
+  noClassLine: "By name, with no number",
+} as const;

@@ -22,13 +22,10 @@ import {
  * - `newChannel`: New channel (#5296), for whoever can make one
  *   (`canCreateChannel`, which Chat home's "+" asks too).
  *
- * - `pledgeClasses`: Pledge class (#6029), web's tab gate `roles:manage`
- *   (`settings-access.ts`), with the `members:view` its list and roster
- *   reads take.
  * - `memberFields`: Member fields (#6029), `chapter-config:view`, what
  *   `GET /v1/custom-fields` takes, as web's tab.
- *   Both routes refuse a council (ChapterGuard), so the screen also asks
- *   `useServesChapterFeatures` before drawing either row.
+ *   Its route refuses a council (ChapterGuard), so the screen also asks
+ *   `useServesChapterFeatures` before drawing the row.
  *
  * - `logs`: the Logs screen (Paul, 2026-11-21), behind what
  *   `GET /v1/audit-log` takes: `chapter-config:view` and `members:view`, as
@@ -47,7 +44,6 @@ export function chapterSettingsAccess(permissions: readonly string[]) {
     roles,
     logs,
     newChannel,
-    pledgeClasses: canAll(["roles:manage", "members:view"], permissions),
     memberFields: chapter,
     any: chapter || roles || newChannel,
   };

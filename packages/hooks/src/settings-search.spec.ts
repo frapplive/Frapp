@@ -210,8 +210,8 @@ describe("the phone's Chapter tab targets (#6027)", () => {
 // #6029: the People pages' routes refuse a council (ChapterGuard), and a
 // match lists only for whoever the Chapter settings row shows to.
 describe("the phone's People pages (#6029)", () => {
-  it("sends a council to the web dashboard for Pledge class and Member fields", () => {
-    for (const id of ["pledge-class", "member-fields"]) {
+  it("sends a council to the web dashboard for Member fields", () => {
+    for (const id of ["member-fields"]) {
       const entry = settingEntryById(id)!;
       expect(settingPhoneTarget(entry), id).toBeDefined();
       expect(
@@ -221,17 +221,31 @@ describe("the phone's People pages (#6029)", () => {
     }
   });
 
-  it("lists Pledge class only with roles:manage and members:view", () => {
+  it("lists Pledge class only with members:order and members:view (#6529)", () => {
     const entry = settingEntryById("pledge-class")!;
     const phone = (permissions: string[]): SettingsSearchContext => ({
       permissions,
       platform: "phone",
+      newSettings: true,
     });
-    expect(isSettingListed(entry, phone(["roles:manage"]))).toBe(false);
+    expect(isSettingListed(entry, phone(["members:order"]))).toBe(false);
     expect(isSettingListed(entry, phone(["members:view"]))).toBe(false);
     expect(
       isSettingListed(entry, phone(["roles:manage", "members:view"])),
+    ).toBe(false);
+    expect(
+      isSettingListed(entry, phone(["members:order", "members:view"])),
     ).toBe(true);
+  });
+
+  // #6529: today's Pledge class pages are deleted, so only the new Settings
+  // lists it, and the phone has no old screen to push.
+  it("lists Pledge class only in the new Settings, with no phone screen (#6529)", () => {
+    const entry = settingEntryById("pledge-class")!;
+    const ctx = { permissions: ["*"], platform: "phone" } as const;
+    expect(isSettingListed(entry, ctx)).toBe(false);
+    expect(isSettingListed(entry, { ...ctx, newSettings: true })).toBe(true);
+    expect(settingPhoneTarget(entry)).toBeUndefined();
   });
 });
 

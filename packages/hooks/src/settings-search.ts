@@ -158,7 +158,6 @@ export type SettingPhoneScreen =
   | "/chapter-logs"
   | "/chapter-privacy"
   | "/chapter-ai"
-  | "/pledge-classes"
   | "/member-fields"
   | "/module-settings"
   | "/preferences";
@@ -874,15 +873,19 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "class",
       "new member class",
       "cohort",
+      "fraternal order",
       "order number",
       "roll number",
     ],
-    // The row's gate (`chapterSettingsAccess`): the tab's `roles:manage`
-    // with the `members:view` its list and roster reads take.
-    requires: ["roles:manage", "members:view"],
+    // `members:order` (#6529), the key every class write takes, with the
+    // `members:view` its list and roster reads take. Only the new Settings
+    // lists it: today's Pledge class pages on web and the phone are deleted
+    // (#6529, Paul 2026-12-10), so today's search would open nothing. `web`
+    // stays so an old `?tab=classes` link still finds its new home
+    // (`settings-old-links.ts`).
+    newSettingsOnly: true,
+    requires: ["members:order", "members:view"],
     web: { page: "classes", anchor: "settings-classes" },
-    // `/v1/pledge-classes` refuses a council (ChapterGuard).
-    phone: { screen: "/pledge-classes", chapterOnly: true },
   },
   {
     id: "member-fields",

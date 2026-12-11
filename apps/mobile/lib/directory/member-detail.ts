@@ -68,9 +68,8 @@ export interface MemberDetail {
   joinedLabel: string | null;
   roleIds: string[];
   customFields: MemberCustomField[];
-  /** The member's pledge class and order number (#3939), each `null` when unset. */
+  /** The member's pledge class (#3939), `null` when unset. */
   pledgeClassId: string | null;
-  orderNumber: number | null;
   /**
    * The API's `viewer_can_remove`: whether this viewer may remove this member
    * from the chapter (`members:remove`, not their own profile, and the member
@@ -144,7 +143,6 @@ export function selectMemberDetail(data: unknown): MemberDetail | null {
     roleIds: stringArray(data.role_ids),
     customFields: parseCustomFields(data.custom_fields),
     pledgeClassId: str(data, "pledge_class_id"),
-    orderNumber: num(data, "order_number"),
     canRemove: data.viewer_can_remove === true,
     canEditProfile: data.viewer_can_edit_profile === true,
     canTimeOut: data.viewer_can_timeout === true,

@@ -37,7 +37,7 @@ import {
   type WorkSymbol,
   type PressChip,
 } from "../../web/routes.js";
-import { answerLine, cardView, resumeLine } from "./card-data.js";
+import { answerLine, cardView, resumeLine, saidOf } from "./card-data.js";
 import { agoInline } from "./pages.js";
 import { count, ordinal } from "./text.js";
 import type { Placed } from "../starts.js";
@@ -475,7 +475,8 @@ export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | 
 /** A card answered today, as a quiet row of Done today: the question, the answer, who, leading to its issue. */
 function answeredRow(card: Card, now: Date): WorkRow {
   const resume = resumeLine(card);
-  return waitRow(`answered-${card.id}`, {
+  const said = saidOf(card);
+  const row = waitRow(`answered-${card.id}`, {
     number: card.issue,
     title: card.question,
     href: hrefOf({ isPull: false, number: card.issue }),
@@ -483,6 +484,8 @@ function answeredRow(card: Card, now: Date): WorkRow {
     detail: [answerLine(card), ...(card.answeredBy ? [card.answeredBy] : []), `${card.byLabel} asked`, ...(resume ? [resume] : []), ...(card.answeredAt ? [agoInline(card.answeredAt, now)] : [])].join(" · "),
     button: null,
   });
+  // What the person said in the chat that passed the answer on (#7019), under the row's line.
+  return said ? { ...row, said } : row;
 }
 
 /** `GET /work.json`: every piece of work in its section, with every word it shows. */

@@ -12,13 +12,14 @@ import { startState } from "./http/start-pages.js";
 import { accountsData } from "./http/accounts-data.js";
 import { accountMarks } from "./http/marks.js";
 import { accountNames, checkIn } from "./agent-door.js";
-import { accountNeeds, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { accountNeeds, depthOf, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { STARTS_AN_HOUR } from "./settings.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import type { AccountRow, AccountsAnswer, AccountsData, AgentData, SettingsData } from "../web/routes.js";
 import { toolNamed } from "./tools.js";
+import { seal } from "./seal.js";
 
 /**
  * Starting agents: where a Claude account's start address is kept, the one
@@ -88,7 +89,7 @@ function fakeFire(answer: () => Fired = () => ({ ok: true, sessionId: "session_0
 }
 
 /** An account the console has seen nothing of, as list_accounts says it. */
-const NOTHING = { starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, failed: 0 }, sessions: 0, tool_calls: 0, hours_at_work: 0 };
+const NOTHING = { starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, failed: 0, deep: 0 }, sessions: 0, tool_calls: 0, hours_at_work: 0 };
 const NO_USAGE = { today: NOTHING, last_7_days: NOTHING };
 
 const owner = { githubId: OWNER.id, login: OWNER.login };
@@ -694,8 +695,8 @@ describe("the tools for starting agents", () => {
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
         // Each account's one state (facts.ts `accountState`): its task has reported no prompt version yet; Account B has no start address.
-        { name: "Account A", person: OWNER.login, state: "needs_setup", step: "prompt", can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
-        { name: "Account B", person: OWNER.login, state: "needs_setup", step: "no_address", can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
+        { name: "Account A", person: OWNER.login, state: "needs_setup", step: "prompt", can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, depths: { standard: { stored: NOON.toISOString(), runs_on: null, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION }, deep: null }, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, state: "needs_setup", step: "no_address", can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, depths: { standard: null, deep: null }, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
@@ -731,7 +732,15 @@ describe("the tools for starting agents", () => {
     await expect(toolNamed("start_agent")?.run(context("planner"), { issue: 1, kind: "build", plan })).rejects.toThrow(/does not start its build/);
     await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "build" })).rejects.toThrow(new RegExp(`Plan ${plan} waits on #1`));
     await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "build", plan: plan + 9 })).rejects.toThrow(/newer plan/);
-    expect(await run("start_agent", "hub", { issue: 1, kind: "build", plan, account: "account a" })).toMatchObject({ kind: "build", issue: 1, account: "Account A" });
+    // While the plan's card is open, the go goes through answer_card, which keeps the pick and the person's words (#7019).
+    await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "build", plan, account: "account a" })).rejects.toThrow(
+      new RegExp(`Plan ${plan} waits on card \\d+\\. Pass on the person's pick with answer_card: card \\d+, option N \\(1 "Build it", 2 "Hold"\\)`),
+    );
+    const card = (await run("get_plan", "hub", { plan })).card as { question: string };
+    expect(card.question).toBe("Build the plan for #1?");
+    const listed0 = (await run("list_cards", "hub")).cards as { card: number; plan: number }[];
+    const answered = await run("answer_card", "hub", { card: listed0.find((one) => one.plan === plan)?.card, option: 1, said: "Go ahead with it." });
+    expect(answered).toMatchObject({ changed: true, account: "Account A", answer: { picked: "Build it", relayed_by: "Account A", said: "Go ahead with it." } });
     // The build just started has not checked in: a second start on #1 is refused, naming it, until it is sent with again (#6950).
     await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "plan" })).rejects.toThrow(
       "Account A's agent was started to build it and has not checked in yet, started just now, on #1. Ask the person you act for; if they want a second agent on it, send again: true.",
@@ -749,6 +758,41 @@ describe("the tools for starting agents", () => {
     for (const answer of [planned, listed, await run("list_accounts", "hub"), await run("list_starts", "hub")]) {
       expect(JSON.stringify(answer)).not.toContain("sk-ant");
       expect(JSON.stringify(answer)).not.toContain("api.anthropic.com");
+    }
+  });
+
+  it("take a depth on a start, a queue row and a plan, refuse deep where no account has a deep task, and say it back (#7010)", async () => {
+    const { starts, fired, run } = await desk();
+    await expect(run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet. Add one in Settings, Starting agents.");
+    await expect(run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep", account: "Account A" })).rejects.toThrow("Account A has no deep task. Add one in Settings, Starting agents.");
+    expect(fired).toEqual([]);
+
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    const listed = (await run("list_accounts", "hub")).accounts as { name: string; depths: Record<string, unknown> }[];
+    expect(listed[0]?.depths).toEqual({
+      standard: { stored: NOON.toISOString(), runs_on: null, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION },
+      deep: { stored: NOON.toISOString(), runs_on: null, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION },
+    });
+    const planned = await run("start_agent", "hub", { issue: 1, kind: "plan", depth: "deep" });
+    expect(planned).toMatchObject({ kind: "plan", depth: "deep", account: "Account A" });
+    expect(fired.at(-1)).toMatchObject({ url: URL_B });
+    expect(await run("get_start", "deep-planner", { start: planned.start, prompt_version: PROMPT_VERSION })).toMatchObject({ start: planned.start, kind: "plan", depth: "deep" });
+    // Its plan recommends deep; get_plan and list_accounts say so, and its build runs there when the yes names no depth.
+    const posted = await run("post_plan", "deep-planner", { issue: 1, plan: "Rebuild the queue.", depth: "deep" });
+    expect(posted).toMatchObject({ state: "waiting", depth: "deep" });
+    expect(await run("get_plan", "hub", { plan: posted.plan })).toMatchObject({ depth: "deep" });
+    expect((await run("list_accounts", "hub")).plans_waiting).toMatchObject([{ plan: posted.plan, depth: "deep" }]);
+    const built = await run("start_agent", "hub", { issue: 1, kind: "build", plan: posted.plan, again: true, option: 1, said: "Build it.", depth: "standard" });
+    // The call's depth goes with the pick on the card, over the plan's recommendation.
+    expect(built).toMatchObject({ kind: "build", depth: "standard" });
+    expect((await run("list_starts", "hub", { issue: 1 })).starts).toMatchObject([
+      { kind: "build", depth: "standard" },
+      { kind: "plan", depth: "deep" },
+    ]);
+    // No answer carries an address or a token (the call log keeps a tool's arguments and answer, so neither does it).
+    for (const text of [JSON.stringify(planned), JSON.stringify(built), JSON.stringify(listed)]) {
+      expect(text).not.toContain("sk-ant");
+      expect(text).not.toContain("api.anthropic.com");
     }
   });
 
@@ -886,7 +930,7 @@ describe("the pages for starting agents", () => {
     // Stored, but no start has reported the current prompt yet: the row says so and offers the prompt to copy (#6986).
     expect(rowA).toMatchObject({ ready: true, stale: true, lastTest: null, overwrites: "The one stored just now is overwritten." });
     // Replacing is on the row; starting a test and removing are in its menu.
-    expect(rowA?.presses).toEqual(["replace", "test", "remove", "mark_limit"]);
+    expect(rowA?.presses).toEqual(["replace", "test", "remove", "add_deep", "mark_limit"]);
     // No stored token or address reaches the read.
     expect(JSON.stringify(after)).not.toContain("sk-ant-oat01-a");
     expect(JSON.stringify(after)).not.toContain("trig_01ABCDEFGHJKLMNOPQRSTUVW");
@@ -924,6 +968,22 @@ describe("the pages for starting agents", () => {
     expect(said(await row("Account A"))).toContain("octo-owner · No start address");
     // A change without the form's token is refused.
     expect((await post("/settings/accounts/test", { label: "Account A", csrf: "guessed" })).status).toBe(403);
+  });
+
+  it("offer an issue's page a Standard/Deep switch, Deep off with the reason until a deep task is stored, and start at the depth picked (#7010)", async () => {
+    const { db, post, read, fired } = await app();
+    await connection(db, OWNER, "Account A");
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const before = (await read("/issues/1")).html;
+    expect(before).toContain('<input type="radio" name="depth" value="standard" checked>');
+    expect(before).toContain('title="No Claude account has a deep task yet. Add one in Settings, Starting agents."><input type="radio" name="depth" value="deep" disabled>');
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    expect((await read("/issues/1")).html).toContain('<input type="radio" name="depth" value="deep">');
+    const planned = await post("/issues/1/start", { kind: "plan", account: "", depth: "deep" });
+    expect(planned.status).toBe(303);
+    expect(fired.at(-1)?.url).toBe(URL_B);
+    expect((await read("/issues/1")).text).toContain("Plan start 1 · Deep · Account A");
   });
 
   it("start a plan from an issue's page, then the build once a plan waits", async () => {
@@ -1120,7 +1180,7 @@ describe("the pages for starting agents", () => {
     // Replace: one small form over the page (the app's own address), the same two fields, and no confirm.
     const dialog = await read("/settings/accounts/replace?label=Burner+Account");
     expect([dialog.status, dialog.html.includes('<div id="app">')]).toEqual([200, true]);
-    expect(await row("Burner Account")).toMatchObject({ presses: ["replace", "test", "remove", "mark_limit"], overwrites: "The one stored just now is overwritten." });
+    expect(await row("Burner Account")).toMatchObject({ presses: ["replace", "test", "remove", "add_deep", "mark_limit"], overwrites: "The one stored just now is overwritten." });
     // Another person's account offers nothing to its reader.
     expect((await row("Laptop"))?.presses).toEqual([]);
     clock = new Date(NOON.getTime() + 2 * 3_600_000);
@@ -1268,5 +1328,173 @@ describe("the steps of every kind (#6887 step 2b)", () => {
     } finally {
       await db.close();
     }
+  });
+});
+
+describe("a deep start (#7010)", () => {
+  /** Account A with a standard task at URL_A, and the starts that can be made in it. */
+  async function standardOnly() {
+    const db = await database();
+    const connectionId = await connection(db, OWNER, "Account A");
+    await connection(db, OWNER, "Account B");
+    const { fire, fired } = fakeFire();
+    const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    return { db, connectionId, starts, fired };
+  }
+  const inA = { githubId: OWNER.id, label: "Account A" };
+
+  it("keeps every address stored before depths as the standard task, whose token opens as it did", async () => {
+    const db = await database();
+    await connection(db, OWNER, "Account A");
+    const { fire, fired } = fakeFire();
+    const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
+    // A row as the release before stored it: no depth column named, the token bound to its account and address alone.
+    await db.query("insert into console.agent_start_addresses (github_id, github_login, label, url, token_sealed, set_at) values ($1, $2, 'Account A', $3, $4, $5)", [
+      OWNER.id,
+      OWNER.login,
+      URL_A,
+      seal(KEY, `${OWNER.id}\nAccount A\n${URL_A}`, TOKEN_A),
+      NOON,
+    ]);
+    expect((await db.query<{ depth: string }>("select depth from console.agent_start_addresses")).rows).toEqual([{ depth: "standard" }]);
+    const started = await starts.start({ kind: "plan", issue: 1, account: null, by: owner });
+    expect(fired).toEqual([{ url: URL_A, token: TOKEN_A, text: expect.any(String) }]);
+    expect(started.depth).toBe("standard");
+    expect((await starts.accounts())[0]).toMatchObject({ ready: true, deep: null });
+  });
+
+  it("fires the account's deep task, records it, and seals its token so it opens only in its own row", async () => {
+    const { db, starts, fired } = await standardOnly();
+    // The deep task needs the standard one first, and is a second task, not the same one again.
+    expect((await refusal(starts.setAddress(owner, "Account B", URL_B, TOKEN_B, "deep"))).message).toBe("Store the account's standard task first, then add a deep one.");
+    expect((await refusal(starts.setAddress(owner, "Account A", URL_A, TOKEN_B, "deep"))).message).toContain("standard task's address");
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    expect((await starts.accounts())[0]?.deep).toMatchObject({ setAt: NOON, promptVersion: null, refusedFor: null });
+
+    const deep = await starts.start({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" });
+    expect(fired.at(-1)).toMatchObject({ url: URL_B, token: TOKEN_B });
+    expect(deep).toMatchObject({ depth: "deep", account: "Account A" });
+    expect((await starts.recent())[0]).toMatchObject({ id: deep.id, depth: "deep" });
+    // Its session reads its depth, and reports its prompt for its own task, not the standard one.
+    expect(await starts.steps(deep.id, inA, "deep-session", PROMPT_VERSION)).toMatchObject({ start: deep.id, depth: "deep", kind: "plan" });
+    const after = (await starts.accounts())[0];
+    expect([after?.promptVersion, after?.deep?.promptVersion]).toEqual([null, PROMPT_VERSION]);
+    // A standard start still fires the standard task.
+    const standard = await starts.start({ kind: "plan", issue: 2, account: null, by: owner });
+    expect([standard.depth, fired.at(-1)?.url]).toEqual(["standard", URL_A]);
+
+    // The deep token moved into the standard row does not open there.
+    await db.query("update console.agent_start_addresses s set url = d.url, token_sealed = d.token_sealed from console.agent_start_addresses d where s.depth = 'standard' and d.depth = 'deep'");
+    // Its sessions took the starts, so ten minutes on the account still picks them up (#7087).
+    await db.query("update console.agent_starts set taken_at = created_at");
+    clock = new Date(NOON.getTime() + 11 * 60_000);
+    expect(await refusal(starts.start({ kind: "plan", issue: 1, account: null, by: owner }))).toMatchObject({ code: "token_unreadable", failed: true });
+    expect(fired).toHaveLength(2);
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    // The deep test tests the deep task, and the setup's last step reads it apart from the standard one's.
+    const tested = await starts.start({ kind: "test", issue: null, account: inA, by: owner, depth: "deep" });
+    expect(await starts.lastTest(owner, "Account A", "deep")).toMatchObject({ id: tested.id, depth: "deep" });
+    expect((await starts.lastTest(owner, "Account A"))?.id).not.toBe(tested.id);
+
+    // Removing the deep task leaves the standard one; removing the standard one takes the deep one with it.
+    expect(await starts.removeAddress(owner, "Account A", "deep")).toBe(true);
+    expect((await db.query<{ depth: string }>("select depth from console.agent_start_addresses")).rows).toEqual([{ depth: "standard" }]);
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    expect(await starts.removeAddress(owner, "Account A")).toBe(true);
+    expect((await db.query("select 1 from console.agent_start_addresses")).rows).toEqual([]);
+  });
+
+  it("is refused in words where no deep task is stored, and never fires the standard task instead", async () => {
+    const { db, starts, fired } = await standardOnly();
+    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: inA, by: owner, depth: "deep" }))).message).toBe("Account A has no deep task. Add one in Settings, Starting agents.");
+    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" }))).message).toBe("No Claude account has a deep task yet. Add one in Settings, Starting agents.");
+    // A kind that is never deep says so, rather than running standard.
+    expect((await refusal(starts.start({ kind: "chore", issue: 1, job: "fix_ci", account: null, by: owner, depth: "deep" }))).message).toBe("A fix always runs on the standard task.");
+    expect(fired).toEqual([]);
+    // The queue refuses the same before a row joins the line.
+    const queue = createQueue({ db, starts, now: () => clock });
+    await expect(queue.add({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet. Add one in Settings, Starting agents.");
+    await expect(queue.add({ kind: "plan", issue: 1, account: inA, by: owner, depth: "deep" })).rejects.toThrow("Account A has no deep task. Add one in Settings, Starting agents.");
+    expect((await db.query("select 1 from console.agent_queue")).rows).toEqual([]);
+  });
+
+  it("builds a plan that recommends deep on the standard task while no account has a deep task, and refuses only a deep ask", async () => {
+    const { starts, fired } = await standardOnly();
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    await expect(starts.start({ kind: "build", issue: 1, account: null, by: owner, plan, depth: "deep" })).rejects.toThrow("No Claude account has a deep task yet.");
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    expect([built.depth, fired.at(-1)?.url]).toEqual(["standard", URL_A]);
+  });
+
+  it("leaves the account picking up starts when only its deep task's starts go untaken", async () => {
+    const { db, starts } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    await starts.start({ kind: "plan", issue: 1, account: null, by: owner, depth: "deep" });
+    await starts.start({ kind: "test", issue: null, account: inA, by: owner, depth: "deep" });
+    clock = new Date(NOON.getTime() + 20 * 60_000);
+    expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, testOut: false, lastTestAt: null });
+    // The same starts on the standard task would make it silent.
+    await db.query("update console.agent_starts set depth = 'standard'");
+    expect((await starts.accounts())[0]?.silentSince).toEqual(NOON);
+  });
+
+  it("gives back a deep build only while its own task runs the current prompt", async () => {
+    const { db, starts } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    // The standard task runs the current prompt; the deep one has reported none.
+    await db.query("update console.agent_start_addresses set prompt_version = $1 where depth = 'standard'", [PROMPT_VERSION]);
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    expect(built.depth).toBe("deep");
+    const later = new Date(NOON.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, later)).toEqual([]);
+    await db.query("update console.agent_start_addresses set prompt_version = $1 where depth = 'deep'", [PROMPT_VERSION]);
+    expect(await giveBack(db, later)).toEqual([{ start: built.id, issue: 1, plan }]);
+  });
+
+  it("resumes a deep start on the deep task, reading its depth from the start it picks up", async () => {
+    const { db, starts, fired } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    await db.query("update console.agent_start_addresses set prompt_version = $1", [PROMPT_VERSION]);
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    await db.query("update console.agent_starts set taken_at = created_at");
+    const { rows } = await db.query<{ id: string | number }>(
+      "insert into console.agent_cards (issue, by_github_id, by_login, by_label, question, options, reason, created_at, state, answer_option, answered_by_github_id, answered_by_login, answered_at) " +
+        "values (1, $1, $2, 'Account A', 'Which?', '[{\"label\":\"A\",\"effect\":\"A.\",\"recommended\":true,\"builds\":false},{\"label\":\"B\",\"effect\":\"B.\",\"recommended\":false,\"builds\":false}]'::jsonb, 'Why.', $3, 'answered', 0, $1, $2, $3) returning id",
+      [OWNER.id, OWNER.login, NOON],
+    );
+    const resumed = await starts.start({ kind: "resume", issue: 1, account: null, by: owner, card: Number(rows[0]?.id), resumesStart: built.id });
+    expect([resumed.depth, fired.at(-1)?.url]).toEqual(["deep", URL_B]);
+  });
+
+  it("refuses the same task's address for both depths, either way round", async () => {
+    const { starts } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    expect((await refusal(starts.setAddress(owner, "Account A", URL_B, TOKEN_B))).message).toBe("That is the deep task's address. The standard task is its own scheduled task.");
+  });
+
+  it("builds at the depth its plan recommended unless the yes picks another, and a resume keeps its start's", async () => {
+    const { db, starts, fired } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    expect(await starts.plan(plan)).toMatchObject({ depth: "deep" });
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    expect([built.depth, fired.at(-1)?.url]).toEqual(["deep", URL_B]);
+    // A standard plan's build, switched to deep by the yes.
+    const other = await starts.planPosted(2, "Change one line.", { ...owner, label: "Account A", session: "planner-2" });
+    expect(await starts.plan(other)).toMatchObject({ depth: "standard" });
+    expect((await starts.start({ kind: "build", issue: 2, account: null, by: owner, plan: other, depth: "deep" })).depth).toBe("deep");
+    // A deep plan's build switched to standard.
+    await db.query("update console.agent_starts set taken_at = created_at");
+    clock = new Date(NOON.getTime() + 11 * 60_000);
+    const again = await starts.planPosted(1, "Rebuild it again.", { ...owner, label: "Account A", session: "planner-3" }, undefined, "deep");
+    expect((await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan: again, depth: "standard" })).depth).toBe("standard");
+    // The rule for every other kind, without the database.
+    expect(depthOf({ kind: "resume" }, null, "deep")).toBe("deep");
+    expect(depthOf({ kind: "plan" }, null, null)).toBe("standard");
+    expect(depthOf({ kind: "answer" }, null, null)).toBe("standard");
+    expect(() => depthOf({ kind: "job", depth: "deep" }, null, null)).toThrow("A job always runs on the standard task.");
   });
 });

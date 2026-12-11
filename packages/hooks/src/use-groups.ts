@@ -1,9 +1,17 @@
 "use client";
 
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CLASS_MENTION_COPY } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * Keyed under `["roles", chapterId, …]`, beside the roles and tiers that a
@@ -12,6 +20,19 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  */
 function groupsKey(chapterId: string | null | undefined) {
   return ["roles", chapterId, "groups"] as const;
+}
+
+/** The read useGroups makes, for a screen that loads it ahead (#7605). */
+export function groupsQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
+    queryKey: groupsKey(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/groups", { signal });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
 }
 
 /**
@@ -26,13 +47,7 @@ export function useGroups(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: groupsKey(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/groups", { signal });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
+    ...groupsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -103,30 +118,6 @@ export function pledgeClassGroup<
   return groupsOfKind(groups, "pledge_class").find(
     (group) => group.pledge_class_id === pledgeClassId,
   );
-}
-
-/**
- * The Class years and Majors lists under the pledge classes on web and the
- * phone (#6317), each with its heading, in that order; a list nobody is in
- * is left out, so a chapter with neither gets an empty array.
- */
-export function classMentionLists<
-  G extends { kind: string; member_ids: readonly string[] },
->(
-  groups: readonly G[] | null | undefined,
-): { key: "class-years" | "majors"; heading: string; groups: G[] }[] {
-  return [
-    {
-      key: "class-years" as const,
-      heading: CLASS_MENTION_COPY.classYearsHeading,
-      groups: groupsOfKind(groups, "class_year"),
-    },
-    {
-      key: "majors" as const,
-      heading: CLASS_MENTION_COPY.majorsHeading,
-      groups: groupsOfKind(groups, "major"),
-    },
-  ].filter((list) => list.groups.length > 0);
 }
 
 /**

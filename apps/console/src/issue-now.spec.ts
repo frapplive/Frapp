@@ -72,6 +72,7 @@ const agent = (over: { label?: string; state?: string; kind?: "plan" | "build" |
 
 const start = (over: Partial<StartRow> = {}): StartRow => ({
   id: 110,
+  depth: "standard",
   account: "Shawn",
   accountLogin: "shawn",
   kind: "plan",

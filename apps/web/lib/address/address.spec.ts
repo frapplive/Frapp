@@ -230,4 +230,32 @@ describe("goWithinPage", () => {
     expect(push).not.toHaveBeenCalled();
     expect(here()).toBe("/chat?channel=c1");
   });
+
+  // #7605: Settings' pages are one mounted window across several pathnames.
+  describe("with a same-window test", () => {
+    const settings = (pathname: string) => pathname.startsWith("/settings");
+
+    it("moves to another pathname of the same window in place", () => {
+      window.history.replaceState({}, "", "/settings/chat");
+      const push = vi.spyOn(window.history, "pushState");
+      expect(
+        goWithinPage("/settings/chapter/roles?item=r1", "push", settings),
+      ).toBe(true);
+      expect(push).toHaveBeenCalledWith(
+        {},
+        "",
+        "/settings/chapter/roles?item=r1",
+      );
+      expect(here()).toBe("/settings/chapter/roles?item=r1");
+    });
+
+    it("leaves a move into or out of the window to the router", () => {
+      const push = vi.spyOn(window.history, "pushState");
+      expect(goWithinPage("/settings/chat", "push", settings)).toBe(false);
+      window.history.replaceState({}, "", "/settings/chat");
+      expect(goWithinPage("/chat", "push", settings)).toBe(false);
+      expect(push).not.toHaveBeenCalled();
+      expect(here()).toBe("/settings/chat");
+    });
+  });
 });

@@ -97,6 +97,7 @@ describe('PledgeClassService', () => {
       reorder: jest.fn().mockResolvedValue([]),
       delete: jest.fn(),
       assignMembers: jest.fn().mockResolvedValue([]),
+      setFraternalOrder: jest.fn().mockResolvedValue([]),
     };
     memberRepo = { findByChapter: jest.fn().mockResolvedValue([]) };
     groupRepo = createChapterGroupRepoMock();
@@ -346,6 +347,10 @@ describe('PledgeClassService', () => {
 
   describe('assign', () => {
     it('writes every listed member in one call and returns what was stored', async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: null, order_number: 2 }),
+        memberFixture({ id: 'm2', pledge_class_id: 'a', order_number: 9 }),
+      ]);
       repo.assignMembers.mockResolvedValue([
         memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 2 }),
         memberFixture({ id: 'm2', pledge_class_id: null, order_number: 9 }),
@@ -407,6 +412,9 @@ describe('PledgeClassService', () => {
     );
 
     it('sends the RPC only the three fields, whatever else the request carried', async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: null, order_number: 1 }),
+      ]);
       const assignment = {
         member_id: 'm1',
         pledge_class_id: 'a',
@@ -606,6 +614,149 @@ describe('PledgeClassService', () => {
         ]);
         expect(repo.assignMembers).toHaveBeenCalledTimes(2);
       });
+    });
+  });
+
+  // #6529: a legacy editor's number change re-orders the class by number.
+  describe('assign, since the order is stored (#6529)', () => {
+    it('ignores a sent order number: each member keeps the one they have', async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 1 }),
+        memberFixture({ id: 'm2', pledge_class_id: 'a', order_number: null }),
+      ]);
+
+      await service.assign(CHAPTER, USER.president, [
+        { member_id: 'm1', pledge_class_id: 'a', order_number: 7 },
+        { member_id: 'M2', pledge_class_id: 'b', order_number: 3 },
+      ]);
+
+      expect(repo.assignMembers).toHaveBeenCalledWith(CHAPTER, [
+        { member_id: 'm1', pledge_class_id: 'a', order_number: 1 },
+        { member_id: 'm2', pledge_class_id: 'b', order_number: null },
+      ]);
+    });
+
+    it('judges no one for a number alone, since it changes nothing', async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 1 }),
+      ]);
+
+      await service.assign(CHAPTER, USER.president, [
+        { member_id: 'm1', pledge_class_id: 'a', order_number: 5 },
+      ]);
+
+      expect(rbac.getRankContext).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setOrder', () => {
+    it("writes the lists lower-cased and returns each member's place", async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: 'a' }),
+        memberFixture({ id: 'm2', pledge_class_id: 'a' }),
+      ]);
+      repo.setFraternalOrder.mockResolvedValue([
+        memberFixture({
+          id: 'm2',
+          pledge_class_id: 'a',
+          fraternal_position: 1,
+        }),
+        memberFixture({
+          id: 'm1',
+          pledge_class_id: 'a',
+          fraternal_position: 2,
+        }),
+      ]);
+
+      const result = await service.setOrder(CHAPTER, USER.president, [
+        { class_id: 'A', member_ids: ['M2', 'm1'] },
+      ]);
+
+      expect(repo.setFraternalOrder).toHaveBeenCalledWith(CHAPTER, [
+        { class_id: 'a', member_ids: ['m2', 'm1'] },
+      ]);
+      expect(result).toEqual([
+        { member_id: 'm2', pledge_class_id: 'a', fraternal_position: 1 },
+        { member_id: 'm1', pledge_class_id: 'a', fraternal_position: 2 },
+      ]);
+      // Reordering inside a class changes nobody's access: no channel rule.
+      expect(rbac.memberHasAnyPermission).not.toHaveBeenCalled();
+    });
+
+    it('refuses an officer outside the tiers who reorders anyone but themselves', async () => {
+      memberRepo.findByChapter.mockResolvedValue(tieredChapterMembers());
+      rbac.getRankContext.mockResolvedValue(outsideTiers());
+
+      await expect(
+        service.setOrder(CHAPTER, USER.riskChair, [
+          { class_id: 'a', member_ids: [MEMBER.brother, MEMBER.riskChair] },
+        ]),
+      ).rejects.toThrow(OUTSIDE_TIERS_REFUSAL);
+      expect(repo.setFraternalOrder).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when the lists were read before someone changed the class', async () => {
+      repo.setFraternalOrder.mockResolvedValue('stale');
+
+      await expect(
+        service.setOrder(CHAPTER, USER.president, [
+          { class_id: 'a', member_ids: ['m1'] },
+        ]),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('answers 400 for a class the chapter does not have', async () => {
+      repo.setFraternalOrder.mockResolvedValue('class_not_found');
+
+      await expect(
+        service.setOrder(CHAPTER, USER.president, [
+          { class_id: 'elsewhere', member_ids: ['m1'] },
+        ]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('answers 400 when a member or a class is listed twice, and writes nothing', async () => {
+      await expect(
+        service.setOrder(CHAPTER, USER.president, [
+          { class_id: 'a', member_ids: ['m1'] },
+          { class_id: 'b', member_ids: ['M1'] },
+        ]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.setOrder(CHAPTER, USER.president, [
+          { class_id: 'a', member_ids: ['m1'] },
+          { class_id: 'A', member_ids: ['m2'] },
+        ]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(repo.setFraternalOrder).not.toHaveBeenCalled();
+    });
+
+    it('judges a move between classes by the channel rule', async () => {
+      memberRepo.findByChapter.mockResolvedValue(
+        tieredChapterMembers().map((m) =>
+          withClass(m, m.id === MEMBER.brother ? 'class-old' : 'class-new'),
+        ),
+      );
+      groupRepo.findByChapter.mockResolvedValue([
+        classGroup('class-old'),
+        classGroup('class-new'),
+      ]);
+      groupRepo.isNamedOnChannelList.mockImplementation(
+        (_chapterId: string, groupId: string) =>
+          Promise.resolve(groupId === 'group-class-old'),
+      );
+      rbac.memberHasAnyPermission.mockResolvedValue(false);
+
+      await expect(
+        service.setOrder(CHAPTER, USER.riskChair, [
+          { class_id: 'class-old', member_ids: [] },
+          {
+            class_id: 'class-new',
+            member_ids: tieredChapterMembers().map((m) => m.id),
+          },
+        ]),
+      ).rejects.toThrow(/only someone who can manage channels/);
+      expect(repo.setFraternalOrder).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,63 +1,62 @@
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PLEDGE_CLASS_ASSIGNMENTS_MAX } from "@repo/validation";
-import { MEMBERS_PAGE_WORDS } from "./members-settings";
-import { usePledgeClassMembers } from "./members-classes-model";
-import type { ClassMember } from "./pledge-class-editor";
-import type { PledgeClass } from "./use-pledge-classes";
+import { CLASS_MENTION_COPY } from "@repo/validation";
+import { usePledgeClassMentions } from "./members-classes-model";
+import type { ClassMember } from "./pledge-class-roster";
 
 /**
- * A class's members: a change bigger than the API takes in one write is
- * refused with a toast and never sent.
+ * The Pledge class page's rows: each class's count once the roster is read,
+ * its @mention group, and a failed flip said in a toast.
  */
-const pledgeClass = { id: "c1", name: "Alpha" } as PledgeClass;
-
-/** `count` members of the class, none numbered yet. */
-function members(count: number): ClassMember[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `m${index}`,
-    display_name: `Member ${index}`,
+const groups = [
+  {
+    id: "g1",
+    kind: "pledge_class",
+    member_ids: ["u1"],
     pledge_class_id: "c1",
-    order_number: null,
-  }));
-}
+    mentionable: false,
+  },
+];
 
-function render(roster: ClassMember[]) {
-  const assign = {
-    mutateAsync: vi.fn(() => Promise.resolve()),
-    isPending: false,
-  };
+function render(
+  members: ClassMember[] | undefined,
+  mutateAsync = vi.fn(() => Promise.resolve()),
+) {
   const say = vi.fn();
   const { result } = renderHook(() =>
-    usePledgeClassMembers({
-      pledgeClass,
-      classes: [pledgeClass],
-      members: roster,
-      assign,
-      refuseOffline: () => false,
+    usePledgeClassMentions({
+      members,
+      groups,
+      setMentionable: { mutateAsync, isPending: false },
       say,
     }),
   );
-  return { result, assign, say };
+  return { result, mutateAsync, say };
 }
 
-describe("usePledgeClassMembers", () => {
-  it("sends a drag that numbers the class", async () => {
-    const { result, assign, say } = render(members(2));
-    await act(async () => result.current.move(0, 1));
-    expect(assign.mutateAsync).toHaveBeenCalledTimes(1);
-    expect(say).not.toHaveBeenCalled();
+describe("usePledgeClassMentions", () => {
+  it("counts a class's members once the roster is read", () => {
+    const member = {
+      id: "m1",
+      display_name: "Ben",
+      pledge_class_id: "c1",
+      order_number: 1,
+    } as ClassMember;
+    expect(render(undefined).result.current.countLabel("c1")).toBeUndefined();
+    expect(render([member]).result.current.countLabel("c1")).toMatch(/1/);
   });
 
-  it("refuses a change of more assignments than one write takes", () => {
-    // A drag numbers every member, so each one is a change.
-    const { result, assign, say } = render(
-      members(PLEDGE_CLASS_ASSIGNMENTS_MAX + 1),
-    );
-    act(() => result.current.move(0, 1));
-    expect(assign.mutateAsync).not.toHaveBeenCalled();
-    expect(say).toHaveBeenCalledWith(
-      MEMBERS_PAGE_WORDS.tooManyChanges(PLEDGE_CLASS_ASSIGNMENTS_MAX),
-    );
+  it("finds the class's group, and none for a class without one", () => {
+    const { result } = render([]);
+    expect(result.current.mentionOf("c1")?.id).toBe("g1");
+    expect(result.current.mentionOf("c2")).toBeUndefined();
+  });
+
+  it("saves a flip, and says so when it fails", async () => {
+    const failing = vi.fn(() => Promise.reject(new Error("no")));
+    const { result, say } = render([], failing);
+    await act(async () => result.current.setMention("g1", true));
+    expect(failing).toHaveBeenCalledWith({ id: "g1", mentionable: true });
+    expect(say).toHaveBeenCalledWith(CLASS_MENTION_COPY.saveFailed);
   });
 });

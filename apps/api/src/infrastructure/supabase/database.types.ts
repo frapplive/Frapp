@@ -79,6 +79,7 @@ import type {
   ChatSidebarPin,
   ChatSidebarPreferences,
   ChatThreadFollow,
+  ClassMemberOrder,
   CorpusCandidate,
   CorpusSource,
   CouncilChapter,
@@ -2072,6 +2073,14 @@ export interface Database {
        * still holds `p_expected` and every newly given id names a live role;
        * returns the row, or none when it wrote nothing.
        */
+      /**
+       * `20261210234930` (#6529). Writes one or two classes' fraternal order,
+       * all or none; FR409 for a stale list. Service role only.
+       */
+      set_fraternal_order: {
+        Args: { p_chapter_id: string; p_classes: ClassMemberOrder[] };
+        Returns: Member[];
+      };
       set_member_role_ids: {
         Args: {
           p_chapter_id: string;

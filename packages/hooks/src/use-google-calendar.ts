@@ -1,8 +1,17 @@
 import { throwUnlessOk, type components } from "@repo/api-sdk";
 import { GOOGLE_CALENDAR_SIGN_IN_COPY } from "@repo/validation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { createChapterQueryKeys } from "./chapter-query-keys";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * The member's Google Calendar connection (#3322, step 2): Frapp writes the
@@ -99,10 +108,12 @@ export function googleCalendarDisconnectCopy(
   };
 }
 
-export function useGoogleCalendarStatus(options: { enabled?: boolean } = {}) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useGoogleCalendarStatus makes, for a screen that loads it ahead (#7605). */
+export function googleCalendarStatusQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: googleCalendarKeys.chapter(chapterId!),
     queryFn: async ({ signal }): Promise<GoogleCalendarStatus> => {
       const result = await client.GET("/v1/google-calendar", { signal });
@@ -110,6 +121,14 @@ export function useGoogleCalendarStatus(options: { enabled?: boolean } = {}) {
       return result.data!;
     },
     staleTime: 60_000,
+  });
+}
+
+export function useGoogleCalendarStatus(options: { enabled?: boolean } = {}) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...googleCalendarStatusQuery(client, chapterId),
     enabled: (options.enabled ?? true) && !!chapterId,
   });
 }

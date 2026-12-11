@@ -8,7 +8,12 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import {
   eventTypeColorKeyOrNull,
   eventTypeHues,
@@ -16,7 +21,11 @@ import {
   type EventTypeHue,
 } from "@repo/validation";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { eventsQueryKey, useEvent } from "./use-events";
 import { NOTIFICATION_TILE_HUE } from "./notification-rows";
 
@@ -35,6 +44,19 @@ export type EventTypeFields = {
 const eventTypesKey = (chapterId: string | null | undefined) =>
   ["event-types", chapterId] as const;
 
+/** The read useEventTypes makes, for a screen that loads it ahead (#7605). */
+export function eventTypesQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
+    queryKey: eventTypesKey(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/event-types", { signal });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 5 * 60_000,
+  });
+}
+
 /**
  * The chapter's event types, in its own order (`spec/behavior/events.md`
  * § Event types). The New event form's Type menu lists them; picking one fills
@@ -44,13 +66,7 @@ export function useEventTypes(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: eventTypesKey(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/event-types", { signal });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 5 * 60_000,
+    ...eventTypesQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

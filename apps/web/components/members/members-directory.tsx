@@ -572,8 +572,7 @@ export function MembersDirectory() {
   // and look right while being wrong. A failed or offline class read therefore
   // costs the sort, the filter and the class on rows, and nothing else.
   const offersOrderSort =
-    classesQuery.data !== undefined &&
-    usesFraternalOrder(pledgeClasses, membersQuery.data);
+    classesQuery.data !== undefined && usesFraternalOrder(pledgeClasses);
   const sortOptions = useMemo(
     (): readonly { value: SortValue; label: string }[] => [
       ...BASE_SORT_OPTIONS,

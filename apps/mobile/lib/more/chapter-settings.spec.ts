@@ -22,7 +22,6 @@ describe("chapterSettingsAccess", () => {
       roles: true,
       logs: false,
       newChannel: false,
-      pledgeClasses: false,
       memberFields: false,
       any: true,
     });
@@ -31,7 +30,6 @@ describe("chapterSettingsAccess", () => {
       roles: true,
       logs: false,
       newChannel: false,
-      pledgeClasses: false,
       memberFields: true,
       any: true,
     });
@@ -42,16 +40,11 @@ describe("chapterSettingsAccess", () => {
   });
 
   // #6029: each row shows to whoever web's tab shows to, with the reads it takes.
-  it("offers Pledge class to a roles manager and Member fields to a config viewer", () => {
-    expect(
-      chapterSettingsAccess(["roles:manage", "members:view"]).pledgeClasses,
-    ).toBe(true);
-    expect(chapterSettingsAccess(["members:view"]).pledgeClasses).toBe(false);
+  it("offers Member fields to a config viewer", () => {
     expect(chapterSettingsAccess(["chapter-config:view"]).memberFields).toBe(
       true,
     );
     expect(chapterSettingsAccess(["*"])).toMatchObject({
-      pledgeClasses: true,
       memberFields: true,
     });
   });
@@ -63,7 +56,6 @@ describe("chapterSettingsAccess", () => {
       roles: false,
       logs: false,
       newChannel: false,
-      pledgeClasses: false,
       memberFields: false,
       any: false,
     });

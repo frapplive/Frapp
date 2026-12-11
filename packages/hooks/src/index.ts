@@ -85,7 +85,7 @@ export * from "./open-chat-transport";
 export * from "./own-custom-fields";
 export * from "./pay-errors";
 export * from "./permission-preview";
-export * from "./pledge-class-editor";
+export * from "./pledge-class-roster";
 export * from "./profile-stats";
 export * from "./put-signed-upload";
 export * from "./read-cursor";
@@ -124,6 +124,7 @@ export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";
 // The new Settings' twenty pages and who has which (3F, #6456).
+export * from "./settings-page-reads";
 export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./settings-user-pages";
@@ -259,5 +260,6 @@ export * from "./use-task-extensions";
 export * from "./use-tasks";
 export * from "./use-type-editor";
 export * from "./use-user";
+export * from "./use-warm-settings-pages";
 export * from "./use-who-can";
 export * from "./whats-new-seen";

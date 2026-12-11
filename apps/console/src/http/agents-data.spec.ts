@@ -77,6 +77,8 @@ const card = {
   bySession: null,
   planId: 195,
   planBody: "The plan.",
+  planDepth: "standard",
+  deepReady: false,
   question: "Build it?",
   options: [
     {
@@ -98,6 +100,8 @@ const card = {
   answerText: null,
   answeredBy: null,
   answeredAt: null,
+  said: null,
+  relayedBy: null,
   askedAt: at(30),
   facts: { outcome: null, changes: [], youWillSee: [], pull: null, size: null },
   pull: null,

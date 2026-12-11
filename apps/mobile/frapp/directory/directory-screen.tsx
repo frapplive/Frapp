@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
   useDirectory,
   useMemberDisplayNames,
+  usePledgeClasses,
   type Directory,
   type DirectoryList,
   type DirectoryRow,
@@ -15,7 +17,11 @@ import {
   directoryViews,
 } from "@repo/hooks/directory-views";
 import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
-import { CONTROL_WORDS, FILTER_CHIP_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  FILTER_CHIP_WORDS,
+  addPledgeClassLabel,
+} from "@repo/validation";
 import { useChapterModules } from "../chat/chapter-modules";
 import { memberPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -42,6 +48,8 @@ import {
 import { InviteSheet } from "./invite-sheet";
 import { InvitedList } from "./invited-list";
 import { OfficeList } from "./office-list";
+import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
+import { AddClassDialog, ORDER_WORDS, OrderEditor } from "./order-view";
 
 /**
  * The Directory on the phone (#6454, 3D2 to 3D4; boards R8Phones and
@@ -61,7 +69,12 @@ import { OfficeList } from "./office-list";
  * how many are left.
  *
  * A row opens the member's page (`memberPath`), a screen of its own (R8Phones:
- * no small card first). Everything the list reads, and the order it draws,
+ * no small card first).
+ *
+ * Sorted in the chapter's fraternal order, Actives are grouped by class with
+ * each row led by its place; an officer who orders it (`members:order`) gets
+ * Edit order, which opens the order view (`./order-view`, #6529).
+ * `?sort=order:asc` opens it there (Settings' "Order and classes" row). Everything the list reads, and the order it draws,
  * is `useDirectory` (`@repo/hooks`), which web's Directory reads too.
  */
 export function DirectoryScreen({
@@ -76,7 +89,10 @@ export function DirectoryScreen({
   const nav = useShellNav();
   const modules = useChapterModules();
   const [asked, setAsked] = useState<DirectoryList>(opensOn);
-  const [sort, setSort] = useState<string | null>(null);
+  const params = useLocalSearchParams<{ [DIRECTORY_SORT_PARAM]?: string }>();
+  const [sort, setSort] = useState<string | null>(
+    params[DIRECTORY_SORT_PARAM] === ORDER_SORT ? ORDER_SORT : null,
+  );
   const dir = useDirectory({
     list: asked,
     sort,
@@ -87,9 +103,18 @@ export function DirectoryScreen({
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
   const mode = useGiveRoleMode(dir);
+  // Edit order holds only while the list can be dragged: a search or a
+  // filter, or another sort, closes it.
+  const [editing, setEditing] = useState(false);
+  const ordering = editing && dir.order.draggable;
+  // A chapter with no class yet has no order view to add one in.
+  const classesRead = usePledgeClasses({ enabled: dir.can.order });
+  const noClasses = dir.can.order && classesRead.data?.length === 0;
+  const [addingClass, setAddingClass] = useState(false);
   const openMember = (userId: string) => nav(memberPath(userId));
   const setList = (next: DirectoryList) => {
     mode.leave();
+    setEditing(false);
     setAsked(next);
     setSort(null);
   };
@@ -115,19 +140,41 @@ export function DirectoryScreen({
           },
         ]
       : []),
+    ...(noClasses && list === "actives"
+      ? [
+          {
+            label: addPledgeClassLabel(dir.classWord),
+            icon: "plus" as const,
+            onSelect: () => setAddingClass(true),
+          },
+        ]
+      : []),
   ];
 
   return (
     <Screen
       header={
-        // In the give-a-role mode the way back leaves the mode.
+        // In the give-a-role mode the way back leaves the mode, and in Edit
+        // order it closes the mode, as Done does.
         <Header
           lead="back"
-          onLead={mode.on ? mode.leave : undefined}
-          title={mode.on ? WORDS.giveRoleToSeveral : WORDS.title}
+          onLead={
+            ordering
+              ? () => setEditing(false)
+              : mode.on
+                ? mode.leave
+                : undefined
+          }
+          title={
+            ordering
+              ? ORDER_WORDS.editOrder
+              : mode.on
+                ? WORDS.giveRoleToSeveral
+                : WORDS.title
+          }
           views={
             // A council that can't invite has the one list: no switch.
-            mode.on || views.length < 2 ? undefined : (
+            ordering || mode.on || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={WORDS.lists}
                 views={views}
@@ -137,7 +184,14 @@ export function DirectoryScreen({
             )
           }
           action={
-            !mode.on && dir.can.invite && list === "invited" ? (
+            ordering ? (
+              <Button
+                variant="main"
+                size="base"
+                label={ORDER_WORDS.done}
+                onPress={() => setEditing(false)}
+              />
+            ) : !mode.on && dir.can.invite && list === "invited" ? (
               <IconButton
                 surface="glass"
                 symbol="plus"
@@ -146,7 +200,7 @@ export function DirectoryScreen({
               />
             ) : undefined
           }
-          more={mode.on ? undefined : more}
+          more={mode.on || ordering ? undefined : more}
         />
       }
       bar={mode.on ? <GiveRoleBar mode={mode} dir={dir} /> : undefined}
@@ -159,6 +213,8 @@ export function DirectoryScreen({
             dir={dir}
             list={list}
             mode={mode}
+            ordering={ordering}
+            onEditOrder={() => setEditing(true)}
             onOpen={openMember}
             onSort={(next) => setSort(next === "name:asc" ? null : next)}
             onInvite={dir.can.invite ? () => setInviting(true) : undefined}
@@ -172,6 +228,17 @@ export function DirectoryScreen({
           chapterName={dir.chapterName}
         />
       ) : null}
+      {noClasses ? (
+        <AddClassDialog
+          open={addingClass}
+          classWord={dir.classWord}
+          onClose={() => setAddingClass(false)}
+          onAdded={() => {
+            setSort(ORDER_SORT);
+            setEditing(true);
+          }}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -181,6 +248,8 @@ function ListBody({
   dir,
   list,
   mode,
+  ordering,
+  onEditOrder,
   onOpen,
   onSort,
   onInvite,
@@ -188,6 +257,9 @@ function ListBody({
   dir: Directory;
   list: Exclude<DirectoryList, "invited">;
   mode: GiveRoleMode;
+  /** Edit order is open: the order view, with no search, sort or filter. */
+  ordering: boolean;
+  onEditOrder: () => void;
   onOpen: (userId: string) => void;
   onSort: (sort: string) => void;
   onInvite?: () => void;
@@ -215,6 +287,15 @@ function ListBody({
           ) : null}
           {dir.filters.length > 0 ? (
             <FilterSheetButton dir={dir} onSort={onSort} />
+          ) : null}
+          {dir.order.draggable ? (
+            <Button
+              size="base"
+              variant="quiet"
+              symbol="edit"
+              label={ORDER_WORDS.editOrder}
+              onPress={onEditOrder}
+            />
           ) : null}
         </View>
       ) : null}
@@ -282,6 +363,8 @@ function ListBody({
     );
   } else if (dir.standing?.isLoading) {
     body = <ListSkeleton />;
+  } else if (ordering) {
+    body = <OrderEditor dir={dir} />;
   } else if (dir.sort === "office") {
     body = (
       <OfficeList
@@ -316,7 +399,7 @@ function ListBody({
 
   return (
     <>
-      {tools}
+      {ordering ? null : tools}
       {body}
     </>
   );
@@ -581,8 +664,8 @@ export function MemberRows({
     <Group>
       {rows.map((row, index) => {
         const { userId, draws, spoken, tie, result } = directoryRowMarks(
-          rows,
-          index,
+          row,
+          rows[index - 1]?.rank ?? null,
           ranked,
           mode,
         );

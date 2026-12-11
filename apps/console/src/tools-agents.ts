@@ -8,11 +8,13 @@
  */
 
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
-import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
+import { answerOf, aroundCardWords, askedIt, CHANGE_STATES, mayAnswer, OPTIONS_MOST, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, NotStarted, notStartable, promptFields, START_KINDS, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { ACCOUNT_ORDER, ANSWER_RESERVE, DEEP_WHEN, DEPTHS, kindWord, NotStarted, notStartable, promptFields, START_KINDS, taskOf, type Account, type Depth, type Plan, type StartRow, type Starts } from "./starts.js";
+import { taskKey, taskModels } from "./health.js";
+import { personFor } from "./home.js";
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
@@ -34,6 +36,14 @@ interface Kit {
 }
 
 const PLAN_MOST = 20_000;
+
+/** The `depth` a start, a queue row or a plan takes (#7010). */
+const depthInput = (what: string) => ({
+  type: "string" as const,
+  description: `${what} standard, or deep: the account's second saved task, on a stronger model, for ${DEEP_WHEN}. Only an account with a deep task takes a deep start; one without is refused in words, never started standard instead.`,
+  enum: DEPTHS,
+  optional: true as const,
+});
 /** The first line of a plan's comment, so a person and the next agent can tell it from talk. */
 const PLAN_HEADING = "## Plan";
 
@@ -90,7 +100,26 @@ const accountStateFields = (account: Account, now: Date) => {
   };
 };
 
-const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
+/** Each of an account's tasks (#7010): null for one not stored; what it runs on, as its agents said it, and whether it runs the current prompt. */
+const depthsOf = (account: Account, models: ReadonlyMap<string, string>) =>
+  Object.fromEntries(
+    DEPTHS.map((depth) => {
+      const task = taskOf(account, depth);
+      return [
+        depth,
+        task
+          ? {
+              stored: task.setAt?.toISOString() ?? null,
+              runs_on: models.get(taskKey(account.githubId, account.label, depth)) ?? null,
+              ...promptFields(task),
+              ...(task.refusedFor ? { refused: task.refusedFor } : {}),
+            }
+          : null,
+      ];
+    }),
+  ) as Record<Depth, unknown>;
+
+const accountOf = (account: Account, usage: AccountUsage, now: Date, models: ReadonlyMap<string, string>) => ({
   name: account.label,
   person: account.login,
   // One state, in the glossary's words (facts.ts `accountState`): ready, out_of_usage (until), not_picking_up (since), needs_setup (step).
@@ -103,12 +132,14 @@ const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   room_this_hour: account.ready ? account.room : 0,
   plan_room_this_hour: account.ready ? account.planRoom : 0,
   ...promptFields(account),
+  depths: depthsOf(account, models),
   ...usageForTool(usage, now),
 });
 
 const startOf = (start: StartRow) => ({
   start: start.id,
   kind: start.kind,
+  depth: start.depth,
   issue: start.issue,
   title: start.title,
   account: start.account,
@@ -130,7 +161,10 @@ function named(all: readonly Account[], name: string, person: string | undefined
 /** What a build is to make of the card's answer. An answer that held the plan is not the yes: the yes came later, from the issue's page or a tool. */
 function cardNote(card: Card, state: Plan["state"]): string {
   if (card.state !== "answered") return "Nobody has answered this card.";
-  if (startedTheBuild(card)) return "This answer is the yes that started the build: the option picked is part of it.";
+  if (startedTheBuild(card))
+    return card.relayedBy
+      ? `This answer is the yes that started the build: it was picked in chat and relayed by ${card.relayedBy.label}${card.said ? ', and "said" is what the person said' : ""}. The option picked is part of it.`
+      : "This answer is the yes that started the build: the option picked is part of it.";
   const { picked, text } = answerOf(card);
   if (!picked && !text) return "The yes was given from the issue's page or by start_agent, with no option picked.";
   if (state !== "built") return "This answer started nothing, and the plan no longer waits for a yes. It can still be built from its issue's page or with start_agent.";
@@ -139,22 +173,76 @@ function cardNote(card: Card, state: Plan["state"]): string {
     : "This option held the plan. The yes was given later, from the issue's page or by start_agent: the option is not part of it.";
 }
 
+/**
+ * The plan's card a build passes a person's go on to (#7019): open, and one the person this connection acts for may answer,
+ * from a session that is not the one that asked. Null otherwise: a plan with no card, one already answered (a build after
+ * "Hold", or one already in line), a card of another person's account (whose chat builds it as it could before, closing
+ * the card under its own name), and the plan's own session, which the start queue refuses for saying yes to itself.
+ * The issue page's Build press does not come here: it is the person's own.
+ */
+async function cardToAnswer(context: ToolContext, plan: number): Promise<Card | null> {
+  const card = await context.cards?.forPlan(plan);
+  if (!card || card.state !== "open") return null;
+  if (!mayAnswer(card, personFor({ allowlist: context.people }, context.caller))) return null;
+  if (askedIt(card, context.session ? { session: context.session.id, link: context.session.sessionLink, githubId: context.caller.githubId } : null)) return null;
+  return card;
+}
+
+/** Refuses a build on a plan whose card waits, unless the person's pick comes with it (#7019). */
+function pickNamed(card: Card | null, option: number | undefined): void {
+  if (card && option === undefined) throw new NotValid(aroundCardWords(card));
+  if (card && option !== undefined && !card.options[option - 1]) throw new NotValid(`Card ${card.id} has no option ${option}. ${aroundCardWords(card)}`);
+}
+
+/**
+ * Passes the person's go on to the plan's card (#7019): answers it with the option and their words, which puts the build in
+ * the start queue with what the call named (an account, an issue it waits after). Null when the card was answered meanwhile,
+ * so the call goes on as any build on an answered card does.
+ */
+async function answerFor(context: ToolContext, card: Card, option: number, said: string | undefined, place: BuildPlace, depth?: Depth) {
+  const person = personFor({ allowlist: context.people }, context.caller);
+  // The depth the call named (#7010) goes with the pick, as a person's switch on the card does.
+  const answered = await (context.cards as Cards).answer(card.id, { option: option - 1, said: said ?? null, ...(depth ? { depth } : {}) }, {
+    githubId: person.githubId,
+    login: person.login,
+    owner: person.owner,
+    agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null, link: context.session?.sessionLink ?? null },
+  }, place);
+  return answered.done ? answered : null;
+}
+
+/** What a call answers when the person's pick on the card starts nothing ("Hold"): the card is answered, and no build was put in line. */
+const pickedNothing = (card: Card, issue: number) => ({
+  card: card.id,
+  issue,
+  answer: { ...answerOf(card), by: card.answeredBy, ...relayOf(card) },
+  started: false,
+  next: 'The person\'s pick starts nothing, so no build was put in line. It is kept on the card, and the plan reads "Closed, no build".',
+});
+
+/** The inputs a build takes to pass a person's go on to the plan's card (#7019). */
+const GO_INPUTS = {
+  option: { type: "integer", description: "For a build whose plan's card is open: the number of the option the person picked, from 1, as list_cards or the refusal names them.", min: 1, max: OPTIONS_MOST, optional: true },
+  said: { type: "string", description: "With option: what the person said, a link to their message or their words, kept on the card.", max: SAID_MOST, optional: true },
+} as const;
+
 export const agentTools = ({ target, writer }: Kit): Tool[] => [
   tool({
     name: "list_accounts",
     title: "The Claude accounts and what each is doing",
     description:
       `The Claude accounts connected to the console: the state of each (ready, out_of_usage with until, not_picking_up with since, or needs_setup with its step), whether an agent can be started in it, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}${ANSWER_RESERVE > 0 ? `, of which the last ${ANSWER_RESERVE} are kept for Hub answers, so plan_room_this_hour is what a plan or build may use` : "; plan_room_this_hour is what a plan or build may use"}). ` +
-      "Each also has the work the console saw in it today and in the last 7 days (starts, sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
+      "Each also has the work the console saw in it today and in the last 7 days (starts by kind, with `deep` counting again those of them that ran on its deep task, so it is not added to the total; sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
       "Each says whether its task runs the current saved prompt (prompt_current), the version its newest start reported (prompt_version, null when none has) and the current one; an old prompt still plans and builds, but its person should paste the new one. " +
-      'Also the plans not yet built (plans_waiting), each with its number for get_plan and start_agent, whether it still waits for a person\'s yes (waits_for_a_yes) and where it stands: "Plan N waits for a yes", "Build queued, place N", "Build held in the queue", "Build starting", or "Closed, no build" when its card was answered with something that builds nothing. Only one that waits for a yes is waiting on a person.',
+      'Each has "depths": its standard task and its deep task (#7010, a second saved task on a stronger model; null when its person has not added one), each with when it was stored, what its agents said it runs on (runs_on, null until one has), and its prompt. The hour\'s room is the account\'s, shared by both. ' +
+      'Also the plans not yet built (plans_waiting), each with its number for get_plan and start_agent and, while it waits for a yes, its card for answer_card, whether it still waits for a person\'s yes (waits_for_a_yes) and where it stands: "Plan N waits for a yes", "Build queued, place N", "Build held in the queue", "Build starting", or "Closed, no build" when its card was answered with something that builds nothing. Only one that waits for a yes is waiting on a person.',
     writes: false,
     input: {},
     async run(context) {
       const desk = starts(context);
-      const [accounts, plans, usage] = await Promise.all([desk.accounts(), desk.plansWaiting(), accountUsage(context.db, context.now)]);
+      const [accounts, plans, usage, models] = await Promise.all([desk.accounts(), desk.plansWaiting(), accountUsage(context.db, context.now), taskModels(context.db, context.now)]);
       return {
-        accounts: accounts.map((account) => accountOf(account, usageOf(usage, account, context.now), context.now)),
+        accounts: accounts.map((account) => accountOf(account, usageOf(usage, account, context.now), context.now, models)),
         // Not yet built is not the same as waiting for a yes (#7187): each says where it stands, by the rule the pages read.
         plans_waiting: plans.map((plan) => ({
           plan: plan.id,
@@ -162,7 +250,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           title: plan.title,
           by: plan.byLabel,
           posted: plan.postedAt.toISOString(),
+          depth: plan.depth,
           waits_for_a_yes: plan.standing.kind === "waits",
+          // The card answer_card, start_agent or queue_add pass the person's go on to (#7019).
+          ...(plan.standing.kind === "waits" && plan.card !== null ? { card: plan.card } : {}),
           stands: standingWords(plan.id, plan.standing).words,
         })),
       };
@@ -174,6 +265,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "Start an agent on an issue",
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". ' +
+      'While the plan\'s card is open, a build passes the person\'s go on to it: give "option" (the option they picked, as list_cards numbers it) and "said" (their words, or a link to their message). The card is answered with them and keeps them, and the build starts as this call says. Without "option" the build is refused, naming the card\'s options. ' +
       `Leave "account" out to let the console choose: ${ACCOUNT_ORDER.join(", ")} first, then an account that checked in within the hour; one at its usage limit or not picking up starts (silent_since in list_accounts) is passed over; named, the start waits in the start queue until that account can take it (queue_list shows it). When fewer agents are running than the console's "At a time" allows, it starts now; otherwise it waits in line and starts on its own (the answer then says waiting and its place). ` +
       'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stuck claim is not live. A start of the same kind on the issue that is still in line or holds a slot is never doubled, whatever "again" says: the call is handed it, with "already": true and its "status" (#7182).',
     writes: true,
@@ -184,6 +276,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       account: { type: "string", description: "The account's name, as list_accounts gives it. Leave out to let the console choose.", max: 40, optional: true },
       person: { type: "string", description: "The GitHub login of the account's person, when two people use the same account name.", max: 40, optional: true },
       again: { type: "boolean", description: "True to start even though an agent is live on the issue. Leave out otherwise: the start is then refused, naming who is on it.", optional: true },
+      depth: depthInput("Which of the account's tasks to start. Left out, a build runs at the depth its plan recommended and a plan runs standard."),
+      ...GO_INPUTS,
     },
     about: "issue",
     async run(context, args) {
@@ -198,6 +292,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         if (!waiting) throw new NotStarted(`No plan is waiting on #${args.issue}. Start with a plan.`);
         throw new NotValid(`A build names the plan it is the yes to. Plan ${waiting.id} waits on #${args.issue}: get_plan reads it, and its number goes in "plan" once a person has said yes to it.`);
       }
+      const card = args.kind === "build" && args.plan ? await cardToAnswer(context, args.plan) : null;
+      pickNamed(card, args.option);
       // An agent live on it makes a second start deliberate (#6950), the same test the issue's page asks with.
       if (!args.again) {
         const live = await liveOn(context.db, desk, args.issue, context.now, context.session?.id ?? null);
@@ -206,14 +302,18 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           throw new NotStarted(`${liveWords(live, context.now)}, on #${args.issue}. Ask the person you act for; if they want a second agent on it, send again: true.`);
       }
       const account = args.account ? named(await desk.accounts(), args.account, args.person, context.caller) : null;
+      // The person's go on an open card is its answer (#7019): their pick and words are kept on it, and the build goes where this call says.
+      const answered = card && args.option !== undefined ? await answerFor(context, card, args.option, args.said, { account: account ? { githubId: account.githubId, label: account.label } : null }, args.depth) : null;
+      if (answered && card && !answered.placed) return pickedNothing(answered.card, args.issue);
       // Through the start queue (#7018): it starts now when a slot is free, else waits in line.
-      const placed = await queueOf(context).add({
+      const placed = answered?.placed ?? await queueOf(context).add({
         kind: args.kind,
         issue: args.issue,
         plan: args.kind === "build" ? args.plan : null,
         account: account ? { githubId: account.githubId, label: account.label } : null,
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
+        ...(args.depth ? { depth: args.depth } : {}),
       });
       // A warning, never a refusal: what the issue's or plan's words say it needs that the account lacks (gaps.ts).
       // The start has been made by now, so nothing read for the warning may turn it into a failed call. A start still in line has no account yet.
@@ -229,6 +329,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         ...(await pressFields(context, placed, args.kind, args.issue)),
         kind: args.kind,
         issue: args.issue,
+        // The depth it runs at: the start's own, or what a new row in line was asked for; a row already in line keeps its own.
+        ...(started ? { depth: started.depth } : args.depth && !placed.already ? { depth: args.depth } : {}),
         ...(warnings.length ? { warnings } : {}),
         next: !started ? waitingNext(placed) : placed.already ? RUNNING_NEXT : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
@@ -241,7 +343,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
-      "A build added here is that plan's yes: its card (reviewed on its row of the console's Work page) closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
+      "While the plan's card is open, a build passes the person's go on to it: give \"option\" (the option they picked) and \"said\" (their words, or a link to their message); the card is answered with them and keeps them, and \"after\" holds the build as it would any row. Without \"option\" the build is refused, naming the card's options. A build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
       "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can take a waiting row out of the line with Remove on the Work page or Cancel on the issue's page. Only the owner reorders the line, on the Work page; holding a row is not built. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
@@ -249,6 +351,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       kind: { type: "string", description: "plan: read the issue and post a plan. build: do the work of the plan a person said yes to.", enum: START_KINDS },
       plan: { type: "integer", description: "For a build: the number of the plan the person said yes to.", min: 1, optional: true },
       after: { type: "integer", description: "Hold the row until this issue is closed, or a pull request that closes it merged.", min: 1, optional: true },
+      depth: depthInput("Which of the account's tasks the row starts. Left out, a build runs at the depth its plan recommended and a plan runs standard."),
+      ...GO_INPUTS,
     },
     about: "issue",
     async run(context, args) {
@@ -257,10 +361,14 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       if (refusal) throw new NotStarted(refusal);
       notWhileStarting(await context.writing());
       if (args.kind === "build" && !args.plan) throw new NotValid("A build names the plan it is the yes to, in \"plan\".");
+      const card = args.kind === "build" && args.plan ? await cardToAnswer(context, args.plan) : null;
+      pickNamed(card, args.option);
       if (args.after === args.issue) throw new NotValid("A row cannot wait for its own issue.");
       // An unknown "after" would hold the row for ever.
       if (args.after) await target(context, args.after);
-      const placed = await queueOf(context).add({
+      const answered = card && args.option !== undefined ? await answerFor(context, card, args.option, args.said, { after: args.after ?? null }, args.depth) : null;
+      if (answered && card && !answered.placed) return pickedNothing(answered.card, args.issue);
+      const placed = answered?.placed ?? await queueOf(context).add({
         kind: args.kind,
         issue: args.issue,
         plan: args.kind === "build" ? args.plan : null,
@@ -268,10 +376,11 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         account: null,
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
+        ...(args.depth ? { depth: args.depth } : {}),
       });
       // A build that was already in line keeps the row it had: this call's "after" was not applied to it, so it is not said back.
       const already = placed.state === "waiting" && placed.already === true;
-      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after && !already ? { after: args.after } : {}), next: placed.state === "waiting" ? waitingNext(placed) : "Started now: a slot was free." };
+      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.depth && !already ? { depth: args.depth } : {}), ...(args.after && !already ? { after: args.after } : {}), next: placed.state === "waiting" ? waitingNext(placed) : "Started now: a slot was free." };
     },
   }),
   tool({
@@ -306,6 +415,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           ...(row.job ? { job: row.job, title: row.title } : {}),
           ...(row.message !== null ? { message: row.message } : {}),
           ...(row.plan !== null ? { plan: row.plan } : {}),
+          ...(row.depth ? { depth: row.depth } : {}),
           state: row.state,
           ...(row.reason ? { why: row.reason } : {}),
           ...(row.after !== null ? { after: row.after } : {}),
@@ -378,7 +488,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Post your plan for an issue",
     description:
-      'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',
+      `For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Give "depth": "deep" to recommend the build run on the account's stronger task, for ${DEEP_WHEN}; everything else is standard. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.`,
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -424,6 +534,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           where: { type: "string", description: "Who sees it: console (the developer console only) or members (the members' app).", enum: WHERE, optional: true },
         },
       },
+      depth: depthInput("The depth you recommend for the build:"),
     },
     about: "issue",
     async run(context, args) {
@@ -443,7 +554,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
-      const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card);
+      const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card, args.depth ?? "standard");
       // The plan, its comment and its card are made; a failure here leaves the card in the layout without them, so the
       // post is not reported as failed (a second post would make a second plan).
       const factsKept = await describePlanCard(context.db, plan, facts).then(
@@ -454,6 +565,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         issue: found.number,
         plan,
         state: "waiting",
+        depth: args.depth ?? "standard",
         card: { question: card.question, options: card.options.map((option) => option.label) },
         ...(factsKept ? {} : { facts_kept: false, facts_note: "The card was posted without its outcome, changes and size: they could not be stored. Its question and options show." }),
         next: "Check in as waiting_for_review and stop. Do not start the build yourself.",
@@ -479,8 +591,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         person: plan.byLogin,
         posted: plan.postedAt.toISOString(),
         state: plan.state,
+        // The depth it recommends for its build (#7010).
+        depth: plan.depth,
         text: plan.body,
-        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
+        ...(card ? { card: { card: card.id, question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, ...relayOf(card), started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
         // What became of it since (journeys.ts); null for a plan posted moments ago, before its journey was worked out.
         journey: await journeyOfPlan(context.db, plan.id).then((journey) => (journey ? journeyAnswer(journey) : null)),
       };

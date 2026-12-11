@@ -4771,8 +4771,25 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set members' pledge class and order number, all or none */
+        /** Set members' pledge class, all or none; a sent order_number is ignored (#6529) */
         put: operations["PledgeClassController_assign_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/pledge-classes/members-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set the fraternal order of one class's members, or two classes' when a member moved between them */
+        put: operations["PledgeClassController_setMembersOrder_v1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11246,8 +11263,10 @@ export interface components {
              * @description The member's pledge class, one of `GET /v1/pledge-classes`, or null.
              */
             pledge_class_id: string | null;
-            /** @description The member's order within their pledge class, or chapter-wide (a roll or bond number), set by officers; or null. */
+            /** @description The number an officer once typed for the member (#3939), or null. It no longer decides the fraternal order (#6529); `fraternal_position` does. */
             order_number: number | null;
+            /** @description The member's place inside their pledge class, lowest first (#6529), or null: unplaced members follow the placed ones by last name. The chapter-wide number (1 to N across actives) is derived from class order, this and the last name; it is never stored. */
+            fraternal_position?: number | null;
             /** @description Whether the member holds the chapter's Alumni system role, resolved the same way GET /alumni resolves it — a directory splitting actives from alumni filters on this rather than on role ids. */
             is_alumni: boolean;
             /** @description Custom-field values, present only on single-member reads and already filtered to the fields the requesting viewer may see. */
@@ -14287,7 +14306,7 @@ export interface components {
              * @description One of the chapter's pledge classes, or null for none.
              */
             pledge_class_id: string | null;
-            /** @description The member's order within their class, or chapter-wide (a roll or bond number), or null for none. Not required to be unique. */
+            /** @description Ignored since #6529: the member keeps the order number they have, and the fraternal order is set by PUT /v1/pledge-classes/members-order. Still validated, because shipped phone builds send it. */
             order_number: number | null;
         };
         AssignPledgeClassesDto: {
@@ -14303,6 +14322,29 @@ export interface components {
             /** Format: uuid */
             pledge_class_id: string | null;
             order_number: number | null;
+        };
+        ClassMemberOrderDto: {
+            /**
+             * Format: uuid
+             * @description The pledge class.
+             */
+            id: string;
+            /** @description Every member of the class after the drop (membership ids, members.id), first place first, alumni included. A member listed here who is in another listed class moves into this one. */
+            member_ids: string[];
+        };
+        SetFraternalOrderDto: {
+            /** @description The classes a drop touched: one, or two when a member moved from one class into another. The members listed must be exactly the members of the listed classes, or the write is refused with 409 (the order changed since it was read). All or none. */
+            classes: components["schemas"]["ClassMemberOrderDto"][];
+        };
+        MemberFraternalPlaceDto: {
+            /**
+             * Format: uuid
+             * @description The membership id (members.id).
+             */
+            member_id: string;
+            /** Format: uuid */
+            pledge_class_id: string | null;
+            fraternal_position: number | null;
         };
         ChapterGroupDto: {
             /** Format: uuid */
@@ -29140,6 +29182,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberPledgeClassDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    PledgeClassController_setMembersOrder_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFraternalOrderDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberFraternalPlaceDto"][];
                 };
             };
             /** @description Error */

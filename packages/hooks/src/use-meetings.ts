@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
 import { can, isModuleEnabled, minutesDraftElapsed } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { aiSuggestionKeys } from "./use-ai-suggestions";
 import { eventsQueryKey } from "./use-events";
 import { useCurrentChapter } from "./use-chapters";
@@ -310,11 +319,12 @@ export function useSeriesOpenActionItems(
   });
 }
 
-/** The sections the chapter's minutes show, in order. */
-export function useMeetingTemplate(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useMeetingTemplate makes, for a screen that loads it ahead (#7605). */
+export function meetingTemplateQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: templateKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/meetings/template", {
@@ -324,6 +334,15 @@ export function useMeetingTemplate(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 5 * 60_000,
+  });
+}
+
+/** The sections the chapter's minutes show, in order. */
+export function useMeetingTemplate(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...meetingTemplateQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

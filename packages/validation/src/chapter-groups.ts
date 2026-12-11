@@ -48,9 +48,7 @@ export function chapterGroupKindLabel(kind: string | null | undefined): string {
  * it. On by default.
  */
 export const CLASS_MENTION_COPY = {
-  /** The switch on one pledge class's settings page. */
-  pledgeClass: "Anyone can @mention this class",
-  /** The two lists on the pledge classes settings page, under the classes. */
+  /** The two lists on the new-look Settings class page, under the classes. */
   classYearsHeading: "Class years",
   majorsHeading: "Majors",
   /** Under both lists: what a switch there does. */
@@ -59,8 +57,6 @@ export const CLASS_MENTION_COPY = {
   /** A switch's spoken name, beside the row's name. */
   switchLabel: (name: string) => `Anyone can @mention ${name}`,
   saveFailed: "Couldn't change who can @mention it",
-  /** After `saveFailed`, when the error says nothing more useful. */
-  retry: "Try again in a moment.",
 } as const;
 
 /**

@@ -1,10 +1,19 @@
 "use client";
 
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
 import { can, type AskAccess } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * The AI switches and the member's Frapp Intelligence answer (#4308, #4790,
@@ -157,14 +166,12 @@ export function useAnswerAiConsent() {
   });
 }
 
-/**
- * The active chapter's AI switches, or `null` when the server has no AI.
- * Every member may read them; `can_change` is true only for the president.
- */
-export function useAiChapterSettings(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useAiChapterSettings makes, for a screen that loads it ahead (#7605). */
+export function aiChapterSettingsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: aiSettingsKey(chapterId),
     queryFn: async ({ signal }): Promise<AiChapterSettings | null> => {
       const result = await client.GET("/v1/ai/settings", { signal });
@@ -173,6 +180,18 @@ export function useAiChapterSettings(options?: { enabled?: boolean }) {
       return bodyOf(result.data);
     },
     staleTime: 60_000,
+  });
+}
+
+/**
+ * The active chapter's AI switches, or `null` when the server has no AI.
+ * Every member may read them; `can_change` is true only for the president.
+ */
+export function useAiChapterSettings(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...aiChapterSettingsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

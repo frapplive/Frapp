@@ -1,20 +1,19 @@
 import { useState } from "react";
-import { useShownRows } from "./shown-rows";
 import {
   findTakeAttendanceNames,
   TAKE_ATTENDANCE_MARKS,
-  TAKE_ATTENDANCE_SHOWN,
   TAKE_ATTENDANCE_WORDS,
-  type TakeAttendanceGroups,
+  type TakeAttendanceFilter,
+  type TakeAttendanceList,
   type TakeAttendanceMark,
   type TakeAttendancePerson,
 } from "./take-attendance-page";
 
 /**
  * What Take / Edit attendance does above its drawing, for web's and the
- * phone's `frapp/events/take-attendance.tsx`: Find a name, each group's
- * Show all, Mark all N here, and a row's three choices. Each platform draws
- * them its own way.
+ * phone's `frapp/events/take-attendance.tsx`: Find a name or number,
+ * Everyone | Not marked, Mark all N here, and a row's three choices. Each
+ * platform draws them its own way.
  */
 
 /** Here holds green, Late amber, Excused the plain grey (R3Attend, R3Phones). */
@@ -24,43 +23,42 @@ export const TAKE_ATTENDANCE_MARK_TONES = {
   EXCUSED: "plain",
 } as const satisfies Record<TakeAttendanceMark, string>;
 
-/** Find a name: what was typed, and the one list it finds across both groups. */
-export function useTakeAttendanceFind(groups: TakeAttendanceGroups): {
+/** Find a name or number: what was typed, and what it finds across everyone. */
+export function useTakeAttendanceFind(
+  list: Pick<TakeAttendanceList, "people">,
+): {
   query: string;
   setQuery: (query: string) => void;
   found: ReturnType<typeof findTakeAttendanceNames>;
 } {
   const [query, setQuery] = useState("");
-  return { query, setQuery, found: findTakeAttendanceNames(groups, query) };
+  return { query, setQuery, found: findTakeAttendanceNames(list, query) };
 }
 
-/**
- * One group's rows: its first {@link TAKE_ATTENDANCE_SHOWN}, then Show all
- * N. `moreLabel` is null while the group is short enough to show whole.
- */
-export function useTakeAttendanceGroupRows(people: TakeAttendancePerson[]): {
-  shown: readonly TakeAttendancePerson[];
-  moreLabel: string | null;
-  toggle: () => void;
-} {
-  const list = useShownRows(
-    people,
-    TAKE_ATTENDANCE_SHOWN,
-    TAKE_ATTENDANCE_WORDS,
-  );
-  return {
-    shown: list.visible,
-    moreLabel: list.cuts ? list.label : null,
-    toggle: list.toggle,
-  };
+/** The filter above the list: Everyone N | Not marked N. */
+export function takeAttendanceFilters(
+  list: Pick<TakeAttendanceList, "total" | "notMarked">,
+): readonly { value: TakeAttendanceFilter; label: string; count: number }[] {
+  return [
+    {
+      value: "everyone",
+      label: TAKE_ATTENDANCE_WORDS.everyone,
+      count: list.total,
+    },
+    {
+      value: "not_marked",
+      label: TAKE_ATTENDANCE_WORDS.notMarked,
+      count: list.notMarked,
+    },
+  ];
 }
 
-/** "Mark all N here" over Not marked, or null with nobody left to mark. */
+/** "Mark all N here" over who has no mark, or null with nobody left to mark. */
 export function takeAttendanceMarkAllLabel(
-  groups: TakeAttendanceGroups,
+  list: Pick<TakeAttendanceList, "markAllIds">,
 ): string | null {
-  return groups.markAllIds.length > 0
-    ? TAKE_ATTENDANCE_WORDS.markAll(groups.markAllIds.length)
+  return list.markAllIds.length > 0
+    ? TAKE_ATTENDANCE_WORDS.markAll(list.markAllIds.length)
     : null;
 }
 

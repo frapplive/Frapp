@@ -38,6 +38,10 @@ export interface DirectoryRow {
   /** The member's pledge class and order number (#3939), each `null` when unset. */
   pledgeClassId: string | null;
   orderNumber: number | null;
+  /** The place inside the class, and the name parts, the sort reads (#6529). */
+  fraternalPosition: number | null;
+  firstName: string | null;
+  lastName: string | null;
 }
 
 export interface DirectoryRowOptions {
@@ -82,6 +86,9 @@ function toRow(
     avatarUrl: str(row, "avatar_url"),
     pledgeClassId,
     orderNumber: num(row, "order_number"),
+    fraternalPosition: num(row, "fraternal_position"),
+    firstName: str(row, "first_name"),
+    lastName: str(row, "last_name"),
   };
 }
 
@@ -102,7 +109,9 @@ export function selectDirectoryRows(
   const compare = fraternalOrderComparator(fraternalOrder);
   const sortable = (row: DirectoryRow) => ({
     pledge_class_id: row.pledgeClassId,
-    order_number: row.orderNumber,
+    fraternal_position: row.fraternalPosition,
+    first_name: row.firstName,
+    last_name: row.lastName,
     // Already the label the row shows, which is what the sort ties on.
     display_name: row.displayName,
     user_id: row.userId,

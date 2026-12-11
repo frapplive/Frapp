@@ -85,10 +85,6 @@ import {
   type MemberRolesSession,
 } from "@/components/directory/member-roles-sheet";
 import {
-  MemberClassSheet,
-  type MemberClassSession,
-} from "@/components/directory/member-class-sheet";
-import {
   MemberCorrectionSheet,
   type MemberCorrectionSession,
 } from "@/components/directory/member-correction-sheet";
@@ -173,9 +169,9 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  * (`memberAboutChips`, as web's card), read-only. They were the Groups
  * row's automatic chips until Paul removed Groups.
  *
- * **Pledge class and order number** (#3939) show to everyone when set; the
- * same `roles:manage` holder always sees both rows and taps either to open
- * {@link MemberClassSheet} (#3991).
+ * **Pledge class** (#3939) shows to everyone when set, read-only. Nobody
+ * changes it here (Paul, 2026-12-10, #6529): the Directory's order view is
+ * the one place.
  *
  * **The `⋯` menu** at the back row's far end holds what a viewer reaches for
  * only now and then (Paul, 2026-11-11): Edit name and graduation year
@@ -288,16 +284,9 @@ export function MemberProfile({
   // roles list it starts from are in.
   const canOpenAssignments =
     !!detail?.memberId && rolesQuery.isSuccess && canEditRoles;
-  // The member's pledge class and order number (#3939): each drawn only when
-  // set, except to an officer who sets them here (the same `roles:manage`).
-  const canEditClass = canEditRoles && !!detail?.memberId;
   const noBaseRole =
     canEditRoles && !!detail && needsBaseRole(rolesData.roles, detail.roleIds);
-  const classRows = usePledgeClassRows(detail, { canEdit: canEditClass });
-  const classSheetRef = useRef<BottomSheetModal>(null);
-  const [classSession, setClassSession] = useState<MemberClassSession | null>(
-    null,
-  );
+  const classRows = usePledgeClassRows(detail);
   const roleOptions = useMemo(
     () => parseChapterRoles(rolesQuery.data),
     [rolesQuery.data],
@@ -777,26 +766,6 @@ export function MemberProfile({
                   variant="detail"
                   label={row.label}
                   value={row.value}
-                  accessibilityHint={
-                    canEditClass
-                      ? `Edits ${detail.displayName}'s ${row.label}`
-                      : undefined
-                  }
-                  // Held while a DM opens, as the roles Edit is (#3790).
-                  disabled={canEditClass && dmPending}
-                  onPress={
-                    canEditClass
-                      ? () => {
-                          setClassSession({
-                            memberId: detail.memberId ?? "",
-                            name: detail.displayName,
-                            pledgeClassId: detail.pledgeClassId,
-                            orderNumber: detail.orderNumber,
-                          });
-                          classSheetRef.current?.present();
-                        }
-                      : undefined
-                  }
                 />
               ))}
             </ListSection>
@@ -840,7 +809,6 @@ export function MemberProfile({
         session={rolesSession}
         options={roleOptions}
       />
-      <MemberClassSheet ref={classSheetRef} session={classSession} />
       <MemberCorrectionSheet
         ref={correctionSheetRef}
         session={correctionSession}

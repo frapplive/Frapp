@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   liveChapterLinks,
-  membersPageRows,
+  membersPageRows as pageRows,
   movedList,
   newestPledgeClass,
 } from "./members-settings";
 import type { InviteListItem } from "./use-invites";
 
 const CONFIG = ["chapter-config:view", "chapter-config:manage"];
+
+// As `useSettingsPages` builds it: the new Settings, where the classes row
+// lives since today's Pledge class pages went (#6529).
+const membersPageRows = (ctx: Parameters<typeof pageRows>[0]) =>
+  pageRows({ ...ctx, newSettings: true });
 
 describe("membersPageRows", () => {
   it("gives an officer with every grant every row", () => {
@@ -17,6 +22,7 @@ describe("membersPageRows", () => {
           ...CONFIG,
           "members:invite",
           "members:view",
+          "members:order",
           "roles:manage",
         ],
       }),
@@ -39,12 +45,17 @@ describe("membersPageRows", () => {
       classes: false,
       names: false,
     });
-    // The classes take `roles:manage` and the `members:view` their reads do.
-    expect(membersPageRows({ permissions: ["roles:manage"] }).classes).toBe(
+    // The classes take `members:order` (#6529) and the `members:view` their
+    // reads do; `roles:manage` alone no longer opens them.
+    expect(membersPageRows({ permissions: ["members:order"] }).classes).toBe(
       false,
     );
     expect(
       membersPageRows({ permissions: ["roles:manage", "members:view"] })
+        .classes,
+    ).toBe(false);
+    expect(
+      membersPageRows({ permissions: ["members:order", "members:view"] })
         .classes,
     ).toBe(true);
   });

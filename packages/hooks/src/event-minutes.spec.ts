@@ -261,6 +261,22 @@ describe("minutesPeopleOf", () => {
     expect(people.edit).toBeNull();
   });
 
+  it("reads the check-ins in the roll call's order when given one (#6529)", () => {
+    // Ben holds the oldest place, then Ada.
+    const place: Record<string, number> = { [YOU]: 1, [ME]: 2 };
+    const people = minutesPeopleOf({
+      page: page({
+        people: { kind: "invitees", count: "3 people", rows: [person(ME)] },
+      }),
+      attendees: { present: [YOU], late: [ME], excused: [THEM] },
+      nameOf,
+      avatarOf: () => null,
+      order: (a, b) => (place[a.user_id] ?? 9) - (place[b.user_id] ?? 9),
+    });
+    if (people?.status !== "ready") throw new Error("not ready");
+    expect(people.came.map((p) => p.name)).toEqual(["Ben", "Ada"]);
+  });
+
   it("waits for the taker's roster rather than show the check-ins", () => {
     expect(
       minutesPeopleOf({

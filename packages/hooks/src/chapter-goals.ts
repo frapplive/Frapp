@@ -1,17 +1,41 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import type { GoalMetric } from "@repo/validation";
 import { activityStandingKeys } from "./activity-standing";
 import { createChapterQueryKeys } from "./chapter-query-keys";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 export type ChapterGoals = components["schemas"]["ChapterGoalsDto"];
 export type GoalSet = components["schemas"]["GoalSetDto"];
 
 /** Chapter-scoped keys; the read is `chapterGoalKeys.chapter(chapterId)`. */
 const chapterGoalKeys = createChapterQueryKeys("chapter-goals");
+
+/** The read useChapterGoals makes, for a screen that loads it ahead (#7605). */
+export function chapterGoalsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: chapterGoalKeys.chapter(chapterId!),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/goals", { signal });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
 
 /**
  * The chapter's goals for points, service hours and study hours (#1062),
@@ -22,12 +46,7 @@ export function useChapterGoals(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: chapterGoalKeys.chapter(chapterId!),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/goals", { signal });
-      if (error) throw error;
-      return data;
-    },
+    ...chapterGoalsQuery(client, chapterId),
     enabled: !!chapterId && (options.enabled ?? true),
   });
 }

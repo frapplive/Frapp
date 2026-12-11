@@ -418,18 +418,24 @@ export function useEventPage(eventId: string): EventPage {
   const mine = useMyEventExcuse(eventId, { enabled: !!event });
   const own = useMyAttendance(eventId, { enabled: !!event });
   const members = useMembers();
-  const classes = usePledgeClasses({ enabled: showsRoster });
+  // The People list reads in the roll call's order whichever list it is.
+  const classes = usePledgeClasses({ enabled: !!event });
   const invitees = useEventInvitees(
     (event ?? {}) as unknown as EventAttendanceFields,
   );
 
+  // Both People lists in the roll call's order, as Take attendance reads it
+  // (#6526, #6529): the chapter's fraternal order, or by name without one.
+  const compare = useMemo(
+    () =>
+      rollCallComparator(
+        (members.data as FraternalOrderMember[] | undefined) ?? null,
+        (classes.data as { id: string }[] | undefined) ?? null,
+      ),
+    [members.data, classes.data],
+  );
   const rosterPeople = useMemo<EventPagePerson[] | null>(() => {
     if (!roster.data) return null;
-    // In the roll call's order, as Take attendance reads it (#6526).
-    const compare = rollCallComparator(
-      (members.data as FraternalOrderMember[] | undefined) ?? null,
-      (classes.data as { id: string }[] | undefined) ?? null,
-    );
     return [...roster.data.rows]
       .sort(compare)
       .map((row) => ({
@@ -445,7 +451,7 @@ export function useEventPage(eventId: string): EventPage {
         late: row.status === "LATE",
         excused: row.status === "EXCUSED",
       }));
-  }, [roster.data, members.data, classes.data]);
+  }, [roster.data, compare]);
 
   if (!event) {
     if (statusOf(read.error) === 404) return { status: "gone" };
@@ -548,14 +554,18 @@ export function useEventPage(eventId: string): EventPage {
   } else if (invitees) {
     people = {
       kind: "invitees",
-      rows: invitees.map((member) => ({
-        userId: member.user_id!,
-        name: memberLabel(member.display_name, member.user_id!),
-        avatarUrl: member.avatar_url ?? null,
-        came: false,
-        late: false,
-        excused: false,
-      })),
+      rows: invitees
+        // `useEventInvitees` keeps only members with an id.
+        .map((member) => ({ ...member, user_id: member.user_id! }))
+        .sort(compare)
+        .map((member) => ({
+          userId: member.user_id,
+          name: memberLabel(member.display_name, member.user_id),
+          avatarUrl: member.avatar_url ?? null,
+          came: false,
+          late: false,
+          excused: false,
+        })),
       count: EVENT_PAGE_WORDS.peopleCount(invitees.length),
     };
   }

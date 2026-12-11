@@ -36,7 +36,7 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * profile is an officer's to change (`spec/behavior/members.md` § Profiles,
  * Officer corrections).
  *
- * Stacked over the profile, as {@link MemberClassSheet} is: nothing saves
+ * Stacked over the profile, as the roles sheet is: nothing saves
  * until Save, only what changed is sent, and a refusal shows once Save is
  * pressed, never on a keystroke.
  */

@@ -25,6 +25,8 @@ const state = vi.hoisted(() => ({
   members: undefined as Record<string, unknown>[] | undefined,
   assign: vi.fn(),
   createClass: vi.fn(),
+  groups: [] as Record<string, unknown>[],
+  setMentionable: vi.fn(),
   invited: undefined as { waiting: { id: string }[] } | undefined,
 }));
 const toast = vi.hoisted(() => vi.fn());
@@ -53,8 +55,8 @@ vi.mock("@repo/hooks", async () => {
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
   const editor = await vi.importActual<
-    typeof import("@repo/hooks/pledge-class-editor")
-  >("@repo/hooks/pledge-class-editor");
+    typeof import("@repo/hooks/pledge-class-roster")
+  >("@repo/hooks/pledge-class-roster");
   const groups = await vi.importActual<typeof import("@repo/hooks/use-groups")>(
     "@repo/hooks/use-groups",
   );
@@ -72,7 +74,6 @@ vi.mock("@repo/hooks", async () => {
     newestPledgeClass: members.newestPledgeClass,
     movedList: members.movedList,
     SETTINGS_WINDOW_WORDS: pages.SETTINGS_WINDOW_WORDS,
-    classMentionLists: groups.classMentionLists,
     pledgeClassGroup: groups.pledgeClassGroup,
     chapterLinkExpiryLabel: invites.chapterLinkExpiryLabel,
     inviteRoleLabel: roles.inviteRoleLabel,
@@ -80,7 +81,11 @@ vi.mock("@repo/hooks", async () => {
     useSettingsPages: () => ({
       pages: [],
       ready: true,
-      context: { permissions: state.permissions, platform: "phone" },
+      context: {
+        permissions: state.permissions,
+        platform: "phone",
+        newSettings: true,
+      },
     }),
     useInvitedList: () => ({
       data: state.invited ? { ...state.invited, recent: [] } : undefined,
@@ -131,6 +136,7 @@ describe("the phone's Members and invites", () => {
     state.invited = { waiting: [{ id: "a" }, { id: "b" }, { id: "c" }] };
     ({ fields: state.fields, classes: state.classes } = membersSeedFixture());
     state.fieldsFailed = false;
+    state.groups = [];
     state.members = [
       member("m1", "Alex Rivera", "c2", 41),
       member("m2", "Sam Ortiz", null, null),
@@ -143,6 +149,7 @@ describe("the phone's Members and invites", () => {
       state.deleteField,
       state.assign,
       state.createClass,
+      state.setMentionable,
     ]) {
       fn.mockResolvedValue(undefined);
     }
@@ -346,23 +353,42 @@ describe("the phone's Members and invites", () => {
     );
   });
 
-  it("lists the classes with their counts", async () => {
+  it("lists the classes with their counts and @mention switches", async () => {
+    state.groups = [
+      {
+        id: "g1",
+        kind: "pledge_class",
+        pledge_class_id: "c2",
+        mentionable: true,
+        member_ids: ["u-m1"],
+      },
+    ];
     await draw(<MembersPageScreen view="classes" />);
     const said = screenText(tree!);
     expect(said).toContain("Spring 2026");
     expect(said).toContain("1 member");
+    await act(async () =>
+      toggle("Anyone can @mention Fall 2026").props.onValueChange(false),
+    );
+    expect(state.setMentionable).toHaveBeenCalledWith({
+      id: "g1",
+      mentionable: false,
+    });
   });
 
-  it("adds a member to a class with the next number", async () => {
+  it("orders nothing itself: its first row opens the Directory's order", async () => {
+    await draw(<MembersPageScreen view="classes" />);
+    const said = screenText(tree!);
+    expect(said).not.toContain("Add Pledge class");
+    expect(said).not.toContain("Add a member");
+    await press("Order and classes are in the Directory");
+    expect(router.push).toHaveBeenCalledWith("/x/directory?sort=order%3Aasc");
+  });
+
+  it("opens an old link to one class on the list", async () => {
     await draw(<MembersPageScreen view="classes" item="c2" />);
-    const picker = tree!.root.find(
-      (node) =>
-        node.props.label === "Add a member" &&
-        typeof node.props.onChange === "function",
+    expect(screenText(tree!)).toContain(
+      "Order and classes are in the Directory",
     );
-    await act(async () => picker.props.onChange("m2"));
-    expect(state.assign).toHaveBeenCalledWith([
-      { member_id: "m2", pledge_class_id: "c2", order_number: 42 },
-    ]);
   });
 });
