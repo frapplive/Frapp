@@ -48,6 +48,10 @@ const seed = () => ({
       last_opened_at: OPENED,
     }),
   ],
+  ai_suggestions: [
+    { id: 'sg-a', chapter_id: CHAPTER_A, kind: 'task', status: 'accepted' },
+    { id: 'sg-b', chapter_id: CHAPTER_B, kind: 'task', status: 'accepted' },
+  ],
   ai_ask_conversation_turns: [
     inA({
       id: 'turn-a',
@@ -148,6 +152,7 @@ describe('SupabaseAskHistoryRepository — tenant scope', () => {
         },
         sealed: 'v1.k.n.t.next',
         chatAuthorIds: [],
+        suggestionIds: ['sg-1', 'sg-1'],
         now: new Date(OPENED),
       }),
     ).resolves.toBe(true);
@@ -156,7 +161,19 @@ describe('SupabaseAskHistoryRepository — tenant scope', () => {
         .rows('ai_ask_conversation_turns')
         .filter((row) => row.conversation_id === 'chat-a'),
     ).toEqual([
-      expect.objectContaining({ chapter_id: CHAPTER_A, position: 0 }),
+      expect.objectContaining({
+        chapter_id: CHAPTER_A,
+        position: 0,
+        suggestion_ids: ['sg-1'],
+      }),
+    ]);
+  });
+
+  it('findSuggestionOutcomes reads only the chapter’s suggestions', async () => {
+    await expect(
+      repo.findSuggestionOutcomes(CHAPTER_A, ['sg-a', 'sg-b']),
+    ).resolves.toEqual([
+      expect.objectContaining({ id: 'sg-a', kind: 'task', status: 'accepted' }),
     ]);
   });
 

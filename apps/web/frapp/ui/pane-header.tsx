@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronLeft, ListFilter, Search, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ListFilter,
+  Search,
+  X,
+} from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useElementWidth } from "./element-width";
 import { size } from "@repo/theme/tokens";
@@ -52,6 +58,10 @@ import { Popover } from "./popover";
  * before it, which stacks the two as a person's name and what they are
  * ("Stewardship committee · Online"). `stacked` puts `meta` under the
  * title instead: a thread, and the conversation it is in (R6Thread).
+ *
+ * A view inside a page keeps the page's name before its own, as a two-step
+ * path at the title's size: `path` draws "Frapp Intelligence › History",
+ * whose first step is the way back (R11History; Paul, 2026-11-30).
  */
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
@@ -67,6 +77,7 @@ export function PaneHeader({
   metaLink,
   lead,
   back,
+  path,
   views,
   search,
   filter,
@@ -93,6 +104,11 @@ export function PaneHeader({
   lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
   back?: { to: string; onBack: () => void };
+  /**
+   * For a view inside a page: the page's name before the title, as the
+   * first step of a path that goes back to it (R11History).
+   */
+  path?: { from: string; onBack: () => void };
   /** The page's `ViewSwitch`. */
   views?: ReactNode;
   /** The page's search: what is typed, and what the field says it searches. */
@@ -202,6 +218,33 @@ export function PaneHeader({
                   {back.to}
                 </button>
               </>
+            ) : path ? (
+              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
+                <button
+                  type="button"
+                  onClick={path.onBack}
+                  aria-label={backLabel(path.from)}
+                  className={cn(
+                    "fr:min-w-0 fr:shrink fr:cursor-pointer fr:truncate fr:rounded-control fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-text-muted fr:hover:text-text",
+                    compact ? "fr:text-title" : "fr:text-display",
+                    FOCUS_CLASS,
+                  )}
+                >
+                  {path.from}
+                </button>
+                <ChevronRight
+                  aria-hidden="true"
+                  className="fr:size-icon fr:shrink-0 fr:text-text-faint"
+                />
+                <h1
+                  className={cn(
+                    "fr:m-0 fr:min-w-0 fr:shrink-0 fr:truncate",
+                    compact ? "fr:text-title" : "fr:text-display",
+                  )}
+                >
+                  <EmojiText text={title} />
+                </h1>
+              </div>
             ) : lead || (stacked && meta) ? (
               <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-3">
                 {lead}

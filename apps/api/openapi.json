@@ -53297,7 +53297,7 @@
           "text"
         ]
       },
-      "AskConversationSummaryDto": {
+      "AskConversationListItemDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -53321,6 +53321,23 @@
             "type": "string",
             "format": "date-time",
             "description": "When the member last opened it or asked in it. The chat is deleted 90 days after this."
+          },
+          "questions": {
+            "type": "number",
+            "minimum": 0,
+            "description": "How many questions it holds."
+          },
+          "made": {
+            "type": "array",
+            "description": "The kinds of card it turned into real records (`event`, `task`, `points`), in that order, read live: a card dismissed, expired or still waiting adds nothing. Empty for chats saved before cards were counted.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "event",
+                "task",
+                "points"
+              ]
+            }
           }
         },
         "required": [
@@ -53328,7 +53345,9 @@
           "title",
           "created_at",
           "updated_at",
-          "last_opened_at"
+          "last_opened_at",
+          "questions",
+          "made"
         ]
       },
       "AskConversationListDto": {
@@ -53338,7 +53357,7 @@
             "description": "The caller’s chats in this chapter, newest opened first. Only the caller’s own: no route lists another member’s.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/AskConversationSummaryDto"
+              "$ref": "#/components/schemas/AskConversationListItemDto"
             }
           }
         },
@@ -53461,6 +53480,40 @@
         },
         "required": [
           "title"
+        ]
+      },
+      "AskConversationSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "description": "The chat’s name: cut from its first question, or what the member renamed it to."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When a turn was last added or the chat was renamed."
+          },
+          "last_opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the member last opened it or asked in it. The chat is deleted 90 days after this."
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "created_at",
+          "updated_at",
+          "last_opened_at"
         ]
       },
       "AskConversationsDeletedDto": {

@@ -17,6 +17,21 @@ export type AskTurnAuthors = Pick<
   'id' | 'conversation_id' | 'chapter_id' | 'user_id' | 'chat_author_ids'
 >;
 
+/** What the list says of one chat beyond its name (#7369). */
+export interface AskConversationTally {
+  /** How many turns it holds. */
+  questions: number;
+  /** Every card id its turns ended in or came with. */
+  suggestionIds: string[];
+}
+
+/** A suggestion's kind and whether it became a real record. */
+export interface AskSuggestionOutcome {
+  id: string;
+  kind: string;
+  status: string;
+}
+
 /**
  * Storage for Ask History (#7363, #7364). Rows are sealed; this interface
  * never sees the words. Every read is scoped to the owner, and to chats
@@ -56,8 +71,24 @@ export interface IAskHistoryRepository {
     conversation: Pick<AskConversationRow, 'id' | 'chapter_id' | 'user_id'>;
     sealed: string;
     chatAuthorIds: readonly string[];
+    /** The cards the turn ended in or came with (#7369). */
+    suggestionIds: readonly string[];
     now: Date;
   }): Promise<boolean>;
+
+  /**
+   * Each chat's turn count and card ids, by chat id. Reads no sealed text.
+   * A chat with no turns is absent.
+   */
+  tallyConversations(
+    conversationIds: readonly string[],
+  ): Promise<Map<string, AskConversationTally>>;
+
+  /** The kind and status of each of these suggestions in the chapter. */
+  findSuggestionOutcomes(
+    chapterId: string,
+    suggestionIds: readonly string[],
+  ): Promise<AskSuggestionOutcome[]>;
 
   /** A chat's turns, in order. */
   listTurns(conversationId: string): Promise<AskConversationTurnRow[]>;

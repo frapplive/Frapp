@@ -50,7 +50,11 @@ vi.mock("@/lib/ai/availability", () => ({
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({ userId: "user-1", chapterId: "chapter-1" }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async () => ({
+  // How a card that ended reads, the shared rule (`useAskProposalCard`).
+  ...(await vi.importActual<
+    typeof import("@repo/hooks/use-ask-proposal-card")
+  >("@repo/hooks/use-ask-proposal-card")),
   ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
   useMinutesMeetings: () => ({ byId: new Map() }),
   minutesOpening: () => ({ kind: "today", meetingId: "" }),
@@ -118,6 +122,7 @@ import {
   ASK_COPY,
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
+  ASK_HISTORY_COPY,
   ASK_SOURCE_OPEN_FAILED,
   ASK_STARTER,
   FRAPP_AI_COPY,
@@ -348,6 +353,8 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
         savedNoticeShown: true,
         actions: false,
         gate: expect.any(Function),
+        // Ask's own page keeps its turns in History (#7369).
+        save: true,
       }),
     );
     expect(field().props.value).toBe("");
@@ -484,6 +491,78 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(state.reset).toHaveBeenCalled();
   });
 
+  it("opens History from the header, on the start view and in a thread (#7369)", async () => {
+    await draw();
+    await press(ASK_HISTORY_COPY.title);
+    expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.askHistory);
+    unmount();
+    state.exchanges = [turn()];
+    await draw();
+    expect(labelled(ASK_HISTORY_COPY.title)).toHaveLength(1);
+    expect(labelled(ASK_COPY.new_conversation)).toHaveLength(1);
+  });
+
+  it("asks again with save on, so the turn stays in History (#7369)", async () => {
+    state.exchanges = [
+      turn({
+        phase: "failed",
+        answer: null,
+        failure: { message: "Lost the connection.", retryable: true },
+      } as Partial<AskExchange>),
+    ];
+    await draw();
+    await press(ASK_COPY.try_again);
+    expect(state.retry).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ save: true }),
+    );
+  });
+
+  it("reads a kept answer back as it was shown, with no thumbs, report or Think harder (#7369)", async () => {
+    state.exchanges = [
+      turn({
+        askId: undefined,
+        kept: true,
+        answer: answer({
+          status: "not_found",
+          text: "",
+          sources: [],
+          ask_id: null,
+        }),
+      }),
+    ];
+    await draw();
+    expect(words()).toContain(ASK_COPY.not_found);
+    expect(labelled(ASK_EFFORT_COPY.action)).toHaveLength(0);
+    expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(0);
+    expect(labelled("More for this answer")).toHaveLength(0);
+  });
+
+  it("says a kept answer was taken out, and shows nothing of it (#7369)", async () => {
+    state.exchanges = [turn({ kept: true, removed: true, askId: undefined })];
+    await draw();
+    expect(words()).toContain("what did i miss");
+    expect(words()).toContain(ASK_HISTORY_COPY.removedAnswer);
+    expect(words()).not.toContain("Formal moved to April 11.");
+    expect(source("Source 1")).toBeUndefined();
+  });
+
+  it("folds a kept turn's card that was never made as no longer waiting (#7369)", async () => {
+    state.exchanges = [
+      turn({
+        kept: true,
+        askId: undefined,
+        answer: null,
+        keptCard: { suggestionId: null },
+      }),
+    ];
+    await draw();
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "ask-card-fold"),
+    ).not.toHaveLength(0);
+    expect(words()).toContain(ASK_HISTORY_COPY.cardGone);
+  });
+
   it("offers Try again on a question that failed", async () => {
     state.exchanges = [
       turn({
@@ -571,6 +650,8 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
       });
     });
     expect(words()).toContain(FRAPP_AI_COPY.title);
+    // It says Ask's own page keeps its chats (#7369).
+    expect(words()).toContain(FRAPP_AI_COPY.history);
     await press(FRAPP_AI_COPY.continue);
     expect(state.turnOn).toHaveBeenCalled();
     expect(answered).toBe(true);

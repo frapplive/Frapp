@@ -89,6 +89,8 @@ function MeetSheet({
             {FRAPP_AI_COPY.privacyLink}
           </Text>
         </Text>
+        {/* Ask's own page keeps its chats (#7369), so it says so here. */}
+        <Text style={styles.disclosure}>{FRAPP_AI_COPY.history}</Text>
         {error ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}

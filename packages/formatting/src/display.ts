@@ -322,6 +322,25 @@ export function formatDayHeading(
 }
 
 /**
+ * A list of past days' heading, as History says it (R11History, #7369):
+ * `"Today"`, `"Yesterday"`, the weekday within the last week (`"Saturday"`),
+ * otherwise the weekday and date (`"Wednesday, November 18"`, with the year
+ * outside the current one). A time ahead of the device clock reads as today.
+ */
+export function formatPastDayHeading(
+  value: unknown,
+  now: Date = new Date(),
+): string | null {
+  const at = toDate(value);
+  if (!at) return null;
+  const days = dayDelta(now, at);
+  if (days >= 0) return "Today";
+  if (days === -1) return "Yesterday";
+  if (days > -7) return weekdayName(at);
+  return weekdayMonthDay(at, now);
+}
+
+/**
  * When something was sent, in words: `"Sent today at 4:46 PM"`,
  * `"Sent yesterday at 9:00 AM"`, `"Sent November 3 at …"` (a past day reads as its
  * date; only a time ahead of the device clock could read as a weekday).

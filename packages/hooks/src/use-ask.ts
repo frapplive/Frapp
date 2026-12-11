@@ -12,6 +12,8 @@ import {
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { codeOf, throwUnlessOk, type components } from "@repo/api-sdk";
+import type { AskConversationRead } from "./use-ask-history";
+import { askHistoryKeys } from "./use-ask-history";
 import {
   ASK_COPY,
   ASK_STREAM_VERSION,
@@ -42,8 +44,12 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * words asked for.
  *
  * It also holds the conversation (`ai.md` § One conversation): every turn of
- * this sitting, in order. The server keeps nothing between questions, so the
- * turns before a question are sent with it (`askHistory`). The conversation
+ * this sitting, in order. The server reads nothing back between questions,
+ * so the turns before a question are sent with it (`askHistory`). A screen
+ * that asks to save (`AskOptions.save`, Ask's own page) keeps the
+ * conversation in the member's History (#7369): the first question starts a
+ * chat there and the rest go into it, and `open` puts a kept chat back on
+ * screen to carry on. The conversation
  * lives as long as whatever holds it, and is gone on reload: the app's
  * `AskConversationProvider`, so that Ask's own screen and a channel a member
  * asked `@Frapp` from show the same thread (#4713), or, with no provider
@@ -261,6 +267,24 @@ export interface AskExchange {
   origin?: AskOrigin;
   /** `more` when this is the answer to Think harder (#4904). */
   effort?: AskEffort;
+  /**
+   * The turn was read back from History (#7369), not asked in this sitting.
+   * Its answer is the one that was shown, with no thumbs, report or Think
+   * harder: those belong to the live turn.
+   */
+  kept?: true;
+  /**
+   * A kept answer that was taken out (`AskConversationTurn.removed`): the
+   * screen shows `ASK_HISTORY_COPY.removedAnswer` in its place.
+   */
+  removed?: true;
+  /**
+   * A kept turn that ended in a card: the card's suggestion id, read back
+   * live and shown as it stands now, or null when no card was made (a
+   * choice of event, or something left unsaid), which reads as no longer
+   * waiting.
+   */
+  keptCard?: { suggestionId: string | null };
 }
 
 /** A turn's steps from the moment its question is sent: the search, working. */
@@ -340,8 +364,8 @@ function applyToTurn(
   switch (event.type) {
     case "step":
       return exchange;
-    // The chat the turn was saved in (#7363). Nothing sends `save_history`
-    // yet; the Ask page that does (3E4) reads it.
+    // The chat the turn was saved in (#7363): the conversation, not the
+    // turn, holds it (`useAskConversation`).
     case "conversation":
       return exchange;
     case "start":
@@ -445,9 +469,34 @@ export interface AskOptions {
    * the answer it replaces. A turn asked again later keeps it.
    */
   effort?: AskEffort;
+  /**
+   * Keep the turn in the member's History (#7369): Ask's own page sends it.
+   * The first kept question starts a chat and the rest go into it. A turn
+   * asked from a channel is never kept, whatever this says (`ai.md` § One
+   * conversation).
+   */
+  save?: boolean;
 }
 
 let nextExchange = 0;
+
+/** A kept chat's turns as the conversation holds them (#7369). */
+export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
+  return chat.turns.map((turn) => ({
+    id: `turn-${(nextExchange += 1)}`,
+    question: turn.question,
+    phase: "done",
+    step: null,
+    preview: "",
+    answer: turn.answer as AskAnswer | null,
+    proposal: null,
+    resolution: null,
+    failure: null,
+    kept: true,
+    ...(turn.removed ? { removed: true } : {}),
+    ...(turn.card ? { keptCard: { suggestionId: turn.card.suggestion_id } } : {}),
+  }));
+}
 
 /**
  * How one of an answer's cards ended. The headline is kept with it because a
@@ -472,6 +521,16 @@ export interface AskConversation {
   resolveProposal: (id: string, resolution: AskProposalResolution) => void;
   /** Records how one of the cards under a turn's answer ended. */
   resolveCard: (id: string, suggestionId: string, end: AskCardEnd) => void;
+  /**
+   * The History chat this conversation is kept in (#7369), or null before
+   * its first kept question and after `reset`.
+   */
+  conversationId: string | null;
+  /**
+   * Puts a kept chat on screen in place of this conversation (#7369), so
+   * the member carries on in it. A question in flight is abandoned.
+   */
+  open: (chat: AskConversationRead) => void;
   /**
    * Takes a turn asked from a channel out of that channel's view. It stays
    * in the conversation, so Ask's own screen still shows it.
@@ -595,7 +654,15 @@ export function placeAskTurns<T extends Pick<AskExchange, "origin">>(
 function useAskConversation(): AskConversation {
   const client = useFrappClient();
   const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
   const [exchanges, setExchanges] = useState<AskExchange[]>([]);
+  // The History chat it is kept in: a ref for `run`, state for the screen.
+  const kept = useRef<string | null>(null);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const keepIn = useCallback((id: string | null) => {
+    kept.current = id;
+    setConversationId(id);
+  }, []);
   // What `ask` reads the conversation from: state as of the last render is a
   // turn behind when two calls land in one tick.
   const latest = useRef<AskExchange[]>([]);
@@ -622,7 +689,17 @@ function useAskConversation(): AskConversation {
   const reset = useCallback(() => {
     stop();
     write(() => []);
-  }, [stop, write]);
+    keepIn(null);
+  }, [stop, write, keepIn]);
+
+  const open = useCallback(
+    (chat: AskConversationRead) => {
+      stop();
+      write(() => exchangesOfKept(chat));
+      keepIn(chat.id);
+    },
+    [stop, write, keepIn],
+  );
 
   // A screen that unmounts mid-answer stops paying for the rest of it.
   useEffect(
@@ -683,6 +760,19 @@ function useAskConversation(): AskConversation {
             }
           : undefined;
       const effort = options?.effort ?? again?.effort;
+      // Kept only from Ask's own page: a turn from a channel never is. A
+      // turn asked again (Try again, Think harder) is answered in its place,
+      // but the server only adds turns at the end, so it is kept only when
+      // it is the last turn and was never kept itself (it failed, or wasn't
+      // answered); otherwise the chat keeps the answer as first given.
+      const save =
+        options?.save === true &&
+        !origin &&
+        (!again ||
+          (at === latest.current.length - 1 &&
+            (again.phase === "failed" ||
+              again.answer?.status === "unavailable")));
+      const keptIn = save ? kept.current : null;
       // Think harder on an answer is counted against that answer's kept
       // trace (`think_harder`), once the harder question is really sent.
       const replaced =
@@ -780,6 +870,12 @@ function useAskConversation(): AskConversation {
             // Only ever sent from an answer the tool loop wrote, so the
             // server that gets it knows the field.
             ...(effort === "more" ? { effort } : {}),
+            // History (#7369): the chat to add the turn to, or a new one.
+            ...(save
+              ? keptIn
+                ? { conversation_id: keptIn }
+                : { save_history: true }
+              : {}),
           },
           parseAs: "stream",
           signal: abort.signal,
@@ -824,6 +920,17 @@ function useAskConversation(): AskConversation {
             decoder.decode(value, { stream: true }),
           )) {
             update((current) => applyAskEvent(current, event));
+            if (event.type === "conversation" && inFlight.current === abort) {
+              // The chat the turn was kept in: the next question goes there.
+              // One that started a new chat (the old one was deleted on
+              // another device) moves the conversation to it.
+              keepIn(event.id);
+              if (chapterId) {
+                void queryClient.invalidateQueries({
+                  queryKey: askHistoryKeys.chapter(chapterId),
+                });
+              }
+            }
             if (
               event.type === "done" ||
               event.type === "proposal" ||
@@ -848,7 +955,7 @@ function useAskConversation(): AskConversation {
         if (inFlight.current === abort) inFlight.current = null;
       }
     },
-    [client, patch, queryClient, stop, write],
+    [client, patch, queryClient, stop, write, keepIn, chapterId],
   );
 
   const ask = useCallback(
@@ -916,6 +1023,8 @@ function useAskConversation(): AskConversation {
     resolveProposal,
     resolveCard,
     dismissFromChannel,
+    conversationId,
+    open,
     stop,
     reset,
   };

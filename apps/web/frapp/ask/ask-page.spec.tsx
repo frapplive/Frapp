@@ -26,6 +26,9 @@ const state = vi.hoisted(() => ({
   notNow: vi.fn<() => Promise<void>>(),
   report: vi.fn<(input: object) => Promise<{ already_reported: boolean }>>(),
   signal: vi.fn<(askId: string, signal: string) => void>(),
+  open: vi.fn<(chat: object) => void>(),
+  conversationId: null as string | null,
+  handed: null as { text: string; count: number } | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
 const copyText = vi.hoisted(() => vi.fn());
@@ -35,11 +38,35 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("../ui/copy", () => ({ copyText }));
+// History's own pane is drawn by its spec; here, what the page hands it.
+vi.mock("./ask-history", () => ({
+  AskHistoryPane: (props: {
+    currentId: string | null;
+    onBack: () => void;
+    onNew: () => void;
+    onOpen: (chat: object) => void;
+    onCurrentDeleted: () => void;
+  }) => (
+    <div data-testid="history" data-current={props.currentId ?? ""}>
+      <button type="button" onClick={props.onBack}>
+        Back to the conversation
+      </button>
+      <button type="button" onClick={() => props.onOpen({ id: "chat-1" })}>
+        Open a kept chat
+      </button>
+      <button type="button" onClick={props.onCurrentDeleted}>
+        Delete the open chat
+      </button>
+    </div>
+  ),
+}));
 vi.mock("./ask-host", () => ({
   useAskHost: () => ({
     access: state.access,
     keptDraft: () => "",
     keepDraft: () => undefined,
+    handDraft: () => undefined,
+    handed: state.handed,
   }),
 }));
 vi.mock("../shell/use-shell-access", () => ({
@@ -51,7 +78,10 @@ vi.mock("../shell/use-shell-access", () => ({
     },
   }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  // The card fold's words and links are the real ones.
+  askCardResolutionLine: (await importOriginal<typeof import("@repo/hooks")>())
+    .askCardResolutionLine,
   ASK_STARTER_KEY_PREFIX: { web: "web-prefix" },
   askStarterStore: (options: { keyPrefix: string }) => ({
     keyPrefix: options.keyPrefix,
@@ -64,6 +94,8 @@ vi.mock("@repo/hooks", () => ({
     ask: state.ask,
     retry: state.retry,
     reset: state.reset,
+    open: state.open,
+    conversationId: state.conversationId,
   }),
   useAskStatus: () => ({
     data: { saved_until: state.savedUntil },
@@ -102,6 +134,7 @@ vi.mock("@repo/hooks", () => ({
   }),
   errorCopy: () => "Something went wrong.",
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
+  askCardResultLink: () => null,
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 
@@ -167,6 +200,8 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.consent = { answer: "yes" };
     state.rating = null;
     state.reason = null;
+    state.conversationId = null;
+    state.handed = null;
     for (const mock of [
       state.ask,
       state.retry,
@@ -177,6 +212,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
       state.notNow,
       state.report,
       state.signal,
+      state.open,
       toast,
       copyText,
     ])
@@ -298,9 +334,95 @@ describe("New and Frapp Intelligence (3E4)", () => {
       expect.objectContaining({
         savedNoticeShown: true,
         gate: expect.any(Function),
+        // Ask's own page keeps its conversation in History (#7369).
+        save: true,
       }),
     );
     expect(field()).toHaveValue("");
+  });
+
+  it("opens History from the small button beside the compose icon, and comes back (R11History, #7369)", async () => {
+    state.conversationId = "chat-0";
+    render(<AskPage />);
+    // Offered before the first question too: a kept chat can be reopened.
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(screen.getByTestId("history")).toHaveAttribute(
+      "data-current",
+      "chat-0",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Back to the conversation" }),
+    );
+    expect(screen.queryByTestId("history")).toBeNull();
+    expect(field()).toBeInTheDocument();
+  });
+
+  it("puts an opened chat on screen, and starts over when the open chat is deleted (#7369)", async () => {
+    render(<AskPage />);
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Open a kept chat" }),
+    );
+    expect(state.open).toHaveBeenCalledWith({ id: "chat-1" });
+    expect(screen.queryByTestId("history")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Delete the open chat" }),
+    );
+    expect(state.reset).toHaveBeenCalled();
+  });
+
+  it("puts words Find hands over into the field while the page is open, and leaves History for them (#7427)", async () => {
+    const { rerender } = render(<AskPage />);
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    state.handed = { text: "dues deadline", count: 1 };
+    rerender(<AskPage />);
+    expect(screen.queryByTestId("history")).toBeNull();
+    expect(field()).toHaveValue("dues deadline");
+  });
+
+  it("draws a kept turn that ended in a card no longer waiting, and offers no Think harder on a kept answer (#7369)", () => {
+    state.exchanges = [
+      turn({
+        id: "k1",
+        kept: true,
+        answer: null,
+        keptCard: { suggestionId: null },
+      }),
+      turn({
+        id: "k2",
+        question: "what is the fine for missing chapter",
+        kept: true,
+        askId: null,
+        answer: answer({
+          status: "not_found",
+          text: "",
+          citations: [],
+          sources: [],
+          ask_id: "kept-ask",
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(screen.getByText(/No longer waiting/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Think harder" })).toBeNull();
+  });
+
+  it("shows a kept answer that was taken out as one line, with nothing it read (#7369)", () => {
+    state.exchanges = [
+      {
+        ...turn(),
+        id: "turn-k1",
+        kept: true,
+        removed: true,
+        answer: answer({ text: "", citations: [], sources: [], ask_id: null }),
+      },
+    ];
+    render(<AskPage />);
+    expect(
+      screen.getByText("This answer used something you can no longer open."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Sources" })).toBeNull();
   });
 
   it("draws an answer: the question, how long it thought, its marker, its source, and the quiet row (R11Answer)", async () => {

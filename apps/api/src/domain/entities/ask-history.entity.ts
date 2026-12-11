@@ -29,5 +29,12 @@ export interface AskConversationTurnRow {
   sealed: string;
   /** Whose channel messages the model was given for this answer. */
   chat_author_ids: string[];
+  /**
+   * The cards this turn ended in or came with, by suggestion id
+   * (`20261211161622_ask_turn_suggestion_ids.sql`, #7369): ids only, so the
+   * list can say what a chat made without opening it. Empty on turns saved
+   * before it.
+   */
+  suggestion_ids: string[];
   created_at: string;
 }

@@ -21,7 +21,8 @@ import { color, size, text } from "../theme";
  * `announcement`, web's Lucide megaphone, as Feather has none (#6672); and
  * `grip`, `indent` and `outdent`, web's Lucide grip and indent marks, for
  * a list put in order (#7283); and `ask` and `thinkHarder`, web's Lucide
- * sparkle and lightbulb, for Frapp Intelligence (3E5, #7366).
+ * sparkle and lightbulb, for Frapp Intelligence (3E5, #7366); and
+ * `history`, web's Lucide history mark, for Ask's History (#7369).
  */
 const GLYPH = {
   back: "chevron-left",
@@ -73,6 +74,12 @@ const GLYPH = {
   checkIn: "check-square",
   billing: "credit-card",
   points: "award",
+  /**
+   * Points a Frapp Intelligence chat gave, on its History row (#7369;
+   * R11Phones' History draws a star where the rest of the app draws points'
+   * award, and web's row draws Lucide's star).
+   */
+  gavePoints: "star",
   activity: "activity",
   reports: "bar-chart-2",
 
@@ -158,7 +165,8 @@ const DRAWN: Record<
   | "indent"
   | "outdent"
   | "ask"
-  | "thinkHarder",
+  | "thinkHarder"
+  | "history",
   { d: string; stroke: number; filled: boolean }
 > = {
   /**
@@ -177,6 +185,12 @@ const DRAWN: Record<
     filled: false,
   },
   /** Web's Lucide grip: six dots, what a row is dragged by (#7283). */
+  /** Ask's History (#7369): web's Lucide `History`, as Feather has none. */
+  history: {
+    d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2",
+    stroke: STROKE,
+    filled: false,
+  },
   grip: {
     d: "M8 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
     stroke: STROKE,
