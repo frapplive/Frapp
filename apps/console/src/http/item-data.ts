@@ -37,6 +37,7 @@ import { failureWords, type Account, type Plan, type StartRow } from "../starts.
 import { hrefOf, SECTIONS, STATE_LABELS, type IssueChoices, type Item, type Linked, type PullAt, type PullFacts, type Readiness } from "../work.js";
 import {
   ACCOUNTS_PATH,
+  accountAnchor,
   issuesHref,
   WORK_PATH,
   type CommentsData,
@@ -414,8 +415,12 @@ export function agentsSection(data: IssueAgents, now: Date): ItemData["agents"] 
   return {
     count: rows.length,
     control,
-    // A guess from the issue's words, said as one; each account's connectors are listed on Starting agents.
-    warnings: data.warnings.map((line) => ({ words: warningSentence(line), href: ACCOUNTS_PATH })),
+    // A guess from the issue's words, said as one.
+    warnings: data.warnings.map((line) => {
+      // Its row on Starting agents, where that account's connectors are listed: the first account it names.
+      const account = line.reported[0] ?? line.unlisted[0];
+      return { words: warningSentence(line), href: account ? `${ACCOUNTS_PATH}#${accountAnchor(account)}` : ACCOUNTS_PATH };
+    }),
     rows,
     empty: "None started.",
   };

@@ -8,7 +8,7 @@ import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
 import { holdsSecret } from "./secret-shapes.js";
-import type { AccountsData, AgentsData, IssuesData, ShellData, WorkData, WorkRow } from "../web/routes.js";
+import type { AccountsData, AgentsData, IssuesData, ItemData, ShellData, WorkData, WorkRow } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -451,10 +451,11 @@ describe("the old Hub landing (#6948), and what waits on the reader on Work (#71
   });
 
   it("hands a title over as text, for the page to draw as text", async () => {
-    const { page, inbox } = await signedIn([issue(40, { title: "[human] <img src=x onerror=alert(1)>" })]);
+    const { json, inbox } = await signedIn([issue(40, { title: "[human] <img src=x onerror=alert(1)>" })]);
     expect((await inbox()).hands[0]?.title).toBe("<img src=x onerror=alert(1)>");
-    const html = (await page("/issues/40")).html;
-    expect(html).not.toContain("<img src=x");
-    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    // The issue's own page is React's (#7400): its read hands the title over as plain text, and no field of HTML carries it.
+    const item = await json<ItemData>("/issues/40.json");
+    expect(item.title).toBe("<img src=x onerror=alert(1)>");
+    expect([item.description.html ?? "", ...item.notes.map((note) => note.html)].join("")).not.toContain("<img src=x");
   });
 });

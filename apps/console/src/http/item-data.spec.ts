@@ -309,7 +309,7 @@ describe("an issue's Agents section (#7400)", () => {
 
   it("says before a press what the accounts lack, each warning leading to Starting agents", () => {
     const warned = agentsSection(agents({ warnings: [{ connector: "Mobbin", reported: [], unlisted: [{ githubId: 1, label: "Account A" }] }] }), NOON);
-    expect(warned?.warnings).toEqual([{ words: "Needs the Mobbin connector, by its words. Account A did not list it.", href: "/settings/accounts" }]);
+    expect(warned?.warnings).toEqual([{ words: "Needs the Mobbin connector, by its words. Account A did not list it.", href: "/settings/accounts#account-1-Account-A" }]);
   });
 });
 

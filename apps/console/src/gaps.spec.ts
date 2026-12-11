@@ -421,8 +421,8 @@ describe("start warnings", () => {
     await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
     const warned = await warningsOn(11);
     expect(warned.map((line) => line.words)).toContain("Needs the Sentry connector, by its words. Account A reported that it cannot reach it.");
-    // The warning leads to the accounts in Settings, where each account's row carries its anchor.
-    expect(warned[0]?.href).toBe(ACCOUNTS_PATH);
+    // The warning leads to the account's own row in Settings, which carries that anchor.
+    expect(warned[0]?.href).toBe(`${ACCOUNTS_PATH}#account-${OWNER.id}-Account-A`);
     expect(((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts.map((row) => row.anchor)).toContain(`account-${OWNER.id}-Account-A`);
     // An issue whose words name no connector it lacks says nothing.
     expect((await warningsOn(12)).map((line) => line.words).join("\n")).not.toContain("Needs the Sentry");
