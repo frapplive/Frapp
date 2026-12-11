@@ -69,11 +69,11 @@ function Pending({ read, page }: { read: Read; page: string }) {
   // A page that moves to another read of its own (a filter, a tab, the next search) keeps what it drew until the new
   // one comes (query.ts `keepPreviousData`), so it gets no skeleton under it: only a page opened afresh does.
   const [drawn, setDrawn] = useState<string | null>(null);
+  // Followed while drawing (React's way to keep state in step with what it was given), not in an effect.
+  if (ready && drawn !== page) setDrawn(page);
   useEffect(() => {
-    if (!ready) return;
-    contentShown(read.key);
-    setDrawn(page);
-  }, [ready, read.key, page]);
+    if (ready) contentShown(read.key);
+  }, [ready, read.key]);
   return ready || isError || drawn === page ? null : <Skeleton />;
 }
 

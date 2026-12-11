@@ -221,7 +221,7 @@ describe("the meter", () => {
     });
     expect(meter.queries).toBe(3);
     expect(serverTiming(meter)).toMatch(
-      /^total;dur=[\d.]+, db;dur=[\d.]+;desc="3 queries, [23] waves", gh;dur=0, other;dur=[\d.]+$/,
+      /^total;dur=[\d.]+, db;dur=[\d.]+;desc="3 queries, [23] waves", pool;dur=0, gh;dur=0;desc="0 calls", other;dur=[\d.]+$/,
     );
   });
 
@@ -254,8 +254,9 @@ describe("the meter", () => {
     expect(meter.waves).toBe(3);
     // Busy 0-40 and 50-100: 90 of 120, so 30 left (the gap at 40-50 and the 20 at the end).
     expect(walls(meter)).toEqual({ total: 120, db: 70, gh: 30, other: 30 });
-    expect(serverTiming(meter)).toBe('total;dur=120, db;dur=70;desc="4 queries, 3 waves", gh;dur=30, other;dur=30');
-    expect(logFields(meter)).toEqual({ db_wall_ms: 70, queries: 4, waves: 3, gh_ms: 30, other_ms: 30 });
+    expect(meter.ghCalls).toBe(1);
+    expect(serverTiming(meter)).toBe('total;dur=120, db;dur=70;desc="4 queries, 3 waves", pool;dur=0, gh;dur=30;desc="1 calls", other;dur=30');
+    expect(logFields(meter)).toEqual({ db_wall_ms: 70, queries: 4, waves: 3, pool_ms: 0, gh_ms: 30, gh_calls: 1, other_ms: 30 });
     // A query still in flight counts up to the moment asked.
     begin(meter, "db");
     now = 130;
@@ -273,12 +274,13 @@ describe("the meter", () => {
   it("keeps the slowest pages with their median, worst and queries, and the database round trip", () => {
     let loop: { p99Ms: number; maxMs: number } | null = null;
     let clock = 0;
-    const timings = createTimings({ most: 4, loop: () => loop, clock: () => clock });
+    const timings = createTimings({ most: 4, loop: () => loop, pool: () => null, clock: () => clock });
     expect(timings.read()).toEqual({
       slowest: [],
       roundTrip: null,
       loop: null,
       series: [],
+      pool: null,
     });
     loop = { p99Ms: 1.5, maxMs: 30 };
     timings.record({ path: "/hub", ms: 10, queries: 4 });
@@ -307,6 +309,7 @@ describe("the meter", () => {
         { at: 300_000, medianMs: 90 },
         { at: 600_000, medianMs: 20 },
       ],
+      pool: null,
     });
   });
 

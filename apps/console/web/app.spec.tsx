@@ -249,7 +249,10 @@ describe("a page whose read is slow (#7665)", () => {
     const { router } = drawApp("/find?q=sign-in");
     await screen.findByRole("link", { name: /Sign-in page/ });
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
-    void act(() => router.navigate("/health/uptime"));
+    await act(async () => {
+      void router.navigate("/health/uptime");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
     // The open does not wait for the server: the page is drawn, its content a skeleton, and Find's rows are gone.
     expect(await screen.findByRole("status", { name: "Loading" }, { timeout: 2_000 })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Sign-in page/ })).toBeNull();
