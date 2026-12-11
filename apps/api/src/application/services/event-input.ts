@@ -7,6 +7,7 @@ import {
   agendaSectionOf,
   normalizeAgendaOutline,
   normalizeAgendaText,
+  readAgendaFromMessage,
   readAgendaTabledFrom,
   withAgendaOutline,
   attendanceTierIdOf,
@@ -62,6 +63,11 @@ export interface CreateEventInput {
   check_in_opens_minutes?: number;
   /** One of the chapter's event types, or omitted for none (#3730). */
   event_type_id?: string | null;
+  /**
+   * The chat channel whose header shows the event (#7689), or omitted for
+   * the same people rule (`event-channel.ts`).
+   */
+  shows_in_channel_id?: string | null;
   /** Creator user id — used as the chat card sender when posting via `/event`. */
   created_by?: string;
   /**
@@ -156,6 +162,8 @@ export interface UpdateEventInput {
   check_in_opens_minutes?: number;
   /** `null` clears the type; omitted leaves it. */
   event_type_id?: string | null;
+  /** `null` goes back to the same people rule; omitted leaves it (#7689). */
+  shows_in_channel_id?: string | null;
 }
 
 /**
@@ -376,8 +384,8 @@ export function normalizeAgenda(
 
 /**
  * `next` with what the server keeps by item id from the stored item of the
- * same id: always `tabled_from` (#5534) and `added_by` (#7283), which a
- * client never sets or changes; and, when the save comes from a build that doesn't send the
+ * same id: always `tabled_from` (#5534), `added_by` (#7283) and
+ * `from_message` (#7689), which a client never sets or changes; and, when the save comes from a build that doesn't send the
  * outline (`outlineSent` false, #6478), each item's `indented`, `tabled`
  * and `section`, so a phone build from before it never drops them. A new
  * item from such a build is a top-level item of the agenda's own part.
@@ -418,10 +426,14 @@ export function keepAgendaServerFields(
       );
       const from = before ? readAgendaTabledFrom(before.tabled_from) : null;
       const addedBy = before ? addedByOf(before) : (actorId ?? null);
+      const fromMessage = before
+        ? readAgendaFromMessage(before.from_message)
+        : null;
       return {
         ...base,
         ...(from ? { tabled_from: from } : {}),
         ...(addedBy ? { added_by: addedBy } : {}),
+        ...(fromMessage ? { from_message: fromMessage } : {}),
       };
     }),
     ...unseen,

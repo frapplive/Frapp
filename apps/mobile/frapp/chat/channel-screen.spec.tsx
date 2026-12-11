@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
@@ -158,6 +159,16 @@ vi.mock("@repo/hooks", async () => {
     // The composer's plus (#6995): its own spec covers it.
     useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
+    // Today's rows the sheet gained (#7590): the GIF star's reads and the
+    // moderation forms' hooks, which a closed form still calls.
+    useGifFavorites: () => ({ isStarred: () => false }),
+    useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),
+    useMemberByUserId: () => ({ data: undefined }),
+    useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     // The plus's Poll row (4g2) reads the chapter's modules.
     useChapterModulesRead: () => ({
@@ -280,6 +291,16 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
     "@repo/hooks/use-message-reminders",
   )),
   useSetMessageReminder: () => ({ mutate: state.setReminder }),
+}));
+/** The channel's next meeting (#7689), and its "Add to agenda". */
+const meetingState = vi.hoisted(() => ({
+  meeting: null as null | Record<string, unknown>,
+  add: vi.fn(),
+}));
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useChannelMeeting: () => meetingState.meeting,
+  useMessageToAgenda: () => ({ add: meetingState.add, addingFrom: null }),
 }));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
@@ -433,6 +454,7 @@ import {
   channelPath,
   channelPinnedPath,
   channelSearchPath,
+  eventPath,
   createPath,
 } from "@/frapp/shell/places";
 import {
@@ -532,6 +554,7 @@ describe("a channel on the phone", () => {
       ],
       isLoading: false,
       loadError: null,
+      typingUsers: [],
       reload: vi.fn(),
       isReloading: false,
       hasOlder: false,
@@ -1109,10 +1132,62 @@ describe("a channel on the phone", () => {
         MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
         MESSAGE_MENU_WORDS.save,
+        // Today's Mention, which puts @Name in the draft (#7590).
+        MESSAGE_MENU_WORDS.mention,
         MESSAGE_MENU_WORDS.remindMe,
         MESSAGE_MENU_WORDS.markUnread,
         MESSAGE_MENU_WORDS.copyLink,
         MESSAGE_MENU_WORDS.report,
+        // Today's Block, in red under the line (#7590).
+        "Block Jordan Ellis",
+      ]);
+    });
+
+    it("flags from its own sheet, and takes the flag off when picked again (#7590)", async () => {
+      const flag = vi.fn(async () => undefined);
+      state.chat = { ...state.chat, flag };
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.flag);
+      await press("Important");
+      expect(flag).toHaveBeenLastCalledWith(expect.any(String), "important");
+    });
+
+    it("puts @Name and its pick in the draft from Mention (#7590)", async () => {
+      const setDraft = vi.fn();
+      const setDraftPicks = vi.fn();
+      state.chat = { ...state.chat, draft: "hey", setDraft, setDraftPicks };
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.mention);
+      expect(setDraft).toHaveBeenCalledWith("hey @Jordan Ellis ");
+      const change = setDraftPicks.mock.calls[0]?.[0] as (held: {
+        people: unknown[];
+        links: unknown[];
+      }) => { people: unknown[] };
+      expect(change({ people: [], links: [] }).people).toEqual([
+        { user_id: "u1", label: "Jordan Ellis" },
+      ]);
+    });
+
+    it("says who is typing over the composer, as the thread does (#7590)", async () => {
+      state.chat = { ...state.chat, typingUsers: ["u1"] };
+      await draw();
+      const line = tree!.root.find(
+        (node) => node.props.testID === "typing-line",
+      );
+      expect(String(line.props.children)).toMatch(/is typing/);
+    });
+
+    it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {
+      state.permissions = ["members:timeout", "members:mute"];
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows().slice(-4)).toEqual([
+        MESSAGE_MENU_WORDS.report,
+        "Time out",
+        "Mute…",
+        "Block Jordan Ellis",
       ]);
     });
 
@@ -2770,6 +2845,46 @@ describe("a channel on the phone", () => {
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         createPath("ch1", "poll"),
       );
+    });
+
+    it("shows the channel's next meeting as a line under its name, which opens it (#7689)", async () => {
+      meetingState.meeting = {
+        id: "e1",
+        name: "Recording committee",
+        start_time: "2026-12-06T23:30:00.000Z",
+        end_time: "2026-12-07T00:30:00.000Z",
+        agenda: [],
+      };
+      await draw();
+      await press(CHANNEL_MEETING_WORDS.opens("Recording committee"));
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(eventPath("e1"));
+      meetingState.meeting = null;
+    });
+
+    it("adds a held message to the next meeting's agenda from its sheet (#7689)", async () => {
+      meetingState.meeting = {
+        id: "e1",
+        name: "Recording committee",
+        start_time: "2099-12-06T23:30:00.000Z",
+        end_time: "2099-12-07T00:30:00.000Z",
+        agenda: [],
+      };
+      meetingState.add.mockClear();
+      await draw();
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(
+            "Who's driving Friday?",
+          ),
+      );
+      await act(async () => row!.props.onLongPress());
+      await press(MESSAGE_MENU_WORDS.addToAgenda);
+      expect(meetingState.add).toHaveBeenCalledWith(
+        expect.objectContaining({ id: expect.any(String) }),
+        "Who's driving Friday?",
+      );
+      meetingState.meeting = null;
     });
 
     it("marks the channel's title as a door with a right chevron", async () => {

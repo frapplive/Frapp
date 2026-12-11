@@ -110,12 +110,7 @@ describe("the GIF picker on the phone", () => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <GifPicker
-            open
-            onClose={onClose}
-            provider="KLIPY"
-            onPick={onPick}
-          />
+          <GifPicker open onClose={onClose} provider="KLIPY" onPick={onPick} />
         </FrappUi>,
       );
     });
@@ -124,9 +119,13 @@ describe("the GIF picker on the phone", () => {
   const byLabel = (label: string) =>
     tree!.root.findAll(
       (node) =>
-        typeof node.type === "string" && node.props.accessibilityLabel === label,
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
     );
-  const press = async (label: string, how: "onPress" | "onLongPress" = "onPress") => {
+  const press = async (
+    label: string,
+    how: "onPress" | "onLongPress" = "onPress",
+  ) => {
     const [node] = byLabel(label);
     expect(node, label).toBeDefined();
     await act(async () => node!.props[how]?.({ nativeEvent: {} }));
@@ -152,7 +151,8 @@ describe("the GIF picker on the phone", () => {
     await draw();
     const starOn = () =>
       tree!.root.findAll(
-        (node) => typeof node.type !== "string" && node.props.name === "starred",
+        (node) =>
+          typeof node.type !== "string" && node.props.name === "starred",
       );
     expect(starOn()).toHaveLength(0);
     await press(GIF_PICKER_WORDS.send("Wave"), "onLongPress");

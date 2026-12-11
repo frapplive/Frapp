@@ -209,6 +209,8 @@ const MEMBERSHIP_ONLY_ROUTES: Record<string, string> = {
 const NON_UUID_ID_PARAMS: Record<string, string> = {
   'GifController.removeFavorite:gifId':
     "the GIF provider's own id, not a Frapp row",
+  'EventController.removeAgendaItem:itemId':
+    "an agenda item's id, made by the client and only ever compared with the stored list's",
 };
 
 const CHAPTER_ARGS = {

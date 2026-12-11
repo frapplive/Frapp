@@ -1073,7 +1073,7 @@ WhatsApp marks the copy "Forwarded".
     The strip, the note, the plus stepping aside, the wait while it is on its way, the too-long line, the failure line, the reused key and the offline line behave as web's do. The words, the destinations, the staged message, its one line, whether its author is named and the key rule are shared (`@repo/validation`, `@repo/hooks/forward-destinations`, `@repo/chat-core/forward`, `staged-forward`); the strip, the picker's list and the send are each app's own code (`apps/mobile/frapp/chat/composer.tsx`, `forward-picker.tsx`, `use-forward.ts`), so a change to one is made in both.
     The phone keeps a conversation mounted under one pushed over it, so a forward its pushed conversation never took (one that didn't load) is let go when the first comes back to the front.
     The phone doesn't raise the keyboard when the strip appears, since a forward may go with no note.
-    A thread on the phone has no press-and-hold sheet yet (#7033), so Forward isn't offered there.
+    A thread on the phone opens the channel's press-and-hold sheet (#7590), but without Forward until the thread can stage one (#7667).
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content`, the comment's `mention_picks` and an optional `role_picks` (§ Role mentions) creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.
@@ -2814,6 +2814,10 @@ A member fixes that by **linking the Discord account they used**, and from then 
   The bot path copies each author's server avatar, else their account's, into the import's archive beside its attachments, once per import, as a 128px PNG.
   A default avatar, or one Discord no longer serves, leaves initials.
   Mobile still draws none for authors nobody has linked.
+
+## A channel's next meeting
+
+A channel's header shows its next event, and a message can be put on that event's agenda (#7689, Paul, 2026-12-11). Which channel an event shows in, the header card and the pane on web, the line under the name on the phone, Add to agenda in a message's menu and the offer under a message are specified in [`../events.md` § Shows in a channel](../events.md#shows-in-a-channel).
 
 ## Message Kinds and Actions
 

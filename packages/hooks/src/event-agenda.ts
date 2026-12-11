@@ -32,6 +32,7 @@ import {
   toggleAgendaItem,
   toggleAgendaTabled,
   type AgendaSuggestion,
+  type EventAgendaFromMessage,
   type EventAgendaItem,
   type EventAgendaSection,
 } from "@repo/validation";
@@ -45,6 +46,7 @@ import { useEventListsEditor } from "./use-event-agenda";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
 import { useViewerUserId } from "./use-user";
+import { agendaItemProblem, useAgendaItems } from "./channel-meeting";
 
 /**
  * The agenda on an event's page in the new look (cutover 3B9, #7283;
@@ -105,6 +107,8 @@ export const AGENDA_PHONE_FOLD = 5;
 
 /** One agenda row as both apps draw it. */
 export interface AgendaRowView {
+  /** The chat message the item was added from (#7689), for its link back. */
+  fromMessage: EventAgendaFromMessage | null;
   item: EventAgendaItem;
   depth: 0 | 1;
   /** "1", "a": the outline's marker, drawn where a member has no checkbox. */
@@ -189,8 +193,19 @@ export function useEventAgenda(
   page: Ready,
   {
     canEdit,
+    canAdd = false,
     onProblem,
-  }: { canEdit: boolean; onProblem: (title: string, detail?: string) => void },
+  }: {
+    canEdit: boolean;
+    /**
+     * Anyone invited adds an item (#7689): the viewer reads this event and
+     * the chapter's writes aren't held. An editor's adds go through the
+     * list as before; this opens "Add an item" to everyone else until the
+     * meeting starts, and Remove on the items they added.
+     */
+    canAdd?: boolean;
+    onProblem: (title: string, detail?: string) => void;
+  },
 ) {
   const event = page.event as Ready["event"] & {
     agenda?: unknown;
@@ -221,6 +236,10 @@ export function useEventAgenda(
     typeof event.end_time === "string" && Date.parse(event.end_time) <= +now;
   // The agenda's own items: added, ordered and removed until the start.
   const reshape = canEdit && !started;
+  // A member who can't edit the event still adds to it, and takes their own
+  // items off, until it starts (#7689).
+  const memberAdds = canAdd && !canEdit && !started && !ended;
+  const items = useAgendaItems();
   const full = agenda.length >= EVENT_AGENDA_MAX;
   const rowsOf = (section: EventAgendaSection): AgendaRowView[] =>
     agendaOutlineRows(agenda, section).map(({ item, depth, marker }) => {
@@ -230,6 +249,7 @@ export function useEventAgenda(
         depth,
         marker,
         source: agendaSourceLine(item, viewerId, nameFor, now),
+        fromMessage: item.from_message ?? null,
         canIndent: open && canIndentAgendaItem(agenda, item.id),
         canOutdent: open && canOutdentAgendaItem(agenda, item.id),
       };
@@ -246,6 +266,8 @@ export function useEventAgenda(
   });
   const [busySuggestion, setBusySuggestion] = useState<string | null>(null);
 
+  const waiting = adding || items.add.isPending || items.remove.isPending;
+
   const change = (update: (current: EventAgendaItem[]) => EventAgendaItem[]) =>
     editor.change("agenda", update);
 
@@ -259,9 +281,25 @@ export function useEventAgenda(
       return false;
     }
     const id = randomClientId();
+    if (memberAdds) {
+      items.add.mutate(
+        { eventId: event.id, text: clean, id },
+        {
+          onError: (error) => onProblem(agendaItemProblem(error, "add")),
+        },
+      );
+      return true;
+    }
     change((current) => addAgendaItem(current, clean, section, id));
     return true;
   }
+
+  /** A member takes off an item they added (#7689). */
+  const removeOwn = (id: string) =>
+    items.remove.mutate(
+      { eventId: event.id, itemId: id },
+      { onError: (error) => onProblem(agendaItemProblem(error, "remove")) },
+    );
 
   async function actOnSuggestion(id: string, action: "add" | "dismiss") {
     // One at a time: a second Add while the first is out would hand the
@@ -286,7 +324,7 @@ export function useEventAgenda(
   // Nothing to show: a member with an empty agenda, or an editor once the
   // meeting has started with nothing on it and no New business to open.
   const visible =
-    agenda.length > 0 || reshape || (canEdit && showNewBusiness);
+    agenda.length > 0 || reshape || memberAdds || (canEdit && showNewBusiness);
 
   const indent = (id: string) =>
     change((current) => indentAgendaItem(current, id));
@@ -307,15 +345,27 @@ export function useEventAgenda(
     const open = item.section === "new_business" ? canEdit : reshape;
     const entries: AgendaMenuEntry[] = [];
     if (row.canIndent) {
-      entries.push({ key: "indent", label: AGENDA_WORDS.indent, disabled: adding, onSelect: () => indent(item.id) });
+      entries.push({
+        key: "indent",
+        label: AGENDA_WORDS.indent,
+        disabled: adding,
+        onSelect: () => indent(item.id),
+      });
     }
     if (row.canOutdent) {
-      entries.push({ key: "outdent", label: AGENDA_WORDS.outdent, disabled: adding, onSelect: () => outdent(item.id) });
+      entries.push({
+        key: "outdent",
+        label: AGENDA_WORDS.outdent,
+        disabled: adding,
+        onSelect: () => outdent(item.id),
+      });
     }
     if (canEdit && started) {
       entries.push({
         key: "tabled",
-        label: item.tabled ? AGENDA_WORDS.unmarkTabled : AGENDA_WORDS.markTabled,
+        label: item.tabled
+          ? AGENDA_WORDS.unmarkTabled
+          : AGENDA_WORDS.markTabled,
         disabled: adding,
         // The mark as this row shows it, flipped: a replay on a newer agenda
         // sets it, never undoes the same mark made there (#6483).
@@ -324,7 +374,26 @@ export function useEventAgenda(
     }
     if (open) {
       if (entries.length > 0) entries.push("separator");
-      entries.push({ key: "remove", label: AGENDA_WORDS.remove, danger: true, disabled: adding, onSelect: () => remove(item.id) });
+      entries.push({
+        key: "remove",
+        label: AGENDA_WORDS.remove,
+        danger: true,
+        disabled: adding,
+        onSelect: () => remove(item.id),
+      });
+    } else if (
+      memberAdds &&
+      !!viewerId &&
+      item.added_by === viewerId &&
+      item.section !== "new_business"
+    ) {
+      entries.push({
+        key: "remove",
+        label: AGENDA_WORDS.remove,
+        danger: true,
+        disabled: waiting,
+        onSelect: () => removeOwn(item.id),
+      });
     }
     return entries;
   }
@@ -334,15 +403,16 @@ export function useEventAgenda(
     /** "4", the count beside the heading. */
     count: agenda.length,
     /** "2 of 4 done · 1 tabled", once the meeting has started. */
-    progress:
-      started && agenda.length > 0 ? agendaProgressLabel(agenda) : null,
+    progress: started && agenda.length > 0 ? agendaProgressLabel(agenda) : null,
     canEdit,
     /** Add, order and remove the agenda's own items. */
     reshape,
+    /** "Add an item" shows: an editor before the start, or anyone invited. */
+    adds: reshape || memberAdds,
     /** Check off and mark tabled: an editor, once the meeting started. */
     checking: canEdit && started,
-    /** The controls show but wait (a suggestion is being added). */
-    waiting: adding,
+    /** The controls show but wait (a suggestion or a member's item is being added). */
+    waiting,
     full,
     own,
     newBusiness: showNewBusiness ? newBusiness : null,

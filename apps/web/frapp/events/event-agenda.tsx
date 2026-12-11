@@ -7,7 +7,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import {
   AGENDA_WORDS,
   type AgendaRowView,
@@ -23,7 +25,7 @@ import {
   useEventAgendaOnPage,
 } from "@repo/hooks/event-agenda-view";
 import type { EventPage } from "@repo/hooks/event-page";
-import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
+import { EVENT_AGENDA_ITEM_MAX, frappLinkWebHref } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -72,7 +74,7 @@ export function EventAgenda({ page }: { page: Ready }) {
         rows={agenda.own}
         open={agenda.reshape}
       >
-        {agenda.reshape && !agenda.full ? (
+        {agenda.adds && !agenda.full ? (
           <AddLine
             label={AGENDA_WORDS.addLabel}
             placeholder={AGENDA_WORDS.add}
@@ -166,7 +168,8 @@ const MENU_ICONS = {
 
 /** One item as the kit's sortable row: its lead, its words, its menu. */
 function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
-  const { item, depth, marker, source, canIndent, canOutdent } = row;
+  const { item, depth, marker, source, fromMessage, canIndent, canOutdent } =
+    row;
   const menu: MenuEntry[] = agendaMenu(agenda, row, MENU_ICONS);
 
   // Once the meeting has started an editor checks items off, and a tabled
@@ -206,7 +209,24 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
     key: item.id,
     label: item.text,
     title,
-    meta: source ?? undefined,
+    meta: fromMessage ? (
+      <>
+        {source ? `${source} · ` : null}
+        <Link
+          href={frappLinkWebHref({
+            id: item.id,
+            kind: "message",
+            channel_id: fromMessage.channel_id,
+            message_id: fromMessage.message_id,
+          })}
+          className="fr:font-semibold fr:text-accent-text fr:hover:underline"
+        >
+          {CHANNEL_MEETING_WORDS.fromChat}
+        </Link>
+      </>
+    ) : (
+      (source ?? undefined)
+    ),
     lead,
     depth,
     quiet: item.done || item.tabled,

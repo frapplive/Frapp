@@ -103,10 +103,7 @@ describe("a channel's details on the phone", () => {
     vi.useRealTimers();
   });
 
-  const draw = async (
-    channel: ScreenChannel = CHANNEL,
-    canManage = false,
-  ) => {
+  const draw = async (channel: ScreenChannel = CHANNEL, canManage = false) => {
     await act(async () => {
       tree = create(
         <FrappUi>

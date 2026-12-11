@@ -24,12 +24,18 @@ const state = vi.hoisted(() => ({
   suggestions: [] as AgendaSuggestion[],
   add: vi.fn(),
   dismiss: vi.fn(),
+  memberAdd: vi.fn(),
+  memberRemove: vi.fn(),
   toast: vi.fn(),
 }));
 
 vi.mock("@repo/hooks/use-event-agenda", async () =>
   (await import("@repo/hooks/event-agenda-fixtures")).agendaEditorMock(state),
 );
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  ...(await import("@repo/hooks/event-agenda-fixtures")).agendaItemsMock(state),
+}));
 vi.mock("@repo/hooks/chapter-gates", async () =>
   (await import("@repo/hooks/event-agenda-fixtures")).agendaGatesMock(state),
 );
@@ -65,12 +71,19 @@ const ITEMS: EventAgendaItem[] = [
     },
   },
   { id: "a2", text: "Spring housing forms", done: false, added_by: "u-tess" },
-  { id: "a3", text: "Quiet hours during finals", done: false, added_by: "u-me" },
+  {
+    id: "a3",
+    text: "Quiet hours during finals",
+    done: false,
+    added_by: "u-me",
+  },
 ];
 
 beforeEach(() => {
   state.agenda = ITEMS;
   state.changed = null;
+  state.memberAdd.mockReset();
+  state.memberRemove.mockReset();
   state.meetingsOn = true;
   state.suggestions = [];
   state.add.mockReset().mockResolvedValue(undefined);
@@ -90,17 +103,50 @@ describe("a meeting's agenda", () => {
     expect(rows[0]!.textContent).toMatch(/Tabled from .*November 29/);
     expect(rows[1]!.textContent).toContain("Added by Tess Vaughn");
     expect(rows[2]!.textContent).toContain("Added by you");
-    // No grips, no add line, no Suggested and no menu.
+    // No grips and no Suggested; the only menu is on the member's own item.
     expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
-    expect(screen.queryByPlaceholderText("Add an item")).toBeNull();
     expect(screen.queryByText("Suggested")).toBeNull();
-    expect(screen.queryByRole("button", { name: /^More for/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^More for/ })).toHaveLength(
+      1,
+    );
   });
 
-  it("draws nothing for a member when the agenda is empty", () => {
+  it("lets anyone invited add an item before the start, as themselves (#7689)", async () => {
+    const user = userEvent.setup();
     state.agenda = [];
-    const { container } = render(<EventAgenda page={page(false)} />);
+    render(<EventAgenda page={page(false)} />);
+    const field = screen.getByRole("textbox", { name: "Add an agenda item" });
+    await user.type(field, "Mic stands for the studio{Enter}");
+    expect(state.memberAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: "e1",
+        text: "Mic stands for the studio",
+      }),
+      expect.anything(),
+    );
+    // Never through the editor's whole-agenda save.
+    expect(state.changed).toBeNull();
+  });
+
+  it("draws nothing for a member once an empty agenda's meeting has started", () => {
+    state.agenda = [];
+    const { container } = render(<EventAgenda page={page(false, EARLIER)} />);
     expect(container.textContent).toBe("");
+  });
+
+  it("links an item that came from chat back to its message", () => {
+    state.agenda = [
+      {
+        id: "a9",
+        text: "New pop filter",
+        done: false,
+        added_by: "u-tess",
+        from_message: { channel_id: "c1", message_id: "m1" },
+      },
+    ];
+    render(<EventAgenda page={page(false)} />);
+    const link = screen.getByRole("link", { name: "From chat" });
+    expect(link.getAttribute("href")).toContain("m1");
   });
 
   it("lets an editor add an item as the list's last row", async () => {
@@ -121,14 +167,16 @@ describe("a meeting's agenda", () => {
     const user = userEvent.setup();
     render(<EventAgenda page={page(true)} />);
     await user.click(
-      screen.getByRole("button", { name: 'More for Spring housing forms' }),
+      screen.getByRole("button", { name: "More for Spring housing forms" }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Indent" }));
     expect(state.changed?.find((item) => item.id === "a2")?.indented).toBe(
       true,
     );
     await user.click(
-      screen.getByRole("button", { name: "More for Quiet hours during finals" }),
+      screen.getByRole("button", {
+        name: "More for Quiet hours during finals",
+      }),
     );
     await user.click(await screen.findByRole("menuitem", { name: "Remove" }));
     expect(state.changed?.map((item) => item.id)).toEqual(["a1", "a2"]);
@@ -137,7 +185,9 @@ describe("a meeting's agenda", () => {
   it("moves a row a step with its grip's arrow keys, and says where it landed", async () => {
     const user = userEvent.setup();
     render(<EventAgenda page={page(true)} />);
-    screen.getByRole("button", { name: "Reorder Spring housing forms" }).focus();
+    screen
+      .getByRole("button", { name: "Reorder Spring housing forms" })
+      .focus();
     await user.keyboard("{ArrowUp}");
     expect(state.changed?.map((item) => item.id)).toEqual(["a2", "a1", "a3"]);
     expect(screen.getByText("Spring housing forms, 1 of 3")).toBeTruthy();
@@ -146,9 +196,13 @@ describe("a meeting's agenda", () => {
   it("nests a row with Ctrl+] on its grip, and says so", async () => {
     const user = userEvent.setup();
     render(<EventAgenda page={page(true)} />);
-    screen.getByRole("button", { name: "Reorder Spring housing forms" }).focus();
+    screen
+      .getByRole("button", { name: "Reorder Spring housing forms" })
+      .focus();
     await user.keyboard("{Control>}]{/Control}");
-    expect(state.changed?.find((item) => item.id === "a2")?.indented).toBe(true);
+    expect(state.changed?.find((item) => item.id === "a2")?.indented).toBe(
+      true,
+    );
     expect(
       screen.getByText("Spring housing forms, indented under the item above"),
     ).toBeTruthy();
@@ -163,7 +217,9 @@ describe("a meeting's agenda", () => {
     const user = userEvent.setup();
     render(<EventAgenda page={page(true, EARLIER)} />);
     expect(screen.getByText("1 of 2 done · 1 tabled")).toBeTruthy();
-    expect(screen.queryByRole("textbox", { name: "Add an agenda item" })).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Add an agenda item" }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
     // The tabled item wears its mark in place of a box.
     expect(screen.getByText("Tabled")).toBeTruthy();
@@ -172,10 +228,14 @@ describe("a meeting's agenda", () => {
     );
     expect(state.changed?.find((item) => item.id === "a3")?.done).toBe(true);
     await user.click(
-      screen.getByRole("button", { name: "More for Quiet hours during finals" }),
+      screen.getByRole("button", {
+        name: "More for Quiet hours during finals",
+      }),
     );
     expect(screen.queryByRole("menuitem", { name: "Remove" })).toBeNull();
-    await user.click(await screen.findByRole("menuitem", { name: "Mark tabled" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Mark tabled" }),
+    );
     expect(state.changed?.find((item) => item.id === "a3")?.tabled).toBe(true);
     // New business stays open all meeting.
     await user.type(
@@ -195,7 +255,10 @@ describe("a meeting's agenda", () => {
         kind: "minutes",
         text: "A photographer for the composite retake",
         tabled_from: null,
-        from_minutes: { meeting_id: "m0", start_time: "2026-11-29T12:00:00.000Z" },
+        from_minutes: {
+          meeting_id: "m0",
+          start_time: "2026-11-29T12:00:00.000Z",
+        },
         source_meeting_id: "m0",
         reason: null,
       },
@@ -203,7 +266,9 @@ describe("a meeting's agenda", () => {
     const user = userEvent.setup();
     render(<EventAgenda page={page(true)} />);
     const suggested = screen.getByRole("region", { name: "Suggested" });
-    expect(within(suggested).getByText(/From the minutes of .*November 29/)).toBeTruthy();
+    expect(
+      within(suggested).getByText(/From the minutes of .*November 29/),
+    ).toBeTruthy();
     await user.click(
       within(suggested).getByRole("button", {
         name: 'Add "A photographer for the composite retake" to the agenda',

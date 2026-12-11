@@ -1,5 +1,12 @@
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
-import type { MessageActions } from "./message-actions";
+import { blockActionLabel } from "./block-copy";
+import { CHAT_MUTE_COPY } from "./chat-mute";
+import { CHAT_TIMEOUT_COPY } from "./chat-timeout";
+import {
+  ADD_GIF_FAVORITE_LABEL,
+  REMOVE_GIF_FAVORITE_LABEL,
+  type MessageActions,
+} from "./message-actions";
 import { CLOSE_POLL_LABEL } from "./polls";
 
 /**
@@ -16,13 +23,22 @@ export type MessageMenuRowId =
   | "save"
   | "unsave"
   | "closePoll"
+  | "flag"
+  | "mention"
   | "pin"
   | "unpin"
   | "remindMe"
+  | "addToAgenda"
   | "markUnread"
+  | "favoriteGif"
+  | "unfavoriteGif"
   | "forward"
   | "copyLink"
+  | "removePreview"
   | "report"
+  | "timeOut"
+  | "mute"
+  | "block"
   | "delete";
 
 /** What the menu on one message may offer. */
@@ -63,6 +79,35 @@ export type MessageMenuRowsInput = {
    * (`spec/behavior/chat/README.md` § Forward, R6Phones).
    */
   forwardIn: "main" | "rare";
+  /**
+   * Flag (#3921): put a flag on the message, change it or take it off
+   * (`canFlagMessage`). Each app opens the flags beside the row.
+   */
+  canFlag?: boolean;
+  /**
+   * Someone else's message in a conversation the viewer can post in:
+   * Mention puts `@Name` in the composer's draft.
+   */
+  canMention?: boolean;
+  /**
+   * A GIF message the viewer may keep for their picker's Favorites
+   * (`messageGifToFavorite`, where GIFs are set up): `add` or `remove` by
+   * whether it is starred. Absent: no row.
+   */
+  gifFavorite?: "add" | "remove" | null;
+  /**
+   * The channel has a next meeting whose agenda is still open, and the
+   * message has words to put on it (#7689). Offered on anyone's message.
+   */
+  canAddToAgenda?: boolean;
+  /** The sender's Remove preview (#4806, `canRemoveLinkPreview`). */
+  canRemovePreview?: boolean;
+  /** Time out the sender (#6006): `timeOutOfferedIn` and `canTimeOutSender`. */
+  canTimeOut?: boolean;
+  /** Mute the sender (#6334): `muteOfferedIn` and `canMuteSender`. */
+  canMute?: boolean;
+  /** Block the sender (#2687): `MessageActions.canBlock`. */
+  canBlock?: boolean;
 };
 
 /**
@@ -82,6 +127,15 @@ export type MessageMenuRowsInput = {
  * A message with photos offers them to the computer or the camera roll right
  * after Copy text (`savePhotos`, #7567), so a member needn't open the viewer
  * first; {@link savePhotosLabel} words it for each app.
+ *
+ * In a channel with a next meeting, Add to agenda follows Remind me
+ * (#7689): the two rows that carry a message forward to a later moment.
+ *
+ * Today's chat offers the rest too, and the new look keeps them (#7590):
+ * Flag and Mention lead the rare rows after Close poll, the GIF star sits
+ * beside the sharing rows, and Remove preview ends them. The moderation
+ * rows, Time out, Mute and Block, sit with Report under the line, in
+ * today's order, before Delete; Block is in red with Delete.
  */
 export function messageMenuRows(input: MessageMenuRowsInput): {
   main: MessageMenuRowId[];
@@ -102,14 +156,24 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
 
   const rare: MessageMenuRowId[] = [];
   if (input.canClosePoll) rare.push("closePoll");
+  if (input.canFlag) rare.push("flag");
+  if (input.canMention) rare.push("mention");
   if (input.canPin) rare.push(input.pinned ? "unpin" : "pin");
   if (input.canRemind) rare.push("remindMe");
+  if (input.canAddToAgenda) rare.push("addToAgenda");
   if (input.canMarkUnread) rare.push("markUnread");
+  if (input.gifFavorite) {
+    rare.push(input.gifFavorite === "add" ? "favoriteGif" : "unfavoriteGif");
+  }
   if (input.canForward && input.forwardIn === "rare") rare.push("forward");
   if (input.canCopyLink) rare.push("copyLink");
+  if (input.canRemovePreview) rare.push("removePreview");
 
   const last: MessageMenuRowId[] = [];
   if (actions.canReport) last.push("report");
+  if (input.canTimeOut) last.push("timeOut");
+  if (input.canMute) last.push("mute");
+  if (input.canBlock) last.push("block");
   if (actions.canDelete) last.push("delete");
   return { main, rare, last };
 }
@@ -124,15 +188,30 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   save: MESSAGE_MENU_WORDS.save,
   unsave: MESSAGE_MENU_WORDS.saved,
   closePoll: CLOSE_POLL_LABEL,
+  flag: MESSAGE_MENU_WORDS.flag,
+  mention: MESSAGE_MENU_WORDS.mention,
   pin: MESSAGE_MENU_WORDS.pin,
   unpin: MESSAGE_MENU_WORDS.unpin,
   remindMe: MESSAGE_MENU_WORDS.remindMe,
+  addToAgenda: MESSAGE_MENU_WORDS.addToAgenda,
   markUnread: MESSAGE_MENU_WORDS.markUnread,
+  favoriteGif: ADD_GIF_FAVORITE_LABEL,
+  unfavoriteGif: REMOVE_GIF_FAVORITE_LABEL,
   forward: MESSAGE_MENU_WORDS.forward,
   copyLink: MESSAGE_MENU_WORDS.copyLink,
+  removePreview: MESSAGE_MENU_WORDS.removePreview,
   report: MESSAGE_MENU_WORDS.report,
+  timeOut: CHAT_TIMEOUT_COPY.action,
+  mute: CHAT_MUTE_COPY.menu,
+  // Named for the sender where the app knows them (`blockActionLabel`).
+  block: blockActionLabel(null),
   delete: MESSAGE_MENU_WORDS.delete,
 };
+
+/** The rows both apps draw in red: Block and Delete. */
+export function isDangerRow(id: MessageMenuRowId): boolean {
+  return id === "block" || id === "delete";
+}
 
 /**
  * The `savePhotos` row's words (#7567): web and the desktop app download the

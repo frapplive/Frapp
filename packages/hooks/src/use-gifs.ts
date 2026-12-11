@@ -1,5 +1,5 @@
 import { throwUnlessOk, type components } from "@repo/api-sdk";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
@@ -158,9 +158,14 @@ export function useGifFavorites(enabled = true) {
   });
   const all = query.data ?? EMPTY;
   const favorites = useMemo(() => all.filter((gif) => !!gif.token), [all]);
+  // Held still while the list is, so a row's menu built from it is too.
+  const isStarred = useCallback(
+    (id: string) => all.some((gif) => gif.id === id),
+    [all],
+  );
   return {
     favorites,
-    isStarred: (id: string) => all.some((gif) => gif.id === id),
+    isStarred,
     isLoading: query.isLoading,
     isError: query.isError,
     refetch: query.refetch,

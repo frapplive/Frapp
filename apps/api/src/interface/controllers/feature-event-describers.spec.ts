@@ -513,6 +513,16 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'EventController.addAgendaItem': {
+    'event-agenda-item-added': [
+      [
+        'from a chat message',
+        { body: { from_message: { channel_id: 'c1', message_id: 'm1' } } },
+        { from_chat: true },
+      ],
+      ['typed on the agenda', { body: {} }, { from_chat: false }],
+    ],
+  },
   'EventController.create': {
     'event-created': [
       [

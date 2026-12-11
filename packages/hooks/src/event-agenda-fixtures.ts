@@ -108,3 +108,20 @@ export const agendaMembersMock = {
     nameFor: (id: string) => (id === "u-tess" ? "Tess Vaughn" : null),
   }),
 };
+
+/**
+ * `@repo/hooks/channel-meeting`'s `useAgendaItems`: a member's own add and
+ * removal (#7689), landing in `state.memberAdd` and `state.memberRemove`.
+ * Spread it over the real module, which keeps its words.
+ */
+export function agendaItemsMock(state: {
+  memberAdd: (...args: never[]) => unknown;
+  memberRemove: (...args: never[]) => unknown;
+}) {
+  return {
+    useAgendaItems: () => ({
+      add: { mutate: state.memberAdd, isPending: false },
+      remove: { mutate: state.memberRemove, isPending: false },
+    }),
+  };
+}

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  isDangerRow,
   MESSAGE_MENU_ROW_LABELS,
   type MessageMenuRowId,
   messageMenuRows,
@@ -22,13 +23,22 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
   save: "save",
   unsave: "save",
   closePoll: "poll",
+  flag: "flags",
+  mention: "person",
   pin: "pin",
   unpin: "pin",
   remindMe: "remind",
+  addToAgenda: "event",
   markUnread: "markUnread",
+  favoriteGif: "gif",
+  unfavoriteGif: "gif",
   forward: "forward",
   copyLink: "link",
+  removePreview: "close",
   report: "report",
+  timeOut: "waiting",
+  mute: "hide",
+  block: "unavailable",
   delete: "delete",
 };
 
@@ -37,7 +47,9 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
  * new chat yet has no handler and isn't drawn, so no dead row ships (#6978;
  * which rows wait, and for what: `useMessageActions`).
  */
-export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>;
+export type MessageSheetHandlers = Partial<
+  Record<MessageMenuRowId, () => void>
+>;
 
 /**
  * The sheet's rows: the order web's menu has (`messageMenuRows`), with the
@@ -51,7 +63,10 @@ export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>
 export function messageSheetEntries(
   rows: ReturnType<typeof messageMenuRows>,
   on: MessageSheetHandlers,
-  /** A row whose words depend on the message: Save to Photos' count (#7567). */
+  /**
+   * A row whose words depend on the message: Save to Photos' count (#7567),
+   * Block's name.
+   */
   labels: Partial<Record<MessageMenuRowId, string>> = {},
 ): MenuEntry[] {
   const entry = (id: MessageMenuRowId): MenuEntry[] => {
@@ -62,7 +77,7 @@ export function messageSheetEntries(
             label: labels[id] ?? MESSAGE_MENU_ROW_LABELS[id],
             icon: ROW_SYMBOL[id],
             onSelect,
-            danger: id === "delete",
+            danger: isDangerRow(id),
           },
         ]
       : [];
@@ -175,7 +190,10 @@ function QuickReactions({
         accessibilityRole="button"
         accessibilityLabel={MESSAGE_MENU_WORDS.react}
         onPress={onMore}
-        style={({ pressed }) => [styles.reaction, pressed && styles.reactionDown]}
+        style={({ pressed }) => [
+          styles.reaction,
+          pressed && styles.reactionDown,
+        ]}
       >
         <Symbol name="react" tint={color.textMuted} />
       </Pressable>

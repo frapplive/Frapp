@@ -321,3 +321,41 @@ export function eventChipWords(
     visible: when,
   };
 }
+
+/**
+ * A channel header's word for its next meeting (#7689): "Tomorrow at
+ * 6:30 PM", "Today at 6:30 PM", "Saturday at 6:30 PM" within the week, else
+ * "Saturday, December 20 at 6:30 PM"; a dated event reads
+ * {@link formatEventRelativeWhen} ("Friday · All day"). Null when the event
+ * has no readable start.
+ */
+export function formatEventStartsAt(
+  event: EventWhenFields,
+  now: Date = new Date(),
+): string | null {
+  if (eventTiming(event) !== "timed") {
+    return formatEventRelativeWhen(event, now);
+  }
+  const start = parseInstant(event.start_time);
+  if (!start) return null;
+  return `${relativeDay(start, now)} at ${formatTimeOfDay(start)}`;
+}
+
+/** Which day a meeting is, as a line's owner: "tomorrow's", "today's", "Saturday's". */
+export function formatEventDayOwner(
+  event: EventWhenFields,
+  now: Date = new Date(),
+): string | null {
+  const start =
+    eventTiming(event) === "timed"
+      ? parseInstant(event.start_time)
+      : dayOf(event.start_date);
+  if (!start) return null;
+  const days = dayDelta(now, start);
+  if (days === 0) return "today's";
+  if (days === 1) return "tomorrow's";
+  if (days > 1 && days < 7) {
+    return `${start.toLocaleDateString(undefined, { weekday: "long" })}'s`;
+  }
+  return null;
+}

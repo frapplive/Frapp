@@ -16,6 +16,7 @@ import {
   copyableText,
   messageActionsFor,
   type MemberLookup,
+  type MessageActions,
 } from "@repo/chat-core/message-actions";
 import { visibleReactions, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -47,6 +48,7 @@ import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";
 import type { ComposerMentions } from "./mention-list";
+import type { MessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -116,6 +118,13 @@ export type ThreadTools = {
   forward: (message: ChatMessage) => void;
   /** Who `@` offers in a reply: the conversation's own (#6450 step 3d). */
   mentions?: ComposerMentions | null;
+  /**
+   * The conversation's Flag, GIF star, Remove preview and moderation rows
+   * (#7590, `useMessageExtras`), and the flag each row draws. Mention is the
+   * conversation's draft's, so a thread leaves it out.
+   */
+  extrasFor?: (message: ChatMessage, actions: MessageActions) => MessageExtras;
+  flagOf?: RowKit["flagOf"];
 };
 
 /**
@@ -259,6 +268,7 @@ export function ThreadPane({
     closePoll,
     forward,
     mentions,
+    extrasFor,
   } = tools;
   const { pollsGate } = useChapterModules();
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
@@ -276,7 +286,10 @@ export function ThreadPane({
       });
       if (!actions.canOpen) return [];
       const copyText = copyableText(message);
+      const more = extrasFor?.(message, actions);
       return messageMenu({
+        ...more,
+        canMention: false,
         own: !!viewerId && message.sender_id === viewerId,
         actions,
         copyText,
@@ -300,6 +313,8 @@ export function ThreadPane({
           }),
         canForward: actions.canForward,
         on: {
+          ...more?.on,
+          mention: undefined,
           reply: () => undefined,
           thread: () => undefined,
           edit: () =>
@@ -326,6 +341,7 @@ export function ThreadPane({
       });
     },
     [
+      extrasFor,
       forward,
       pollsGate,
       rootId,
@@ -384,6 +400,7 @@ export function ThreadPane({
           { block: "center", container: list.current },
         ),
       receiptOf: () => null,
+      flagOf: tools.flagOf,
       albumOfferOf: () => null,
       act: act
         ? (message, actionType, payload) =>
@@ -413,6 +430,7 @@ export function ThreadPane({
       notSent,
       act,
       memberCount,
+      tools.flagOf,
     ],
   );
 

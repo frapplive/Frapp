@@ -20,6 +20,13 @@ const state = vi.hoisted(() => ({
   target: null as unknown,
 }));
 
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useShowsInOptions: () => [
+    { value: "auto", label: "The channel for who's invited" },
+    { value: "c-studio", label: "# studio" },
+  ],
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;

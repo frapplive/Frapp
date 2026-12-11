@@ -41,6 +41,7 @@ import {
   useUpdateEvent,
   useViewerUserId,
 } from "@repo/hooks";
+import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import {
   useEventEditTarget,
@@ -63,6 +64,7 @@ import {
   type EventEditTarget,
 } from "@repo/validation";
 import { RepeatPicker } from "../calendar/repeat-picker";
+import { Picker } from "../ui/picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
 import { FindTimePane, type PostFindTime } from "../chat/find-time-pane";
@@ -513,6 +515,7 @@ function EventFormFrame({
   changed: boolean;
 }) {
   const guard = useUnsavedGuard({ changed });
+  const showsInOptions = useShowsInOptions();
   const titleRef = useFocusFirst();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
@@ -652,6 +655,22 @@ function EventFormFrame({
                   }
                 />
               </PropertyRow>
+              {grants.setsRequirements ? (
+                <PropertyRow label={EVENT_FORM_LABELS.showsIn}>
+                  <Picker
+                    label={EVENT_FORM_LABELS.showsIn}
+                    value={draft.showsIn ?? SHOWS_IN_AUTO}
+                    options={showsInOptions}
+                    align="end"
+                    onChange={(value) =>
+                      update({
+                        ...draft,
+                        showsIn: value === SHOWS_IN_AUTO ? null : value,
+                      })
+                    }
+                  />
+                </PropertyRow>
+              ) : null}
             </div>
           ) : null}
         </>
