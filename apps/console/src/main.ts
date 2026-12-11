@@ -28,6 +28,7 @@ import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
 import { cliFromEnv } from "./claude-cli.js";
 import { METER_EVERY_MS, readMeters, sameReads, type MeterRead } from "./meter.js";
+import { poolWaited } from "./timing.js";
 import { connectionKey, createConnections, sentryLookup, vercelLookup, type KeySource, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
 import { oneAtATime, pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
@@ -45,7 +46,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const secrets = await loadSecrets({ projectId: config.gcpProjectId, env });
   const caPath = join(here, "supabase-ca.crt");
   const ca = existsSync(caPath) ? readFileSync(caPath, "utf8") : null;
-  const db = connect(secrets.databaseUrl, { ca });
+  const db = connect(secrets.databaseUrl, { ca, waited: poolWaited });
 
   const applied = await migrate(db, readMigrations(env.CONSOLE_MIGRATIONS ?? join(here, "migrations")));
   console.log(JSON.stringify({ event: "migrated", applied }));

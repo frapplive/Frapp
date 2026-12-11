@@ -1,7 +1,5 @@
 import pg from "pg";
 
-import { poolWaited } from "./timing.js";
-
 /** The little of a Postgres client the console uses, so a test can stand in an in-process database. */
 export interface Db {
   query<R = Record<string, unknown>>(text: string, params?: readonly unknown[]): Promise<{ rows: R[] }>;
@@ -79,7 +77,11 @@ export function withoutTlsSettings(databaseUrl: string): string {
   return url.toString();
 }
 
-export function connect(databaseUrl: string, { ca = null }: { ca?: string | null } = {}): Db {
+/**
+ * `waited` hears how long each query waited for a free connection (main.ts hands it timing.ts `poolWaited`, #7665):
+ * given here rather than imported, so this file and timing.ts, which names `Db`, do not import each other.
+ */
+export function connect(databaseUrl: string, { ca = null, waited = () => {} }: { ca?: string | null; waited?: (ms: number) => void } = {}): Db {
   const pool = new pg.Pool({
     connectionString: withoutTlsSettings(databaseUrl),
     ssl: tlsOptions(databaseUrl, ca),
@@ -94,13 +96,13 @@ export function connect(databaseUrl: string, { ca = null }: { ca?: string | null
   });
   // An idle connection the pooler drops must not take the process down.
   pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
-  /** A free connection, and how long it took to get one, or to be refused one (timing.ts `poolWaited`). */
+  /** A free connection, and how long it took to get one, or to be refused one (`waited`). */
   const acquire = async () => {
     const asked = performance.now();
     try {
       return await pool.connect();
     } finally {
-      poolWaited(performance.now() - asked);
+      waited(performance.now() - asked);
     }
   };
   /**
