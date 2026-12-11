@@ -40,6 +40,7 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
+  ASK_HISTORY_COPY,
   ASK_SOURCE_OPEN_FAILED,
   askAnswerEntities,
   askFeedbackReportReason,
@@ -65,7 +66,7 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
-import { AskAnswerCards, AskProposalCard } from "./ask-card";
+import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
@@ -220,11 +221,33 @@ export function AskTurn({
   /** Opens Meet Frapp Intelligence again, for a turn it wasn't on for. */
   onAnswerConsent: () => void;
 }) {
-  const answer = exchange.phase === "done" ? exchange.answer : null;
+  const answer =
+    exchange.phase === "done" && !exchange.removed ? exchange.answer : null;
   return (
     <article className="fr:flex fr:flex-col fr:gap-3">
       <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
       <div aria-live="polite" className="fr:flex fr:flex-col fr:gap-3">
+        {exchange.removed ? (
+          // A kept answer taken out (#7425): one line, naming nothing it read.
+          <p className="fr:m-0 fr:text-body fr:text-text-muted">
+            {ASK_HISTORY_COPY.removedAnswer}
+          </p>
+        ) : null}
+        {exchange.keptCard ? (
+          // A kept turn that ended in a card (#7369): the card as it stands
+          // now, read live, or "no longer waiting" when none was made.
+          exchange.keptCard.suggestionId ? (
+            <AskAnswerCards
+              ids={[exchange.keptCard.suggestionId]}
+              ended={exchange.cards ?? NO_ENDS}
+              onEnded={(suggestionId, end) =>
+                cards.resolveCard(exchange.id, suggestionId, end)
+              }
+            />
+          ) : (
+            <AskCardFold headline={null} resolution={{ kind: "gone" }} />
+          )
+        ) : null}
         <AskSteps turn={exchange} />
         {exchange.phase === "working" && exchange.preview ? (
           <StreamingText text={exchange.preview} />
@@ -259,7 +282,9 @@ export function AskTurn({
             onRetry={onRetry}
             onAnswerConsent={onAnswerConsent}
             onThinkHarder={
-              askOffersThinkHarder(answer, exchange.effort)
+              // A kept answer is the one that was shown; its Think harder
+              // belonged to the live turn.
+              !exchange.kept && askOffersThinkHarder(answer, exchange.effort)
                 ? onThinkHarder
                 : undefined
             }

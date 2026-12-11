@@ -111,6 +111,10 @@ function MeetDialog({
             {FRAPP_AI_COPY.privacyLink}
           </a>
         </p>
+        {/* Ask's own page keeps its chats (#7369), so it says so here. */}
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {FRAPP_AI_COPY.history}
+        </p>
         {error ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
             {error}

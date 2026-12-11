@@ -243,6 +243,14 @@ export function groupAskHistory<T extends { last_opened_at: string }>(
   return days;
 }
 
+/** A row's time, in the member's clock: "9:34 PM". */
+export function askHistoryTime(iso: string, locale?: string): string {
+  return new Date(iso).toLocaleTimeString(locale, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
 function startOfDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }

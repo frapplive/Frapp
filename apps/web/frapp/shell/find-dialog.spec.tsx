@@ -11,6 +11,16 @@ const state = vi.hoisted(() => ({
   resources: null as unknown,
   kind: "chapter",
   filesEnabled: [] as boolean[],
+  askAccess: "no" as "yes" | "no" | "unknown",
+  kept: [] as string[],
+}));
+
+vi.mock("../ask/ask-host", () => ({
+  useAskHost: () => ({
+    access: state.askAccess,
+    keptDraft: () => "",
+    keepDraft: (text: string) => state.kept.push(text),
+  }),
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -128,6 +138,8 @@ function draw() {
 describe("the search dialog", () => {
   beforeEach(() => {
     state.permissions = ["members:view"];
+    state.askAccess = "no";
+    state.kept = [];
     state.searchedFor = [];
     state.lagging = false;
     state.channelName = "announcements";
@@ -227,13 +239,29 @@ describe("the search dialog", () => {
 
   it("hands the words to Frapp Intelligence for someone who may ask", async () => {
     state.permissions = ["members:view", "ai:use"];
-    const { user, field } = draw();
+    state.askAccess = "yes";
+    const { user, field, onNavigate } = draw();
     await user.type(field, "banquet");
-    expect(
+    await user.click(
       await screen.findByRole("option", {
         name: 'Ask Frapp Intelligence about "banquet"',
       }),
-    ).toBeInTheDocument();
+    );
+    // The page opens with the words in its field (#7427).
+    expect(state.kept).toEqual(["banquet"]);
+    expect(onNavigate).toHaveBeenCalledWith("/ask");
+  });
+
+  it("offers no Ask row where the page would have no field (#7427)", async () => {
+    // The role may use it, but the chapter has Frapp Intelligence off.
+    state.permissions = ["members:view", "ai:use"];
+    state.askAccess = "no";
+    const { user, field } = draw();
+    await user.type(field, "banquet");
+    await screen.findByText(/^Looked in /);
+    expect(
+      screen.queryByRole("option", { name: /Ask Frapp Intelligence/ }),
+    ).toBeNull();
   });
 
   it("looks only through channels, settings and files for someone who can't see the roster", async () => {
