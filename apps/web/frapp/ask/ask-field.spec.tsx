@@ -76,6 +76,7 @@ describe("Ask's field", () => {
       const line = screen.getByText(ASK_COPY.disclaimer);
       expect(line.className).toContain("fr:text-text-muted");
       expect(line.className).toContain("fr:text-center");
+      expect(line.className).toContain("fr:text-meta");
       const box = screen
         .getByPlaceholderText(ASK_COPY.placeholder)
         .closest("div.fr\\:border");
