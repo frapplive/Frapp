@@ -9,11 +9,20 @@ import {
   withHolidaySeason,
   type ChatBackgroundKey,
 } from "@repo/validation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { errorCopy } from "./error-copy";
 import { putSignedUpload } from "./put-signed-upload";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * Chat backgrounds (#3973): what to draw behind a channel's messages, and the
@@ -223,10 +232,12 @@ export function useChatBackground(channelId: string | null | undefined) {
   });
 }
 
-export function useChapterChatBackground() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useChapterChatBackground makes, for a screen that loads it ahead (#7605). */
+export function chapterChatBackgroundQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: chatBackgroundKeys.detail(chapterId!, "default"),
     queryFn: async ({ signal }) => {
       const result = await client.GET("/v1/chat-backgrounds/default", {
@@ -236,6 +247,14 @@ export function useChapterChatBackground() {
       return result.data!;
     },
     staleTime: 5 * 60_000,
+  });
+}
+
+export function useChapterChatBackground() {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...chapterChatBackgroundQuery(client, chapterId),
     enabled: !!chapterId,
   });
 }

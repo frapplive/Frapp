@@ -11,6 +11,8 @@ import {
   settingsPageItem,
   settingsPageView,
   isSettingsPageBuilt,
+  isSettingsPath,
+  settingsAddress,
   settingNewWebPath,
   settingsPagePath,
   settingsPagesFor,
@@ -257,6 +259,71 @@ describe("the list's names", () => {
   it("names every Chapter cluster", () => {
     for (const page of chapterSettingsPages(SETTINGS_PAGES)) {
       expect(SETTINGS_CLUSTER_NAMES[page.cluster], page.id).toBeTruthy();
+    }
+  });
+});
+
+// #7605: the window moves between its pages with the History API, so it
+// reads where it is from the address, not from the server page's props.
+describe("settingsAddress", () => {
+  it("reads the group and the page as the five routes do", () => {
+    expect(settingsAddress("/settings")).toEqual({ area: "personal" });
+    expect(settingsAddress("/settings/chat")).toMatchObject({
+      area: "personal",
+      slug: "chat",
+    });
+    expect(settingsAddress("/settings/appearance")).toMatchObject({
+      area: "personal",
+      slug: "appearance",
+    });
+    expect(settingsAddress("/settings/chapter")).toEqual({ area: "chapter" });
+    expect(settingsAddress("/settings/chapter/roles")).toMatchObject({
+      area: "chapter",
+      slug: "roles",
+    });
+  });
+
+  it("reads the same through the preview's /x address", () => {
+    expect(settingsAddress("/x/settings/chapter/roles")).toEqual(
+      settingsAddress("/settings/chapter/roles"),
+    );
+  });
+
+  it("keeps a known view, and an item only on a Chapter page", () => {
+    const chapter = settingsAddress(
+      "/settings/chapter/profile",
+      "view=accent&item=r1",
+    );
+    expect(chapter?.view).toBe("accent");
+    expect(chapter?.item).toBe("r1");
+    expect(
+      settingsAddress("/settings/chat", new URLSearchParams("item=r1"))?.item,
+    ).toBeUndefined();
+    expect(
+      settingsAddress("/settings/chat", "view=not-a-view")?.view,
+    ).toBeUndefined();
+  });
+
+  it("leaves every other address alone", () => {
+    for (const path of [
+      "/chat",
+      "/settingsx",
+      "/settings/chat/more",
+      "/settings/chapter/roles/more",
+      "/events/settings",
+    ]) {
+      expect(settingsAddress(path), path).toBeUndefined();
+      expect(isSettingsPath(path), path).toBe(false);
+    }
+    expect(isSettingsPath("/settings/chapter/members")).toBe(true);
+  });
+
+  it("round-trips every page's own address", () => {
+    for (const page of SETTINGS_PAGES) {
+      expect(settingsAddress(settingsPagePath(page)), page.id).toMatchObject({
+        area: page.area,
+        slug: page.slug,
+      });
     }
   });
 });

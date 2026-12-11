@@ -1,8 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { rosterQueryKey } from "./use-members";
 import { myPermissionsQueryKey } from "./use-user";
 
@@ -18,11 +27,9 @@ function tiersKey(chapterId: string | null | undefined) {
   return ["roles", chapterId, "tiers"] as const;
 }
 
-/** The chapter's role tiers (`GET /v1/role-tiers`), highest first. */
-export function useRoleTiers(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useRoleTiers makes, for a screen that loads it ahead (#7605). */
+export function roleTiersQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
     queryKey: tiersKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/role-tiers", { signal });
@@ -30,6 +37,15 @@ export function useRoleTiers(options?: { enabled?: boolean }) {
       return [...(data ?? [])].sort((a, b) => a.position - b.position);
     },
     staleTime: 60_000,
+  });
+}
+
+/** The chapter's role tiers (`GET /v1/role-tiers`), highest first. */
+export function useRoleTiers(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...roleTiersQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

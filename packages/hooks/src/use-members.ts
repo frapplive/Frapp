@@ -8,14 +8,23 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { statusOf, type components } from "@repo/api-sdk";
 import {
   roleColorOrNull,
   SYSTEM_SENDER_ID,
   type MemberDismissalKey,
 } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
 import { forgetGoneQueries, memberOwnQuery } from "./gone-record";
 import {
@@ -58,10 +67,9 @@ import { useMemberAvatarPaint } from "./member-avatar-paint";
  */
 export type MemberProfile = components["schemas"]["MemberProfileDto"];
 
-export function useMembers(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useMembers makes, for a screen that loads it ahead (#7605). */
+export function membersQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
     queryKey: ["members", chapterId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/members", { signal });
@@ -69,6 +77,14 @@ export function useMembers(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+export function useMembers(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...membersQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -95,6 +111,24 @@ const CachedRosterContext = createContext<readonly RosterRow[] | null>(null);
 /** Offers a kept roster to {@link useMemberDisplayNames}. */
 export const CachedRosterProvider = CachedRosterContext.Provider;
 
+/** The read useChapterRoster makes, for a screen that loads it ahead (#7605). */
+export function chapterRosterQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: rosterQueryKey(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/members/roster", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
+
 /**
  * The chapter roster projected to display fields only — `GET /v1/members/roster`.
  *
@@ -111,15 +145,7 @@ export function useChapterRoster(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: rosterQueryKey(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/members/roster", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
+    ...chapterRosterQuery(client, chapterId),
     enabled: !!chapterId && (options?.enabled ?? true),
   });
 }

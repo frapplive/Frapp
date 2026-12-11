@@ -1,8 +1,17 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { withHereMention } from "@repo/validation";
 import { rosterQueryKey } from "./use-members";
 
@@ -14,10 +23,9 @@ import { rosterQueryKey } from "./use-members";
 export type CreateRoleBody = components["schemas"]["CreateRoleDto"];
 export type UpdateRoleBody = components["schemas"]["UpdateRoleDto"];
 
-export function useRoles(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useRoles makes, for a screen that loads it ahead (#7605). */
+export function rolesQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
     queryKey: ["roles", chapterId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/roles", { signal });
@@ -25,6 +33,14 @@ export function useRoles(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+export function useRoles(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...rolesQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

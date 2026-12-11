@@ -15,6 +15,7 @@ import {
   type SettingsPageId,
   type SettingsTabId,
 } from "@repo/hooks";
+import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -99,7 +100,9 @@ export function FeaturePage({
       onChange={(next) => {
         const query = new URLSearchParams(params.toString());
         query.set("tab", next);
-        router.replace(`${pathname}?${query.toString()}`);
+        // In place, as the window moves between its pages (#7605).
+        const href = `${pathname}?${query.toString()}`;
+        if (!goWithinPage(href, "replace")) router.replace(href);
       }}
       tabs={tabs.map((each) => ({
         value: each.id!,

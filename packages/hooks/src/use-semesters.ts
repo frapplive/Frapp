@@ -1,7 +1,12 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useFrappClient } from "./use-frapp-client";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
+import { useFrappClient, type FrappClient } from "./use-frapp-client";
 import { invalidatePointReads } from "./use-points";
 
 /**
@@ -19,9 +24,9 @@ export type SemesterArchive = {
   created_at: string;
 };
 
-export function useSemesters() {
-  const client = useFrappClient();
-  return useQuery({
+/** The read useSemesters makes, for a screen that loads it ahead (#7605). */
+export function semestersQuery(client: FrappClient) {
+  return queryOptions({
     queryKey: ["semesters"],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/semesters", { signal });
@@ -29,6 +34,13 @@ export function useSemesters() {
       return data;
     },
     staleTime: 300_000,
+  });
+}
+
+export function useSemesters() {
+  const client = useFrappClient();
+  return useQuery({
+    ...semestersQuery(client),
   });
 }
 

@@ -18,8 +18,13 @@ import {
   useMutation,
   useQueryClient,
   type QueryClient,
+  queryOptions,
 } from "@tanstack/react-query";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import {
   channelOwnQuery,
   forgetGoneQueries,
@@ -296,10 +301,9 @@ export function useChannelMembers(
   });
 }
 
-export function useCategories() {
-  const client = useFrappClient();
-  const scope = useChapterScope();
-  return useQuery({
+/** The read useCategories makes, for a screen that loads it ahead (#7605). */
+export function categoriesQuery(client: FrappClient) {
+  return queryOptions({
     queryKey: ["channels", "categories"],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels/categories/list", {
@@ -309,6 +313,14 @@ export function useCategories() {
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+export function useCategories() {
+  const client = useFrappClient();
+  const scope = useChapterScope();
+  return useQuery({
+    ...categoriesQuery(client),
     enabled: scope === "chapter",
   });
 }
@@ -502,16 +514,12 @@ export function useSetChannelNotificationLevel() {
  */
 const chapterChatLevelKeys = createChapterQueryKeys("chapter-chat-level");
 
-/**
- * The member's chapter-wide chat level (#3840, #6372): `every` ("Every
- * message"), `all` ("Each channel's default") or `mentions` ("Mentions and
- * DMs only").
- */
-export function useChapterChatLevel() {
-  const client = useFrappClient();
-  const scope = useChapterScope();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useChapterChatLevel makes, for a screen that loads it ahead (#7605). */
+export function chapterChatLevelQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: chapterChatLevelKeys.chapter(chapterId ?? ""),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
@@ -522,6 +530,20 @@ export function useChapterChatLevel() {
       return (data as { level: ChatChapterLevel }).level;
     },
     staleTime: 60_000,
+  });
+}
+
+/**
+ * The member's chapter-wide chat level (#3840, #6372): `every` ("Every
+ * message"), `all` ("Each channel's default") or `mentions` ("Mentions and
+ * DMs only").
+ */
+export function useChapterChatLevel() {
+  const client = useFrappClient();
+  const scope = useChapterScope();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...chapterChatLevelQuery(client, chapterId),
     enabled: scope === "chapter" && Boolean(chapterId),
   });
 }
@@ -1251,8 +1273,6 @@ export function useMessagesAttachments(
  * hand like the avatar cap below.
  */
 const ATTACHMENT_REQUEST_CHUNK_SIZE = 50;
-
-type FrappClient = ReturnType<typeof useFrappClient>;
 
 interface MessageWaiter<T> {
   resolve: (value: T) => void;
