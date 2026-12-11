@@ -1101,7 +1101,13 @@ describe('Cross-tenant isolation (e2e)', () => {
 
       expect(res.status).toBe(403);
       expectSchoolDenied(res.body);
-      expect(JSON.stringify(res.body)).not.toContain(USER_A.slice(0, 4));
+      // `requestId` is a random UUID that can hold "3333" by chance (#7676's
+      // CI run did), so it is left out of the leak check.
+      const { requestId: _requestId, ...rest } = res.body as Record<
+        string,
+        unknown
+      >;
+      expect(JSON.stringify(rest)).not.toContain(USER_A.slice(0, 4));
     });
 
     it('answers an unknown school, a chapter id and a malformed id exactly as a foreign school', async () => {

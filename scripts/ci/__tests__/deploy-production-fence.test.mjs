@@ -158,7 +158,7 @@ describe("the replay/apply fence", () => {
   it("is production's step, after the rehearsal and before the apply", () => {
     const names = sharedSteps().map((s) => s.name);
     const fence = names.indexOf(STEP_NAME);
-    assert.ok(names.indexOf("Rehearse the migration against production's applied state") < fence);
+    assert.ok(names.indexOf("Rehearse the migration against the environment's applied state") < fence);
     assert.ok(fence < names.indexOf("Stop the disposable Supabase stack"));
     assert.ok(fence < names.indexOf("Run migrations (apply)"));
   });
@@ -544,16 +544,20 @@ describe("production's steps run in the order that fails before it writes", () =
   const ORDER = [
     "Provider guardrail preflight",
     "Inject production secrets from Infisical",
+    "List the pending migrations",
     "Check out the commit being deployed",
     "Start disposable Supabase stack",
-    "Rehearse the migration against production's applied state",
+    "Rehearse the migration against the environment's applied state",
     STEP_NAME,
+    "Build the API image",
+    "Boot the new API on the rehearsed database",
+    "Boot the build serving today on the rehearsed database",
     "Stop the disposable Supabase stack",
     "Run migrations (dry-run)",
     "Assert supabase config was not rewritten by link (before the apply)",
-    "Build the API image",
     "Build the Vercel production bundles (web + landing)",
     "Stop here (dry run only)",
+    "Back up before a migration that removes data",
     "Run migrations (apply)",
     "Assert supabase config was not rewritten by link",
     "Deploy the API to Cloud Run",
@@ -562,7 +566,7 @@ describe("production's steps run in the order that fails before it writes", () =
     "Deploy the commit to Vercel production (web + landing)",
   ];
 
-  it("preflight, rehearse, build, stop on a dry run, then apply, API, verify, frontends", () => {
+  it("preflight, rehearse, build, boot both builds, stop on a dry run, then apply, API, verify, frontends", () => {
     const names = sharedSteps().map((s) => s.name);
     const at = ORDER.map((name) => {
       assert.ok(names.includes(name), `step "${name}" not found`);
@@ -632,18 +636,25 @@ describe("the dry run rehearses the build and ships nothing", () => {
 
   // The rehearsal is the only thing that has ever executed the write first, so
   // a migrations-only run (still a write) and a dry run both need it.
-  it("the rehearsal, the fence and the stack are production's, and gated on nothing else", () => {
+  // Production rehearses on every run; staging when something is pending
+  // (#7639). Gated on nothing else: not dry_run, not scope.
+  it("the rehearsal, the fence and the stack run on every production run, and gated on nothing else", () => {
     for (const name of [
       "Start disposable Supabase stack",
-      "Rehearse the migration against production's applied state",
+      "Rehearse the migration against the environment's applied state",
       STEP_NAME,
       "Stop the disposable Supabase stack",
-      "Provider guardrail preflight",
     ]) {
       const step = byName().get(name);
       assert.ok(step, `step "${name}" not found`);
-      assert.equal(step.if, "inputs.environment == 'production'", `"${name}"'s condition changed`);
+      assert.equal(
+        step.if,
+        "inputs.environment == 'production' || steps.pending.outputs.count != '0'",
+        `"${name}"'s condition changed`,
+      );
     }
+    assert.equal(byName().get("Provider guardrail preflight")?.if, "inputs.environment == 'production'");
+    assert.equal(byName().get("List the pending migrations")?.if ?? null, null, "the pending list gained a condition");
     assert.doesNotMatch(withoutComments(readFileSync(SHARED, "utf8")), /continue-on-error/);
   });
 
@@ -934,7 +945,15 @@ describe("the Vercel steps run on the pre-injection env baseline", () => {
     assert.match(production.body, USES_INFISICAL);
     assert.match(production.body, /env-slug:\s*"prod"/);
     assert.equal(production.if, "inputs.environment == 'production'");
-    assert.equal(steps().filter((s) => USES_INFISICAL.test(s.body)).length, 2);
+    // Two injections into the job env. The third call reads production's
+    // backup destination into a file (`export-file`, #7639), adding nothing to
+    // the env the baseline is measured against.
+    const calls = steps().filter((s) => USES_INFISICAL.test(s.body));
+    assert.equal(calls.filter((s) => !/export-file:/.test(s.body)).length, 2);
+    assert.deepEqual(
+      calls.filter((s) => /export-file:/.test(s.body)).map((s) => s.name),
+      ["Read the offsite backup destination from Infisical staging (production)"],
+    );
   });
 
   it("hands every Vercel step the file the record step wrote", () => {
@@ -1093,6 +1112,8 @@ describe("SHA validation runs before the production environment (run 34234768094
     const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
     assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
     const shared = workflowJobs(SHARED);
+    // One job, so it reaches the gate when desktop does: a job before it (the
+    // backup, #7639, tried and moved inside) would delay it and ask again.
     assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
     assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");
     assert.equal(shared[0].keys.get("concurrency").get("group"), "db-migrate-${{ inputs.environment }}");
@@ -1231,7 +1252,47 @@ describe("the shared job is the only thing that migrates or ships production", (
       const other = withoutComments(readFileSync(join(dir, file), "utf8"));
       assert.doesNotMatch(other, /node scripts\/run-migration\.mjs/, `${file} applies migrations`);
       assert.doesNotMatch(other, /deploy-cloud-run\.mjs/, `${file} deploys the API`);
+      if (file === RING_PROOF) continue;
       assert.doesNotMatch(other, /DEPLOY_TARGET: production/, `${file} ships the production frontends`);
     }
   });
+
+  // The one exception, temporary: the ring proof (#7638, plan 307, approved by the owner
+  // 2026-12-11) builds the commit production already serves and stages it beside production
+  // with `--skip-domain`, behind production's approval, to learn whether Vercel lets #7340 move
+  // the domain later. It may ship no other commit. Deleted with the workflow.
+  it("lets the ring proof build only the commit production already serves", () => {
+    const text = withoutComments(readFileSync(join(REPO_ROOT, ".github", "workflows", RING_PROOF), "utf8"));
+    assert.match(text, /latestReleaseTag/, "it must build the latest v* tag, the commit production serves");
+    assert.match(text, /DEPLOY_SHA: \$\{\{ steps\.tag\.outputs\.sha \}\}/, "its build must name the tag's commit");
+    // The tree the build compiles is the tag's: its checkout comes after the last move to the
+    // trusted ref and before the build.
+    const build = text.indexOf("DEPLOY_PHASE: build");
+    const lastTrusted = text.lastIndexOf("git checkout --force --detach", build);
+    const tagCheckout = text.lastIndexOf('git checkout --detach "$TAG_SHA"', build);
+    assert.ok(build > 0 && tagCheckout > lastTrusted, "the tag must be checked out after the trusted ref and before the build");
+    // Every `vercel deploy` carries --skip-domain on its own command line.
+    const deploys = text.split("\n").filter((l) => /\bvc deploy\b/.test(l));
+    assert.ok(deploys.length > 0, "it uploads with `vc deploy`");
+    for (const line of deploys) assert.match(line, /--prod --skip-domain/, `"${line.trim()}" must leave the production domain where it is`);
+    assert.doesNotMatch(text, /DEPLOY_PHASE: upload/, "it must not upload through the deploy script, which moves the domain");
+    assert.match(text, /name: production\n/, "it must run in production's environment, so the owner approves it");
+    // It promotes only when production serves the tag, and promotes the original back.
+    assert.match(text, /"\$ORIGINAL_SHA" != "\$TAG_SHA"/, "it must refuse to promote while production serves another commit");
+    assert.match(text, /vc promote "\$ORIGINAL_ID"/, "it must promote the original deployment back");
+    // The CLI version the proof answers for is the one production deploys with.
+    const pin = (t) => t.match(/npm install --global (vercel@\d+\.\d+\.\d+)/)?.[1];
+    const deployYml = readFileSync(join(REPO_ROOT, ".github", "workflows", "_deploy.yml"), "utf8");
+    assert.equal(pin(text), pin(deployYml), "the ring proof's Vercel CLI must be _deploy.yml's");
+  });
+
+  // Its mobile half holds EXPO_TOKEN and publishes; only ever to the ring channel.
+  it("lets the ring proof publish only to the staging-beta ring", () => {
+    const text = withoutComments(readFileSync(join(REPO_ROOT, ".github", "workflows", RING_PROOF), "utf8"));
+    const targets = [...text.matchAll(/--(?:channel|destination-channel|destination-branch)[ =]("?)([^\s"]+)\1/g)].map((m) => m[2]);
+    assert.ok(targets.length >= 2, "it publishes and republishes");
+    assert.deepEqual([...new Set(targets)], ["staging-beta"], "every publish and republish names staging-beta");
+  });
 });
+
+const RING_PROOF = "ring-proof.yml";

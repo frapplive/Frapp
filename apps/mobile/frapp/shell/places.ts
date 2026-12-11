@@ -1,4 +1,5 @@
 import type { SettingsPageView } from "@repo/hooks/settings-search";
+import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
@@ -68,6 +69,7 @@ export const PLACE_PATHS: Record<ShellPlace, string> = {
   resources: "/x/resources",
   directory: "/x/directory",
   recruitment: "/x/recruitment",
+  photos: "/x/photos",
   chapterSettings: "/x/chapter-settings",
 };
 
@@ -78,6 +80,7 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
   resources: "folder",
   directory: "people",
   recruitment: "invite",
+  photos: "photo",
   chapterSettings: "settings",
 };
 
@@ -138,6 +141,8 @@ export const SHELL_PATHS = {
   serviceEntry: "/x/service-entry",
   /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
   prospect: "/x/prospect",
+  /** One album, pushed over Photos (#7694): `albumPath`. */
+  photoAlbum: "/x/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
   recruitmentSignups: "/x/recruitment-signups",
   whatsNew: "/x/whats-new",
@@ -145,6 +150,8 @@ export const SHELL_PATHS = {
   newThing: "/x/new",
   gallery: "/x/gallery",
   glassTest: "/x/glass-test",
+  /** The ring proof (#7638): one tester's channel switch, deleted with its proof. */
+  ringProof: "/x/ring-proof",
 } as const;
 
 /**
@@ -237,6 +244,20 @@ export const PROSPECT_PARAM = "prospect";
 /** One prospect's screen, `/x/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/**
+ * An album's screen's names: which album (`id`, as today's `/photo-album`
+ * and the link table's phone row name it), and `add=1` when a new album
+ * opens straight into Add photos.
+ */
+export const ALBUM_PARAM = "id";
+export const ALBUM_ADD_PARAM = "add";
+
+/** One album, `/x/photo-album?id=<id>` (#7694), pushed from Photos; `add` opens Add photos once. */
+export function albumPath(albumId: string, { add = false } = {}): string {
+  const path = `${SHELL_PATHS.photoAlbum}?${ALBUM_PARAM}=${encodeURIComponent(albumId)}`;
+  return add ? `${path}&${ALBUM_ADD_PARAM}=1` : path;
 }
 
 /** The Directory's name for the list it opens on: `invited`. */
@@ -505,6 +526,8 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
+  PLACE_PATHS.photos,
+  SHELL_PATHS.photoAlbum,
 ];
 
 /** Each quick action's symbol on the plus sheet. */
@@ -573,4 +596,23 @@ export function settingsPageRoute(
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
+}
+
+/**
+ * An old settings link's place in the new tree (3F10, #7452): its page
+ * (`settingsPageRoute`), or its list for a link to a group. `null` keeps
+ * today's screen. The link hand-off (`lib/links/settings-handoff.tsx`) and
+ * the flip map (`frapp/flip-map.ts`) read it.
+ */
+export function oldSettingsLinkPath(link: OldSettingsLink): string | null {
+  if (link.to === "today") return null;
+  if (link.to === "group") {
+    return link.area === "chapter"
+      ? PLACE_PATHS.chapterSettings
+      : SHELL_PATHS.settings;
+  }
+  return settingsPageRoute(
+    { id: link.home.page },
+    { tab: link.home.tab, view: link.home.view, item: link.item },
+  );
 }

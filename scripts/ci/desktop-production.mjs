@@ -66,7 +66,7 @@ export async function waitForJob({
   fetchImpl = fetch,
   clock = createClock(),
   pollIntervalMs = 30_000,
-  overallTimeoutMs = 130 * 60_000,
+  overallTimeoutMs = 165 * 60_000,
   logger = console,
 }) {
   return pollUntilTerminal({

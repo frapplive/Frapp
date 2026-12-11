@@ -85,6 +85,7 @@ export function SpeedPage() {
             ) : null}
             {/* The members' own why, unless the source's above already said it (a Sentry key not stored says both). */}
             {data.members ? <BarsSection chart={data.members} goal={data.goalMs} goalLabel={data.goal} empty={data.members.empty === data.empty ? null : data.members.empty} /> : null}
+            {data.opens ? <BarsSection chart={data.opens} goal={data.goalMs} goalLabel={data.goal} empty={data.opens.empty} /> : null}
             {data.members ? (
               <BarsSection chart={data.routes} goal={data.goalMs} goalLabel={data.goal} />
             ) : (

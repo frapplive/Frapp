@@ -19,6 +19,7 @@ import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushContactThreadWords,
+  type RushBidEvent,
 } from "@repo/hooks/rush-prospect";
 import {
   rushTodayKey,
@@ -50,6 +51,21 @@ import { failed } from "./failed";
 import { KIND_SYMBOLS, LogContact } from "./log-contact-sheet";
 import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetailsSheet } from "./prospect-details-sheet";
+
+/**
+ * A bid line's symbol: web's pane's icons in the phone's glyphs (R15Recruit). The
+ * phone has no ban glyph, so a rescinded bid wears the crossed circle.
+ */
+const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
+  extended: "email",
+  recorded: "check",
+  emailed: "email",
+  confirmed: "done",
+  invited: "invite",
+  declined: "close",
+  rescinded: "absent",
+  expired: "excused",
+};
 
 /**
  * The phone's words the web pane has no need of: its side column is always
@@ -424,6 +440,23 @@ function ThreadLine({
         time={formatTimeOfDay(candidate.created_at)}
       >
         {origin}
+      </EventLine>
+    );
+  }
+  if (item.kind === "bid") {
+    return (
+      <EventLine
+        symbol={BID_SYMBOLS[item.event]}
+        time={formatTimeOfDay(new Date(item.at).toISOString())}
+        detail={item.detail}
+      >
+        {item.who ? (
+          <>
+            <Text style={styles.eventWho}>{item.who}</Text> {item.what}
+          </>
+        ) : (
+          item.what
+        )}
       </EventLine>
     );
   }

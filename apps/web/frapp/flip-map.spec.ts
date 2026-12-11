@@ -1,0 +1,220 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
+import {
+  BUILT_SETTINGS_PAGES,
+  settingsPageById,
+  settingsPagePath,
+} from "@repo/hooks/settings-pages";
+import { dashboardRoutes } from "@/components/layout/dashboard-routes";
+import {
+  CHAT_SETTINGS_PATH,
+  REPORTS_SETTINGS_PATH,
+  STUDY_ZONES_SETTINGS_PATH,
+} from "@/lib/settings/settings-paths";
+import {
+  EXTRA_ROUTES,
+  SETTINGS_REDIRECTS,
+  STILL_BUILDING,
+  STILL_OWED,
+  WEB_FLIP_MAP,
+  type FlipEntry,
+} from "./flip-map";
+import {
+  ACTIVITY_KEPT_PARAMS,
+  BACKWORK_KEPT_PARAMS,
+  LEARNED_ADDRESS_PARAMS,
+  LEGACY_ADDRESS_PARAMS,
+  LEGACY_ADDRESS_VALUES,
+  MEETING_ADDRESSES,
+  NEW_ADDRESS_ROUTES,
+  NEW_FRAPP_ROUTES,
+  fitsAddress,
+} from "./preview.js";
+
+/**
+ * Every legacy member route on web has a home or a redirect for the flip
+ * (cutover 3H step 6, #7698; #6458's acceptance). Walks every `page.tsx`
+ * under `app/(dashboard)`, the pages that only redirect included (an old
+ * link still reaches them after the flip), and `EXTRA_ROUTES`, against
+ * `WEB_FLIP_MAP`.
+ *
+ * The flip PR (#6460) can land only when `STILL_BUILDING` and `STILL_OWED`
+ * are empty: each entry there names the issue that gives it a home, and
+ * that issue's PR changes its entry.
+ */
+
+const APP = path.resolve(__dirname, "../app");
+const ROUTES = [...dashboardRoutes(undefined, "", true), ...EXTRA_ROUTES];
+const ENTRIES = Object.entries(WEB_FLIP_MAP);
+const BASE = "https://frapp.invalid";
+
+/** The meeting addresses as the route walk writes them (`[id]`, not `:id`). */
+const MEETING_ROUTES = MEETING_ADDRESSES.map((address) =>
+  address.replace(/:(\w+)/g, "[$1]"),
+);
+
+/** The Settings window's addresses: its two lists and each built page. */
+const WINDOW_PATHS = [
+  "/settings",
+  "/settings/chapter",
+  ...BUILT_SETTINGS_PAGES.map((id) => settingsPagePath(settingsPageById(id))),
+];
+
+/** What a page of the window reads from its address (`oldSettingsWebPath`). */
+const WINDOW_PARAMS = ["tab", "view", "item"];
+
+/** Whether the new tree serves `route` at its own address. */
+function servedByNewTree(route: string): boolean {
+  if (MEETING_ROUTES.includes(route)) return true;
+  if (isWindowAddress(route)) return true;
+  return NEW_FRAPP_ROUTES.some(
+    (served) => route === served || route.startsWith(`${served}/`),
+  );
+}
+
+/** An address only the new tree has (`NEW_ADDRESS_ROUTES`). */
+function isWindowAddress(route: string): boolean {
+  return Object.keys(NEW_ADDRESS_ROUTES).some((pattern) =>
+    fitsAddress(pattern, route),
+  );
+}
+
+/** What a `home` keeps on today's page in `preview.js`, as `owes` names it. */
+function keptOnToday(route: string): string[] {
+  const keys: readonly string[] =
+    (LEGACY_ADDRESS_PARAMS as Record<string, readonly string[]>)[route] ?? [];
+  const values = Object.entries(
+    (
+      LEGACY_ADDRESS_VALUES as Record<string, Record<string, readonly string[]>>
+    )[route] ?? {},
+  ).flatMap(([key, kept]) => kept.map((value) => `${key}=${value}`));
+  return [...keys, ...values].sort();
+}
+
+/** Fails unless `to` is a page the new tree serves that opens its query. */
+function expectLands(from: string, to: string) {
+  expect(to, `${from} has no target: make it building`).not.toBe("");
+  const url = new URL(to, BASE);
+  // No chains: the target is a home, not another redirect.
+  expect(WEB_FLIP_MAP[url.pathname]?.kind ?? "home", `${to} chains`).toBe(
+    "home",
+  );
+  if (isWindowAddress(url.pathname)) {
+    expect(WINDOW_PATHS, `${to} is no built Settings page`).toContain(
+      url.pathname,
+    );
+    for (const key of url.searchParams.keys()) {
+      expect(WINDOW_PARAMS, `${to} reads no ?${key}=`).toContain(key);
+    }
+    return;
+  }
+  expect(servedByNewTree(url.pathname), `${to} isn't served`).toBe(true);
+  const learned: readonly string[] =
+    (LEARNED_ADDRESS_PARAMS as Record<string, readonly string[]>)[
+      url.pathname
+    ] ?? [];
+  for (const key of url.searchParams.keys()) {
+    expect(learned, `${url.pathname} doesn't open ?${key}=`).toContain(key);
+  }
+}
+
+function only<K extends FlipEntry["kind"]>(kind: K) {
+  return ENTRIES.filter(
+    (pair): pair is [string, Extract<FlipEntry, { kind: K }>] =>
+      pair[1].kind === kind,
+  );
+}
+
+describe("every legacy web route has a home or a flip redirect", () => {
+  it("finds today's routes, the redirect-only ones included", () => {
+    expect(ROUTES.length).toBeGreaterThan(30);
+    expect(ROUTES).toContain("/roles");
+    expect(ROUTES).toContain("/meetings/[id]/notes");
+  });
+
+  it.each(EXTRA_ROUTES)("%s is a page outside (dashboard)", (route) => {
+    const files = ["(auth)", "(public)", ""].map((group) =>
+      path.join(APP, group, route, "page.tsx"),
+    );
+    expect(files.some((file) => existsSync(file))).toBe(true);
+  });
+
+  it.each(ROUTES)("%s has an entry in WEB_FLIP_MAP", (route) => {
+    expect(WEB_FLIP_MAP[route], `no flip entry for ${route}`).toBeDefined();
+  });
+
+  it.each(Object.keys(WEB_FLIP_MAP))("%s in the map is a route", (route) => {
+    expect(ROUTES).toContain(route);
+  });
+
+  it.each(only("home"))(
+    "%s is served by the new tree, owing what it keeps on today's page",
+    (route, entry) => {
+      expect(servedByNewTree(route)).toBe(true);
+      expect(Object.keys(entry.owes ?? {}).sort()).toEqual(keptOnToday(route));
+    },
+  );
+
+  it.each(only("redirect"))(
+    "%s redirects to a page that opens what it names",
+    (route, entry) => {
+      expectLands(route, entry.to);
+      for (const [match, to] of Object.entries(entry.by ?? {})) {
+        expectLands(`${route}?${match}`, to);
+      }
+    },
+  );
+
+  it("owes what today's Activity and Backwork keep, which the switch leaves there", () => {
+    const owed = (route: string) => {
+      const entry = WEB_FLIP_MAP[route];
+      return entry?.kind === "redirect" ? Object.keys(entry.owes ?? {}) : [];
+    };
+    expect(owed("/activity")).toEqual(
+      expect.arrayContaining([...ACTIVITY_KEPT_PARAMS]),
+    );
+    expect(owed("/backwork")).toEqual(
+      expect.arrayContaining([...BACKWORK_KEPT_PARAMS]),
+    );
+  });
+
+  it.each(Object.entries(SETTINGS_REDIRECTS))(
+    "%s goes where today's page sends it (%s)",
+    (route, address) => {
+      const today: Record<string, string> = {
+        "/billing": BILLING_SETTINGS_PATH,
+        "/chat-admin": CHAT_SETTINGS_PATH,
+        "/geofences": STUDY_ZONES_SETTINGS_PATH,
+        "/reports": REPORTS_SETTINGS_PATH,
+      };
+      const sends =
+        today[route] ??
+        /redirect\("([^"]+)"\)/.exec(
+          readFileSync(
+            path.join(APP, "(dashboard)", route, "page.tsx"),
+            "utf8",
+          ),
+        )?.[1];
+      expect(sends).toBe(address);
+    },
+  );
+
+  it.each(only("building"))(
+    "%s names the issue building its home",
+    (_route, entry) => {
+      expect(entry.issue).toBeGreaterThan(0);
+      expect(entry.waits.length).toBeGreaterThan(10);
+      if (entry.then) expectLands(_route, entry.then);
+    },
+  );
+
+  it.each(Object.entries(STILL_OWED))("%s is owed by #%i", (_key, issue) => {
+    expect(issue).toBeGreaterThan(0);
+  });
+
+  it("STILL_BUILDING names routes of the map", () => {
+    for (const route of STILL_BUILDING) expect(ROUTES).toContain(route);
+  });
+});

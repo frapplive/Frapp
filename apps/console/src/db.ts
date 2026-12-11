@@ -77,39 +77,79 @@ export function withoutTlsSettings(databaseUrl: string): string {
   return url.toString();
 }
 
-export function connect(databaseUrl: string, { ca = null }: { ca?: string | null } = {}): Db {
+/**
+ * `waited` hears how long each query waited for a free connection (main.ts hands it timing.ts `poolWaited`, #7665):
+ * given here rather than imported, so this file and timing.ts, which names `Db`, do not import each other.
+ */
+export function connect(databaseUrl: string, { ca = null, waited = () => {} }: { ca?: string | null; waited?: (ms: number) => void } = {}): Db {
   const pool = new pg.Pool({
     connectionString: withoutTlsSettings(databaseUrl),
     ssl: tlsOptions(databaseUrl, ca),
-    // One small machine and a free database: a handful of connections is plenty.
-    max: 5,
+    // One small machine and a free database. Five was too few once a dozen agents' calls, the pages and the background
+    // jobs shared them (#7665: live calls spent ~250 ms a query, most of it queued for a connection). Supabase's session
+    // pooler gives the free plan's database 15; ten leaves room for a second client on the same string (a laptop's console, a script). Speed's "Wait for a database
+    // connection" says whether they still queue.
+    max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 5_000,
     statement_timeout: 15_000,
   });
   // An idle connection the pooler drops must not take the process down.
   pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
+  /** A free connection, and how long it took to get one, or to be refused one (`waited`). */
+  const acquire = async () => {
+    const asked = performance.now();
+    try {
+      return await pool.connect();
+    } finally {
+      waited(performance.now() - asked);
+    }
+  };
+  /**
+   * `work` on a connection of its own, as `pool.query` runs a statement. While a connection is checked out the pool no
+   * longer listens for its errors, and a connection that drops with nobody listening takes the process down, so one is
+   * listened for here until it goes back. A connection whose work failed is let go, never handed out again, as
+   * `pool.query` does.
+   */
+  const onConnection = async <T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const client = await acquire();
+    let lost: Error | undefined;
+    const heard = (error: Error) => {
+      lost = error;
+    };
+    client.on("error", heard);
+    try {
+      const result = await work(client);
+      client.off("error", heard);
+      client.release(lost);
+      return result;
+    } catch (error) {
+      client.off("error", heard);
+      client.release(lost ?? (error as Error));
+      throw error;
+    }
+  };
   return {
     async query<R>(text: string, params?: readonly unknown[]) {
-      const result = await pool.query(text, params as unknown[] | undefined);
+      // As `pool.query` does, with the wait for a free connection timed (#7665).
+      const result = await onConnection((client) => client.query(text, params as unknown[] | undefined));
       return { rows: result.rows as R[] };
     },
     async exec(sql) {
-      await pool.query(sql);
+      await onConnection((client) => client.query(sql));
     },
-    async transaction<T>(work: (tx: Db) => Promise<T>) {
-      const client = await pool.connect();
-      try {
+    transaction<T>(work: (tx: Db) => Promise<T>) {
+      return onConnection(async (client) => {
         await client.query("begin");
-        const result = await work(clientDb(client));
-        await client.query("commit");
-        return result;
-      } catch (error) {
-        await client.query("rollback").catch(() => {});
-        throw error;
-      } finally {
-        client.release();
-      }
+        try {
+          const result = await work(clientDb(client));
+          await client.query("commit");
+          return result;
+        } catch (error) {
+          await client.query("rollback").catch(() => {});
+          throw error;
+        }
+      });
     },
     async close() {
       await pool.end();

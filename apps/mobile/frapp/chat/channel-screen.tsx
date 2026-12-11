@@ -771,34 +771,36 @@ function Conversation({
       </View>
       {messageActions.node}
       {reactors.sheet}
-      <View style={{ paddingBottom: insets.bottom }}>
-        {refusal ? (
+      {refusal ? (
+        // The composer keeps itself clear of the home bar (#7626); the
+        // line in its place does the same.
+        <View style={{ paddingBottom: insets.bottom }}>
           <Text style={styles.refusal}>{refusal}</Text>
-        ) : (
-          <Composer
-            placeholder={
-              direct
-                ? COMPOSER_WORDS.personPlaceholder(title)
-                : COMPOSER_WORDS.channelPlaceholder(title)
-            }
-            draft={chat.draft}
-            onDraft={chat.setDraft}
-            onSend={sendDraft}
-            canSend={chat.canSend}
-            error={chat.sendError}
-            mentions={composerMentions}
-            draftPicks={chat.draftPicks}
-            onDraftPicksChange={chat.setDraftPicks}
-            attach={attach}
-            target={target}
-            onCancelTarget={cancelTarget}
-            onForward={sendForward}
-            onSendMinutes={sendMinutes}
-            onSaveEdit={saveEdit}
-            hold={forward.hold}
-          />
-        )}
-      </View>
+        </View>
+      ) : (
+        <Composer
+          placeholder={
+            direct
+              ? COMPOSER_WORDS.personPlaceholder(title)
+              : COMPOSER_WORDS.channelPlaceholder(title)
+          }
+          draft={chat.draft}
+          onDraft={chat.setDraft}
+          onSend={sendDraft}
+          canSend={chat.canSend}
+          error={chat.sendError}
+          mentions={composerMentions}
+          draftPicks={chat.draftPicks}
+          onDraftPicksChange={chat.setDraftPicks}
+          attach={attach}
+          target={target}
+          onCancelTarget={cancelTarget}
+          onForward={sendForward}
+          onSendMinutes={sendMinutes}
+          onSaveEdit={saveEdit}
+          hold={forward.hold}
+        />
+      )}
     </KeyboardAvoidingArea>
   );
 }

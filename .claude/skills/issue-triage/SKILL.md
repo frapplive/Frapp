@@ -30,7 +30,8 @@ whole inbox, whoever filed it, but destroys only what agents own.
 - **Organize (any `triage` item):** fill an absent priority label, add an `Estimate:` line,
   record `Blocked by #N`, attach to an epic where it clearly belongs, and promote to Backlog by
   removing `triage`. Never overwrite a priority a human set.
-- **Destroy (`suggestion`-labeled only):** close as `not_planned`, mark `duplicate` with
+- **Destroy (`suggestion`-labeled only;** the console's grooming job has its own close rules:
+  [`backlog-grooming`](../backlog-grooming/SKILL.md#the-rules-you-work-under)**):** close as `not_planned`, mark `duplicate` with
   `duplicate_of`, or edit the body (including adding an Agent brief). Check `issue_read
   get_labels` for `suggestion` before each such write; if it's absent, skip and log. A
   human-filed item that looks wrong stays in triage with a comment for the human. An epic's body
@@ -92,8 +93,11 @@ List every open issue labeled `triage`. For each:
    - On any other human-filed body, the ownership boundary bars the rewrite. Comment anyway, since a
      `/next` session reads it during verification, but list the issue in the report as needing
      an owner body edit. The comment doesn't fix it.
-5. **Epic attach.** Attach it as a sub-issue when it clearly belongs to an open epic; otherwise
-   leave it standalone.
+5. **Bucket.** Every open issue that isn't `parked` sits under one of the owner's eight bucket
+   epics, at any depth; the list, its order and the sub-issue cap are in
+   [`backlog-grooming` § The eight buckets](../backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651).
+   Put each item under the best-fitting one; when the fit is unclear, pick the closest and name it
+   in the report rather than leaving it standalone.
    - Epics are titled both `[Epic] <name>` and `Epic: <name>`, and `has_children: true` is the
      structural check that doesn't depend on the title. Match all three. Which title form is
      canonical is the owner's call (#2189), not a routine's.
@@ -108,8 +112,12 @@ List every open issue labeled `triage`. For each:
 6. **Promote or hold.**
    - `suggestion`-owned, or clearly well-formed and actionable: remove `triage`.
    - Human-action holds: a `[pr-followup][human]` or bare `[human]` title prefix, or a body
-     opening with `**Human action required — hold in triage`. Never promote these, because
-     `/next` can't do the work. Leave them in triage, touching only priority and estimate. The
+     opening with `**Human action required — hold in triage`. `/next` can't do the work, and
+     the `[human]` title tag is what holds them from it and from the console's start gate
+     ([`next.md`](../../commands/next.md) §0.2 condition 5; `isByHand` in
+     `apps/console/src/work.ts`), not the `triage` label. So they leave triage for the Backlog
+     under the bucket they block (Paul, 2026-12-10, #7651), touching only priority, estimate,
+     parent and, when the tag is missing, the `[human] ` title prefix. The
      [`pr-followups`](../pr-followups/SKILL.md) routine owns their lifecycle (`fp=pr-followup/`,
      `fp=human/`). Never add `suggestion` yourself. It hands an issue to the routines (it's what
      lets PR Follow-ups close it and any routine re-body it), and nothing you can read tells you
@@ -135,9 +143,10 @@ owner's.
   with the same calibration as Pass A step 2.
 - **Agent briefs:** backfill and correct them on `suggestion`-owned issues, under the same rules
   as Pass A step 3 (probe before a body-edit backfill, comment once).
-- **Epics:** attach an issue, whoever filed it, only when it unambiguously belongs to the epic's
-  scope. Most issues stay standalone, and that's correct: general, cross-cutting, infra, or
-  speculative work doesn't belong under an epic, and force-bucketing to clear the pile hides it.
+- **Buckets:** every issue, whoever filed it, sits under the best-fitting of the eight buckets in
+  [`backlog-grooming`](../backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651)
+  (Paul, 2026-12-10, #7651, replacing "most issues stay standalone"). Name an unclear fit in the
+  report instead of leaving the issue unparented, which hides it. No dated or one-off epics.
   You may detach or re-parent any issue that sits under an epic it doesn't fit
   ([`github-pm.md` → Epics are open to routines](../../../docs/ci-cd/github-pm.md#epics-are-open-to-routines)).
 - **Estimate:** an optional `Estimate:` line when scope is clear.

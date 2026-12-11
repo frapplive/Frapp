@@ -124,3 +124,14 @@ svg.dots{stroke-width:3}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}
   .col{padding:2px 12px 16px}
 }
+
+/* The skeleton under a page whose read is on its way (#7665, kit/skeleton.tsx). The page's own empty column gives it its room. */
+.pane:has(> .skel) > .col{flex:0 0 auto}
+.skel{padding:2px 28px 24px;display:flex;flex-direction:column;gap:18px}
+.skel i{display:block;border-radius:8px;background:linear-gradient(90deg,var(--card) 0,var(--held) 50%,var(--card) 100%);background-size:200% 100%;animation:skel 1.4s ease-in-out infinite}
+.skel .skh{height:14px;width:30%}
+.skg{display:flex;flex-direction:column;gap:1px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.skg i{height:52px;border-radius:0}
+@keyframes skel{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}}
+@media (max-width:820px){.skel{padding:2px 12px 16px}}

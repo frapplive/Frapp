@@ -129,7 +129,7 @@ describe("Start all (#7017)", () => {
     expect((await owner.work()).startAll?.count).toBe(2);
     expect(await owner.write("/queue/build-all", { cards: `${two.card},${parked.card}` })).toEqual({
       status: 200,
-      body: { ok: true, notice: "Started 1, 1 not started: #5 is parked by its owner." },
+      body: { ok: true, notice: "Started 1, 1 not started: #5 is on hold: held on GitHub." },
     });
     expect(await card(parked.card)).toMatchObject({ state: "open" });
     // A press naming only cards already answered starts nothing, and says so.

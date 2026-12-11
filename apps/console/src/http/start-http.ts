@@ -61,7 +61,7 @@ import { pressesOn } from "../presses.js";
 import { chipOf, placedWords, WAITS_READ, workData, type MergedPull } from "./work-data.js";
 import { CARDS_MOST } from "./card-http.js";
 import { cardHref } from "./card-data.js";
-import { waitingOn } from "../home.js";
+import { waitingLater } from "../home.js";
 import type { FixView } from "../fixes.js";
 import { dayStart } from "../day.js";
 import type { PullRow } from "../work.js";
@@ -150,7 +150,7 @@ export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, read
 /** What came of one card in a Start all; `why` is a sentence naming its issue, with no full stop. */
 export type StartAllEnd = { issue: number | null; state: "started" | "waiting" } | { issue: number | null; state: "not_started"; why: string };
 
-/** Start all's one notice: "Started 3, 2 wait in line, 1 not started: #7001 is parked by its owner." */
+/** Start all's one notice: "Started 3, 2 wait in line, 1 not started: #7001 is on hold: held on GitHub." */
 export function startAllWords(ended: readonly StartAllEnd[], also: { goes?: readonly number[]; notTried?: number } = {}): string {
   const started = ended.filter((one) => one.state === "started").length;
   const waiting = ended.filter((one) => one.state === "waiting").length;
@@ -229,7 +229,7 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const reader = { githubId: session.githubId, owner };
-    const [running, line, cap, accounts, stall, open, merged, cards, answered, goes] = await Promise.all([
+    const [running, line, cap, accounts, stall, open, merged, cards, answered, goes, waitingCut, stuck, paused] = await Promise.all([
       queue.runningStarts(),
       queue.line(),
       atATime(db),
@@ -241,17 +241,18 @@ export function createStartRoutes(host: StartHost) {
       host.cards.open(CARDS_MOST, reader, { answers: true }),
       host.cards.answered(ANSWERED_TODAY_MOST),
       goStarts(db),
-    ]);
-    // What else waits on this reader (#7600, once the Inbox's): read as the sidebar reads it, with the cards' issues left out
-    // so a thing waits once. Everything stuck lives in Needs you (#7646): every stuck pull request, and the stuck claims, all of
-    // them for the owner and anyone else's own (`stallWaitsOn`, as the sidebar counts them). A claim waiting on its account's
-    // usage is no fix's: it waits under Running.
-    const [waiting, stuck, paused] = await Promise.all([
-      waitingOn(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ, new Set(cards.map((card) => card.issue))),
+      // What else waits on this reader (#7600, once the Inbox's), read beside the rest (#7665) and cut once the cards are
+      // known: read as the sidebar reads it, with the cards' issues left out so a thing waits once.
+      waitingLater(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ),
+      // Everything stuck lives in Needs you (#7646): every stuck pull request, and the stuck claims, all of them for the owner
+      // and anyone else's own (`stallWaitsOn`, as the sidebar counts them). A claim waiting on its account's usage is no fix's:
+      // it waits under Running. Both read beside the rest (#7665).
       stuckNow(db, at),
       outOfUsageNow(db, at),
     ]);
+    const waiting = waitingCut(new Set(cards.map((card) => card.issue)));
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
+    const titles = await titlesOf(waitedOn);
     return workData({
       now: at,
       owner,
@@ -267,7 +268,7 @@ export function createStartRoutes(host: StartHost) {
       pulls: open.pulls,
       fixes: open.fixes,
       merged,
-      titles: await titlesOf(waitedOn),
+      titles,
       readAt: open.readAt,
       goes,
     });
@@ -318,6 +319,7 @@ export function createStartRoutes(host: StartHost) {
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
           ...(investigate ? { investigate } : {}),
+          hold: found.hold,
         },
         at,
       );
@@ -574,6 +576,7 @@ export function createStartRoutes(host: StartHost) {
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
         // The same words as a start pressed anywhere else (work-data.ts `placedWords`).
+        else if (answered.notStarted) host.json(response, 200, { ok: true, notice: `Answered. Nothing was started: ${answered.notStarted}` });
         else if (answered.started) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "started", ...(answered.started.already ? { already: true as const } : {}) }) });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) }) });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
@@ -602,7 +605,7 @@ export function createStartRoutes(host: StartHost) {
             continue;
           }
           try {
-            const answered = await host.cards.answer(card.id, { option }, { githubId: session.githubId, login: session.login, owner });
+            const answered = await host.cards.answer(card.id, { option, heldStaysOpen: true }, { githubId: session.githubId, login: session.login, owner });
             if (answered.done && card.givesGo) goes.push(card.issue);
             if (answered.started) ended.push({ issue: card.issue, state: "started" });
             else if (answered.queued) ended.push({ issue: card.issue, state: "waiting" });

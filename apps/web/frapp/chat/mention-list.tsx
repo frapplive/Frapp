@@ -100,7 +100,7 @@ export interface ComposerMentions {
   roles: readonly MentionRoleRow[];
   /** The chapter's names with a space in them (`spacedMentionNames`). */
   spacedNames: readonly string[];
-  /** A person's title, their top role's name, beside their name. */
+  /** A person's title, their highest-ranked office (`officeTitle`), beside their name. */
   titleOf: (userId: string) => string | null;
   avatarFor: (userId: string) => string | null;
   avatarTintFor: (userId: string) => MemberAvatarTint;

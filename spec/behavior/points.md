@@ -135,7 +135,7 @@ Since #5950 (Paul's pick, 2026-11-24) points have no page in the web sidebar and
 - **Adjust points** (`points:adjust`, while Points is on) is in two places on web: the ledger's header, which asks who, and the `⋯` of a member's card, first, which starts from that member and is never offered on your own card.
   Opened from a card, the form names the member in its title ("Adjust Sam's points") and asks only the amount, category and reason.
   Both are held while the chapter's plan refuses writes.
-  The phone has no Adjust points form ([`../ui/mobile/screens.md` § s23](../ui/mobile/screens.md#s23-adjust-points-sheet-admin)); points also move through chat's `/points` ([§ Chat Integration](#chat-integration)) and Frapp Intelligence's Give points card ([`ai.md`](ai.md)).
+  Today's phone app has no Adjust points form ([`../ui/mobile/screens.md` § s23](../ui/mobile/screens.md#s23-adjust-points-sheet-admin)); the new look's phone has one on the chapter ledger (Chapter settings › Points and hours › Points ledger, its **Adjust points** button, #7451), not yet from a member's screen (#6008). Points also move through chat's `/points` ([§ Chat Integration](#chat-integration)) and Frapp Intelligence's Give points card ([`ai.md`](ai.md)).
 
 ## Chapter-wide transaction list
 

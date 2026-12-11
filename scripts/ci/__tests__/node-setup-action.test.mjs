@@ -66,6 +66,9 @@ const EXCEPTIONS = [
   "desktop-release.yml",
   "mobile-rollback.yml",
   "staging-app.yml",
+  // The ring proof (#7638): holds EXPO_TOKEN or production's secrets, and its web job loads from
+  // the tag it builds, as `_deploy.yml` does. Deleted with the workflow.
+  "ring-proof.yml",
 ];
 
 const INSTALL_MODES = ["ci", "none", "omit-dev"];

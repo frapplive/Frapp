@@ -189,7 +189,10 @@ export const CARD_TOOLS: Tool[] = [
         ...(answered.started ? { start: answered.started.id, account: answered.started.account } : {}),
         ...(answered.queued ? { waiting: true, ...(answered.queued.already ? { already: true } : {}), queue_row: answered.queued.row, place: answered.queued.place } : {}),
         ...(answered.resumed && answered.resumed.state !== "none" ? { resumed: answered.resumed.state === "started" ? { start: answered.resumed.start, account: answered.resumed.account } : { queue_row: answered.resumed.row, place: answered.resumed.place } } : {}),
-        next: answered.started
+        ...(answered.notStarted ? { not_started: answered.notStarted } : {}),
+        next: answered.notStarted
+          ? `The answer is kept, and nothing was started: ${answered.notStarted} The plan still waits, and is built from the issue's page or with start_agent once the hold is released.`
+          : answered.started
           ? "The build was started. The agent reads the plan and this answer with get_plan."
           : answered.queued?.already
             ? `The build of this plan was already in the start queue, ${inLine(answered.queued.place)}, so nothing new was queued. The card is answered.`

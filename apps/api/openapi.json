@@ -15827,6 +15827,43 @@
         ]
       }
     },
+    "/v1/house": {
+      "get": {
+        "operationId": "HouseController_read_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The chapter's house: its classes oldest first, its active members, and how many invites wait",
+        "tags": [
+          "House"
+        ]
+      }
+    },
     "/v1/groups": {
       "get": {
         "operationId": "ChapterGroupController_list_v1",
@@ -32376,7 +32413,7 @@
           "title": {
             "type": "string",
             "nullable": true,
-            "description": "The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role."
+            "description": "The member's title: their highest-ranked office's name (a role in one of the chapter's tiers, or the President's role; never a role outside the tiers, a role members pick themselves, Everyone or Actives), or null when they hold no office."
           },
           "tier_id": {
             "type": "string",
@@ -35893,7 +35930,7 @@
           "title": {
             "type": "string",
             "nullable": true,
-            "description": "The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role. The same rule as `GET /v1/channels/{id}/members`."
+            "description": "The member's title: their highest-ranked office's name (a role in one of the chapter's tiers, or the President's role; never a role outside the tiers, a role members pick themselves, Everyone or Actives), or null when they hold no office. The same rule as `GET /v1/channels/{id}/members`."
           }
         },
         "required": [
@@ -44321,6 +44358,116 @@
           "member_id",
           "pledge_class_id",
           "fraternal_position"
+        ]
+      },
+      "HouseClassDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The class's name as the chapter writes it."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "HouseMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The membership id."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "For the Directory's order within a floor (A to Z by last name)."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A signed address for their photo, or null for initials."
+          },
+          "pledge_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Their class, one of `classes`, or null: they sit on the unlabelled floor."
+          },
+          "fraternal_position": {
+            "type": "number",
+            "nullable": true,
+            "description": "Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they joined the chapter, so a member back after time away sees who is new."
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "display_name",
+          "first_name",
+          "last_name",
+          "avatar_url",
+          "pledge_class_id",
+          "fraternal_position",
+          "joined_at"
+        ]
+      },
+      "HouseDto": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "description": "The chapter's classes, oldest first: the top floor first, the newest on the ground floor.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseClassDto"
+            }
+          },
+          "members": {
+            "description": "The chapter's active members, in no order: a client orders each floor as the Directory does.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseMemberDto"
+            }
+          },
+          "invited_pending": {
+            "type": "number",
+            "description": "How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who."
+          },
+          "viewer_member_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The caller's own membership, whose room is by the door, or null when the caller is an alumnus."
+          }
+        },
+        "required": [
+          "classes",
+          "members",
+          "invited_pending",
+          "viewer_member_id"
         ]
       },
       "ChapterGroupDto": {

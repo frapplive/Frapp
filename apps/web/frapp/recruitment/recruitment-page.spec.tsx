@@ -541,7 +541,13 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     expect(
       screen.getByRole("switch", { name: "Take sign-ups" }),
     ).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("Questions").nextSibling).toHaveTextContent("2");
+    // Questions opens the form in Settings › Recruitment (R14Signups).
+    const questions = screen.getByRole("link", { name: "Questions" });
+    expect(questions).toHaveAttribute(
+      "href",
+      "/settings/chapter/recruitment?view=interest-form",
+    );
+    expect(questions.closest("[role=listitem]")).toHaveTextContent("2");
     expect(
       screen.getByRole("button", { name: "Owen Tran" }),
     ).toBeInTheDocument();
@@ -563,6 +569,15 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
       { is_open: false },
       expect.anything(),
     );
+  });
+
+  it("opens Questions in Settings only for a role that manages recruitment", async () => {
+    state.permissions = EXEC;
+    state.pipeline = bigPipeline();
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    expect(screen.getByText("Questions")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Questions" })).toBeNull();
   });
 
   it("gives today's sign-ups to recruiters through the List on no owner", async () => {
@@ -794,6 +809,34 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
     expect(
       screen.queryByRole("region", { name: /^New/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shares the room with the prospect up to the narrow width, and its stand-in fills too", () => {
+    state.params = new URLSearchParams("prospect=new-0");
+    const { container, unmount } = render(<RecruitmentPage />);
+    expect(container.children[0]).toHaveClass("fr:flex-1", "fr:max-w-pane-narrow");
+    expect(container.children[0]).not.toHaveClass("fr:w-pane-narrow");
+    unmount();
+
+    // Before the list can say whether it holds them, the stand-in takes
+    // the prospect's width, so nothing jumps when they arrive.
+    state.params = new URLSearchParams("prospect=nobody");
+    const loading = render(<RecruitmentPage />).container;
+    expect(loading.children[0]).toHaveClass("fr:max-w-pane-narrow");
+    expect(loading.children[1]).toHaveClass("fr:flex-1");
+    expect(loading.children[1]).not.toHaveClass("fr:w-side-pane");
+  });
+
+  it("lets the list fill beside a code, so no band is left on the right", async () => {
+    state.permissions = [...EXEC, "rush:manage"];
+    const { container } = render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
+    expect(
+      screen.getByRole("region", { name: "Code quad-table" }),
+    ).toBeInTheDocument();
+    expect(container.children[0]).toHaveClass("fr:flex-1");
+    expect(container.children[0]).not.toHaveClass("fr:max-w-pane-narrow");
   });
 
   it("reads the list again before saying someone it doesn't hold is gone", async () => {

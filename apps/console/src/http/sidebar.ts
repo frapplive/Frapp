@@ -13,7 +13,7 @@ import { agentsAtWork, rowsOf } from "../agent-talk.js";
 import { isWorkPlan, type Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
-import { waitingOn, type Person } from "../home.js";
+import { waitingLater, type Person } from "../home.js";
 import { stalledNow } from "../stalls.js";
 import { once } from "../timing.js";
 import { pullBoard } from "../work.js";
@@ -64,13 +64,21 @@ async function pullsNeedingYou(db: Db, now: Date, saved: SidebarSource["saved"])
  */
 export async function readSidebar({ db, cards, saved }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
   // Everyone, the owner too, is told what waits to be merged (#7180); it needs nothing else here, so it is read alongside.
-  const [open, seen, pulls] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), pullsNeedingYou(db, now, saved)]);
+  // What waits is read beside the rest and cut once the cards are known (#7665): one round trip, not two in a row.
+  // The owner's stuck claims (#7646, every one, read once a request) are read alongside too; anyone else's come with what waits.
+  const [open, seen, pulls, waitingCut, allStuck] = await Promise.all([
+    cards.open(CARDS_MOST, person),
+    agentsAtWork(db, now),
+    pullsNeedingYou(db, now, saved),
+    waitingLater(db, person, now, WAITS_READ),
+    person.owner ? once("stalledNow", () => stalledNow(db)) : null,
+  ]);
   // A plan's card is its issue's row on Work (#7420), counted once per issue; any other card is a row of its own (#7600).
   const plans = new Set(open.filter(isWorkPlan).map((card) => card.issue));
   // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once; read at the length Work reads it.
-  const waiting = await waitingOn(db, person, now, WAITS_READ, new Set(open.map((card) => card.issue)));
-  // The stuck claims Work shows this person (#7646): every one for the owner, anyone else's own (home.ts `stuck`), read once a request.
-  const claims = person.owner ? await once("stalledNow", () => stalledNow(db)) : waiting.stuck.rows;
+  const waiting = waitingCut(new Set(open.map((card) => card.issue)));
+  // The stuck claims Work shows this person (#7646): every one for the owner, anyone else's own (home.ts `stuck`).
+  const claims = allStuck ?? waiting.stuck.rows;
   const counted = pulls.filter((pull) => !pull.closes.some((issue) => plans.has(issue)));
   const rows = rowsOf(seen);
   const running: SidebarAgent[] = [...rows.filter((row) => row.summary.now === "waiting_on_you"), ...rows.filter((row) => row.summary.now === "working")].map((agent) => ({

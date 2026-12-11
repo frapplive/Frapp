@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 
 import { signOut } from "../api.js";
@@ -8,6 +8,7 @@ import { Face } from "../kit/face.js";
 import { Icon, type IconName } from "../kit/icon.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
+import { prefetchRoute } from "../prefetch.js";
 import { queryOf } from "../query.js";
 import { SHELL_READ, WORK_PATH, type ShellData } from "../routes.js";
 
@@ -31,8 +32,25 @@ const MENU: readonly { title: string; to: string; icon: IconName; under?: boolea
   { title: "Playbook", to: "/playbook", icon: "playbook", under: true },
 ];
 
+/** How long after the first page is drawn the sidebar's places are loaded ahead, where the browser has no idle callback. */
+const AHEAD_AFTER_MS = 1_500;
+
 export function Sidebar() {
   const { data: shell } = useQuery({ ...queryOf<ShellData>(SHELL_READ), refetchInterval: 60_000 });
+  // Once the first page is drawn and the browser is idle, the sidebar's places are loaded ahead (#7665): the first open
+  // of each is then as quick as a repeat one, a phone's too, which has no hover to load on.
+  const client = useQueryClient();
+  useEffect(() => {
+    const ahead = () => {
+      for (const place of PLACES) prefetchRoute(client, place.to);
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(ahead, { timeout: AHEAD_AFTER_MS * 2 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(ahead, AHEAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [client]);
   const { pathname } = useLocation();
   const agents = shell?.agents ?? [];
   const [stillIn, setStillIn] = useState(false);

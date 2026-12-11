@@ -278,6 +278,8 @@ Outside a signature moment, motion MUST remain subtle and functional. Every clas
 
 *Changed in #6149 by gampheadband, 2026-11-26:* ambient decoration that loops slowly behind content, never over it, is allowed beside the four classes when it is the look itself: Ask's breathing glow, and the Holiday chat background's snow ([`spec/behavior/chat/README.md`](../../behavior/chat/README.md) § Chat backgrounds), which drifts down one tile per loop at the speed Holiday's paint sets (`fallSeconds`, in `@repo/chat-core/chat-backgrounds` since #6851; this look reads it as `CHAT_BACKGROUND_PAINTS.holiday` in `@repo/theme/chat-backgrounds`). It moves by transform alone, is still under reduced motion, and is not a signature moment.
 
+*Changed in #6559, 2026-12-11:* the house of rooms' empty room kept for someone holding an invite breathes the same way (opacity alone, `house.breathe`, 2.4s a loop), behind the screen's words and still under reduced motion. The boards draw it (`L-House2`'s `.me`, `O-Paths`).
+
 ### Signature moments
 
 *Added 2026-11-06 (#3493).* A signature moment is the one deliberate, fun animation a flow may have, there to make an accomplishment feel like one and to set Frapp apart. The owner asked for a few of them, built consistently across the app. Every moment follows the same rules:
@@ -293,6 +295,7 @@ Outside a signature moment, motion MUST remain subtle and functional. Every clas
 
 | Moment | Where | What plays | At rest, and under reduced motion |
 | --- | --- | --- | --- |
+| You move into the house (onboarding, #6559) | Web and phone, the house of rooms in its `arriving` state (`apps/web/frapp/onboarding/house.tsx`, `apps/mobile/frapp/onboarding/house.tsx`); no screen shows it until onboarding's join step (4.2 on) | Your room settles into place, a ring leaves it, and one wave runs out through the lit rooms, timed by the `house` tokens as the boards' motion notes have it (`L-House2`, `O-Paths`). The boards' timings run past 1.8s (about 3s for a large house); Paul called the flow good on 2026-11-30 and the concept done on 2026-12-01, which is the sign-off for this moment, and the step that first shows it confirms the length | The house lit, your room in place, no ring |
 | A Discord import lands | Web, `/discord-import`, a completed import shown within a week of finishing, until it has played once in that browser (`apps/web/components/discord-import/import-arrival.tsx`) | Its Discord categories drop into place in turn, the message count runs up to its total, the check mark lands beside the title, and the chapter accent sweeps once across the figures | The categories in place, the final count, the check mark |
 
 Next: the backwork file drop, where PDFs dropped onto the upload area are pulled in and stacked into the queue (#3487). The owner asked for it, and #3493 first planned it as the first moment; the Discord import landing went first because the bulk upload shipped without it. It ships once its design is signed off.

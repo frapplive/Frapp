@@ -41,7 +41,10 @@ import {
   PHOTO_TILE_RADIUS,
   PhotoSquaresSkeleton,
 } from "./photos-skeleton";
-import { useAddToAlbum, type PickedUpload } from "./use-add-to-album";
+import {
+  useAddToAlbum,
+  type PickedUpload,
+} from "@/frapp/photos/use-add-to-album";
 
 type Source = "upload" | "channel";
 

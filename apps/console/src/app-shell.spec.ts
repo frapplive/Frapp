@@ -49,8 +49,13 @@ describe("a route that has moved to React", () => {
     expect(html).not.toMatch(/\sstyle=|<style/);
     const { rows } = await running.db.query<{ csrf_token: string }>("select csrf_token from console.sessions");
     expect(html).toContain(`<meta name="console-csrf" content="${rows[0]?.csrf_token}">`);
-    // What was asked is not written into the page: the browser reads it from the address.
-    expect(html).not.toContain("sign-in");
+    // What was asked is written into the page only as the address of its own read, preloaded with the sidebar's so the
+    // browser asks for both while the script loads (#7665): nothing read from the database is.
+    expect([...html.matchAll(/<link rel="preload"[^>]*>/g)].map((match) => match[0])).toEqual([
+      '<link rel="preload" as="fetch" href="/find.json?q=sign-in&amp;kind=all" crossorigin="anonymous">',
+      '<link rel="preload" as="fetch" href="/shell.json" crossorigin="anonymous">',
+    ]);
+    expect(html.replace(/<link rel="preload"[^>]*>/g, "")).not.toContain("sign-in");
   });
 
   it("is told nothing while signed out, like every page", async () => {

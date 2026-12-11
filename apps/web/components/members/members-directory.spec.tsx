@@ -161,7 +161,14 @@ async function rowValue(user: User, row: string): Promise<string> {
 const membersRead = read(MEMBERS);
 const searchRead = read([]);
 const rolesRead = read([
-  { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+  {
+    id: "r-1",
+    name: "Treasurer",
+    is_system: false,
+    permissions: [],
+    // An office: only a role in a tier is a title (#7635).
+    tier_id: "t-cabinet",
+  },
 ]);
 const leaderboardRead = read([{ user_id: "u-1", total: 42 }]);
 
@@ -409,7 +416,16 @@ beforeEach(() => {
   Object.assign(searchRead, read([]));
   Object.assign(
     rolesRead,
-    read([{ id: "r-1", name: "Treasurer", is_system: false, permissions: [] }]),
+    read([
+      {
+        id: "r-1",
+        name: "Treasurer",
+        is_system: false,
+        permissions: [],
+        // An office: only a role in a tier is a title (#7635).
+        tier_id: "t-cabinet",
+      },
+    ]),
   );
   Object.assign(leaderboardRead, read([{ user_id: "u-1", total: 42 }]));
   standings.boards = {};
@@ -421,7 +437,10 @@ beforeEach(() => {
   phoneReachRead.value = null;
   tenant.council = false;
   permissionsRead.data = { permissions: [] };
-  Object.assign(tiersRead, { data: [], isError: false });
+  Object.assign(tiersRead, {
+    data: [{ id: "t-cabinet", position: 1 }],
+    isError: false,
+  });
 });
 
 describe("Directory on the greenfield shell", () => {
@@ -598,6 +617,28 @@ describe("Directory on the greenfield shell", () => {
     const ada = screen.getByRole("button", { name: /^Ada Lovelace,/ });
     expect(ada).toHaveAccessibleName(/Treasurer/);
     expect(ada).not.toHaveAccessibleName(/First Floor/);
+  });
+
+  it("never titles a member by a tag outside the tiers (#7635)", () => {
+    Object.assign(membersRead, read([{ ...MEMBERS[0], role_ids: ["r-tag"] }]));
+    Object.assign(
+      rolesRead,
+      read([
+        {
+          id: "r-tag",
+          name: "21+",
+          is_system: false,
+          permissions: [],
+          display_order: 0,
+          tier_id: null,
+        },
+      ]),
+    );
+    render(<MembersDirectory />);
+
+    const ada = screen.getByRole("button", { name: /^Ada Lovelace,/ });
+    expect(ada).not.toHaveAccessibleName(/21\+/);
+    expect(screen.queryByText(/21\+/)).not.toBeInTheDocument();
   });
 
   it("labels a member whose name is only whitespace with the shared fallback", () => {
@@ -814,7 +855,14 @@ describe("Directory on the greenfield shell", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         ...Array.from({ length: 30 }, (_, i) => ({
           id: `r-x${i}`,
           name: `Committee ${i + 1}`,
@@ -850,7 +898,14 @@ describe("Directory on the greenfield shell", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         {
           id: "r-act",
           name: "Actives",
@@ -869,7 +924,14 @@ describe("Directory on the greenfield shell", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
       ]),
     );
     const second = render(<MembersDirectory />);
@@ -879,7 +941,14 @@ describe("Directory on the greenfield shell", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         {
           id: "r-act",
           name: "Actives",
@@ -1291,7 +1360,14 @@ describe("Actives on a chapter with alumni", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         {
           id: "r-alumni",
           name: "Alumni",
@@ -1320,7 +1396,14 @@ describe("Actives on a chapter with alumni", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         {
           id: "r-pres",
           name: "President",
@@ -1359,7 +1442,14 @@ describe("Actives on a chapter with alumni", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         {
           id: "r-new",
           name: "New Member",
@@ -1473,7 +1563,14 @@ describe("Actives on a chapter with alumni", () => {
     Object.assign(
       rolesRead,
       read([
-        { id: "r-1", name: "Treasurer", is_system: false, permissions: [] },
+        {
+          id: "r-1",
+          name: "Treasurer",
+          is_system: false,
+          permissions: [],
+          // An office: only a role in a tier is a title (#7635).
+          tier_id: "t-cabinet",
+        },
         {
           id: "r-alumni",
           name: "Alumni",

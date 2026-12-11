@@ -18,12 +18,8 @@ import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushStageChoices,
 } from "./rush-prospect";
-import {
-  rushDayInSentence,
-  rushFollowUpFor,
-  rushOwnerProblem,
-  rushRowMark,
-} from "./rush-work";
+import { rushDayInSentence } from "./rush-bids";
+import { rushFollowUpFor, rushOwnerProblem, rushRowMark } from "./rush-work";
 import { useMemberDisplayNames } from "./use-members";
 import { useVoteRushCandidate } from "./use-rush";
 import {

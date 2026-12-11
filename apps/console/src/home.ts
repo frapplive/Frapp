@@ -132,10 +132,18 @@ export interface Waiting {
  * `alone` names the kinds to read at length.
  */
 export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind | readonly WaitingKind[], carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
+  return waitingLater(db, person, now, alone).then((cut) => cut(carded));
+}
+
+/**
+ * `waitingOn`, read now and cut once the caller knows which issues its cards hold: the sidebar reads it beside the cards
+ * instead of after them (#7665), one round trip fewer on every page.
+ */
+export function waitingLater(db: Db, person: Person, now: Date, alone?: WaitingKind | readonly WaitingKind[]): Promise<(carded: ReadonlySet<number>) => Waiting> {
   // The sidebar and the page under it ask the same question; one page reads it once (timing.ts), whatever each reads at length.
   const read = once(`waitingOn:${person.githubId}:${person.owner}`, () => readWaitingOn(db, person, now));
   const atLength = new Set<WaitingKind>([alone ?? []].flat());
-  return read.then((all) => {
+  return read.then((all) => (carded: ReadonlySet<number>): Waiting => {
     const group = <Row>(kind: WaitingKind, rows: Row[]): Group<Row> => ({ total: rows.length, rows: rows.slice(0, atLength.has(kind) ? WAITING_ALONE : WAITING_FIRST) });
     const waiting = {
       merge: group("merge", all.merge),

@@ -255,6 +255,8 @@ describe("every consumer reads the ids step of its own job", () => {
     ["desktop-release.yml/publish", "${{ needs.plan.outputs.publish }}"],
     ["production-guardrails.yml/guardrails", "production"],
     ["production-release-pin.yml/pin", "production"],
+    // The ring proof's web half (#7638): stages and promotes on production's web project. Deleted with it.
+    ["ring-proof.yml/web", "production"],
   ]);
 
   it("covers every output the script writes", () => {
