@@ -115,6 +115,14 @@ describe("SETTINGS_PAGE_READS", () => {
     ]);
   });
 
+  it("never reads the config ahead for a council's profile (#7695)", () => {
+    const keys = keysOf("chapter-profile", { ...ctx(["*"]), council: true });
+    expect(keys).not.toContain(JSON.stringify(["chapter-config", "c1"]));
+    expect(keysOf("chapter-profile", ctx(["*"]))).toContain(
+      JSON.stringify(["chapter-config", "c1"]),
+    );
+  });
+
   it("reads nothing for a feature page whose module is off", () => {
     const exec = ctx(["*"]);
     for (const id of [

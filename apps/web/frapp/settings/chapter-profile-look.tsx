@@ -111,7 +111,8 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
   );
 }
 
-function LogoRow({
+/** The logo: upload, replace, remove. Council profile draws it on its own (#7695). */
+export function LogoRow({
   settings,
   branding,
 }: {

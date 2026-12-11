@@ -57,7 +57,7 @@ import { Sidebar } from "./sidebar";
 
 function draw(
   form: "full" | "rail" = "full",
-  currentRow: "messages" | "calendar" | "more" | null = null,
+  currentRow: "messages" | "chapters" | "calendar" | "more" | null = null,
 ) {
   return render(
     <Sidebar
@@ -112,10 +112,31 @@ describe("the sidebar's places", () => {
     expect(places()).toEqual(["Messages", "Resources"]);
   });
 
-  it("gives a council Messages alone", () => {
+  it("gives a council with no grants Messages alone", () => {
     data.chapter = { enabled_modules: {}, kind: "council" };
     draw();
     expect(places()).toEqual(["Messages"]);
+  });
+
+  it("gives a council's member its Chapters after Messages, lit there (#7695)", () => {
+    data.chapter = { enabled_modules: {}, kind: "council" };
+    data.permissions = ["members:view"];
+    draw("full", "chapters");
+    expect(places()).toEqual(["Messages", "Chapters"]);
+    expect(screen.getByRole("link", { name: /Chapters/ })).toHaveAttribute(
+      "href",
+      "/chapters",
+    );
+    expect(screen.getByRole("link", { name: /Chapters/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("never gives a chapter's member a Chapters row", () => {
+    data.permissions = ["members:view"];
+    draw();
+    expect(places()).not.toContain("Chapters");
   });
 
   it("lights the open page's row, and names each row on the rail", () => {

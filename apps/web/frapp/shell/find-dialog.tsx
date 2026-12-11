@@ -218,7 +218,9 @@ export function FindDialog({
 
   const hiddenGroups = useMemo(() => {
     const hidden = new Set<FindGroup>(["Backwork"]);
-    // A council's few settings are on one page with no search (#5933).
+    // Find's settings search reads every Chapter setting, most of which a
+    // council's routes refuse; its own are found in the Settings window's
+    // search (#5933, #7695).
     if (council) hidden.add("Settings");
     if (!searches) {
       hidden.add("Members");

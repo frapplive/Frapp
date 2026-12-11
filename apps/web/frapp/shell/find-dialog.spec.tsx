@@ -227,9 +227,7 @@ describe("the search dialog", () => {
     expect(option).toHaveTextContent("Notifications");
     await user.click(option);
     // Its page in Settings, built in 3F2 (#7444).
-    expect(onNavigate).toHaveBeenCalledWith(
-      "/settings/notifications",
-    );
+    expect(onNavigate).toHaveBeenCalledWith("/settings/notifications");
   });
 
   it("finds no chapter setting a member can't change", async () => {
@@ -237,6 +235,16 @@ describe("the search dialog", () => {
     await user.type(field, "roles");
     await screen.findByText(/^Looked in /);
     expect(screen.queryByRole("option", { name: /Roles/ })).toBeNull();
+  });
+
+  it("finds no setting in a council's space, whatever its grants (#7695)", async () => {
+    state.kind = "council";
+    state.permissions = ["*"];
+    const { user, field } = draw();
+    await user.type(field, "quiet hours");
+    await screen.findByText(/^Looked in /);
+    expect(screen.queryByRole("option", { name: /Quiet hours/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
   });
 
   it("hands the words to Frapp Intelligence for someone who may ask", async () => {

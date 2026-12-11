@@ -6,7 +6,6 @@ import { PaneHeader } from "../../ui/pane-header";
 import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { BackworkUploadSheet } from "./backwork-upload";
-import { CouncilHomeSheet, StartCouncilSheet } from "./council";
 
 /**
  * Stage 3H's batch sheet (#7423, step 0 of #6458): the screens no board
@@ -15,16 +14,14 @@ import { CouncilHomeSheet, StartCouncilSheet } from "./council";
  * captures in `spec/ui/reference/app/` are taken from here. Nothing on the
  * sheet is wired to data: it is a proposal, deleted when its screens are
  * built (#6458's steps). Step 1 (#7693) built What's new, the system pages
- * and the shell's notices, and step 5 (#7697) Discord import, so theirs
- * are gone.
+ * and the shell's notices, step 3 (#7695) the council's pages, and step 5
+ * (#7697) Discord import, so theirs are gone.
  */
 export const SHEET_SCREENS: readonly {
   key: string;
   title: string;
   draw: () => ReactNode;
 }[] = [
-  { key: "council", title: "Council home", draw: () => <CouncilHomeSheet /> },
-  { key: "start-council", title: "Start a council", draw: () => <StartCouncilSheet /> },
   { key: "backwork-upload", title: "Backwork: upload", draw: () => <BackworkUploadSheet /> },
 ];
 

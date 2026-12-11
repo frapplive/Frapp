@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
     { background: string; holiday_season: boolean } | undefined,
   refetchChapter: vi.fn(),
   refetchConfig: vi.fn(),
+  council: undefined as Record<string, unknown> | undefined,
+  settingsAsked: [] as unknown[],
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -36,6 +38,11 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...actual,
     ...chapterProfileHookMocks(state),
+    useChapterProfileSettings: (options?: unknown) => {
+      state.settingsAsked.push(options);
+      return state.settings;
+    },
+    useCouncil: () => ({ data: state.council }),
     useChapterChatBackground: () => ({
       data: state.background,
       isError: false,
@@ -380,5 +387,64 @@ describe("Chapter profile", () => {
     expect(state.patch).toHaveBeenCalledWith({
       branding: { show_greek_letters: false },
     });
+  });
+});
+
+/** A council's profile in the new Settings (3H step 3, #7695). */
+describe("Council profile", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.settingsAsked = [];
+    state.settings = settings();
+    state.update.mockResolvedValue({});
+    state.council = {
+      council_type: "ifc",
+      verified: false,
+      school: { name: "Rensselaer Polytechnic Institute" },
+    };
+  });
+
+  const context = {
+    council: true,
+    platform: "web" as const,
+    permissions: ["*"],
+  };
+
+  it("draws the name, the council's facts, Logo and Accent, and no config rows", () => {
+    const { container } = render(<ChapterProfilePage context={context} />);
+    expect(field("Name")).toHaveValue("Northfield");
+    const said = container.textContent ?? "";
+    expect(said).toContain("Interfraternity Council");
+    expect(said).toContain("Rensselaer Polytechnic Institute");
+    expect(said).toContain("Not verified yet");
+    expect(said).toContain("Logo");
+    expect(said).toContain("Accent color");
+    for (const chapterOnly of [
+      "University",
+      "Donation link",
+      "Chat background",
+      "About the chapter",
+    ]) {
+      expect(said).not.toContain(chapterOnly);
+    }
+    // The config read is never asked for: its route refuses a council.
+    expect(state.settingsAsked).toEqual([{ council: true }]);
+  });
+
+  it("saves the council's name when it is left", async () => {
+    render(<ChapterProfilePage context={context} />);
+    await userEvent.clear(field("Name"));
+    await userEvent.type(field("Name"), "RPI IFC");
+    await userEvent.tab();
+    expect(state.update).toHaveBeenCalledWith({ name: "RPI IFC" });
+  });
+
+  it("opens Accent color and comes back to Council profile", async () => {
+    render(<ChapterProfilePage context={context} />);
+    await userEvent.click(screen.getByRole("button", { name: /Accent color/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Council profile/ }),
+    );
+    expect(field("Name")).toBeInTheDocument();
   });
 });

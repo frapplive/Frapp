@@ -10,6 +10,7 @@ import {
   chatBackgroundValue,
   useChapterChatBackground,
   useChapterProfileSettings,
+  useCouncil,
   useUpdateChapter,
   type ChapterProfileSettings,
   type ChapterProfileView,
@@ -27,8 +28,11 @@ import {
 import {
   CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_UNIVERSITY_MAX_LENGTH,
+  COUNCIL_NAME_MAX,
+  COUNCIL_SETTINGS_COPY,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { councilIdentity } from "../council/council-identity";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -40,7 +44,12 @@ import {
 } from "./chapter-profile-about";
 import { ConfigGate, Opens, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
-import { AccentView, BackgroundView, MarkView } from "./chapter-profile-look";
+import {
+  AccentView,
+  BackgroundView,
+  LogoRow,
+  MarkView,
+} from "./chapter-profile-look";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -61,12 +70,21 @@ import { RowValue } from "./notifications-page";
  * rows, words and order.
  */
 export function ChapterProfilePage({
-  view: opened,
+  context,
+  view,
 }: {
   context?: SettingsPagesContext;
   view?: SettingsPageView;
   item?: string;
 }) {
+  return context?.council ? (
+    <CouncilProfile view={view} />
+  ) : (
+    <ChapterProfile view={view} />
+  );
+}
+
+function ChapterProfile({ view: opened }: { view?: SettingsPageView }) {
   // A search result or a link lands on one of the pages (`?view=`); a new
   // one while the page is open opens it too.
   const [view, setView] = useState<ChapterProfileView | null>(
@@ -87,6 +105,101 @@ export function ChapterProfilePage({
     );
   }
   return <Overview settings={settings} onOpen={setView} />;
+}
+
+/**
+ * A council's profile (3H step 3, #7695): today's Council settings' Council
+ * row in the new look. Its name, saving on leaving the field; its type,
+ * school and whether Frapp has verified it, read only (a council's type and
+ * school are set when it starts); then Logo and Accent color, the two Look
+ * pages a council's routes serve. No config read: the route refuses a
+ * council, so the short name, letters, chat background and About the
+ * chapter aren't drawn.
+ */
+function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
+  const [accentOpen, setAccentOpen] = useState(opened === "accent");
+  const settings = useChapterProfileSettings({ council: true });
+  const { chapterQuery, profile } = settings;
+  const chapter = chapterQuery.data as
+    | { id?: string; council_type?: unknown; university?: string | null }
+    | undefined;
+  const { data: council } = useCouncil(chapter?.id);
+  const update = useUpdateChapter();
+  const { isOffline } = useNetwork();
+
+  if (accentOpen) {
+    return (
+      <Subpage
+        view="accent"
+        backTo={COUNCIL_SETTINGS_COPY.profile}
+        onBack={() => setAccentOpen(false)}
+      >
+        <AccentView settings={settings} />
+      </Subpage>
+    );
+  }
+  if (!profile) {
+    return chapterQuery.isError ? (
+      <ErrorCard
+        title={WORDS.loadFailed}
+        error={chapterQuery.error}
+        onRetry={() => void chapterQuery.refetch()}
+        retrying={chapterQuery.isFetching}
+      />
+    ) : (
+      <Skeleton label={COUNCIL_SETTINGS_COPY.profile}>
+        <div className="fr:flex fr:flex-col fr:gap-6">
+          <SkeletonLine width="long" />
+          <SkeletonLine width="long" />
+        </div>
+      </Skeleton>
+    );
+  }
+  const { typeName, school } = councilIdentity(council, chapter);
+  const save = chapterProfileFieldSave(profile, update, savedOrSaid);
+  const facts = [
+    typeName ? { title: COUNCIL_SETTINGS_COPY.type, value: typeName } : null,
+    school ? { title: COUNCIL_SETTINGS_COPY.school, value: school } : null,
+    council
+      ? {
+          title: COUNCIL_SETTINGS_COPY.status,
+          value: council.verified
+            ? COUNCIL_SETTINGS_COPY.verified
+            : COUNCIL_SETTINGS_COPY.unverified,
+        }
+      : null,
+  ].filter((fact) => fact !== null);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      {settings.canEditProfile ? null : <ReadOnlyLine />}
+      <SavedField
+        label={COUNCIL_SETTINGS_COPY.name}
+        value={profile.name}
+        maxLength={COUNCIL_NAME_MAX}
+        disabled={!settings.canEditProfile || isOffline}
+        onSave={save("name")}
+      />
+      {facts.length > 0 ? (
+        <Group>
+          {facts.map((fact) => (
+            <Row
+              key={fact.title}
+              size="compact"
+              title={fact.title}
+              trailing={<RowValue>{fact.value}</RowValue>}
+            />
+          ))}
+        </Group>
+      ) : null}
+      <section className="fr:flex fr:flex-col fr:gap-1">
+        <SectionHeader title={WORDS.look} />
+        <LogoRow settings={settings} branding={settings.branding} />
+        <Group>
+          <AccentRow settings={settings} onOpen={() => setAccentOpen(true)} />
+        </Group>
+      </section>
+    </div>
+  );
 }
 
 function ViewBody({
@@ -115,10 +228,13 @@ function ViewBody({
 /** One of the page's pages, inside the window, with the way back above it. */
 function Subpage({
   view,
+  backTo = WORDS.title,
   onBack,
   children,
 }: {
   view: ChapterProfileView;
+  /** The page the way back names. */
+  backTo?: string;
   onBack: () => void;
   children: ReactNode;
 }) {
@@ -127,7 +243,7 @@ function Subpage({
       <div className="fr:mb-2">
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
           <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
-          {WORDS.title}
+          {backTo}
         </LinkButton>
       </div>
       <SectionHeader title={CHAPTER_PROFILE_VIEW_TITLES[view]} />
@@ -262,26 +378,7 @@ function LookRows({
           </>
         }
       />
-      <Row
-        size="compact"
-        title={WORDS.accent}
-        onOpen={() => onOpen("accent")}
-        trailing={
-          <>
-            <span
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:rounded-mark"
-              // The one place a chapter's own color paints as stored: it
-              // shows the color the row names.
-              style={{ backgroundColor: settings.accent }}
-            />
-            <RowValue>
-              {accentColorName(settings.accent, settings.orgName)}
-            </RowValue>
-            <Opens />
-          </>
-        }
-      />
+      <AccentRow settings={settings} onOpen={() => onOpen("accent")} />
       <Row
         size="compact"
         title={WORDS.background}
@@ -294,6 +391,38 @@ function LookRows({
         }
       />
     </Group>
+  );
+}
+
+/** Accent color's row: the color as stored, its name, and the page it opens. */
+function AccentRow({
+  settings,
+  onOpen,
+}: {
+  settings: ChapterProfileSettings;
+  onOpen: () => void;
+}) {
+  return (
+    <Row
+      size="compact"
+      title={WORDS.accent}
+      onOpen={onOpen}
+      trailing={
+        <>
+          <span
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0 fr:rounded-mark"
+            // The one place a chapter's own color paints as stored: it
+            // shows the color the row names.
+            style={{ backgroundColor: settings.accent }}
+          />
+          <RowValue>
+            {accentColorName(settings.accent, settings.orgName)}
+          </RowValue>
+          <Opens />
+        </>
+      }
+    />
   );
 }
 

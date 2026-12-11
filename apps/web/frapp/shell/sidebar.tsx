@@ -7,6 +7,7 @@ import {
   FileText,
   Hash,
   Images,
+  Landmark,
   LayoutGrid,
   Plus,
   Search,
@@ -24,8 +25,10 @@ import {
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
+  COUNCIL_CHAPTERS_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  hasCouncilChapters,
   isDirectChannel,
   type ShellPlace,
 } from "@repo/validation";
@@ -64,6 +67,27 @@ const PLACES: Record<
  * with Photos last (Paul, 2026-12-11, the 3H sheet; #7694).
  */
 const ROW_PLACES = ["messages", "calendar", "resources"] as const;
+
+/** A row the sidebar draws: one of the places, or a council's Chapters. */
+type NavRow = {
+  key: string;
+  href: string;
+  icon: LucideIcon;
+  row: ShellRowId;
+  name: string;
+};
+
+/**
+ * A council's Chapters, its home (3H step 3, #7695): first after Messages,
+ * as today's council sidebar has it, on web only (`hasCouncilChapters`).
+ */
+const CHAPTERS_ROW: NavRow = {
+  key: "chapters",
+  href: PAGE_PATHS.chapters,
+  icon: Landmark,
+  row: "chapters",
+  name: COUNCIL_CHAPTERS_COPY.title,
+};
 const MORE_PLACES = ["directory", "recruitment", "photos"] as const;
 
 const NAV_ROW_BASE_CLASS =
@@ -143,8 +167,18 @@ export function Sidebar({
   bell: ReactNode;
 }) {
   const messagesCount = useMessagesCount();
-  const { places } = useShellAccess();
-  const rows = ROW_PLACES.filter((place) => places.has(place));
+  const { access, places } = useShellAccess();
+  const rows: NavRow[] = ROW_PLACES.filter((place) => places.has(place)).map(
+    (place) => ({
+      key: place,
+      ...PLACES[place],
+      name: SHELL_PLACE_NAMES[place],
+    }),
+  );
+  if (hasCouncilChapters(access)) {
+    const after = rows.findIndex((entry) => entry.key === "messages") + 1;
+    rows.splice(after, 0, CHAPTERS_ROW);
+  }
   const more = MORE_PLACES.filter((place) => places.has(place));
   const rail = form === "rail";
   const moreState = currentRow === "more" ? "current" : "rest";
@@ -223,14 +257,12 @@ export function Sidebar({
         </>
       )}
 
-      {rows.map((place) => {
-        const { href, icon: Icon, row } = PLACES[place];
+      {rows.map(({ key, href, icon: Icon, row, name }) => {
         const current = currentRow === row;
         const state = current ? "current" : "rest";
-        const count = place === "messages" ? messagesCount : 0;
-        const name = SHELL_PLACE_NAMES[place];
+        const count = key === "messages" ? messagesCount : 0;
         return rail ? (
-          <HoverWord key={place} word={name} side="right">
+          <HoverWord key={key} word={name} side="right">
             <Link
               href={href}
               aria-label={name}
@@ -253,7 +285,7 @@ export function Sidebar({
           </HoverWord>
         ) : (
           <Link
-            key={place}
+            key={key}
             href={href}
             aria-current={current ? "page" : undefined}
             className={cn(

@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowLeftRight, ChevronDown, Settings2 } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Landmark, Settings2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import {
   chapterSettingsPages,
@@ -9,18 +10,20 @@ import {
   useSettingsPages,
 } from "@repo/hooks";
 import {
+  COUNCIL_HOME_COPY,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  START_COUNCIL_ENTRY,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
+import { START_COUNCIL_PATH } from "../routes";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
 
@@ -34,24 +37,35 @@ type OtherChapter = { id: string; name: string; university: string | null };
 
 /**
  * What is behind the chapter's name for this member (R15Shell, "the
- * chapter's name by who you are"): Chapter settings for someone who may
- * open them, Switch chapter for someone in more than one.
+ * chapter's name by who you are"): Chapter settings (a council's are
+ * Council settings) for someone who may open them, Switch chapter for
+ * someone in more than one, and Start a council for everyone, last
+ * (#7695), where today's account menu has it beside Join another chapter,
+ * as Discord's server list ends in Add a server and Slack's workspace menu
+ * in Add a workspace.
  */
 export function chapterMenuEntries({
   mayOpenSettings,
+  council = false,
   others,
   onOpenSettings,
   onSwitch,
+  onStartCouncil,
 }: {
   mayOpenSettings: boolean;
+  /** The open space is a council's. */
+  council?: boolean;
   others: readonly OtherChapter[];
   onOpenSettings: () => void;
   onSwitch: (chapterId: string) => void;
+  onStartCouncil?: () => void;
 }): MenuEntry[] {
   const entries: MenuEntry[] = [];
   if (mayOpenSettings) {
     entries.push({
-      label: SHELL_PLACE_NAMES.chapterSettings,
+      label: council
+        ? COUNCIL_HOME_COPY.settings
+        : SHELL_PLACE_NAMES.chapterSettings,
       icon: <Settings2 aria-hidden="true" />,
       onSelect: onOpenSettings,
     });
@@ -69,6 +83,14 @@ export function chapterMenuEntries({
       })),
     });
   }
+  if (onStartCouncil) {
+    if (entries.length > 0) entries.push("separator");
+    entries.push({
+      label: START_COUNCIL_ENTRY.action,
+      icon: <Landmark aria-hidden="true" />,
+      onSelect: onStartCouncil,
+    });
+  }
   return entries;
 }
 
@@ -77,11 +99,9 @@ export function chapterMenuEntries({
  * chapter's own menu behind it (Paul, 2026-11-30, 11:36 AM: the chapter's
  * things open from the chapter's name, yours from you).
  *
- * A member of one chapter who may not open its settings has nothing behind
- * the name, so for them it is a plain label with no arrow: a button that
- * opened an empty menu would be a control whose result is a guess
- * (principle 17). In the folded sidebar only the mark shows, and the name
- * is its hover word.
+ * Every member has something behind the name since Start a council joined
+ * the menu (#7695), so it is always a button with its arrow. In the folded
+ * sidebar only the mark shows, and the menu is its press.
  */
 export function ChapterButton({
   form,
@@ -97,8 +117,10 @@ export function ChapterButton({
         name?: string;
         logo_url?: string | null;
         branding?: Record<string, unknown>;
+        kind?: unknown;
       }
     | undefined;
+  const router = useRouter();
   // Chapter settings for someone who can change something there: the
   // window's own rule (3F, #6456), so the door never opens on an empty group.
   const { pages } = useSettingsPages("web");
@@ -122,8 +144,10 @@ export function ChapterButton({
   const mayOpenSettings = chapterSettingsPages(pages).length > 0;
   const entries = chapterMenuEntries({
     mayOpenSettings,
+    council: chapter?.kind === "council",
     others,
     onOpenSettings,
+    onStartCouncil: () => router.push(START_COUNCIL_PATH),
     onSwitch: (chapterId) => {
       // Bulk upload's batch ends with the chapter: ask first (#3499).
       void confirmDrop("switch").then((agreed) => {
@@ -147,21 +171,6 @@ export function ChapterButton({
   );
   const rail = form === "rail";
 
-  if (entries.length === 0) {
-    return rail ? (
-      <HoverWord word={name || null} side="right">
-        <span tabIndex={0} className={cn("fr:rounded-tile", FOCUS_CLASS)}>
-          {mark}
-        </span>
-      </HoverWord>
-    ) : (
-      <div className="fr:flex fr:h-control fr:min-w-0 fr:items-center fr:gap-2.5">
-        {mark}
-        <span className={CHAPTER_NAME_CLASS}>{name}</span>
-      </div>
-    );
-  }
-
   const label = name ? `${name}, chapter menu` : "Chapter menu";
   return (
     <>
@@ -173,7 +182,8 @@ export function ChapterButton({
         // Chapter settings is fetched as the menu opens, so its row opens it
         // without waiting on the web server (#7605).
         onOpenChange={(opened) => {
-          if (opened && mayOpenSettings) prefetch([PLACE_PATHS.chapterSettings]);
+          if (opened && mayOpenSettings)
+            prefetch([PLACE_PATHS.chapterSettings]);
         }}
         trigger={
           rail ? (

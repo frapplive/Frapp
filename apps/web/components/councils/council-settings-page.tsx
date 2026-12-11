@@ -50,7 +50,7 @@ import { downscaleImage } from "@/lib/downscale-image";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { getErrorMessage } from "@/lib/utils";
 import { CHAPTER_LOGS_TITLE } from "@repo/validation";
-import { COUNCIL_SETTINGS_COPY as COPY } from "@/components/councils/council-copy";
+import { COUNCIL_SETTINGS_COPY as COPY } from "@repo/validation";
 
 /**
  * A council's rows, in the chapter rail's groups (#5933). Only what a council

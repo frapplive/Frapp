@@ -1,4 +1,5 @@
 import {
+  COUNCIL_CHAPTERS_COPY,
   ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -20,8 +21,13 @@ import {
  * Photos at `/photos`.
  */
 
-/** The sidebar's own rows (Paul, 2026-11-30: More holds Directory and Recruitment; 2026-12-11: and Photos). */
-export type ShellRowId = "messages" | "calendar" | "resources" | "more";
+/**
+ * The sidebar's own rows (Paul, 2026-11-30: More holds Directory and
+ * Recruitment; 2026-12-11: and Photos). A council's space has a Chapters
+ * row after Messages (3H step 3, #7695), on web only.
+ */
+export type ShellRowId =
+  "messages" | "chapters" | "calendar" | "resources" | "more";
 
 export type ShellPage = {
   /** The address a member sees, without the `/x` the new tree lives under. */
@@ -87,6 +93,13 @@ export const PAGE_PATHS = {
    */
   appearance: "/settings/appearance",
   whatsNew: "/whats-new",
+  /**
+   * A council's Chapters, its home (3H step 3, #7695), at today's address.
+   * Not one of the shared places: the phone has no council home (Paul,
+   * 2026-12-11), so the sidebar draws its row for a council itself
+   * (`hasCouncilChapters`).
+   */
+  chapters: "/chapters",
 } as const;
 
 /** Each page's title is the shared word the phone shows for it too (#6671). */
@@ -97,6 +110,12 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     title: SHELL_PLACE_NAMES.messages,
     row: "messages",
     closes: false,
+  },
+  {
+    path: PAGE_PATHS.chapters,
+    title: COUNCIL_CHAPTERS_COPY.title,
+    row: "chapters",
+    closes: true,
   },
   {
     path: PLACE_PATHS.calendar,

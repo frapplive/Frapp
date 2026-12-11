@@ -9,17 +9,17 @@
 export const HOME_PATH = "/messages";
 
 /**
- * The pages a council's space serves (#5933): chat and Messages, New (in
- * today's app a council's opens its home; the new tree's draws New without
- * Frapp Intelligence until a council's home is built), the Directory, Settings, your own
- * profile and What's new. Every other page reads a chapter route the API
- * refuses a council. The current app's list is `COUNCIL_ROUTES`
- * (`components/layout/council-route-gate.tsx`), at its own addresses; a
- * council's Chapters page has no page in the new tree yet (Stage 3, #6440).
+ * The pages a council's space serves (#5933): chat and Messages, its
+ * Chapters (its home, 3H step 3, #7695), New (drawn without Frapp
+ * Intelligence for a council), the Directory, Settings, your own profile and
+ * What's new. Every other page reads a chapter route the API refuses a
+ * council. The current app's list is `COUNCIL_ROUTES`
+ * (`components/layout/council-route-gate.tsx`), at its own addresses.
  */
 export const COUNCIL_ROUTES = [
   "/chat",
   "/messages",
+  "/chapters",
   "/ask",
   "/members",
   "/settings",
@@ -34,8 +34,12 @@ export const COUNCIL_ROUTES = [
   "/gallery",
 ] as const;
 
-/** Pages only a council's space serves. None is built yet. */
-export const COUNCIL_ONLY_ROUTES: readonly string[] = [];
+/**
+ * Pages only a council's space serves: its Chapters (#7695), which reads
+ * `GET /v1/council/chapters`, a council route a chapter is refused. A
+ * chapter that lands there is sent home.
+ */
+export const COUNCIL_ONLY_ROUTES: readonly string[] = ["/chapters"];
 
 /**
  * Pages the welcome rule leaves alone: Settings, where Stripe's checkout
@@ -45,6 +49,8 @@ export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
 
 /** The current app's pages a gate hands an account to (onboarding, Stage 4). */
 export const JOIN_PATH = "/join";
+/** Start a council (#7695): the new tree's page outside the shell, at today's address. */
+export const START_COUNCIL_PATH = "/start-council";
 export const WELCOME_PATH = "/welcome";
 export const NO_ACCESS_PATH = "/no-access";
 export const SIGN_IN_PATH = "/sign-in";

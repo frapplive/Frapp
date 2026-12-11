@@ -47,7 +47,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useConfirmDropBulkUploads } from "@/components/backwork/bulk/use-confirm-drop-bulk-uploads";
 import { asArray } from "@/lib/utils";
 import { isLockedOutOfChapter } from "@/lib/auth/no-access";
-import { START_COUNCIL_ENTRY } from "@/components/councils/council-copy";
+import { START_COUNCIL_ENTRY } from "@repo/validation";
 import {
   CREATE_CHAPTER_PATH,
   START_COUNCIL_PATH,

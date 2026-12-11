@@ -16,11 +16,14 @@ import {
   SHELL_PLACE_NAMES,
   SHELL_PLACES,
   SHELL_WORDS,
+  COUNCIL_CHAPTERS_COPY,
+  hasCouncilChapters,
   hasShellPlace,
 } from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
 import {
   CHAT_PATH,
+  PAGE_PATHS,
   PLACE_PATHS,
   SHELL_PAGES,
   shellPage,
@@ -139,7 +142,13 @@ describe("the shell's pages", () => {
       SHELL_PAGES.map((page) => page.path)
         .filter((path) => !under(path))
         .sort(),
-    ).toEqual(NEW_FRAPP_ROUTES.filter((route) => route !== "/gallery").sort());
+    ).toEqual(
+      NEW_FRAPP_ROUTES.filter(
+        // Start a council stands outside the shell (#7695): its own pane,
+        // with no sidebar row and no shell header.
+        (route) => route !== "/gallery" && route !== "/start-council",
+      ).sort(),
+    );
   });
 
   it("finds a page by its address and by an address under it", () => {
@@ -174,6 +183,9 @@ describe("the shell's pages", () => {
     const shared = new Set<string>([
       ...Object.values(SHELL_WORDS),
       ...Object.values(SHELL_PLACE_NAMES),
+      // A council's Chapters (#7695): web only in the new look, named by the
+      // word today's council pages on both apps read.
+      COUNCIL_CHAPTERS_COPY.title,
     ]);
     for (const page of SHELL_PAGES) {
       expect([page.path, shared.has(page.title)]).toEqual([page.path, true]);
@@ -222,6 +234,20 @@ describe("a council's space", () => {
         path,
       ).toBe(true);
     }
+  });
+
+  it("opens a council's Chapters, which the gate serves a council only (#7695)", () => {
+    const access = {
+      permissions: ["members:view"],
+      enabledModules: {},
+      kind: "council" as const,
+    };
+    expect(hasCouncilChapters(access)).toBe(true);
+    expect(hasCouncilChapters({ ...access, kind: "chapter" })).toBe(false);
+    expect(hasCouncilChapters({ ...access, permissions: [] })).toBe(false);
+    expect(COUNCIL_ROUTES).toContain(PAGE_PATHS.chapters);
+    expect(COUNCIL_ONLY_ROUTES).toContain(PAGE_PATHS.chapters);
+    expect(shellPage(PAGE_PATHS.chapters).row).toBe("chapters");
   });
 
   it("serves the places every member has, in a chapter, at the shell's pages", () => {

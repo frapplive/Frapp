@@ -30,16 +30,16 @@ export function useWarmSettingsPages(
   const queryClient = useQueryClient();
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
-  const { permissions, isModuleEnabled } = context;
+  const { permissions, isModuleEnabled, council } = context;
   return useCallback(
     (ids) => {
       if (!chapterId || !permissions) return;
-      const ctx = { client, chapterId, permissions, isModuleEnabled };
+      const ctx = { client, chapterId, permissions, isModuleEnabled, council };
       for (const id of ids) {
         warmSettingsPage(queryClient, ctx, id, deviceConnection());
       }
     },
-    [queryClient, client, chapterId, permissions, isModuleEnabled],
+    [queryClient, client, chapterId, permissions, isModuleEnabled, council],
   );
 }
 

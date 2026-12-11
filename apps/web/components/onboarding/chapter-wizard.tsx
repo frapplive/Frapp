@@ -71,7 +71,7 @@ import {
   JOIN_FROM_SIGN_IN_PATH,
   START_COUNCIL_PATH,
 } from "@/lib/auth/join-visit";
-import { START_COUNCIL_ENTRY } from "@/components/councils/council-copy";
+import { START_COUNCIL_ENTRY } from "@repo/validation";
 import { SearchGlyph } from "@/components/profile/profile-glyphs";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { EYEBROW } from "@/components/ui/typography";

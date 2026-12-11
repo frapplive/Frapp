@@ -108,6 +108,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // on to Messages; the sidebar beside it is the way anywhere else.
   "/x/[...missing]":
     "Any address no page answers: the not-found page, inside the shell.",
+  // Start a council (3H step 3, #7695): outside the shell, since a founder
+  // may have no chapter yet (`app/(frapp)/(standalone)/x/layout.tsx`). Its
+  // own pane's X goes back to Messages, or to joining with no space.
+  "/x/start-council":
+    "Start a council, a short form outside the shell with its own close.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");

@@ -176,12 +176,52 @@ describe("the new Settings' pages", () => {
     ).toContain("push");
   });
 
-  it("gives a council no Chapter pages, whatever its grants (#5933)", () => {
-    const council = { ...as(["*"]), council: true };
+  it("gives a council no Chapter pages on the phone (#5933; web only, #7695)", () => {
+    const council = { ...as(["*"]), council: true, platform: "phone" as const };
     expect(chapterSettingsPages(settingsPagesFor(council))).toEqual([]);
     expect(
       searchSettingsPages("points", council).map((group) => group.area),
     ).toEqual(["personal"]);
+  });
+
+  it("gives a council on web only what its routes serve (#7695)", () => {
+    const council = { ...as(["*"]), council: true, platform: "web" as const };
+    const pages = chapterSettingsPages(settingsPagesFor(council));
+    expect(pages.map((page) => [page.id, page.title])).toEqual([
+      ["chapter-profile", "Council profile"],
+      ["roles", "Roles and permissions"],
+      ["logs", "Logs"],
+    ]);
+    // Its profile holds the name, logo and accent, and nothing that reads
+    // the chapter's config.
+    expect(
+      settingsOnPage("chapter-profile", council).map((entry) => entry.id),
+    ).toEqual(["chapter-name", "logo", "accent"]);
+    expect(
+      searchSettingsPages("points", council).map((group) => group.area),
+    ).toEqual(["personal"]);
+    expect(
+      searchSettingsPages("logo", council)
+        .find((group) => group.area === "chapter")
+        ?.matches.map((match) => match.entry.id),
+    ).toEqual(["logo"]);
+    // Named by the council's page, wherever search says where it lives.
+    expect(
+      searchSettingsPages("accent", council)
+        .find((group) => group.area === "chapter")
+        ?.matches.map((match) => match.hint),
+    ).toEqual(["Council profile"]);
+    // Chapter matches a council can't change never take its places.
+    const all = searchSettingsPages("a", council).flatMap((group) =>
+      group.matches.map((match) => match.entry.id),
+    );
+    expect(all).toEqual(expect.arrayContaining(["accent", "logs"]));
+    // A delegate with no settings grants has no Chapter page at all.
+    expect(
+      chapterSettingsPages(
+        settingsPagesFor({ ...council, permissions: ["members:view"] }),
+      ),
+    ).toEqual([]);
   });
 });
 

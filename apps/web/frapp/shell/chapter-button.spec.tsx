@@ -6,10 +6,11 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
   council: false,
   prefetch: vi.fn(),
+  push: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ prefetch: state.prefetch }),
+  useRouter: () => ({ prefetch: state.prefetch, push: state.push }),
 }));
 
 vi.mock("@/lib/auth/select-chapter", () => ({
@@ -22,7 +23,13 @@ vi.mock("@repo/hooks", async () => {
   return {
     chapterSettingsPages: pages.chapterSettingsPages,
     useAccessibleChapters: () => ({ data: [] }),
-    useCurrentChapter: () => ({ data: { id: "c1", name: "Northfield" } }),
+    useCurrentChapter: () => ({
+      data: {
+        id: "c1",
+        name: "Northfield",
+        kind: state.council ? "council" : "chapter",
+      },
+    }),
     // The Settings window's own rule, from this spec's grants (#6456).
     useSettingsPages: () => {
       const context = {
@@ -42,19 +49,27 @@ import { ChapterButton } from "./chapter-button";
 
 /**
  * The chapter's door (R15Shell; 3F, #6456): Chapter settings behind the
- * chapter's name for someone with a Chapter page of Settings, and nothing
- * behind it for someone without one.
+ * chapter's name for someone with a Chapter page of Settings, and Start a
+ * council for everyone (#7695).
  */
 describe("the chapter's name", () => {
   beforeEach(() => {
     state.permissions = ["members:view"];
     state.council = false;
+    state.push.mockClear();
   });
 
-  it("is a plain name for a member with no Chapter page", () => {
+  it("offers a member with no Chapter page only Start a council (#7695)", async () => {
     render(<ChapterButton form="full" onOpenSettings={vi.fn()} />);
-    expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.getByText("Northfield")).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Northfield, chapter menu" }),
+    );
+    expect(
+      (await screen.findAllByRole("menuitem")).map((item) => item.textContent),
+    ).toEqual(["Start a council"]);
+    await user.click(screen.getByRole("menuitem", { name: /Start a council/ }));
+    expect(state.push).toHaveBeenCalledWith("/start-council");
   });
 
   it("opens Chapter settings for a chair with one area", async () => {
@@ -75,11 +90,19 @@ describe("the chapter's name", () => {
     });
   });
 
-  it("is a plain name for a council, whatever its grants (#5933)", () => {
+  it("opens Council settings for a council's officer (#7695)", async () => {
     state.permissions = ["*"];
     state.council = true;
-    render(<ChapterButton form="full" onOpenSettings={vi.fn()} />);
-    expect(screen.queryByRole("button")).toBeNull();
+    const onOpenSettings = vi.fn();
+    render(<ChapterButton form="full" onOpenSettings={onOpenSettings} />);
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Northfield, chapter menu" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: /Council settings/ }),
+    );
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
   it("opens the window at Chapter", () => {

@@ -95,6 +95,7 @@ export * from "./connection-state";
 export * from "./council";
 // Affiliations and PNM records (#5974): link states, offers, codes, copy.
 export * from "./council-chapters";
+export * from "./council-start";
 // A member's own custom-field values (#581): the rule the API and both forms check.
 export * from "./custom-field-key";
 export * from "./custom-field-values";

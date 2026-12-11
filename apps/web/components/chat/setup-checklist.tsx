@@ -13,7 +13,7 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import { EYEBROW } from "@/components/ui/typography";
 import { cn } from "@/lib/utils";
 import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
-import { COUNCIL_SETUP_TITLE } from "@/components/councils/council-copy";
+import { COUNCIL_SETUP_TITLE } from "@repo/validation";
 
 /**
  * The officer setup checklist at the top of the channel rail
