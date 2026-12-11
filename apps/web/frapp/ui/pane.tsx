@@ -12,8 +12,8 @@ const PANE_WIDTH_CLASSES = {
  * A solid floating pane: anything that is read. It floats by the gap around
  * it, its faint edge and its luminance, and casts no shadow.
  *
- * The pane being read takes the room the window leaves it (`fill`). Only
- * `list` and `side` hold a fixed width: `list` is the list beside a
+ * The pane being read takes the room the window leaves it (`fill`). Beside
+ * it, `list` and `side` hold a fixed width: `list` is the list beside a
  * conversation, Messages' direct conversations (R6DMs); `side` is the one
  * pane a page opens beside its main pane: a conversation's members or a
  * thread (R6Chat, R6Thread), a member, a sign-up code.
