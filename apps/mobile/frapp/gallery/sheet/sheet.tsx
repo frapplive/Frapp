@@ -4,8 +4,7 @@ import { Header } from "../../ui/header";
 import { Group, Row } from "../../ui/row";
 import { Screen } from "../../ui/screen";
 import { SHELL_PATHS } from "../../shell/places";
-import { ArrangeChannelsSheet, NotificationSettingsSheet } from "./settings";
-import { ErrorSheet, LoadingSheet, NotFoundSheet, WhatsNewSheet } from "./system";
+import { ArrangeChannelsSheet } from "./settings";
 
 /**
  * Stage 3H's batch sheet on the phone (#7423, step 0 of #6458): the
@@ -16,12 +15,7 @@ import { ErrorSheet, LoadingSheet, NotFoundSheet, WhatsNewSheet } from "./system
  * it goes when its screens are built.
  */
 export const SHEET_SCREENS: readonly { key: string; title: string; draw: () => ReactNode }[] = [
-  { key: "whats-new", title: "What's new", draw: () => <WhatsNewSheet /> },
-  { key: "error", title: "Error", draw: () => <ErrorSheet /> },
-  { key: "not-found", title: "Not found", draw: () => <NotFoundSheet /> },
-  { key: "loading", title: "Loading", draw: () => <LoadingSheet /> },
   { key: "arrange-channels", title: "Arrange channels", draw: () => <ArrangeChannelsSheet /> },
-  { key: "notifications", title: "Settings: Notifications", draw: () => <NotificationSettingsSheet /> },
 ];
 
 /** One screen of the sheet, or the list of them when the key names none. */
