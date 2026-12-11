@@ -1,4 +1,4 @@
-import type { StagedChannel } from "./upload-step";
+import type { StagedChannel } from "./staged";
 import { nameKey, type SameAsDiscordReaders } from "./role-matching";
 import {
   NO_SIDEBAR_GROUPS,

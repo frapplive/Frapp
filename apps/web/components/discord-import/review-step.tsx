@@ -15,10 +15,10 @@ import {
   isImportTarget,
   normaliseChannelName,
   type ExistingChannel,
-} from "./mapping-issues";
-import type { StagedChannel, StagedExport, StagedRole } from "./upload-step";
+} from "@repo/hooks/discord-import/mapping-issues";
+import type { StagedChannel, StagedExport, StagedRole } from "@repo/hooks/discord-import/staged";
 import type { ImportSource } from "./source-step";
-import type { RoleChoice, SameAsDiscordReaders } from "./role-matching";
+import type { RoleChoice, SameAsDiscordReaders } from "@repo/hooks/discord-import/role-matching";
 
 /** How far back a bot import reads (#2858), as one-tap choices. */
 export type CutoffPreset = "all" | "4y" | "2y" | "1y" | "date";

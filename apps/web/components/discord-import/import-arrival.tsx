@@ -24,8 +24,8 @@ import {
   SETTINGS_ROW_HEIGHT,
 } from "@/components/shared/settings-row";
 import { cn } from "@/lib/utils";
-import type { ImportRow } from "./import-progress";
-import type { CategoryTile } from "./category-progress";
+import type { ImportRow } from "@repo/hooks/discord-import/import-progress";
+import type { CategoryTile } from "@repo/hooks/discord-import/category-progress";
 
 /** Where a browser remembers that an import's landing has played. */
 function arrivalKey(importId: string): string {

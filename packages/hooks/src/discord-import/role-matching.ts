@@ -1,5 +1,5 @@
 import { reservedRoleNameReason } from "@repo/validation";
-import type { StagedChannel, StagedRole } from "./upload-step";
+import type { StagedChannel, StagedRole } from "./staged";
 
 /**
  * What one Discord role becomes in Frapp (#2818): one of the chapter's roles,

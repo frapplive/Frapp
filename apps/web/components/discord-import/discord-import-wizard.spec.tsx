@@ -190,10 +190,10 @@ import {
   defaultChoices,
   mappingIssues,
   type ChannelChoice,
-} from "./mapping-issues";
+} from "@repo/hooks/discord-import/mapping-issues";
 import { RoleMappingStep } from "./role-mapping-step";
 import { ReviewStep } from "./review-step";
-import { parseExportPreamble, toExportRelativePath } from "./export-preamble";
+import { parseExportPreamble, toExportRelativePath } from "@repo/hooks/discord-import/export-preamble";
 
 /**
  * Advance the wizard past the new source step onto the consent step.

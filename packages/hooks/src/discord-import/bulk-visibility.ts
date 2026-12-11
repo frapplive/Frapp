@@ -1,5 +1,5 @@
 import type { ChannelChoice } from "./mapping-issues";
-import type { StagedChannel } from "./upload-step";
+import type { StagedChannel } from "./staged";
 import type { SameAsDiscordReaders } from "./role-matching";
 
 /**

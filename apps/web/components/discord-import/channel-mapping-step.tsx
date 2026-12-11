@@ -27,7 +27,7 @@ import {
   type PermissionCatalogEntry,
 } from "@/components/shared/permission-checkbox-grid";
 import { useGateCatalog } from "@/components/shared/use-gate-catalog";
-import type { StagedChannel } from "./upload-step";
+import type { StagedChannel } from "@repo/hooks/discord-import/staged";
 import {
   asNewChannel,
   choiceIsReadOnly,
@@ -38,23 +38,23 @@ import {
   type ExistingChannel,
   type MappingIssue,
   type PrivacyReason,
-} from "./mapping-issues";
-import type { SameAsDiscordReaders } from "./role-matching";
+} from "@repo/hooks/discord-import/mapping-issues";
+import type { SameAsDiscordReaders } from "@repo/hooks/discord-import/role-matching";
 import {
   NO_SIDEBAR_GROUPS,
   sidebarPreview,
   type SidebarGroups,
-} from "./sidebar-groups";
+} from "@repo/hooks/discord-import/sidebar-groups";
 import { SidebarPreview } from "./sidebar-preview";
 import {
   bulkVisibilityState,
   type BulkVisibilityState,
-} from "./bulk-visibility";
+} from "@repo/hooks/discord-import/bulk-visibility";
 
 type Visibility = NonNullable<ChannelChoice["visibility"]>;
 type ReadersOf = (channel: StagedChannel) => SameAsDiscordReaders | null;
 
-export type { ChannelChoice } from "./mapping-issues";
+export type { ChannelChoice } from "@repo/hooks/discord-import/mapping-issues";
 
 const ACTIONS: { key: ChannelChoice["action"]; label: string }[] = [
   { key: "create_new", label: "New channel" },

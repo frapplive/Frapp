@@ -1,7 +1,7 @@
 "use client";
 
 import type { components } from "@repo/api-sdk";
-import { useDiscordImportProgress } from "@repo/hooks";
+import { useDiscordImportProgress } from "../use-discord-import";
 import type { ImportRow } from "./import-progress";
 
 /**

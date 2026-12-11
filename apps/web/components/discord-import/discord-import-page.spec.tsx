@@ -78,6 +78,14 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
+// `useBotImportProgress` (now in `@repo/hooks/discord-import`) reads the
+// progress hook at its own path, past the barrel mock above.
+vi.mock("@repo/hooks/use-discord-import", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDiscordImportProgress: (id: string, options: { active: boolean }) =>
+    hooks.progress(id, options),
+}));
+
 vi.mock("@/components/shared/can", () => ({
   Can: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

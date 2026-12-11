@@ -28,13 +28,13 @@ import {
   dashboardToolbarHeightClassName,
 } from "@/components/shared/table-controls";
 import { IconButton } from "@/components/ui/icon-button";
-import type { StagedRole } from "./upload-step";
+import type { StagedRole } from "@repo/hooks/discord-import/staged";
 import type {
   FrappRole,
   MatchKind,
   RoleChoice,
   RoleIssue,
-} from "./role-matching";
+} from "@repo/hooks/discord-import/role-matching";
 
 /**
  * Why every role is held on Skip: the viewer cannot manage roles, or the

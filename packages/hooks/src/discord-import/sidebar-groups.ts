@@ -1,4 +1,4 @@
-import type { StagedChannel } from "./upload-step";
+import type { StagedChannel } from "./staged";
 
 /**
  * The part of a row's choice this file reads. Kept structural, not imported
