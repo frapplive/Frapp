@@ -30,7 +30,9 @@ function args() {
     options[rest[i].slice(2)] = rest[i + 1];
   }
   if (!options.listen || !options.target) {
-    console.error("Usage: --listen <port> --target <host:port> [--min ms] [--max ms]");
+    console.error(
+      "Usage: --listen <port> --target <host:port> [--min ms] [--max ms]",
+    );
     process.exit(1);
   }
   return options;
@@ -72,7 +74,9 @@ const server = net.createServer((client) => {
     releaseAt = Math.max(releaseAt, now + delay);
     setTimeout(() => client.write(chunk), releaseAt - now);
   });
-  upstream.on("end", () => setTimeout(() => client.end(), Math.max(0, releaseAt - performance.now())));
+  upstream.on("end", () =>
+    setTimeout(() => client.end(), Math.max(0, releaseAt - performance.now())),
+  );
   const close = () => {
     client.destroy();
     upstream.destroy();

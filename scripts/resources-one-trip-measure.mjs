@@ -51,14 +51,16 @@ function args() {
   const options = { warm: "200", cold: "20", min: "40", max: "60" };
   const rest = process.argv.slice(2);
   for (let i = 0; i < rest.length; i += 2) {
-    if (!rest[i].startsWith("--") || rest[i + 1] === undefined) fail(`Unreadable argument: ${rest[i]}`);
+    if (!rest[i].startsWith("--") || rest[i + 1] === undefined)
+      fail(`Unreadable argument: ${rest[i]}`);
     options[rest[i].slice(2)] = rest[i + 1];
   }
   for (const key of ["chapter", "token", "reader-url"]) {
     if (!options[key]) fail(`--${key} is required`);
   }
   const host = new URL(options["reader-url"]).hostname;
-  if (host !== "127.0.0.1" && host !== "localhost") fail("--reader-url must be a database on this machine");
+  if (host !== "127.0.0.1" && host !== "localhost")
+    fail("--reader-url must be a database on this machine");
   return options;
 }
 
@@ -68,14 +70,29 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function startProxy(listen, target) {
   const child = spawn(
     process.execPath,
-    [join(ROOT, "scripts/latency-proxy.mjs"), "--listen", String(listen), "--target", target, "--min", options.min, "--max", options.max],
+    [
+      join(ROOT, "scripts/latency-proxy.mjs"),
+      "--listen",
+      String(listen),
+      "--target",
+      target,
+      "--min",
+      options.min,
+      "--max",
+      options.max,
+    ],
     { stdio: ["ignore", "pipe", "inherit"] },
   );
-  return new Promise((resolve) => child.stdout.once("data", () => resolve(child)));
+  return new Promise((resolve) =>
+    child.stdout.once("data", () => resolve(child)),
+  );
 }
 
 async function startProxies() {
-  return Promise.all([startProxy(REST_PROXY, "127.0.0.1:54321"), startProxy(PG_PROXY, "127.0.0.1:54322")]);
+  return Promise.all([
+    startProxy(REST_PROXY, "127.0.0.1:54321"),
+    startProxy(PG_PROXY, "127.0.0.1:54322"),
+  ]);
 }
 
 async function stop(children) {
@@ -96,20 +113,24 @@ async function startApi(path) {
   const readerUrl = new URL(options["reader-url"]);
   readerUrl.port = String(PG_PROXY);
   const trips = new Map();
-  const child = spawn("taskset", ["-c", "0", process.execPath, "dist/main.js"], {
-    cwd: join(ROOT, "apps/api"),
-    env: {
-      ...process.env,
-      PORT: String(API_PORT),
-      SUPABASE_URL: `http://127.0.0.1:${REST_PROXY}`,
-      RESOURCES_READ_PATH: path,
-      RESOURCES_PROOF_DATABASE_URL: readerUrl.toString(),
-      LOG_REQUEST_TRIPS: "1",
-      // No colour codes in the log lines read below.
-      NO_COLOR: "1",
+  const child = spawn(
+    "taskset",
+    ["-c", "0", process.execPath, "dist/main.js"],
+    {
+      cwd: join(ROOT, "apps/api"),
+      env: {
+        ...process.env,
+        PORT: String(API_PORT),
+        SUPABASE_URL: `http://127.0.0.1:${REST_PROXY}`,
+        RESOURCES_READ_PATH: path,
+        RESOURCES_PROOF_DATABASE_URL: readerUrl.toString(),
+        LOG_REQUEST_TRIPS: "1",
+        // No colour codes in the log lines read below.
+        NO_COLOR: "1",
+      },
+      stdio: ["ignore", "pipe", "pipe"],
     },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  );
   let buffer = "";
   const read = (chunk) => {
     if (options["api-log"]) appendFileSync(options["api-log"], chunk);
@@ -173,7 +194,8 @@ const ROUTES = {
 function summary(all) {
   const samples = all.filter((s) => !s.failed);
   const sorted = samples.map((s) => s.ms).sort((a, b) => a - b);
-  const at = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+  const at = (q) =>
+    sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
   const mode = (key) => {
     const counts = new Map();
     for (const s of samples) counts.set(s[key], (counts.get(s[key]) ?? 0) + 1);
@@ -207,7 +229,8 @@ for (const path of ["today", "a", "b"]) {
       for (const url of Object.values(ROUTES)) await read(url, api.trips);
     }
     for (let i = 0; i < Number(options.warm); i += 1) {
-      for (const [name, url] of Object.entries(ROUTES)) warm[name].push(await read(url, api.trips));
+      for (const [name, url] of Object.entries(ROUTES))
+        warm[name].push(await read(url, api.trips));
     }
     for (let i = 0; i < Number(options.cold); i += 1) {
       for (const [name, url] of Object.entries(ROUTES)) {
@@ -221,7 +244,10 @@ for (const path of ["today", "a", "b"]) {
     await stop([api.child, ...proxies]);
   }
   results[path] = Object.fromEntries(
-    Object.keys(ROUTES).map((name) => [name, { warm: summary(warm[name]), cold: summary(cold[name]) }]),
+    Object.keys(ROUTES).map((name) => [
+      name,
+      { warm: summary(warm[name]), cold: summary(cold[name]) },
+    ]),
   );
   console.log(path, JSON.stringify(results[path]));
 }
