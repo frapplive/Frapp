@@ -14137,6 +14137,8 @@ export interface components {
              * @enum {string}
              */
             state: "pending" | "accepted" | "dismissed" | "expired" | "unavailable";
+            /** @description The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed). */
+            suggestion: components["schemas"]["AiSuggestionDto"] | null;
         };
         AskCardStatesDto: {
             /** @description One per id that is one of the caller's own Ask cards; any other id is left out. */

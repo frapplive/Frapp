@@ -4,11 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { throwUnlessOk } from "@repo/api-sdk";
 import type { AskCardState } from "@repo/validation";
-import {
-  aiSuggestionKeys,
-  useAiSuggestions,
-  type AiSuggestion,
-} from "./use-ai-suggestions";
+import { useAiSuggestions, type AiSuggestion } from "./use-ai-suggestions";
 import { isAiNotAvailable } from "./use-ai";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useViewerUserId } from "./use-user";
@@ -28,18 +24,30 @@ export type AskCardEnding = Exclude<AskCardState, "pending"> | "gone";
  *
  * Pass only the ids still waiting on this screen. A card missing from the
  * list is never called gone from the list alone (#7740): the list can be a
- * cached one read before the answer made its cards, and a read cancelled by
- * another screen's refresh hands back that old list as if it had worked. So
- * for a missing card the server is asked where it stands now, and `ends`
- * holds what it says. A card it says is still waiting is read for once more;
- * still missing after that, the card counts as unread (`failed`), with
- * `retry`, and never folds.
+ * cached one read before the answer made its cards, or one a read cut short
+ * (its last screen left mid-read, or `cancelQueries`) put back. So for a
+ * missing card the server is asked where it stands now
+ * (`GET /v1/ai/suggestions/states`), and `ends` holds what it says. A card
+ * still waiting comes back whole and is drawn live from that, whatever the
+ * list said. One being confirmed somewhere right now is asked about again a
+ * few times; still unsettled, it counts as unread (`failed`), with `retry`,
+ * and never folds.
  *
- * `settled` turns true once every id is either on the list or in `ends`, and
- * stays so through later reads, so a line already shown does not flicker.
+ * `settled` turns true once every id is either on the list or in `ends`. A
+ * card in `ends` folds whatever the others are doing: draw it from `ends`
+ * before looking at `settled`.
  * `failed` says a card could not be read, which is not the same as a card
  * being gone.
  */
+/** How many times a card the server says still waits is asked about. */
+const STATES_REREADS = 6;
+const STATES_REREAD_MS = 5_000;
+
+/** The states read for one answer's missing cards; not under the lists'. */
+function askCardStatesKey(chapterId: string | null | undefined, ids: string) {
+  return ["ai", "ask-card-states", chapterId, ids] as const;
+}
+
 export function useAskCards(ids: readonly string[]): {
   byId: ReadonlyMap<string, AiSuggestion>;
   ends: ReadonlyMap<string, AskCardEnding>;
@@ -55,7 +63,7 @@ export function useAskCards(ids: readonly string[]): {
     source: { type: "request", id: me ?? "" },
     enabled: wanted && !!me,
   });
-  const byId = useMemo(() => {
+  const listed = useMemo(() => {
     const map = new Map<string, AiSuggestion>();
     for (const item of list.data?.items ?? []) {
       if (ids.includes(item.id)) map.set(item.id, item);
@@ -64,10 +72,22 @@ export function useAskCards(ids: readonly string[]): {
   }, [list.data, ids]);
 
   const missing = useMemo(
-    () => ids.filter((id) => !byId.has(id)).sort(),
-    [ids, byId],
+    () => ids.filter((id) => !listed.has(id)).sort(),
+    [ids, listed],
   );
   const missingKey = missing.join(",");
+
+  // Ends are kept once known, so a fold doesn't flicker back to a card
+  // while the next read of the list or the states is under way, and a card
+  // that has ended is not asked about again.
+  const [ends, setEnds] = useState<ReadonlyMap<string, AskCardEnding>>(
+    () => new Map(),
+  );
+  const open = useMemo(
+    () => missing.filter((id) => !ends.has(id)),
+    [missing, ends],
+  );
+  const openKey = open.join(",");
 
   // The list may have been cached before this answer made its cards: read
   // it again, once, for each set of ids that is not all there. What that
@@ -77,20 +97,23 @@ export function useAskCards(ids: readonly string[]): {
   const listReady = list.isSuccess && !list.isFetching;
   const listedOnce = useRef<string | null>(null);
   useEffect(() => {
-    if (!missingKey || !listReady) return;
-    if (listedOnce.current === missingKey) return;
-    listedOnce.current = missingKey;
+    if (!openKey || !listReady) return;
+    if (listedOnce.current === openKey) return;
+    listedOnce.current = openKey;
     void refetchList();
-  }, [missingKey, listReady, refetchList]);
+  }, [openKey, listReady, refetchList]);
 
-  // Where each card still missing after that stands now. Keyed under the
-  // chapter's suggestions, so a decision anywhere reads it again.
+  // Where each card still missing after that stands now. Kept apart from
+  // the suggestion lists' keys, whose cache edits (`useDropFromLists`)
+  // would take a decided card out of this answer and so call it gone. A
+  // card the server says still waits (one being confirmed on another
+  // device, say) is asked about again a few times.
   const states = useQuery({
-    queryKey: [...aiSuggestionKeys.all(chapterId), "ask-states", missingKey],
+    queryKey: askCardStatesKey(chapterId, openKey),
     queryFn: async ({ signal }) => {
       const result = await client.GET("/v1/ai/suggestions/states", {
         signal,
-        params: { query: { ids: missingKey } },
+        params: { query: { ids: openKey } },
       });
       if (isAiNotAvailable(result.error)) return { items: [] };
       throwUnlessOk(result);
@@ -98,26 +121,44 @@ export function useAskCards(ids: readonly string[]): {
       return result.data;
     },
     staleTime: 0,
+    refetchInterval: (query) =>
+      query.state.dataUpdateCount < STATES_REREADS &&
+      query.state.data?.items.some(
+        (item) => item.state === "pending" && !item.suggestion,
+      )
+        ? STATES_REREAD_MS
+        : false,
     enabled:
-      !!missingKey &&
-      !!chapterId &&
-      listReady &&
-      listedOnce.current === missingKey,
+      !!openKey && !!chapterId && listReady && listedOnce.current === openKey,
   });
 
-  // A card the server says still waits was missing from a list read before
-  // that answer: read the list once more. Missing again from a list read
-  // after it, the card is unread, not gone.
-  const waitingIds = useMemo(() => {
-    const out: string[] = [];
+  // A card the server says still waits comes back whole when the asker can
+  // act on it, and is drawn live from that. One that came back without it
+  // (being confirmed somewhere right now) was missing from a list read
+  // before that answer: read the list once more after each such answer.
+  // Missing from a list read after it, the card is unread, not gone.
+  const byId = useMemo(() => {
+    const map = new Map(listed);
     for (const item of states.data?.items ?? []) {
-      if (item.state === "pending" && missing.includes(item.id)) {
-        out.push(item.id);
+      if (item.suggestion && open.includes(item.id) && !map.has(item.id)) {
+        map.set(item.id, item.suggestion);
       }
     }
-    return out;
-  }, [states.data, missing]);
-  const waitingKey = waitingIds.join(",");
+    return map;
+  }, [listed, states.data, open]);
+  const waitingKey = useMemo(
+    () =>
+      (states.data?.items ?? [])
+        .filter(
+          (item) =>
+            item.state === "pending" &&
+            !item.suggestion &&
+            open.includes(item.id),
+        )
+        .map((item) => item.id)
+        .join(","),
+    [states.data, open],
+  );
   const statesAt = states.dataUpdatedAt;
   const relisted = useRef<string | null>(null);
   useEffect(() => {
@@ -129,19 +170,14 @@ export function useAskCards(ids: readonly string[]): {
   }, [waitingKey, listReady, list.dataUpdatedAt, statesAt, refetchList]);
   const stuck = !!waitingKey && listReady && list.dataUpdatedAt > statesAt;
 
-  // Ends are kept once known, so a fold doesn't flicker back to a card
-  // while the next read of the list or the states is under way.
-  const [ends, setEnds] = useState<ReadonlyMap<string, AskCardEnding>>(
-    () => new Map(),
-  );
   const statesData = states.data;
   const statesFresh = states.isSuccess && !states.isFetching;
   useEffect(() => {
-    if (!statesData || !statesFresh || !missingKey) return;
+    if (!statesData || !statesFresh || !openKey) return;
     const told = new Map(statesData.items.map((item) => [item.id, item.state]));
     setEnds((now) => {
       let next: Map<string, AskCardEnding> | null = null;
-      for (const id of missingKey.split(",")) {
+      for (const id of openKey.split(",")) {
         if (now.has(id)) continue;
         const state = told.get(id);
         if (state === "pending") continue;
@@ -150,7 +186,7 @@ export function useAskCards(ids: readonly string[]): {
       }
       return next ?? now;
     });
-  }, [statesData, statesFresh, missingKey]);
+  }, [statesData, statesFresh, openKey]);
 
   const { refetch: refetchStates } = states;
   const retry = useCallback(() => {

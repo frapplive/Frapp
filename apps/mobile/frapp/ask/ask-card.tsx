@@ -282,6 +282,18 @@ export function AskAnswerCards({
             />
           );
         }
+        // What the server said became of it (#7740), whatever the others
+        // are doing.
+        const why = cards.ends.get(id);
+        if (why) {
+          return (
+            <AskCardFold
+              key={id}
+              headline={null}
+              resolution={{ kind: "gone", why }}
+            />
+          );
+        }
         if (!cards.settled) {
           return cards.failed ? (
             <View key={id} style={styles.card}>
@@ -301,13 +313,8 @@ export function AskAnswerCards({
             />
           );
         }
-        // Folded only with what the server says became of it (#7740).
         return (
-          <AskCardFold
-            key={id}
-            headline={null}
-            resolution={{ kind: "gone", why: cards.ends.get(id) }}
-          />
+          <AskCardFold key={id} headline={null} resolution={{ kind: "gone" }} />
         );
       })}
     </View>

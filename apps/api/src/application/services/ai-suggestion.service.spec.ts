@@ -1,4 +1,10 @@
+import * as Sentry from '@sentry/nestjs';
 import { parseAiTextKeyRing, openAiText } from '#domain/utils/ai-text-cipher';
+
+jest.mock('@sentry/nestjs', () => ({
+  ...jest.requireActual<object>('@sentry/nestjs'),
+  captureMessage: jest.fn(() => 'event-message'),
+}));
 import {
   AiSuggestionChangeLogService,
   aiSuggestionChangeContext,
@@ -1771,6 +1777,14 @@ describe('askCardStates (#7740)', () => {
       expiresWithinDays: 1,
     });
 
+  const states = (
+    service: AiSuggestionService,
+    userId: string,
+    ids: string[],
+  ) => service.askCardStates(CHAPTER, userId, ids, enabledModules);
+
+  beforeEach(() => jest.mocked(Sentry.captureMessage).mockClear());
+
   it("keeps both of an answer's cards on the asker's list until decided", async () => {
     const { service } = build();
     const { created } = await askTwo(service, OFFICER);
@@ -1782,14 +1796,30 @@ describe('askCardStates (#7740)', () => {
     expect(list.items.map((row) => row.id).sort()).toEqual(
       created.map((row) => row.id).sort(),
     );
-    expect(
-      await service.askCardStates(
-        CHAPTER,
-        OFFICER,
-        created.map((row) => row.id),
-        enabledModules,
-      ),
-    ).toEqual(created.map((row) => ({ id: row.id, state: 'pending' })));
+  });
+
+  it('hands back a waiting card whole, so it is drawn live, and reports the miss by kind alone', async () => {
+    const { service } = build();
+    const { created } = await askTwo(service, OFFICER);
+    const answer = await states(
+      service,
+      OFFICER,
+      created.map((row) => row.id),
+    );
+    expect(answer.map(({ id, state }) => ({ id, state }))).toEqual(
+      created.map((row) => ({ id: row.id, state: 'pending' })),
+    );
+    expect(answer.map((item) => item.suggestion?.id)).toEqual(
+      created.map((row) => row.id),
+    );
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      'Waiting Ask card missing from the asker’s list',
+      expect.objectContaining({
+        tags: { kind: 'task' },
+        fingerprint: ['ai-ask-card-missing-from-list'],
+      }),
+    );
   });
 
   it('says how each card ended: decided, run out, or out of reach', async () => {
@@ -1798,43 +1828,40 @@ describe('askCardStates (#7740)', () => {
     const [first, second] = created;
     repo.rows[0].status = 'dismissed';
     repo.rows[1].expires_at = new Date(NOW.getTime() - 1).toISOString();
-    expect(
-      await service.askCardStates(
-        CHAPTER,
-        OFFICER,
-        [first.id, second.id],
-        enabledModules,
-      ),
-    ).toEqual([
-      { id: first.id, state: 'dismissed' },
-      { id: second.id, state: 'expired' },
+    expect(await states(service, OFFICER, [first.id, second.id])).toEqual([
+      { id: first.id, state: 'dismissed', suggestion: null },
+      { id: second.id, state: 'expired', suggestion: null },
     ]);
 
     repo.rows[0].status = 'accepted';
     repo.rows[1].expires_at = created[1].expires_at;
     rbac.getEffectivePermissions.mockResolvedValue(['members:view']);
-    expect(
-      await service.askCardStates(
-        CHAPTER,
-        OFFICER,
-        [first.id, second.id],
-        enabledModules,
-      ),
-    ).toEqual([
-      { id: first.id, state: 'accepted' },
-      { id: second.id, state: 'unavailable' },
+    expect(await states(service, OFFICER, [first.id, second.id])).toEqual([
+      { id: first.id, state: 'accepted', suggestion: null },
+      { id: second.id, state: 'unavailable', suggestion: null },
     ]);
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it('calls a card being confirmed waiting, even past its day, without the card or a report', async () => {
+    const { service, repo } = build();
+    const { created } = await askTwo(service, OFFICER);
+    repo.rows[0].status = 'accepting';
+    repo.rows[0].expires_at = new Date(NOW.getTime() - 1).toISOString();
+    expect(await states(service, OFFICER, [created[0].id])).toEqual([
+      { id: created[0].id, state: 'pending', suggestion: null },
+    ]);
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
   });
 
   it("tells nothing about another member's cards", async () => {
     const { service } = build();
     const { created } = await askTwo(service, OFFICER);
     expect(
-      await service.askCardStates(
-        CHAPTER,
+      await states(
+        service,
         OTHER,
         created.map((row) => row.id),
-        enabledModules,
       ),
     ).toEqual([]);
   });

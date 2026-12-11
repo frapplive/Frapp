@@ -106,26 +106,52 @@ describe("useAskCards", () => {
     expect(calls("/v1/ai/suggestions/states")).toHaveLength(0);
   });
 
-  it("never folds a fresh answer's two cards when another screen's refresh cancels the read (#7740)", async () => {
+  it("never folds a fresh answer's two cards when the read for them is cut short (#7740)", async () => {
     // The cached list was read before the answer made its cards. The read
-    // for them is cancelled by a decision elsewhere invalidating every
-    // suggestions list, which hands the old list back as if it had worked.
+    // for them is cut short (`cancelQueries`), which puts the old list back
+    // and hands it to `refetch()` as if it had worked.
     let releaseSlow!: (reply: Reply) => void;
     const slow = new Promise<Reply>((resolve) => (releaseSlow = resolve));
-    serve([listOf(), slow, listOf("a", "b")]);
+    serve(
+      [listOf(), slow, listOf()],
+      [
+        ok({
+          items: [
+            { id: "a", state: "pending", suggestion: { id: "a" } },
+            { id: "b", state: "pending", suggestion: { id: "b" } },
+          ],
+        }),
+      ],
+    );
     const view = setup();
     const ids = ["a", "b"];
     const { result } = renderHook(() => useAskCards(ids), view);
     await waitFor(() => expect(calls("/v1/ai/suggestions")).toHaveLength(2));
     await act(async () => {
-      await view.queryClient.invalidateQueries({
+      await view.queryClient.cancelQueries({
         queryKey: ["ai", "suggestions", "chapter-1"],
       });
     });
-    releaseSlow(listOf());
+    releaseSlow(listOf("a", "b"));
     await waitFor(() => expect(result.current.settled).toBe(true));
     expect([...result.current.byId.keys()].sort()).toEqual(["a", "b"]);
     expect(result.current.ends.size).toBe(0);
+  });
+
+  it("draws a card live from the server when the list lacks it but it still waits", async () => {
+    serve(
+      [listOf()],
+      [
+        ok({
+          items: [{ id: "s1", state: "pending", suggestion: { id: "s1" } }],
+        }),
+      ],
+    );
+    const ids = ["s1"];
+    const { result } = renderHook(() => useAskCards(ids), setup());
+    await waitFor(() => expect(result.current.byId.has("s1")).toBe(true));
+    expect(result.current.settled).toBe(true);
+    expect(result.current.failed).toBe(false);
   });
 
   it("keeps a card the server says still waits unread, with a retry, never gone", async () => {

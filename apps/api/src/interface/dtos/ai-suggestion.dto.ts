@@ -951,6 +951,14 @@ export class AskCardStateDto {
       '`pending` still waiting; `accepted` or `dismissed` decided; `expired` ran out; `unavailable` waiting but the caller can no longer act on it.',
   })
   state: AskCardState;
+
+  @ApiProperty({
+    type: () => AiSuggestionDto,
+    nullable: true,
+    description:
+      'The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed).',
+  })
+  suggestion: AiSuggestionDto | null;
 }
 
 export class AskCardStatesDto {

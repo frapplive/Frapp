@@ -201,7 +201,7 @@ export const ACT_COPY = {
   gone: "No longer waiting. Ask again to redo it.",
   /** A card decided or run out before this screen saw it (#7740). */
   gone_accepted: "Already confirmed.",
-  gone_dismissed: "Already dismissed. Nothing was changed.",
+  gone_dismissed: "Already dismissed.",
   gone_expired: "Expired after a day. Ask again to redo it.",
   gone_unavailable: "You can't confirm this any more. Nothing was changed.",
   cancelled: "Dismissed. Nothing was changed.",

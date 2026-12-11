@@ -612,7 +612,7 @@ describe("AskAnswerCards", () => {
     expect(screen.queryByTestId("ask-card-fold")).toBeNull();
     state.retry.mockClear();
     fireEvent.click(
-      screen.getAllByRole("button", { name: ASK_CARDS_COPY.retry })[0],
+      screen.getAllByRole("button", { name: ASK_CARDS_COPY.retry })[0]!,
     );
     expect(state.retry).toHaveBeenCalledTimes(1);
   });

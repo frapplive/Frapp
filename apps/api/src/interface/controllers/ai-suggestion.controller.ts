@@ -135,13 +135,20 @@ export class AiSuggestionController {
     @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
     @Query() query: AskCardStatesQueryDto,
   ): Promise<AskCardStatesDto> {
+    const items = await this.suggestions.askCardStates(
+      chapterId,
+      userId,
+      query.ids,
+      enabledModules,
+    );
     return {
-      items: await this.suggestions.askCardStates(
-        chapterId,
-        userId,
-        query.ids,
-        enabledModules,
-      ),
+      items: items.map((item) => ({
+        id: item.id,
+        state: item.state,
+        suggestion: item.suggestion
+          ? AiSuggestionDto.from(item.suggestion)
+          : null,
+      })),
     };
   }
 

@@ -43665,11 +43665,22 @@
               "unavailable"
             ],
             "description": "`pending` still waiting; `accepted` or `dismissed` decided; `expired` ran out; `unavailable` waiting but the caller can no longer act on it."
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
           }
         },
         "required": [
           "id",
-          "state"
+          "state",
+          "suggestion"
         ]
       },
       "AskCardStatesDto": {

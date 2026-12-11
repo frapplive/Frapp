@@ -717,20 +717,24 @@ export class AiSuggestionService {
   /**
    * Where each of the caller's own Ask cards stands now (#7740): the cards a
    * member asked Frapp for (source `request`, whose id is theirs), by id. A
-   * client reads it for a card its waiting list lacks, so the card folds with
-   * what really became of it instead of a guess. An id that isn't one of the
-   * caller's own Ask cards is left out, so nothing about anyone else's
-   * suggestion is told.
+   * client reads it for a card its waiting list lacks, so the card folds only
+   * with what really became of it. An id that isn't one of the caller's own
+   * Ask cards is left out, so nothing about anyone else's suggestion is told.
    *
-   * A card still waiting and open to the caller should have been on their
-   * list; that is reported (codes only), since it is the fault #7740 hid.
+   * A card still waiting that the caller can act on comes back whole, so the
+   * client draws it live however its list read went; that it was missing is
+   * reported (codes only), because a client asks only after a list without
+   * it. One being confirmed right now (`accepting`) is waiting too, whatever
+   * its expiry, as `refusal` treats it, and comes back without the card.
    */
   async askCardStates(
     chapterId: string,
     userId: string,
     ids: readonly string[],
     enabledModules: EnabledModules | null,
-  ): Promise<{ id: string; state: AskCardState }[]> {
+  ): Promise<
+    { id: string; state: AskCardState; suggestion: AiSuggestion | null }[]
+  > {
     const rows = await this.repo.findForSource(
       chapterId,
       { type: 'request', id: userId },
@@ -739,8 +743,8 @@ export class AiSuggestionService {
     const now = this.now().getTime();
     const waiting = rows.filter(
       (row) =>
-        (row.status === 'pending' || row.status === 'accepting') &&
-        new Date(row.expires_at).getTime() > now,
+        row.status === 'accepting' ||
+        (row.status === 'pending' && new Date(row.expires_at).getTime() > now),
     );
     const open = new Set(
       (await this.visibleTo(chapterId, userId, waiting, enabledModules)).map(
@@ -748,24 +752,24 @@ export class AiSuggestionService {
       ),
     );
     return rows.map((row) => {
+      const end = (state: AskCardState) => ({
+        id: row.id,
+        state,
+        suggestion: null,
+      });
       if (row.status === 'accepted' || row.status === 'dismissed') {
-        return { id: row.id, state: row.status };
+        return end(row.status);
       }
-      if (!waiting.includes(row)) return { id: row.id, state: 'expired' };
-      if (!open.has(row.id)) return { id: row.id, state: 'unavailable' };
-      if (row.status === 'pending') {
-        reportSwallowed(
-          this.logger,
-          'an Ask card missing from its list',
-          () => ({
-            message: 'Waiting Ask card missing from the asker’s list',
-            fingerprint: ['ai-ask-card-missing-from-list'],
-            level: 'warning',
-            tags: { kind: row.kind },
-          }),
-        );
-      }
-      return { id: row.id, state: 'pending' };
+      if (!waiting.includes(row)) return end('expired');
+      if (!open.has(row.id)) return end('unavailable');
+      if (row.status === 'accepting') return end('pending');
+      reportSwallowed(this.logger, 'an Ask card missing from its list', () => ({
+        message: 'Waiting Ask card missing from the asker’s list',
+        fingerprint: ['ai-ask-card-missing-from-list'],
+        level: 'warning',
+        tags: { kind: row.kind },
+      }));
+      return { id: row.id, state: 'pending', suggestion: row };
     });
   }
 
