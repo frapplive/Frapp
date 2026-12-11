@@ -75,6 +75,53 @@ export const WHATS_NEW_HOST_WORDS = {
   seeAll: "See all updates",
 } as const;
 
+/**
+ * The What's new page (web) and screen (phone), 3H (#7693; boards
+ * P3HWhatsNew, P3HPhoneWhatsNew): its search's placeholder, counting the
+ * changes it covers.
+ */
+export const WHATS_NEW_PAGE_WORDS = {
+  title: SHELL_WORDS.whatsNew,
+  search: (count: number) => `Search ${count} changes`,
+} as const;
+
+/**
+ * The new Frapp's error page and screen (#6447; 3H #7693, boards P3HError
+ * and P3HPhoneError): the same words on web and the phone, so a failure
+ * reads one way on both. `offline` and `reload` are web's stale-chunk case.
+ */
+export const FRAPP_ERROR_WORDS = {
+  label: "Something went wrong",
+  broke: "Something broke on our side",
+  brokeLine: "The error has been reported. Trying again usually clears it.",
+  offline: "This page couldn't load",
+  offlineLine: "You're offline. Try again once you're back.",
+  reload: "Reload",
+} as const;
+
+/**
+ * A page or screen of the new Frapp on its way (3H, #7693): what a screen
+ * reader hears over its still shape, naming the page when it is known.
+ */
+export const LOADING_WORDS = {
+  label: "Loading",
+  page: (title: string) => `Loading ${title}`,
+} as const;
+
+/**
+ * The new Frapp's page for an address it has no page at (3H, #7693; boards
+ * P3HNotFound, P3HPhoneNotFound): one line and the one way on, to where the
+ * app opens. Web says page and the phone says screen, as each app speaks.
+ */
+export const NOT_FOUND_WORDS = {
+  title: "Page not found",
+  phoneTitle: "Not found",
+  line: "This page doesn't exist, or it moved.",
+  phoneLine: "This screen doesn't exist, or it moved.",
+  goHome: "Go to Messages",
+  phoneGoHome: "Go to Chat",
+} as const;
+
 export type ShellAccess = {
   /** The member's permissions in the open chapter. */
   permissions: readonly string[] | null | undefined;

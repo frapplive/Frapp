@@ -59,10 +59,13 @@ export function createSupabaseDispatcher(keepAliveMs?: number): Agent {
  * /v1/bootstrap`, several reads) 1.7 s at p95 (#7112, 2026-12-06). The
  * heavier RPCs (`rollover_semester`, `anonymize_user`, `purge_expired_pnms`,
  * the corpus writes) were not measured: each is scoped to one chapter or
- * batched, so 30 s is assumed to cover them, not shown to. Giving up doesn't
- * stop a statement Postgres is already running (no `statement_timeout` is set
- * for the service role), so such an RPC that ran past the bound would commit
- * while its caller reports a failure.
+ * batched, so 30 s is assumed to cover them, not shown to. Postgres cuts a
+ * PostgREST statement off first: PostgREST logs in as `authenticator`, whose
+ * role setting `statement_timeout = 8s` still holds after it switches to
+ * `service_role`. Such a statement is cancelled and rolled back with
+ * 57014, which the caller sees as a failed call (#7719: a channel delete hit
+ * it on staging; a local service-role RPC sleeping 10 s was cancelled at
+ * 8.0 s, 2026-12-11). So this bound only fires on a stall outside Postgres.
  *
  * The bound is per call. A caller that answers a failed call with a second
  * read (`ChapterGuard`'s `lookupAppUser` after `get_request_context` fails)

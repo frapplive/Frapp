@@ -23,13 +23,29 @@ vi.mock("expo-router", () => ({
     ({ children }: { children?: unknown }) => children ?? null,
     { Screen: "Stack.Screen" },
   ),
+  Tabs: Object.assign(
+    ({ children }: { children?: unknown }) => children ?? null,
+    { Screen: "Tabs.Screen" },
+  ),
   useRouter: () => router,
 }));
+vi.mock("@/frapp/shell/tab-bar", () => ({ ShellTabBar: "ShellTabBar" }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
 vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
+vi.mock("@/frapp/fonts", () => ({
+  FrappFonts: ({ children }: { children?: unknown }) => children ?? null,
+}));
+vi.mock("@/frapp/shell/loading-screen", () => ({
+  LoadingScreen: "LoadingScreen",
+}));
+vi.mock("@/frapp/root/frapp-error", () => ({
+  FrappLayoutError: "FrappLayoutError",
+  frappStackScreenLayout: () => null,
+  frappTabScreenLayout: () => null,
+}));
 vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
@@ -37,9 +53,15 @@ vi.mock("@/frapp/shell/new-frapp-notice", () => ({
   NewFrappNotice: "NewFrappNotice",
 }));
 
-import { Stack } from "expo-router";
+import { Stack, Tabs } from "expo-router";
+import {
+  frappStackScreenLayout,
+  frappTabScreenLayout,
+} from "@/frapp/root/frapp-error";
+import NewFrappTabs from "@/app/(app)/(frapp)/x/(tabs)/_layout";
 import { channelScreenOptions } from "@/frapp/shell/stack";
 import NewFrappLayout, {
+  ErrorBoundary,
   unstable_settings,
 } from "@/app/(app)/(frapp)/x/_layout";
 
@@ -59,9 +81,12 @@ describe("the new Frapp's route guard on the phone", () => {
     return tree!;
   };
 
-  it("draws nothing, and goes nowhere, while the switch is read", () => {
+  it("draws the still shape of a screen, and goes nowhere, while the switch is read (3H, #7693)", () => {
     read.value = { isPending: true };
-    expect(draw().toJSON()).toBeNull();
+    const drawn = draw();
+    const provider = drawn.root.findByType("FrappUi" as never);
+    expect(provider.findAllByType("LoadingScreen" as never)).toHaveLength(1);
+    expect(drawn.root.findAllByType("FrappShell" as never)).toHaveLength(0);
     expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
@@ -98,6 +123,24 @@ describe("the new Frapp's route guard on the phone", () => {
     expect(drawn.root.findAllByType("NewFrappNotice" as never)).toHaveLength(1);
   });
 
+  it("draws the new look's error in place of the layout when it throws (3H, #7693)", () => {
+    const retry = vi.fn();
+    const error = new Error("boom");
+    act(() => {
+      tree = create(<ErrorBoundary error={error} retry={retry} />);
+    });
+    const fallback = tree!.root.findByType("FrappLayoutError" as never);
+    expect(fallback.props).toMatchObject({ error, retry });
+  });
+
+  it("puts each of the four tabs in the new look's own error boundary (3H, #7693)", () => {
+    act(() => {
+      tree = create(<NewFrappTabs />);
+    });
+    const tabs = tree!.root.findByType(Tabs as never);
+    expect(tabs.props.screenLayout).toBe(frappTabScreenLayout);
+  });
+
   it("opens the stack on the tabs, so a link to a pushed screen has them under it", () => {
     expect(unstable_settings).toEqual({ anchor: "(tabs)" });
   });
@@ -105,6 +148,8 @@ describe("the new Frapp's route guard on the phone", () => {
   it("puts every new route in one stack that goes back by the platform's gesture", () => {
     read.value = { isPending: false, data: { allowed: true, on: true } };
     const stack = draw().root.findByType(Stack as never);
+    // Each pushed screen in the new look's own error boundary (3H, #7693).
+    expect(stack.props.screenLayout).toBe(frappStackScreenLayout);
     expect(stack.props.screenOptions).toMatchObject({
       headerShown: false,
       gestureEnabled: true,

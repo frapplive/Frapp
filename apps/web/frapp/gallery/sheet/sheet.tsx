@@ -17,7 +17,8 @@ import { WhatsNewSheet } from "./whats-new";
  * one look before any is built. Opened at `/gallery?sheet=<screen>`; the
  * captures in `spec/ui/reference/app/` are taken from here. Nothing on the
  * sheet is wired to data: it is a proposal, deleted when its screens are
- * built (#6458's steps 1 to 9).
+ * built (#6458's steps). Step 1 (#7693) built What's new, the system pages
+ * and the shell's notices, so theirs are gone.
  */
 export const SHEET_SCREENS: readonly {
   key: string;

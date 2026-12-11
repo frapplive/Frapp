@@ -178,6 +178,15 @@ const NEW_TREE_OUTSIDE_DASHBOARD: Readonly<Record<string, string>> = {
     "Start a council, served at /start-council, today's (auth) page.",
 };
 
+/**
+ * The new tree's catch-all (3H, #7693): an address under one it serves with
+ * no page of its own draws the new not-found page inside the shell. It is
+ * no member's page, so it has no address of its own.
+ */
+const NEW_TREE_SYSTEM: Readonly<Record<string, string>> = {
+  "/x/[...missing]": "The not-found page, for any address no page answers.",
+};
+
 const NEW_TREE_ROUTES = dashboardRoutes(
   path.resolve(__dirname, "../../app/(frapp)"),
 );
@@ -218,7 +227,8 @@ const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
     !(route in NEW_TREE_PREVIEW_ONLY) &&
     !(route in NEW_TREE_NEW_ADDRESS) &&
     !(route in NEW_TREE_PUBLIC) &&
-    !(route in NEW_TREE_OUTSIDE_DASHBOARD),
+    !(route in NEW_TREE_OUTSIDE_DASHBOARD) &&
+    !(route in NEW_TREE_SYSTEM),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
 const keptValues: Readonly<
@@ -250,6 +260,10 @@ describe("every new-tree page has an address", () => {
   );
 
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
+    expect(NEW_TREE_ROUTES).toContain(route);
+  });
+
+  it.each(Object.keys(NEW_TREE_SYSTEM))("%s is still a page", (route) => {
     expect(NEW_TREE_ROUTES).toContain(route);
   });
 

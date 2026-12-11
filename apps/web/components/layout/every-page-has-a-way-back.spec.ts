@@ -103,6 +103,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "The withdraw link's page, opened from an email with no account.",
   "/x/recruitment/confirm":
     "The bid confirmation, opened from an email with no account.",
+  // The new tree's catch-all (3H, #7693): it only calls `notFound()`, so the
+  // shell draws `x/not-found.tsx`, which has its own header and the one way
+  // on to Messages; the sidebar beside it is the way anywhere else.
+  "/x/[...missing]":
+    "Any address no page answers: the not-found page, inside the shell.",
   // Start a council (3H step 3, #7695): outside the shell, since a founder
   // may have no chapter yet (`app/(frapp)/(standalone)/x/layout.tsx`). Its
   // own pane's X goes back to Messages, or to joining with no space.
@@ -156,12 +161,11 @@ describe("every new-tree page is in the new shell's table", () => {
     "%s draws its header from the table, by its own address",
     (route) => {
       // The header (the title, and the close where the page closes) is
-      // drawn from the table by whatever the page hands its address to: the
-      // placeholder today, the page's own header once its stage builds it.
-      // Either way the file names the address it is served at.
+      // drawn from the table by the page's own header, by its address: the
+      // file names the address it is served at and reads the table.
       const source = newTreePageSource(route);
       expect(source).toContain(`"${realPathFor(route)}"`);
-      expect(source).toMatch(/PlaceholderPage|shellPage\(/);
+      expect(source).toMatch(/shellPage\(/);
     },
   );
 

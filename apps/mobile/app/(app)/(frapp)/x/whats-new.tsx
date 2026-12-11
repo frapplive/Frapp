@@ -1,7 +1,6 @@
-import { SHELL_WORDS } from "@repo/validation";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { WhatsNewScreen } from "@/frapp/shell/whats-new-screen";
 
-/** What's new, until its stage of the cutover builds it. */
+/** What's new, the whole list with a search (3H, #7693). */
 export default function NewFrappWhatsNew() {
-  return <PlaceholderScreen title={SHELL_WORDS.whatsNew} />;
+  return <WhatsNewScreen />;
 }

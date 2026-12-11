@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router";
+import { frappTabScreenLayout } from "@/frapp/root/frapp-error";
 import { color } from "@/frapp/theme";
 import { TAB_KEYS } from "@/frapp/shell/places";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
@@ -15,6 +16,8 @@ export default function NewFrappTabs() {
     <Tabs
       initialRouteName="chat"
       backBehavior="initialRoute"
+      // Each tab in its own boundary, in the new look (3H, #7693).
+      screenLayout={frappTabScreenLayout}
       screenOptions={{
         headerShown: false,
         sceneStyle: { backgroundColor: color.ground },

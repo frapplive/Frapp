@@ -149,7 +149,7 @@ A section that folds shows a chevron after its name.
 
 A button that is only a symbol, for the symbols people already know (principle 18).
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
-On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). The phone has no link form; its Save is an `IconButton`.
+On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is an `IconButton`.
 
 ### NewButton
 
@@ -326,7 +326,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 ### Viewer
 
-One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and later a task's.
+One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the dim, the surface, the focus and closing.
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a press on the dim that starts and ends there close it; on closing the focus goes back to the thing it was showing.
