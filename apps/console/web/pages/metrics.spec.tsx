@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { MetricsData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 
 const plan = (plan: number, issue: number, word: string) => ({ plan, issue, title: `Issue ${issue}`, word, href: `/issues/${issue}` });
 const meter = (percent: number) => ({

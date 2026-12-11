@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { DesktopDevice, PhoneDevice, WebDevice } from "../../components/site/devices";
+import { AppsGlows, DevicePair, DeviceStage } from "../../components/site/devices";
+import { AndroidCredit, PLATFORM_ICONS } from "../../components/site/platform-icons";
 import { SiteShell } from "../../components/site/site-shell";
 import { WaitlistForm } from "../../components/site/waitlist-form";
 import { routeMetadata } from "../../lib/route-metadata";
 import { PLATFORMS } from "../../lib/site";
-import { Glow } from "../../components/site/glow";
 
 export const metadata: Metadata = routeMetadata({
   title: "Apps · Frapp",
@@ -32,34 +32,24 @@ export default function AppsPage() {
 
       <section className="wrap apps-show">
         <div className="pn apps-pn only-wide">
-          <Glow style={{ width: 760, height: 760, left: -220, top: -340, background: "#4b3b86", opacity: 0.85 }} />
-          <Glow style={{ width: 520, height: 520, left: 420, bottom: -340, background: "#8f4e3d", opacity: 0.55 }} />
-          <Glow style={{ width: 620, height: 620, right: -220, top: -200, background: "#23636e", opacity: 0.8 }} />
-          <div className="apps-devices" aria-hidden="true">
-            <div style={{ width: 174 }}>
-              <PhoneDevice />
-            </div>
-            <div style={{ width: 540 }}>
-              <DesktopDevice />
-            </div>
-            <div style={{ width: 400 }}>
-              <WebDevice />
-            </div>
-          </div>
+          <AppsGlows />
+          <DeviceStage />
         </div>
-        <div className="devpair only-narrow" aria-hidden="true">
-          <div className="dk">
-            <DesktopDevice />
-          </div>
-          <div className="pk">
-            <PhoneDevice />
-          </div>
+        <div className="only-narrow">
+          <DevicePair />
         </div>
         <ul className="pl5" aria-label="Platforms">
-          {PLATFORMS.map((p) => (
-            <li key={p}>{p}</li>
-          ))}
+          {PLATFORMS.map((p) => {
+            const Icon = PLATFORM_ICONS[p];
+            return (
+              <li key={p}>
+                <Icon size={26} />
+                {p}
+              </li>
+            );
+          })}
         </ul>
+        <AndroidCredit />
       </section>
     </SiteShell>
   );

@@ -7,7 +7,7 @@ import type { FindData, ShellData } from "./routes.js";
 import { BAR_AFTER_MS } from "./shell/top-bar.js";
 import { answer, drawApp, liveStream } from "./testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 2, work: 1, incident: true, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 1, incident: true, agents: [], moreAgents: 0 };
 const AGENT = { id: "a1", label: "Frapp Devs Admin", on: "#7176 Console rebuild 2", words: "Working", symbol: "run", needsPerson: true } as const;
 const found = (...titles: string[]): FindData => ({
   results: titles.map((title, index) => ({ number: 12 + index, title, pull: index % 2 === 1, word: index % 2 === 1 ? "Draft" : "In review", symbol: "wt", href: index % 2 === 1 ? `/pulls/${12 + index}` : `/issues/${12 + index}` })),
@@ -32,14 +32,13 @@ describe("a link", () => {
 });
 
 describe("the sidebar", () => {
-  it("lists the six places in order, each going where its name says", async () => {
+  it("lists the places in order, each going where its name says, with no Inbox (#7600)", async () => {
     answer(READS);
     liveStream();
     drawApp("/find");
     await screen.findByText("octo-owner");
     const places = [...document.querySelectorAll(".sbp a")].map((row) => [row.querySelector(".el")?.textContent, row.getAttribute("href")]);
     expect(places).toEqual([
-      ["Inbox", "/inbox"],
       ["Work", "/work"],
       ["Roadmap", "/roadmap"],
       ["Metrics", "/metrics"],
@@ -55,7 +54,7 @@ describe("the sidebar", () => {
     drawApp("/find");
     await screen.findByText("octo-owner");
     const badge = (title: string) => [...document.querySelectorAll(".sbp a")].find((row) => row.querySelector(".el")?.textContent === title)?.querySelector(".ct")?.textContent ?? null;
-    expect([badge("Inbox"), badge("Work"), badge("Roadmap")]).toEqual(["2", "1", null]);
+    expect([badge("Work"), badge("Roadmap")]).toEqual(["1", null]);
     expect(screen.getByRole("img", { name: "Open incident" })).toBeTruthy();
     expect(screen.queryByText("Running agents")).toBeNull();
   });

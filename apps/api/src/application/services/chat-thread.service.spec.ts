@@ -132,7 +132,7 @@ describe('ChatService.sendMessage into a thread', () => {
           .mentions,
         'resolveForSend',
       )
-      .mockResolvedValue(['mentioned-1'] as never);
+      .mockResolvedValue({ mentions: ['mentioned-1'], rolePicks: [] } as never);
 
     await send({ content: 'cc @Sam' });
 

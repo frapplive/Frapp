@@ -1,6 +1,6 @@
 /**
  * The tools for decision cards (src/cards.ts): the questions waiting for a
- * person, and answering one. They are the Inbox page as tools, so the
+ * person, and answering one. They are Work's cards as tools, so the
  * session a person speaks to can show the cards and answer them with that
  * person's words.
  */
@@ -62,7 +62,7 @@ export const CARD_TOOLS: Tool[] = [
     name: "ask",
     title: "Ask a person a question with a few answers",
     description:
-      `Ask the person you work for a question that is not a plan (a plan's question goes with post_plan): one question in about twelve words, 2 to 4 options each with a label of ${LABEL_MOST} characters at most and one sentence on what you will do if it is picked, exactly one recommended, with "recommended_because". A person can always type their own answer instead. It shows in the console's Inbox with the other cards. Then either stop and check in "blocked", or, when the step can be undone, set "carry_on" and carry on with your recommended option meanwhile. The answer comes to this session on its next check_in (or read it with get_card). If this session was started by the console and has stopped by the time a person answers, the answer starts a new session that picks your work up from your branch or pull request instead. At most ${ASK_OPEN_MOST} of your questions wait at once.`,
+      `Ask the person you work for a question that is not a plan (a plan's question goes with post_plan): one question in about twelve words, 2 to 4 options each with a label of ${LABEL_MOST} characters at most and one sentence on what you will do if it is picked, exactly one recommended, with "recommended_because". A person can always type their own answer instead. It shows on the console's Work page, in Needs you, with the other cards. Then either stop and check in "blocked", or, when the step can be undone, set "carry_on" and carry on with your recommended option meanwhile. The answer comes to this session on its next check_in (or read it with get_card). If this session was started by the console and has stopped by the time a person answers, the answer starts a new session that picks your work up from your branch or pull request instead. At most ${ASK_OPEN_MOST} of your questions wait at once.`,
     writes: true,
     about: "issue",
     keyed: true,
@@ -125,7 +125,7 @@ export const CARD_TOOLS: Tool[] = [
     name: "list_cards",
     title: "The questions waiting for a person",
     description:
-      'The decision cards waiting for an answer, from every account, newest first, as the Inbox page in the console lists them: who asks, on which issue, the question, its options with the recommended one marked, and whether the person you act for can answer it. A card about a plan names it: get_plan reads its words. Show a person the question and its options as they are, and take their pick to answer_card. "answered" true lists the ones answered lately instead.',
+      'The decision cards waiting for an answer, from every account, newest first, as the Work page in the console lists them: who asks, on which issue, the question, its options with the recommended one marked, and whether the person you act for can answer it. A card about a plan names it: get_plan reads its words. Show a person the question and its options as they are, and take their pick to answer_card. "answered" true lists the ones answered lately instead.',
     writes: false,
     input: { answered: { type: "boolean", description: "True for the cards answered lately, with their answers.", optional: true } },
     async run(context, args) {

@@ -7,7 +7,7 @@ import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
-import { returnedWords } from "./http/inbox-data.js";
+import { returnedWords } from "./http/card-data.js";
 import { startState } from "./http/start-pages.js";
 import { accountsData } from "./http/accounts-data.js";
 import { accountMarks } from "./http/marks.js";
@@ -1056,7 +1056,7 @@ describe("the pages for starting agents", () => {
     expect(top).toBeGreaterThan(-1);
     expect(top).toBeLessThan(frozen.text.indexOf("opened this"));
     // Released from here, since the Inbox stopped listing stalls (#7076), or another agent started from the Agents section.
-    expect(frozen.html).toMatch(/<div class="grp now">[\s\S]*?<form method="post" action="\/inbox\/stalls\/5\/release" data-once>[\s\S]*?>Release it<\/button><\/form><a class="btn gh sm" href="#agents">Start another agent<\/a>/);
+    expect(frozen.html).toMatch(/<div class="grp now">[\s\S]*?<form method="post" action="\/stalls\/5\/release" data-once>[\s\S]*?>Release it<\/button><\/form><a class="btn gh sm" href="#agents">Start another agent<\/a>/);
     expect(frozen.html).not.toContain('class="s run"');
     // The State block: Stalled leads, and the board's label is a small fact under it, never with the running symbol.
     const state = frozen.text.slice(frozen.text.indexOf("State Stuck"));

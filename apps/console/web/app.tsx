@@ -9,7 +9,7 @@ import { AgentsPage, HealthPage, UptimePage } from "./pages/health.js";
 import { HealthConnectPage, HealthDisconnectPage } from "./pages/health-connect.js";
 import { DeploysPage, ErrorsPage, SpeedPage } from "./pages/health-tabs.js";
 import { AgentPage, AgentsAtWorkPage } from "./pages/agents.js";
-import { AnsweredPage, InboxPage } from "./pages/inbox.js";
+import { AccessPage } from "./pages/health-access.js";
 import { MetricsPage } from "./pages/metrics.js";
 import { LessonEditPage, LessonPage, NewLessonPage, PlaybookPage } from "./pages/playbook.js";
 import { RoadmapPage } from "./pages/roadmap.js";
@@ -20,7 +20,7 @@ import { ROUTES, type MovedRoute } from "./routes.js";
 import { Shell } from "./shell/shell.js";
 
 /** The page each moved route draws. A route added to the table (routes.ts) does not compile until it has one here. */
-const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, work: WorkPage, metrics: MetricsPage, inbox: InboxPage, answered: AnsweredPage, health: HealthPage, "health-uptime": UptimePage, "health-agents": AgentsPage, "health-speed": SpeedPage, "health-errors": ErrorsPage, "health-deploys": DeploysPage, roadmap: RoadmapPage, agents: AgentsAtWorkPage, agent: AgentPage, playbook: PlaybookPage, "lesson-new": NewLessonPage, lesson: LessonPage, "lesson-edit": LessonEditPage, settings: SettingsPage, accounts: AccountsPage, "accounts-replace": AccountsReplacePage, "accounts-remove": AccountsRemovePage, "health-connect": HealthConnectPage, "health-disconnect": HealthDisconnectPage, gateway: GatewayPage, call: CallPage };
+const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, work: WorkPage, metrics: MetricsPage, health: HealthPage, "health-access": AccessPage, "health-uptime": UptimePage, "health-agents": AgentsPage, "health-speed": SpeedPage, "health-errors": ErrorsPage, "health-deploys": DeploysPage, roadmap: RoadmapPage, agents: AgentsAtWorkPage, agent: AgentPage, playbook: PlaybookPage, "lesson-new": NewLessonPage, lesson: LessonPage, "lesson-edit": LessonEditPage, settings: SettingsPage, accounts: AccountsPage, "accounts-replace": AccountsReplacePage, "accounts-remove": AccountsRemovePage, "health-connect": HealthConnectPage, "health-disconnect": HealthDisconnectPage, gateway: GatewayPage, call: CallPage };
 
 /**
  * The app's routes: the shell around every moved page. A page's loader waits

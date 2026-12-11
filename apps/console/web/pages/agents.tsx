@@ -81,7 +81,7 @@ function Group({ group }: { group: AgentsGroup }) {
  * Agents (#7402): what each agent is doing. "What needs to happen" groups the rows by what needs to happen next (what
  * waits on a person, what is working, what is stuck, and, folded, what finished today); "By epic" puts the unfinished
  * ones under the epic each works for. Both are addresses, so Back steps through them. A row opens its agent's page, or
- * its plan's card in the Inbox while that waits for a yes. The Claude accounts are Health › Agents', not this page's.
+ * its plan's card on Work while that waits for a yes. The Claude accounts are Health › Agents', not this page's.
  */
 export function AgentsAtWorkPage() {
   const [search] = useSearchParams();
@@ -192,7 +192,7 @@ function MessageBox({ data }: { data: AgentData }) {
 
 /**
  * One agent's page (#7402). What it told the console and did: its plan's card while that waits for a yes (answered here,
- * as in the Inbox), one thread of its notes and messages with a box to write to it, its newest calls, its state, what it
+ * as on Work), one thread of its notes and messages with a box to write to it, its newest calls, its state, what it
  * works on, the sessions before it on the same work, and its details. Its own Claude link opens only for its account, so
  * it is a menu item that says so.
  */

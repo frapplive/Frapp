@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: true, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: true, agents: [], moreAgents: 0 };
 
 const line = (label: string, value: string, over: Partial<HealthLine> = {}): HealthLine => ({ symbol: "ok", word: "Current", label, value, href: null, meter: null, actions: [], ...over });
 
@@ -138,7 +138,7 @@ function opened(at: string, reads: Record<string, unknown> = {}, write?: Paramet
 }
 
 describe("Health's tabs", () => {
-  it("are six addresses in the app, each a link that lands where it says", async () => {
+  it("are seven addresses in the app, each a link that lands where it says", async () => {
     opened("/health");
     const tabs = await screen.findByRole("navigation", { name: "Health views" });
     const links = within(tabs).getAllByRole("link");
@@ -149,6 +149,7 @@ describe("Health's tabs", () => {
       ["Errors", "/health/errors"],
       ["Deploys", "/health/deploys"],
       ["Agents", "/health/agents"],
+      ["Access", "/health/access"],
     ]);
     expect(within(tabs).getByRole("link", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
   });

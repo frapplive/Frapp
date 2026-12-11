@@ -4,14 +4,14 @@ import { useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
 import { Link } from "../link.js";
-import { INBOX_PATH, WORK_READ, type InboxAnswer, type InboxCard, type TaskDepth } from "../routes.js";
+import { cardAnswerPath, WORK_READ, type CardReply, type DecisionCard, type TaskDepth } from "../routes.js";
 import { Button } from "./button.js";
 import { Chip } from "./chip.js";
 import { Icon } from "./icon.js";
 import { StatusMark } from "./status-mark.js";
 
 /**
- * A decision card, as the Inbox and an agent's page (#7402) both draw it, and the press that answers it. One component,
+ * A decision card, as Work's rows (#7420, #7600) and an agent's page (#7402) draw it, and the press that answers it. One component,
  * so the two places cannot draw one card two ways.
  */
 
@@ -30,7 +30,7 @@ const askedAt = (iso: string) =>
   });
 
 /** One side of a plan's change: the state it names as a symbol, then its short label. */
-function Side({ side }: { side: InboxCard["changes"][number]["now"] }) {
+function Side({ side }: { side: DecisionCard["changes"][number]["now"] }) {
   return (
     <span className="cs">
       {side.mark ? <StatusMark symbol={side.mark.symbol} word={side.mark.word} /> : null}
@@ -40,10 +40,10 @@ function Side({ side }: { side: InboxCard["changes"][number]["now"] }) {
 }
 
 export interface CardProps {
-  card: InboxCard;
+  card: DecisionCard;
   pressing: Pressing;
   refused: string | null;
-  onAnswer: (card: InboxCard, answer: number | "text", fields: Record<string, string>) => void;
+  onAnswer: (card: DecisionCard, answer: number | "text", fields: Record<string, string>) => void;
 }
 
 /**
@@ -231,12 +231,12 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
 }
 
 /**
- * Answering a card: `POST /inbox/<id>/answer` in JSON. A yes that starts or queues a build lands on its row of the Work
+ * Answering a card: `POST /cards/<id>/answer` in JSON. A yes that starts or queues a build lands on its row of the Work
  * page, or, on the Work page itself (`stay`), is handed where the build went, to say on its row (#7420); any other answer
  * says what came of it. A refusal is said on the card, or, when the card has gone from the page's read (a newer plan
  * replaced it, or it was built meanwhile), as the page's problem, so a press never ends in silence.
  */
-export function useCardAnswer({ reread, stillShown, stay }: { reread: () => Promise<unknown>; stillShown: (card: number) => boolean; stay?: (card: InboxCard, words: string | null) => void }) {
+export function useCardAnswer({ reread, stillShown, stay }: { reread: () => Promise<unknown>; stillShown: (card: number) => boolean; stay?: (card: DecisionCard, words: string | null) => void }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [pressing, setPressing] = useState<Pressing>(null);
@@ -244,18 +244,18 @@ export function useCardAnswer({ reread, stillShown, stay }: { reread: () => Prom
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const answer = async (card: InboxCard, chosen: number | "text", fields: Record<string, string>) => {
+  const answer = async (card: DecisionCard, chosen: number | "text", fields: Record<string, string>) => {
     if (pressing !== null) return;
     setPressing({ card: card.id, answer: chosen });
     setRefused(null);
     setProblem(null);
     setNotice(null);
-    let said: InboxAnswer | null = null;
+    let said: CardReply | null = null;
     let status = 0;
     try {
-      const response = await postForm(`${INBOX_PATH}/${card.id}/answer`, fields);
+      const response = await postForm(cardAnswerPath(card.id), fields);
       status = response.status;
-      said = (await response.json().catch(() => null)) as InboxAnswer | null;
+      said = (await response.json().catch(() => null)) as CardReply | null;
     } catch {
       said = { problem: "The console did not answer." };
     }

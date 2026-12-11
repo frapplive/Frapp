@@ -18,8 +18,8 @@ import { rowsOf, TEXT_MOST, workTitle, type AgentRow, type Message, type Note, t
 import { SESSION_STATES, START_WORD, type SessionState } from "../facts.js";
 import type { AnyKind } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
-import { agentHref, gatewayHref, workIssueHref, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
-import { inboxCard } from "./inbox-data.js";
+import { agentHref, gatewayHref, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
+import { cardHref, cardView } from "./card-data.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, startLead, writtenDate } from "./pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
@@ -55,14 +55,23 @@ const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = {
 /** Where an agent's calls are read in the log. */
 export const callsHref = (agent: Pick<WorkingAgent, "id">) => gatewayHref({}, { session: agent.id });
 
-/** Where a row opens: a plan waiting for a yes opens its row on the Work page, where it is reviewed (#7420); anything else the agent's page. */
-export const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card && agent.workingOn !== null ? workIssueHref(agent.workingOn) : agentHref(agent.id));
+/**
+ * Where a row opens: a plan waiting for a yes opens its row on the Work page, where it is reviewed (#7420), for a reader who
+ * may answer it; for anyone else, and for anything else, the agent's page, which draws the card read-only (#7385).
+ */
+export const rowHref = (agent: WorkingAgent, reader: Reader) =>
+  agent.planWaiting?.card && agent.workingOn !== null
+    ? cardHref({ id: agent.planWaiting.card, issue: agent.workingOn, onIssueRow: true, byGithubId: agent.githubId }, reader, agentHref(agent.id))
+    : agentHref(agent.id);
+
+/** Who reads the Agents page: whether they may answer a plan decides where its row leads. */
+type Reader = { githubId: number; owner: boolean };
 
 /** One row: its work, its account, the sentence for its state, its stages, for whom, and its last call. */
-export function agentsRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>, now: Date): AgentsRow {
+export function agentsRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>, reader: Reader, now: Date): AgentsRow {
   return {
     id: agent.id,
-    href: rowHref(agent),
+    href: rowHref(agent, reader),
     title: workTitle(agent),
     named: agent.workingOn !== null,
     number: agent.workingOn,
@@ -87,18 +96,19 @@ const group = (key: string, title: string, rows: readonly AgentsRow[], more: Par
  * (left out when nothing is), and, folded, what finished. "By epic" is the second view: the same rows that are not
  * finished, under the epic each is working for.
  */
-export function agentsAtWorkData(agents: readonly WorkingAgent[], now: Date, view: AgentsView): AgentsAtWorkData {
+export function agentsAtWorkData(agents: readonly WorkingAgent[], now: Date, view: AgentsView, reader: Reader): AgentsAtWorkData {
   const rows = rowsOf(agents);
   if (view === "epic")
     return {
       view,
       groups: byEpic(
         rows.filter((row) => !row.summary.finished),
+        reader,
         now,
       ),
     };
   const groups = SESSION_STATES.flatMap((state) => {
-    const of = rows.filter((row) => row.summary.now === state).map((row) => agentsRow(row, now));
+    const of = rows.filter((row) => row.summary.now === state).map((row) => agentsRow(row, reader, now));
     if (state === "finished") return of.length ? [group(state, GROUP_TITLE.finished, of, { folded: true })] : [];
     if (state === "stuck" && of.length === 0) return [];
     return [group(state, GROUP_TITLE[state], of, { empty: GROUP_EMPTY[state] })];
@@ -107,18 +117,18 @@ export function agentsAtWorkData(agents: readonly WorkingAgent[], now: Date, vie
 }
 
 /** The rows under the epic each is working for: what has an epic first, what names no issue last. */
-function byEpic(rows: readonly AgentRow[], now: Date): AgentsGroup[] {
+function byEpic(rows: readonly AgentRow[], reader: Reader, now: Date): AgentsGroup[] {
   // Groups in the order of their most recent call: the list arrives newest first.
   const groups = new Map<string, { epic: Linked | null; named: boolean; rows: AgentsRow[] }>();
   for (const agent of rows) {
     const key = agent.epic ? `e${agent.epic.number}` : agent.workingOn === null ? "none" : "loose";
     const found = groups.get(key);
-    if (found) found.rows.push(agentsRow(agent, now));
+    if (found) found.rows.push(agentsRow(agent, reader, now));
     else
       groups.set(key, {
         epic: agent.epic,
         named: agent.workingOn !== null,
-        rows: [agentsRow(agent, now)],
+        rows: [agentsRow(agent, reader, now)],
       });
   }
   const order = (key: string) => (key === "none" ? 2 : key === "loose" ? 1 : 0);
@@ -224,7 +234,7 @@ export function agentData({ agent, notes, messages, calls, earlier, card, reader
     account: agent.label,
     sessionLink: agent.sessionLink,
     callsHref: callsHref(agent),
-    card: card?.state === "open" ? inboxCard(card, reader) : null,
+    card: card?.state === "open" ? cardView(card, reader) : null,
     thread,
     textMost: TEXT_MOST,
     calls: {

@@ -21,7 +21,9 @@ import { expect, test, type Page } from "@playwright/test";
  *     (Paul's rule: a main action is greyed out until its requirement is met).
  *  5. Under reduced motion every scene is already shown, with nothing
  *     waiting on a scroll to appear.
- *  6. `/joined`, which draws its steps only in the browser: the details form
+ *  6. At the end of a page the floating nav steps aside, so it never sits
+ *     over the closing form or the footer, and it returns on the way up.
+ *  7. `/joined`, which draws its steps only in the browser: the details form
  *     sends only what was typed, and a sign-up the API no longer knows offers
  *     a fresh join outside the details form.
  */
@@ -126,6 +128,23 @@ test("reduced motion shows every scene without a scroll", async ({ page }) => {
   );
   expect(hidden).toEqual([]);
 });
+
+for (const size of [
+  { width: 1440, height: 900, nav: ".navrow" },
+  { width: 390, height: 844, nav: ".bar.only-narrow" },
+]) {
+  test(`the nav steps aside at the page end at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.goto("/about", { waitUntil: "load" });
+    const nav = page.locator(size.nav).first();
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await expect(nav).not.toHaveClass(/\baway\b/);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(nav).toHaveClass(/\baway\b/);
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await expect(nav).not.toHaveClass(/\baway\b/);
+  });
+}
 
 test.describe("/joined", () => {
   // The token the waitlist form keeps (`lib/waitlist.ts`).

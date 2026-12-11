@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CallData, CallLine, CallRow, GatewayData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 const SESSION = "s".repeat(43);
 
 const line = (id: number, what: string, over: Partial<CallLine> = {}): CallLine => ({ id, href: `/settings/gateway/calls/${id}`, when: "2:14:07 PM", what, tool: true, symbol: "ok", word: "Done", ok: true, ms: "12 ms", ...over });

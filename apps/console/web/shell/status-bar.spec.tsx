@@ -49,7 +49,7 @@ const site = (key: string, name: string, symbol: "ok" | "bad" = "ok"): UptimeDat
 });
 
 const UPTIME: UptimeData = { rows: [site("api", "api.frapp.live"), site("web", "app.frapp.live"), site("api-staging", "api-staging.frapp.live", "bad")], from: "Nov 10", to: "Dec 9" };
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [{ id: "a", label: "Burner Account", on: "#7289", words: "Working", symbol: "run", needsPerson: false }], moreAgents: 4 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [{ id: "a", label: "Burner Account", on: "#7289", words: "Working", symbol: "run", needsPerson: false }], moreAgents: 4 };
 
 function drawBar() {
   vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));

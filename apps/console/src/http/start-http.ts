@@ -12,7 +12,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
-import type { Stall } from "../stalls.js";
+import { stuckNow, type Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
 import { again as doneAgain, done, noticeOf, type NoticeCode, type NoticeIds } from "./notice.js";
 import { messagePage } from "./pages.js";
@@ -21,7 +21,7 @@ import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
 import { type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
-import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
+import { buildOption, isWorkPlan, mayAnswer, type Card, type Cards } from "../cards.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
 import { canBeStarted, queueTileOf, startNowConfirm } from "../facts.js";
@@ -29,7 +29,7 @@ import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
 import { taskModels } from "../health.js";
 import { accountWhy, isDepth, NotStarted, type Depth, notStartable, START_KINDS, type Account, type StartKind, type Starts } from "../starts.js";
-import { item as readItem, type Item } from "../work.js";
+import { hrefOf, item as readItem, type Item } from "../work.js";
 import {
   ACCOUNTS_ADDRESS_PATH,
   ACCOUNTS_PATH,
@@ -43,6 +43,7 @@ import {
   setupStepOf,
   WORK_PATH,
   WORK_READ,
+  agentHref,
   workIssueHref,
   workRowHref,
   type AccountsAnswer,
@@ -55,13 +56,15 @@ import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines }
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { startFix } from "../fixes.js";
 import { pressesOn } from "../presses.js";
-import { chipOf, placedWords, workData, type MergedPull } from "./work-data.js";
+import { chipOf, placedWords, WAITS_READ, workData, type MergedPull } from "./work-data.js";
+import { CARDS_MOST } from "./card-http.js";
+import { cardHref } from "./card-data.js";
+import { waitingOn } from "../home.js";
 import type { FixView } from "../fixes.js";
 import { dayStart } from "../day.js";
 import type { PullRow } from "../work.js";
 import { incidentFacts, investigateView, startInvestigation } from "../investigations.js";
 import { accountsData, LIMIT_HOURS } from "./accounts-data.js";
-import { CARDS_PATH } from "./pages.js";
 import { issueAgents } from "./start-pages.js";
 
 /** Starting agents' setup at its address from before #7405 (`/settings/accounts/setup?label=&step=`), which agents and old pages still hand out. */
@@ -73,7 +76,7 @@ export interface StartHost {
   /** The start queue every start but a test goes through (queue.ts, #7018). */
   queue: Queue;
   /** The plans' cards: the Work page's Build answers one exactly as Review does (#7353, #7420). */
-  cards: Pick<Cards, "get" | "open" | "answer">;
+  cards: Pick<Cards, "get" | "open" | "answer" | "answered">;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
   /** Answers a React page's read or write as JSON. */
@@ -90,7 +93,7 @@ export interface StartHost {
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; confirm?: Confirm }): Promise<void>;
   /** The open pull requests with what each one's Fix draws (server.ts `fixesWithPresses`), and when GitHub was last copied. */
   openPulls(at: Date): Promise<{ pulls: readonly PullRow[]; fixes: ReadonlyMap<number, NonNullable<FixView>>; readAt: Date | null }>;
-  /** Whether this GitHub account is the owner (home.ts `personFor`): a gap's row links to the Inbox only for whoever it waits on. */
+  /** Whether this GitHub account is the owner (home.ts `personFor`): a gap's row links to Work or Health › Access only for whoever it waits on. */
   isOwner(githubId: number): boolean;
 }
 
@@ -139,6 +142,9 @@ export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, read
   const option = buildOption(card);
   return option === null ? null : { card, option };
 }
+
+/** More cards than are answered in one day: Done today lists the ones answered since the day began. */
+const ANSWERED_TODAY_MOST = 100;
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
 
@@ -201,7 +207,7 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const reader = { githubId: session.githubId, owner };
-    const [running, line, cap, accounts, stall, open, merged, cards] = await Promise.all([
+    const [running, line, cap, accounts, stall, open, merged, cards, answered] = await Promise.all([
       queue.runningStarts(),
       queue.line(),
       atATime(db),
@@ -209,8 +215,18 @@ export function createStartRoutes(host: StartHost) {
       stallSettings(db),
       host.openPulls(at),
       mergedToday(at),
-      host.cards.open(500, reader),
+      // What an answer to an agent's question does now is said on its options (#6887), so it is read with them.
+      host.cards.open(CARDS_MOST, reader, { answers: true }),
+      host.cards.answered(ANSWERED_TODAY_MOST),
     ]);
+    // What else waits on this reader (#7600, once the Inbox's): read as the sidebar reads it, with the cards' issues left out so a thing waits once.
+    const waiting = await waitingOn(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ, new Set(cards.map((card) => card.issue)));
+    // Restart on an agent's row only where the Stuck list offers it for the same claim (#7181): read only when one could be.
+    const quiet = new Set(waiting.stuck.rows.map((stall) => stall.number));
+    const candidates = waiting.agents.rows.flatMap((agent) => (agent.workingOn !== null && quiet.has(agent.workingOn) ? [agent.workingOn] : []));
+    const restartable = new Set(
+      candidates.length ? (await stuckNow(db, at)).flatMap((item) => (item.kind === "claim" && item.fix === "restart" && item.fixPull === null && candidates.includes(item.number) ? [item.number] : [])) : [],
+    );
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
     return workData({
       now: at,
@@ -220,6 +236,9 @@ export function createStartRoutes(host: StartHost) {
       running: running.map((start) => ({ start, said: tileOf(start, accounts, stall.flagHours, at) })),
       line,
       cards,
+      waiting,
+      restartable,
+      answered: answered.cards.filter((card) => card.answeredAt !== null && card.answeredAt >= dayStart(at)),
       pulls: open.pulls,
       fixes: open.fixes,
       merged,
@@ -260,7 +279,7 @@ export function createStartRoutes(host: StartHost) {
           : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
               .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
               .catch(() => []);
-      const html = issueAgents(session, found.number, { refusal, blockedBy, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
+      const html = issueAgents(session, found.number, { owner, refusal, blockedBy, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
       const line = nowLine(
         {
           number: found.number,
@@ -276,10 +295,20 @@ export function createStartRoutes(host: StartHost) {
         },
         at,
       );
-      // A plan's card is reviewed on its row of the Work page (#7420); an incident's finding is answered in the Inbox.
-      const cardHref = (card: number | null) => (incident ? (card ? `${CARDS_PATH}#card-${card}` : CARDS_PATH) : workIssueHref(found.number));
-      const drawn = line.action?.kind === "card" ? { ...line, action: { ...line.action, href: cardHref(line.action.card) } } : line;
-      return { html, now: drawn };
+      // Where the card is for this reader (#7385): a plan on its issue's row of Work, a finding on a row of its own there (#7600),
+      // for a reader who may answer it; for anyone else the planning agent's page, which draws it read-only, else this page's agents.
+      if (line.action?.kind !== "card") return { html, now: line };
+      const cardId = line.action.card;
+      const card = cardId !== null ? await host.cards.get(cardId) : null;
+      const planner = agents.find((agent) => agent.planWaiting?.card === cardId);
+      // With no card to read, who asked is not known: the owner, who answers any, finds it on Work; anyone else where the plan is drawn.
+      const elsewhere = planner ? agentHref(planner.id) : `${hrefOf(found)}#agents`;
+      const href = card
+        ? cardHref({ id: card.id, issue: found.number, onIssueRow: isWorkPlan(card), byGithubId: card.byGithubId }, { githubId: session.githubId, owner }, elsewhere)
+        : owner
+          ? workIssueHref(found.number)
+          : elsewhere;
+      return { html, now: { ...line, action: { ...line.action, href } } };
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {

@@ -767,7 +767,7 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect(first.sections.map((one) => [one.key, one.rows.length, one.empty])).toEqual([
       ["running", 1, "Nothing is running."],
       ["up_next", 0, "Nothing is in line."],
-      ["done", 0, "Nothing merged today."],
+      ["done", 0, "Nothing merged or answered today."],
     ]);
     await github.db.query("delete from console.github_items where number = 40");
     const second = await read();
