@@ -528,7 +528,7 @@ export function FindDialog({
                     close();
                     // The words go with the row: the page opens with them in
                     // its field (#7427).
-                    askHost?.keepDraft(letters);
+                    askHost?.handDraft(letters);
                     onNavigate(PAGE_PATHS.ask);
                   }}
                   className={cn(

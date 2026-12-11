@@ -10,13 +10,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { codeOf } from "@repo/api-sdk";
 import {
-  askHistoryKeys,
-  useActiveChapterId,
+  askHistoryRowMeta,
+  groupAskHistory,
   useAskConversations,
   useDeleteAskConversation,
-  useFrappClient,
+  useOpenAskConversation,
   useRenameAskConversation,
   type AskConversationRead,
   type AskConversationRow,
@@ -26,12 +25,9 @@ import {
   ASK_HISTORY_COPY,
   ASK_HISTORY_RENAME_MAX_LENGTH,
   ASK_HISTORY_SEARCH_FROM,
-  askHistoryTime,
   filterAskHistory,
-  groupAskHistory,
   type AskHistoryMade,
 } from "@repo/validation";
-import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
@@ -53,9 +49,6 @@ const MADE_ICONS: Record<AskHistoryMade, LucideIcon> = {
   task: CircleCheck,
   points: Star,
 };
-
-/** The server's word for a chat deleted or swept since the list was read. */
-const GONE_CODE = "ai.ask.conversation.not_found";
 
 /**
  * Ask History on the web (3E8, #7369; boards R11History, R15Ask's empty
@@ -89,22 +82,16 @@ export function AskHistoryPane({
   onCurrentDeleted: () => void;
   onClose?: () => void;
 }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const queryClient = useQueryClient();
   const list = useAskConversations();
   const rename = useRenameAskConversation();
   const remove = useDeleteAskConversation();
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<AskConversationRow | null>(null);
-  const [opening, setOpening] = useState<string | null>(null);
-  const [openFailure, setOpenFailure] = useState<{
-    id: string;
-    gone: boolean;
-  } | null>(null);
-  // A read the member walked away from (Back, another row) is not shown.
-  const latestOpen = useRef<string | null>(null);
+  // A read the member walked away from (Back, compose, Close) never opens:
+  // leaving this view unmounts it, which drops the read in flight.
+  const opener = useOpenAskConversation(onOpen);
+  const { opening, failure: openFailure } = opener;
 
   const rows = useMemo(() => list.data ?? [], [list.data]);
   const searching = rows.length > ASK_HISTORY_SEARCH_FROM;
@@ -112,44 +99,10 @@ export function AskHistoryPane({
     () => (searching ? filterAskHistory(rows, query) : rows),
     [rows, query, searching],
   );
-  const days = useMemo(() => groupAskHistory(shown, new Date()), [shown]);
-
-  async function open(id: string) {
-    latestOpen.current = id;
-    setOpening(id);
-    setOpenFailure(null);
-    try {
-      const { data, error } = await client.GET(
-        "/v1/ai/ask/conversations/{id}",
-        { params: { path: { id } } },
-      );
-      if (latestOpen.current !== id) return;
-      if (error || !data) {
-        const gone = codeOf(error) === GONE_CODE;
-        setOpenFailure({ id, gone });
-        if (gone && chapterId) {
-          void queryClient.invalidateQueries({
-            queryKey: askHistoryKeys.lists(chapterId),
-          });
-        }
-        return;
-      }
-      // Opening restarts its 90 days, so the list's order moves.
-      if (chapterId) {
-        void queryClient.invalidateQueries({
-          queryKey: askHistoryKeys.lists(chapterId),
-        });
-      }
-      onOpen(data);
-    } catch {
-      if (latestOpen.current === id) setOpenFailure({ id, gone: false });
-    } finally {
-      if (latestOpen.current === id) setOpening(null);
-    }
-  }
+  const days = useMemo(() => groupAskHistory(shown), [shown]);
 
   function back() {
-    latestOpen.current = null;
+    opener.cancel();
     onBack();
   }
 
@@ -181,7 +134,13 @@ export function AskHistoryPane({
         title={ASK_HISTORY_COPY.title}
         path={{ from: ASK_COPY.name, onBack: back }}
         action={
-          <IconButton label={ASK_COPY.new_conversation} onClick={onNew}>
+          <IconButton
+            label={ASK_COPY.new_conversation}
+            onClick={() => {
+              opener.cancel();
+              onNew();
+            }}
+          >
             <SquarePen aria-hidden="true" />
           </IconButton>
         }
@@ -233,7 +192,7 @@ export function AskHistoryPane({
                   onRetry={
                     openFailure.gone
                       ? undefined
-                      : () => void open(openFailure.id)
+                      : () => void opener.start(openFailure.id)
                   }
                   retryLabel={ASK_HISTORY_COPY.tryAgain}
                 />
@@ -267,7 +226,7 @@ export function AskHistoryPane({
                             row={row}
                             opening={opening === row.id}
                             current={row.id === currentId}
-                            onOpen={() => void open(row.id)}
+                            onOpen={() => void opener.start(row.id)}
                             onRename={() => setEditing(row.id)}
                             onDelete={() => setDeleting(row)}
                           />
@@ -347,10 +306,7 @@ function HistoryRow({
   return (
     <Row
       title={row.title}
-      meta={ASK_HISTORY_COPY.rowMeta(
-        askHistoryTime(row.last_opened_at),
-        row.questions,
-      )}
+      meta={askHistoryRowMeta(row)}
       onOpen={opening ? undefined : onOpen}
       current={current || opening}
       className={opening ? "fr:opacity-pressed" : undefined}

@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   signal: vi.fn<(askId: string, signal: string) => void>(),
   open: vi.fn<(chat: object) => void>(),
   conversationId: null as string | null,
+  handed: null as { text: string; count: number } | null,
 }));
 const toast = vi.hoisted(() => vi.fn());
 const copyText = vi.hoisted(() => vi.fn());
@@ -64,6 +65,8 @@ vi.mock("./ask-host", () => ({
     access: state.access,
     keptDraft: () => "",
     keepDraft: () => undefined,
+    handDraft: () => undefined,
+    handed: state.handed,
   }),
 }));
 vi.mock("../shell/use-shell-access", () => ({
@@ -75,7 +78,10 @@ vi.mock("../shell/use-shell-access", () => ({
     },
   }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  // The card fold's words and links are the real ones.
+  askCardResolutionLine: (await importOriginal<typeof import("@repo/hooks")>())
+    .askCardResolutionLine,
   ASK_STARTER_KEY_PREFIX: { web: "web-prefix" },
   askStarterStore: (options: { keyPrefix: string }) => ({
     keyPrefix: options.keyPrefix,
@@ -128,6 +134,7 @@ vi.mock("@repo/hooks", () => ({
   }),
   errorCopy: () => "Something went wrong.",
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
+  askCardResultLink: () => null,
   useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 
@@ -194,6 +201,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.rating = null;
     state.reason = null;
     state.conversationId = null;
+    state.handed = null;
     for (const mock of [
       state.ask,
       state.retry,
@@ -362,6 +370,42 @@ describe("New and Frapp Intelligence (3E4)", () => {
       screen.getByRole("button", { name: "Delete the open chat" }),
     );
     expect(state.reset).toHaveBeenCalled();
+  });
+
+  it("puts words Find hands over into the field while the page is open, and leaves History for them (#7427)", async () => {
+    const { rerender } = render(<AskPage />);
+    await userEvent.click(screen.getByRole("button", { name: "History" }));
+    state.handed = { text: "dues deadline", count: 1 };
+    rerender(<AskPage />);
+    expect(screen.queryByTestId("history")).toBeNull();
+    expect(field()).toHaveValue("dues deadline");
+  });
+
+  it("draws a kept turn that ended in a card no longer waiting, and offers no Think harder on a kept answer (#7369)", () => {
+    state.exchanges = [
+      turn({
+        id: "k1",
+        kept: true,
+        answer: null,
+        keptCard: { suggestionId: null },
+      }),
+      turn({
+        id: "k2",
+        question: "what is the fine for missing chapter",
+        kept: true,
+        askId: null,
+        answer: answer({
+          status: "not_found",
+          text: "",
+          citations: [],
+          sources: [],
+          ask_id: "kept-ask",
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(screen.getByText(/No longer waiting/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Think harder" })).toBeNull();
   });
 
   it("shows a kept answer that was taken out as one line, with nothing it read (#7369)", () => {

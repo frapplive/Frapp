@@ -1,28 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { codeOf, throwUnlessOk } from "@repo/api-sdk";
 import {
-  askHistoryKeys,
-  useActiveChapterId,
+  askHistoryRowMeta,
+  groupAskHistory,
   useAsk,
   useAskConversations,
   useDeleteAskConversation,
-  useFrappClient,
+  useOpenAskConversation,
   useRenameAskConversation,
-  type AskConversationRead,
   type AskConversationRow,
 } from "@repo/hooks";
 import {
   ASK_COPY,
   ASK_HISTORY_COPY,
-  ASK_HISTORY_MADE,
   ASK_HISTORY_RENAME_MAX_LENGTH,
   ASK_HISTORY_SEARCH_FROM,
-  askHistoryTime,
   filterAskHistory,
-  groupAskHistory,
   type AskHistoryMade,
 } from "@repo/validation";
 import { SHELL_PATHS } from "../shell/places";
@@ -40,28 +34,12 @@ import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useAskAccess } from "./ask-access";
 
-/** The server's answer for a chat that was deleted or has run out its 90 days. */
-const GONE_CODE = "ai.ask.conversation.not_found";
-
 /** The symbol each kind of thing a chat made shows on its row (R11History). */
 const MADE_SYMBOL: Record<AskHistoryMade, SymbolName> = {
   event: "event",
   task: "task",
   points: "gavePoints",
 };
-
-/** A row's second line: "9:34 PM · 6 questions". */
-function rowMeta(row: AskConversationRow): string {
-  return ASK_HISTORY_COPY.rowMeta(
-    askHistoryTime(row.last_opened_at),
-    row.questions,
-  );
-}
-
-/** What the chat made, in the shared order, for its symbols and its name. */
-function madeOf(row: AskConversationRow): AskHistoryMade[] {
-  return ASK_HISTORY_MADE.filter((kind) => row.made.includes(kind));
-}
 
 /**
  * Ask's History on the phone (#7369; R11Phones frames 3 and 4, R15Ask's
@@ -84,13 +62,19 @@ export function AskHistoryScreen() {
   const [query, setQuery] = useState("");
   const [renaming, setRenaming] = useState<AskConversationRow | null>(null);
   const [deleting, setDeleting] = useState<AskConversationRow | null>(null);
-  const opener = useOpenChat({
-    onOpened: (chat) => {
-      open(chat);
-      back();
-    },
-    onGone: () => void list.refetch(),
+  // Leaving the screen (Back, compose) unmounts it, which drops a read in
+  // flight, so a late answer never opens over where the member went.
+  const opener = useOpenAskConversation((chat) => {
+    open(chat);
+    back();
   });
+  const failure = opener.failure;
+  // A chat deleted on another device says so once, and leaves the list.
+  useEffect(() => {
+    if (!failure?.gone) return;
+    toast({ line: ASK_HISTORY_COPY.gone });
+    opener.clearFailure();
+  }, [failure, opener]);
 
   // A member without Frapp Intelligence has no History: Ask says what they
   // can do instead.
@@ -137,6 +121,7 @@ export function AskHistoryScreen() {
               label={ASK_COPY.new_conversation}
               surface="glass"
               onPress={() => {
+                opener.cancel();
                 reset();
                 back();
               }}
@@ -145,13 +130,12 @@ export function AskHistoryScreen() {
         />
       }
     >
-      {opener.failed ? (
+      {failure && !failure.gone ? (
         <View style={styles.notice}>
           <ErrorCard
             title={ASK_HISTORY_COPY.openFailed}
-            error={opener.error}
             retryLabel={ASK_HISTORY_COPY.tryAgain}
-            onRetry={opener.retry}
+            onRetry={() => void opener.start(failure.id)}
           />
         </View>
       ) : null}
@@ -198,8 +182,8 @@ export function AskHistoryScreen() {
                     <HistoryRow
                       key={row.id}
                       row={row}
-                      opening={opener.openingId === row.id}
-                      onOpen={() => opener.start(row.id)}
+                      opening={opener.opening === row.id}
+                      onOpen={() => void opener.start(row.id)}
                       menu={menuFor(row)}
                     />
                   ))}
@@ -243,8 +227,9 @@ function HistoryRow({
   onOpen: () => void;
   menu: readonly MenuEntry[];
 }) {
-  const meta = rowMeta(row);
-  const made = madeOf(row);
+  const meta = askHistoryRowMeta(row);
+  // Already in the shared order: the server sends them so.
+  const made = row.made;
   return (
     <Row
       title={row.title}
@@ -274,80 +259,6 @@ function HistoryRow({
       }
     />
   );
-}
-
-/**
- * Reads one kept chat to open it, always afresh: a copy read earlier may
- * miss turns asked since. Reading it restarts its 90 days, so the list is
- * read again for the new order. A chat that is gone says so and the list is
- * read again; any other failure offers Try again. A second press while the
- * first is out takes over from it.
- */
-function useOpenChat({
-  onOpened,
-  onGone,
-}: {
-  onOpened: (chat: AskConversationRead) => void;
-  onGone: () => void;
-}) {
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const chapterId = useActiveChapterId();
-  const [openingId, setOpeningId] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{ id: string; error: unknown } | null>(
-    null,
-  );
-  // The press being answered, so an older read that lands late opens nothing.
-  const latest = useRef<string | null>(null);
-
-  const start = async (id: string) => {
-    if (!chapterId) return;
-    latest.current = id;
-    setOpeningId(id);
-    setFailure(null);
-    try {
-      const chat = await queryClient.fetchQuery({
-        queryKey: askHistoryKeys.detail(chapterId, id),
-        queryFn: async ({ signal }) => {
-          const result = await client.GET("/v1/ai/ask/conversations/{id}", {
-            params: { path: { id } },
-            signal,
-          });
-          throwUnlessOk(result);
-          return result.data!;
-        },
-        staleTime: 0,
-        retry: false,
-      });
-      void queryClient.invalidateQueries({
-        queryKey: askHistoryKeys.lists(chapterId),
-      });
-      if (latest.current !== id) return;
-      latest.current = null;
-      setOpeningId(null);
-      onOpened(chat);
-    } catch (error) {
-      if (latest.current !== id) return;
-      latest.current = null;
-      setOpeningId(null);
-      if (codeOf(error) === GONE_CODE) {
-        toast({ line: ASK_HISTORY_COPY.gone });
-        onGone();
-      } else {
-        setFailure({ id, error });
-      }
-    }
-  };
-
-  return {
-    openingId,
-    start: (id: string) => void start(id),
-    failed: failure !== null,
-    error: failure?.error,
-    retry: () => {
-      if (failure) void start(failure.id);
-    },
-  };
 }
 
 /** Renames a chat: its name, up to 80 characters, then Save. */

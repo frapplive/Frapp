@@ -162,6 +162,16 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     host?.keepDraft(text);
   };
   const field = useRef<HTMLTextAreaElement>(null);
+  // Words handed over while the page is already open (Find, #7427) go into
+  // the field too; a hand-off from before it opened is already in `draft`.
+  const handed = host?.handed ?? null;
+  const seenHandOff = useRef(handed?.count ?? 0);
+  useEffect(() => {
+    if (!handed || handed.count === seenHandOff.current) return;
+    seenHandOff.current = handed.count;
+    setDraftState(handed.text);
+    setView("chat");
+  }, [handed]);
   const savedUntil = status.data?.saved_until ?? null;
   const starting = exchanges.length === 0;
 
@@ -170,11 +180,12 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
     void refetchStatus({ cancelRefetch: false });
   }, [refetchStatus]);
 
-  // The field takes the focus when the page opens, and follows the field
-  // when it moves between the start view and the foot of the thread.
+  // The field takes the focus when the page opens, follows the field when
+  // it moves between the start view and the foot of the thread, and comes
+  // back to it from History.
   useEffect(() => {
-    field.current?.focus({ preventScroll: true });
-  }, [starting]);
+    if (view === "chat") field.current?.focus({ preventScroll: true });
+  }, [starting, view]);
 
   // The field grows with what is typed.
   useLayoutEffect(() => {

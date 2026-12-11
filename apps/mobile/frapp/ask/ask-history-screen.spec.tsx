@@ -40,26 +40,43 @@ vi.mock("@/frapp/ui/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 vi.mock("./ask-access", () => ({ useAskAccess: () => state.access }));
-vi.mock("@tanstack/react-query", async () => ({
-  ...(await vi.importActual<typeof import("@tanstack/react-query")>(
-    "@tanstack/react-query",
-  )),
-  // The chat is read through the query cache; here, straight from the spec.
-  useQueryClient: () => ({
-    fetchQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
-      state.fetchChat(String(queryKey.at(-1))),
-    invalidateQueries: (filter: unknown) => {
-      state.invalidated.push(filter);
-      return Promise.resolve();
-    },
-  }),
-}));
 vi.mock("@repo/hooks", async () => {
   const keys = await vi.importActual<
     typeof import("@repo/hooks/use-ask-history")
   >("@repo/hooks/use-ask-history");
+  const React = await vi.importActual<typeof import("react")>("react");
   return {
     askHistoryKeys: keys.askHistoryKeys,
+    groupAskHistory: keys.groupAskHistory,
+    askHistoryRowMeta: keys.askHistoryRowMeta,
+    // The shared opener (tested in @repo/hooks), reading from the spec.
+    useOpenAskConversation: (onOpened: (chat: object) => void) => {
+      const [failure, setFailure] = React.useState<{
+        id: string;
+        gone: boolean;
+      } | null>(null);
+      const start = async (id: string) => {
+        setFailure(null);
+        try {
+          const chat = await state.fetchChat(id);
+          state.invalidated.push(id);
+          onOpened(chat);
+        } catch (error) {
+          const gone =
+            (error as { code?: string }).code ===
+            "ai.ask.conversation.not_found";
+          if (gone) state.invalidated.push(id);
+          setFailure({ id, gone });
+        }
+      };
+      return {
+        start,
+        cancel: () => undefined,
+        opening: null,
+        failure,
+        clearFailure: () => setFailure(null),
+      };
+    },
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
     useActiveChapterId: () => "chapter-1",
@@ -88,11 +105,11 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { useRouter } from "expo-router";
+import { formatTimeOfDay } from "@repo/formatting";
 import {
   ASK_COPY,
   ASK_HISTORY_COPY,
   ASK_HISTORY_SEARCH_FROM,
-  askHistoryTime,
 } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -130,12 +147,12 @@ const ROWS = [
     title: "give Riley 10 points for running the car wash",
     last_opened_at: yesterday,
     questions: 1,
-    made: ["points", "task"],
+    made: ["task", "points"],
   }),
 ];
 
 const meta = (iso: string, questions: number) =>
-  ASK_HISTORY_COPY.rowMeta(askHistoryTime(iso), questions);
+  ASK_HISTORY_COPY.rowMeta(formatTimeOfDay(iso), questions);
 
 /**
  * Ask's History on the phone (#7369; R11Phones frames 3 and 4, R15Ask): the
@@ -292,7 +309,8 @@ describe("Ask's History on the phone (#7369)", () => {
     const [target] = named("who still owes service hours");
     await act(async () => target!.props.onPress());
     expect(state.toasts).toEqual([ASK_HISTORY_COPY.gone]);
-    expect(state.refetchList).toHaveBeenCalled();
+    // The list is read again, without it.
+    expect(state.invalidated).toEqual(["c1"]);
     expect(state.open).not.toHaveBeenCalled();
   });
 

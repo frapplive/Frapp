@@ -760,8 +760,18 @@ function useAskConversation(): AskConversation {
             }
           : undefined;
       const effort = options?.effort ?? again?.effort;
-      // Kept only from Ask's own page: a turn from a channel never is.
-      const save = options?.save === true && !origin;
+      // Kept only from Ask's own page: a turn from a channel never is. A
+      // turn asked again (Try again, Think harder) is answered in its place,
+      // but the server only adds turns at the end, so it is kept only when
+      // it is the last turn and was never kept itself (it failed, or wasn't
+      // answered); otherwise the chat keeps the answer as first given.
+      const save =
+        options?.save === true &&
+        !origin &&
+        (!again ||
+          (at === latest.current.length - 1 &&
+            (again.phase === "failed" ||
+              again.answer?.status === "unavailable")));
       const keptIn = save ? kept.current : null;
       // Think harder on an answer is counted against that answer's kept
       // trace (`think_harder`), once the harder question is really sent.

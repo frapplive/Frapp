@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllPages } from '../supabase.utils';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
   AskConversationRow,
   AskConversationTurnRow,
@@ -18,8 +20,6 @@ const CONVERSATION_SELECT =
   'id, chapter_id, member_id, user_id, sealed_title, created_at, updated_at, last_opened_at';
 const TURN_SELECT =
   'id, conversation_id, chapter_id, user_id, position, sealed, chat_author_ids, suggestion_ids, created_at';
-/** Ids handed to one `.in()` read, so its URL stays short. */
-const IN_BATCH = 100;
 /** Postgres `unique_violation`: another turn took the same position. */
 const UNIQUE_VIOLATION = '23505';
 /** Postgres `foreign_key_violation`: the chat (or the member) is gone. */
@@ -155,14 +155,22 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
     conversationIds: readonly string[],
   ): Promise<Map<string, AskConversationTally>> {
     const tallies = new Map<string, AskConversationTally>();
-    const ids = [...new Set(conversationIds)];
-    for (let start = 0; start < ids.length; start += IN_BATCH) {
-      const { data, error } = await this.supabase
-        .from('ai_ask_conversation_turns')
-        .select('conversation_id, suggestion_ids')
-        .in('conversation_id', ids.slice(start, start + IN_BATCH));
-      if (error) throw new SupabaseQueryError(error);
-      for (const row of data ?? []) {
+    for (const chunk of chunkIds([...new Set(conversationIds)])) {
+      // Paged: a hundred chats can hold more turns than one response's cap.
+      const rows = await fetchAllPages(
+        (from, to, withCount) =>
+          this.supabase
+            .from('ai_ask_conversation_turns')
+            .select(
+              'id, conversation_id, suggestion_ids',
+              withCount ? { count: 'exact' } : undefined,
+            )
+            .in('conversation_id', chunk)
+            .order('id', { ascending: true })
+            .range(from, to),
+        { pageSize: 1000 },
+      );
+      for (const row of rows) {
         const tally = tallies.get(row.conversation_id) ?? {
           questions: 0,
           suggestionIds: [],
@@ -179,14 +187,14 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
     chapterId: string,
     suggestionIds: readonly string[],
   ): Promise<AskSuggestionOutcome[]> {
-    const ids = [...new Set(suggestionIds)];
     const outcomes: AskSuggestionOutcome[] = [];
-    for (let start = 0; start < ids.length; start += IN_BATCH) {
+    // A hundred ids read at most a hundred rows, under any response cap.
+    for (const chunk of chunkIds([...new Set(suggestionIds)])) {
       const { data, error } = await this.supabase
         .from('ai_suggestions')
         .select('id, kind, status')
         .eq('chapter_id', chapterId)
-        .in('id', ids.slice(start, start + IN_BATCH));
+        .in('id', chunk);
       if (error) throw new SupabaseQueryError(error);
       outcomes.push(...(data ?? []));
     }

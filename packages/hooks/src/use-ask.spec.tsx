@@ -748,14 +748,14 @@ describe("the Ask hooks", () => {
         wrapper: wrapper({ POST }),
       });
       await act(() => result.current.ask("What is quorum?", { save: true }));
-      expect(POST.mock.calls[0][1].body).toMatchObject({ save_history: true });
-      expect(POST.mock.calls[0][1].body).not.toHaveProperty("conversation_id");
+      expect(POST.mock.calls[0]![1].body).toMatchObject({ save_history: true });
+      expect(POST.mock.calls[0]![1].body).not.toHaveProperty("conversation_id");
       expect(result.current.conversationId).toBe("chat-1");
       await act(() => result.current.ask("And to expel?", { save: true }));
-      expect(POST.mock.calls[1][1].body).toMatchObject({
+      expect(POST.mock.calls[1]![1].body).toMatchObject({
         conversation_id: "chat-1",
       });
-      expect(POST.mock.calls[1][1].body).not.toHaveProperty("save_history");
+      expect(POST.mock.calls[1]![1].body).not.toHaveProperty("save_history");
     });
 
     it("a question from a channel is never kept, and a screen that didn't ask sends nothing", async () => {
@@ -770,10 +770,51 @@ describe("the Ask hooks", () => {
         }),
       );
       await act(() => result.current.ask("What is quorum?"));
-      for (const call of POST.mock.calls) {
+      for (const call of POST.mock.calls as unknown as [string, { body: object }][]) {
         expect(call[1].body).not.toHaveProperty("save_history");
         expect(call[1].body).not.toHaveProperty("conversation_id");
       }
+    });
+
+    it("a turn asked again is kept only when it is last and was never kept", async () => {
+      const POST = vi
+        .fn()
+        .mockResolvedValueOnce(refusedWith({ statusCode: 500 }))
+        .mockImplementation(() =>
+          Promise.resolve(
+            streamed([
+              { v, type: "conversation", id: "chat-1", title: "Q" },
+              { v, type: "done", answer: ANSWER },
+            ]),
+          ),
+        );
+      const { result } = renderHook(() => useAsk(), {
+        wrapper: wrapper({ POST }),
+      });
+      // The first try failed, so it was never kept: Try again keeps it.
+      await act(() => result.current.ask("What is quorum?", { save: true }));
+      expect(result.current.exchanges[0]!.phase).toBe("failed");
+      await act(() =>
+        result.current.retry(result.current.exchanges[0]!.id, { save: true }),
+      );
+      expect(POST.mock.calls[1]![1].body).toMatchObject({ save_history: true });
+      await act(() => result.current.ask("And to expel?", { save: true }));
+      // Think harder on a kept answer, or on any but the last, is shown in
+      // its place and not added to the end of the chat a second time.
+      await act(() =>
+        result.current.retry(result.current.exchanges[1]!.id, { save: true }),
+      );
+      await act(() =>
+        result.current.retry(result.current.exchanges[0]!.id, { save: true }),
+      );
+      for (const call of POST.mock.calls.slice(3) as unknown as [
+        string,
+        { body: object },
+      ][]) {
+        expect(call[1].body).not.toHaveProperty("save_history");
+        expect(call[1].body).not.toHaveProperty("conversation_id");
+      }
+      expect(POST).toHaveBeenCalledTimes(5);
     });
 
     it("a new conversation starts a new chat", async () => {
@@ -785,7 +826,7 @@ describe("the Ask hooks", () => {
       act(() => result.current.reset());
       expect(result.current.conversationId).toBeNull();
       await act(() => result.current.ask("Dues?", { save: true }));
-      expect(POST.mock.calls[1][1].body).toMatchObject({ save_history: true });
+      expect(POST.mock.calls[1]![1].body).toMatchObject({ save_history: true });
     });
 
     it("opens a kept chat in place of the conversation, and carries on in it", async () => {
@@ -843,7 +884,7 @@ describe("the Ask hooks", () => {
         }),
       ]);
       await act(() => result.current.ask("And quorum for bylaws?", { save: true }));
-      const body = POST.mock.calls[0][1].body;
+      const body = POST.mock.calls[0]![1].body;
       expect(body.conversation_id).toBe("chat-9");
       // The earlier turns go as the conversation so far; the one taken out
       // and the card go as their questions only.

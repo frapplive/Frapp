@@ -166,6 +166,10 @@ export class AskConversationService {
           outcome,
           chatAuthorIds: read.authorIds,
           reads: read.reads,
+          // Earlier answers' words went with the question (#7369).
+          leansOn: (input.history ?? []).some(
+            (turn) => turn.answer.trim() !== '',
+          ),
           now,
         });
         if (saved) {

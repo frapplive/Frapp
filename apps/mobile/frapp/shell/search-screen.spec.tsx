@@ -5,6 +5,8 @@ import { useRouter } from "expo-router";
 type Channel = { id: string; name: string; category?: string };
 
 const state = vi.hoisted(() => ({
+  /** The chapter has Frapp Intelligence off, whatever the role holds. */
+  askOff: false,
   chapter: {
     id: "c1",
     name: "Northfield",
@@ -117,7 +119,9 @@ vi.mock("@repo/hooks", async () => {
 // holds `ai:use` and the space is a chapter's.
 vi.mock("@/frapp/ask/ask-access", () => ({
   useAskAccess: () =>
-    state.permissions.includes("ai:use") && state.chapter.kind !== "council"
+    !state.askOff &&
+    state.permissions.includes("ai:use") &&
+    state.chapter.kind !== "council"
       ? "yes"
       : "no",
   useKeptAskDraft: () => ({
@@ -154,6 +158,7 @@ describe("the phone's search", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
+    state.askOff = false;
     state.chapter = {
       id: "c1",
       name: "Northfield",
@@ -346,7 +351,9 @@ describe("the phone's search", () => {
   });
 
   it("offers no question when Frapp Intelligence is off for the member, whatever their role holds (#7427)", async () => {
-    state.permissions = ["members:view"];
+    // The role may use it; the chapter has it off.
+    state.permissions = ["members:view", "ai:use"];
+    state.askOff = true;
     state.search.data = { payload: {} };
     await draw();
     await type("zzzz");

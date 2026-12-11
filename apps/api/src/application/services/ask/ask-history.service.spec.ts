@@ -402,6 +402,8 @@ function build() {
       question?: string;
       authors?: string[];
       reads?: AskHistoryRead[];
+      leansOn?: boolean;
+      answer?: AskAnswer;
       at?: Date;
     } = {},
   ) =>
@@ -409,9 +411,10 @@ function build() {
       owner,
       conversationId: over.conversationId ?? null,
       question: over.question ?? 'When are dues due?',
-      outcome: { answer: ANSWER },
+      outcome: { answer: over.answer ?? ANSWER },
       chatAuthorIds: over.authors ?? [],
       reads: over.reads ?? [],
+      leansOn: over.leansOn,
       now: over.at ?? NOW,
     });
   return {
@@ -664,10 +667,25 @@ describe('AskHistoryService', () => {
         now: NOW,
       });
       memory.suggestions.push(
-        { id: 'task-ok', chapter_id: CHAPTER, kind: 'task', status: 'accepted' },
-        { id: 'pts-ok', chapter_id: CHAPTER, kind: 'points', status: 'accepted' },
+        {
+          id: 'task-ok',
+          chapter_id: CHAPTER,
+          kind: 'task',
+          status: 'accepted',
+        },
+        {
+          id: 'pts-ok',
+          chapter_id: CHAPTER,
+          kind: 'points',
+          status: 'accepted',
+        },
         // Dismissed: made nothing.
-        { id: 'ev-no', chapter_id: CHAPTER, kind: 'event', status: 'dismissed' },
+        {
+          id: 'ev-no',
+          chapter_id: CHAPTER,
+          kind: 'event',
+          status: 'dismissed',
+        },
         {
           id: 'new-ev',
           chapter_id: CHAPTER,
@@ -689,7 +707,7 @@ describe('AskHistoryService', () => {
       );
     });
 
-    it('shows nothing made for a card still waiting, or one in another chapter', async () => {
+    it('shows nothing made for a card still waiting, dismissed or expired, or one in another chapter', async () => {
       const { service, memory } = build();
       const chat = await service.save({
         owner: ME,
@@ -700,17 +718,26 @@ describe('AskHistoryService', () => {
         reads: [],
         now: NOW,
       });
-      memory.suggestions.push(
-        { id: 'sg-1', chapter_id: OTHER_CHAPTER, kind: 'task', status: 'accepted' },
-      );
+      memory.suggestions.push({
+        id: 'sg-1',
+        chapter_id: OTHER_CHAPTER,
+        kind: 'task',
+        status: 'accepted',
+      });
       expect((await service.list(ME, NOW))[0]).toEqual(
         expect.objectContaining({ id: chat!.id, questions: 1, made: [] }),
       );
       memory.suggestions.splice(0);
-      memory.suggestions.push(
-        { id: 'sg-1', chapter_id: CHAPTER, kind: 'task', status: 'pending' },
-      );
-      expect((await service.list(ME, NOW))[0].made).toEqual([]);
+      for (const status of ['pending', 'accepting', 'dismissed', 'expired']) {
+        memory.suggestions.splice(0);
+        memory.suggestions.push({
+          id: 'sg-1',
+          chapter_id: CHAPTER,
+          kind: 'task',
+          status,
+        });
+        expect((await service.list(ME, NOW))[0].made).toEqual([]);
+      }
     });
 
     it('a deleted chat takes its turns’ card ids with it', async () => {
@@ -1041,6 +1068,36 @@ describe('AskHistoryService', () => {
       expect(
         (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
       ).toBe(true);
+    });
+
+    it('takes out a follow-up with the answer it leaned on (#7369)', async () => {
+      const { saveAnswer, service, world } = build();
+      // An answer from records, not chat: a client carries its words.
+      const fromRecords: AskAnswer = {
+        ...ANSWER,
+        sources: ANSWER.sources.filter((source) => source.kind !== 'chat'),
+        citations: [],
+        read_chat: false,
+      };
+      const first = await saveAnswer(ME, {
+        reads: [ATTENDANCE],
+        answer: fromRecords,
+      });
+      // "Summarize that in one line": sent with the first answer's words,
+      // it read nothing itself, and could restate them.
+      await saveAnswer(ME, {
+        conversationId: first!.id,
+        question: 'Summarize that',
+        leansOn: true,
+      });
+      // One that leaned on nothing is its own.
+      await saveAnswer(ME, {
+        conversationId: first!.id,
+        question: 'When are dues due?',
+      });
+      world.permissions.delete('events:update');
+      const turns = (await service.read(first!.id, ME, NOW, null)).turns;
+      expect(turns.map((turn) => turn.removed)).toEqual([true, true, false]);
     });
 
     it('takes out an answer from a live read whose module the chapter turned off', async () => {

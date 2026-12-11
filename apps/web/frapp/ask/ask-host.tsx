@@ -6,6 +6,7 @@ import {
   useContext,
   useMemo,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import {
@@ -44,6 +45,14 @@ export interface AskHostValue {
    */
   keptDraft: () => string;
   keepDraft: (text: string) => void;
+  /**
+   * Words handed to the field from elsewhere (Find's "Ask Frapp
+   * Intelligence about …", #7427): kept, and counted, so a page already
+   * open puts them in its field as well as one that opens for them.
+   */
+  handDraft: (text: string) => void;
+  /** The latest hand-off, by its count; null before the first. */
+  handed: { text: string; count: number } | null;
 }
 
 const AskHostContext = createContext<AskHostValue | null>(null);
@@ -68,9 +77,14 @@ export function AskHost({ children }: { children: ReactNode }) {
   const keepDraft = useCallback((text: string) => {
     draft.current = text;
   }, []);
+  const [handed, setHanded] = useState<AskHostValue["handed"]>(null);
+  const handDraft = useCallback((text: string) => {
+    draft.current = text;
+    setHanded((last) => ({ text, count: (last?.count ?? 0) + 1 }));
+  }, []);
   const value = useMemo(
-    () => ({ access, keptDraft, keepDraft }),
-    [access, keptDraft, keepDraft],
+    () => ({ access, keptDraft, keepDraft, handDraft, handed }),
+    [access, keptDraft, keepDraft, handDraft, handed],
   );
   return (
     <AskConversationProvider scope={chapterId}>

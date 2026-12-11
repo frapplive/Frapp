@@ -15,12 +15,8 @@ const state = vi.hoisted(() => ({
 const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
-vi.mock("@repo/hooks", () => ({
-  askHistoryKeys: {
-    lists: (chapterId: string) => ["ask-history", chapterId, "list"],
-  },
-  useActiveChapterId: () => "chapter-1",
-  useFrappClient: () => ({ GET: state.get }),
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   useAskConversations: () => ({
     data: state.pending ? undefined : state.rows,
     isPending: state.pending,
@@ -33,6 +29,7 @@ vi.mock("@repo/hooks", () => ({
   useDeleteAskConversation: () => ({ mutate: state.remove, isPending: false }),
 }));
 
+import { FrappClientProvider } from "@repo/hooks";
 import { AskHistoryPane } from "./ask-history";
 
 /** A moment today, at the given local hour. */
@@ -75,12 +72,14 @@ function draw(currentId: string | null = null) {
     onCurrentDeleted: vi.fn(),
     onClose: vi.fn(),
   };
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AskHistoryPane {...props} />
-    </QueryClientProvider>,
+  const view = render(
+    <FrappClientProvider client={{ GET: state.get } as never} chapterId="c-1">
+      <QueryClientProvider client={new QueryClient()}>
+        <AskHistoryPane {...props} />
+      </QueryClientProvider>
+    </FrappClientProvider>,
   );
-  return props;
+  return { ...props, unmount: view.unmount };
 }
 
 describe("Ask History on the web (R11History, #7369)", () => {
@@ -160,9 +159,10 @@ describe("Ask History on the web (R11History, #7369)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "who still owes service hours" }),
     );
-    expect(state.get).toHaveBeenCalledWith("/v1/ai/ask/conversations/{id}", {
-      params: { path: { id: "c1" } },
-    });
+    expect(state.get).toHaveBeenCalledWith(
+      "/v1/ai/ask/conversations/{id}",
+      expect.objectContaining({ params: { path: { id: "c1" } } }),
+    );
     expect(props.onOpen).toHaveBeenCalledWith(chat);
   });
 
@@ -192,6 +192,25 @@ describe("Ask History on the web (R11History, #7369)", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
+  it("a chat still opening when the member starts a new conversation never opens", async () => {
+    state.rows = [row("c1", "who still owes service hours", today(9))];
+    let finish: (value: unknown) => void = () => undefined;
+    state.get.mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const props = draw();
+    await userEvent.click(
+      screen.getByRole("button", { name: "who still owes service hours" }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "New conversation" }),
+    );
+    expect(props.onNew).toHaveBeenCalled();
+    finish({ data: { id: "c1", turns: [] }, error: undefined });
+    await Promise.resolve();
+    expect(props.onOpen).not.toHaveBeenCalled();
+  });
+
   it("renames a chat where it stands, on Enter", async () => {
     state.rows = [row("c1", "who still owes service hours", today(9))];
     draw();
@@ -206,7 +225,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
     await userEvent.clear(name);
     await userEvent.type(name, "service hours{Enter}");
     expect(state.rename).toHaveBeenCalledTimes(1);
-    expect(state.rename.mock.calls[0][0]).toEqual({
+    expect(state.rename.mock.calls[0]![0]).toEqual({
       id: "c1",
       title: "service hours",
     });
@@ -235,7 +254,7 @@ describe("Ask History on the web (R11History, #7369)", () => {
       ),
     ).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
-    expect(state.remove.mock.calls[0][0]).toBe("c1");
+    expect(state.remove.mock.calls[0]![0]).toBe("c1");
     expect(props.onCurrentDeleted).toHaveBeenCalled();
   });
 

@@ -19,7 +19,9 @@ vi.mock("../ask/ask-host", () => ({
   useAskHost: () => ({
     access: state.askAccess,
     keptDraft: () => "",
-    keepDraft: (text: string) => state.kept.push(text),
+    keepDraft: () => undefined,
+    handDraft: (text: string) => state.kept.push(text),
+    handed: null,
   }),
 }));
 
