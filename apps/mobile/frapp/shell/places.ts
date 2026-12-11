@@ -145,6 +145,8 @@ export const SHELL_PATHS = {
   newThing: "/x/new",
   gallery: "/x/gallery",
   glassTest: "/x/glass-test",
+  /** The ring proof (#7638): one tester's channel switch, deleted with its proof. */
+  ringProof: "/x/ring-proof",
 } as const;
 
 /**

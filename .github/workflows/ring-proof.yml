@@ -1,0 +1,381 @@
+name: Ring proof
+
+# The two proofs One production's plan rests on (#7638, epic #7333), run for
+# real before #7339 and #7340 are built on them. Dispatch only: nothing runs
+# it on its own, and it is deleted once the proof's evidence is posted on
+# #7638.
+#
+# ── proof: mobile ──────────────────────────────────────────────────────────
+# Fills the `staging-beta` ring channel (`apps/mobile/store/ring-channels.json`)
+# for a tester's Frapp Staging to switch to from its hidden Ring switch test
+# screen. Two steps, both through the guard or EAS's own republish:
+#   1. `update:republish` copies the `staging` branch's newest group for this
+#      tree's runtime onto `staging-beta` (the channel is created on first use).
+#      That proves a republish to a ring channel works, and leaves `staging`
+#      itself untouched.
+#   2. `npm run eas -- update --channel staging-beta` publishes this tree on
+#      top, with `EXPO_PUBLIC_FRAPP_RING=beta`, so the phone shows "Ring: beta"
+#      when it runs the ring's bundle.
+# It never publishes or republishes to `staging` or `production`, so no other
+# member's app changes.
+#
+# ── proof: web ─────────────────────────────────────────────────────────────
+# Whether Vercel (free plan) can stage a production deployment without moving
+# the production domain, serve it at a second host, and move the domain later
+# with no rebuild. It builds the commit `app.frapp.live` already serves (the
+# latest v* tag, as Deploy production would), and promotes only when that is
+# what the domain serves now. The rebuild takes today's Infisical values and
+# uploads no source maps, so it is not left serving: the job promotes the
+# original deployment back at the end. Steps, each recorded whatever it answers:
+#   `vercel deploy --prebuilt --prod --skip-domain`, `curl -sI` on both hosts,
+#   `vercel alias set <deployment> beta.app.frapp.live`, a cookie check on the
+#   real hosts (`scripts/ci/ring-proof-cookies.mjs`), `vercel promote`,
+#   `curl -sI` again, `vercel promote <original>`, and `curl -sI` once more. A
+#   refusal is printed in Vercel's own words: that is itself the answer.
+# Production's environment holds the job, so it waits for the owner's approval.
+#
+# Trust: as in `_deploy.yml`. The job checks the tag out and installs before
+# any secret is named, runs the local action and its own steps from the
+# workflow's ref, and every Vercel CLI and browser process gets a bare
+# environment (`env -i`), never the injected Infisical store.
+
+on:
+  workflow_dispatch:
+    inputs:
+      proof:
+        description: "mobile: fill the staging-beta ring channel. web: stage, alias and promote a production deployment."
+        type: choice
+        options:
+          - mobile
+          - web
+
+concurrency:
+  group: ring-proof
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Holds no secret: names the commit the mobile job publishes, as Staging
+  # app's `plan` does, so the job that holds EXPO_TOKEN runs a named commit.
+  plan:
+    name: Name the commit to publish
+    if: inputs.proof == 'mobile'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - name: Check out the workflow's commit
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Name it
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  mobile:
+    name: Fill the staging-beta ring channel
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: automation
+      deployment: false
+    permissions:
+      contents: read
+    env:
+      CI: "1"
+      EXPO_NO_TELEMETRY: "1"
+    steps:
+      # The commit the plan named, and nothing else.
+      - name: Check out the named commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+
+      # Hand-written, not ./.github/actions/node-setup: this job holds
+      # EXPO_TOKEN, and node-setup restores `node_modules` from a cache. Matches
+      # node-setup's step (`node-setup-action.test.mjs`).
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # No install script runs: the export needs none (`_mobile-update.yml`).
+      - name: Install dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      # Before EXPO_TOKEN is in any step's environment.
+      - name: Install the pinned EAS CLI
+        run: node scripts/eas.mjs --version
+
+      - name: Republish staging's newest group onto staging-beta
+        id: republish
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          RUNTIME="$(node scripts/staging-runtime.mjs)"
+          echo "runtime=$RUNTIME" >> "$GITHUB_OUTPUT"
+          npm run -s eas -- update:list --branch staging --runtime-version "$RUNTIME" --limit 1 --json --non-interactive > "$RUNNER_TEMP/staging.json"
+          GROUP="$(node -e 'const t=require("fs").readFileSync(process.argv[1],"utf8");const j=JSON.parse(t.slice(t.indexOf("{")));process.stdout.write(j.currentPage?.[0]?.group??"")' "$RUNNER_TEMP/staging.json")"
+          if [ -z "$GROUP" ]; then
+            echo "::error::The staging branch has no update for runtime $RUNTIME, so there is nothing to republish. Let Staging app publish this tree first."
+            exit 1
+          fi
+          echo "staging_group=$GROUP" >> "$GITHUB_OUTPUT"
+          npm run eas -- update:republish --group "$GROUP" --destination-channel staging-beta --non-interactive \
+            --message "Ring proof (#7638): staging's $GROUP republished"
+          {
+            echo "### Republish"
+            echo "Copied the \`staging\` branch's group \`$GROUP\` (runtime \`$RUNTIME\`) onto the \`staging-beta\` channel."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish this tree to staging-beta through the guard
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RUNTIME: ${{ steps.republish.outputs.runtime }}
+          BEFORE: ${{ steps.republish.outputs.staging_group }}
+        run: |
+          set -euo pipefail
+          npm run eas -- update --channel staging-beta --platform all --non-interactive --json \
+            --message "Ring proof (#7638): $(git rev-parse HEAD), ring beta" > "$RUNNER_TEMP/beta.json"
+          node -e '
+            const t = require("fs").readFileSync(process.argv[1], "utf8");
+            const updates = JSON.parse(t.slice(t.indexOf("[")));
+            const lines = updates.map((u) => `| ${u.platform} | \`${u.group}\` | \`${u.id}\` | \`${u.runtimeVersion}\` | ${u.branch} |`);
+            console.log(["### The ring update", "Published with `EXPO_PUBLIC_FRAPP_RING=beta`. The phone should show these ids after the switch.", "", "| Platform | Group | Update id | Runtime | Branch |", "|---|---|---|---|---|", ...lines].join("\n"));
+          ' "$RUNNER_TEMP/beta.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          npm run -s eas -- update:list --branch staging --runtime-version "$RUNTIME" --limit 1 --json --non-interactive > "$RUNNER_TEMP/staging-after.json"
+          AFTER="$(node -e 'const t=require("fs").readFileSync(process.argv[1],"utf8");const j=JSON.parse(t.slice(t.indexOf("{")));process.stdout.write(j.currentPage?.[0]?.group??"")' "$RUNNER_TEMP/staging-after.json")"
+          if [ "$AFTER" != "$BEFORE" ]; then
+            echo "::error::The staging branch's newest group for this runtime was $BEFORE before the proof and is $AFTER now. Something published to staging during the run (a Staging app run, or this proof): check before trusting the evidence."
+            printf '\n### Staging changed\nNewest group before: `%s`, after: `%s`.\n' "$BEFORE" "$AFTER" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          printf '\n### Staging untouched\nThe `staging` branch newest group for this runtime was `%s` before the proof and still is.\n' "$AFTER" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  web:
+    name: Stage, alias and promote a production deployment
+    if: inputs.proof == 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: production
+      deployment: false
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the workflow's commit
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the commit app.frapp.live serves
+        id: tag
+        run: |
+          set -euo pipefail
+          node --input-type=module -e '
+            import { execFileSync } from "node:child_process";
+            import { appendFileSync } from "node:fs";
+            import { latestReleaseTag } from "./scripts/ci/lib/release-tag.mjs";
+            const git = (a) => execFileSync("git", a, { encoding: "utf8" });
+            const latest = latestReleaseTag({ git });
+            if (!latest.ok) { console.error(latest.error); process.exit(1); }
+            const sha = git(["rev-parse", `${latest.tag}^{commit}`]).trim();
+            appendFileSync(process.env.GITHUB_OUTPUT, `tag=${latest.tag}\nsha=${sha}\n`);
+            console.log(`Production serves ${latest.tag} (${sha}).`);
+          '
+
+      - name: Check out that commit
+        env:
+          TAG_SHA: ${{ steps.tag.outputs.sha }}
+        run: git checkout --detach "$TAG_SHA"
+
+      # Hand-written, not ./.github/actions/node-setup, which would load from the
+      # tag. Matches node-setup's step (node-setup-action.test.mjs).
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Before any secret is in the job.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@59.11.7
+
+      - name: Install Chromium for the cookie check
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Move the workspace to the trusted ref
+        env:
+          TRUSTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config --local core.hooksPath /dev/null
+          git checkout --force --detach "$TRUSTED_SHA"
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: production
+        run: node scripts/ci/provider-ids.mjs
+
+      # A trusted copy of the cookie check, run after the tag is back in the tree. Inside the
+      # workspace, untracked, so its bare `import "playwright"` resolves from the root node_modules.
+      - name: Keep a trusted copy of the cookie check
+        run: cp scripts/ci/ring-proof-cookies.mjs ring-proof-cookies.trusted.mjs
+
+      - name: Record the job's environment names before Infisical adds to them
+        env:
+          VERCEL_BUILD_ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
+        run: node scripts/ci/record-env-baseline.mjs
+
+      # NOTE: the Infisical slug for production is `prod`, not `production`.
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      # No local `./.github/actions/…` after this (infisical-secrets-action.test.mjs).
+      - name: Check out the commit production serves
+        env:
+          TAG_SHA: ${{ steps.tag.outputs.sha }}
+        run: git checkout --detach "$TAG_SHA"
+
+      # The tag's own build, as Deploy production runs it. No Sentry release is minted.
+      - name: Build the production bundles
+        env:
+          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_WEB_PROJECT_ID: ${{ steps.ids.outputs.vercel_web_project_id }}
+          VERCEL_LANDING_PROJECT_ID: ${{ steps.ids.outputs.vercel_landing_project_id }}
+          VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
+          DEPLOY_TARGET: production
+          DEPLOY_PHASE: build
+          DEPLOY_SHA: ${{ steps.tag.outputs.sha }}
+          VERCEL_BUILD_STASH_DIR: ${{ runner.temp }}/vercel-builds
+          VERCEL_BUILD_ENV_BASELINE: ${{ runner.temp }}/env-names-before-infisical.json
+        run: |
+          set -euo pipefail
+          unset SENTRY_AUTH_TOKEN
+          node scripts/ci/deploy-vercel.mjs
+
+      - name: Stage, alias, check and promote
+        env:
+          VERCEL_API_KEY: ${{ secrets.VERCEL_API_KEY }}
+          VERCEL_WEB_PROJECT_ID: ${{ steps.ids.outputs.vercel_web_project_id }}
+          VERCEL_TEAM_ID: ${{ steps.ids.outputs.vercel_team_id }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          TAG_SHA: ${{ steps.tag.outputs.sha }}
+          STASH: ${{ runner.temp }}/vercel-builds/frapp-web
+          COOKIES: ${{ github.workspace }}/ring-proof-cookies.trusted.mjs
+        run: |
+          set -uo pipefail
+          SUMMARY="$GITHUB_STEP_SUMMARY"
+          failed=()
+          # A bare environment for every Vercel and browser process: never the Infisical store.
+          vc() {
+            env -i PATH="$PATH" HOME="$HOME" VERCEL_TOKEN="$VERCEL_API_KEY" VERCEL_ORG_ID="$VERCEL_TEAM_ID" \
+              VERCEL_PROJECT_ID="$VERCEL_WEB_PROJECT_ID" vercel "$@"
+          }
+          serving() {
+            curl -s -H "Authorization: Bearer $VERCEL_API_KEY" \
+              "https://api.vercel.com/v13/deployments/$1?teamId=$VERCEL_TEAM_ID" |
+              node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);console.log(j.id?`${j.id} (${j.url}, target ${j.target}, ${j.readyState}, sha ${j.meta?.githubCommitSha??"none"})`:`no deployment (${j.error?.message??"unknown"})`)}catch{console.log("unreadable answer")}})'
+          }
+          # One field of the deployment serving a host (or a deployment URL), or empty.
+          field() {
+            curl -s -H "Authorization: Bearer $VERCEL_API_KEY" \
+              "https://api.vercel.com/v13/deployments/$1?teamId=$VERCEL_TEAM_ID" |
+              node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{let v=JSON.parse(s);for(const k of process.argv[1].split("."))v=v?.[k];process.stdout.write(typeof v==="string"?v:"")}catch{}})' "$2"
+          }
+          heads() {
+            echo "#### $1"
+            for host in app.frapp.live beta.app.frapp.live ${DEPLOYMENT:-}; do
+              echo "- \`$host\` is served by: $(serving "$host")"
+              echo '```'
+              curl -sI --max-time 20 "https://$host/" | grep -iE '^(HTTP|x-vercel-id|server|age|location)' || echo "(no answer)"
+              echo '```'
+            done
+          }
+          {
+            echo "### Web proof on $TAG ($TAG_SHA)"
+            heads "Before anything"
+          } >> "$SUMMARY"
+
+          # What serves app.frapp.live now: promoted back at the end, so the proof leaves it as it found it.
+          ORIGINAL_ID="$(field app.frapp.live id)"
+          ORIGINAL_SHA="$(field app.frapp.live meta.githubCommitSha)"
+          echo "app.frapp.live is served by \`${ORIGINAL_ID:-unknown}\`, built from \`${ORIGINAL_SHA:-unknown}\`." >> "$SUMMARY"
+
+          rm -rf apps/web/.vercel
+          mv "$STASH" apps/web/.vercel
+          if (cd apps/web && vc deploy --prebuilt --archive=tgz --yes --prod --skip-domain \
+                --meta "githubCommitSha=$TAG_SHA" --meta "githubCommitRef=ring-proof") > "$RUNNER_TEMP/deploy.out" 2> "$RUNNER_TEMP/deploy.err"; then
+            DEPLOYMENT="$(grep -m1 -o 'https://[^ ]*' "$RUNNER_TEMP/deploy.out" | sed 's#https://##; s#/$##' || true)"
+            if [ -n "$DEPLOYMENT" ]; then
+              echo "Staged with \`--skip-domain\`: \`$DEPLOYMENT\`." >> "$SUMMARY"
+            else
+              failed+=("read the deployment URL")
+              { echo "**\`vercel deploy\` exited 0 but printed no deployment URL:**"; echo '```'; cat "$RUNNER_TEMP/deploy.out"; tail -n 30 "$RUNNER_TEMP/deploy.err"; echo '```'; } >> "$SUMMARY"
+            fi
+          else
+            failed+=("deploy --prod --skip-domain")
+            { echo "**\`vercel deploy --prebuilt --prod --skip-domain\` refused:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/deploy.err"; echo '```'; } >> "$SUMMARY"
+          fi
+          [ -n "${DEPLOYMENT:-}" ] && heads "After the staged deploy (app.frapp.live must not have moved)" >> "$SUMMARY"
+
+          if [ -n "${DEPLOYMENT:-}" ]; then
+            if vc alias set "$DEPLOYMENT" beta.app.frapp.live > "$RUNNER_TEMP/alias.out" 2>&1; then
+              echo "Aliased \`beta.app.frapp.live\` to it." >> "$SUMMARY"
+            else
+              failed+=("alias set")
+              { echo "**\`vercel alias set\` refused:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/alias.out"; echo '```'; } >> "$SUMMARY"
+            fi
+            heads "After the alias" >> "$SUMMARY"
+
+            echo "#### Cookie check" >> "$SUMMARY"
+            if ! env -i PATH="$PATH" HOME="$HOME" node "$COOKIES" >> "$SUMMARY" 2>> "$RUNNER_TEMP/cookies.err"; then
+              failed+=("cookie check")
+              { echo '```'; tail -n 30 "$RUNNER_TEMP/cookies.err"; echo '```'; } >> "$SUMMARY"
+            fi
+
+            # Only when production serves the tag: otherwise (a release whose tag failed, a
+            # rollback) promoting the tag's build would move production web off what it runs.
+            if [ -z "$ORIGINAL_ID" ] || [ "$ORIGINAL_SHA" != "$TAG_SHA" ]; then
+              failed+=("promote (skipped)")
+              echo "**Promote skipped:** app.frapp.live serves \`${ORIGINAL_SHA:-unknown}\`, not $TAG ($TAG_SHA), so promoting this build would change production web." >> "$SUMMARY"
+            elif vc promote "$DEPLOYMENT" --yes > "$RUNNER_TEMP/promote.out" 2>&1; then
+              echo "Promoted it with \`vercel promote\`." >> "$SUMMARY"
+              heads "After the promote (app.frapp.live should now be the staged deployment)" >> "$SUMMARY"
+              # Back to exactly what served before: the staged build was made today, from today's
+              # Infisical values and with no source maps uploaded, so it isn't left serving.
+              if vc promote "$ORIGINAL_ID" --yes > "$RUNNER_TEMP/restore.out" 2>&1; then
+                echo "Promoted the original \`$ORIGINAL_ID\` back." >> "$SUMMARY"
+              else
+                failed+=("promote the original back")
+                { echo "**Promoting the original \`$ORIGINAL_ID\` back failed. Production web serves the staged build until it is promoted back by hand:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/restore.out"; echo '```'; } >> "$SUMMARY"
+              fi
+              heads "After promoting the original back (app.frapp.live should be $ORIGINAL_ID again)" >> "$SUMMARY"
+            else
+              failed+=("promote")
+              { echo "**\`vercel promote\` refused:**"; echo '```'; tail -n 30 "$RUNNER_TEMP/promote.out"; echo '```'; } >> "$SUMMARY"
+            fi
+          fi
+
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Refused or failed: ${failed[*]}. The job summary has Vercel's own words."
+            exit 1
+          fi

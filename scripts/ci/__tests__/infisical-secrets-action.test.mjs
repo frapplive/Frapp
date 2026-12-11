@@ -312,6 +312,9 @@ describe("Infisical call sites", () => {
       ["migration-snapshot.yml", "publish", "prod"],
       ["staging-conformance.yml", "conformance", "staging"],
       ["production-auth-conformance.yml", "auth-conformance", "prod"],
+      // The ring proof's web half (#7638) builds production's own commit, as `_deploy.yml`'s
+      // production site does, in the `production` environment. Deleted with the workflow.
+      ["ring-proof.yml", "web", "prod"],
       // Staging app's `record` writes the Frapp Staging builds a tester can
       // install into staging's database, with staging's service key (#6487).
       ["staging-app.yml", "record", "staging"],
@@ -343,7 +346,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 17);
+    assert.equal(actual.length, 18);
   });
 
   it("leaves no hand-written injection or preflight anywhere", () => {

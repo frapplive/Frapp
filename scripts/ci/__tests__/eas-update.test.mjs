@@ -12,6 +12,8 @@ import {
   APP_JSON,
   EAS_JSON,
   LOCKFILE,
+  RING_CHANNELS,
+  RING_ENV,
   SHIPPED_BUILDS,
   STAGING_RUNTIME_ENV,
   UPDATE_GIT_SHA_ENV,
@@ -25,6 +27,8 @@ import {
   productionChecks,
   profileForChannel,
   pulledNames,
+  readRings,
+  ringChannel,
   staleInstall,
   stagingRuntimeVersion,
   listNativeSources,
@@ -739,5 +743,89 @@ test("pullEasEnv pulls with the shell env the guard publishes with, and deletes 
     assert.ok(removed.includes(fileVar));
   } finally {
     rmSync(mobileDir, { recursive: true, force: true });
+  }
+});
+
+// ── Ring channels (#7638) ───────────────────────────────────────────────────
+
+const RINGS = JSON.stringify({ channels: { "staging-beta": { profile: "staging", ring: "beta" }, beta: { profile: "production", ring: "beta" } } });
+const ringFiles = (over = {}) =>
+  files({ [EAS_JSON]: JSON.stringify(STAGING_EAS), [APP_CONFIG]: "module.exports = (c) => c;\n", [RING_CHANNELS]: RINGS, ...over });
+
+test("a ring channel publishes as its base profile, with that profile's checks and the ring's name", () => {
+  const { git } = fakeGit({ "rev-parse HEAD": { stdout: `${SHA}\n` } });
+  const r = prepareUpdate(["--channel", "staging-beta", "--message", "x"], {
+    readFile: ringFiles(),
+    git,
+    production: noProduction,
+    env: { [RING_ENV]: "shell" },
+    stagingRuntime: () => ({ runtime: "0.9.1-0123456789ab" }),
+    pullEnv: (environment) => (assert.equal(environment, "preview"), { vars: {} }),
+  });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.args, ["--channel", "staging-beta", "--message", "x", "--environment", "preview"]);
+  assert.equal(r.profileName, "staging");
+  assert.equal(r.ring, "beta");
+  assert.equal(r.env[UPDATE_PROFILE_ENV], "staging", "app.config.js pairs the staging variant with the staging profile");
+  assert.equal(r.env.FRAPP_APP_VARIANT, "staging");
+  assert.equal(r.env[STAGING_RUNTIME_ENV], "0.9.1-0123456789ab", "the same runtime as the binaries that read it");
+  assert.equal(r.env[RING_ENV], "beta");
+  // The base channel never carries a ring, whatever the shell held.
+  const base = prepareUpdate(["--channel", "staging"], {
+    readFile: ringFiles(),
+    git,
+    production: noProduction,
+    env: { [RING_ENV]: "beta" },
+    stagingRuntime: () => ({ runtime: "0.9.1-0123456789ab" }),
+    pullEnv: () => ({ vars: {} }),
+  });
+  assert.equal(base.ok, true);
+  assert.equal(RING_ENV in base.env, false);
+  assert.equal(base.ring, undefined);
+});
+
+test("a production ring runs production's checks, and their errors refuse it", () => {
+  let ran = 0;
+  const r = prepareUpdate(["--channel", "beta"], {
+    readFile: ringFiles(),
+    git: fakeGit().git,
+    env: {},
+    production: () => (ran++, { errors: ["HEAD isn't v0.9.1"], notes: [] }),
+    pullEnv,
+  });
+  assert.equal(ran, 1);
+  assert.deepEqual(r, { ok: false, errors: ["HEAD isn't v0.9.1"] });
+});
+
+test("refuses an unknown channel, a malformed ring, and a ring name stored in EAS", () => {
+  const opts = { git: fakeGit().git, production: noProduction, env: {}, pullEnv: () => ({ vars: {} }), stagingRuntime: () => ({ runtime: "0.9.1-0123456789ab" }) };
+  assert.match(prepareUpdate(["--channel", "staging-alpha"], { ...opts, readFile: ringFiles() }).errors[0], /No build profile .* "staging-alpha"/);
+  const bad = (channels) => prepareUpdate(["--channel", Object.keys(channels)[0]], { ...opts, readFile: ringFiles({ [RING_CHANNELS]: JSON.stringify({ channels }) }) });
+  assert.match(bad({ "staging-beta": { profile: "nope", ring: "beta" } }).errors[0], /names build profile "nope"/);
+  assert.match(bad({ "staging-beta": { profile: "staging" } }).errors[0], /needs a "ring"/);
+  assert.match(bad({ "Staging Beta": { profile: "staging", ring: "beta" } }).errors[0], /lower-case/);
+  assert.match(bad({ preview: { profile: "staging", ring: "beta" } }).errors[0], /already build\.preview's own channel/);
+  assert.match(prepareUpdate(["--channel", "staging"], { ...opts, readFile: ringFiles({ [RING_CHANNELS]: "{" }) }).errors[0], /is malformed/);
+  assert.match(prepareUpdate(["--channel", "staging"], { ...opts, readFile: ringFiles({ [RING_CHANNELS]: "[]" }) }).errors[0], /with "channels"/);
+  // An inherited key on the object isn't a ring.
+  assert.equal(ringChannel(STAGING_EAS, { channels: {} }, "toString"), undefined);
+  const stored = prepareUpdate(["--channel", "staging"], {
+    ...opts,
+    readFile: ringFiles(),
+    pullEnv: () => ({ vars: { [RING_ENV]: "beta" } }),
+  });
+  assert.equal(stored.ok, false);
+  assert.match(stored.errors[0], /EXPO_PUBLIC_FRAPP_RING is stored in the preview EAS environment/);
+});
+
+test("the real ring file names staging-beta as the staging profile's beta ring, and nothing on production yet", () => {
+  const rings = readRings((p) => readFileSync(join(REPO, p), "utf8"));
+  assert.equal(rings.error, undefined);
+  const staging = ringChannel(realEasJson, rings, "staging-beta");
+  assert.equal(staging.name, "staging");
+  assert.equal(staging.ring, "beta");
+  for (const [channel, { profile }] of Object.entries(rings.channels)) {
+    assert.notEqual(profile, "production", `${channel}: a production ring is #7339's to add`);
+    assert.equal(ringChannel(realEasJson, rings, channel).error, undefined);
   }
 });

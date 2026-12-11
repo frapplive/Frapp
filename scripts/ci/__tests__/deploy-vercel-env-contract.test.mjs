@@ -95,9 +95,17 @@ describe("every deploy-vercel.mjs call site satisfies the script's env contract"
     // Both channels run both phases, one call site each. A channel missing its
     // build ships whatever `.vercel` holds; one missing its upload builds and
     // ships nothing.
-    assert.deepEqual([...new Set(sites().map((s) => s.workflowFile))], ["_deploy.yml"]);
+    // The ring proof (#7638) builds production's own commit through the script, and uploads it
+    // itself with `--skip-domain` (deploy-production-fence.test.mjs pins the rest). Deleted with it.
+    assert.deepEqual([...new Set(sites().map((s) => s.workflowFile))], ["_deploy.yml", "ring-proof.yml"]);
+    assert.deepEqual(
+      sites()
+        .filter((s) => s.workflowFile === "ring-proof.yml")
+        .map((s) => `${s.target}/${s.phase}`),
+      [`${VERCEL_TARGET_PRODUCTION}/${DEPLOY_PHASE_BUILD}`],
+    );
     for (const target of [VERCEL_TARGET_PREVIEW, VERCEL_TARGET_PRODUCTION]) {
-      const callSites = sites().filter((s) => s.target === target);
+      const callSites = sites().filter((s) => s.target === target && s.workflowFile === "_deploy.yml");
       assert.deepEqual(
         callSites.map((s) => s.phase).sort(),
         [DEPLOY_PHASE_BUILD, DEPLOY_PHASE_UPLOAD],
