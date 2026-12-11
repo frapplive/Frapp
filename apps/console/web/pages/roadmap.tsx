@@ -17,12 +17,14 @@ import {
   roadmapHref,
   roadmapTab,
   SHELL_READ,
+  STUCK_HREF,
+  TRIAGE_READ,
   type RoadmapAnswer,
   type RoadmapData,
   type RoadmapEpic,
   type RoadmapNext,
-  type RoadmapTab,
-  type StuckRowData,
+  type TriageData,
+  type TriageRow,
 } from "../routes.js";
 
 /** What one press does: post a form, and say what came of it. Every press on the page goes through one of these. */
@@ -148,10 +150,10 @@ function NextAction({ next, press, busy }: { next: RoadmapNext; press: Press; bu
   }
 }
 
-/** How much under an epic is stuck: opens the Stuck list on this page, cut to that epic. Its number is that list's row count. */
-const StuckChip = ({ epic, tab }: { epic: RoadmapEpic; tab: RoadmapTab }) =>
+/** How much under an epic is stuck: leads to Work's Needs you, where each stuck thing is a row with its fix (#7646). */
+const StuckChip = ({ epic }: { epic: RoadmapEpic }) =>
   epic.stuck ? (
-    <Link to={roadmapHref({ tab, stuck: true, epic: epic.number })} className="chip bad">
+    <Link to={epic.stuck.href} className="chip bad">
       {epic.stuck.words}
     </Link>
   ) : null;
@@ -194,7 +196,7 @@ function EpicCard({ epic, press, busy }: { epic: RoadmapEpic; press: Press; busy
           </span>
         ) : null}
         {epic.pulls ? <span className="chip">{epic.pulls}</span> : null}
-        <StuckChip epic={epic} tab="active" />
+        <StuckChip epic={epic} />
         <GoChip epic={epic} press={press} busy={busy} />
       </div>
       <div className="rnx">
@@ -217,7 +219,7 @@ function QuietRow({ epic, word, owner, press, busy }: { epic: RoadmapEpic; word:
         <span className="qm">
           <SegmentBar bar={epic.bar} thin />
           <span className="fa nw">{epic.idle}</span>
-          <StuckChip epic={epic} tab="quiet" />
+          <StuckChip epic={epic} />
           <GoChip epic={epic} press={press} busy={busy} />
         </span>
         <span className="rnx qn">
@@ -233,94 +235,8 @@ function QuietRow({ epic, word, owner, press, busy }: { epic: RoadmapEpic; word:
   );
 }
 
-/** One stuck row: what it is, why it is stuck, and its one fix as a button. */
-function StuckRow({ row, press, busy }: { row: StuckRowData; press: Press; busy: string | null }) {
-  const pressing = busy === row.key;
-  return (
-    <div className="r t" id={row.key}>
-      <StatusMark symbol={row.symbol} word={row.word} />
-      <div className="bx">
-        <span className="tt el">
-          <Link to={row.href}>{row.title}</Link>
-        </span>
-        <span className="mt">
-          {row.detail}
-          {row.left ? (
-            <>
-              {" · "}
-              {row.left.href ? <Link to={row.left.href}>{row.left.words}</Link> : <span className="mono">{row.left.words}</span>}
-            </>
-          ) : null}
-        </span>
-        {row.lines.map((line) => (
-          <span className="mt" key={line}>
-            {line}
-          </span>
-        ))}
-      </div>
-      {pressing ? (
-        <span className="chip" role="status">
-          Sending…
-        </span>
-      ) : (
-        <span className="sra">
-          {[row.press, ...(row.giveBack ? [row.giveBack] : [])].map((one) => (
-            <Button key={one.fix} quiet label={`${one.words}: #${row.number}`} disabled={busy !== null} onPress={() => press(row.key, one.path, {}, `Not done on #${row.number}.`)}>
-              {one.words}
-            </Button>
-          ))}
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** The Stuck list (#7181): every stuck row, the same rows as the Stuck tile counts, then the claims waiting on usage, which carry no press. */
-function StuckList({ data, tab, close, press, busy }: { data: RoadmapData; tab: RoadmapTab; close: string; press: Press; busy: string | null }) {
-  const { stuck } = data;
-  return (
-    <section className="st" id="stuck" aria-label={stuck.title}>
-      <h2 className="sec">
-        <span className="el">
-          {stuck.title}
-          {stuck.epic ? (
-            <>
-              {" under "}
-              <Link to={stuck.epic.href}>
-                {stuck.epic.title ? `${stuck.epic.title} ` : ""}
-                <span className="mono">#{stuck.epic.number}</span>
-              </Link>
-            </>
-          ) : null}
-        </span>
-        <span className="n">{stuck.rows.length}</span>
-        <span className="fx" />
-        {stuck.epic ? <Link to={roadmapHref({ tab, stuck: true })}>All stuck</Link> : null}
-        <Link to={close} className="cls">
-          Close
-        </Link>
-      </h2>
-      <div className="grp">
-        {stuck.rows.length ? stuck.rows.map((row) => <StuckRow key={row.key} row={row} press={press} busy={busy} />) : <Row title={stuck.empty} />}
-      </div>
-      {stuck.usage.length ? (
-        <>
-          <h3 className="sec">
-            {stuck.usageWord} <span className="n">{stuck.usage.length}</span>
-          </h3>
-          <div className="grp">
-            {stuck.usage.map((one) => (
-              <Row key={one.number} mark={<StatusMark symbol="idle" word={stuck.usageWord} />} title={one.title} detail={one.detail} to={one.href} />
-            ))}
-          </div>
-        </>
-      ) : null}
-    </section>
-  );
-}
-
-/** The four tiles across the active epics. Ready to merge leads to Pull requests; Stuck opens the Stuck list here. */
-function Tiles({ data, stuckHref }: { data: RoadmapData; stuckHref: string }) {
+/** The four tiles across the active epics. Ready to merge and Stuck lead to Work, where each is a row with its one press. */
+function Tiles({ data }: { data: RoadmapData }) {
   const { moving, agents, ready, stuck } = data.tiles;
   return (
     <div className="rtg">
@@ -347,7 +263,7 @@ function Tiles({ data, stuckHref }: { data: RoadmapData; stuckHref: string }) {
         <span className="v">{stuck.value}</span>
         <span className="w">{stuck.word}</span>
         {stuck.value ? (
-          <LinkButton to={stuckHref} quiet>
+          <LinkButton to={stuck.href} quiet>
             {stuck.button}
           </LinkButton>
         ) : null}
@@ -356,11 +272,78 @@ function Tiles({ data, stuckHref }: { data: RoadmapData; stuckHref: string }) {
   );
 }
 
+/** One issue on To triage: its mark, title and line, its priority as a picker, and Start plan on one in triage. */
+function TriageItem({ row, priorities, press, busy }: { row: TriageRow; priorities: TriageData["priorities"]; press: Press; busy: string | null }) {
+  const pressing = busy === `triage-${row.number}`;
+  return (
+    <Row
+      id={`triage-${row.number}`}
+      mark={<StatusMark symbol={row.mark.symbol} word={row.mark.word} />}
+      title={
+        <>
+          <span className="mono mu">#{row.number} </span>
+          <Link to={row.href}>{row.title}</Link>
+        </>
+      }
+      detail={row.detail}
+      end={
+        pressing ? (
+          <span className="chip" role="status">
+            Sending…
+          </span>
+        ) : (
+          <span className="sra">
+            <select
+              value={row.priority.value ?? "none"}
+              disabled={busy !== null}
+              aria-label={`Priority of #${row.number}: ${row.priority.words}`}
+              onChange={(event) => press(`triage-${row.number}`, `/issues/${row.number}/priority`, { priority: event.target.value }, `Priority not set on #${row.number}.`)}
+            >
+              {priorities.map((one) => (
+                <option key={one.value} value={one.value}>
+                  {one.words}
+                </option>
+              ))}
+            </select>
+            {row.start ? (
+              <Button quiet label={`Start a plan on #${row.number}`} disabled={busy !== null} onPress={() => press(`triage-${row.number}`, `/issues/${row.number}/start`, { kind: "plan", account: "" }, "Not started.")}>
+                Start plan
+              </Button>
+            ) : null}
+          </span>
+        )
+      }
+    />
+  );
+}
+
+/** To triage (#7646): the issues in triage and the ones done by hand, which left Work's Needs you, each with a press of its own. */
+function TriageTab({ data, failed, press, busy }: { data: TriageData | undefined; failed: boolean; press: Press; busy: string | null }) {
+  if (failed)
+    return (
+      <p className="note" role="alert">
+        The console did not answer. Open the page again.
+      </p>
+    );
+  if (!data) return null;
+  return (
+    <section className="st" aria-label="To triage">
+      <h2 className="sec">
+        To triage <span className="n">{data.rows.length}</span>
+      </h2>
+      <div className="grp">
+        {data.rows.length ? data.rows.map((row) => <TriageItem key={row.number} row={row} priorities={data.priorities} press={press} busy={busy} />) : <Row title={data.empty} />}
+      </div>
+    </section>
+  );
+}
+
 /**
  * Roadmap (#7181): Active, Idle and Finished epics as tabs, and All issues, the list that was Issues' page (issues-tab.tsx). Active has four tiles across the active epics, then a card
  * for each with its progress as one bar, its finished issues a day, who is on it, and the one thing to do next on it.
- * Idle epics are rows with the same Next and, for the owner, Park. The Stuck tile and each epic's "N stuck" chip open
- * the Stuck list on this page, one row per stuck thing with its one fix. Every press says what came of it here, a
+ * Idle epics are rows with the same Next and, for the owner, Park. The Stuck tile and each epic's "N stuck" chip lead
+ * to Work's Needs you, where everything stuck lives with its one fix (#7646). To triage lists the issues in triage and
+ * the ones done by hand, each with its priority and, on one in triage, Start plan. Every press says what came of it here, a
  * start too ("#7420 added · 3rd up next"), and never moves the reader to another page (#7420). Every word comes from the server.
  */
 export function RoadmapPage() {
@@ -369,8 +352,10 @@ export function RoadmapPage() {
   const client = useQueryClient();
   const tab = roadmapTab(search.get("tab"));
   const onIssues = tab === "issues";
-  // All issues reads its own list (issues-tab.tsx); the epics' read still gives every tab's heading its count.
-  const { data, isError } = useQuery(queryOf<RoadmapData>(epicsRead(onIssues ? new URLSearchParams() : search)));
+  const onTriage = tab === "triage";
+  // All issues and To triage read their own lists; the epics' read still gives every tab's heading its count.
+  const { data, isError } = useQuery(queryOf<RoadmapData>(epicsRead(onIssues || onTriage ? new URLSearchParams() : search)));
+  const triage = useQuery({ ...queryOf<TriageData>(TRIAGE_READ), enabled: onTriage });
   const filter = useFilterPanel();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -380,11 +365,15 @@ export function RoadmapPage() {
     document.title = "Roadmap · Frapp Console";
   }, []);
 
-  const all = search.get("all") === "1";
-  const showStuck = search.get("show") === "stuck";
-  const here = roadmapHref({ tab, all });
+  // The Stuck list moved to Work's Needs you (#7646): a link to it drawn before lands there (the server does the same on a load).
+  const oldStuck = search.get("show") === "stuck";
+  useEffect(() => {
+    if (oldStuck) void navigate(STUCK_HREF, { replace: true });
+  }, [oldStuck, navigate]);
 
-  const reread = () => Promise.all([client.invalidateQueries({ queryKey: ["roadmap"] }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
+  const all = search.get("all") === "1";
+
+  const reread = () => Promise.all([client.invalidateQueries({ queryKey: ["roadmap"] }), client.invalidateQueries({ queryKey: SHELL_READ.key }), client.invalidateQueries({ queryKey: WORK_READ.key })]);
 
   const press: Press = (key, path, fields, refused) => {
     if (busy) return;
@@ -448,17 +437,17 @@ export function RoadmapPage() {
             {notice}
           </p>
         ) : null}
-        {data && !data.copied && !onIssues ? (
+        {onTriage ? <TriageTab data={triage.data} failed={triage.isError} press={press} busy={busy} /> : null}
+        {data && !data.copied && !onIssues && !onTriage ? (
           <p className="note">
             {data.notCopied} <Link to="/health">Open Health</Link>
           </p>
         ) : null}
-        {data && data.copied && !onIssues ? (
+        {data && data.copied && !onIssues && !onTriage ? (
           <>
-            {showStuck ? <StuckList data={data} tab={tab} close={here} press={press} busy={busy} /> : null}
             {tab === "active" ? (
               <>
-                <Tiles data={data} stuckHref={roadmapHref({ tab, all, stuck: true })} />
+                <Tiles data={data} />
                 <section className="st" aria-label="Active">
                   <h2 className="sec">
                     Active <span className="n">{data.activeTotal}</span>

@@ -187,6 +187,12 @@ export const byPriorityThenChange = (a: IssueRow, b: IssueRow) =>
   Number(b.incident) - Number(a.incident) || (a.priority ?? "P9").localeCompare(b.priority ?? "P9") || b.changedAt.getTime() - a.changedAt.getTime();
 export const byChange = (a: { changedAt: Date }, b: { changedAt: Date }) => b.changedAt.getTime() - a.changedAt.getTime();
 
+/**
+ * The Roadmap's To triage (#7646): every open issue in triage, and every one done by hand that is not parked (the two
+ * views All issues has), by priority then last change. They left Work's Needs you: no one press settles them.
+ */
+export const toTriage = (issues: readonly IssueRow[]): IssueRow[] => issues.filter((issue) => issue.state === "triage" || (issue.byHand && issue.state !== "parked")).sort(byPriorityThenChange);
+
 /** Where an issue or a pull request opens in the console. */
 export const hrefOf = (linked: { isPull: boolean; number: number }) => `/${linked.isPull ? "pulls" : "issues"}/${linked.number}`;
 

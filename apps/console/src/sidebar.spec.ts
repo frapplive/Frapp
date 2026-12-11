@@ -233,7 +233,10 @@ describe("the addresses", () => {
       ["/needs-you?done=answered", "/work?done=answered"],
       ["/inbox", "/work"],
       ["/inbox/answered", "/work#done"],
-      ["/needs-you/stalls", "/inbox/stalls"],
+      // The old Stuck page, under any of its addresses, is Work's Needs you, where everything stuck lives (#7646).
+      ["/needs-you/stalls", "/work#needs_you"],
+      ["/inbox/stalls", "/work#needs_you"],
+      ["/stalls", "/work#needs_you"],
     ];
     for (const [from, to] of cases) {
       const response = await browser.get(from);

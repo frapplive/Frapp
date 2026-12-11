@@ -9,7 +9,7 @@ import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./t
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
 import { find, issueBoard, item, parseFilter, pullBoard, pullGroups } from "./work.js";
-import type { HealthData, IssuesData, RoadmapData, WorkData } from "../web/routes.js";
+import type { HealthData, IssuesData, RoadmapData, TriageData, WorkData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -865,6 +865,7 @@ describe("the Work pages", () => {
       { tab: "active", word: "Active", count: 5 },
       { tab: "quiet", word: "Idle", count: 1 },
       { tab: "finished", word: "Finished", count: 1 },
+      { tab: "triage", word: "To triage", count: 0 },
       { tab: "issues", word: "All issues", count: null },
     ]);
     // Every tile is drawn, a 0 as well as the rest. Ready to merge leads to Work; Stuck has nothing to open.
@@ -894,8 +895,11 @@ describe("the Work pages", () => {
     expect(data.owner).toBe(true);
 
     expect(data.finished).toEqual([{ number: 60, title: "Long finished", href: "/issues/60", closed: expect.any(String) }]);
-    // The React page answers the address, with its own tab and the Stuck list in the query.
-    expect((await page("/roadmap?tab=quiet&show=stuck")).html).toContain('<div id="app"></div>');
+    // The React page answers the address, with its own tab, To triage among them (#7646).
+    expect((await page("/roadmap?tab=quiet")).html).toContain('<div id="app"></div>');
+    expect((await page("/roadmap?tab=triage")).html).toContain('<div id="app"></div>');
+    // The Stuck list that was here is Work's Needs you now (#7646): a link to it lands there.
+    expect((await page("/roadmap?tab=quiet&show=stuck")).location).toBe("/work#needs_you");
   });
 
   it("tell a start pressed on the Roadmap where it landed, or why it was refused, in JSON", async () => {
@@ -911,6 +915,26 @@ describe("the Work pages", () => {
     const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "" });
     expect(elsewhere.status).toBe(409);
     expect(textOf(await elsewhere.text())).toContain("#11 is closed.");
+  });
+
+  it("list To triage: the issues in triage and the ones done by hand, each with its priority, Start plan only on one in triage (#7646)", async () => {
+    const { page } = await signedIn([
+      issue(30, { title: "Something odd", labelled: ["triage"] }),
+      issue(31, { title: "Already ranked", labelled: ["triage", "P1"] }),
+      issue(32, { title: "[human] Rotate the key", labelled: ["P2"] }),
+      issue(33, { title: "[human] Held", labelled: ["parked"] }),
+      issue(34, { title: "In the backlog", labelled: ["P2"] }),
+    ]);
+    const data = JSON.parse((await page("/roadmap/triage.json")).html) as TriageData;
+    expect(data.rows.map((row) => [row.number, row.mark.word, row.priority.words, row.start])).toEqual([
+      [31, "Triage", "Urgent", true],
+      [32, "By hand", "High", false],
+      [30, "Triage", "No priority", true],
+    ]);
+    expect(data.rows[0]).toMatchObject({ title: "Already ranked", href: "/issues/31", detail: expect.stringMatching(/^#31 · Asked by .+ · Changed /) });
+    expect(data.priorities.map((one) => one.value)).toEqual(["P1", "P2", "P3", "P4", "none"]);
+    // Its tab says how many.
+    expect((JSON.parse((await page("/roadmap.json")).html) as RoadmapData).tabs.find((tab) => tab.tab === "triage")?.count).toBe(3);
   });
 
   it("say Blocked by in place of Start on the Roadmap and the issue's page, and refuse a start of a blocked issue (#7181)", async () => {

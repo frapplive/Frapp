@@ -45,7 +45,7 @@ function queryOfFilter(filter: IssueFilter): IssueQuery {
 function issueRowOf(issue: IssueRow, now: Date, stuck: boolean): IssueRowData {
   const chips = [
     ...(issue.incident ? [{ words: "Incident", bad: true }] : []),
-    // Held with no activity past the flag time (stalls.ts): the Roadmap's Stuck list, or its own page, unsticks it.
+    // Held with no activity past the flag time (stalls.ts): its row of Work's Needs you, or its own page, unsticks it.
     ...(stuck ? [{ words: START_WORD.stuck, bad: false }] : []),
     ...(issue.priority === "P1" || issue.priority === "P2" ? [{ words: PRIORITY_WORD[issue.priority] as string, bad: false }] : []),
     ...(issue.byHand ? [{ words: "By hand", bad: false }] : []),

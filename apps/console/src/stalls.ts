@@ -2,8 +2,8 @@
  * Stuck (#7174's glossary, facts.ts `stuckOf`), read from the console's own
  * tables: the claims whose agent has had no activity for the flag time, the
  * hourly pass that flags and later releases them (#6884), and `stuckNow`, the
- * one list the Roadmap's Stuck tile, its epics' chips and the Stuck list all
- * read. The rule itself is facts.ts's; this file reads what the rule is
+ * one list the Roadmap's Stuck tile, its epics' chips and Work's Needs you
+ * (#7646) all read. The rule itself is facts.ts's; this file reads what the rule is
  * asked about, and keeps `console.stalls`.
  *
  * - **Claimed:** open, in progress or in review, with an agent on it (a
@@ -33,8 +33,8 @@
  *   a limit the account reaches later on other work, or a stale mark that
  *   is cleared, never revives a claim that was already abandoned.
  * - **Flagged:** claimed, not waiting, and no activity for the flag time
- *   (`stall_flag_hours`, settings.ts). It shows on the Roadmap's Stuck list
- *   (`/roadmap?show=stuck`), on the issue, and in `list_board` and `get_issue`.
+ *   (`stall_flag_hours`, settings.ts). It shows in Work's Needs you
+ *   (#7646), on the issue, and in `list_board` and `get_issue`.
  * - **Released:** still stuck at the release time (`stall_release_hours`).
  *   The act (github-act.ts `release`) takes its state and `claimed:` labels
  *   off and leaves one comment naming the branch and pull request to pick
@@ -335,8 +335,8 @@ export type StuckItem =
 
 /**
  * Everything stuck now (facts.ts `stuckOf`), the one read behind the
- * Roadmap's Stuck tile, each epic's chip and the Stuck list, so a count and
- * its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
+ * Roadmap's Stuck tile, each epic's chip and Work's Needs you (#7646), so a
+ * count and its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
  * first, then the open pull requests with a conflict or failed checks that
  * nobody is on, oldest change first. A stuck claim's own pull request is not
  * listed again: it is the claim's fix. "Nobody is on it" is the fix rule's

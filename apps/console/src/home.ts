@@ -1,7 +1,9 @@
 /**
  * What waits on one person: Work's Needs you rows and the sidebar's count of
- * them (#7600: agents, gaps and by-hand issues, beside the cards and pull
- * requests), and the `waiting_on` tool, which keeps every kind, all read it here.
+ * them (#7600: agents and gaps, beside the cards and pull requests; and the
+ * stuck claims, #7646), and the `waiting_on` tool, which keeps every kind, all
+ * read it here. Issues done by hand and in triage are the Roadmap's To triage
+ * on the page (#7646); `waiting_on` still answers with them.
  *
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:

@@ -12,7 +12,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
-import { stuckNow, type Stall } from "../stalls.js";
+import { outOfUsageNow, stallWaitsOn, stuckNow, type Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
 import { again as doneAgain, done, noticeOf, type NoticeCode, type NoticeIds } from "./notice.js";
 import { messagePage } from "./pages.js";
@@ -242,14 +242,15 @@ export function createStartRoutes(host: StartHost) {
       host.cards.answered(ANSWERED_TODAY_MOST),
       goStarts(db),
     ]);
-    // What else waits on this reader (#7600, once the Inbox's): read as the sidebar reads it, with the cards' issues left out so a thing waits once.
-    const waiting = await waitingOn(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ, new Set(cards.map((card) => card.issue)));
-    // Restart on an agent's row only where the Stuck list offers it for the same claim (#7181): read only when one could be.
-    const quiet = new Set(waiting.stuck.rows.map((stall) => stall.number));
-    const candidates = waiting.agents.rows.flatMap((agent) => (agent.workingOn !== null && quiet.has(agent.workingOn) ? [agent.workingOn] : []));
-    const restartable = new Set(
-      candidates.length ? (await stuckNow(db, at)).flatMap((item) => (item.kind === "claim" && item.fix === "restart" && item.fixPull === null && candidates.includes(item.number) ? [item.number] : [])) : [],
-    );
+    // What else waits on this reader (#7600, once the Inbox's): read as the sidebar reads it, with the cards' issues left out
+    // so a thing waits once. Everything stuck lives in Needs you (#7646): every stuck pull request, and the stuck claims, all of
+    // them for the owner and anyone else's own (`stallWaitsOn`, as the sidebar counts them). A claim waiting on its account's
+    // usage is no fix's: it waits under Running.
+    const [waiting, stuck, paused] = await Promise.all([
+      waitingOn(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ, new Set(cards.map((card) => card.issue))),
+      stuckNow(db, at),
+      outOfUsageNow(db, at),
+    ]);
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
     return workData({
       now: at,
@@ -260,7 +261,8 @@ export function createStartRoutes(host: StartHost) {
       line,
       cards,
       waiting,
-      restartable,
+      stuck: stuck.filter((item) => item.kind === "pull" || owner || stallWaitsOn(item, reader)),
+      paused,
       answered: answered.cards.filter((card) => card.answeredAt !== null && card.answeredAt >= dayStart(at)),
       pulls: open.pulls,
       fixes: open.fixes,
@@ -454,7 +456,7 @@ export function createStartRoutes(host: StartHost) {
             const said = await pressesOn(db, [{ kind: "chore", issue: number }], now(), () => starts.accounts())
               .then((presses) => presses.get(number))
               .catch(() => undefined);
-            // `href` is its row on the Work page, where the Roadmap's Stuck list (#7181) can point.
+            // `href` is its row on the Work page, where a press made elsewhere can point.
             const answer: FixAnswer = { press: said ? chipOf(said) : null, already: placed.already === true, href: workRowHref(placed.row) };
             host.json(response, 200, answer);
             return true;

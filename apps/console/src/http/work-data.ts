@@ -5,9 +5,12 @@
  * rows alone. Every word a row shows is said here, so the page types none.
  *
  * Since the Inbox folded into Work (#7600), Needs you also holds what waits on the reader that is no piece of work: an
- * agent's question, an agent waiting on them, a missing thing that stopped an agent (one row however many accounts hit
- * it), and a `[human]` issue of theirs; Done today also lists the cards answered today. The sidebar counts exactly these
- * rows (`waitsOf`, sidebar.ts), so the badge and the section agree.
+ * agent's question, an agent waiting on them, and a missing thing that stopped an agent (one row however many accounts
+ * hit it); Done today also lists the cards answered today. Everything stuck lives here too (#7646): a stuck thing that is
+ * already a row is marked Stuck on that row, and a stuck claim with no row of its own is a row with its one fix
+ * (`stuckRowsOf`). Issues in triage and the ones done by hand are not here: one press cannot settle them, so they are
+ * listed on the Roadmap's To triage. The sidebar counts these rows by the same rules (`waitsOf`, `stuckRowsOf`,
+ * sidebar.ts), so the badge and the section agree.
  *
  * Pure: the server reads what it joins (start-http.ts `workRead`), so a spec can hand it any state.
  */
@@ -15,13 +18,15 @@
 import { workTitle, type WorkingAgent } from "../agent-talk.js";
 import { isWorkPlan, recommendedBuild, type Card } from "../cards.js";
 import type { GoStart } from "../goes.js";
-import { FIX_LABEL, PULL_NOW_WORD, STATE_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
+import { FIX_LABEL, PULL_NOW_WORD, START_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
 import { fixPlace, gapGroups, mayGrant, type GapGroup } from "../gaps.js";
-import { WAITING_WORD, type Waiting } from "../home.js";
+import type { Waiting } from "../home.js";
 import { fixWords, type FixView } from "../fixes.js";
 import { githubUrl } from "../github.js";
+import { quietFor, releaseWords } from "../issue-now.js";
 import { kindTitle, rowAsker, type QueueRow, type RunningStart } from "../queue.js";
-import { hrefOf, type IssueRow, type PullFacts, type PullRow } from "../work.js";
+import type { OutOfUsage, StuckItem } from "../stalls.js";
+import { hrefOf, type PullFacts, type PullRow } from "../work.js";
 import {
   agentHref,
   TRACK_STOPS,
@@ -73,9 +78,14 @@ export interface WorkInput {
   /** The open cards this reader may answer: a plan's card is its issue's row's, any other a row of its own (#7600). */
   cards: readonly Card[];
   /** What else waits on the reader alone (home.ts `waitingOn`, read with the open cards' issues left out, so a thing waits once). */
-  waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps">;
-  /** The issues whose claim the Roadmap's Stuck list offers Restart for (stalls.ts `stuckNow`): an agent's row on one offers it too. */
-  restartable: ReadonlySet<number>;
+  waiting: Pick<Waiting, "agents" | "gaps" | "stoppedGaps">;
+  /**
+   * What is stuck that this reader is shown (stalls.ts `stuckNow`, #7646): every stuck pull request, and the stuck claims,
+   * all of them for the owner and the ones that wait on anyone else (`stallWaitsOn`).
+   */
+  stuck: readonly StuckItem[];
+  /** The claims that wait only on their account's usage coming back (stalls.ts `outOfUsageNow`): quiet rows of Running. Left out, none. */
+  paused?: readonly OutOfUsage[];
   /** The cards answered since the day began, newest first: Done today lists them. */
   answered: readonly Card[];
   /** The open pull requests, drafts among them. */
@@ -130,12 +140,14 @@ export interface Piece {
   card: Card | null;
   pull: PullRow | null;
   merged: MergedPull | null;
+  /** What is stuck on it (#7646): a stuck claim on its issue or its pull request, or its pull request stuck alone. */
+  stuck: StuckItem | null;
 }
 
 const issueKey = (number: number) => `issue-${number}`;
 const pullKey = (number: number) => `pull-${number}`;
 
-const piece = (key: string, number: number | null, isPull: boolean): Piece => ({ key, number, isPull, title: null, rows: [], starts: [], card: null, pull: null, merged: null });
+const piece = (key: string, number: number | null, isPull: boolean): Piece => ({ key, number, isPull, title: null, rows: [], starts: [], card: null, pull: null, merged: null, stuck: null });
 
 /** The pull request's state now (facts.ts `pullNow`): what its symbol, track and button are drawn from, never from a press. */
 const stateOf = (pull: PullRow): { state: PullNow; reasons: string[] } => pullNow(pull);
@@ -365,9 +377,13 @@ function inLine(rows: readonly WorkRow[], parentChip: ReadonlyMap<string, WorkCh
   });
 }
 
-/** Needs you's order (#7600): Review, Answer, Build, Fix, Grant, Merge, then agents waiting, then what only the reader's hands do. */
-const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { review: 0, answer: 1, build: 2, fix: 3, grant: 4, merge: 5, restart: 6, open: 7 };
-const rankOf = (row: WorkRow) => (row.key.startsWith("agent-") ? 6 : row.key.startsWith("hand-") ? 7 : BUTTON_ORDER[row.button?.kind ?? "merge"]);
+/**
+ * Needs you's order (Paul, 2026-12-11, #7646: "prioritize fixes and merging PRs. Those should live higher than reviews"):
+ * Fix, Merge, Restart and Give back on what is stuck, Grant, Answer, then Review and Build, then anything else (an agent
+ * waiting, opened on its own page). A row marked Stuck keeps its own button's rank.
+ */
+const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { fix: 0, merge: 1, restart: 2, give_back: 2, grant: 3, answer: 4, review: 5, build: 6, open: 7 };
+const rankOf = (row: WorkRow) => (row.button ? BUTTON_ORDER[row.button.kind] : 8);
 
 /** What waits on the reader that is no piece of work (#7600), as Needs you draws it and the sidebar counts it. */
 export interface Waits {
@@ -376,11 +392,10 @@ export interface Waits {
   agents: readonly WorkingAgent[];
   /** Missing things that stopped an agent, one per thing however many accounts hit it. */
   gaps: readonly GapGroup[];
-  byHand: readonly IssueRow[];
 }
 
 /** The kinds of `waitingOn` Needs you reads at length, the sidebar too, so the two count the same rows. */
-export const WAITS_READ = ["agents", "gaps", "by_hand", "stuck"] as const;
+export const WAITS_READ = ["agents", "gaps", "stuck"] as const;
 
 /** "Shawn", or "3 accounts hit it". */
 const accountsWords = (group: GapGroup) => (group.accounts.length === 1 ? (group.accounts[0] as string) : `${count(group.accounts.length)} accounts hit it`);
@@ -406,18 +421,81 @@ export function gapRowWords(group: GapGroup, reader: { githubId: number; owner: 
   };
 }
 
-/** The one rule Needs you and the sidebar's number both follow, so the badge is the section's count. */
-export function waitsOf(cards: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps">): Waits {
+/**
+ * The one rule Needs you and the sidebar's number both follow, so the badge is the section's count. An agent waiting on
+ * an issue whose claim is stuck (`stuck`, the claims' issues) is not a row of its own: the stuck row is that thing's one home (#7646).
+ */
+export function waitsOf(cards: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "stoppedGaps">, stuck: ReadonlySet<number> = new Set()): Waits {
   return {
     asks: cards.filter((card) => card.state === "open" && !isWorkPlan(card)),
-    agents: waiting.agents.rows,
+    agents: waiting.agents.rows.filter((agent) => agent.workingOn === null || !stuck.has(agent.workingOn)),
     // A thing any account's agent was stopped by is here for each person with a report of it, the rest Access's (gaps.ts `stoppedKeys`).
     gaps: gapGroups(waiting.gaps.rows).filter((group) => waiting.stoppedGaps.has(group.key)),
-    byHand: waiting.by_hand.rows,
   };
 }
 
-export const waitsCount = (waits: Waits): number => waits.asks.length + waits.agents.length + waits.gaps.length + waits.byHand.length;
+export const waitsCount = (waits: Waits): number => waits.asks.length + waits.agents.length + waits.gaps.length;
+
+/** The issues of the stuck claims among `stuck`: an agent's row on one is left out (`waitsOf`). */
+export const stuckClaimsOf = (stuck: readonly StuckItem[]): Set<number> => new Set(stuck.flatMap((item) => (item.kind === "claim" ? [item.number] : [])));
+
+/** What is already a row of Needs you, as the sidebar knows it without drawing Work: the plans' issues, and the pull requests it counts with the issues they close. */
+export interface CountedRows {
+  plans: ReadonlySet<number>;
+  pulls: readonly { number: number; closes: readonly number[] }[];
+}
+
+/**
+ * How many rows the stuck claims add to Needs you (#7646), for the sidebar's count: a claim adds one unless its issue is
+ * already a plan's row there, or a pull request it is the fix of (its flagged one, or one closing its issue) is already
+ * counted. A stuck claim on any other row brings that row into Needs you with its fix, and one with no row at all is a
+ * row of its own, so either adds one. A stuck pull request with nobody on it is already counted as one that needs a Fix.
+ */
+export function stuckRowsOf(claims: readonly { number: number; pull: number | null }[], counted: CountedRows): number {
+  return claims.filter((claim) => !counted.plans.has(claim.number) && !counted.pulls.some((pull) => pull.number === claim.pull || pull.closes.includes(claim.number))).length;
+}
+
+/** The red mark a stuck thing is drawn with, on its own row or the row it is part of. */
+const STUCK_MARK = { symbol: "bad", word: START_WORD.stuck } as const;
+
+/**
+ * What unsticks a stuck claim that has no other button: a fresh plan (Restart) when the stuck rule says so and no pull
+ * request of its own is open, since a fresh plan beside open work would compete with it; otherwise Give back, so whoever
+ * picks it up carries on from where it was left.
+ */
+const stuckButton = (claim: Extract<StuckItem, { kind: "claim" }>): WorkButton =>
+  claim.fix === "restart" && claim.fixPull === null ? { kind: "restart", issue: claim.number } : { kind: "give_back", issue: claim.number };
+
+/** A stuck thing's word (#7646): "Stuck · No activity for 5 hours", or a stuck pull request's own reason. */
+const stuckWord = (item: StuckItem, now: Date) => `${START_WORD.stuck} · ${item.kind === "claim" ? `No activity for ${quietFor(item.lastActivityAt, now)}` : item.why}`;
+
+/** What a stuck claim's agent last said, quoted, when it said anything. */
+const saidWords = (item: StuckItem): string[] => (item.kind === "claim" && item.said ? [`“${item.said}”`] : []);
+
+/** A stuck claim with no row on Work (#7646): its issue, who held it, how long it has been quiet, and its one fix. */
+function stallRow(claim: Extract<StuckItem, { kind: "claim" }>, now: Date): WorkRow {
+  return waitRow(`stall-${claim.number}`, {
+    number: claim.number,
+    title: claim.title ?? `Issue #${claim.number}`,
+    href: hrefOf({ isPull: false, number: claim.number }),
+    mark: STUCK_MARK,
+    detail: [`#${claim.number}`, ...(claim.lastBy ? [claim.lastBy] : []), `No activity for ${quietFor(claim.lastActivityAt, now)}`, ...saidWords(claim), releaseWords(claim, now)].join(" · "),
+    button: stuckButton(claim),
+  });
+}
+
+/** A claim that waits only on its account's usage (#7646): a quiet row of Running that says when it carries on, with nothing to press. */
+function pausedRow(one: OutOfUsage): WorkRow {
+  const row = waitRow(`paused-${one.number}`, {
+    number: one.number,
+    title: one.title,
+    href: hrefOf({ isPull: false, number: one.number }),
+    mark: { symbol: "idle", word: `Paused at ${one.account}'s limit` },
+    detail: [`#${one.number}`, one.account, ...(one.pull !== null ? [`Pull request #${one.pull}`] : [])].join(" · "),
+    button: null,
+  });
+  return { ...row, run: { mark: "paused", word: `Paused at ${one.account}'s limit`, step: null, where: one.account, continuesAt: one.until.toISOString(), checks: null } };
+}
 
 /** A row that is no piece of work: drawn with a status mark and no track, nothing in its menu. */
 function waitRow(key: string, parts: Pick<WorkRow, "number" | "title" | "href" | "detail" | "button"> & { mark: NonNullable<WorkRow["mark"]> }): WorkRow {
@@ -443,10 +521,8 @@ function waitRow(key: string, parts: Pick<WorkRow, "number" | "title" | "href" |
 }
 
 /** Needs you's rows that are no piece of work (#7600), each with its one button. */
-export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader" | "restartable">): WorkRow[] {
+export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader">): WorkRow[] {
   const reader = { githubId: input.reader, owner: input.owner };
-  // Restart only where the Stuck list offers it for the same claim (#7181): a fresh plan, never beside an open pull request.
-  const restartable = input.restartable;
   return [
     ...waits.asks.map((card) =>
       waitRow(`card-${card.id}`, {
@@ -476,17 +552,8 @@ export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | 
         href: agentHref(agent.id),
         mark: { symbol: agent.summary.symbol, word: agent.summary.words },
         detail: [agent.label, `last call ${agoInline(agent.lastSeenAt, input.now)}`].join(" · "),
-        button: agent.workingOn !== null && restartable.has(agent.workingOn) ? { kind: "restart", issue: agent.workingOn } : { kind: "open", label: "Open agent", href: agentHref(agent.id) },
-      }),
-    ),
-    ...waits.byHand.map((issue) =>
-      waitRow(`hand-${issue.number}`, {
-        number: issue.number,
-        title: issue.title,
-        href: hrefOf({ isPull: false, number: issue.number }),
-        mark: { symbol: "hand", word: WAITING_WORD.by_hand },
-        detail: [STATE_WORD[issue.state], ...(issue.priority ? [issue.priority] : [])].join(" · "),
-        button: { kind: "open", label: `Open #${issue.number}`, href: hrefOf({ isPull: false, number: issue.number }) },
+        // An agent on a stuck claim is not here: the stuck row is that claim's one home, with its fix (`waitsOf`).
+        button: { kind: "open", label: "Open agent", href: agentHref(agent.id) },
       }),
     ),
   ];
@@ -586,6 +653,22 @@ export function workData(input: WorkInput): WorkData {
     one.rows = [];
   }
 
+  // Everything stuck has one home (#7646): the row it is already part of, marked Stuck, else a stuck claim's row of its own.
+  // A claim is its pull request's row when it has one open (the pull request is its fix), else its issue's.
+  const pullPiece = (number: number) => [...pieces.values()].find((one) => one.pull?.number === number);
+  const stalled: Extract<StuckItem, { kind: "claim" }>[] = [];
+  for (const item of input.stuck) {
+    if (item.kind === "pull") {
+      // Every open pull request is a row, so a stuck one is marked on its own; a claim on the same row says more, and stays.
+      const one = pullPiece(item.number);
+      if (one) one.stuck ??= item;
+      continue;
+    }
+    const one = (item.fixPull !== null ? pullPiece(item.fixPull) : undefined) ?? pieces.get(issueKey(item.number));
+    if (one && !one.merged) one.stuck = item;
+    else stalled.push(item);
+  }
+
   // The pull request each one is stacked on: its base is another open pull request's branch.
   const byHead = new Map<string, number>();
   for (const pull of input.pulls) if (pull.facts?.headRef) byHead.set(pull.facts.headRef, pull.number);
@@ -606,7 +689,8 @@ export function workData(input: WorkInput): WorkData {
     const mayAnswer = one.card !== null;
     const symbol = symbolOf(one);
     const track = trackOf(one, fix, mayAnswer);
-    const button = buttonOf(one, fix, mayAnswer);
+    // A stuck row keeps its own button; one with none is given the stuck claim's fix, so it is in Needs you (#7646).
+    const button = buttonOf(one, fix, mayAnswer) ?? (one.stuck?.kind === "claim" ? stuckButton(one.stuck) : null);
     const firstRow = one.rows[0];
     const start = one.starts[0];
     const section: WorkSection = button ? "needs_you" : one.merged ? "done" : one.starts.length ? "running" : one.rows.length ? "up_next" : one.pull ? "running" : "up_next";
@@ -616,9 +700,9 @@ export function workData(input: WorkInput): WorkData {
       title: one.title ?? (one.number === null ? kindTitle(firstRow?.kind ?? start?.start.kind ?? "plan") : `#${one.number}`),
       href: one.number === null ? null : hrefOf({ isPull: one.isPull, number: one.number }),
       symbol,
-      mark: null,
-      word: wordOf(one, fix, symbol),
-      detail: detailOf(one, input.now),
+      mark: one.stuck ? STUCK_MARK : null,
+      word: one.stuck ? stuckWord(one.stuck, input.now) : wordOf(one, fix, symbol),
+      detail: [detailOf(one, input.now), ...(one.stuck ? saidWords(one.stuck) : [])].filter(Boolean).join(" · "),
       track: TRACK_STOPS.map((name) => ({ name, state: track[name] })),
       trackWords: trackWords(track),
       button,
@@ -638,9 +722,13 @@ export function workData(input: WorkInput): WorkData {
     };
     return { one, row, section, waits: one.merged ? [] : waitsOfPiece(one, stackedOn, keyOfIssue) };
   });
-  // What waits on the reader that is no piece of work, and the cards answered today (#7600): rows of their own.
+  // What waits on the reader that is no piece of work, the stuck claims that are no row (#7646), and the cards answered
+  // today (#7600): rows of their own. A claim paused on its account's usage, with no row of its own, waits under Running.
+  const paused = (input.paused ?? []).filter((one) => !pieces.has(issueKey(one.number)) && !input.stuck.some((item) => item.kind === "claim" && item.number === one.number));
   const other = [
-    ...waitRows(waitsOf(input.cards, input.waiting), input).map((row) => ({ row, section: "needs_you" as WorkSection, at: 0 })),
+    ...waitRows(waitsOf(input.cards, input.waiting, stuckClaimsOf(input.stuck)), input).map((row) => ({ row, section: "needs_you" as WorkSection, at: 0 })),
+    ...stalled.map((claim) => ({ row: stallRow(claim, input.now), section: "needs_you" as WorkSection, at: 0 })),
+    ...paused.map((one) => ({ row: pausedRow(one), section: "running" as WorkSection, at: 0 })),
     ...input.answered.map((card) => ({ row: answeredRow(card, input.now), section: "done" as WorkSection, at: card.answeredAt?.getTime() ?? 0 })),
   ];
 
@@ -665,8 +753,9 @@ export function workData(input: WorkInput): WorkData {
       ...built.filter((each) => each.section === section).map((each) => ({ one: each.one, row: each.row, at: each.one.merged?.mergedAt.getTime() ?? 0 })),
       ...other.filter((each) => each.section === section).map((each) => ({ one: piece(each.row.key, each.row.number, false), row: each.row, at: each.at })),
     ];
-    // By kind; pieces of work by number, and the rest in the order they were read (newest question and gap first: the sort is stable).
-    if (section === "needs_you") rows.sort((a, b) => rankOf(a.row) - rankOf(b.row) || (a.row.mark || b.row.mark ? 0 : (a.row.number ?? 0) - (b.row.number ?? 0)));
+    // By button; pieces of work (the rows with a track) by number, and the rest in the order they were read (newest question
+    // and gap first: the sort is stable).
+    if (section === "needs_you") rows.sort((a, b) => rankOf(a.row) - rankOf(b.row) || (a.row.track.length && b.row.track.length ? (a.row.number ?? 0) - (b.row.number ?? 0) : 0));
     // The starts in the order the queue holds them (queue.ts `runningStarts`), then the pull requests that move on their own, newest change first.
     const startAt = (each: (typeof rows)[number]) => (each.one.starts[0] ? input.running.indexOf(each.one.starts[0]) : Number.MAX_SAFE_INTEGER);
     if (section === "running") rows.sort((a, b) => startAt(a) - startAt(b) || (b.one.pull?.changedAt.getTime() ?? 0) - (a.one.pull?.changedAt.getTime() ?? 0));

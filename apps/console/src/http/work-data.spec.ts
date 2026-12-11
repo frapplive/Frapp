@@ -11,9 +11,9 @@ import type { WorkingAgent } from "../agent-talk.js";
 import type { Gap } from "../gaps.js";
 import type { Waiting } from "../home.js";
 import { stoppedKeys } from "../gaps.js";
-import type { IssueRow } from "../work.js";
+import type { StuckItem } from "../stalls.js";
 import { accessData } from "./access-data.js";
-import { needsYouCount, placedWords, trackOf, waitsCount, waitsOf, workData, type MergedPull, type WorkInput, type WorkStart } from "./work-data.js";
+import { needsYouCount, placedWords, stuckClaimsOf, stuckRowsOf, trackOf, waitsCount, waitsOf, workData, type MergedPull, type WorkInput, type WorkStart } from "./work-data.js";
 
 /**
  * The Work page's read, worked out from state handed in (#7420): one row per piece of work, its section, its track, its
@@ -138,10 +138,10 @@ const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
   }) as Card;
 
 /** What else waits on the reader (home.ts `waitingOn`), each kind's rows given. */
-function waiting(rows: { agents?: WorkingAgent[]; gaps?: Gap[]; by_hand?: IssueRow[]; others?: Gap[] } = {}): Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps"> {
+function waiting(rows: { agents?: WorkingAgent[]; gaps?: Gap[]; others?: Gap[] } = {}): Pick<Waiting, "agents" | "gaps" | "stoppedGaps"> {
   const group = <T,>(all: T[] = []) => ({ total: all.length, rows: all });
   // What stopped an agent is read over every account's gaps: the reader's own and `others`, which wait on someone else.
-  return { agents: group(rows.agents), gaps: group(rows.gaps), by_hand: group(rows.by_hand), stoppedGaps: stoppedKeys([...(rows.gaps ?? []), ...(rows.others ?? [])]) };
+  return { agents: group(rows.agents), gaps: group(rows.gaps), stoppedGaps: stoppedKeys([...(rows.gaps ?? []), ...(rows.others ?? [])]) };
 }
 
 const gap = (id: number, label: string, over: Partial<Gap> = {}): Gap => ({
@@ -165,7 +165,29 @@ const gap = (id: number, label: string, over: Partial<Gap> = {}): Gap => ({
 const agent = (id: string, workingOn: number | null): WorkingAgent =>
   ({ id, workingOn, label: "Account A", title: `Issue ${workingOn}`, work: null, lastSeenAt: ago(3), summary: { symbol: "hand", words: "Blocked: needs a decision" } }) as unknown as WorkingAgent;
 
-const byHand = (number: number): IssueRow => ({ number, title: `[human] Step ${number}`, state: "backlog", priority: "P1" }) as unknown as IssueRow;
+/** A stuck claim (stalls.ts `stuckNow`): quiet for five hours, last held by Account A. */
+const claim = (number: number, over: Partial<Extract<StuckItem, { kind: "claim" }>> = {}): StuckItem => ({
+  kind: "claim",
+  number,
+  title: `Issue ${number}`,
+  flaggedAt: ago(60),
+  stalledSince: ago(60),
+  releaseAt: ago(-19 * 60),
+  releasedAt: null,
+  lastActivityAt: ago(5 * 60),
+  lastBy: "Account A",
+  lastGithubId: OWNER,
+  branch: null,
+  pull: null,
+  said: "Writing the migration",
+  state: "working",
+  fix: "restart",
+  fixPull: null,
+  ...over,
+});
+
+/** A stuck pull request: red, and nobody on it. */
+const stuckPull = (number: number, closes: number[] = []): StuckItem => ({ kind: "pull", number, title: `Pull ${number}`, closes, why: "Conflicts with main", changedAt: ago(90), fix: "fix_conflicts" });
 
 const input = (over: Partial<WorkInput> = {}): WorkInput => ({
   now: NOW,
@@ -176,7 +198,7 @@ const input = (over: Partial<WorkInput> = {}): WorkInput => ({
   line: [],
   cards: [],
   waiting: waiting(),
-  restartable: new Set(),
+  stuck: [],
   answered: [],
   pulls: [],
   fixes: new Map(),
@@ -208,7 +230,7 @@ describe("the Work read (#7420)", () => {
     expect(find(data, "issue-10")?.trackWords).toBe("Plan done, Yes done, Build done, PR done, Checks now, Merged ahead");
   });
 
-  it("sorts rows into Needs you, Running, Up next (numbered in queue order) and Done today, folded", () => {
+  it("sorts rows into Running, Up next (numbered in queue order), Needs you and Done today, folded (#7646)", () => {
     const data = workData(
       input({
         cards: [card(7, 1)],
@@ -218,15 +240,16 @@ describe("the Work read (#7420)", () => {
         merged: [{ number: 43, title: "Merged one", closes: [], mergedAt: ago(30), askedBy: "Paul" } satisfies MergedPull],
       }),
     );
-    expect(keys(data, "needs_you")).toEqual(["issue-1", "pull-42"]);
+    // A merge before a yes to give again (#7646).
+    expect(keys(data, "needs_you")).toEqual(["pull-42", "issue-1"]);
     expect(keys(data, "running")).toEqual(["issue-4", "pull-41"]);
     expect(keys(data, "up_next")).toEqual(["issue-2", "issue-3"]);
     expect(sectionOf(data, "up_next").map((one) => one.place)).toEqual([1, 2]);
     expect(keys(data, "done")).toEqual(["pull-43"]);
     expect(data.sections.map((one) => [one.key, one.title, one.folded])).toEqual([
-      ["needs_you", "Needs you", false],
       ["running", "Running", false],
       ["up_next", "Up next", false],
+      ["needs_you", "Needs you", false],
       ["done", "Done today", true],
     ]);
     expect(find(data, "pull-43")).toMatchObject({ symbol: "pr_merged", word: "Merged", button: null });
@@ -257,7 +280,8 @@ describe("the Work read (#7420)", () => {
     expect(stops(find(data, "pull-41"))).toMatchObject({ Checks: "done", Merged: "yours" });
     // Someone else's agent is on #44: no button, and the row says who.
     expect(find(data, "pull-44")).toMatchObject({ button: null, word: "Account B's agent is on it", symbol: "pr_bad" });
-    expect(keys(data, "needs_you")).toEqual(["issue-1", "issue-2", "pull-40", "pull-41"]);
+    // Fix first, then Merge, then the plans (#7646).
+    expect(keys(data, "needs_you")).toEqual(["pull-40", "pull-41", "issue-1", "issue-2"]);
 
     // Read by someone who may not answer the plans: they wait in line, with no button and a Yes that is someone else's.
     const theirs = workData(input({ owner: false, reader: READER, line: [row(1, { kind: "build", state: "needs_yes", place: null, reason: "Needs your yes." })] }));
@@ -349,7 +373,7 @@ describe("what a press on a row sends", () => {
 
 describe("the track", () => {
   it("is on Plan while a plan runs, on Build while a build waits in line, and on PR for a draft", () => {
-    const base = { key: "k", number: 1, isPull: false, title: null, card: null, pull: null, merged: null };
+    const base = { key: "k", number: 1, isPull: false, title: null, card: null, pull: null, merged: null, stuck: null };
     expect(trackOf({ ...base, rows: [], starts: [start(1, 1, { kind: "plan" })] }, null, false)).toMatchObject({ Plan: "now", Yes: "ahead" });
     expect(trackOf({ ...base, rows: [row(1, { kind: "build" })], starts: [] }, null, false)).toMatchObject({ Plan: "done", Yes: "done", Build: "now" });
     expect(trackOf({ ...base, rows: [], starts: [], pull: pull(40, [1], {}, "draft") }, null, false)).toMatchObject({ Build: "done", PR: "now", Checks: "ahead" });
@@ -424,29 +448,32 @@ describe("a running row (#7467; the top bar and running rows page, picked as dra
 describe("what was the Inbox's, on Work (#7600)", () => {
   const ask = (id: number, issue: number, over: Partial<Card> = {}) => card(id, issue, { planId: null, planBody: null, question: `Question ${id}?`, ...over });
 
-  it("puts each kind in Needs you with exactly one button, in the order Review, Answer, Build, Fix, Grant, Merge, agents, by hand", () => {
+  it("puts each kind in Needs you with exactly one button, in the order Fix, Merge, Restart and Give back, Grant, Answer, Review, Build, agents (#7646)", () => {
     const data = workData(
       input({
-        cards: [card(1, 10), ask(2, 20), ask(3, 21, { finding: true, planId: 9 })],
-        pulls: [pull(40, [], { checks: { total: 3, passed: 3, failed: 0, running: 0, failedNames: [] } })],
+        cards: [card(1, 10), ask(2, 20), ask(3, 21, { finding: true, planId: 9 }), card(4, 11, { returned: { start: 12, account: "Account A" } })],
+        line: [row(11, { kind: "build", state: "needs_yes", place: null })],
+        pulls: [pull(40, [], { checks: { total: 3, passed: 3, failed: 0, running: 0, failedNames: [] } }), pull(41, [], { mergeable: false, mergeableState: "dirty" })],
+        fixes: new Map<number, NonNullable<FixView>>([[41, { kind: "fix", job: "fix_conflicts" }]]),
         waiting: waiting({
           gaps: [gap(1, "Account A"), gap(2, "Account B"), gap(3, "Account C", { kind: "host", what: "api.example.com", couldGoOn: true })],
           agents: [agent("s1", 30), agent("s2", 31)],
-          by_hand: [byHand(50)],
         }),
-        restartable: new Set([30]),
+        stuck: [claim(30), claim(32, { fix: "give_back" })],
       }),
     );
     const needs = sectionOf(data, "needs_you");
     expect(needs.map((one) => [one.key, one.button?.kind ?? null])).toEqual([
-      ["issue-10", "review"],
+      ["pull-41", "fix"],
+      ["pull-40", "merge"],
+      ["stall-30", "restart"],
+      ["stall-32", "give_back"],
+      ["gaps-permission-comment-on-pull-requests", "grant"],
       ["card-2", "answer"],
       ["card-3", "answer"],
-      ["gaps-permission-comment-on-pull-requests", "grant"],
-      ["pull-40", "merge"],
-      ["agent-s1", "restart"],
+      ["issue-10", "review"],
+      ["issue-11", "build"],
       ["agent-s2", "open"],
-      ["hand-50", "open"],
     ]);
     // A question names its issue and who asked; a finding says it is one; neither has a track.
     expect(find(data, "card-2")).toMatchObject({ number: 20, title: "Question 2?", href: "/issues/20", track: [], mark: { symbol: "wt", word: "Question waits for an answer" }, button: { kind: "answer", card: { id: 2 } } });
@@ -456,12 +483,11 @@ describe("what was the Inbox's, on Work (#7600)", () => {
     expect(grant).toMatchObject({ title: "Cannot reach Comment on pull requests", mark: { symbol: "bad", word: "Stopped an agent" }, button: { kind: "grant", gaps: [2, 1] } });
     expect(grant?.detail).toContain("2 accounts hit it");
     expect(find(data, "gaps-host-api-example-com")).toBeUndefined();
-    // An agent whose claim went quiet with no pull request is restarted; any other opens its page. A by-hand issue opens itself.
-    expect(find(data, "agent-s1")?.button).toEqual({ kind: "restart", issue: 30 });
+    // An agent on a stuck claim is not a row of its own: the claim's row is its one home, with Restart. Any other opens its page.
+    expect(find(data, "agent-s1")).toBeUndefined();
     expect(find(data, "agent-s2")).toMatchObject({ href: "/agents/s2", button: { kind: "open", label: "Open agent", href: "/agents/s2" } });
-    expect(find(data, "hand-50")).toMatchObject({ title: "[human] Step 50", button: { kind: "open", label: "Open #50", href: "/issues/50" }, mark: { symbol: "hand", word: "By hand" } });
     // None of them has anything in its menu: no dead ⋮.
-    for (const key of ["card-2", "agent-s1", "hand-50"]) expect(Object.values(find(data, key)?.menu ?? {}).filter((one) => one === true)).toEqual([]);
+    for (const key of ["card-2", "stall-30", "agent-s2"]) expect(Object.values(find(data, key)?.menu ?? {}).filter((one) => one === true)).toEqual([]);
   });
 
   it("draws a missing thing any account was stopped by on Work for each person with a report of it, and nowhere twice", () => {
@@ -525,10 +551,126 @@ describe("what was the Inbox's, on Work (#7600)", () => {
   it("counts for the sidebar exactly the rows Needs you draws", () => {
     const state = input({
       cards: [card(1, 10), ask(2, 20)],
-      waiting: waiting({ gaps: [gap(1, "Account A"), gap(2, "Account B")], agents: [agent("s1", 30)], by_hand: [byHand(50)] }),
+      waiting: waiting({ gaps: [gap(1, "Account A"), gap(2, "Account B")], agents: [agent("s1", 30)] }),
     });
     // Plans are counted once per issue by the sidebar (sidebar.ts), the rest by `waitsOf`.
     expect(needsYouCount(workData(state))).toBe(1 + waitsCount(waitsOf(state.cards, state.waiting)));
-    expect(waitsCount(waitsOf(state.cards, state.waiting))).toBe(4);
+    expect(waitsCount(waitsOf(state.cards, state.waiting))).toBe(3);
+  });
+});
+
+describe("everything stuck, in Needs you (#7646)", () => {
+  const conflicted = { mergeable: false, mergeableState: "dirty" } as const;
+
+  it("gives a stuck claim with no row a row of its own: its issue, who held it, how quiet, what its agent said, and one fix", () => {
+    const data = workData(input({ stuck: [claim(30), claim(31, { fix: "give_back", said: null })] }));
+    expect(keys(data, "needs_you")).toEqual(["stall-30", "stall-31"]);
+    expect(find(data, "stall-30")).toMatchObject({
+      number: 30,
+      title: "Issue 30",
+      href: "/issues/30",
+      mark: { symbol: "bad", word: "Stuck" },
+      button: { kind: "restart", issue: 30 },
+      track: [],
+    });
+    expect(find(data, "stall-30")?.detail).toBe("#30 · Account A · No activity for 5 hours · “Writing the migration” · Releases itself in 19 hours");
+    // The stuck rule found nothing an agent can be started on: the claim is given back, never restarted.
+    expect(find(data, "stall-31")?.button).toEqual({ kind: "give_back", issue: 31 });
+  });
+
+  it("marks a stuck claim on the row it already has, moves that row to Needs you, and lists it nowhere else", () => {
+    const data = workData(input({ running: [start(1, 10)], stuck: [claim(10)], waiting: waiting({ agents: [agent("s1", 10)] }) }));
+    expect(keys(data, "running")).toEqual([]);
+    expect(keys(data, "needs_you")).toEqual(["issue-10"]);
+    const one = find(data, "issue-10");
+    expect(one).toMatchObject({ mark: { symbol: "bad", word: "Stuck" }, word: "Stuck · No activity for 5 hours", button: { kind: "restart", issue: 10 }, run: null });
+    // Its track stays: it is a piece of work, only broken.
+    expect(one?.track).toHaveLength(6);
+    expect(one?.detail).toContain("“Writing the migration”");
+    // The agent waiting on it is that row, not a second one.
+    expect(find(data, "agent-s1")).toBeUndefined();
+    expect(needsYouCount(data)).toBe(1);
+  });
+
+  it("puts a stuck claim with an open pull request on that pull request's row, with its Fix, and never offers Restart beside open work", () => {
+    const data = workData(
+      input({
+        pulls: [pull(40, [10], conflicted), pull(41, [11], { checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } })],
+        fixes: new Map<number, NonNullable<FixView>>([[40, { kind: "fix", job: "fix_conflicts" }]]),
+        stuck: [claim(10, { fix: "fix_conflicts", fixPull: 40, pull: 40 }), claim(11, { fix: "give_back", fixPull: 41 })],
+      }),
+    );
+    expect(keys(data, "needs_you")).toEqual(["pull-40", "pull-41"]);
+    expect(find(data, "pull-40")).toMatchObject({ mark: { symbol: "bad", word: "Stuck" }, button: { kind: "fix", pull: 40 } });
+    // Checks still running and nobody on it: the claim is given back on its pull request's row.
+    expect(find(data, "pull-41")).toMatchObject({ mark: { symbol: "bad", word: "Stuck" }, button: { kind: "give_back", issue: 11 } });
+    expect(find(data, "stall-10")).toBeUndefined();
+    expect(find(data, "stall-11")).toBeUndefined();
+  });
+
+  it("marks a stuck pull request nobody is on on its own row, keeping its Fix", () => {
+    const data = workData(input({ pulls: [pull(40, [], conflicted)], fixes: new Map<number, NonNullable<FixView>>([[40, { kind: "fix", job: "fix_conflicts" }]]), stuck: [stuckPull(40)] }));
+    expect(keys(data, "needs_you")).toEqual(["pull-40"]);
+    expect(find(data, "pull-40")).toMatchObject({ mark: { symbol: "bad", word: "Stuck" }, word: "Stuck · Conflicts with main", button: { kind: "fix", pull: 40 } });
+    expect(data.sections.flatMap((one) => one.rows)).toHaveLength(1);
+  });
+
+  it("keeps a row's own button and its rank when it is stuck", () => {
+    const data = workData(input({ cards: [card(7, 10)], stuck: [claim(10)], pulls: [pull(40, [])] }));
+    expect(keys(data, "needs_you")).toEqual(["pull-40", "issue-10"]);
+    expect(find(data, "issue-10")).toMatchObject({ mark: { symbol: "bad", word: "Stuck" }, button: { kind: "review" } });
+  });
+
+  it("draws a claim paused on its account's usage as a quiet row of Running, with when it carries on and nothing to press", () => {
+    const until = ago(-90);
+    const data = workData(
+      input({
+        running: [start(1, 11)],
+        paused: [
+          { number: 10, title: "Paused one", account: "Account B", until, pull: 40 },
+          // Already a row: its running start says it is paused there.
+          { number: 11, title: "Issue 11", account: "Account A", until, pull: null },
+        ],
+      }),
+    );
+    expect(keys(data, "running")).toEqual(["issue-11", "paused-10"]);
+    expect(find(data, "paused-10")).toMatchObject({
+      button: null,
+      run: { mark: "paused", word: "Paused at Account B's limit", continuesAt: until.toISOString(), where: "Account B", step: null, checks: null },
+    });
+    expect(find(data, "paused-10")?.detail).toBe("#10 · Account B · Pull request #40");
+    expect(needsYouCount(data)).toBe(0);
+  });
+
+  it("leaves issues done by hand and in triage off Work: they are the Roadmap's To triage", () => {
+    const data = workData(input());
+    expect(data.sections.flatMap((one) => one.rows).filter((one) => one.key.startsWith("hand-"))).toEqual([]);
+  });
+
+  it("counts for the sidebar exactly the rows Needs you draws, across stuck, fix, merge, grant, answer and review rows", () => {
+    const claims = [claim(10), claim(11, { fix: "fix_conflicts", fixPull: 41 }), claim(12), claim(13, { fix: "give_back", fixPull: 42 }), claim(14)];
+    const state = input({
+      cards: [card(1, 14), card(2, 20, { planId: null, planBody: null, question: "Question 2?" })],
+      running: [start(1, 12)],
+      pulls: [pull(40, []), pull(41, [11], conflicted), pull(42, [13], { checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } }), pull(43, [], conflicted)],
+      fixes: new Map<number, NonNullable<FixView>>([
+        [41, { kind: "fix", job: "fix_conflicts" }],
+        [43, { kind: "fix", job: "fix_conflicts" }],
+      ]),
+      waiting: waiting({ gaps: [gap(1, "Account A")], agents: [agent("s1", 10), agent("s2", 30)] }),
+      stuck: [...claims, stuckPull(43)],
+    });
+    const data = workData(state);
+    // What the sidebar counts without drawing Work (sidebar.ts): the plans, the pull requests ready or needing a Fix, the waits, and the stuck claims not among them.
+    const plans = new Set([14]);
+    const pulls = [
+      { number: 40, closes: [] },
+      { number: 41, closes: [11] },
+      { number: 43, closes: [] },
+    ];
+    const stalls = claims.map((one) => ({ number: one.number, pull: one.kind === "claim" ? one.pull : null }));
+    const badge = plans.size + pulls.length + waitsCount(waitsOf(state.cards, state.waiting, stuckClaimsOf(state.stuck))) + stuckRowsOf(stalls, { plans, pulls });
+    expect(needsYouCount(data)).toBe(badge);
+    expect(keys(data, "needs_you").sort()).toEqual(["agent-s2", "card-2", "gaps-permission-comment-on-pull-requests", "issue-12", "issue-14", "pull-40", "pull-41", "pull-42", "pull-43", "stall-10"].sort());
   });
 });

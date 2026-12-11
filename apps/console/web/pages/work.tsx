@@ -15,7 +15,7 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
+import { ACCESS_READ, GRANTED_PATH, SHELL_READ, stallReleasePath, stallRestartPath, START_ALL_PATH, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
 
 /** The key Start all's press is held under, apart from any row's. */
 const START_ALL_KEY = "start-all";
@@ -59,11 +59,12 @@ interface Presses {
   onFix: (row: WorkRow) => void;
   onGrant: (row: WorkRow, gaps: readonly number[]) => void;
   onRestart: (row: WorkRow, issue: number) => void;
+  onGiveBack: (row: WorkRow, issue: number) => void;
   onHold: (row: WorkRow) => void;
 }
 
 /** The one button a row has, only when it needs the reader. */
-function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onRestart }: { row: WorkRow; open: boolean; busy: boolean } & Presses) {
+function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onRestart, onGiveBack }: { row: WorkRow; open: boolean; busy: boolean } & Presses) {
   const button = row.button;
   if (!button) return null;
   if (button.kind === "review")
@@ -89,6 +90,12 @@ function RowButton({ row, open, busy, onReview, onBuild, onFix, onGrant, onResta
     return (
       <Button label={`Restart #${button.issue}: give its claim back and line up a fresh plan`} onPress={() => onRestart(row, button.issue)} disabled={busy}>
         Restart
+      </Button>
+    );
+  if (button.kind === "give_back")
+    return (
+      <Button label={`Give back #${button.issue}: release its claim to the board`} onPress={() => onGiveBack(row, button.issue)} disabled={busy}>
+        Give back
       </Button>
     );
   if (button.kind === "open")
@@ -321,9 +328,10 @@ function Row({ row, tied, marked, open, busy, said, drag, presses, menu }: RowPr
  * its pull request together, with a track from plan to merged and, only when it needs the reader, its one button:
  * Review opens the plan's card inside the row (Answer an agent's question, the same way: #7600), Build gives a yes again,
  * Fix starts a fix at once, Granted marks a missing thing put right, Restart gives a stuck claim back with a fresh plan,
- * Open leads where its label says, and Merge opens the
- * pull request on GitHub in a new tab. Sections: Needs you, Running, Up next (numbered, and the owner reorders it by
- * dragging a row or with the arrow keys on its grip), and Done today, folded. A row that waits on another hangs under
+ * Give back gives it back to the board, Open leads where its label says, and Merge opens the
+ * pull request on GitHub in a new tab. Sections (#7646): Running, Up next (numbered, and the owner reorders it by
+ * dragging a row or with the arrow keys on its grip), Needs you (fixes and merges first, reviews last; everything stuck
+ * is here, marked red on its row), and Done today, folded. A row that waits on another hangs under
  * it; what else it waits on is a small chip. A running row shows its agent at work (`RunRow`). No press moves
  * the reader to another page but Open, which says where it leads: each says what came of it on its row. Every word comes from the server.
  */
@@ -393,7 +401,7 @@ export function WorkPage() {
 
   /**
    * A press the server answers with a notice or a problem, said on its row; then the page is read again. A press that takes
-   * its row out of Needs you (Granted, Restart: #7600) says what came of it over the page, since its row is gone.
+   * its row out of Needs you (Granted, Restart, Give back: #7600, #7646) says what came of it over the page, since its row is gone.
    */
   const press = async (row: WorkRow, path: string, fields: Record<string, string>, refused: string, leaves = false) => {
     if (busy) return;
@@ -449,6 +457,7 @@ export function WorkPage() {
   };
   const grant = (row: WorkRow, gaps: readonly number[]) => void press(row, GRANTED_PATH, { ids: gaps.join(",") }, "Not marked granted.", true);
   const restart = (row: WorkRow, issue: number) => void press(row, stallRestartPath(issue), {}, "Not restarted.", true);
+  const giveBack = (row: WorkRow, issue: number) => void press(row, stallReleasePath(issue), {}, "Not given back.", true);
   const release = (row: WorkRow) => {
     if (row.start !== null) void press(row, `/queue/start/${row.start}/release`, {}, "Not released.");
   };
@@ -579,7 +588,7 @@ export function WorkPage() {
           busy={busy}
           said={said}
           drag={section.key === "up_next" ? dragOf(row) : null}
-          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: (one) => void fix(one), onGrant: grant, onRestart: restart, onHold: hold }}
+          presses={{ onReview: () => setReviewing((was) => (was === row.key ? null : row.key)), onBuild: build, onFix: (one) => void fix(one), onGrant: grant, onRestart: restart, onGiveBack: giveBack, onHold: hold }}
           menu={menuOf(row)}
         />
         {reviewing === row.key && (row.button?.kind === "review" || row.button?.kind === "answer") ? (
@@ -622,7 +631,7 @@ export function WorkPage() {
           </p>
         ) : null}
         {notice ? (
-          // Over the sections, not on a row: a press that empties Needs you (Start all, Granted, Restart) still says what came of it.
+          // Over the sections, not on a row: a press that empties Needs you (Start all, Granted, Restart, Give back) still says what came of it.
           <p className={`note${notice.bad ? " bad" : ""}`} role={notice.bad ? "alert" : "status"}>
             {notice.words}
           </p>
