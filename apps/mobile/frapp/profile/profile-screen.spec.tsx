@@ -264,6 +264,22 @@ describe("a status with an end on the phone (R15Profile)", () => {
     expect(ends - before).toBeLessThan(8 * 3_600_000 + 60_000);
   });
 
+  it("How long says when Do Not Disturb ends, not when your line clears", async () => {
+    const dndEnds = new Date(Date.now() + 8 * 3_600_000);
+    const lineEnds = new Date(Date.now() + 30 * 60_000);
+    state.settingsData = {
+      status: "dnd",
+      status_expires_at: dndEnds.toISOString(),
+      custom_status: "At practice",
+      custom_status_expires_at: lineEnds.toISOString(),
+    };
+    await draw(<ProfileScreen />);
+    const { untilLabel } = await import("@repo/hooks/member-status");
+    const now = new Date();
+    await press(`Status, Do Not Disturb · At practice · ${untilLabel(lineEnds.getTime(), now)}`);
+    expect(text()).toContain(`How long · ${untilLabel(dndEnds.getTime(), now)}`);
+  });
+
   it("the status under your name says when it ends", async () => {
     state.settingsData = {
       status: "online",

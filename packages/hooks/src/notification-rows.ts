@@ -700,12 +700,13 @@ export const NOTIFICATION_PLACE: Record<
 /**
  * Where a notification leads, finer than its place (3D7, #7439): the place,
  * and the thing in it the notice is about, which each app turns into its
- * own address. A new member's notice opens that member's page
+ * own address, from the row itself. A new member's notice opens that member's page
  * (`data.memberUserId`) when the roster holds them; the Directory when it
  * names no one, or someone who isn't a member (the API's "tried to join
  * with your invite" and "asked for a new invite" name the person asking),
  * or the roster isn't known (`isMember` left out). A points notice opens
- * your Profile's Points tab, and a service hours notice its Hours tab.
+ * your Profile's Points tab, and your own service hours' notice its Hours
+ * tab; an approver's "<Name> logged hours" opens Profile, as before.
  * `null` when the kind has nowhere to go (`NOTIFICATION_PLACE`).
  */
 export interface NotificationTarget {
@@ -717,9 +718,10 @@ export interface NotificationTarget {
 }
 
 export function notificationTarget(
-  look: Pick<NotificationLook, "kind" | "personId">,
+  row: NotificationRowInput,
   isMember?: (userId: string) => boolean,
 ): NotificationTarget | null {
+  const look = notificationLook(row);
   const place = NOTIFICATION_PLACE[look.kind];
   if (!place) return null;
   const person = look.kind === "join" ? look.personId : null;
@@ -729,10 +731,19 @@ export function notificationTarget(
     profileDoor:
       look.kind === "points"
         ? "points"
-        : look.kind === "service"
+        : look.kind === "service" && targetScreen(row) === "service"
           ? "service"
-          : null,
+          : // "<Name> logged 2 service hours" is an approver's notice about
+            // someone else's entry: their own Hours tab doesn't hold it, and
+            // the new look has no review queue yet, so it opens Profile.
+            null,
   };
+}
+
+function targetScreen(row: NotificationRowInput): string | null {
+  const data = isRecord(row.data) ? row.data : {};
+  const target = isRecord(data.target) ? data.target : {};
+  return stringAt(target, "screen");
 }
 
 /**

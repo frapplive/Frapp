@@ -214,6 +214,16 @@ describe("your page", () => {
     expect(ends - before).toBeLessThan(3_700_000);
   });
 
+  it("says Do Not Disturb is chosen, though its row opens the lengths", async () => {
+    const user = userEvent.setup();
+    state.settingsData = { status: "dnd" };
+    open();
+    await user.click(screen.getByRole("button", { name: /^Status: / }));
+    expect(
+      screen.getByRole("menuitem", { name: /Do Not Disturb.*, chosen$/ }),
+    ).toBeInTheDocument();
+  });
+
   it("the status chip says when it ends (R15Profile)", () => {
     const ends = new Date(Date.now() + 3_600_000);
     state.settingsData = {

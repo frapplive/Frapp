@@ -46,7 +46,6 @@ import {
 } from "@repo/hooks/notification-rows";
 import {
   NOTIFICATIONS_WORDS,
-  WEB_ADDRESS_PARAMS,
   eventWebHref,
   notificationsLabel,
   type ShellPlace,
@@ -61,7 +60,13 @@ import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { countLabel, UnreadDot } from "./count";
-import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, profilePath } from "./pages";
+import {
+  CHAT_PATH,
+  PAGE_PATHS,
+  PLACE_PATHS,
+  memberAddress,
+  profilePath,
+} from "./pages";
 import { useShellAccess } from "./use-shell-access";
 import {
   CHAT_REPORTS_HOME,
@@ -145,7 +150,7 @@ export function targetAddress(
 ): string | null {
   if (!target || !hasPlace(target.place, places)) return null;
   if (target.memberUserId) {
-    return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(target.memberUserId)}`;
+    return memberAddress(target.memberUserId);
   }
   if (target.profileDoor) return profilePath(target.profileDoor);
   return PLACE_PAGE[target.place];
@@ -172,7 +177,7 @@ export function entryAddress(
   const page =
     look.kind === "reports"
       ? kindPage(look.kind, places)
-      : targetAddress(notificationTarget(look, isMember), places);
+      : targetAddress(notificationTarget(row, isMember), places);
   // Minutes (posted, asked for, a date to fix) open on their meeting's page
   // in Calendar, where the new look keeps them (3B12, #7290), never today's
   // `/meetings/<id>`. One that names no event opens Calendar.

@@ -277,13 +277,16 @@ export function AdjustForm({
   const unmet = hold ?? form.unmet;
   return (
     <View style={styles.form}>
-      <Picker<string>
-        label={ADJUST_WORDS.member}
-        value={form.draft.member || null}
-        placeholder={ADJUST_WORDS.pickMember}
-        options={form.members}
-        onChange={(member) => form.set({ member })}
-      />
+      {/* From a member's page the title names them: no one to pick. */}
+      {member ? null : (
+        <Picker<string>
+          label={ADJUST_WORDS.member}
+          value={form.draft.member || null}
+          placeholder={ADJUST_WORDS.pickMember}
+          options={form.members}
+          onChange={(next) => form.set({ member: next })}
+        />
+      )}
       <Field label={ADJUST_WORDS.amount}>
         <TextField
           size="base"

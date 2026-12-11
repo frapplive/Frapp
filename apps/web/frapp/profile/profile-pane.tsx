@@ -18,14 +18,12 @@ import {
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
-  profileDoorFor,
   profileTabs,
-  type HoursView,
   type ProfileDoor,
   type ProfileOpening,
-  type ProfileTab,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
+import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { useChapterModules } from "../chat/chapter-modules";
 import { GiveRoleDialog } from "../directory/member-pane";
@@ -100,26 +98,10 @@ export function ProfilePane({
     draftWaiting ? { focus: null } : null,
   );
   const [asking, setAsking] = useState<"status" | "role" | null>(null);
-  const [tab, setTab] = useState<ProfileTab>(opening?.tab ?? "about");
-  const [hoursView, setHoursView] = useState<HoursView>(
-    opening?.hoursView ?? "service",
+  const { tab, hoursView, pickTab, pickHoursView } = useProfileOpening(
+    opening,
+    onDoor,
   );
-  // A new address over the open pane (a notice tapped while it is open)
-  // moves it to the tab that address names.
-  const [openedBy, setOpenedBy] = useState(opening);
-  if (opening && !sameOpening(opening, openedBy)) {
-    setOpenedBy(opening);
-    setTab(opening.tab);
-    if (opening.hoursView) setHoursView(opening.hoursView);
-  }
-  const pickTab = (next: ProfileTab) => {
-    setTab(next);
-    onDoor?.(profileDoorFor(next, hoursView));
-  };
-  const pickHoursView = (next: HoursView) => {
-    setHoursView(next);
-    onDoor?.(profileDoorFor("hours", next));
-  };
   const [entry, setEntry] = useState<ServiceEntryModel | null>(null);
   const photo = usePhotoChange();
   const modules = useChapterModules();
@@ -297,15 +279,6 @@ export function ProfilePane({
         />
       ) : null}
     </Pane>
-  );
-}
-
-function sameOpening(a: ProfileOpening, b: ProfileOpening | undefined) {
-  return (
-    b !== undefined &&
-    a.tab === b.tab &&
-    a.hoursView === b.hoursView &&
-    a.logHours === b.logHours
   );
 }
 

@@ -1232,11 +1232,15 @@ describe("counting uploads in flight", () => {
       confirm: vi.fn().mockResolvedValue({}),
       copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
       source: "camera" as const,
+      cropSquare: true,
     };
     expect(await pickUploadAndConfirmImage(options)).toEqual({
       status: "updated",
     });
     expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    expect(picker.launchCameraAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ allowsEditing: true, aspect: [1, 1] }),
+    );
     picker.getCameraPermissionsAsync.mockResolvedValue({
       granted: false,
       canAskAgain: false,

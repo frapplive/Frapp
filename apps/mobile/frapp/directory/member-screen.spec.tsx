@@ -456,6 +456,44 @@ describe("a member's page on the phone", () => {
       });
     });
 
+    it("times out from the sheet chat uses, and says so", async () => {
+      moderator();
+      state.timeOut.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Time out");
+      expect(text()).toContain("Time out Cole Hartman");
+      const commits = tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Time out" &&
+          typeof node.props.onPress === "function",
+      );
+      await act(async () =>
+        commits.at(-1)!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+      expect(state.timeOut).toHaveBeenCalledWith(
+        expect.objectContaining({ memberId: "m-u1" }),
+      );
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman is timed out",
+      });
+    });
+
+    it("asks before unmuting in one channel, and unmutes there only", async () => {
+      moderator({ chat_mutes: [{ channel_id: "ch-gen", reason: null }] });
+      state.unmute.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Unmute in #general");
+      expect(text()).toContain("Unmute Cole Hartman in #general?");
+      expect(state.unmute).not.toHaveBeenCalled();
+      await press("Unmute in #general");
+      expect(state.unmute).toHaveBeenCalledWith({
+        memberId: "m-u1",
+        channelId: "ch-gen",
+      });
+    });
+
     it("asks before blocking and unblocking", async () => {
       state.block.mockImplementation(
         (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),

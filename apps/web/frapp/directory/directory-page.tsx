@@ -17,15 +17,20 @@ import {
   directoryModulesOn,
   directoryViews,
 } from "@repo/hooks/directory-views";
-import { profileOpening } from "@repo/hooks/profile-records";
-import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { profileAddressProps } from "@repo/hooks/use-profile-opening";
+import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
   pushAddress,
   replaceAddress,
 } from "@/lib/address/address";
 import { useChapterModules } from "../chat/chapter-modules";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import {
+  CHAT_PATH,
+  PLACE_PATHS,
+  memberAddress,
+  shellPage,
+} from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -50,8 +55,6 @@ import { OfficeList } from "./office-list";
 import { OrderView } from "./order-view";
 
 const P = WEB_ADDRESS_PARAMS.members;
-const OPEN = WEB_ADDRESS_PARAMS.profile.open;
-const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
 /**
  * The Directory in the new look (#6454, 3D2 to 3D4; boards R8Dir, R8Office,
@@ -99,9 +102,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const openMember = (userId: string) => {
     if (own) {
       if (userId !== dir.viewerId) {
-        router.push(
-          `${PLACE_PATHS.directory}?${P.member}=${encodeURIComponent(userId)}`,
-        );
+        router.push(memberAddress(userId));
       }
       return;
     }
@@ -139,11 +140,9 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
           dir={dir}
           // At `/profile`, the tab the address names (`?open=`, 3D7 #7439):
           // today's `/points`, `/service` and `/study` land here.
-          opening={
-            own ? profileOpening(params.get(OPEN), params.get(NEW)) : undefined
-          }
-          onDoor={own ? (door) => replaceAddress({ [OPEN]: door }) : undefined}
-          onLogOpened={own ? () => replaceAddress({ [NEW]: null }) : undefined}
+          {...(own
+            ? profileAddressProps((name) => params.get(name), replaceAddress)
+            : {})}
           onClose={closeMember}
           back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
         />

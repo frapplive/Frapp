@@ -34,6 +34,7 @@ import {
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
+  ADJUST_WORDS,
   POINTS_LEDGER_WORDS,
   usePointWords,
 } from "@repo/hooks/points-tools";
@@ -383,6 +384,7 @@ function MemberBody({
       ) : null}
       <PointsHistory
         userId={userId}
+        name={name}
         shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
       />
     </div>
@@ -395,7 +397,15 @@ function MemberBody({
  * own Points tab draws yours, and Adjust, opened on them
  * (`useMemberPointsHistory`). Nothing for anyone else.
  */
-function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
+function PointsHistory({
+  userId,
+  name,
+  shows,
+}: {
+  userId: string;
+  name: string;
+  shows: boolean;
+}) {
   const history = useMemberPointsHistory(userId, shows);
   const words = usePointWords();
   const [adjusting, setAdjusting] = useState(false);
@@ -450,7 +460,7 @@ function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
       <Dialog
         open={adjusting}
         onOpenChange={setAdjusting}
-        title={POINTS_LEDGER_WORDS.adjust(words)}
+        title={ADJUST_WORDS.titleFor(name, words)}
       >
         {adjusting ? (
           <AdjustForm member={userId} onClose={() => setAdjusting(false)} />

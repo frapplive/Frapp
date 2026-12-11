@@ -161,7 +161,7 @@ export function NotificationsScreen() {
               look.kind === "reports"
                 ? REPORT_QUEUE_PATH
                 : notificationTargetPath(
-                    notificationTarget(look, (id) => Object.hasOwn(names.byId, id)),
+                    notificationTarget(row, (id) => Object.hasOwn(names.byId, id)),
                     places,
                   );
             const kind = NOTIFICATION_KIND_LABEL[look.kind];

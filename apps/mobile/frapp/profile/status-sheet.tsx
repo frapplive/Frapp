@@ -91,7 +91,9 @@ function StatusBody({ onClose }: { onClose: () => void }) {
       {own.status === "dnd" ? (
         <View>
           <Text style={[styles.label, styles.inset]}>
-            {own.until ? `${WORDS.howLong} · ${own.until}` : WORDS.howLong}
+            {own.statusUntil
+              ? `${WORDS.howLong} · ${own.statusUntil}`
+              : WORDS.howLong}
           </Text>
           <PickerList
             value={null}

@@ -656,8 +656,11 @@ describe("MemberPane", () => {
       state.memberPoints = LEDGER;
       open();
       await userEvent.click(screen.getByRole("button", { name: /^Adjust/ }));
-      const dialog = screen.getByRole("dialog", { name: /^Adjust/ });
-      expect(within(dialog).getByText("Cole Hartman")).toBeInTheDocument();
+      // Named in its title, as from today's card: no one to pick.
+      const dialog = screen.getByRole("dialog", {
+        name: "Adjust Cole Hartman's points",
+      });
+      expect(within(dialog).queryByText("Member")).toBeNull();
     });
   });
 });

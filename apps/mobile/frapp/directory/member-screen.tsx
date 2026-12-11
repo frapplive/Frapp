@@ -27,6 +27,7 @@ import {
 } from "@repo/hooks/member-page";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
+  ADJUST_WORDS,
   POINTS_LEDGER_WORDS,
   usePointWords,
 } from "@repo/hooks/points-tools";
@@ -377,6 +378,7 @@ function MemberBody({
       ) : null}
       <PointsHistory
         userId={userId}
+        name={name}
         shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
       />
     </View>
@@ -388,7 +390,15 @@ function MemberBody({
  * in `member-pane.tsx`: for an officer who reads the ledger, every line
  * behind their number this semester, and Adjust opened on them.
  */
-function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
+function PointsHistory({
+  userId,
+  name,
+  shows,
+}: {
+  userId: string;
+  name: string;
+  shows: boolean;
+}) {
   const history = useMemberPointsHistory(userId, shows);
   const words = usePointWords();
   const [adjusting, setAdjusting] = useState(false);
@@ -438,7 +448,7 @@ function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
       <Sheet
         open={adjusting}
         onClose={() => setAdjusting(false)}
-        title={POINTS_LEDGER_WORDS.adjust(words)}
+        title={ADJUST_WORDS.titleFor(name, words)}
       >
         {adjusting ? (
           <AdjustForm member={userId} onClose={() => setAdjusting(false)} />

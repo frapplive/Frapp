@@ -100,6 +100,15 @@ export function profilePath(door: ProfileDoor): string {
   return `${PAGE_PATHS.profile}?${WEB_ADDRESS_PARAMS.profile.open}=${door}`;
 }
 
+/**
+ * A member's page beside the Directory, `/members?member=<userId>` (3D3,
+ * #7435): a row, Find, the bell. Your own opens your Profile there, as the
+ * Directory draws it (`directory-page.tsx`).
+ */
+export function memberAddress(userId: string): string {
+  return `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(userId)}`;
+}
+
 /** Each page's title is the shared word the phone shows for it too (#6671). */
 export const SHELL_PAGES: readonly ShellPage[] = [
   { path: CHAT_PATH, title: SHELL_WORDS.chat, row: null, closes: false },

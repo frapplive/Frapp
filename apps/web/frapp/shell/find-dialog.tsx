@@ -54,7 +54,6 @@ import {
   newCountLabel,
   nothingForLine,
   searchPlaceholder,
-  WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -63,7 +62,7 @@ import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
-import { PAGE_PATHS, PLACE_PATHS } from "./pages";
+import { PAGE_PATHS, PLACE_PATHS, memberAddress } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
 const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
@@ -304,9 +303,7 @@ export function FindDialog({
     } else if (target.type === "member") {
       // The member's page, beside the Directory (3D3, #7435).
       onNavigate(
-        target.userId
-          ? `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(target.userId)}`
-          : PLACE_PATHS.directory,
+        target.userId ? memberAddress(target.userId) : PLACE_PATHS.directory,
       );
     } else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
     else if (target.type === "document") {

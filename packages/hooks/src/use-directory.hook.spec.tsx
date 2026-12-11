@@ -594,6 +594,21 @@ describe("useDirectory at a chapter's real size", () => {
     expect(result.current.titleOf(busiest.role_ids)).toBe("President");
   });
 
+  test("offers every role an active can hold in the Role filter", () => {
+    const { result } = renderHook(() => useDirectory(base));
+    const role = result.current.filters.find((f) => f.key === "role");
+    const offered = new Set(
+      (role?.options ?? []).map((option) => option.label),
+    );
+    for (const each of scaleRoles()) {
+      // Everyone holds Everyone; Alumni is the other list's.
+      if (each.system_key === "EVERYONE" || each.system_key === "ALUMNI") {
+        continue;
+      }
+      expect(offered, each.name).toContain(each.name);
+    }
+  });
+
   test("groups 60 offices by office without losing a holder", () => {
     const { result } = renderHook(() =>
       useDirectory({ ...base, sort: "office" }),

@@ -568,7 +568,7 @@ export type CameraRefusal =
  * its own Retake and Use Photo, on iOS and on Android's camera apps, so what
  * comes back is a shot the member already chose to use.
  */
-async function launchCamera(): Promise<
+async function launchCamera(cropSquare = false): Promise<
   | { status: "cancelled" }
   | CameraRefusal
   | { status: "picked"; asset: LibraryAsset }
@@ -589,9 +589,12 @@ async function launchCamera(): Promise<
   }
   const shot = await ImagePicker.launchCameraAsync({
     mediaTypes: ["images"],
-    // No crop: on Android it re-encodes in the picker, and chat draws the
-    // photo as taken.
-    allowsEditing: false,
+    // No crop for chat, which draws the photo as taken (on Android a crop
+    // re-encodes in the picker). A profile photo is framed square, as the
+    // library's pick is, since every surface draws it in a circle.
+    ...(cropSquare
+      ? { allowsEditing: true, aspect: [1, 1] as [number, number] }
+      : { allowsEditing: false }),
     // Read for the capture time alone (#7567); every JPEG upload is
     // re-encoded without the rest (#6470), which `capturedAssets` drops here.
     exif: true,
@@ -708,7 +711,7 @@ export async function takeImage(
   options: ImagePickOptions,
 ): Promise<ImageTakeResult> {
   try {
-    const launched = await launchCamera();
+    const launched = await launchCamera(options.cropSquare === true);
     if (launched.status !== "picked") return launched;
     return await preparePickedAsset(launched.asset, options);
   } catch {

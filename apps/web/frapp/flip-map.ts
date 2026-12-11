@@ -2,7 +2,10 @@ import {
   oldSettingsWebLink,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
+import type { ProfileDoor } from "@repo/hooks/profile-records";
+import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { HOME_PATH } from "./routes";
+import { profilePath } from "./shell/pages";
 import {
   BACKWORK_VIEW_ADDRESS,
   MOVED_TASK_PARAMS,
@@ -98,9 +101,12 @@ function settingsTarget(address: string): string {
  * panels (`standingHref`); the new Profile opens the same `?open=` as a tab
  * (3D7, #7439), and `/service` keeps New's Log hours (`new`).
  */
-function profileDoor(door: string, extra: Record<string, string> = {}) {
-  return redirect(`/profile?open=${door}`, { by: extra });
+function profileDoor(door: ProfileDoor, extra: Record<string, string> = {}) {
+  return redirect(profilePath(door), { by: extra });
 }
+
+/** New's mark, carried as the flip's `:key` from `/service` to Log hours. */
+const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
 /**
  * Activity's links in Calendar (3A5, 3A8, 3A9): a task, its review or its
@@ -212,7 +218,7 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/roles": redirect(settingsTarget(SETTINGS_REDIRECTS["/roles"])),
   "/rush": home({ view: OWED, new: OWED }),
   "/service": profileDoor("service", {
-    new: "/profile?open=service&new=:new",
+    [NEW]: `${profilePath("service")}&${NEW}=:${NEW}`,
   }),
   "/settings": home({
     channel: CHAT,

@@ -321,6 +321,16 @@ describe("a tab from the route (3D7, #7439)", () => {
 });
 
 describe("a running study session", () => {
+  it("says Study back to the route when it shows a session, so a later notice still moves it (3D7)", async () => {
+    state.studySession = { id: "session-1" };
+    const onDoor = vi.fn();
+    await draw(
+      <ProfileScreen opening={profileOpening("points")} onDoor={onDoor} />,
+    );
+    expect(text()).toContain("The study panel");
+    expect(onDoor).toHaveBeenLastCalledWith("study");
+  });
+
   it("opens Profile on Hours, on Study, so a live session is never hidden", async () => {
     state.studySession = { id: "session-1" };
     await draw(<ProfileScreen />);

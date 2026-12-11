@@ -35,6 +35,7 @@ vi.mock("@repo/hooks", () => ({
   useMarkNotificationRead: () => ({ mutate: state.markOne }),
   useMarkNotificationsRead: () => ({ mutate: state.markAll, isPending: false }),
   useMemberDisplayNames: () => ({
+    byId: state.names,
     nameFor: (id: string) => state.names[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -196,6 +197,26 @@ describe("the bell", () => {
       }),
     );
     expect(state.markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a new member's notice on their page when the roster holds them (3D7)", async () => {
+    state.names = { "u-new": "Jordan Ellis" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Jordan Ellis joined",
+        data: { target: { screen: "members" }, memberUserId: "u-new" },
+      },
+    ];
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    render(<Bell onNavigate={onNavigate} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+    await user.click(within(panel).getByRole("button", { name: /joined/ }));
+    expect(onNavigate).toHaveBeenCalledWith("/members?member=u-new");
   });
 
   it("reads a notice with nowhere to go, staying open, and draws no door once it is read (#6672)", async () => {

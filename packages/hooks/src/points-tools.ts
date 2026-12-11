@@ -381,6 +381,9 @@ export function usePointsLedger(options?: { member?: string | null }) {
 export const ADJUST_REASON_MIN = 8;
 
 export const ADJUST_WORDS = {
+  /** Opened from a member's page, it names them (`spec/behavior/points.md`). */
+  titleFor: (name: string, words: PointWords) =>
+    `Adjust ${name}'s ${words.points}`,
   member: "Member",
   pickMember: "Pick a member",
   amount: "Amount",

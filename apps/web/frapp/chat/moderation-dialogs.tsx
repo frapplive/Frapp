@@ -35,6 +35,7 @@ import {
   useUnblockMember,
   useUnmuteMember,
 } from "@repo/hooks";
+import { useAskFirst, useHeld } from "@repo/hooks/ask-first";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CHAT_MUTE_REASON_MAX,
@@ -432,16 +433,6 @@ export function BlockDialog({
 }
 
 /**
- * The last target a dialog was opened on, kept while it closes, so its
- * title doesn't change as it fades out.
- */
-function useHeld<T>(target: T | null): T | null {
-  const [held, setHeld] = useState(target);
-  if (target !== null && target !== held) setHeld(target);
-  return target ?? held;
-}
-
-/**
  * Asks before one quick undo from a member's page (#7529), as today's
  * profile asks with its confirm: Lift timeout, Unmute in a channel, and
  * Unblock. `run` does the write; the dialog closes, then a toast says what
@@ -453,10 +444,7 @@ function AskFirst({
   title,
   line,
   commit,
-  done,
-  failed,
-  failedBody,
-  run,
+  ...write
 }: {
   open: boolean;
   onClose: () => void;
@@ -465,49 +453,27 @@ function AskFirst({
   commit: string;
   done: string;
   failed: string;
-  /** Why it failed, where the words don't come from the error. */
   failedBody?: string;
   run: () => Promise<unknown>;
 }) {
-  const [pending, setPending] = useState(false);
+  const ask = useAskFirst({
+    ...write,
+    onClose,
+    say: (title, why) =>
+      toast({ line: why ? toastLine(title, why) : title }),
+  });
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => (next || pending ? undefined : onClose())}
+      onOpenChange={(next) => (next ? undefined : ask.cancel())}
       title={title}
       line={line}
       actions={
         <>
-          <Button variant="quiet" onClick={onClose} disabled={pending}>
+          <Button variant="quiet" onClick={ask.cancel} disabled={ask.pending}>
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button
-            variant="main"
-            pending={pending}
-            onClick={() => {
-              setPending(true);
-              run().then(
-                () => {
-                  setPending(false);
-                  onClose();
-                  toast({ line: done });
-                },
-                (error: unknown) => {
-                  setPending(false);
-                  onClose();
-                  toast({
-                    line: toastLine(
-                      failed,
-                      failedBody ??
-                        errorCopy(error, failed, {
-                          serverWritesForMembers: true,
-                        }),
-                    ),
-                  });
-                },
-              );
-            }}
-          >
+          <Button variant="main" pending={ask.pending} onClick={ask.confirm}>
             {commit}
           </Button>
         </>

@@ -22,13 +22,11 @@ import {
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
-  profileDoorFor,
   profileTabs,
-  type HoursView,
   type ProfileDoor,
   type ProfileOpening,
-  type ProfileTab,
 } from "@repo/hooks/profile-records";
+import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -118,31 +116,15 @@ export function ProfileScreen({
   const photo = usePhotoChange();
   const [statusOpen, setStatusOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
-  const [tab, setTab] = useState<ProfileTab>(opening?.tab ?? "about");
+  const { tab, hoursView, show, pickTab, pickHoursView } = useProfileOpening(
+    opening,
+    onDoor,
+  );
   const tabs = profileTabs({
     points: ready && modules.isEnabled("points"),
     hours: ready && modules.isEnabled("hours"),
   });
   const shownTab = tabs.includes(tab) ? tab : "about";
-  const [hoursView, setHoursView] = useState<HoursView>(
-    opening?.hoursView ?? "service",
-  );
-  // A route that names another tab while Profile is open (a notice tapped
-  // in the inbox) moves it there.
-  const [openedBy, setOpenedBy] = useState(opening);
-  if (opening && !sameOpening(opening, openedBy)) {
-    setOpenedBy(opening);
-    setTab(opening.tab);
-    if (opening.hoursView) setHoursView(opening.hoursView);
-  }
-  const pickTab = (next: ProfileTab) => {
-    setTab(next);
-    onDoor?.(profileDoorFor(next, hoursView));
-  };
-  const pickHoursView = (next: HoursView) => {
-    setHoursView(next);
-    onDoor?.(profileDoorFor("hours", next));
-  };
   // The study session lives here, not in the Study panel, so a tap on
   // another tab or on Service doesn't stop its heartbeat or its pause on
   // leaving the app (#7438).
@@ -152,12 +134,17 @@ export function ProfileScreen({
   // A running session is never hidden: when one turns up (adopted from the
   // server on opening, or started here), Profile shows it, once per session.
   const sessionId = study.session?.id ?? null;
+  // Shown through `show`, so the route names Study too and a notice that
+  // names another tab still moves it.
   const revealedRef = useRef<string | null>(null);
+  const showRef = useRef(show);
+  useEffect(() => {
+    showRef.current = show;
+  });
   useEffect(() => {
     if (!sessionId || revealedRef.current === sessionId) return;
     revealedRef.current = sessionId;
-    setTab("hours");
-    setHoursView("study");
+    showRef.current("hours", "study");
   }, [sessionId]);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
@@ -480,12 +467,3 @@ const styles = StyleSheet.create({
   factValueBox: { flex: 1, alignItems: "flex-start" },
   factNote: { ...text("label"), color: color.textMuted },
 });
-
-function sameOpening(a: ProfileOpening, b: ProfileOpening | undefined) {
-  return (
-    b !== undefined &&
-    a.tab === b.tab &&
-    a.hoursView === b.hoursView &&
-    a.logHours === b.logHours
-  );
-}
