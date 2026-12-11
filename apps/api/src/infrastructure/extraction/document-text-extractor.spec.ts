@@ -306,6 +306,81 @@ describe('DocumentTextExtractor', () => {
     ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
   });
 
+  it('skips a Word document whose ZIP unpacks past the limit before mammoth inflates it', async () => {
+    const padding = ' '.repeat(40 * 1024 * 1024);
+    const archive = new JSZip();
+    archive.file(
+      '[Content_Types].xml',
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    );
+    archive.file(
+      '_rels/.rels',
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    );
+    archive.file(
+      'word/document.xml',
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p><!--${padding}--></w:body></w:document>`,
+    );
+    const bomb = await archive.generateAsync({
+      type: 'uint8array',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 9 },
+    });
+    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    await expect(
+      extractor.extract({
+        bytes: bomb,
+        contentType: DOCX_TYPE,
+        fileName: 'bomb.docx',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+  });
+
+  it('skips a Word document whose cumulative entries or entry count exceed the ZIP limits', async () => {
+    const multiPartBomb = await zip({
+      '[Content_Types].xml': '<Types/>',
+      'word/document.xml':
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hi</w:t></w:r></w:p></w:body></w:document>',
+      'word/media/part1.bin': ' '.repeat(12 * 1024 * 1024),
+      'word/media/part2.bin': ' '.repeat(12 * 1024 * 1024),
+      'word/media/part3.bin': ' '.repeat(12 * 1024 * 1024),
+    });
+    expect(multiPartBomb.byteLength).toBeLessThan(1024 * 1024);
+    await expect(
+      extractor.extract({
+        bytes: multiPartBomb,
+        contentType: DOCX_TYPE,
+        fileName: 'multi-part.docx',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+
+    const manyEntries = await zip(
+      Object.fromEntries(
+        Array.from({ length: 1_001 }, (_, i) => [`word/p${i}.xml`, 'x']),
+      ),
+    );
+    await expect(
+      extractor.extract({
+        bytes: manyEntries,
+        contentType: DOCX_TYPE,
+        fileName: 'many-entries.docx',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+  });
+
+  it('skips a damaged Word document as unreadable', async () => {
+    const corruptZip = new Uint8Array([
+      0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00, 0x08, 0x00, 0xff, 0xff,
+    ]);
+    await expect(
+      extractor.extract({
+        bytes: corruptZip,
+        contentType: DOCX_TYPE,
+        fileName: 'broken.docx',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'unreadable' });
+  });
+
   it('refuses a sheet whose words pass the limit, rather than reading part of it', async () => {
     const rows =
       '<row><c t="inlineStr"><is><t>Alex Kim, dues paid in full</t></is></c></row>'.repeat(

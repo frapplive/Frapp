@@ -7,6 +7,7 @@ import {
 } from '#domain/adapters/document-text-extractor.interface';
 import type { CorpusSection } from '#domain/utils/corpus-chunker';
 import {
+  assertZipUnpackedWithinLimit,
   OfficeFileTooLarge,
   readSlides,
   readSpreadsheet,
@@ -153,6 +154,7 @@ export class DocumentTextExtractor implements IDocumentTextExtractor {
   }
 
   private async docxText(bytes: Uint8Array): Promise<string> {
+    await assertZipUnpackedWithinLimit(bytes);
     const result = await extractRawText({ buffer: Buffer.from(bytes) });
     return result.value;
   }

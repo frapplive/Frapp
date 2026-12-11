@@ -25,6 +25,8 @@ import type { CorpusSection } from '#domain/utils/corpus-chunker';
 
 /** All the XML one file may unpack to; past it, the file is too large. */
 const MAX_UNPACKED_BYTES = 32 * 1024 * 1024;
+/** Maximum ZIP entries scanned before rejecting an archive as too large. */
+const MAX_ZIP_ENTRIES = 1_000;
 /** One part parsed into a tree; a larger one makes the file too large. */
 const MAX_TREE_PART_BYTES = 2 * 1024 * 1024;
 /**
@@ -40,6 +42,53 @@ const MAX_COLUMN = 16_383;
 const MAX_SERIAL_DAY = 2_958_465;
 
 export class OfficeFileTooLarge extends Error {}
+
+/**
+ * Streams every entry in a ZIP archive and rejects with `OfficeFileTooLarge`
+ * if the entry count exceeds `maxEntries` or the cumulative inflated bytes
+ * exceed `maxBytes`, without trusting ZIP header sizes or buffering entries
+ * in memory.
+ */
+export async function assertZipUnpackedWithinLimit(
+  bytes: Uint8Array,
+  maxBytes = MAX_UNPACKED_BYTES,
+  maxEntries = MAX_ZIP_ENTRIES,
+): Promise<void> {
+  const zip = await JSZip.loadAsync(bytes);
+  const entries = Object.values(zip.files);
+  if (entries.length > maxEntries) throw new OfficeFileTooLarge();
+
+  let unpacked = 0;
+  for (const entry of entries) {
+    if (entry.dir) continue;
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        if (error !== undefined) reject(error);
+        else resolve();
+      };
+      const stream = entry.nodeStream('nodebuffer') as NodeJS.ReadableStream & {
+        pause(): void;
+        destroy?(): void;
+      };
+      stream.on('data', (chunk: Buffer) => {
+        if (settled) return;
+        unpacked += chunk.length;
+        if (unpacked > maxBytes) {
+          stream.pause();
+          stream.destroy?.();
+          finish(new OfficeFileTooLarge());
+        }
+      });
+      stream.on('error', (error: unknown) =>
+        finish(error instanceof Error ? error : new Error(String(error))),
+      );
+      stream.on('end', () => finish());
+    });
+  }
+}
 
 /** Every descendant with this local name, whatever its namespace prefix. */
 function all(parent: Element | null | undefined, name: string): Element[] {
