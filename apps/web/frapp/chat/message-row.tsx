@@ -41,7 +41,6 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
 import {
-  AgendaOfferLine,
   mayShowAgendaOffer,
   MessageAgendaOffer,
 } from "./agenda-offer";
@@ -194,9 +193,9 @@ function SentMessageBody({
   message,
   startsRun,
   lit,
-  replyParent,
-  receipt: receiptProp,
-  albumOffer: albumOfferProp,
+  replyParent = null,
+  receipt = null,
+  albumOffer = null,
   agendaPending,
   kit,
   photos,
@@ -213,7 +212,7 @@ function SentMessageBody({
   // the words' memo holds and a row isn't parsed again unless its mentions or
   // roster change.
   const { openProfile, mentionedIn } = kit;
-  const mentionsKey = message.mentions.join(",");
+  const mentionsKey = (message.mentions ?? []).join(",");
   const onChip = useMemo(() => {
     if (!openProfile) return undefined;
     const mentionTarget = {
@@ -231,23 +230,15 @@ function SentMessageBody({
     () => kit.menuOf(message, photos),
     [kit, message, photos],
   );
-  const quote = message.reply_to_id
-    ? replyParent !== undefined
-      ? replyParent && kit.quoteFor
-        ? kit.quoteFor(replyParent)
-        : null
-      : kit.quoteOf(message)
-    : null;
+  const quote =
+    message.reply_to_id && replyParent && kit.quoteFor
+      ? kit.quoteFor(replyParent)
+      : null;
   const failed = message._status === "failed";
-  const receipt =
-    receiptProp !== undefined ? receiptProp : kit.receiptOf(message);
   const flag = kit.flagOf?.(message) ?? null;
-  const albumOffer =
-    albumOfferProp !== undefined ? albumOfferProp : kit.albumOfferOf(message);
   const showAgendaOffer =
     kit.agenda != null &&
     mayShowAgendaOffer(message, kit.agenda.meeting, kit.viewerId);
-  const agendaOffer = kit.agenda ? null : (kit.agendaOfferOf?.(message) ?? null);
   const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
   const time = formatClockShort(message.created_at);
@@ -442,8 +433,6 @@ function SentMessageBody({
             onAdd={kit.agenda.onAdd}
             onOpen={kit.agenda.onOpen}
           />
-        ) : agendaOffer ? (
-          <AgendaOfferLine offer={agendaOffer} />
         ) : null}
         {message.gif ? <Gif gif={message.gif} /> : null}
         <Reactions

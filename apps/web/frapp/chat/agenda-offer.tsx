@@ -27,7 +27,7 @@ import { LinkButton } from "../ui/section-header";
  * Rover and Gmail offer the next step under what you just sent the same
  * way, as one line you can ignore.
  */
-export type AgendaOfferKit = {
+type AgendaOfferKit = {
   state: "offer" | "added";
   /** "Add to tomorrow's agenda", or "On tomorrow's agenda". */
   label: string;
@@ -39,7 +39,7 @@ export type AgendaOfferKit = {
   onOpen: () => void;
 };
 
-export function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
+function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
   if (offer.state === "added") {
     return (
       <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5 fr:text-text-muted">

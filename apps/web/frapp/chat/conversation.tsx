@@ -3,7 +3,6 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -877,17 +876,6 @@ export function Conversation({
     blockState,
     viewerId,
   });
-  // Keep refs for legacy kit getters (e.g. unit tests reading kit directly)
-  // while Timeline passes receipt, albumOffer, and replyParent as row-level
-  // props so single-row changes never invalidate kit across all rows.
-  const byIdRef = useRef(byId);
-  const receiptRef = useRef(receipt);
-  const albumOfferRef = useRef(albumOffer);
-  useLayoutEffect(() => {
-    byIdRef.current = byId;
-    receiptRef.current = receipt;
-    albumOfferRef.current = albumOffer;
-  }, [byId, receipt, albumOffer]);
   // A profile takes the pane; one opened from a thread's row takes it from
   // the thread, as a header pane does.
   const openProfile = useCallback(
@@ -902,12 +890,6 @@ export function Conversation({
     () => ({
       viewerId,
       ...people,
-      quoteOf: (message) => {
-        const parent = message.reply_to_id
-          ? byIdRef.current.get(message.reply_to_id)
-          : undefined;
-        return parent ? people.quoteFor(parent) : null;
-      },
       openProfile,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
@@ -924,10 +906,6 @@ export function Conversation({
       discard: (message) => void discard(message.client_message_id),
       openThread: threads ? openThread : null,
       jumpTo,
-      receiptOf: (message) => {
-        const current = receiptRef.current;
-        return message.id === current?.messageId ? current.status : null;
-      },
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
       act:
@@ -936,10 +914,6 @@ export function Conversation({
           : (message, actionType, payload) =>
               void answer(message.id, actionType, payload),
       memberCount: readers,
-      albumOfferOf: (message) => {
-        const current = albumOfferRef.current;
-        return message.id === current?.anchorId ? current.kit : null;
-      },
       agenda,
       flagOf,
     }),
