@@ -126,6 +126,26 @@ describe("the keyboard", () => {
     fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
     expect(document.activeElement).toBe(box);
   });
+
+  it("ignores / and Ctrl+K or Cmd+K while a modal dialog is open", async () => {
+    answer(READS);
+    liveStream();
+    const { router } = drawApp("/find?q=sign-in");
+    await screen.findByRole("searchbox", { name: "Find" });
+    await act(() => router.navigate("/settings"));
+    const dialog = document.createElement("dialog");
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    try {
+      expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+      expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(document.body, { key: "k", metaKey: true })).toBe(true);
+      expect(router.state.location.pathname).toBe("/settings");
+    } finally {
+      dialog.close();
+      dialog.remove();
+    }
+  });
 });
 
 describe("Back", () => {

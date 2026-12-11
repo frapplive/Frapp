@@ -8,6 +8,62 @@ import { App, hashGoingTo, routesFor } from "../app.js";
 import type { LiveSource } from "../live.js";
 import { createClient } from "../query.js";
 
+const modalDialogs: HTMLDialogElement[] = [];
+let dialogEscapeListening = false;
+
+/** Installs a minimal HTMLDialogElement shim for jsdom (showModal, show, close, and Escape -> cancel). */
+export function installDialogShim() {
+  if (typeof HTMLDialogElement === "undefined") return;
+  const proto = HTMLDialogElement.prototype as HTMLDialogElement & {
+    showModal?: () => void;
+    show?: () => void;
+    close?: (returnValue?: string) => void;
+  };
+  if (typeof proto.showModal !== "function") {
+    proto.showModal = function showModal(this: HTMLDialogElement) {
+      if (this.hasAttribute("open")) {
+        throw new DOMException("Failed to execute 'showModal' on 'HTMLDialogElement': The element already has an 'open' attribute, and therefore cannot be opened modally.", "InvalidStateError");
+      }
+      this.setAttribute("open", "");
+      modalDialogs.push(this);
+    };
+  }
+  if (typeof proto.show !== "function") {
+    proto.show = function show(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    };
+  }
+  if (typeof proto.close !== "function") {
+    proto.close = function close(this: HTMLDialogElement, returnValue?: string) {
+      if (!this.hasAttribute("open")) return;
+      this.removeAttribute("open");
+      if (returnValue !== undefined) this.returnValue = returnValue;
+      const index = modalDialogs.lastIndexOf(this);
+      if (index !== -1) modalDialogs.splice(index, 1);
+      this.dispatchEvent(new Event("close"));
+    };
+  }
+  if (!dialogEscapeListening && typeof document !== "undefined") {
+    dialogEscapeListening = true;
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      while (modalDialogs.length > 0) {
+        const top = modalDialogs[modalDialogs.length - 1]!;
+        if (!top.isConnected || !top.open) {
+          modalDialogs.pop();
+          continue;
+        }
+        const cancel = new Event("cancel", { cancelable: true });
+        top.dispatchEvent(cancel);
+        if (!cancel.defaultPrevented) top.close();
+        break;
+      }
+    });
+  }
+}
+
+installDialogShim();
+
 /** Draws one piece of the kit as a page would hold it: inside the query cache and a router, at an address. */
 export function draw(ui: ReactNode, { at = "/", client = createClient() }: { at?: string; client?: QueryClient } = {}) {
   const router = createMemoryRouter([{ path: "*", element: ui }], { initialEntries: [at] });

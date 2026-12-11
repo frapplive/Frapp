@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
 
 import { Icon } from "./icon.js";
 
@@ -68,6 +68,10 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
       close(true);
       return;
     }
+    if (event.key === "Tab") {
+      close(false);
+      return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
     const all = entries();
@@ -76,9 +80,13 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
     all[next]?.focus({ preventScroll: true });
   };
 
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!box.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
+  };
+
   if (!items.length) return null;
   return (
-    <div className="rmenu" ref={box} onKeyDown={open ? keys : undefined}>
+    <div className="rmenu" ref={box} onKeyDown={open ? keys : undefined} onBlur={open ? onBlur : undefined}>
       <button
         ref={button}
         type="button"
@@ -102,6 +110,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
               key={item.label}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               disabled={item.disabled}
               onClick={() => {
                 close(true);
