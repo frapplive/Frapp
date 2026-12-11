@@ -40,6 +40,7 @@ export {
   formatChangedDay,
   formatDayHeading,
   formatDayWords,
+  formatPastDayHeading,
   formatDayRange,
   formatDayTime,
   formatDayTimeRange,

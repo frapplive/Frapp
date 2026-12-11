@@ -55,7 +55,9 @@ describe("savePhotos", () => {
 
     expect(lib.requestPermissionsAsync).toHaveBeenCalledWith(true);
     expect(lib.saveToLibraryAsync).toHaveBeenCalledWith(
-      "file:///cache/photo-save/att-1/Formal_2026.jpg",
+      expect.stringMatching(
+        /^file:\/\/\/cache\/photo-save\/att-1-\d+\/Formal_2026\.jpg$/,
+      ),
     );
   });
 
@@ -64,13 +66,20 @@ describe("savePhotos", () => {
 
     await savePhotos([ALBUM], lib);
 
-    expect(fs.moveAsync).toHaveBeenCalledWith({
-      from: "file:///cache/photo-save/photo-1/photo",
-      to: "file:///cache/photo-save/photo-1/photo.png",
-    });
-    expect(lib.saveToLibraryAsync).toHaveBeenCalledWith(
-      "file:///cache/photo-save/photo-1/photo.png",
-    );
+    const [{ from, to }] = fs.moveAsync.mock.calls.at(-1)!;
+    expect(from).toMatch(/^file:\/\/\/cache\/photo-save\/photo-1-\d+\/photo$/);
+    expect(to).toBe(`${from}.png`);
+    expect(lib.saveToLibraryAsync).toHaveBeenCalledWith(to);
+  });
+
+  it("downloads each save of one photo to its own file, so two at once never collide", async () => {
+    const lib = library();
+
+    await Promise.all([savePhotos([CHAT], lib), savePhotos([CHAT], lib)]);
+
+    const files = fs.downloadAsync.mock.calls.map(([, fileUri]) => fileUri);
+    expect(files).toHaveLength(2);
+    expect(new Set(files).size).toBe(2);
   });
 
   it("never saves what isn't an image, whatever it's called", async () => {
@@ -187,7 +196,9 @@ describe("savePhotos: the photo's date (#7567)", () => {
     await savePhotos([{ ...CHAT, sentAt }], lib);
 
     const [uri, written] = fs.writeAsStringAsync.mock.calls.at(-1)!;
-    expect(uri).toBe("file:///cache/photo-save/att-1/Formal_2026.jpg");
+    expect(uri).toMatch(
+      /^file:\/\/\/cache\/photo-save\/att-1-\d+\/Formal_2026\.jpg$/,
+    );
     expect(jpegExif(bytesOf(written))?.taken?.dateTime).toBe(
       "2025:06:01 14:30:05",
     );

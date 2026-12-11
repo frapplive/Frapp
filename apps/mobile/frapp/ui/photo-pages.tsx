@@ -29,6 +29,12 @@ const STEP_ACTIONS = [
   { name: "next", label: MESSAGE_WORDS.nextPhoto },
 ];
 
+/**
+ * What a failed load is remembered by: the page and the link it tried, so a
+ * page handed a fresh link (a task photo's, once it is shown) tries again.
+ */
+const failureKey = (page: PhotoPage) => `${page.id}\n${page.original.uri}`;
+
 /** One photo the viewer pages to: the original, the preview under it, its name. */
 export type PhotoPage = {
   id: string;
@@ -174,7 +180,7 @@ function Pages({
             key={one.id}
             style={[styles.page, { width, paddingBottom: insets.bottom }]}
           >
-            {failed.has(one.id) ? (
+            {failed.has(failureKey(one)) ? (
               <Text style={styles.failed}>{PHOTO_LOAD_FAILED}</Text>
             ) : (
               <PhotoImage
@@ -185,7 +191,7 @@ function Pages({
                 recyclingKey={one.id}
                 style={styles.picture}
                 onFailed={() =>
-                  setFailed((before) => new Set(before).add(one.id))
+                  setFailed((before) => new Set(before).add(failureKey(one)))
                 }
               />
             )}

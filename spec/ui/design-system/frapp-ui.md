@@ -149,7 +149,7 @@ A section that folds shows a chevron after its name.
 
 A button that is only a symbol, for the symbols people already know (principle 18).
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
-On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). The phone has no link form; its Save is an `IconButton`.
+On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). A task photo's Download is an `IconButton` instead, because its signed URL is served inline: it fetches the bytes and saves them (`tasks/task-photo-viewer.tsx`). The phone has no link form; its Save is an `IconButton`.
 
 ### NewButton
 
@@ -160,7 +160,7 @@ Every page that creates something uses it, so no two pages word or draw creating
 
 The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
-The channel list is the one exception (#6670, 2026-12-05; the phone's Chat tab, #6980, 2026-12-06): its filters are two toggles and Fold all, which on web are also the list's right-click menu, so on both apps they open from a filter symbol at the right end of the line over the list as a `Menu` of the same entries (`channelListFilterMenu` in `@repo/hooks`).
+The channel list is the one exception (#6670, 2026-12-05; the phone's Chat tab, #6980, 2026-12-06): its filters are two toggles and Fold all, which on web are also the list's right-click menu, so on both apps they open from a filter symbol at the right end of the line over the list as a `Menu` of the same entries (`channelListFilterMenu` in `@repo/hooks`). On the phone that menu ends, after a line, with Arrange channels for an officer who manages channels (#7696).
 The symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"); it shows no count, because the list under it already shows the filter that is on (Unread only's strip, or channels missing).
 
 ### HoverWord
@@ -184,6 +184,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - Each row has a grip. A drag by it lifts the row and the rows it passes slide out of its way; on the phone a finger on the grip does it and the screen holds still meanwhile (`Screen`'s scroll lock).
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
+- On the phone, two more options serve Arrange channels (#7696), which web's `Sortable` doesn't have yet: `grip="handle"` draws the three-line handle at each row's end in place of the grip before it (Paul picked the drawn handle, 2026-12-11), and a `heading` row is drawn in the label type and heard as a header, still with its moves. A list whose rows move in groups says which moves each row offers (`steps`), and a drop that doesn't land the row at its place says where it went.
 - `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button.
 - Unmovable, it is a list of wrapping rows: with a trailing action (Suggested's Add), or a lead (a recording's timed notes, each led by its time).
 
@@ -326,7 +327,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 
 ### Viewer
 
-One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and later a task's.
+One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), an album's photo (`photos/album-viewer.tsx`, #7694), and a task's proof photo (`tasks/task-photo-viewer.tsx`, #6770).
 The screen draws what is open and its top bar inside it; the viewer owns the dim, the surface, the focus and closing.
 - It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
 - Escape, the close and a press on the dim that starts and ends there close it; on closing the focus goes back to the thing it was showing.

@@ -15,6 +15,7 @@ import {
   type TextInput,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ASK_STARTER_KEY_PREFIX,
@@ -33,6 +34,7 @@ import {
 } from "@repo/hooks";
 import {
   ASK_COPY,
+  ASK_HISTORY_COPY,
   ASK_SOURCE_OPEN_FAILED,
   SHELL_WORDS,
   askSavedLine,
@@ -45,7 +47,7 @@ import {
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
-import { channelPath } from "../shell/places";
+import { SHELL_PATHS, channelPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
@@ -128,6 +130,7 @@ function AskLoading() {
 
 function AskConversation() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const {
     exchanges,
     working,
@@ -234,6 +237,8 @@ function AskConversation() {
     // arrives, or after it failed to load, must still come back as a card.
     actions: mayAct,
     gate: ensureConsent,
+    // Ask's own page keeps its turns in the member's History (#7369).
+    save: true,
   });
 
   function send() {
@@ -299,18 +304,28 @@ function AskConversation() {
               lead="back"
               title={ASK_COPY.name}
               action={
-                // Nothing to start over from before the first question (R11Start).
-                starting ? undefined : (
+                <>
+                  {/* History, always: the kept chats to carry on in (#7369;
+                      R11Phones frame 1). */}
                   <IconButton
-                    symbol="compose"
-                    label={ASK_COPY.new_conversation}
+                    symbol="history"
+                    label={ASK_HISTORY_COPY.title}
                     surface="glass"
-                    onPress={() => {
-                      reset();
-                      field.current?.focus();
-                    }}
+                    onPress={() => router.push(SHELL_PATHS.askHistory)}
                   />
-                )
+                  {/* Nothing to start over from before the first question (R11Start). */}
+                  {starting ? null : (
+                    <IconButton
+                      symbol="compose"
+                      label={ASK_COPY.new_conversation}
+                      surface="glass"
+                      onPress={() => {
+                        reset();
+                        field.current?.focus();
+                      }}
+                    />
+                  )}
+                </>
               }
             />
           </View>

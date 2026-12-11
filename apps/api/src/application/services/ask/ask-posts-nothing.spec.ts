@@ -208,6 +208,9 @@ const CALLS = new Set([
   'store.findConversation',
   'store.findTurn',
   'store.findTurnsReadingAuthor',
+  // The list's counts and what its cards made (#7369): reads only.
+  'store.findSuggestionOutcomes',
+  'store.tallyConversations',
   'store.listConversations',
   'store.listTurns',
   'store.listTurnsReadingChat',

@@ -75,6 +75,13 @@ export const CAMERA_ROLL_NAME =
 
 const CACHE_FOLDER = "photo-save";
 
+/**
+ * Numbers each photo's download, so two saves of one photo at once (the
+ * viewer's Save while a message's or an album's save runs) never share a
+ * cache file that the first to finish deletes under the other.
+ */
+let downloads = 0;
+
 export async function savePhotos(
   photos: readonly SavablePhoto[],
   library: MediaLibraryModule | null = loadMediaLibrary(),
@@ -111,7 +118,7 @@ async function saveOne(
   if (photo.contentType && !declared) return false;
   const download = await downloadRemoteFile(
     {
-      key: photo.id,
+      key: `${photo.id}-${(downloads += 1)}`,
       url: photo.url,
       name: declared ? `${stem}.${declared}` : stem,
     },

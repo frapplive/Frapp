@@ -43,13 +43,13 @@ import {
   taskPhotosProblem,
   useUploadTaskPhotos,
 } from "@repo/hooks/task-photo-upload";
-import { viewableImageExtension } from "@repo/chat-core/attachments";
 import {
   MediaViewer,
   VIEWER_CONTROL,
   VIEWER_CONTROL_SIZE,
 } from "@/components/shared/media-viewer";
-import { cn, downloadBlob, getErrorMessage } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
+import { downloadTaskPhoto } from "@/frapp/tasks/task-photo-viewer";
 
 /**
  * What to say when a photo didn't upload: the API's own sentence for a
@@ -105,16 +105,7 @@ function TaskPhotoDownload({
   async function save() {
     setBusy(true);
     try {
-      const response = await fetch(link);
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
-      const extension = viewableImageExtension(blob.type);
-      if (!extension) throw new Error("not an image");
-      downloadBlob(blob, `task-photo.${extension}`);
-    } catch {
-      // Out of the app's hands (an expired link, a blocked fetch): the photo
-      // in a tab, where the browser's own Save Image works.
-      window.open(link, "_blank", "noopener,noreferrer");
+      await downloadTaskPhoto(link);
     } finally {
       setBusy(false);
     }

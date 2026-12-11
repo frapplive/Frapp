@@ -51,6 +51,11 @@ import { SMALL_SYMBOL_REACH } from "./touch";
  * says where it landed. A row's menu is its "..." and a long press, the same
  * entries web's "..." and right click open.
  *
+ * The grip is the six dots before the row by default. Arrange channels
+ * draws the three-line handle at the row's end instead (`grip="handle"`,
+ * Paul's pick of the drawn handle, 2026-12-11, #7696), where iOS's own
+ * reorder control and Slack's sidebar arrange put it.
+ *
  * Rows wrap and some carry a meta line, so each row's place is measured
  * (`onLayout`), and where a held row lands is `agendaDropIndex` on those
  * boxes (`lib/events/agenda-drag.ts`), worked on the UI thread.
@@ -67,6 +72,17 @@ export interface SortableRow {
   lead?: ReactNode;
   /** In place of the title: a `Checkbox` whose words are the title. */
   titleControl?: ReactNode;
+  /**
+   * A heading among the rows (a category over its channels): its title in
+   * the label type, and heard as a header, still with its moves.
+   */
+  heading?: boolean;
+  /**
+   * The screen reader's moves this row offers, when they aren't simply
+   * "not first" and "not last": a list whose rows move in groups
+   * (Arrange channels' headings) offers only the moves its `onStep` makes.
+   */
+  steps?: { up: boolean; down: boolean };
   /** 1 is a sub-item, one step in under the row above. */
   depth?: 0 | 1;
   /** Done or put off: grey, and struck through when `struck`. */
@@ -91,8 +107,12 @@ type SortableProps = {
   movable: boolean;
   /** The grips and menus show but wait (a write is out). */
   waiting?: boolean;
-  /** A drop: the row at `from` onto `to`'s place. */
-  onMove: (from: number, to: number) => void;
+  /**
+   * A drop: the row at `from` onto `to`'s place. A list that doesn't put
+   * the row at `to` (it lands elsewhere, or moves in a group) answers what
+   * to say; otherwise the list says "<row>, <to> of <rows>".
+   */
+  onMove: (from: number, to: number) => string | void;
   /**
    * Move up and Move down, in place of a one-place move: for a list whose
    * rows move in groups. Answers what to say.
@@ -100,6 +120,12 @@ type SortableProps = {
   onStep?: (index: number, direction: "up" | "down") => string | null;
   /** After the rows, inside the group: its `AddLine`, a "Show all". */
   children?: ReactNode;
+  /**
+   * The mark a row is held by: `dots`, the six-dot grip before the row (the
+   * default), or `handle`, the three-line handle at its end (Arrange
+   * channels, #7696).
+   */
+  grip?: "dots" | "handle";
 };
 
 export function Sortable({
@@ -110,6 +136,7 @@ export function Sortable({
   onMove,
   onStep,
   children,
+  grip = "dots",
 }: SortableProps) {
   const lockScroll = useScrollLock();
   // Each row's measured place, the row held, and how far it has been
@@ -159,7 +186,7 @@ export function Sortable({
       if (to !== from && rows[from] && rows[to]) {
         const label = rows[from]!.label;
         resetPending.current = true;
-        onMove(from, to);
+        const said = onMove(from, to);
         // A drop the list refuses (a parent onto its own sub-item) leaves
         // the order as it was, so no redraw clears the held row: clear it
         // here, and say nothing moved by saying nothing.
@@ -172,7 +199,7 @@ export function Sortable({
           }
           selectionHaptic();
           AccessibilityInfo.announceForAccessibility(
-            SORTABLE_WORDS.movedTo(label, to + 1, rows.length),
+            said || SORTABLE_WORDS.movedTo(label, to + 1, rows.length),
           );
         });
         return;
@@ -214,6 +241,7 @@ export function Sortable({
           count={rows.length}
           movable={movable && !row.fixed}
           waiting={waiting}
+          grip={grip}
           boxes={boxes}
           heldIndex={heldIndex}
           dragY={dragY}
@@ -234,6 +262,7 @@ function SortableRowView({
   count,
   movable,
   waiting,
+  grip,
   boxes,
   heldIndex,
   dragY,
@@ -247,6 +276,7 @@ function SortableRowView({
   count: number;
   movable: boolean;
   waiting: boolean;
+  grip: "dots" | "handle";
   boxes: SharedValue<AgendaRowBox[]>;
   heldIndex: SharedValue<number>;
   dragY: SharedValue<number>;
@@ -313,10 +343,10 @@ function SortableRowView({
   const moves =
     movable && !waiting
       ? [
-          ...(index > 0
+          ...((row.steps ? row.steps.up : index > 0)
             ? [{ name: "moveUp", label: SORTABLE_WORDS.moveUp }]
             : []),
-          ...(index < count - 1
+          ...((row.steps ? row.steps.down : index < count - 1)
             ? [{ name: "moveDown", label: SORTABLE_WORDS.moveDown }]
             : []),
         ]
@@ -336,7 +366,7 @@ function SortableRowView({
       {row.titleControl ?? (
         <Text
           style={[
-            styles.title,
+            row.heading ? styles.heading : styles.title,
             row.quiet && styles.quiet,
             row.struck && styles.struck,
           ]}
@@ -348,6 +378,24 @@ function SortableRowView({
     </View>
   );
 
+  const trailingGrip = grip === "handle";
+  const held = movable ? (
+    <GestureDetector gesture={pan}>
+      <View
+        style={trailingGrip ? styles.handle : styles.grip}
+        hitSlop={SMALL_SYMBOL_REACH}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <Symbol
+          name={trailingGrip ? "handle" : "grip"}
+          size="small"
+          tint={color.textFaint}
+        />
+      </View>
+    </GestureDetector>
+  ) : null;
+
   return (
     <Animated.View
       onLayout={(event) =>
@@ -358,28 +406,18 @@ function SortableRowView({
       }
       style={[styles.row, index > 0 && styles.ruled, animated]}
     >
-      {movable ? (
-        <GestureDetector gesture={pan}>
-          <View
-            style={styles.grip}
-            hitSlop={SMALL_SYMBOL_REACH}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Symbol name="grip" size="small" tint={color.textFaint} />
-          </View>
-        </GestureDetector>
-      ) : null}
+      {trailingGrip ? null : held}
       <Pressable
         // A checkbox in the title takes its own press and is its own stop.
         accessible={!row.titleControl}
         accessibilityLabel={row.titleControl ? undefined : named}
+        accessibilityRole={row.heading ? "header" : undefined}
         onLongPress={thing.onLongPress}
         disabled={!thing.onLongPress}
         {...actions}
         style={[
           styles.main,
-          !movable && styles.mainInset,
+          (!movable || trailingGrip) && styles.mainInset,
           row.depth === 1 && styles.sub,
         ]}
       >
@@ -394,6 +432,7 @@ function SortableRowView({
           ) : null}
         </View>
       ) : null}
+      {trailingGrip ? held : null}
       {thing.node}
     </Animated.View>
   );
@@ -503,10 +542,18 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
   },
   mainInset: { paddingLeft: size.controlInset },
+  // The three-line handle at the row's end, a full touch target wide.
+  handle: {
+    width: size.touch,
+    alignSelf: "stretch",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   sub: { marginLeft: space[6] },
   lead: { minHeight: text("bodyLarge").lineHeight, justifyContent: "center" },
   words: { flex: 1, gap: space[0.5] },
   title: { ...text("bodyLarge"), color: color.text },
+  heading: { ...text("label", "semibold"), color: color.textMuted },
   quiet: { color: color.textMuted },
   struck: { textDecorationLine: "line-through" },
   meta: { ...text("meta"), color: color.textMuted },

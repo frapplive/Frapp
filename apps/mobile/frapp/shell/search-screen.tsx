@@ -36,6 +36,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
+import { useAskAccess, useKeptAskDraft } from "../ask/ask-access";
 import { openNewSetting } from "../settings/settings-list";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
@@ -103,6 +104,8 @@ export function SearchScreen() {
   const [typed, setTyped] = useState("");
   const [filter, setFilter] = useState<FindFilter>("All");
   const { chapter, permissions, access, council } = useShellAccess();
+  const askAccess = useAskAccess();
+  const { keepDraft: keepAskDraft } = useKeptAskDraft();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -228,7 +231,14 @@ export function SearchScreen() {
     }
   };
 
-  const mayAsk = !council && can("ai:use", permissions);
+  // The same door the Ask page opens by (#7427): the server has AI, the
+  // chapter has it on and the member may use it. A council has none yet.
+  const mayAsk = askAccess === "yes";
+  const askAbout = () => {
+    // The words go with the question, into Ask's field.
+    keepAskDraft(letters);
+    router.replace(SHELL_PATHS.ask);
+  };
   // The typed words have reached the search but the debounce hasn't let
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
@@ -414,7 +424,7 @@ export function SearchScreen() {
               trailing={
                 <Symbol name="open" size="small" tint={color.textFaint} />
               }
-              onOpen={() => router.replace(SHELL_PATHS.ask)}
+              onOpen={askAbout}
             />
           </Group>
         ) : null}
