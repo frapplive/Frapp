@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { useHoverWord } from "../ui/hover-word";
@@ -18,6 +18,9 @@ import { Symbol } from "../ui/symbol";
  * Send is greyed with its reason while it can't send (`unmet`): a question
  * still being answered (R15Ask: "Send is greyed"). A press on it then says
  * why, as a greyed button does (principle 13).
+ *
+ * Under the box, one muted line says answers can be wrong (#7739), in both
+ * layouts. Its owner's field block spaces the two.
  */
 export function AskField({
   field,
@@ -68,7 +71,7 @@ export function AskField({
       style={[styles.words, tall ? styles.wordsTall : styles.wordsRow]}
     />
   );
-  return tall ? (
+  const box = tall ? (
     <View style={[styles.box, styles.boxTall]}>
       {words}
       <View style={styles.tallFoot}>
@@ -82,6 +85,12 @@ export function AskField({
       {words}
       {send}
     </View>
+  );
+  return (
+    <>
+      {box}
+      <Text style={styles.disclaimer}>{ASK_COPY.disclaimer}</Text>
+    </>
   );
 }
 
@@ -124,4 +133,5 @@ const styles = StyleSheet.create({
   // box's whole width.
   wordsTall: { minHeight: size.composer, maxHeight: size.fieldAreaTall },
   wordsRow: { flex: 1, maxHeight: size.fieldArea },
+  disclaimer: { ...text("meta"), color: color.textMuted, textAlign: "center" },
 });

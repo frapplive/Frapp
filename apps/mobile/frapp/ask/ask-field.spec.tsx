@@ -6,7 +6,7 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 
 import { ASK_COPY } from "@repo/validation";
-import { radius, sendCorner, size } from "../theme";
+import { color, radius, sendCorner, size, text } from "../theme";
 import { FrappUi } from "../ui/provider";
 import { AskField } from "./ask-field";
 
@@ -82,6 +82,57 @@ describe("Ask's field on the phone", () => {
         flat(typeof style === "function" ? style({ pressed: false }) : style)
           .borderRadius,
       ).toBe(sendCorner(size.control));
+    },
+  );
+
+  // #7739: one muted line under the box says answers can be wrong, in both
+  // layouts, centred and outside the box.
+  it.each([false, true])(
+    "says under the box that it can make mistakes (tall: %s)",
+    (tall) => {
+      act(() => {
+        tree = create(
+          <FrappUi>
+            <AskField
+              field={createRef()}
+              value=""
+              onChange={() => undefined}
+              onSend={() => undefined}
+              unmet={null}
+              tall={tall}
+            />
+          </FrappUi>,
+        );
+      });
+      const lines = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.children === ASK_COPY.disclaimer,
+      );
+      expect(lines).toHaveLength(1);
+      const style = flat(lines[0]!.props.style);
+      expect(style.color).toBe(color.textMuted);
+      expect(style.textAlign).toBe("center");
+      expect(style.fontSize).toBe(text("meta").fontSize);
+      const box = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          flat(node.props.style).borderColor === color.fieldEdge,
+      );
+      expect(box).toHaveLength(1);
+      expect(
+        box[0]!.findAll((node) => node.props.children === ASK_COPY.disclaimer),
+      ).toHaveLength(0);
+      // After the box, not before it: the box and the line are siblings.
+      const siblings = box[0]!.parent!.children;
+      expect(siblings.indexOf(box[0]!)).toBeLessThan(
+        siblings.findIndex(
+          (child) =>
+            typeof child !== "string" &&
+            child.findAll((node) => node.props.children === ASK_COPY.disclaimer)
+              .length > 0,
+        ),
+      );
     },
   );
 });

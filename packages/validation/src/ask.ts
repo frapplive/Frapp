@@ -736,6 +736,8 @@ export const ASK_COPY = {
   question_less: "Show less",
   close: "Close Frapp Intelligence",
   placeholder: "What do you need?",
+  /** The muted line under the field (#7739), as ChatGPT, Claude and Gemini each put under theirs. */
+  disclaimer: "Frapp Intelligence is AI and can make mistakes.",
   /** A kind whose every read failed (`askReadRows`). Says no more: why is the server's to log. */
   step_failed: "Couldn't read this",
   /** The line above a working answer, before it is timed (`askThinkingLine`). */
