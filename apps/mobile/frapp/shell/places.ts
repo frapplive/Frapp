@@ -1,7 +1,10 @@
 import type { SettingsPageView } from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
-import type { NotificationPlace } from "@repo/hooks/notification-rows";
+import type {
+  NotificationPlace,
+  NotificationTarget,
+} from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
 import {
@@ -519,6 +522,22 @@ export function notificationPath(
     return null;
   }
   return NOTIFICATION_PATHS[place];
+}
+
+/**
+ * The path a notice's target opens (3D7, #7439), as web's `targetAddress`:
+ * a new member's page, your Profile on its Points or Hours tab, or else the
+ * place's own path; `null` where this member's shell lacks the place.
+ */
+export function notificationTargetPath(
+  target: NotificationTarget | null,
+  places: readonly ShellPlace[],
+): string | null {
+  const page = notificationPath(target?.place ?? null, places);
+  if (!target || !page) return null;
+  if (target.memberUserId) return memberPath(target.memberUserId);
+  if (target.profileDoor) return profilePath(target.profileDoor);
+  return page;
 }
 
 /**

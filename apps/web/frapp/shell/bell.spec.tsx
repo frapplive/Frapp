@@ -391,6 +391,48 @@ describe("entryAddress", () => {
     ).toBe("/events");
   });
 
+  it("opens a new member's page, and your Points or Hours (3D7, #7439)", () => {
+    const isMember = (id: string) => id === "u-1";
+    const notice = (data: Record<string, unknown>, places?: Set<never>) =>
+      entryAddress(
+        { id: "n4", title: "Notice", created_at: now, data },
+        places,
+        isMember,
+      );
+    expect(
+      notice({ target: { screen: "members" }, memberUserId: "u-1" }),
+    ).toBe("/members?member=u-1");
+    // A join that names no one, or someone not in the chapter ("asked for
+    // a new invite"), opens the Directory.
+    expect(notice({ target: { screen: "members" } })).toBe("/members");
+    expect(
+      notice({ target: { screen: "members" }, memberUserId: "u-stranger" }),
+    ).toBe("/members");
+    // Without the roster (the desktop app's system notices): the Directory.
+    expect(
+      entryAddress({
+        id: "n5",
+        title: "Joined",
+        created_at: now,
+        data: { target: { screen: "members" }, memberUserId: "u-1" },
+      }),
+    ).toBe("/members");
+    // A member who can't see the Directory: nowhere.
+    expect(
+      notice({ target: { screen: "members" }, memberUserId: "u-1" }, new Set()),
+    ).toBeNull();
+    expect(notice({ target: { screen: "points" } })).toBe(
+      "/profile?open=points",
+    );
+    expect(notice({ target: { screen: "service" } })).toBe(
+      "/profile?open=service",
+    );
+    // Your Profile is everyone's.
+    expect(notice({ target: { screen: "points" } }, new Set())).toBe(
+      "/profile?open=points",
+    );
+  });
+
   it("opens a minutes notice on its meeting's page, never today's minutes (3B12)", () => {
     const minutes = (target: Record<string, unknown>, places?: Set<never>) =>
       entryAddress(

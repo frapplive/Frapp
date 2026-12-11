@@ -9,10 +9,10 @@ import {
 import {
   groupNotificationsBySource,
   NOTIFICATION_KIND_LABEL,
-  NOTIFICATION_PLACE,
   notificationBadgeLook,
   notificationLook,
   notificationNoticeGlyph,
+  notificationTarget,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
@@ -33,7 +33,7 @@ import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
-import { notificationPath, settingsPageRoute } from "./places";
+import { notificationTargetPath, settingsPageRoute } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
@@ -98,7 +98,9 @@ function kindBadge(kind: NotificationKind) {
  * the press reads it, and a read one does nothing, so it is not drawn as a
  * door. That is one about something with no page of its own (billing, a
  * report, an import), and one whose place this member's shell doesn't have
- * (`notificationPath`: the chapter turned Calendar off, say).
+ * (`notificationTargetPath`: the chapter turned Calendar off, say). A new
+ * member's notice opens their page, and a points or service hours notice
+ * your Profile on that tab (3D7, #7439).
  *
  * A person's face wears the kind's badge on its corner, and a notice no
  * person is behind is a round, neutral tile with its kind's symbol (#6672;
@@ -158,7 +160,10 @@ export function NotificationsScreen() {
             const path =
               look.kind === "reports"
                 ? REPORT_QUEUE_PATH
-                : notificationPath(NOTIFICATION_PLACE[look.kind], places);
+                : notificationTargetPath(
+                    notificationTarget(look, (id) => Object.hasOwn(names.byId, id)),
+                    places,
+                  );
             const kind = NOTIFICATION_KIND_LABEL[look.kind];
             return (
               <Row

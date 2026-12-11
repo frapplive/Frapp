@@ -13,6 +13,7 @@
  * (`useChapterRoster`, cached app-wide), so the notifications path adds no
  * read of its own (#3728).
  */
+import type { ProfileDoor } from "./profile-records";
 import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import {
   findMentionSpans,
@@ -695,6 +696,44 @@ export const NOTIFICATION_PLACE: Record<
   import: null,
   other: null,
 };
+
+/**
+ * Where a notification leads, finer than its place (3D7, #7439): the place,
+ * and the thing in it the notice is about, which each app turns into its
+ * own address. A new member's notice opens that member's page
+ * (`data.memberUserId`) when the roster holds them; the Directory when it
+ * names no one, or someone who isn't a member (the API's "tried to join
+ * with your invite" and "asked for a new invite" name the person asking),
+ * or the roster isn't known (`isMember` left out). A points notice opens
+ * your Profile's Points tab, and a service hours notice its Hours tab.
+ * `null` when the kind has nowhere to go (`NOTIFICATION_PLACE`).
+ */
+export interface NotificationTarget {
+  place: NotificationPlace;
+  /** The `users.id` of the member whose page opens. */
+  memberUserId: string | null;
+  /** The tab of your Profile that opens. */
+  profileDoor: ProfileDoor | null;
+}
+
+export function notificationTarget(
+  look: Pick<NotificationLook, "kind" | "personId">,
+  isMember?: (userId: string) => boolean,
+): NotificationTarget | null {
+  const place = NOTIFICATION_PLACE[look.kind];
+  if (!place) return null;
+  const person = look.kind === "join" ? look.personId : null;
+  return {
+    place,
+    memberUserId: person && isMember?.(person) ? person : null,
+    profileDoor:
+      look.kind === "points"
+        ? "points"
+        : look.kind === "service"
+          ? "service"
+          : null,
+  };
+}
 
 /**
  * The inbox's two groups: what came today, then everything earlier, each

@@ -7,6 +7,7 @@ import {
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
+  notificationTarget,
   notificationConversation,
   notificationEntryCount,
   notificationLook,
@@ -433,6 +434,45 @@ describe("NOTIFICATION_BADGE (#4476)", () => {
     for (const kind of Object.keys(NOTIFICATION_BADGE)) {
       expect(isTileKind(kind as never)).toBe(false);
     }
+  });
+});
+
+describe("notificationTarget (3D7, #7439)", () => {
+  const member = (id: string) => id === "u-1";
+
+  it("opens a new member's page only when the roster holds them", () => {
+    expect(
+      notificationTarget({ kind: "join", personId: "u-1" }, member),
+    ).toEqual({ place: "directory", memberUserId: "u-1", profileDoor: null });
+    expect(
+      notificationTarget({ kind: "join", personId: "u-2" }, member)
+        ?.memberUserId,
+    ).toBeNull();
+    expect(
+      notificationTarget({ kind: "join", personId: "u-1" })?.memberUserId,
+    ).toBeNull();
+    expect(
+      notificationTarget({ kind: "join", personId: null }, member)
+        ?.memberUserId,
+    ).toBeNull();
+  });
+
+  it("opens your Points or Hours for a points or service notice", () => {
+    expect(notificationTarget({ kind: "points", personId: null })).toEqual({
+      place: "profile",
+      memberUserId: null,
+      profileDoor: "points",
+    });
+    expect(
+      notificationTarget({ kind: "service", personId: null })?.profileDoor,
+    ).toBe("service");
+  });
+
+  it("names no member for anything but a join, and nothing for a kind with nowhere to go", () => {
+    expect(
+      notificationTarget({ kind: "dm", personId: "u-1" }, member),
+    ).toEqual({ place: "messages", memberUserId: null, profileDoor: null });
+    expect(notificationTarget({ kind: "billing", personId: null })).toBeNull();
   });
 });
 
