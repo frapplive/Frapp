@@ -14,6 +14,13 @@ import type { GifResult } from "@repo/hooks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
+  COMPOSER_STATES,
+  composerStateSends,
+  composerStateTarget,
+  type ComposerState,
+} from "@repo/chat-core/composer-states";
+import { composerAnatomy } from "@repo/theme/tokens";
+import {
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
@@ -666,4 +673,139 @@ describe("emoji in people's names (#6796)", () => {
     expect(name).toHaveTextContent("Sam 🏈");
     expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
+});
+
+/**
+ * The state contract (#7626): web's composer drawn in every state of the
+ * shared list, with the parts, their order, Send's state, what a press does
+ * and its glyph that the phone's composer is held to as well
+ * (`apps/mobile/frapp/chat/composer.spec.tsx`). A shell that drifts fails
+ * here, in the required test job.
+ */
+describe("web's composer against the shared composer states", () => {
+  const drawState = async (s: ComposerState) => {
+    const { input } = s;
+    const handlers = {
+      onSend: vi.fn(),
+      onSaveEdit: vi.fn(async () => undefined),
+      onForward: vi.fn(async () => undefined),
+      onSendMinutes: vi.fn(async () => undefined),
+      onCancelTarget: vi.fn(),
+    };
+    hooks.gifs = { available: input.adds.gif, provider: "KLIPY" };
+    hooks.put.mockImplementation(() => new Promise<void>(() => undefined));
+    const view = render(
+      <Composer
+        placeholder="Message # general"
+        draft={input.target === "edit" ? "" : input.text}
+        onDraftChange={() => undefined}
+        target={composerStateTarget(input.target)}
+        onTyping={() => undefined}
+        hold={input.hold}
+        needs={input.needs}
+        busy={input.busy}
+        uploadTo={input.adds.photos ? "c1" : null}
+        onSendGif={input.adds.gif ? vi.fn() : undefined}
+        {...handlers}
+      />,
+    );
+    // An edit opens on the message's words; the state's are typed over them.
+    if (input.target === "edit") {
+      fireEvent.change(
+        screen.getByRole("textbox", { name: "Message # general" }),
+        { target: { value: input.text } },
+      );
+    }
+    if (input.files > 0) {
+      fireEvent.change(fileInput(), {
+        target: {
+          files: Array.from({ length: input.files }, (_, i) =>
+            photo(`p${i}.png`),
+          ),
+        },
+      });
+      await screen.findAllByRole("img", {
+        name: COMPOSER_WORDS.uploading("p0.png"),
+      });
+    }
+    return { view, handlers };
+  };
+  const inDocumentOrder = (nodes: (Element | null)[]) =>
+    nodes
+      .filter((node): node is Element => node !== null)
+      .sort((a, b) =>
+        a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+          ? -1
+          : 1,
+      );
+
+  it.each(COMPOSER_STATES.map((s) => [s.name, s] as const))(
+    "%s",
+    async (_name, s) => {
+      const { view, handlers } = await drawState(s);
+      const parts = () =>
+        Array.from(view.container.querySelectorAll("[data-part]")).map((node) =>
+          node.getAttribute("data-part"),
+        );
+      expect(parts()).toEqual(s.expect.parts);
+
+      const plus =
+        screen.queryByRole("button", { name: COMPOSER_WORDS.add }) ??
+        screen.queryByRole("button", { name: COMPOSER_WORDS.sendGif });
+      const field = screen.getByRole("textbox", { name: "Message # general" });
+      const sendLabel =
+        s.expect.glyph === "save"
+          ? COMPOSER_WORDS.saveEdit
+          : COMPOSER_WORDS.send;
+      const button = screen.getByRole("button", { name: sendLabel });
+      const box = new Map<Element, string>([
+        ...(plus ? [[plus, "plus"] as const] : []),
+        [field, "field"],
+        [button, "send"],
+      ]);
+      expect(
+        inDocumentOrder([...box.keys()]).map((node) => box.get(node)),
+      ).toEqual(s.expect.box);
+      expect(button).toHaveAttribute(
+        "aria-disabled",
+        String(s.expect.send === "off"),
+      );
+      expect(button).toHaveAttribute(
+        "data-glyph",
+        composerAnatomy.glyph[s.expect.glyph],
+      );
+
+      await userEvent.setup().click(button);
+      const calls = {
+        send: handlers.onSend,
+        save: handlers.onSaveEdit,
+        forward: handlers.onForward,
+        minutes: handlers.onSendMinutes,
+      };
+      const went = Object.values(calls).reduce(
+        (sum, handler) => sum + handler.mock.calls.length,
+        0,
+      );
+      switch (s.expect.press) {
+        case "send":
+          expect(
+            calls[composerStateSends(s.input.target)],
+          ).toHaveBeenCalledOnce();
+          expect(went).toBe(1);
+          break;
+        case "needs":
+          expect(went).toBe(0);
+          expect(view.container).toHaveTextContent(s.input.needs!);
+          break;
+        case "say":
+          expect(went).toBe(0);
+          expect(parts()).toContain("status");
+          break;
+        case "wait":
+          expect(went).toBe(0);
+          expect(parts()).toEqual(s.expect.parts);
+          break;
+      }
+    },
+  );
 });

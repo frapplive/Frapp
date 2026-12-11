@@ -150,7 +150,7 @@ export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, read
 /** What came of one card in a Start all; `why` is a sentence naming its issue, with no full stop. */
 export type StartAllEnd = { issue: number | null; state: "started" | "waiting" } | { issue: number | null; state: "not_started"; why: string };
 
-/** Start all's one notice: "Started 3, 2 wait in line, 1 not started: #7001 is parked by its owner." */
+/** Start all's one notice: "Started 3, 2 wait in line, 1 not started: #7001 is on hold: held on GitHub." */
 export function startAllWords(ended: readonly StartAllEnd[], also: { goes?: readonly number[]; notTried?: number } = {}): string {
   const started = ended.filter((one) => one.state === "started").length;
   const waiting = ended.filter((one) => one.state === "waiting").length;
@@ -316,6 +316,7 @@ export function createStartRoutes(host: StartHost) {
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
           ...(investigate ? { investigate } : {}),
+          hold: found.hold,
         },
         at,
       );
@@ -572,6 +573,7 @@ export function createStartRoutes(host: StartHost) {
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
         // The same words as a start pressed anywhere else (work-data.ts `placedWords`).
+        else if (answered.notStarted) host.json(response, 200, { ok: true, notice: `Answered. Nothing was started: ${answered.notStarted}` });
         else if (answered.started) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "started", ...(answered.started.already ? { already: true as const } : {}) }) });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) }) });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
@@ -600,7 +602,7 @@ export function createStartRoutes(host: StartHost) {
             continue;
           }
           try {
-            const answered = await host.cards.answer(card.id, { option }, { githubId: session.githubId, login: session.login, owner });
+            const answered = await host.cards.answer(card.id, { option, heldStaysOpen: true }, { githubId: session.githubId, login: session.login, owner });
             if (answered.done && card.givesGo) goes.push(card.issue);
             if (answered.started) ended.push({ issue: card.issue, state: "started" });
             else if (answered.queued) ended.push({ issue: card.issue, state: "waiting" });

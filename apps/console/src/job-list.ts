@@ -30,7 +30,7 @@ export const JOBS: readonly JobDefinition[] = [
   {
     slug: "backlog-grooming",
     name: "Backlog grooming",
-    does: "Closes duplicates and done-but-open issues, sets priority, area, epic and state in the epic order, fixes stale Blocked by lines, and posts a summary on the jobs ledger.",
+    does: "Sorts every open issue into the eight bucket epics, closes duplicates, done-but-open and stale issues, sets priority, area and state in the bucket order, returns stale claims, fixes stale Blocked by lines, and posts a summary with per-bucket counts on the jobs ledger.",
     skill: "backlog-grooming",
     weekdays: [0],
     atMinute: 21 * 60 + 7,

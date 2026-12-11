@@ -87,7 +87,8 @@ point here instead of restating these rules. Policy detail:
    close work through a PR (`Fixes #N`) or an explicit `issue_write` close with the right
    `state_reason`. Never write to Linear: it is retired, nothing reads it, and it is not a fallback.
 2. **Destructive writes** (close, mark duplicate, re-body, including adding an Agent brief) are
-   allowed only on issues labeled `suggestion`, because routines own only what agents filed;
+   allowed only on issues labeled `suggestion`, because routines own only what agents filed
+   (the console's grooming job alone has wider close rules: [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md), #7651);
    human-filed and planning issues are read-only to them for these actions. Confirm the label with
    `issue_read get_labels` before each such write; if it's absent, skip and log. Epics are the
    exception for re-bodying and structure, not for closing:
@@ -172,7 +173,8 @@ and keeps only the tracker rules built on these labels. Labels auto-create on fi
   opener, per [`github-pm.md`](github-pm.md#labels-and-priority-lean-taxonomy), and `/next` §0.2
   checks those, not labels. So a `human`-labelled issue with no prefix is held by its `triage`
   label alone, and promoting it exposes it to ranked `/next`; a named `/next` run won't promote
-  one, and asks instead. Whether `human` should become a fourth
+  one, and asks instead, and the grooming job gives it the `[human]` title prefix before it moves
+  it out of triage ([`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md)). Whether `human` should become a fourth
   recognised hold form is the owner's call, not a routine's.
 - **Claim:** `claimed:account-a` · `claimed:account-b`, the UI cutover's claim labels (epic #6440):
   one Claude account has taken the issue and the other never takes it (their descriptions on
@@ -183,7 +185,11 @@ and keeps only the tracker rules built on these labels. Labels auto-create on fi
   #2523's index comment gives each parked issue's reason: after v1, waiting on a measured trigger,
   hygiene with no release gate, or waiting on an owner decision.
   - **Who sets it:** the owner adds and removes it, or a session acting on the owner's decision.
-    No routine does either, and no routine reads a missing or present `parked` as drift.
+    No routine does either, and no routine reads a missing or present `parked` as drift. In the
+    console the owner holds with `set_hold` (or the Roadmap's Park) and releases from the console's
+    own press, never through an agent; a hold records who held it and why, and tells every agent on
+    the issue and its pull requests to stop
+    ([`developer-console.md` § The owner's hold](../guides/developer-console.md#the-owners-hold)).
   - **What it holds:** `/next` skips a parked issue in every mode, however high its priority, and
     never reclaims one (§0.2 condition 1, §0.7). Issue-triage Pass B doesn't groom it (owner
     decision 2026-09-23, #2565). The Issue Curator doesn't mark it `stale` for age, since it sits

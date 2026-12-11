@@ -262,7 +262,7 @@ export class MemberRosterEntryDto {
     type: String,
     nullable: true,
     description:
-      "The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role. The same rule as `GET /v1/channels/{id}/members`.",
+      "The member's title: their highest-ranked office's name (a role in one of the chapter's tiers, or the President's role; never a role outside the tiers, a role members pick themselves, Everyone or Actives), or null when they hold no office. The same rule as `GET /v1/channels/{id}/members`.",
   })
   title: string | null;
 }

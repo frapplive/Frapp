@@ -182,7 +182,9 @@ export function createCardRoutes(host: CardHost) {
           : answered.queued
             ? placedWords(answered.card.issue, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) })
             : null;
-        host.json(response, 200, (row !== null ? { href: workRowHref(row), ...(went ? { notice: went } : {}) } : { notice: answered.done ? NOTICES.answered.done : NOTICES.answered.again }) satisfies CardReply);
+        // A build picked on a held issue (#7035): the answer is kept and nothing started, which the notice says.
+        const notice = answered.notStarted ? `Answered. Nothing was started: ${answered.notStarted}` : answered.done ? NOTICES.answered.done : NOTICES.answered.again;
+        host.json(response, 200, (row !== null ? { href: workRowHref(row), ...(went ? { notice: went } : {}) } : { notice }) satisfies CardReply);
         return true;
       }
       // A form from a page drawn before the Inbox moved to React lands on Work, where what waits on a person is now (#7600).

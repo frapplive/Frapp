@@ -102,6 +102,29 @@ const ROLES = [
   },
 ];
 
+// A tag outside the tiers and a role members pick themselves (#7635).
+const TAG_ROLES = [
+  {
+    id: "tag",
+    name: "21+",
+    permissions: [],
+    is_system: false,
+    system_key: null,
+    display_order: 0,
+    tier_id: null,
+  },
+  {
+    id: "gym",
+    name: "Gym",
+    permissions: [],
+    is_system: false,
+    system_key: null,
+    display_order: 3,
+    tier_id: null,
+    self_assignable: true,
+  },
+];
+
 const member = (
   user_id: string,
   display_name: string,
@@ -255,9 +278,15 @@ describe("useDirectory", () => {
     expect(result.current.givableRoles).toEqual([]);
   });
 
-  test("a title never names the Actives base role", () => {
+  test("a title names an office only: never Actives, a tag or a pickable role (#7635)", () => {
+    vi.mocked(useRoles).mockReturnValue(read([...ROLES, ...TAG_ROLES]));
     const { result } = renderHook(() => useDirectory(base));
     expect(result.current.titleOf(["everyone", "actives"])).toBeNull();
+    expect(result.current.titleOf(["everyone", "actives", "tag"])).toBeNull();
+    expect(result.current.titleOf(["everyone", "actives", "gym"])).toBeNull();
+    expect(result.current.titleOf(["everyone", "tag", "actives", "rec"])).toBe(
+      "Recruitment Chair",
+    );
     expect(result.current.titleOf(["everyone", "actives", "rec"])).toBe(
       "Recruitment Chair",
     );
@@ -429,8 +458,14 @@ describe("useDirectory's order", () => {
     setUp({ permissions: ["members:view", "members:order"] });
     vi.mocked(useMembers).mockReturnValue(
       read([
-        member("u1", "Ann Zed", { pledge_class_id: "c1", fraternal_position: 1 }),
-        member("u2", "Bob Young", { pledge_class_id: "c1", fraternal_position: 2 }),
+        member("u1", "Ann Zed", {
+          pledge_class_id: "c1",
+          fraternal_position: 1,
+        }),
+        member("u2", "Bob Young", {
+          pledge_class_id: "c1",
+          fraternal_position: 2,
+        }),
         member("u3", "Cal Adams", { pledge_class_id: null }),
       ]),
     );
@@ -497,4 +532,3 @@ describe("useDirectory's order", () => {
     expect(setOrder.mutateAsync.mock.calls.length).toBe(calls);
   });
 });
-

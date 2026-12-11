@@ -12,6 +12,7 @@ import { agentsOn, madeBy, type WorkingAgent } from "./agent-talk.js";
 import { sessionKey } from "./session-key.js";
 import { DEFAULT_FLAG_HOURS, isLive, LIVE_MINUTES, openPullState, START_WORD, type Symbol, type Who } from "./facts.js";
 import type { Db } from "./db.js";
+import { holdLine, type Hold } from "./hold-words.js";
 import type { InvestigateView } from "./investigate-view.js";
 import { standingWords, waitsForYes, type PlanStanding } from "./plan-standing.js";
 import type { StartRow, Starts } from "./starts.js";
@@ -232,6 +233,8 @@ export interface NowFacts {
   canStart: boolean;
   /** For an open incident: what "Investigate" draws (investigations.ts `investigateView`). */
   investigate?: InvestigateView;
+  /** Who held it, for a parked issue (work.ts `Item.hold`, #7035). */
+  hold?: Hold | null;
 }
 
 const line = (symbol: Symbol, words: string, who: Who, action: NowAction | null = null): NowLine => ({ symbol, words, who, action });
@@ -252,6 +255,8 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
 
   const merged = pulls.find((pull) => pull.state === "merged");
   if (merged && !open) return line("mg", `#${merged.number} merged`, null);
+  // The owner's hold (#7035) comes before anything an agent, a pull request or a plan says: it is what stops them all.
+  if (open && facts.hold) return line("off", holdLine(facts.hold), null);
   const queued = pulls.find((pull) => (pull.state === "open" || pull.state === "draft") && pull.facts?.inQueue);
   const openPull = queued ?? pulls.find((pull) => pull.state === "open" || pull.state === "draft");
   if (openPull) {
@@ -292,7 +297,7 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
     return line("wt", `${START_WORD.stuck}${holder ? `: ${holder},` : ":"} no activity for ${quietFor(stall.lastActivityAt, now)}. ${releaseWords(stall, now)}`, "person", { kind: "stall" });
   }
 
-  if (facts.state === "parked") return line("off", "Parked by its owner", null);
+  if (facts.state === "parked") return line("off", holdLine(null), null);
 
   const [last] = pulls;
   if (last?.state === "closed")

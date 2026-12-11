@@ -126,6 +126,7 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   add_comment: TRACKER,
   set_priority: TRACKER,
   set_state: TRACKER,
+  set_hold: TRACKER,
   close_issue: TRACKER,
   reopen_issue: TRACKER,
   add_lesson: ["playbook"],

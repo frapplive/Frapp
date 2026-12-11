@@ -6,8 +6,9 @@ import { Keyboard } from "react-native";
  * (`keyboardWillShow`), so a reader can step aside before the keyboard
  * finishes sliding up; Android has only the `did` events.
  *
- * Read by Ask's opening (`components/ask/ask-opening.tsx`) and by Restart to
- * update (`lib/updates/update-ready.ts`).
+ * Read by Ask's opening (`components/ask/ask-opening.tsx`), by Restart to
+ * update (`lib/updates/update-ready.ts`), and by the chat composer's bottom
+ * edge (`useScreenBottomPad` in `./keyboard.tsx`).
  */
 export function useKeyboardUp(): boolean {
   const [up, setUp] = useState(() => Keyboard.isVisible?.() ?? false);

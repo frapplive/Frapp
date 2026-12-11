@@ -43,7 +43,7 @@ export function selectPickableRoles(
   const isAlum = !!alumniRoleId && held.has(alumniRoleId.toLowerCase());
   return parseChapterRoles(rolesData)
     .flatMap((role): PickableRole[] => {
-      if (!role.selfAssignable) return [];
+      if (!role.self_assignable) return [];
       const holds = held.has(role.id.toLowerCase());
       const joinable = !isAlum;
       return joinable || holds ? [{ ...role, held: holds, joinable }] : [];

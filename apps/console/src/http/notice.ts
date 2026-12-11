@@ -55,6 +55,8 @@ export const NOTICES = {
   answered: { done: "Answer sent", again: "Already answered" },
   released: { done: "Released #N", again: "#N was already released" },
   parked: { done: "Parked #N", again: "#N is already parked" },
+  held: { done: "Held #N", again: "#N is already held" },
+  hold_released: { done: "Hold released on #N", again: "#N was not held" },
   granted: { done: "Marked granted", again: "Already marked granted" },
   message_sent: { done: "Message sent", again: "Message already sent" },
   lesson_added: { done: "Lesson added", again: "Lesson already added" },
