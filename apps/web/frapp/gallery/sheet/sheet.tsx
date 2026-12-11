@@ -7,9 +7,6 @@ import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { BackworkUploadSheet } from "./backwork-upload";
 import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
-import { GetTheAppSheet, ShellExtrasSheet } from "./shell-extras";
-import { ErrorSheet, LoadingSheet, NotFoundSheet } from "./system";
-import { WhatsNewSheet } from "./whats-new";
 
 /**
  * Stage 3H's batch sheet (#7423, step 0 of #6458): the screens no board
@@ -25,35 +22,9 @@ export const SHEET_SCREENS: readonly {
   title: string;
   draw: () => ReactNode;
 }[] = [
-  { key: "whats-new", title: "What's new", draw: () => <WhatsNewSheet /> },
-  { key: "error", title: "Error", draw: () => <ErrorSheet /> },
-  { key: "not-found", title: "Not found", draw: () => <NotFoundSheet /> },
-  { key: "loading", title: "Loading", draw: () => <LoadingSheet /> },
-  {
-    key: "backwork-upload",
-    title: "Backwork: upload",
-    draw: () => <BackworkUploadSheet />,
-  },
-  {
-    key: "discord-import",
-    title: "Discord import",
-    draw: () => <DiscordImportSheet />,
-  },
-  {
-    key: "discord-channels",
-    title: "Discord import: channels",
-    draw: () => <DiscordChannelsSheet />,
-  },
-  {
-    key: "shell-extras",
-    title: "Desktop app bar and role preview",
-    draw: () => <ShellExtrasSheet />,
-  },
-  {
-    key: "get-the-app",
-    title: "Get the app, in a phone's browser",
-    draw: () => <GetTheAppSheet />,
-  },
+  { key: "backwork-upload", title: "Backwork: upload", draw: () => <BackworkUploadSheet /> },
+  { key: "discord-import", title: "Discord import", draw: () => <DiscordImportSheet /> },
+  { key: "discord-channels", title: "Discord import: channels", draw: () => <DiscordChannelsSheet /> },
 ];
 
 /** Every screen of the sheet, one row each: the gallery's section and the sheet's index. */
@@ -61,11 +32,7 @@ export function SheetIndex() {
   return (
     <Group>
       {SHEET_SCREENS.map((item) => (
-        <Row
-          key={item.key}
-          title={item.title}
-          href={`/gallery?sheet=${item.key}`}
-        />
+        <Row key={item.key} title={item.title} href={`/gallery?sheet=${item.key}`} />
       ))}
     </Group>
   );
@@ -79,10 +46,7 @@ export function Sheet({ screen }: { screen: string }) {
     <Pane aria-label="3H sheet">
       <PaneHeader title="3H sheet" />
       <PaneBody>
-        <SectionHeader
-          title="Screens with no board"
-          count={SHEET_SCREENS.length}
-        />
+        <SectionHeader title="Screens with no board" count={SHEET_SCREENS.length} />
         <SheetIndex />
       </PaneBody>
     </Pane>
