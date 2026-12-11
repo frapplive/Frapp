@@ -495,3 +495,30 @@ export function houseBuildDuration(
 ): number {
   return Math.max(0, layout.rooms.length - 1) * timing.stagger + timing.flicker;
 }
+
+/**
+ * How many rooms away a room is from your room, for the one wave that runs out
+ * from it when you arrive. Read from the layout, never measured on screen, so
+ * the two apps time the wave alike.
+ */
+export function houseReach(
+  room: Pick<HouseRoom, "x" | "y">,
+  from: Pick<HouseRoom, "x" | "y">,
+  step: number,
+): number {
+  if (step <= 0) return 0;
+  return Math.round(Math.hypot(room.x - from.x, room.y - from.y) / step);
+}
+
+/** The farthest any room is from yours, so a caller knows when the wave has passed. */
+export function houseFarthestReach(
+  layout: Pick<HouseLayout, "rooms">,
+  step: number,
+): number {
+  const mine = layout.rooms.find((room) => room.kind === "mine");
+  if (!mine) return 0;
+  return layout.rooms.reduce(
+    (most, room) => Math.max(most, houseReach(room, mine, step)),
+    0,
+  );
+}

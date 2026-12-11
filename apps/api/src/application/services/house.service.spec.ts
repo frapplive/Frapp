@@ -110,28 +110,15 @@ describe('HouseService', () => {
         id: 'a',
         user_id: 'user-a',
         display_name: 'Member a',
+        first_name: null,
+        last_name: null,
         avatar_url: 'https://signed.example/a',
         pledge_class_id: 'class-a',
+        fraternal_position: null,
         joined_at: '2026-09-01T00:00:00.000Z',
       },
     ]);
     expect(JSON.stringify(house)).not.toContain('@state.edu');
-  });
-
-  it("orders a class's members as the Directory does: placed first, then by last name", async () => {
-    members.findByChapter.mockResolvedValue([
-      profile('z', { last_name: 'Zane' }),
-      profile('p2', { fraternal_position: 2, last_name: 'Adams' }),
-      profile('a', { last_name: 'Abbot' }),
-      profile('p1', { fraternal_position: 1, last_name: 'Young' }),
-    ]);
-    const house = await service.read(CHAPTER, 'user-z', NOW);
-    expect(house.members.map((member) => member.id)).toEqual([
-      'p1',
-      'p2',
-      'a',
-      'z',
-    ]);
   });
 
   it("names the caller's own membership, and none for an alumnus", async () => {

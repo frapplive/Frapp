@@ -14378,6 +14378,9 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             display_name: string;
+            first_name: string | null;
+            /** @description For the Directory's order within a floor (A to Z by last name). */
+            last_name: string | null;
             /** @description A signed address for their photo, or null for initials. */
             avatar_url: string | null;
             /**
@@ -14385,6 +14388,8 @@ export interface components {
              * @description Their class, one of `classes`, or null: they sit on the unlabelled floor.
              */
             pledge_class_id: string | null;
+            /** @description Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order. */
+            fraternal_position: number | null;
             /**
              * Format: date-time
              * @description When they joined the chapter, so a member back after time away sees who is new.
@@ -14394,7 +14399,7 @@ export interface components {
         HouseDto: {
             /** @description The chapter's classes, oldest first: the top floor first, the newest on the ground floor. */
             classes: components["schemas"]["HouseClassDto"][];
-            /** @description The chapter's active members, in the chapter's fraternal order within each class. */
+            /** @description The chapter's active members, in no order: a client orders each floor as the Directory does. */
             members: components["schemas"]["HouseMemberDto"][];
             /** @description How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who. */
             invited_pending: number;

@@ -2,6 +2,7 @@
 
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { fraternalOrderComparator } from "./fraternal-order";
 import type { HouseInput, HouseViewer } from "./house-layout";
 import {
   useActiveChapterId,
@@ -53,14 +54,18 @@ export function houseInputFrom(
 ): HouseInput {
   return {
     classes: house.classes,
-    residents: house.members.map((member) => ({
-      id: member.id,
-      userId: member.user_id,
-      name: member.display_name,
-      photo: member.avatar_url,
-      classId: member.pledge_class_id,
-      joinedAt: member.joined_at,
-    })),
+    // Each floor in the Directory's order: the classes oldest first, then
+    // each member's place, then A to Z by last name.
+    residents: [...house.members]
+      .sort(fraternalOrderComparator(house.classes))
+      .map((member) => ({
+        id: member.id,
+        userId: member.user_id,
+        name: member.display_name,
+        photo: member.avatar_url,
+        classId: member.pledge_class_id,
+        joinedAt: member.joined_at,
+      })),
     invitedPending: house.invited_pending,
     viewer:
       options.viewer !== undefined

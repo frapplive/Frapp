@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import {
   blueprintHouseInput,
+  houseBuildDuration,
   houseIsOutline,
+  houseReach,
   houseRoomDelay,
   layoutHouse,
   type HouseInput,
@@ -68,6 +70,7 @@ export function House({
   const frame = useRef<HTMLDivElement>(null);
   useHouseMotion(frame, layout, state, reduced);
 
+  const mine = layout.rooms.find((room) => room.kind === "mine") ?? null;
   const scale = width ? width / layout.width : 1;
   const words = houseWords(layout.home, layout.total);
   const gold = state === "outline";
@@ -110,6 +113,9 @@ export function House({
             key={room.key}
             room={room}
             state={state}
+            reach={
+              mine ? houseReach(room, mine, house.room + house.roomGap) : 0
+            }
             tint={
               room.resident?.userId
                 ? (tintFor?.(room.resident.userId) ?? null)
@@ -254,10 +260,13 @@ const roomClass = (room: HouseRoom, state: HouseState): string => {
 function Room({
   room,
   state,
+  reach,
   tint,
 }: {
   room: HouseRoom;
   state: HouseState;
+  /** Rooms from yours, for the wave when you arrive. */
+  reach: number;
   tint: { fill: string; text: string } | null;
 }) {
   const outline = houseIsOutline(state);
@@ -266,6 +275,8 @@ function Room({
     <div
       data-room={room.kind}
       data-room-order={room.order}
+      data-room-reach={reach}
+      data-room-seat={room.kind === "mine" && !room.resident ? "" : undefined}
       data-room-ringed={room.ringed && state === "newFaces" ? "" : undefined}
       className={cn(
         "fr:absolute fr:grid fr:place-items-center",
@@ -419,16 +430,11 @@ function useHouseMotion(
             fill: "backwards",
           },
         );
-        // One wave through the house, out from your room.
-        const origin = mine.getBoundingClientRect();
+        // One wave through the house, out from your room, timed from the
+        // layout (`houseReach`), as the phone times it.
         for (const element of rooms) {
           if (element === mine || element.dataset.room !== "lit") continue;
-          const box = element.getBoundingClientRect();
-          const distance = Math.hypot(
-            box.left - origin.left,
-            box.top - origin.top,
-          );
-          const steps = Math.round(distance / box.width);
+          const steps = Number(element.dataset.roomReach ?? 0) || 0;
           play(element, [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], {
             duration: house.wave,
             delay: motion.signature.duration + steps * house.stagger * 2,
@@ -438,15 +444,16 @@ function useHouseMotion(
     }
 
     if (state === "lit" || state === "building") {
-      // An empty room kept for you breathes while it waits.
-      const seat = rooms.find(
-        (element) =>
-          element.dataset.room === "mine" &&
-          !element.querySelector("[role=img]"),
-      );
+      // An empty room kept for you breathes while it waits: once the house
+      // has finished lighting, so it lights with the rest first.
+      const seat = root.querySelector<HTMLElement>("[data-room-seat]");
       if (seat) {
         play(seat, [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], {
           duration: house.breathe,
+          delay:
+            state === "building"
+              ? motion.context.duration + houseBuildDuration(layout, house)
+              : 0,
           iterations: Infinity,
           easing: "ease-in-out",
         });

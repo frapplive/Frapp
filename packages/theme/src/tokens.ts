@@ -874,7 +874,8 @@ export type TypeRoleName = keyof typeof type;
 /**
  * Shadows. A pane has none: it floats by the gap around it, its line and its
  * luminance. Only a layer above the page casts one, as the boards draw it: a
- * soft, dark, downward shadow, never a glow.
+ * soft, dark, downward shadow, never a glow. The one exception is the house
+ * of rooms' light (`roomGlow`, `doorGlow`, #6559), which sits on the page.
  */
 export type Shadow = {
   /** Downward offset and blur radius, then the shadow's colour. */
@@ -954,6 +955,8 @@ export type OpacityToken = keyof typeof opacity;
 /**
  * The four motion classes, and nothing outside them. Durations in ms; a
  * curve is a cubic bezier's four numbers, which CSS and Reanimated both take.
+ * The house of rooms' own timings (`house`, #6559) are its signature moment
+ * and its ambient breath, and nothing else reads them.
  *
  * - `micro`: a press, a hover, a tick.
  * - `standard`: something opening, closing or moving in place.
@@ -1079,8 +1082,8 @@ export const house = {
   /** The chimney on the roof's right slope. */
   chimneyWidth: 20,
   chimneyHeight: 34,
-  /** The chapter's mark in the gable: the mark's large size, `size.faceLarge`. */
-  gable: 40,
+  /** The chapter's mark in the gable: the mark's large size. */
+  gable: size.faceLarge,
   /** The door is a room and a half tall, two rooms wide, standing on the ground. */
   doorRadius: 12,
   /** The space between the body and the floor names beside it, and their column. */

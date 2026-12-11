@@ -4,6 +4,7 @@ import { createUnguardedTestingModule } from '#test/helpers/guard-stubs.factory'
 import { HouseController } from './house.controller';
 import { HouseService } from '../../application/services/house.service';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
+import { SUBSCRIPTION_FREE_TIER_KEY } from '../decorators/subscription.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
@@ -31,6 +32,12 @@ describe('HouseController', () => {
     expect(Reflect.getMetadata(PERMISSIONS_KEY, HouseController)).toEqual([
       SystemPermissions.MEMBERS_VIEW,
     ]);
+  });
+
+  it('is free-tier, like the Directory, so every chapter can draw its house', () => {
+    expect(
+      Reflect.getMetadata(SUBSCRIPTION_FREE_TIER_KEY, HouseController),
+    ).toBe(true);
   });
 
   it('reads the guard-resolved chapter for the signed-in member', async () => {

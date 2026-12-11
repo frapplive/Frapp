@@ -427,6 +427,10 @@ Its seven states are one value: `blueprint` (the founder's empty outline), `buil
 It is decoration that tells a count: a screen reader hears "30 of 47 are home", nothing waits on its motion, and Reduce Motion shows the still house.
 Its motion is opacity and transform only, from one clock: the Web Animations API on web, one Reanimated clock on the UI thread on the phone.
 
+**Frame budget:** 60 frames a second while 47 rooms light (Northfield's house, the gallery's last House sample), with no frame over 16.7ms once the lights start; the one frame that mounts the house comes before the first light.
+Web was measured on a production build at 4× CPU throttle (#6559): the light-up held 16.7ms at the median and the 95th percentile, with at most one 33ms frame in three runs, and the mount took one frame of 50 to 100ms.
+The phone's is timed by hand on the slowest phone in the chapter, from the gallery's House view.
+
 ## On the phone
 
 The phone has every component above, under the same name.

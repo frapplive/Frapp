@@ -44392,6 +44392,15 @@
           "display_name": {
             "type": "string"
           },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "For the Directory's order within a floor (A to Z by last name)."
+          },
           "avatar_url": {
             "type": "string",
             "nullable": true,
@@ -44403,6 +44412,11 @@
             "nullable": true,
             "description": "Their class, one of `classes`, or null: they sit on the unlabelled floor."
           },
+          "fraternal_position": {
+            "type": "number",
+            "nullable": true,
+            "description": "Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order."
+          },
           "joined_at": {
             "type": "string",
             "format": "date-time",
@@ -44413,8 +44427,11 @@
           "id",
           "user_id",
           "display_name",
+          "first_name",
+          "last_name",
           "avatar_url",
           "pledge_class_id",
+          "fraternal_position",
           "joined_at"
         ]
       },
@@ -44429,7 +44446,7 @@
             }
           },
           "members": {
-            "description": "The chapter's active members, in the chapter's fraternal order within each class.",
+            "description": "The chapter's active members, in no order: a client orders each floor as the Directory does.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/HouseMemberDto"

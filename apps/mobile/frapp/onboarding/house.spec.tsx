@@ -1,6 +1,11 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Text, View } from "react-native";
+import { AccessibilityInfo, Text, View } from "react-native";
+import {
+  useReducedMotion,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -122,6 +127,40 @@ describe("House on the phone", () => {
           .some((style) => style?.borderColor === color.houseGold),
     );
     expect(golden.length).toBeGreaterThan(0);
+  });
+
+  it("lets a seat kept for an invite breathe in the lit house", async () => {
+    vi.mocked(withRepeat).mockClear();
+    await draw(
+      <House input={{ ...INPUT, viewer: { seatClassId: "c2" } }} state="lit" />,
+    );
+    expect(withRepeat).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a still house to someone who asked for less motion", async () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true);
+    vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(true);
+    vi.mocked(withTiming).mockClear();
+    vi.mocked(withRepeat).mockClear();
+    try {
+      for (const state of HOUSE_STATES) {
+        await draw(
+          <House
+            input={{ ...INPUT, viewer: { seatClassId: "c2" } }}
+            state={state}
+          />,
+        );
+        act(() => tree?.unmount());
+        tree = undefined;
+      }
+      expect(withTiming).not.toHaveBeenCalled();
+      expect(withRepeat).not.toHaveBeenCalled();
+    } finally {
+      vi.mocked(useReducedMotion).mockReturnValue(false);
+      vi.mocked(AccessibilityInfo.isReduceMotionEnabled).mockResolvedValue(
+        false,
+      );
+    }
   });
 
   it("scales the whole house to the width it is given", async () => {

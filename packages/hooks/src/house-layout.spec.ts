@@ -311,3 +311,55 @@ describe("the unlabelled floor", () => {
     );
   });
 });
+
+describe("your room on a full floor", () => {
+  it("stays on the door row when the ground floor needs a second row", () => {
+    const list = classes(2);
+    const residents = [
+      member("c0"),
+      ...Array.from({ length: 14 }, () => member("c1")),
+    ];
+    const me = residents[residents.length - 1]!;
+    const layout = house({
+      classes: list,
+      residents,
+      viewer: { memberId: me.id },
+    });
+    const ground = layout.floors.at(-1)!;
+    const rows = new Set(ground.rooms.map((room) => room.y));
+    expect(rows.size).toBe(2);
+    const mine = layout.rooms.find((room) => room.kind === "mine")!;
+    expect(mine.y).toBe(Math.max(...rows));
+    expect(mine.x).toBe(layout.door.x + layout.door.width + GEOMETRY.roomGap);
+    expect(ground.labelY).toBe(mine.y + GEOMETRY.room / 2);
+  });
+
+  it("sits nearest the door's side on an upper floor", () => {
+    const list = classes(2);
+    const residents = [
+      ...Array.from({ length: 5 }, () => member("c0")),
+      member("c1"),
+    ];
+    const me = residents[2]!;
+    const layout = house({
+      classes: list,
+      residents,
+      viewer: { memberId: me.id },
+    });
+    const top = layout.floors[0]!;
+    const mine = layout.rooms.find((room) => room.kind === "mine")!;
+    expect(top.rooms).toContain(mine);
+    expect(mine.x).toBe(layout.door.x + layout.door.width + GEOMETRY.roomGap);
+  });
+});
+
+describe("the wave's reach", () => {
+  it("counts rooms from yours, and is never a fraction or NaN", async () => {
+    const { houseReach, houseFarthestReach } = await import("./house-layout");
+    expect(houseReach({ x: 0, y: 0 }, { x: 0, y: 0 }, 37)).toBe(0);
+    expect(houseReach({ x: 74, y: 0 }, { x: 0, y: 0 }, 37)).toBe(2);
+    expect(houseReach({ x: 74, y: 0 }, { x: 0, y: 0 }, 0)).toBe(0);
+    const layout = house({ ...chapter(3, 4), viewer: { memberId: "m-none" } });
+    expect(houseFarthestReach(layout, 37)).toBe(0);
+  });
+});

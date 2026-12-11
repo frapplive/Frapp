@@ -24,6 +24,17 @@ export class HouseMemberDto {
   @ApiProperty()
   display_name: string;
 
+  @ApiProperty({ type: String, nullable: true })
+  first_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "For the Directory's order within a floor (A to Z by last name).",
+  })
+  last_name: string | null;
+
   @ApiProperty({
     type: String,
     nullable: true,
@@ -39,6 +50,14 @@ export class HouseMemberDto {
       'Their class, one of `classes`, or null: they sit on the unlabelled floor.',
   })
   pledge_class_id: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      "Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order.",
+  })
+  fraternal_position: number | null;
 
   @ApiProperty({
     format: 'date-time',
@@ -65,7 +84,7 @@ export class HouseDto {
     type: HouseMemberDto,
     isArray: true,
     description:
-      "The chapter's active members, in the chapter's fraternal order within each class.",
+      "The chapter's active members, in no order: a client orders each floor as the Directory does.",
   })
   members: HouseMemberDto[];
 

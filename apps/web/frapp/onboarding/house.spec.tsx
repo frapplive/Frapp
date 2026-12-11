@@ -169,6 +169,64 @@ describe("House", () => {
     delete (Element.prototype as Partial<Element>).animate;
   });
 
+  it("sends a ring out from your room as it arrives, and one wave through the lit rooms", () => {
+    const targets: Element[] = [];
+    const animate = vi.fn(function (this: Element) {
+      targets.push(this);
+      return { cancel: vi.fn() } as unknown as Animation;
+    });
+    Element.prototype.animate = animate as unknown as Element["animate"];
+    const { container, unmount } = render(
+      <House input={INPUT} state="arriving" chapter={CHAPTER} />,
+    );
+    const ring = container.querySelector("[data-room-ring]")!;
+    expect(ring).toBeTruthy();
+    expect(targets).toContain(ring);
+    expect(targets).toContain(container.querySelector('[data-room="mine"]'));
+    const lit = [...container.querySelectorAll('[data-room="lit"]')];
+    for (const room of lit) expect(targets).toContain(room);
+    // Timed from the layout, so every delay is a number, even unlaid out.
+    for (const call of animate.mock.calls as unknown as [
+      Keyframe[],
+      KeyframeAnimationOptions,
+    ][]) {
+      expect(Number.isFinite(Number(call[1].delay ?? 0))).toBe(true);
+    }
+    unmount();
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+
+  it("lights a kept seat with the rest, then lets it breathe", () => {
+    const calls: [Element, KeyframeAnimationOptions][] = [];
+    Element.prototype.animate = vi.fn(function (
+      this: Element,
+      _frames: Keyframe[],
+      options: KeyframeAnimationOptions,
+    ) {
+      calls.push([this, options]);
+      return { cancel: vi.fn() } as unknown as Animation;
+    }) as unknown as Element["animate"];
+    const { container, unmount } = render(
+      <House
+        input={{ ...INPUT, viewer: { seatClassId: "c2" } }}
+        state="building"
+        chapter={CHAPTER}
+      />,
+    );
+    const seat = container.querySelector("[data-room-seat]")!;
+    const breath = calls.find(
+      ([element, options]) =>
+        element === seat && options.iterations === Infinity,
+    )!;
+    const flicker = calls.find(
+      ([element, options]) =>
+        element === seat && options.iterations !== Infinity,
+    )!;
+    expect(Number(breath[1].delay)).toBeGreaterThan(Number(flicker[1].delay));
+    unmount();
+    delete (Element.prototype as Partial<Element>).animate;
+  });
+
   it("shows a still house to someone who asked for less motion", () => {
     prefersReducedMotion(true);
     const animate = vi.fn();

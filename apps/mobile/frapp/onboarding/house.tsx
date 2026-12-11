@@ -4,7 +4,9 @@ import Animated, {
   cancelAnimation,
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withTiming,
   type SharedValue,
@@ -13,7 +15,10 @@ import Svg, { Path } from "react-native-svg";
 import {
   blueprintHouseInput,
   houseBuildDuration,
+  houseFarthestReach,
   houseIsOutline,
+  houseReach,
+  houseRoomDelay,
   layoutHouse,
   type HouseInput,
   type HouseLayout,
@@ -63,7 +68,10 @@ export function House({
     () => layoutHouse(input && !outline ? input : blueprintHouseInput(), house),
     [input, outline],
   );
-  const { reduceMotion } = useUi();
+  // Reanimated's answer is there on the first frame; the provider's arrives
+  // a moment later. Either one asks for the still house.
+  const systemReduce = useReducedMotion();
+  const reduceMotion = useUi().reduceMotion || systemReduce;
   const accent = useAccent();
   const scale = width ? width / layout.width : 1;
   const words = houseWords(layout.home, layout.total);
@@ -71,30 +79,42 @@ export function House({
   const span = runLength(layout, state);
   // The clock, in ms: at `span` the house is at rest.
   const clock = useSharedValue(reduceMotion ? span : 0);
-  const breath = useSharedValue(1);
   useEffect(() => {
     cancelAnimation(clock);
-    cancelAnimation(breath);
     if (reduceMotion || span === 0) {
       clock.value = span;
-      breath.value = 1;
       return;
     }
     clock.value = 0;
     clock.value = withTiming(span, { duration: span, easing: Easing.linear });
-    breath.value = withRepeat(
-      withTiming(opacity.away, {
-        duration: house.breathe / 2,
-        easing: Easing.inOut(Easing.ease),
-      }),
-      -1,
-      true,
+    return () => cancelAnimation(clock);
+  }, [clock, span, state, reduceMotion, layout]);
+
+  // An empty room kept for you breathes while it waits: in the lit house,
+  // and once a house being built has finished lighting.
+  const hasSeat = layout.rooms.some(
+    (room) => room.kind === "mine" && !room.resident,
+  );
+  const breathes =
+    hasSeat && !reduceMotion && (state === "lit" || state === "building");
+  const breath = useSharedValue(1);
+  useEffect(() => {
+    cancelAnimation(breath);
+    breath.value = 1;
+    if (!breathes) return;
+    breath.value = withDelay(
+      state === "building" ? span : 0,
+      withRepeat(
+        withTiming(opacity.away, {
+          duration: house.breathe / 2,
+          easing: Easing.inOut(Easing.ease),
+        }),
+        -1,
+        true,
+      ),
     );
-    return () => {
-      cancelAnimation(clock);
-      cancelAnimation(breath);
-    };
-  }, [clock, breath, span, state, reduceMotion, layout]);
+    return () => cancelAnimation(breath);
+  }, [breath, breathes, span, state]);
 
   const mine = layout.rooms.find((room) => room.kind === "mine") ?? null;
   return (
@@ -125,27 +145,28 @@ export function House({
           gold={state === "outline"}
           clock={clock}
           state={state}
-        />
-        {outline ? null : (
-          <View
-            style={[
-              styles.gable,
-              {
-                left: layout.gable.x,
-                top: layout.gable.y,
-                width: layout.gable.width,
-                height: layout.gable.height,
-              },
-            ]}
-          >
-            <ChapterMark
-              name={chapter?.name ?? null}
-              branding={chapter?.branding ?? null}
-              logoUrl={chapter?.logoUrl ?? null}
-              size="house"
-            />
-          </View>
-        )}
+        >
+          {outline ? null : (
+            <View
+              style={[
+                styles.gable,
+                {
+                  left: layout.gable.x,
+                  top: layout.gable.y,
+                  width: layout.gable.width,
+                  height: layout.gable.height,
+                },
+              ]}
+            >
+              <ChapterMark
+                name={chapter?.name ?? null}
+                branding={chapter?.branding ?? null}
+                logoUrl={chapter?.logoUrl ?? null}
+                size="house"
+              />
+            </View>
+          )}
+        </HouseFrame>
         {layout.rooms.map((room) => (
           <Room
             key={room.key}
@@ -194,7 +215,13 @@ function runLength(layout: HouseLayout, state: HouseState): number {
     return motion.context.duration + houseBuildDuration(layout, house);
   }
   if (state === "arriving") {
-    return motion.signature.duration + house.ring + house.wave;
+    // Until the ring has gone and the wave has reached the farthest room.
+    const wave =
+      houseFarthestReach(layout, house.room + house.roomGap) *
+        house.stagger *
+        2 +
+      house.wave;
+    return motion.signature.duration + Math.max(house.ring, wave);
   }
   if (state === "newFaces")
     return motion.context.duration + motion.signature.duration;
@@ -208,12 +235,15 @@ function HouseFrame({
   gold,
   clock,
   state,
+  children,
 }: {
   layout: HouseLayout;
   outline: boolean;
   gold: boolean;
   clock: SharedValue<number>;
   state: HouseState;
+  /** The gable's mark, which rises with the house. */
+  children?: React.ReactNode;
 }) {
   const { roof, body, door, chimney } = layout;
   const line = gold
@@ -267,6 +297,7 @@ function HouseFrame({
           { left: door.x, top: door.y, width: door.width, height: door.height },
         ]}
       />
+      {children}
     </Animated.View>
   );
 }
@@ -295,11 +326,11 @@ function Room({
   const lights = state === "building" && room.kind !== "dark";
   const arriving = state === "arriving";
   const isMine = room.kind === "mine";
-  const delay = motion.context.duration + room.order * house.stagger;
+  const delay = motion.context.duration + houseRoomDelay(room, house.stagger);
   // Rooms from your room, for the one wave that runs out from it.
   const reach =
     mine && room.kind === "lit"
-      ? Math.round(Math.hypot(room.x - mine.x, room.y - mine.y) / house.room)
+      ? houseReach(room, mine, house.room + house.roomGap)
       : 0;
   const waveAt = motion.signature.duration + reach * house.stagger * 2;
 
@@ -309,7 +340,11 @@ function Room({
       // A bulb's flicker: up, nearly out, then on.
       const p = (t - delay) / house.flicker;
       const lit = p <= 0 ? 0 : p < 0.35 ? 0.6 : p < 0.5 ? 0.15 : 1;
-      return { opacity: lit, transform: [{ scale: 1 }] };
+      // A kept seat, once lit, breathes with the rest of the wait.
+      return {
+        opacity: seat && p >= 1 ? breath.value : lit,
+        transform: [{ scale: 1 }],
+      };
     }
     if (arriving && isMine) {
       const p = Math.min(1, t / motion.signature.duration);
