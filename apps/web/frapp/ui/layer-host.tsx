@@ -40,8 +40,8 @@ export function LayerHost({ children }: { children: ReactNode }) {
  * Which layer a float (a popover, a menu, a picker's list) takes.
  *
  * Every layer portals into the one host, so they stack by their z-index, and
- * a float's is below a dialog's (`--z-index-float` 40, the scrim 50, a
- * dialog 60). That is right for a float opened from the page, which a dialog
+ * a float's is below a dialog's scrim and the dialog (`layer` in
+ * `@repo/theme/tokens`: float, then scrim, then dialog). That is right for a float opened from the page, which a dialog
  * opened after it covers. A float opened from inside a dialog (Remind's time,
  * a task dialog's date) would draw under the dialog's own scrim: dimmed,
  * blurred, and unreachable, since the scrim takes every press and wheel over

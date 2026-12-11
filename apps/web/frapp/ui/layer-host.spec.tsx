@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./dialog";
-import { MoreMenu } from "./menu";
+import { ContextMenu, MoreMenu, moreEntry } from "./menu";
 import { Popover } from "./popover";
 import { TimeField } from "./time-field";
 import { Viewer } from "./viewer";
@@ -64,5 +64,31 @@ describe("a float's layer", () => {
     await user.click(screen.getByRole("button", { name: "More for Budget.pdf" }));
     const menu = await screen.findByRole("menu");
     expect(menu).toHaveClass("fr:z-dialog");
+  });
+
+  it("is the dialog's layer for a right-click menu and its submenu inside a dialog", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog open onOpenChange={vi.fn()} title="Roles">
+        <ContextMenu
+          label="More for Treasurer"
+          entries={[
+            moreEntry([{ label: "Rename", icon: <Pencil />, onSelect: vi.fn() }]),
+          ]}
+        >
+          <div>Treasurer</div>
+        </ContextMenu>
+      </Dialog>,
+    );
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Treasurer"),
+    });
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveClass("fr:z-dialog");
+    await user.click(screen.getByRole("menuitem", { name: "More" }));
+    const menus = await screen.findAllByRole("menu");
+    expect(menus).toHaveLength(2);
+    for (const each of menus) expect(each).toHaveClass("fr:z-dialog");
   });
 });

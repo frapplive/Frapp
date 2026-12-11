@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { signInAsDemoPresident } from "./demo-sign-in";
+import { dismissNewAppDialogs, signInAsDemoPresident } from "./demo-sign-in";
 
 /**
  * A picker's list takes the wheel, on a page and inside a dialog (#7685).
@@ -21,30 +21,15 @@ import { signInAsDemoPresident } from "./demo-sign-in";
  *   PLAYWRIGHT_BASE_URL=http://localhost:3000 PICKER_SCROLL_SIGN_IN=1 \
  *     npx playwright test picker-scroll
  *
- * It fails on `main` before #7685's fix: inside a dialog the list's
- * `scrollTop` doesn't move, and the point under its middle is the scrim.
+ * With the layer fix taken out (and this file's gallery sample kept), the
+ * dialog case fails on its first check: the point under the list's middle
+ * is the dialog's scrim, not the list.
  */
 
 const SIGN_IN = process.env.PICKER_SCROLL_SIGN_IN === "1";
 
-/**
- * Agrees to the Terms where the new app asks (`demo-sign-in.ts` answers
- * today's prompt only), and closes what the shell opens on its own (the
- * preview notice, What's new).
- */
-async function dismissDialogs(page: Page) {
-  const agree = page.getByRole("button", { name: "Agree and continue" });
-  if (await agree.isVisible().catch(() => false)) {
-    await page.getByRole("checkbox").first().check();
-    await agree.click();
-    await agree.waitFor({ state: "detached" });
-  }
-  const gotIt = page.getByRole("button", { name: "Got it" });
-  if (await gotIt.isVisible().catch(() => false)) await gotIt.click();
-  for (let tries = 0; tries < 3; tries += 1) {
-    if (!(await page.getByRole("dialog").count())) return;
-    await page.keyboard.press("Escape");
-  }
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /**
@@ -57,11 +42,11 @@ async function open(page: Page, path: string) {
     await page.waitForLoadState("networkidle");
     if (page.url().includes(path)) break;
   }
-  await expect(page).toHaveURL(new RegExp(path.replace("?", "\\?")));
-  await dismissDialogs(page);
+  await expect(page).toHaveURL(new RegExp(escapeRegExp(path)));
+  await dismissNewAppDialogs(page);
 }
 
-/** Wheels over the middle of the open list and says what moved. */
+/** Wheels over the middle of the open list: it is on top, and it moves. */
 async function wheelOver(page: Page, list: Locator) {
   const box = await list.boundingBox();
   if (!box) throw new Error("the list has no box");
@@ -70,13 +55,14 @@ async function wheelOver(page: Page, list: Locator) {
     (node, point) => node.contains(document.elementFromPoint(point.x, point.y)),
     middle,
   );
+  // Under a dialog's scrim the wheel lands on the scrim, so say that first.
+  expect(onTop, "the list is the top layer under the pointer").toBe(true);
   const before = await list.evaluate((node) => node.scrollTop);
   await page.mouse.move(middle.x, middle.y);
   await page.mouse.wheel(0, 300);
   await expect
     .poll(() => list.evaluate((node) => node.scrollTop))
     .not.toBe(before);
-  return { onTop };
 }
 
 test.describe("a picker's list scrolls with the wheel", () => {
@@ -94,8 +80,7 @@ test.describe("a picker's list scrolls with the wheel", () => {
     await open(page, "/events?new=1");
 
     await page.getByRole("button", { name: /^Starts/ }).click();
-    const { onTop } = await wheelOver(page, page.locator("[cmdk-list]"));
-    expect(onTop).toBe(true);
+    await wheelOver(page, page.locator("[cmdk-list]"));
   });
 
   test("a time inside a dialog opens over it", async ({ page }) => {
@@ -104,11 +89,13 @@ test.describe("a picker's list scrolls with the wheel", () => {
     await page.getByRole("button", { name: "Remind me" }).click();
     const dialog = page.getByRole("dialog", { name: "Remind me" });
     await dialog.getByRole("button", { name: /^Time/ }).click();
-    const { onTop } = await wheelOver(page, page.locator("[cmdk-list]"));
-    expect(onTop).toBe(true);
+    await wheelOver(page, page.locator("[cmdk-list]"));
 
     // The keyboard still works the list, and Escape closes it, not the dialog.
+    const highlighted = page.locator("[cmdk-item][data-selected=true]");
+    const first = await highlighted.innerText();
     await page.keyboard.press("ArrowDown");
+    await expect(highlighted).not.toHaveText(first);
     await page.keyboard.press("Escape");
     await expect(page.locator("[cmdk-list]")).toHaveCount(0);
     await expect(dialog).toBeVisible();
