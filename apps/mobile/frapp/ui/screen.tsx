@@ -73,6 +73,9 @@ export function Screen({
       ]}
       scrollEnabled={!locked}
       keyboardShouldPersistTaps="handled"
+      // A drag on the page puts the keyboard away, as Messages and Notes do
+      // (Paul, 2026-12-11).
+      keyboardDismissMode="on-drag"
       // The iPhone draws a black indicator for a light page (#6721).
       indicatorStyle={scrollbar.indicatorOnPhone}
       // A field under the keyboard scrolls into view (P7.2): the scroll

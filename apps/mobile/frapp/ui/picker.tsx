@@ -231,6 +231,7 @@ export function PickerList<T extends string>({
             data={shown}
             keyExtractor={(option) => option.value}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             indicatorStyle={scrollbar.indicatorOnPhone}
             accessibilityRole="radiogroup"
             initialNumToRender={12}

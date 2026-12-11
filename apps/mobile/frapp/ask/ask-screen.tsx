@@ -335,6 +335,7 @@ function AskConversation() {
               style={styles.fill}
               contentContainerStyle={styles.thread}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               indicatorStyle={scrollbar.indicatorOnPhone}
               onLayout={viewLaidOut}
               onContentSizeChange={settle}

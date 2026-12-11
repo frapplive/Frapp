@@ -85,6 +85,7 @@ export function WhoSheet({
             accessibilityRole="list"
             accessibilityLabel={label}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             contentContainerStyle={styles.list}
           >
             {found.map((choice) => (
