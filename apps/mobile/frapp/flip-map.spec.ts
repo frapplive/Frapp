@@ -2,7 +2,9 @@ import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { PHONE_FLIP_MAP, STILL_BUILDING } from "./flip-map";
+import { BUILT_SETTINGS_PAGES } from "@repo/hooks/settings-pages";
+import { PHONE_FLIP_MAP, STILL_BUILDING, STILL_OWED } from "./flip-map";
+import { SHELL_PATHS } from "./shell/places";
 
 /**
  * Every legacy phone screen has a home in the new tree (cutover 3H step 6,
@@ -43,9 +45,16 @@ function screensUnder(dir: string, prefix = "", skip?: string): string[] {
 const LEGACY = screensUnder(APP, "", NEW_TREE).sort();
 const NEW_SCREENS = screensUnder(NEW_TREE);
 
+/**
+ * Whether `target` is a screen of the new tree, and, for a page of the new
+ * Settings (`settingsPageRoute`), a page that is built.
+ */
 function isNewScreen(target: string): boolean {
-  const { pathname } = new URL(target, "https://frapp.invalid");
-  return NEW_SCREENS.includes(pathname);
+  const url = new URL(target, "https://frapp.invalid");
+  if (!NEW_SCREENS.includes(url.pathname)) return false;
+  if (url.pathname !== SHELL_PATHS.settingsPage) return true;
+  const page = url.searchParams.get("page") ?? "";
+  return (BUILT_SETTINGS_PAGES as readonly string[]).includes(page);
 }
 
 describe("every legacy phone screen has a home in the new tree", () => {
@@ -86,11 +95,11 @@ describe("every legacy phone screen has a home in the new tree", () => {
     if (entry.then) expect(isNewScreen(entry.then)).toBe(true);
   });
 
-  it("STILL_BUILDING lists exactly the building entries", () => {
-    expect(STILL_BUILDING).toEqual(
-      entries
-        .filter(([, entry]) => entry.kind === "building")
-        .map(([route]) => route),
-    );
+  it.each(Object.entries(STILL_OWED))("%s is owed by #%i", (_key, issue) => {
+    expect(issue).toBeGreaterThan(0);
+  });
+
+  it("STILL_BUILDING names screens of the map", () => {
+    for (const route of STILL_BUILDING) expect(LEGACY).toContain(route);
   });
 });

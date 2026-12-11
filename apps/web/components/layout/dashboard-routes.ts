@@ -9,10 +9,15 @@ import path from "node:path";
 
 const DASHBOARD = path.resolve(__dirname, "../../app/(dashboard)");
 
-/** Each route's path, a dynamic segment kept as written (`/meetings/[id]`). */
+/**
+ * Each route's path, a dynamic segment kept as written (`/meetings/[id]`).
+ * `withRedirects` keeps the pages that only send old links on, which the
+ * flip map needs (`frapp/flip-map.spec.ts`): an old link still reaches them.
+ */
 export function dashboardRoutes(
   dir: string = DASHBOARD,
   prefix = "",
+  withRedirects = false,
 ): string[] {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
@@ -21,8 +26,14 @@ export function dashboardRoutes(
       // A route group adds no segment to the address: `(public)/x/withdraw`
       // is served at `/x/withdraw`.
       const group = name.startsWith("(") && name.endsWith(")");
-      out.push(...dashboardRoutes(full, group ? prefix : `${prefix}/${name}`));
-    } else if (name === "page.tsx" && !onlyRedirects(full)) {
+      out.push(
+        ...dashboardRoutes(
+          full,
+          group ? prefix : `${prefix}/${name}`,
+          withRedirects,
+        ),
+      );
+    } else if (name === "page.tsx" && (withRedirects || !onlyRedirects(full))) {
       out.push(prefix || "/");
     }
   }

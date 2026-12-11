@@ -27,18 +27,38 @@ import {
  * - `building`: that screen isn't in the new tree yet. `issue` builds it,
  *   and `then` is where it goes once built, when that is known.
  *
- * The flip can't land while `STILL_BUILDING` lists anything.
+ * `carries` names a parameter of today's screen the target reads under
+ * another name, and `owes` what today's screen still answers that the
+ * target can't open, with the issue that gives it a home.
+ *
+ * The flip can't land while `STILL_BUILDING` or `STILL_OWED` lists anything.
  * `flip-map.spec.ts` walks the route files and holds every target to a
  * screen of the new tree. Data only: nothing navigates from this file
  * before the flip.
  */
 export type FlipEntry =
-  | { kind: "opens"; to: string; why?: string }
+  | {
+      kind: "opens";
+      to: string;
+      why?: string;
+      /** Today's parameter that becomes the target's (`roleId` to `item`). */
+      carries?: Readonly<Record<string, string>>;
+      /** What today's screen still answers that the target can't, by issue. */
+      owes?: Readonly<Record<string, number>>;
+    }
   | { kind: "building"; issue: number; waits: string; then?: string };
 
-function opens(to: string, why?: string): FlipEntry {
-  return why ? { kind: "opens", to, why } : { kind: "opens", to };
+function opens(
+  to: string,
+  extra:
+    Omit<Extract<FlipEntry, { kind: "opens" }>, "kind" | "to"> | string = {},
+): FlipEntry {
+  const more = typeof extra === "string" ? { why: extra } : extra;
+  return { kind: "opens", to, ...more };
 }
+
+/** Old addresses no other open issue owns (#7713). */
+const OWED = 7713;
 
 /**
  * Where an old settings screen opens in the new Settings, as an old link to
@@ -66,7 +86,12 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Tabs: Chat, Activity, Messages, You become Chat, Calendar, Messages,
   // Profile (R10Phones).
   "/": opens(TABS.chat.path),
-  "/activity": opens(CALENDAR_TASKS_PATH, "Activity's job is Calendar's Tasks"),
+  // A posting, a feed item and New task stay on today's Activity
+  // (`activityHandoff` in `lib/links/link-arrival.ts`).
+  "/activity": opens(CALENDAR_TASKS_PATH, {
+    why: "Activity's job is Calendar's Tasks",
+    owes: { posting: OWED, item: OWED, new: OWED },
+  }),
   "/messages": opens(TABS.messages.path),
   "/you": opens(TABS.profile.path),
   "/arrange-channels": {
@@ -133,8 +158,12 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
     waits: PROFILE_TAB_WAITS,
     then: TABS.profile.path,
   },
-  "/role-tier": opens(settingsPageRoute({ id: "roles" }, { view: "tier" })),
-  "/role": opens(settingsPageRoute({ id: "roles" }, { view: "role" })),
+  "/role-tier": opens(settingsPageRoute({ id: "roles" }, { view: "tier" }), {
+    carries: { tierId: "item" },
+  }),
+  "/role": opens(settingsPageRoute({ id: "roles" }, { view: "role" }), {
+    carries: { roleId: "item" },
+  }),
   "/rush-prospect": opens(SHELL_PATHS.prospect),
   "/rush": opens(PLACE_PATHS.recruitment),
   "/search": opens(SHELL_PATHS.search),
@@ -164,3 +193,19 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
 export const STILL_BUILDING: readonly string[] = Object.entries(PHONE_FLIP_MAP)
   .filter(([, entry]) => entry.kind === "building")
   .map(([route]) => route);
+
+/**
+ * What today's screens still answer that the new tree can't open, as
+ * `route?key`, each with its issue. The flip PR's check is that this is
+ * empty too.
+ */
+export const STILL_OWED: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(PHONE_FLIP_MAP).flatMap(([route, entry]) =>
+    entry.kind === "opens"
+      ? Object.entries(entry.owes ?? {}).map(([key, issue]) => [
+          `${route}?${key}`,
+          issue,
+        ])
+      : [],
+  ),
+);
