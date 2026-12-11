@@ -351,6 +351,13 @@ describe('BootstrapService reads (#5755)', () => {
     expect(counts.users).toBeUndefined();
   });
 
+  it('shares the chapter roster and display-name reads when mention_roles and member_roster load together', async () => {
+    await load(['mention_roles', 'member_roster']);
+    const counts = readsByTable();
+    expect(counts.members).toBe(1);
+    expect(counts.users).toBe(1);
+  });
+
   it('lists every channel and its unread count past the row cap (#6269)', async () => {
     // PostgREST answers at most `max_rows` rows a request, an RPC's included,
     // with no error; with a cap of 1, each channel and each unread count is a

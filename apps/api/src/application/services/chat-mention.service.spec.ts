@@ -742,7 +742,7 @@ describe('ChatMentionService.listMentionRoles', () => {
     expect(list.every((view) => view.mentionable)).toBe(true);
   });
 
-  it('keeps the single joined query for standalone calls and reuses the shared roster only when already in scope', async () => {
+  it('keeps the single joined query by default and reuses the shared roster only when useSharedRoster is set', async () => {
     const rawFindByChapter = jest.fn().mockResolvedValue(
       members.map((m, i) => ({
         id: `m-${i + 1}`,
@@ -814,8 +814,8 @@ describe('ChatMentionService.listMentionRoles', () => {
 
     jest.clearAllMocks();
 
-    // 3. Inside runWithSharedReads when NO roster read is in scope (e.g. partial bootstrap):
-    // still takes the single joined query instead of splitting into members + users.
+    // 3. Inside runWithSharedReads WITHOUT useSharedRoster (e.g. partial bootstrap
+    // without member_roster): still takes the single joined query.
     await runWithSharedReads(() => mentions.listMentionRoles('ch-1', 'u2'));
     expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
     expect(rawFindByChapter).not.toHaveBeenCalled();
@@ -823,12 +823,14 @@ describe('ChatMentionService.listMentionRoles', () => {
 
     jest.clearAllMocks();
 
-    // 4. Inside runWithSharedReads with the roster already in scope (e.g. ChatChannelOpenService):
+    // 4. Inside runWithSharedReads WITH useSharedRoster: true (e.g. ChatChannelOpenService):
     // reuses the shared roster and display-identity reads, skipping findChapterMemberIdentities.
     await runWithSharedReads(async () => {
       const roster = await memberRepo.findByChapter('ch-1');
       await userRepo.findDisplayIdentitiesByIds(roster.map((m) => m.user_id));
-      await mentions.listMentionRoles('ch-1', 'u2', CHANNEL.id);
+      await mentions.listMentionRoles('ch-1', 'u2', CHANNEL.id, {
+        useSharedRoster: true,
+      });
     });
     expect(rawFindByChapter).toHaveBeenCalledTimes(1);
     expect(rawFindDisplay).toHaveBeenCalledTimes(1);
@@ -836,13 +838,17 @@ describe('ChatMentionService.listMentionRoles', () => {
 
     jest.clearAllMocks();
 
-    // 5. Inside runWithSharedReads when a sibling fan-out branch starts the roster read
-    // later in the same tick (like BootstrapService where `member_roster` follows `mention_roles`):
-    // still reuses the shared roster and display-identity reads.
+    // 5. Inside runWithSharedReads WITH useSharedRoster: true when a sibling fan-out
+    // branch awaits before starting its own roster read (no promise-scheduling dependency):
+    // still shares the single roster and display-identity reads.
     await runWithSharedReads(async () => {
       await Promise.all([
-        mentions.listMentionRoles('ch-1', 'u2'),
+        mentions.listMentionRoles('ch-1', 'u2', undefined, {
+          useSharedRoster: true,
+        }),
         (async () => {
+          await Promise.resolve();
+          await Promise.resolve();
           const roster = await memberRepo.findByChapter('ch-1');
           await userRepo.findDisplayIdentitiesByIds(
             roster.map((m) => m.user_id),
@@ -940,12 +946,13 @@ describe('ChatMentionService.listMentionRoles', () => {
       readersStub(),
     );
 
-    const list = await runWithSharedReads(async () => {
-      await memberRepo.findByChapter('ch-1');
-      return (await mentions.listMentionRoles('ch-1', 'u1')).map(
-        toMentionRoleEntry,
-      );
-    });
+    const list = await runWithSharedReads(async () =>
+      (
+        await mentions.listMentionRoles('ch-1', 'u1', undefined, {
+          useSharedRoster: true,
+        })
+      ).map(toMentionRoleEntry),
+    );
     expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
     // "Art" major gives way to member "Art Vandelay"; "Computer Science" stays.
     // Orphaned member and non-string display_name member are omitted from counts.

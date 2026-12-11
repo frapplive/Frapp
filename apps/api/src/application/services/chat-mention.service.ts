@@ -54,7 +54,6 @@ import {
 import { ChapterPresenceReader } from './chapter-presence-reader.service';
 import { withMembers } from './chapter-group.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { hasSharedRead } from '../../infrastructure/supabase/request-reads';
 
 /**
  * A chapter role, tier or group as the mention picker and the resolver see
@@ -455,15 +454,19 @@ export class ChatMentionService {
   }
 
   /**
-   * Builds `ChapterMemberIdentity` rows from the shared chapter roster
-   * (`findByChapter`) and display-identity (`findDisplayIdentitiesByIds`)
-   * reads when the roster is already in an active shared-read scope (such as
-   * `BootstrapService.load` or `ChatChannelOpenService.open`).
+   * Loads `ChapterMemberIdentity` rows for `listMentionRoles`.
    *
-   * Outside a scope with the roster already in flight — including standalone
-   * `GET /v1/channels/mention-roles` calls with or without `channel_id` —
-   * keeps the single joined `findChapterMemberIdentities` query so callers do
-   * not pay an extra sequential round trip (`members` then `users`).
+   * By default (`useSharedRoster = false`), runs the single joined
+   * `findChapterMemberIdentities` query so standalone callers (such as
+   * `GET /v1/channels/mention-roles` with or without `channel_id`, or partial
+   * bootstrap loads without `member_roster`) do not pay an extra sequential
+   * round trip (`members` then `users`).
+   *
+   * When a caller that already reads the chapter roster in the same
+   * `runWithSharedReads` scope (`BootstrapService.load` with `member_roster`,
+   * `ChatChannelOpenService.open`) explicitly passes `useSharedRoster: true`,
+   * builds the rows from the shared `findByChapter` and
+   * `findDisplayIdentitiesByIds` reads instead.
    *
    * Matches `SupabaseMemberRepository.findChapterMemberIdentities` semantics:
    * drops any member whose user row is missing or has a non-string
@@ -471,16 +474,9 @@ export class ChatMentionService {
    */
   private async loadChapterMemberIdentities(
     chapterId: string,
+    useSharedRoster = false,
   ): Promise<ChapterMemberIdentity[]> {
-    const rosterKey = `members:chapter:${chapterId}`;
-    if (!hasSharedRead(rosterKey)) {
-      // Yield one microtask so sibling branches started later in the same
-      // `runWithSharedReads` fan-out (e.g. `BootstrapService`'s `member_roster`
-      // section, which follows `mention_roles`) register their roster read
-      // before we decide.
-      await Promise.resolve();
-    }
-    if (!hasSharedRead(rosterKey)) {
+    if (!useSharedRoster) {
       return this.memberRepo.findChapterMemberIdentities(chapterId);
     }
     const members = await this.memberRepo.findByChapter(chapterId);
@@ -531,6 +527,7 @@ export class ChatMentionService {
     chapterId: string,
     userId: string,
     channelId?: string,
+    options?: { useSharedRoster?: boolean },
   ): Promise<MentionRoleView[]> {
     const channel = channelId
       ? await this.channelAccess.assertChannelAccess(
@@ -541,7 +538,10 @@ export class ChatMentionService {
         )
       : null;
     const [candidates, roles, permissions, sets, readers] = await Promise.all([
-      this.loadChapterMemberIdentities(chapterId),
+      this.loadChapterMemberIdentities(
+        chapterId,
+        options?.useSharedRoster === true,
+      ),
       this.rbac.findByChapter(chapterId),
       this.rbac.getEffectivePermissions(chapterId, userId),
       this.readSets(chapterId),
