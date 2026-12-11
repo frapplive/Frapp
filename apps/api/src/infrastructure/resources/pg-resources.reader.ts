@@ -6,7 +6,7 @@ import type {
   OneTripDocumentsQuery,
   OneTripFolder,
 } from '#domain/repositories/resources-one-trip-reader.interface';
-import { countedTrip } from '../observability/request-trips';
+import { countedTrip, noteReadPath } from '../observability/request-trips';
 import {
   documentsListArgs,
   readDocumentsAnswer,
@@ -118,6 +118,7 @@ export class PgResourcesReader
   }
 
   private async one(text: string, values: unknown[]): Promise<unknown> {
+    noteReadPath(this.path);
     const pool = this.connection();
     const result = await countedTrip(
       'db',

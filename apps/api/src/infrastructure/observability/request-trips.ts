@@ -20,7 +20,12 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 export interface RequestTrips {
   /** PostgREST calls and direct Postgres statements. */
   db: number;
-  /** Milliseconds spent waiting on `db` calls, summed (parallel calls overlap). */
+  /**
+   * Milliseconds spent waiting on `db` calls, summed (parallel calls overlap).
+   * A PostgREST call is timed to its response's headers, a direct Postgres
+   * statement to its whole result, so a large PostgREST body's transfer is
+   * not in it: compare ways by trips and by the request's own time.
+   */
   dbMs: number;
   auth: number;
   storage: number;
@@ -30,6 +35,8 @@ export interface RequestTrips {
    * `LOG_REQUEST_TRIPS=1` (measuring on the local stack); otherwise empty.
    */
   calls: string[];
+  /** Which way a one-trip Resources read went (#7606), when one ran. */
+  readPath?: string;
 }
 
 export type TripKind = 'db' | 'auth' | 'storage' | 'other';
@@ -70,8 +77,6 @@ export function tripKindOf(pathname: string): TripKind {
   return 'other';
 }
 
-const KEEP_CALLS = process.env.LOG_REQUEST_TRIPS === '1';
-
 /**
  * Records one call that took `ms` (only a `db` call's time is kept), and
  * names it (`target`: a path, never a query string) when calls are kept.
@@ -81,7 +86,11 @@ export function recordTrip(kind: TripKind, ms: number, target?: string): void {
   if (!trips) return;
   trips[kind] += 1;
   if (kind === 'db') trips.dbMs += ms;
-  if (KEEP_CALLS && target) trips.calls.push(`${kind} ${target}`);
+  // Read each time, as the middleware reads it, so the two can't disagree
+  // when the flag comes from an env file loaded after this module.
+  if (target && process.env.LOG_REQUEST_TRIPS === '1') {
+    trips.calls.push(`${kind} ${target}`);
+  }
 }
 
 /**
@@ -100,11 +109,18 @@ export function countedTrip<T>(
   );
 }
 
+/** Records which way a one-trip Resources read went (#7606). */
+export function noteReadPath(path: string): void {
+  const trips = storage.getStore();
+  if (trips) trips.readPath = path;
+}
+
 /** The span attributes a request's count becomes. */
 export function tripAttributes(
   trips: Readonly<RequestTrips>,
-): Record<string, number> {
+): Record<string, number | string> {
   return {
+    ...(trips.readPath ? { 'resources.read_path': trips.readPath } : {}),
     'db.trips': trips.db,
     'db.ms': Math.round(trips.dbMs),
     'auth.calls': trips.auth,

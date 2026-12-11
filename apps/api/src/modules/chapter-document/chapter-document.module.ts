@@ -25,7 +25,10 @@ import {
   type IResourcesOneTripReader,
 } from '#domain/repositories/resources-one-trip-reader.interface';
 import { SupabaseRpcResourcesReader } from '../../infrastructure/resources/supabase-rpc-resources.reader';
-import { PgResourcesReader } from '../../infrastructure/resources/pg-resources.reader';
+import {
+  PgResourcesReader,
+  RESOURCES_DATABASE_URL_ENV,
+} from '../../infrastructure/resources/pg-resources.reader';
 import { resourcesReadPath } from '../../infrastructure/resources/resources-read-path';
 
 @Module({
@@ -73,6 +76,14 @@ import { resourcesReadPath } from '../../infrastructure/resources/resources-read
         wayB: PgResourcesReader,
       ): IResourcesOneTripReader | null => {
         const path = resourcesReadPath(process.env.RESOURCES_READ_PATH);
+        // Way B without its connection string would fail every caller of
+        // these reads (uploads, stars, the bootstrap), so the API refuses to
+        // start instead, and the deploy's health check catches it.
+        if (path === 'b' && !process.env[RESOURCES_DATABASE_URL_ENV]) {
+          throw new Error(
+            `RESOURCES_READ_PATH=b needs ${RESOURCES_DATABASE_URL_ENV}`,
+          );
+        }
         return path === 'a' ? wayA : path === 'b' ? wayB : null;
       },
     },

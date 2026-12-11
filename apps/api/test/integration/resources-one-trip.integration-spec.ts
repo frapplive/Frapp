@@ -48,7 +48,8 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
   const limited = randomUUID();
   const secretary = randomUUID();
   const outsider = randomUUID(); // a member of the other chapter only
-  const users = [president, limited, secretary, outsider];
+  const eventsOfficer = randomUUID(); // `events:update`, no `meetings:edit`
+  const users = [president, limited, secretary, outsider, eventsOfficer];
 
   const id = {
     execTier: randomUUID(),
@@ -56,10 +57,12 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     presidentRole: randomUUID(),
     memberRole: randomUUID(),
     secretaryRole: randomUUID(),
+    eventsRole: randomUUID(),
     otherRole: randomUUID(),
     pledgeClass: randomUUID(),
   };
   let pledgeGroup = '';
+  let classYearGroup = '';
 
   const ok = (label: string, error: { message: string } | null) => {
     if (error) throw new Error(`seed ${label}: ${error.message}`);
@@ -206,6 +209,9 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
         supabase_auth_id: randomUUID(),
         email: `one-trip-${user}@example.test`,
         display_name: `Reader ${index + 1}`,
+        // A class year makes a group, which opens no list (only a pledge
+        // class does, `groupKindOpensChannels`).
+        graduation_year: user === limited ? 2027 : null,
       })),
     );
     await insert('role_tiers', [
@@ -240,6 +246,13 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
         tier_id: id.execTier,
       },
       {
+        id: id.eventsRole,
+        chapter_id: chapterId,
+        name: 'Events chair',
+        permissions: ['members:view', 'events:update'],
+        tier_id: id.memberTier,
+      },
+      {
         id: id.otherRole,
         chapter_id: otherChapterId,
         name: 'President',
@@ -264,7 +277,14 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       {
         user_id: president,
         chapter_id: chapterId,
-        role_ids: [id.presidentRole],
+        // Stored upper-case: `role_ids` is unchecked text, and today's
+        // lookup matches a role id whatever its case.
+        role_ids: [id.presidentRole.toUpperCase()],
+      },
+      {
+        user_id: eventsOfficer,
+        chapter_id: chapterId,
+        role_ids: [id.eventsRole],
       },
       {
         user_id: limited,
@@ -285,13 +305,23 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       },
     ]);
 
+    const { data: years, error: yearsError } = await supabase
+      .from('chapter_groups')
+      .select('id')
+      .eq('chapter_id', chapterId)
+      .eq('kind', 'class_year');
+    ok('class year group', yearsError);
+    classYearGroup = (years as { id: string }[])[0].id;
+
     const tier = (tierId: string) => `tier:${tierId}`;
     const role = (roleId: string) => `role:${roleId}`;
 
     // Folders: open, tier-only, group-only, hidden, one that gives Can edit,
     // one that gives Can manage to a tier.
     await folder('Open', { sort_order: 2 });
-    await folder('Members only', { who_can_see: [tier(id.memberTier)] });
+    const membersOnly = await folder('Members only', {
+      who_can_see: [tier(id.memberTier)],
+    });
     await folder('Alpha class', { who_can_see: [`group:${pledgeGroup}`] });
     const hidden = await folder('Exec only', {
       who_can_see: [tier(id.execTier)],
@@ -302,6 +332,11 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       who_can_see: [tier(id.execTier), tier(id.memberTier)],
       can_manage: [tier(id.memberTier)],
     });
+    // Can manage given to a role, Can edit given to a tier.
+    await folder('Role managed', { can_manage: [role(id.memberRole)] });
+    await folder('Tier edits', { can_edit: [tier(id.memberTier)] });
+    // A class year opens no list, so this folder is the President's alone.
+    await folder('Class of 2027', { who_can_see: [`group:${classYearGroup}`] });
     // The same names in the other chapter, with files.
     await folder('Open', {}, otherChapterId);
     await folder('Exec only', {}, otherChapterId);
@@ -329,6 +364,16 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       drive_link_status: 'active',
     });
     await file('Shared draft', 'Shared work', secretary);
+    await file('Alpha handout', 'Open', secretary, {
+      who_can_see: [`group:${pledgeGroup}`],
+    });
+    await file('Class year handout', 'Open', secretary, {
+      who_can_see: [`group:${classYearGroup}`],
+    });
+    await file('Held in members', 'Open', secretary, {
+      drive_held_folder_id: membersOnly,
+      drive_file_id: 'drive-file-4',
+    });
     await file('Other chapter file', 'Open', outsider, {}, otherChapterId);
     await file('Other chapter exec', 'Exec only', outsider, {}, otherChapterId);
 
@@ -356,6 +401,30 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     });
     await minutes(namedOut, 'Standards', 'posted');
     await minutes(null, 'Loose minutes', 'posted');
+    // Invited by role alone, to a role without `meetings:edit`.
+    const brothers = await event('Brotherhood', {
+      required_role_ids: [id.memberRole],
+      others_invited: false,
+    });
+    await minutes(brothers, 'Brotherhood', 'posted');
+    // Invited by name alone.
+    const named = await event('Interview', {
+      optional_user_ids: [limited],
+      others_invited: false,
+    });
+    await minutes(named, 'Interview', 'posted');
+    // Recorded: the row says so.
+    const recorded = await event('Retro');
+    const recordedMinutes = await minutes(recorded, 'Retro', 'posted');
+    ok(
+      'transcript',
+      (
+        await supabase
+          .from('meetings')
+          .update({ transcript: 'Transcript text' } as never)
+          .eq('id', recordedMinutes)
+      ).error,
+    );
     await minutes(await event('Retreat'), 'Draft minutes', 'draft');
 
     for (const path of PATHS) services[path] = await serviceOn(path);
@@ -413,6 +482,7 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
     ['the president', president],
     ['a limited member', limited],
     ['the secretary', secretary],
+    ['the events chair', eventsOfficer],
   ];
 
   const documentQueries: [
@@ -474,6 +544,11 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
         'Held in exec',
         'Chapter meeting',
         'Weekly chapter',
+        'Brotherhood',
+        'Interview',
+        'Retro',
+        'Alpha handout',
+        'Held in members',
       ]),
     );
     for (const hidden of [
@@ -486,6 +561,7 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Draft minutes',
       'Other chapter file',
       'Other chapter exec',
+      'Class year handout',
     ]) {
       expect(titles).not.toContain(hidden);
     }
@@ -504,8 +580,21 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Alpha class': 'view/false',
       'Shared work': 'edit/true',
       Committee: 'manage/true',
+      'Role managed': 'manage/true',
+      'Tier edits': 'edit/true',
     });
     expect(levels).not.toHaveProperty('Exec only');
+    expect(levels).not.toHaveProperty('Class of 2027');
+    const recordedRow = (
+      await services.b.findByChapter(chapterId, limited, undefined, {
+        minutes: true,
+      })
+    ).find((doc) => doc.title === 'Retro');
+    expect(recordedRow?.minutes?.recorded).toBe(true);
+    // The President's role id is stored upper-case and still counts.
+    const presidentLevels = await services.b.listFolders(chapterId, president);
+    expect(presidentLevels.every((f) => f.my_level === 'manage')).toBe(true);
+    expect(presidentLevels.map((f) => f.name)).toContain('Class of 2027');
     expect(folders.every((f) => f.chapter_id === chapterId)).toBe(true);
 
     // The repeating exec meeting's folder shows only to whoever sees its minutes.
@@ -518,6 +607,44 @@ describeIntegration('One-trip Resources reads: today = A = B (#7606)', () => {
       'Minutes / Weekly chapter',
       'Minutes / Weekly exec',
     ]);
+    // `events:update` sees every event, so every event's minutes.
+    expect((await seriesFor(eventsOfficer)).sort()).toEqual([
+      'Minutes / Weekly chapter',
+      'Minutes / Weekly exec',
+    ]);
+  });
+
+  it('shows no minutes anywhere while the chapter has Meetings off, the same three ways', async () => {
+    const setMeetings = async (on: boolean) =>
+      ok(
+        'enabled_modules',
+        (
+          await supabase
+            .from('chapters')
+            .update({ enabled_modules: { meetings: on } } as never)
+            .eq('id', chapterId)
+        ).error,
+      );
+    await setMeetings(false);
+    try {
+      for (const viewer of [president, limited, eventsOfficer]) {
+        const docs = await readAll((service) =>
+          service.findByChapter(chapterId, viewer, undefined, {
+            minutes: true,
+          }),
+        );
+        expect(docs.a.json).toBe(docs.today.json);
+        expect(docs.b.json).toBe(docs.today.json);
+        expect(docs.today.json).not.toContain('"minutes":{');
+        const folders = await readAll((service) =>
+          service.listFolders(chapterId, viewer),
+        );
+        expect(folders.a.json).toBe(folders.today.json);
+        expect(folders.b.json).toBe(folders.today.json);
+      }
+    } finally {
+      await setMeetings(true);
+    }
   });
 
   it('answers a non-member nothing but what is open to everyone, the same three ways', async () => {

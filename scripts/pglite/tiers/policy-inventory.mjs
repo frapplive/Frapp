@@ -1,5 +1,5 @@
 import { db, miss } from "../harness.mjs";
-import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
+import { SERVER_ONLY_ROLES } from "../rls-smoke.mjs";
 
 // ─── Policy inventory (#977) ────────────────────────────────────────────────
 //
@@ -44,6 +44,22 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
     "member_custom_field_values.member_custom_field_values_service_role [ALL] to {public}",
     "members.auth_admin_can_read_members [SELECT] to {supabase_auth_admin}",
     "users.auth_admin_can_read_users [SELECT] to {supabase_auth_admin}",
+    // #7606, PROOF ONLY: the direct connection's read-only role (Way B).
+    // Deleted with the policies if Way B loses the pick.
+    ...[
+      "chapter_document_folders",
+      "chapter_documents",
+      "chapter_groups",
+      "chapters",
+      "events",
+      "meetings",
+      "members",
+      "roles",
+      "users",
+    ].map(
+      (table) =>
+        `${table}.resources_reader_select [SELECT] to {resources_reader}`,
+    ),
   ];
   // `cmd` is part of the identity, not decoration: flipping a policy from SELECT
   // to ALL widens it to writes while the name set is unchanged.
@@ -80,7 +96,8 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
   // role can reach is unconditional today, so assert that directly.
   //
   // Only a policy a client can reach counts, which is every policy except one
-  // bound to `supabase_auth_admin` alone (AUTH_ADMIN_ONLY). The two
+  // bound to a server-only role alone (SERVER_ONLY_ROLES: `supabase_auth_admin`,
+  // and `resources_reader` for #7606's proof). The two
   // `auth_admin_can_read_*` policies are `using (true)` by design: that is the
   // role the custom-access-token hook runs as, and no PostgREST request can
   // assume it.
@@ -100,7 +117,7 @@ import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
     .filter(
       (r) =>
         r.permissive === "PERMISSIVE" &&
-        r.roles !== AUTH_ADMIN_ONLY &&
+        !SERVER_ONLY_ROLES.has(r.roles) &&
         (TAUTOLOGY.test(r.qual) || TAUTOLOGY.test(r.with_check)),
     )
     .map(

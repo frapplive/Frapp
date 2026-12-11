@@ -28,8 +28,28 @@
 -- below admit every row to it, so isolation for Way B is the statement's
 -- `chapter_id` matching too, the same guarantee as Way A and as today.
 --
--- Locks: functions, a role, grants and policies; no table is rewritten.
--- `create policy` takes a SHARE ROW EXCLUSIVE lock on each table briefly.
+-- Locks: a view, functions, a role, grants and policies; no table is
+-- rewritten and no row is written. `create policy` takes an ACCESS EXCLUSIVE
+-- lock on its table, which waits behind any open transaction that read it and
+-- blocks every read queued after it, on `members` and `users` among others, so
+-- each waits at most `lock_timeout` and the migration fails rather than stall
+-- the API; rerun it at a quiet moment.
+
+set local lock_timeout = '5s';
+
+-- 0. Shared -----------------------------------------------------------------
+
+-- Whether each posted minutes keeps a recording's transcript, without the
+-- transcript: Documents shows "recorded" on a minutes row. A view, not the
+-- column, so Way B's role reads the flag and never the text. It runs as its
+-- owner (not `security_invoker`), which is what keeps the text out of reach;
+-- it is granted only to the service role and `resources_reader`.
+create or replace view public.meeting_transcript_flags as
+  select m.id, m.chapter_id, m.transcript is not null as has_transcript
+  from public.meetings m;
+
+revoke all on public.meeting_transcript_flags from public, anon, authenticated;
+grant select on public.meeting_transcript_flags to service_role;
 
 -- 1. Way A ------------------------------------------------------------------
 
@@ -63,7 +83,9 @@ as $$
   held_roles as (
     select r.id, r.tier_id, r.permissions
     from roles r
-    join member m on r.id::text = any (m.role_ids)
+    -- Matched as today's `.in('id', …)` on a uuid matches: case aside.
+    join member m
+      on r.id::text = any (array(select lower(x) from unnest(m.role_ids) x))
     where r.chapter_id = p_chapter_id
   ),
   viewer as (
@@ -136,8 +158,10 @@ as $$
         'decisions', mt.content -> 'decisions',
         'action_items', mt.content -> 'action_items'
       ) as content,
-      mt.transcript is not null as has_transcript
-    from meetings mt, v
+      tf.has_transcript
+    from meetings mt
+    join meeting_transcript_flags tf on tf.id = mt.id
+    cross join v
     where mt.chapter_id = p_chapter_id
       and mt.status = 'posted'
       and mt.id in (select (x.d).meeting_id from docs x)
@@ -191,6 +215,8 @@ as $$
     from docs x
     cross join v
     left join folders hf on hf.id = (x.d).drive_held_folder_id
+    -- Folder names are unique per chapter, so this is one row or none.
+    left join folders ff on ff.name = (x.d).folder
     where ((x.d).meeting_id is null
            or (x.d).meeting_id in (select rm.id from readable_minutes rm))
       and (
@@ -200,10 +226,7 @@ as $$
           and not ((x.d).drive_file_id is not null and (x.d).drive_link_status is null)
         )
         or (
-          (select coalesce(
-             f.who_can_see is null or v.wildcard or f.who_can_see && v.entries,
-             true)
-           from folders f where f.name = (x.d).folder) is not false
+          (ff.who_can_see is null or v.wildcard or ff.who_can_see && v.entries)
           and (
             (x.d).who_can_see is null
             or v.wildcard
@@ -246,7 +269,9 @@ as $$
   held_roles as (
     select r.id, r.tier_id, r.permissions
     from roles r
-    join member m on r.id::text = any (m.role_ids)
+    -- Matched as today's `.in('id', …)` on a uuid matches: case aside.
+    join member m
+      on r.id::text = any (array(select lower(x) from unnest(m.role_ids) x))
     where r.chapter_id = p_chapter_id
   ),
   viewer as (
@@ -376,6 +401,7 @@ as $$
     select distinct (x.d).folder as name
     from series_docs x
     cross join v
+    left join all_folders ff on (ff.f).name = (x.d).folder
     where ((x.d).meeting_id is null
            or (x.d).meeting_id in (select rm.id from readable_minutes rm))
       and (
@@ -385,11 +411,7 @@ as $$
           and not ((x.d).drive_file_id is not null and (x.d).drive_link_status is null)
         )
         or (
-          (select coalesce(
-             f.who_can_see is null or v.wildcard or f.who_can_see && v.entries,
-             true)
-           from chapter_document_folders f
-           where f.chapter_id = p_chapter_id and f.name = (x.d).folder) is not false
+          ((ff.f).who_can_see is null or v.wildcard or (ff.f).who_can_see && v.entries)
           and (
             (x.d).who_can_see is null
             or v.wildcard
@@ -437,8 +459,10 @@ grant execute on function public.document_folders_for(uuid, uuid)
 
 -- A group role with no login: what the direct connection may read, and
 -- nothing else. No write, no function but the built-ins, no transcript text
--- (`has_transcript` is `transcript is not null`, which needs the column's
--- SELECT; see #7606's security section), no other table.
+-- (it reads `meeting_transcript_flags` instead), no other table. What it can
+-- read, it can read for every chapter: the statements' `chapter_id` matching
+-- is what scopes a read, as it is for the service role (#7606's security
+-- section).
 do $$
 begin
   if not exists (select 1 from pg_roles where rolname = 'resources_reader') then
@@ -459,8 +483,9 @@ grant select (id, enabled_modules) on public.chapters to resources_reader;
 grant select on public.chapter_documents to resources_reader;
 grant select on public.chapter_document_folders to resources_reader;
 grant select (id, chapter_id, event_id, event_name, event_start_time, meeting_type,
-              other_label, status, content, transcript)
+              other_label, status, content)
   on public.meetings to resources_reader;
+grant select on public.meeting_transcript_flags to resources_reader;
 grant select (id, chapter_id, others_invited, required_role_ids, optional_role_ids,
               excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids)
   on public.events to resources_reader;

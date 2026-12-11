@@ -8,6 +8,7 @@ import type {
 import { SUPABASE_CLIENT } from '../supabase/supabase.provider';
 import type { FrappSupabaseClient } from '../supabase/database.types';
 import { SupabaseQueryError } from '../supabase/supabase-query-error';
+import { noteReadPath } from '../observability/request-trips';
 import {
   documentsListArgs,
   readDocumentsAnswer,
@@ -32,6 +33,7 @@ export class SupabaseRpcResourcesReader implements IResourcesOneTripReader {
     userId: string,
     query: OneTripDocumentsQuery,
   ): Promise<OneTripDocuments> {
+    noteReadPath(this.path);
     const [
       p_chapter_id,
       p_user_id,
@@ -58,6 +60,7 @@ export class SupabaseRpcResourcesReader implements IResourcesOneTripReader {
     chapterId: string,
     userId: string,
   ): Promise<OneTripFolder[]> {
+    noteReadPath(this.path);
     const { data, error } = await this.supabase.rpc('document_folders_for', {
       p_chapter_id: chapterId,
       p_user_id: userId,

@@ -21,7 +21,8 @@ export const DOCUMENTS_LIST_STATEMENT = `
   held_roles as (
     select r.id, r.tier_id, r.permissions
     from public.roles r
-    join member m on r.id::text = any (m.role_ids)
+    join member m
+      on r.id::text = any (array(select lower(x) from unnest(m.role_ids) x))
     where r.chapter_id = $1::uuid
   ),
   viewer as (
@@ -90,8 +91,10 @@ export const DOCUMENTS_LIST_STATEMENT = `
         'decisions', mt.content -> 'decisions',
         'action_items', mt.content -> 'action_items'
       ) as content,
-      mt.transcript is not null as has_transcript
-    from public.meetings mt, v
+      tf.has_transcript
+    from public.meetings mt
+    join public.meeting_transcript_flags tf on tf.id = mt.id
+    cross join v
     where mt.chapter_id = $1::uuid
       and mt.status = 'posted'
       and mt.id in (select (x.d).meeting_id from docs x)
@@ -138,6 +141,7 @@ export const DOCUMENTS_LIST_STATEMENT = `
     from docs x
     cross join v
     left join folders hf on hf.id = (x.d).drive_held_folder_id
+    left join folders ff on ff.name = (x.d).folder
     where ((x.d).meeting_id is null
            or (x.d).meeting_id in (select rm.id from readable_minutes rm))
       and (
@@ -147,10 +151,7 @@ export const DOCUMENTS_LIST_STATEMENT = `
           and not ((x.d).drive_file_id is not null and (x.d).drive_link_status is null)
         )
         or (
-          (select coalesce(
-             f.who_can_see is null or v.wildcard or f.who_can_see && v.entries,
-             true)
-           from folders f where f.name = (x.d).folder) is not false
+          (ff.who_can_see is null or v.wildcard or ff.who_can_see && v.entries)
           and (
             (x.d).who_can_see is null
             or v.wildcard
@@ -183,7 +184,8 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
   held_roles as (
     select r.id, r.tier_id, r.permissions
     from public.roles r
-    join member m on r.id::text = any (m.role_ids)
+    join member m
+      on r.id::text = any (array(select lower(x) from unnest(m.role_ids) x))
     where r.chapter_id = $1::uuid
   ),
   viewer as (
@@ -307,6 +309,7 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
     select distinct (x.d).folder as name
     from series_docs x
     cross join v
+    left join all_folders ff on (ff.f).name = (x.d).folder
     where ((x.d).meeting_id is null
            or (x.d).meeting_id in (select rm.id from readable_minutes rm))
       and (
@@ -316,11 +319,7 @@ export const DOCUMENT_FOLDERS_STATEMENT = `
           and not ((x.d).drive_file_id is not null and (x.d).drive_link_status is null)
         )
         or (
-          (select coalesce(
-             f.who_can_see is null or v.wildcard or f.who_can_see && v.entries,
-             true)
-           from public.chapter_document_folders f
-           where f.chapter_id = $1::uuid and f.name = (x.d).folder) is not false
+          ((ff.f).who_can_see is null or v.wildcard or (ff.f).who_can_see && v.entries)
           and (
             (x.d).who_can_see is null
             or v.wildcard

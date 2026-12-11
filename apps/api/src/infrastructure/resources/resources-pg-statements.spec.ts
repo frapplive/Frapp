@@ -22,6 +22,7 @@ const TABLES = [
   'chapter_group_memberships',
   'chapters',
   'events',
+  'meeting_transcript_flags',
   'meetings',
   'members',
   'roles',
