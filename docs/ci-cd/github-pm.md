@@ -584,8 +584,10 @@ Unchanged in substance from the Linear era, apart from the epic rule at the end 
   `/next`'s on an issue a human named, which it promotes as it claims it, and a chat session's on
   the issue it files for its own person's ask (§ Triage is the intake).
   **Exception:** human-action holds (`[human]`/`[pr-followup][human]` titles or the
-  `**Human action required — hold in triage` body opener) are never promoted — they get
-  priority/estimate only and stay in Triage (see "Filing an issue" above). A
+  `**Human action required — hold in triage` body opener) get priority, estimate and a parent
+  only, and leave Triage for the Backlog under the bucket epic they block: the title tag or
+  opener, not the `triage` label, is what holds them from `/next` (Paul, 2026-12-10, #7651;
+  buckets in [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651)). A
   **human-set priority is never overwritten**; routines correct obviously-wrong priorities only on
   `suggestion`-owned issues.
 
