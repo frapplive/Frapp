@@ -18,14 +18,15 @@
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { countUpValue, signatureMoment } from "@repo/theme/signature";
+import { timing } from "@repo/theme/tokens";
 import { SectionLabel } from "@/components/shared/section-label";
 import {
   SETTINGS_GROUP_FRAME,
   SETTINGS_ROW_HEIGHT,
 } from "@/components/shared/settings-row";
 import { cn } from "@/lib/utils";
-import type { ImportRow } from "./import-progress";
-import type { CategoryTile } from "./category-progress";
+import type { ImportRow } from "@repo/hooks/discord-import/import-progress";
+import type { CategoryTile } from "@repo/hooks/discord-import/category-progress";
 
 /** Where a browser remembers that an import's landing has played. */
 function arrivalKey(importId: string): string {
@@ -61,7 +62,7 @@ function reducedMotion(): boolean {
  * admin here). An import that finished before it, such as every import
  * already done on the day this shipped, rests from the first frame.
  */
-const ARRIVAL_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const ARRIVAL_WINDOW_MS = timing.importLandingWindow;
 
 function recent(completedAt: string | null | undefined, now: number): boolean {
   if (!completedAt) return false;
@@ -75,7 +76,7 @@ function recent(completedAt: string | null | undefined, now: number): boolean {
  * check mark hold their first frame instead of showing the end and then
  * jumping back to start.
  */
-const ARRIVAL_WAIT_MS = 1000;
+const ARRIVAL_WAIT_MS = timing.importLandingWait;
 
 /**
  * The landing's state. It may play on an import that completed within

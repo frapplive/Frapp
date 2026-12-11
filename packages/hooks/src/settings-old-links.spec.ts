@@ -114,12 +114,31 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     expect(web(search)).toBe(path);
   });
 
+  // Discord import (3H step 5, #7697) opens Chat's view, carrying its page
+  // and Discord's return for the view to read.
   it.each([
-    // Only today's page opens one channel's settings, Discord import, a
-    // study zone's editor, the ledger on one member and New.
+    [
+      "tab=chat&tool=discord-import",
+      "/settings/chapter/chat?tab=chat&view=discord-import",
+    ],
+    [
+      "tab=chat&tool=discord-import&page=issues",
+      "/settings/chapter/chat?tab=chat&view=discord-import&page=issues",
+    ],
+    [
+      "tab=chat&tool=discord-import&discord=pending&handshake=h1&wizard=bot",
+      "/settings/chapter/chat?tab=chat&view=discord-import&discord=pending&handshake=h1&wizard=bot",
+    ],
+  ])("/settings?%s opens %s", (search, path) => {
+    expect(web(search)).toBe(path);
+  });
+
+  it.each([
+    // Only today's page opens one channel's settings, a study zone's
+    // editor, the ledger on one member and New.
     "tab=chat&page=chat-admin&channel=c1",
-    "tab=chat&tool=discord-import",
-    "tab=chat&tool=discord-import&discord=ok",
+    // A tool address carrying anything the view doesn't read.
+    "tab=chat&tool=discord-import&channel=c1",
     "tab=geofences&page=study-zones&zone=z1",
     "tab=points&page=points-ledger&member=m1",
     "tab=roles&new=1",
@@ -184,12 +203,8 @@ describe("every setting's old address opens its own page", () => {
   )("%s", (_id, entry) => {
     const old = new URL(settingWebPath(entry)!, "https://frapp.test");
     const link = oldSettingsWebLink(Object.fromEntries(old.searchParams));
-    // Not built yet (3F3, #7445), or Discord import, whose wizard is
-    // today's page's (the new Chat page's row opens it there).
-    if (
-      ["linked-apps", "intelligence", "account"].includes(entry.home.page) ||
-      entry.web?.params?.tool
-    ) {
+    // Not built yet (3F3, #7445).
+    if (["linked-apps", "intelligence", "account"].includes(entry.home.page)) {
       expect(link).toEqual({ to: "today" });
       return;
     }

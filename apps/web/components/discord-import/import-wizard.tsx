@@ -26,11 +26,11 @@ import { asArray, getErrorMessage } from "@/lib/utils";
 import { ConsentStep } from "./consent-step";
 import { SourceStep, type ImportSource } from "./source-step";
 import { ConnectStep } from "./connect-step";
-import {
-  UploadStep,
-  type StagedChannel,
-  type StagedExport,
-} from "./upload-step";
+import { UploadStep } from "./upload-step";
+import type {
+  StagedChannel,
+  StagedExport,
+} from "@repo/hooks/discord-import/staged";
 import { ChannelMappingStep, type ChannelChoice } from "./channel-mapping-step";
 import {
   choiceIsReadOnly,
@@ -39,7 +39,7 @@ import {
   isChapterChannel,
   withMergeDefaults,
   type ExistingChannel,
-} from "./mapping-issues";
+} from "@repo/hooks/discord-import/mapping-issues";
 import { RoleMappingStep, type RoleStepLock } from "./role-mapping-step";
 import {
   defaultRoleChoice,
@@ -49,20 +49,20 @@ import {
   type FrappRole,
   type MatchKind,
   type RoleChoice,
-} from "./role-matching";
+} from "@repo/hooks/discord-import/role-matching";
 import {
   ReviewStep,
   discordCreatedAt,
   presetCutoff,
   type CutoffPreset,
 } from "./review-step";
-import { useBotUsable } from "./use-bot-usable";
+import { useBotUsable } from "@repo/hooks/discord-import/use-bot-usable";
 import {
   NO_SIDEBAR_GROUPS,
   keptSidebarGroups,
   sidebarGroupFor,
   type SidebarGroups,
-} from "./sidebar-groups";
+} from "@repo/hooks/discord-import/sidebar-groups";
 
 /**
  * The Discord import wizard.

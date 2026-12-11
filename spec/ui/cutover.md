@@ -481,11 +481,12 @@ returns come back to, are served from the new pages with the switch on (`PREFERE
 handshake finishes there; each page's
 own pages opening inside the window, where a link lands with `?view=` and, for a tier or a role,
 `&item=<id>`; Chapter › Chat, the first feature page, 2026-12-10, #7449, at `/settings/chapter/chat?tab=`
-with `&view=reports` for the report queue; Calendar, Meetings, Resources, Points and hours, Recruitment,
+with `&view=reports` for the report queue and, since 3H step 5 (#7697), `&view=discord-import` for Discord import; Calendar, Meetings, Resources, Points and hours, Recruitment,
 chapter Frapp Intelligence, Plan and billing, Logs, and Reports and data built 2026-12-10, #7450 to #7452,
 a tool or list each opens landing with `?view=`, a report with `?item=`; and since 3F10 an old settings
-link, `/settings?tab=&page=` and `/preferences?section=`, opens its page here, while one naming a
-channel, a Discord import, a study zone or a member keeps today's page) and What's new (`/whats-new`,
+link, `/settings?tab=&page=` and `/preferences?section=`, opens its page here (a Discord import's,
+`tool=discord-import`, opens Chat's Discord import view, carrying its page and Discord's return), while
+one naming a channel, a study zone or a member keeps today's page) and What's new (`/whats-new`,
 built 2026-12-11, 3H #7693: every change under its day, with a search) is a placeholder that
 says "Not built yet." until its stage builds it. An address under one the new tree serves with no
 page of its own draws the new not-found page inside the shell (`x/[...missing]` and

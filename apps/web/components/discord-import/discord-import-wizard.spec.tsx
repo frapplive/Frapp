@@ -176,6 +176,19 @@ vi.mock("@repo/hooks", () => ({
   DISCORD_CONNECT_MESSAGES: {},
 }));
 
+// `useBotUsable` (now in `@repo/hooks/discord-import`) reads these at
+// their own path, past the barrel mock above.
+vi.mock("@repo/hooks/use-discord-connection", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDiscordAvailability: () => ({ data: availability.value }),
+  useDiscordConnection: () => ({
+    data: connection.value,
+    isPending: false,
+    refetch: () => Promise.resolve(),
+    ...connectionRead.value,
+  }),
+}));
+
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
@@ -190,10 +203,10 @@ import {
   defaultChoices,
   mappingIssues,
   type ChannelChoice,
-} from "./mapping-issues";
+} from "@repo/hooks/discord-import/mapping-issues";
 import { RoleMappingStep } from "./role-mapping-step";
 import { ReviewStep } from "./review-step";
-import { parseExportPreamble, toExportRelativePath } from "./export-preamble";
+import { parseExportPreamble, toExportRelativePath } from "@repo/hooks/discord-import/export-preamble";
 
 /**
  * Advance the wizard past the new source step onto the consent step.

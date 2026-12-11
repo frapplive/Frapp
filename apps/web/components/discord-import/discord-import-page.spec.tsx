@@ -78,6 +78,22 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
+vi.mock("@repo/hooks/use-discord-connection", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDiscordAvailability: () => ({
+    data: { available: hooks.botAvailable },
+  }),
+  useDiscordConnection: () => ({ data: { connected: false } }),
+}));
+
+// `useBotImportProgress` (now in `@repo/hooks/discord-import`) reads the
+// progress hook at its own path, past the barrel mock above.
+vi.mock("@repo/hooks/use-discord-import", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDiscordImportProgress: (id: string, options: { active: boolean }) =>
+    hooks.progress(id, options),
+}));
+
 vi.mock("@/components/shared/can", () => ({
   Can: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

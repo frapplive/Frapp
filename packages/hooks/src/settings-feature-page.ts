@@ -153,6 +153,8 @@ export const CHAPTER_CHAT_WORDS = {
   markActioned: "Mark actioned",
   remove: "Remove",
   discordImport: "Discord import",
+  /** The import's view, opened from its row (P3HDiscord, #7697). */
+  discordImportTitle: "Import from Discord",
   /** The phone's Discord import row: the import runs on the web. */
   onWeb: "On the web",
   birthdayFailed: "Couldn't load the channels.",
