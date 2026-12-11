@@ -119,8 +119,9 @@ export const runningCutoffs = (at: Date): [Date, Date] => [new Date(at.getTime()
  * A build stopped at its account's usage limit (#7732, #7769), with its work not over and nobody having released it: its
  * newest session checked in `limit_hit`, as the console tells an agent to, or it went silent past SILENT_SLOT_HOURS without
  * stopping, as an agent cut off mid-run does. Either way it holds no slot and is no row of RUNNING_STARTS. Whether its
- * account is out now, said or by its meter, is not read here: queue.ts `stoppedAtLimit` keeps a silent one only while
- * account-hold.ts `accountHolds` says so, so this query and Work read one limit source. It is what Work draws as paused
+ * account is out now, said or by its meter, is not read here: queue.ts `stoppedAtLimit` keeps a silent one only while a
+ * limit someone said holds, or its meter does and was what stopped it (account-hold.ts `meterStopped`, the rule Work's
+ * paused claims read too), so this query and Work read one limit source. It is what Work draws as paused
  * and what Move to another account moves. The same columns as RUNNING_STARTS; $1 is the RUNNING_DAYS cutoff, $2 the silent one.
  */
 export const LIMIT_STOPPED_STARTS =
@@ -130,5 +131,5 @@ export const LIMIT_STOPPED_STARTS =
   "left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label left join lateral (" +
   `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
   `) g on true where s.outcome = 'started' and ${BUILDS} and s.created_at >= $1 and s.released_at is null ` +
-  // Stopped at the limit by its own word, or silent past SILENT_SLOT_HOURS without stopping.
-  `and g.id is not null and (g.state = 'limit_hit' or (g.last_seen_at < $2 and not ${STOPPED})) and ${WORK_NOT_OVER} and not ${QUEUED_PULL} order by s.id`;
+  // Stopped at the limit by its own word, or silent past SILENT_SLOT_HOURS without stopping (not watching its pull request).
+  `and g.id is not null and (g.state = 'limit_hit' or (g.last_seen_at < $2 and not ${STOPPED} and g.state is distinct from 'waiting_for_review')) and ${WORK_NOT_OVER} and not ${QUEUED_PULL} order by s.id`;

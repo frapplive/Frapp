@@ -858,6 +858,12 @@ describe("what is stuck, counted on the Roadmap and drawn on Work (#7181, #7646)
       );
     await read(after(2));
     expect(await outOfUsageNow(db, after(2))).toEqual([{ number: 1, title: "Cut off", account: "Account A", until: reset, pull: null }]);
+    // Past the flag time, it holds only by its usage history: out since just after #1's agent's last call.
+    await db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, 'Account A', $2, 40, 90), ($1, 'Account A', $3, 40, 100)", [OWNER.id, after(-1), after(0, 5)]);
+    await read(after(30));
+    expect((await outOfUsageNow(db, after(30))).map((one) => one.number)).toEqual([1]);
+    expect(await sweepStalls({ db, acts: null, now: after(30) })).toEqual({ flagged: [2], released: [] });
+    await read(after(2));
     expect((await stallCandidates(db, after(2))).find((one) => one.number === 1)?.waitsOn).toMatch(/^Account A's usage, back /);
     // Past its stop line but not out, what runs there still works: nothing is held.
     await read(after(2), 97);

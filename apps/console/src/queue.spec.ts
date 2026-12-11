@@ -1413,6 +1413,9 @@ describe("moving a paused build to another account (#7732)", () => {
       "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, 'Account A', $2, $3, $4::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
       [OWNER.id, at, reset, JSON.stringify([{ kind: "weekly_all", percent, resetsAt: reset.toISOString(), model: null }])],
     );
+  /** One row of Account A's usage history: its weekly percent at `at`. */
+  const history = (db: Db, at: Date, weekly: number) =>
+    db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, 'Account A', $2, 10, $3)", [OWNER.id, at, weekly]);
 
   it("moves a build cut off mid-run in an account its own meter calls out, with no limit said and no limit_hit (#7769)", async () => {
     const { db, queue, build, tick, now } = await pausedBuild();
@@ -1421,6 +1424,10 @@ describe("moving a paused build to another account (#7732)", () => {
     expect((await queue.runningStarts()).map((one) => one.start)).toEqual([]);
     expect(await queue.movableStarts()).toEqual([]);
     const reset = new Date(now().getTime() + 3 * 86_400_000);
+    // The account ran out just after its last call, and has read out ever since.
+    await history(db, new Date(NOON.getTime() - 3_600_000), 96);
+    await history(db, new Date(NOON.getTime() + 5 * 60_000), 100);
+    await history(db, now(), 100);
     await meterRead(db, now(), reset);
     expect((await db.query("select 1 from console.account_limits")).rows).toEqual([]);
     const movable = await queue.movableStarts();
@@ -1437,6 +1444,25 @@ describe("moving a paused build to another account (#7732)", () => {
     await meterRead(db, now(), reset, 97);
     expect(await queue.movableStarts()).toEqual([]);
     await meterRead(db, new Date(now().getTime() - (METER_FRESH_MINUTES + 1) * 60_000), reset);
+    expect(await queue.movableStarts()).toEqual([]);
+  });
+
+  it("does not list a build abandoned well before its account's meter ran out on other work", async () => {
+    const { db, queue, tick, now } = await pausedBuild();
+    tick(10 * 60);
+    // Use left five hours after its last call; out from seven hours on, past the flag time after it went quiet.
+    await history(db, new Date(NOON.getTime() + 5 * 3_600_000), 60);
+    await history(db, new Date(NOON.getTime() + 7 * 3_600_000), 100);
+    await meterRead(db, now(), new Date(now().getTime() + 86_400_000));
+    expect(await queue.movableStarts()).toEqual([]);
+  });
+
+  it("does not list a silent build watching its pull request, whatever its account's meter says", async () => {
+    const { db, queue, build, checkedIn, tick, now } = await pausedBuild();
+    await checkedIn(build, "waiting_for_review", 1);
+    tick(4 * 60);
+    await history(db, new Date(NOON.getTime() + 5 * 60_000), 100);
+    await meterRead(db, now(), new Date(now().getTime() + 86_400_000));
     expect(await queue.movableStarts()).toEqual([]);
   });
 

@@ -33,8 +33,8 @@
  *   by this claim's own agent or within the flag time of its last call. So
  *   a limit the account reaches later on other work, or a stale mark that
  *   is cleared, never revives a claim that was already abandoned. A meter
- *   reading has no time it was said, so it holds a claim only while its
- *   agent's last activity is within the flag time of now.
+ *   hold holds a claim only when its agent was at work within the flag time
+ *   before the account first read 100% (account-hold.ts `meterStopped`).
  * - **Flagged:** claimed, not waiting, and no activity for the flag time
  *   (`stall_flag_hours`, settings.ts). It shows in Work's Needs you
  *   (#7646), on the issue, and in `list_board` and `get_issue`.
@@ -49,7 +49,7 @@
  *   reads it fresh from the copy and the fix rule (fixes.ts).
  */
 
-import { holdKey, laterOf, meterHolds } from "./account-hold.js";
+import { holdKey, laterOf, meterHolds, meterStopped } from "./account-hold.js";
 import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { CONSOLE_ACTOR, type Acts, type Asker } from "./github-act.js";
@@ -182,10 +182,10 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
     const said = lastBy !== null && lastGithubId !== null ? (limitOf.get(`${lastGithubId}:${lastBy}`) ?? null) : null;
     const agentAt = seenAt || startedAt ? latest(seenAt, startedAt) : null;
     const saidHolds = said && limitHolds(said, agentAt, by?.state === "limit_hit", settings) ? said.until : null;
-    // A meter hold has no time it was said, so it is what stopped this claim only while its agent was at work within the
-    // flag time: a claim abandoned days ago is not revived as paused because its account ran out since (#7769).
+    // A meter hold is what stopped this claim only when its agent was at work as the account ran out (account-hold.ts
+    // `meterStopped`, the rule paused builds read too): a claim abandoned days ago is not revived as paused (#7769).
     const metered = lastBy !== null && lastGithubId !== null ? (meter.get(holdKey(lastGithubId, lastBy)) ?? null) : null;
-    const meterHoldsIt = metered && agentAt !== null && agentAt.getTime() >= now.getTime() - settings.flagHours * HOUR ? metered : null;
+    const meterHoldsIt = metered && meterStopped(metered, agentAt, settings.flagHours, now) ? metered.until : null;
     const limit = laterOf(saidHolds, meterHoldsIt);
     // Still ahead: the claim waits on the reset. Passed: the account came back then, which is the claim's newest activity.
     const usageUntil = limit && limit.getTime() > now.getTime() && waitsOnPerson === null ? limit : null;

@@ -28,12 +28,12 @@ import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
-import { atATime } from "./settings.js";
+import { atATime, stallSettings } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, type Depth, keptBy, PLAN_OF_START, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
 import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
-import { accountHolds, holdKey, laterOf } from "./account-hold.js";
+import { holdKey, laterOf, meterHolds, meterStopped } from "./account-hold.js";
 import { onAnnounce } from "./changes.js";
 import { jobName } from "./job-list.js";
 import type { Live } from "./live.js";
@@ -432,15 +432,26 @@ export function createQueue({
    * or one silent without stopping while its account is out now, said or by its meter (#7769: an agent cut off mid-run).
    */
   const stoppedAtLimit = async (): Promise<RunningStart[]> => {
-    const [silent, days] = runningCutoffs(now());
+    const at = now();
+    const [silent, days] = runningCutoffs(at);
     const rows = (await db.query<StartRecord>(LIMIT_STOPPED_STARTS, [days, silent])).rows;
-    const at = now().getTime();
-    return (await toRunning(rows)).filter((one, i) => rows[i]?.state === "limit_hit" || (one.limitUntil !== null && one.limitUntil.getTime() > at));
+    if (rows.length === 0) return [];
+    const [meter, { flagHours }] = await Promise.all([meterHolds(db, at), stallSettings(db)]);
+    // Silent: stopped by a limit someone said that still holds, or by its meter when it was at work as the account ran
+    // out (account-hold.ts `meterStopped`, the rule Work's paused claims read too), not one abandoned before.
+    const stopped = (row: StartRecord) => {
+      if (row.state === "limit_hit") return true;
+      if (row.limit_until !== null && new Date(row.limit_until).getTime() > at.getTime()) return true;
+      const hold = meter.get(holdKey(row.account_github_id, row.account_label));
+      return hold !== undefined && meterStopped(hold, row.last_seen_at === null ? null : new Date(row.last_seen_at), flagHours, at);
+    };
+    const kept = rows.filter(stopped);
+    return kept.length ? toRunning(kept) : [];
   };
   const toRunning = async (rows: StartRecord[]): Promise<RunningStart[]> => {
     // An account out of usage by its own fresh meter reading (a window at 100%, not only past its stop line, where what
-    // runs still works) pauses what runs in it, as a limit someone said does (#7467), read as Work reads it (#7769).
-    const held = rows.length ? await accountHolds(db, now()) : new Map<string, Date>();
+    // runs still works) pauses what runs in it, as a limit someone said (each row's `limit_until`) does (#7467, account-hold.ts).
+    const held = rows.length ? await meterHolds(db, now()) : new Map<string, { until: Date }>();
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
@@ -458,7 +469,7 @@ export function createQueue({
         ...(row.resumes ? { resumes: row.resumes } : {}),
         byGithubId: Number(row.by_github_id),
         startedAt,
-        limitUntil: laterOf(row.limit_until === null ? null : new Date(row.limit_until), held.get(holdKey(row.account_github_id, row.account_label)) ?? null),
+        limitUntil: laterOf(row.limit_until === null ? null : new Date(row.limit_until), held.get(holdKey(row.account_github_id, row.account_label))?.until ?? null),
         row: num(row.queue_row),
         session,
         until,

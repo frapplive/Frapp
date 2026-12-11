@@ -1695,6 +1695,8 @@ describe("move_start, the agent door's Move to another account (#7732)", () => {
     clock = new Date(NOON.getTime() + 4 * 3_600_000);
     expect(await run("queue_list", "hub")).toMatchObject({ paused_builds: [] });
     const reset = new Date(clock.getTime() + 3 * 86_400_000);
+    // Its account ran out as it worked: the usage history reads 100% from just after its last call.
+    await db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, 'Account A', $2, 20, 100)", [OWNER.id, new Date(NOON.getTime() + 60_000)]);
     await db.query(
       "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, 'Account A', $2, $3, $4::jsonb)",
       [OWNER.id, clock, reset, JSON.stringify([{ kind: "weekly_all", percent: 100, resetsAt: reset.toISOString(), model: null }])],
