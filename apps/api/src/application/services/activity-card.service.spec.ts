@@ -1,3 +1,4 @@
+import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import { ActivityCardService } from './activity-card.service';
 import type { ActivityService } from './activity.service';
 import { ActivityStandingService } from './activity-standing.service';
@@ -340,5 +341,170 @@ describe('ActivityCardService', () => {
     // Study standing still emits the study_behind item.
     const [nudgeInput] = nudges.card.mock.calls[0];
     expect(nudgeInput.items.map((item) => item.kind)).toContain('study_behind');
+  });
+
+  it('produces identical card items to the old getStanding path across normal, disabled, and failing study fixtures', async () => {
+    const reportSpy = jest
+      .spyOn(caughtFailure, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+
+    try {
+      const runPair = async (fixture: {
+        modules?: Record<string, boolean> | null;
+        sessions?: {
+          id: string;
+          status: string;
+          total_foreground_minutes: number;
+        }[];
+        studyGoal?: number | null;
+        goalsFail?: boolean;
+        studyFails?: boolean;
+      }) => {
+        const makeStanding = () =>
+          new ActivityStandingService(
+            {
+              getActiveSemesterSince: jest.fn().mockResolvedValue(null),
+              getLeaderboard: jest.fn().mockResolvedValue([]),
+            } as never,
+            {
+              findByChapterFiltered: jest.fn().mockResolvedValue([]),
+            } as never,
+            {
+              listSessionsStartedSince: fixture.studyFails
+                ? jest.fn().mockRejectedValue(new Error('study db down'))
+                : jest.fn().mockResolvedValue(fixture.sessions ?? []),
+            } as never,
+            {
+              findByChapter: jest.fn().mockResolvedValue([]),
+            } as never,
+            {
+              getAlumniRoleId: jest.fn().mockResolvedValue(null),
+            } as never,
+            {
+              goalsForMember: fixture.goalsFail
+                ? jest.fn().mockRejectedValue(new Error('goals db down'))
+                : jest.fn().mockResolvedValue({
+                    points: 40,
+                    service: 600,
+                    study: fixture.studyGoal ?? null,
+                  }),
+            } as never,
+            {
+              findByUserAndChapter: jest.fn().mockResolvedValue({
+                user_id: 'user-1',
+                chapter_id: 'chapter-1',
+                role_ids: ['role-1'],
+              }),
+            } as never,
+            {
+              findByUserForEvents: jest.fn().mockResolvedValue([]),
+            } as never,
+            {
+              findPendingEventIdsByUser: jest.fn().mockResolvedValue([]),
+            } as never,
+          );
+
+        const runWith = async (standingArg: ActivityStandingService) => {
+          const base = setup({
+            modules: fixture.modules ?? undefined,
+          });
+          const service = new ActivityCardService(
+            base.activity as unknown as ActivityService,
+            standingArg,
+            base.chat as unknown as ChatService,
+            base.meetings as unknown as MeetingService,
+            base.nudges as unknown as MemberNudgeService,
+            base.rbac as unknown as RbacService,
+          );
+          await service.card({
+            chapterId: 'chapter-1',
+            userId: 'user-1',
+            enabledModules: fixture.modules ?? null,
+            timeZone: 'America/New_York',
+            now: NOW,
+          });
+          const [nudgeInput] = base.nudges.card.mock.calls[0] as [
+            { items: unknown[] },
+          ];
+          return nudgeInput.items;
+        };
+
+        const oldStanding = makeStanding();
+        const oldPathAdapter = {
+          getStudyStanding: async (
+            chapterId: string,
+            userId: string,
+            enabledModules: Record<string, boolean> | null,
+            options?: { weekStart?: Date; now?: Date },
+          ) => {
+            const full = await oldStanding.getStanding(
+              chapterId,
+              userId,
+              enabledModules,
+              options,
+            );
+            return full.study;
+          },
+        } as unknown as ActivityStandingService;
+
+        const oldItems = await runWith(oldPathAdapter);
+        reportSpy.mockClear();
+        const newItems = await runWith(makeStanding());
+        return { oldItems, newItems };
+      };
+
+      // Normal fixture: behind on weekly study goal.
+      const normal = await runPair({
+        sessions: [
+          { id: 's1', status: 'COMPLETED', total_foreground_minutes: 60 },
+        ],
+        studyGoal: 600,
+      });
+      expect(normal.newItems).toEqual(normal.oldItems);
+      expect(
+        (normal.newItems as { kind: string }[]).map((item) => item.kind),
+      ).toContain('study_behind');
+
+      // Hours module off: study standing is null in both paths.
+      const hoursOff = await runPair({
+        modules: { hours: false },
+        sessions: [],
+        studyGoal: 600,
+      });
+      expect(hoursOff.newItems).toEqual(hoursOff.oldItems);
+      expect(
+        (hoursOff.newItems as { kind: string }[]).map((item) => item.kind),
+      ).not.toContain('study_behind');
+
+      // Goal read fails: degrades to goal_minutes: null in both paths.
+      const goalsFail = await runPair({
+        sessions: [],
+        goalsFail: true,
+      });
+      expect(goalsFail.newItems).toEqual(goalsFail.oldItems);
+
+      // Study read fails: both paths omit study_behind and report activity-standing:study.
+      const studyFails = await runPair({
+        studyGoal: 600,
+        studyFails: true,
+      });
+      expect(studyFails.newItems).toEqual(studyFails.oldItems);
+      expect(
+        (studyFails.newItems as { kind: string }[]).map((item) => item.kind),
+      ).not.toContain('study_behind');
+      expect(reportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          level: 'error',
+          site: 'activity-standing:study',
+        }),
+      );
+      expect(reportSpy).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'activity-card-standing' }),
+      );
+    } finally {
+      reportSpy.mockRestore();
+    }
   });
 });

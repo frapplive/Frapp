@@ -31,9 +31,11 @@ import { InFlightLookups } from './in-flight-lookups';
  * **A write's handler reads afresh.** A `GET` or `HEAD` keeps its store to the
  * end. Any other method keeps it only through the guards:
  * `RequestReadsInterceptor` seals it before the handler runs, and from then on
- * every read goes to the database. So a handler that changes a membership or a
- * role and then reads it back is never handed the row as it was before its own
- * write.
+ * every read goes to the database unless the handler opens an explicit
+ * `runWithSharedReads` scope around a read-only phase (once that scope ends,
+ * reads go straight to the database again). So a handler that changes a
+ * membership or a role and then reads it back is never handed the row as it
+ * was before its own write.
  *
  * Code that runs outside a request (workers, crons, tests that build a service
  * by hand) has no store and reads straight through.

@@ -304,14 +304,17 @@ export class ActivityStandingService {
     const weekStart = options.weekStart ?? defaultWeekStart(now);
     const member = this.memberRepo.findByUserAndChapter(userId, chapterId);
     const goals = this.readGoals(chapterId, member, true);
-    const [study, resolvedGoals] = await Promise.all([
-      this.readStudy(chapterId, userId, weekStart),
-      goals,
-    ]);
-    return {
-      ...study,
-      goal_minutes: resolvedGoals.study,
-    };
+    const settled = await this.settle('study', chapterId, async () => {
+      const [study, resolvedGoals] = await Promise.all([
+        this.readStudy(chapterId, userId, weekStart),
+        goals,
+      ]);
+      return {
+        ...study,
+        goal_minutes: resolvedGoals.study,
+      };
+    });
+    return settled.ok ? settled.value : null;
   }
 
   private readGoals(

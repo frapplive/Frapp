@@ -947,5 +947,27 @@ describe('ActivityStandingService', () => {
         expect.objectContaining({ site: 'activity-standing:member' }),
       );
     });
+
+    it('returns null and reports activity-standing:study at error level when the study read fails', async () => {
+      const ctx = build({
+        goals: { points: null, service: null, study: 600 },
+      });
+      ctx.studyService.listSessionsStartedSince.mockRejectedValue(
+        new Error('study db down'),
+      );
+
+      const study = await ctx.service.getStudyStanding(CHAPTER, ME, null, {
+        now: NOW,
+      });
+
+      expect(study).toBeNull();
+      expect(reportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          level: 'error',
+          site: 'activity-standing:study',
+        }),
+      );
+    });
   });
 });
