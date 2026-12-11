@@ -181,6 +181,8 @@ export interface WorkRow {
   chips: readonly WorkChip[];
   /** What it draws while it runs; null outside Running. */
   run: WorkRun | null;
+  /** On a card answered from a chat (#7019): what the person said there, as a link to their message or their words. */
+  said?: { href: string } | { words: string };
 }
 
 export interface WorkSectionData {

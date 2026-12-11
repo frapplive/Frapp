@@ -305,6 +305,22 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
     expect(rowEl("answered-5").textContent).toContain("Short · octo-owner");
   });
 
+  it("draws what the person said under a go passed on from a chat: a link to their message, or their words (#7019)", async () => {
+    const done = (rows: WorkRow[]): WorkData => ({ ...WAITS, sections: [{ key: "done", title: "Done today", empty: "Nothing merged or answered today.", folded: false, rows }] });
+    await opened(
+      "/work",
+      undefined,
+      done([
+        waitRow("answered-6", { number: 61, title: "Build the plan for #61?", href: "/issues/61", mark: { symbol: "ok", word: "Answered" }, detail: "Picked in chat: Build it, relayed by Paul Personal", said: { href: "https://claude.ai/chat/abc" } }),
+        waitRow("answered-7", { number: 62, title: "Build the plan for #62?", href: "/issues/62", mark: { symbol: "ok", word: "Answered" }, detail: "Picked in chat: Build it, relayed by Paul Personal", said: { words: "Go ahead" } }),
+      ]),
+    );
+    const linked = within(rowEl("answered-6")).getByRole("link", { name: "their message" });
+    expect(linked.getAttribute("href")).toBe("https://claude.ai/chat/abc");
+    expect(rowEl("answered-6").textContent).toContain("Picked in chat: Build it, relayed by Paul Personal");
+    expect(rowEl("answered-7").textContent).toContain("Said: “Go ahead”");
+  });
+
   it("presses every button it added, each landing or posting where its label says", async () => {
     const { asked, router } = await opened(
       "/work",

@@ -397,7 +397,11 @@ describe("the tools, and the exception for an incident", () => {
     const { db, fired, run, refused, cards } = await desk([incidentItem(20), incidentItem(21)]);
     // #21: a plan from a session no investigation was bound to (written straight into the tables) is never built.
     const stray = await plan(db, 21, "o".repeat(43), minutesAgo(5));
-    expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "build", plan: stray.plan })).toBe("#21 is a live alert: only a fix an investigation found is built on it.");
+    // Its card is open, so start_agent points at answer_card (#7019); the go passed on there is refused as the alert it is.
+    expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "build", plan: stray.plan })).toMatch(/waits on card \d+\. Pass on the person's pick with answer_card/);
+    const strayCard = await cards.forPlan(Number(stray.plan));
+    expect(await refused("answer_card", "p".repeat(43), { card: strayCard?.id, option: 1, said: "Go." })).toBe("#21 is a live alert: only a fix an investigation found is built on it.");
+    expect(await cards.forPlan(Number(stray.plan))).toMatchObject({ state: "open", said: null, relayedBy: null });
     expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "plan" })).toMatch(/live alert/);
 
     // #20: investigated, its finding posted, then the recommended option picked on its card.

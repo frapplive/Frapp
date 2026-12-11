@@ -108,12 +108,36 @@ export function cardView(card: Card, reader: Pick<Person, "githubId" | "owner"> 
   };
 }
 
-/** What an answered card says of its answer, in a line. */
+/** What an answered card says of its answer, in a line: "Picked in chat: …, relayed by …" when a chat passed it on (#7019). */
 export function answerLine(card: Card): string {
   const { picked, text } = answerOf(card);
-  if (picked) return picked;
-  if (text) return `Something else: ${text.length > 160 ? `${text.slice(0, 160)}…` : text}`;
+  const relayed = card.relayedBy ? `, relayed by ${card.relayedBy.label}` : "";
+  if (picked) return card.relayedBy ? `Picked in chat: ${picked}${relayed}` : picked;
+  if (text) {
+    const words = text.length > 160 ? `${text.slice(0, 160)}…` : text;
+    return card.relayedBy ? `Answered in chat: ${words}${relayed}` : `Something else: ${words}`;
+  }
   return "Built from the issue's page";
+}
+
+/** The most of a person's relayed words an answered row shows; the card keeps them whole. */
+const SAID_SHOWN = 160;
+
+/**
+ * What the person said in the chat whose answer was passed on (#7019), as an answered row draws it: a link to their
+ * message when `said` is an https address, else their words, cut short. Null when nothing was said.
+ */
+export function saidOf(card: Pick<Card, "said">): { href: string } | { words: string } | null {
+  const said = card.said?.trim();
+  if (!said) return null;
+  if (/^https:\/\/\S+$/.test(said)) {
+    try {
+      return { href: new URL(said).href };
+    } catch {
+      // Not an address after all: shown as the words it is.
+    }
+  }
+  return { words: said.length > SAID_SHOWN ? `${said.slice(0, SAID_SHOWN)}…` : said };
 }
 
 /**

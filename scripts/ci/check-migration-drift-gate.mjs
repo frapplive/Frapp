@@ -43,8 +43,11 @@
 // minutes ago is instantly "24h overdue" by that measure, so every PR opened in
 // the minutes after a migration merge would go red while the apply is still
 // running. This gate instead asks git when the file actually landed on main
-// (`git log -1 --first-parent --format=%ct`), which is precisely "how long has
-// staging had to catch up". Default grace is 30 minutes, far shorter than a
+// (`git log -1 --first-parent`), which is precisely "how long has staging had
+// to catch up". Under the merge queue (#4795) a commit's own time is when the
+// queue built it, up to its whole CI run before it reached main, so in CI the
+// landing time comes from main's branch activity instead (`readLandings`,
+// 2026-12-10). Default grace is 30 minutes, far shorter than a
 // working day. In CI it has to cover the whole chain from merge to snapshot:
 // CI on main, `Deploy staging` (whose `deploy` job applies it) and the publish
 // that run triggers. From a CI push run's creation to the end of the Deploy
@@ -128,6 +131,9 @@
 //                                finish time, `running` or `unknown`. Anything
 //                                but `none`, unset included, counts as overtaken.
 //   DRIFT_GATE_MAIN_REF        — optional, default "origin/main"
+//   DRIFT_GATE_LANDINGS        — optional: a file holding main's branch
+//                                activity list (when each commit reached
+//                                main); without it grace runs from commit time
 //   DRIFT_GATE_GRACE_MINUTES   — optional, default 30
 //   DRIFT_GATE_DEPLOY_ALLOWANCE_MINUTES — optional, default 90: how long after
 //                                its merge a migration past grace may read as
@@ -143,7 +149,7 @@
 //       not be read); or staging could not be read
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 
 import {
   fetchAppliedMigrations,
@@ -178,6 +184,33 @@ export function defaultRunGit(args) {
 }
 
 /**
+ * When each commit reached main, from GitHub's branch activity list
+ * (`GET /repos/{owner}/{repo}/activity?ref=refs/heads/main`), which the
+ * workflow saves to the file named by `DRIFT_GATE_LANDINGS`. Returns a Map of
+ * commit SHA to landing time in ms. Missing or unreadable input yields an
+ * empty Map, and each migration then falls back to its commit time: the old
+ * behaviour, which only errs early (a commit is never on main before it was
+ * made), so the gate gets no laxer for it.
+ */
+export function readLandings(path, { readFile = (p) => readFileSync(p, "utf8"), warn = console.warn } = {}) {
+  const landings = new Map();
+  if (!path) return landings;
+  try {
+    const entries = JSON.parse(readFile(path));
+    if (!Array.isArray(entries)) throw new Error("not a list");
+    for (const entry of entries) {
+      const ms = Date.parse(entry?.timestamp);
+      if (typeof entry?.after !== "string" || !Number.isFinite(ms)) continue;
+      // The newest landing wins when a SHA appears twice (a force-push back).
+      if (!(landings.get(entry.after) > ms)) landings.set(entry.after, ms);
+    }
+  } catch (thrown) {
+    warn(`::warning::Could not read main's landing times from ${path} (${thrown.message}); dating migrations by commit time instead.`);
+  }
+  return landings;
+}
+
+/**
  * Every versioned migration present at `ref`, with the commit time at which it
  * landed there.
  *
@@ -186,7 +219,7 @@ export function defaultRunGit(args) {
  * undatable migration is reported rather than silently forgiven, because the
  * whole failure this gate exists to prevent is a migration nobody remembers.
  */
-export function readMigrationsAtRef({ ref, runGit = defaultRunGit }) {
+export function readMigrationsAtRef({ ref, runGit = defaultRunGit, landings = new Map() }) {
   const listing = runGit([
     "ls-tree",
     "-r",
@@ -221,12 +254,22 @@ export function readMigrationsAtRef({ ref, runGit = defaultRunGit }) {
         "log",
         "-1",
         "--first-parent",
-        "--format=%ct",
+        "--format=%H %ct",
         ref,
         "--",
         path,
       ]).trim();
-      if (/^\d+$/.test(stamp)) landedMs = Number(stamp) * 1000;
+      const match = /^(?:([0-9a-f]{7,64}) )?(\d+)$/.exec(stamp);
+      if (match) {
+        // A merge queue commit's own time is when the queue BUILT it, not
+        // when it reached `ref`: the queue's CI runs in between, and on
+        // 2026-12-10 3f15f3e was stamped 22:32:30Z but landed on main at
+        // 23:00:32Z, so its migration read 28 minutes into a 30-minute grace
+        // before any deploy could start, and every run in the next few
+        // minutes went red. When main's push history knows the commit, that
+        // landing time wins (see `readLandings`).
+        landedMs = landings.get(match[1]) ?? Number(match[2]) * 1000;
+      }
     } catch {
       // Leave null — see the conservative-null note above.
     }
@@ -558,13 +601,14 @@ export async function runDriftGate({
   snapshotBehind = false,
   stagingDeploy = null,
   runGit = defaultRunGit,
+  landings = new Map(),
   fetchImpl = fetch,
   sleepImpl = sleep,
   log = console.log,
   error = console.error,
   onSummary = writeSummary,
 }) {
-  const main = readMigrationsAtRef({ ref: mainRef, runGit });
+  const main = readMigrationsAtRef({ ref: mainRef, runGit, landings });
   log(`  ${main.length} migration(s) on ${mainRef}.`);
 
   // Zero migrations on main is not a legitimate state for this repo, and
@@ -762,6 +806,7 @@ export function driftGateOptions(source, env = process.env) {
     snapshotBehind: source.snapshotBehind,
     stagingDeploy: source.stagingDeploy,
     mainRef: env.DRIFT_GATE_MAIN_REF || DEFAULT_MAIN_REF,
+    landings: readLandings(env.DRIFT_GATE_LANDINGS),
     graceMinutes: Number(env.DRIFT_GATE_GRACE_MINUTES || DEFAULT_GRACE_MINUTES),
     allowanceMinutes: Number(
       env.DRIFT_GATE_DEPLOY_ALLOWANCE_MINUTES || DEFAULT_DEPLOY_ALLOWANCE_MINUTES,

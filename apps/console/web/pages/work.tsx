@@ -250,6 +250,20 @@ function Row({ row, tied, marked, open, busy, said, drag, presses, menu }: RowPr
         <span className="mt el" title={row.detail}>
           {row.detail}
         </span>
+        {row.said ? (
+          <span className="mt el" title={"words" in row.said ? row.said.words : row.said.href}>
+            {"words" in row.said ? (
+              <>Said: “{row.said.words}”</>
+            ) : (
+              <>
+                Said in{" "}
+                <a href={row.said.href} target="_blank" rel="noreferrer">
+                  their message
+                </a>
+              </>
+            )}
+          </span>
+        ) : null}
       </span>
       {row.track.length ? (
         <span className="wt">
