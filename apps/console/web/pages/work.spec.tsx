@@ -24,6 +24,8 @@ const CARD: DecisionCard = {
   returned: null,
   carryOn: null,
   pull: null,
+  claims: [],
+  claimsMissing: null,
   changes: [],
   youWillSee: [],
   size: [],

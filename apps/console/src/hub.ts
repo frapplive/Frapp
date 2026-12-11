@@ -142,6 +142,21 @@ const CHANNELS: readonly string[] = ["dev"];
 
 export const channelExists = (name: string) => CHANNELS.includes(name);
 
+/** The general developer channel: a report on an issue with no epic, or an epic with no channel, goes here (owner, 2026-12-05, #6866). */
+export const FALLBACK_CHANNEL = "dev";
+
+/**
+ * Which channel each epic's reports go to (#7617): the one place to add a row once the Hub has a channel per epic (#6866
+ * step 1). Empty while it has only #dev. The agent never picks a channel: the console picks it from the issue's epic.
+ */
+const EPIC_CHANNELS: ReadonlyMap<number, string> = new Map();
+
+/** The channel a report on an issue under `epic` goes to: its epic's, else the general developer channel. */
+export const channelForEpic = (epic: number | null, map: ReadonlyMap<number, string> = EPIC_CHANNELS): string => {
+  const mapped = epic === null ? undefined : map.get(epic);
+  return mapped && channelExists(mapped) ? mapped : FALLBACK_CHANNEL;
+};
+
 export async function message(db: Db, id: number): Promise<HubMessage | null> {
   const { rows } = await db.query<MessageRecord>(`select ${COLUMNS} from console.hub_messages where id = $1`, [id]);
   return rows[0] ? toMessage(rows[0]) : null;

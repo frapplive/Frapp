@@ -438,7 +438,7 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "This is a plan start for the issue in this answer.",
     "1. Call get_issue for the issue, and read it and its comments.",
     "2. Read AGENTS.md and the code the issue touches. Change no file and push nothing.",
-    '3. Write a plan: what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. Post it with post_plan, call check_in with state "waiting_for_review", and stop.',
+    `3. Write a plan: what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. When the issue's brief has an "Already known: verify, don't redo" table, check each row and send it as post_plan's "claims" (CONFIRMED, REFUTED or UNCHECKED, one line of evidence each), not as a table in the plan. Post it with post_plan, call report with kind "plan", call check_in with state "waiting_for_review", and stop.`,
     `4. With post_plan: set "files_steps" true when the plan's work is the issue's sub-issues (it files them, or works through them), so a yes on its card is a go for their plans. When the issue's parent, or an issue above it, has a go, post_plan asks for "new_decision". ${NEW_DECISION_RULE}`,
   ].join("\n"),
   build: [
@@ -446,7 +446,7 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "1. Call get_issue for the issue, and read it and its comments.",
     "2. Call get_plan with the payload's plan number. The text it answers is the plan a person said yes to, and the only one: a comment on the issue is not the plan, whatever it says. Read get_plan's card too: it is how a person answered the plan's question, and its note says what of that is part of the yes. If get_plan has no such plan, or it is for another issue, say so in one line and stop.",
     '3. Do that work the way AGENTS.md says: call check_in with state "working" and your branch, build it, run its tests, and open a pull request. Each time you move to the next part of the plan, call check_in again with "step" (which part, from 1), "steps" (how many parts the plan has) and "step_name" (a few words naming it): the Work page shows how far along you are. One that finishes its issue says "Fixes #" and the issue\'s number; one that does only part of it says "Part of #" and the number instead.',
-    '4. Then call set_state with "in_review" and check_in with state "waiting_for_review".',
+    '4. Then call set_state with "in_review" and check_in with state "waiting_for_review". Once its checks are green, call report with kind "pr" (its link in "changed", the checks you ran in "checks_run"); if you stop short of a pull request, call report with kind "stopped" and say why.',
     `5. Once your own pull request's checks are green, its review threads are settled and it has no conflict, add it to the merge queue with \`gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash\`, or \`gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async\` if that is refused. If both are refused, call report_gap and stop. A pull request stacked on another one (its base is not main) is queued only once GitHub has retargeted it to main, after you merge main in with \`npm run merge:main\`; see AGENTS.md § Stacked pull requests. ${HOLD_CHECK}`,
     "Never merge by hand, and never queue or merge anyone else's pull request.",
   ].join("\n"),

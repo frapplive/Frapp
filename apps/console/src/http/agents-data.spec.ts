@@ -104,6 +104,8 @@ const card = {
   relayedBy: null,
   askedAt: at(30),
   facts: { outcome: null, changes: [], youWillSee: [], pull: null, size: null },
+  claims: [],
+  claimsMissing: false,
   pull: null,
   returned: null,
   carryOn: false,

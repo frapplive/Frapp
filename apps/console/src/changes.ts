@@ -95,7 +95,7 @@ const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
  * "no call for N minutes" reads; that waits for the next change that names
  * `agents`, or the read's ceiling.
  */
-const LISTS_BY_TOOL: Record<string, readonly Area[]> = { add_comment: ["issues", "pulls"] };
+const LISTS_BY_TOOL: Record<string, readonly Area[]> = { add_comment: ["issues", "pulls"], report: ["issues", "pulls"] };
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
   // A check-in "done" also withdraws the session's open ask cards (#6887).
@@ -124,6 +124,8 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   get_start: ["agents"],
   create_issue: TRACKER,
   add_comment: TRACKER,
+  // A report is a comment, and a message to whoever briefed the agent (report.ts, #7617).
+  report: [...TRACKER, "talk"],
   set_priority: TRACKER,
   set_state: TRACKER,
   set_hold: TRACKER,

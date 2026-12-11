@@ -124,6 +124,8 @@ const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
     relayedBy: null,
     askedAt: ago(10),
     facts: { outcome: null, changes: [], youWillSee: [], size: null },
+    claims: [],
+    claimsMissing: false,
     pull: null,
     returned: null,
     carryOn: false,
