@@ -14,6 +14,8 @@ import {
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
+import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import type { ChatMessage } from "@repo/chat-core/types";
 import {
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
@@ -30,6 +32,7 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
+import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
 
 /** How near the top an older page starts loading, in pixels. */
@@ -53,6 +56,10 @@ export function Timeline({
   rows,
   heldCount,
   kit,
+  byId,
+  receipt,
+  albumOffer,
+  addingAgendaId = null,
   mark,
   onMarkRead,
   hasOlder,
@@ -71,6 +78,14 @@ export function Timeline({
   /** Messages from blocked members held back from these rows. */
   heldCount: number;
   kit: RowKit;
+  /** Loaded messages by id, used to resolve reply parents at the row boundary. */
+  byId?: ReadonlyMap<string, ChatMessage>;
+  /** Single-row read receipt for the viewer's last message in a DM. */
+  receipt?: { messageId: string; status: ConversationReadStatus } | null;
+  /** Single-row photo-burst album offer anchored to one message. */
+  albumOffer?: { anchorId: string; kit: AlbumOfferKit } | null;
+  /** Message id currently being added to the meeting agenda, if any. */
+  addingAgendaId?: string | null;
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
@@ -334,6 +349,23 @@ export function Timeline({
           {rows.map((decorated, index) => {
             const { row } = decorated;
             const key = row.message.client_message_id;
+            const replyParent = byId
+              ? row.message.reply_to_id
+                ? (byId.get(row.message.reply_to_id) ?? null)
+                : null
+              : undefined;
+            const rowReceipt =
+              receipt !== undefined
+                ? row.message.id === receipt?.messageId
+                  ? receipt.status
+                  : null
+                : undefined;
+            const rowAlbumOffer =
+              albumOffer !== undefined
+                ? row.message.id === albumOffer?.anchorId
+                  ? albumOffer.kit
+                  : null
+                : undefined;
             return (
               <Fragment key={key}>
                 {decorated.startsDay ? (
@@ -346,6 +378,10 @@ export function Timeline({
                     startsRun={decorated.startsRun || unread.dividerKey === key}
                     tombstone={row.visibility === "tombstone"}
                     lit={row.message.id === landingId}
+                    replyParent={replyParent}
+                    receipt={rowReceipt}
+                    albumOffer={rowAlbumOffer}
+                    agendaPending={addingAgendaId === row.message.id}
                     kit={kit}
                   />
                 </div>

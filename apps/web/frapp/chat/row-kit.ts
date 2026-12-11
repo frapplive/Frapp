@@ -2,10 +2,18 @@ import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
+import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { MenuEntry } from "../ui/menu";
 import type { AgendaOfferKit } from "./agenda-offer";
 import type { AlbumOfferKit } from "./album-offer";
 import type { ForwardedFacts } from "./forwarded-card";
+
+/** What the channel's next meeting hands rows that may show an agenda line. */
+export type RowAgendaKit = {
+  meeting: ChannelMeetingEvent;
+  onAdd: (message: ChatMessage) => void;
+  onOpen: () => void;
+};
 
 /** What every row of one conversation shares, made once by the pane. */
 export type RowKit = {
@@ -51,6 +59,8 @@ export type RowKit = {
   reactionsOf: (message: ChatMessage) => ReactionState;
   /** The message a reply answers, where it is loaded. */
   quoteOf: (message: ChatMessage) => { name: string; text: string } | null;
+  /** Formats a reply's already-resolved parent message into its quote. */
+  quoteFor?: (parent: ChatMessage) => { name: string; text: string };
   /**
    * The message's menu: the five rows and More (`messageMenu`). `photos` are
    * the message's photos where its row has read them, for Download (#7567).
@@ -113,4 +123,9 @@ export type RowKit = {
    * on every other message, and outside a channel's own conversation.
    */
   agendaOfferOf?: (message: ChatMessage) => AgendaOfferKit | null;
+  /**
+   * The channel's next meeting context for rows eligible for an agenda offer
+   * or already on the agenda, so only those rows subscribe to the 30s clock.
+   */
+  agenda?: RowAgendaKit | null;
 };

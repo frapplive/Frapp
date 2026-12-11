@@ -41,7 +41,6 @@ function people() {
     useRowPeople({
       channelId: "c1",
       messages: [],
-      byId: new Map(),
       blockState: READY,
       viewerId: "u1",
     }),

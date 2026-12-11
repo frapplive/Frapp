@@ -325,7 +325,7 @@ describe("a message that didn't send", () => {
 });
 
 describe("Download photo's photos (#7567)", () => {
-  it("hands the menu the photos its files read holds, and reads none for a message without files", () => {
+  it("hands the menu the photos its files read holds once opened, and reads none for a message without files", async () => {
     const menuOf = vi.fn(() => []);
     files.read.mockReturnValueOnce({
       data: [
@@ -347,6 +347,10 @@ describe("Download photo's photos (#7567)", () => {
     });
     draw(message({ attachment_count: 2 }), { menuOf });
     expect(files.read).toHaveBeenCalledWith("general", "m1", true);
+    expect(menuOf).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Message actions" }),
+    );
     expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), [
       expect.objectContaining({
         id: "a1",
@@ -358,6 +362,10 @@ describe("Download photo's photos (#7567)", () => {
     menuOf.mockClear();
     draw(message(), { menuOf });
     expect(files.read).not.toHaveBeenCalled();
+    expect(menuOf).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Message actions" }),
+    );
     expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), undefined);
   });
 });
