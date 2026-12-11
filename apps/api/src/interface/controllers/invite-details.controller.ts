@@ -60,7 +60,7 @@ export class InviteDetailsController {
     summary:
       "An invite link's chapter, sender, role and whether it still works, with no account needed",
     description:
-      "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). No full names.",
+      "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.",
   })
   @ApiOkResponse({ type: InviteDetailsResponseDto })
   @ApiNotFoundResponse({

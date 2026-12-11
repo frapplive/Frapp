@@ -9,12 +9,18 @@ import {
   useMyPermissions,
   usePendingInvites,
 } from "@repo/hooks";
-import { JOIN_WORDS } from "@repo/validation";
+import {
+  JOIN_WORDS,
+  SHELL_WORDS,
+  START_COUNCIL_ENTRY,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
 import {
   CREATE_CHAPTER_PATH,
   shouldSkipJoinForMember,
 } from "@/lib/auth/join-visit";
-import { HOME_PATH, JOIN_PATH } from "../../routes";
+import { useLeaveAccount } from "../../gate/use-leave-account";
+import { HOME_PATH, JOIN_PATH, START_COUNCIL_PATH } from "../../routes";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { ErrorCard } from "../../ui/states";
@@ -29,7 +35,9 @@ import { OtherLinkForm } from "./other-link-form";
  * chapter"): Frapp is speaking, so the house is the gold outline. Any invite
  * sent to the account's verified email shows first, each one opening its
  * own house; then Paste a link; then a quiet Start a chapter, so a brother
- * can't start a second Northfield by accident. Replaces today's `/join`
+ * can't start a second Northfield by accident, and Start a council beside it
+ * (#5933). Sign out closes the page, as today's "Signed in as" line offers
+ * it, for an account signed in as the wrong person. Replaces today's `/join`
  * without an invite, and the chapter switcher's Join another chapter.
  *
  * The proxy signs a visitor in before this page (only an invite link opens
@@ -45,12 +53,19 @@ export function NoChapter() {
   const me = useCurrentUser({ enabled: signedIn });
   const chapters = useAccessibleChapters({ enabled: signedIn });
   const permissions = useMyPermissions({ enabled: signedIn });
-  const offers = usePendingInvites(signedIn ? (session.user?.id ?? null) : null);
+  const offers = usePendingInvites(
+    signedIn ? (session.user?.id ?? null) : null,
+  );
   const [pasting, setPasting] = useState(false);
+  const [leaveFailed, setLeaveFailed] = useState(false);
+  const leave = useLeaveAccount({ onFailed: () => setLeaveFailed(true) });
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   const settled =
-    signedIn && !chapters.isLoading && !offers.isLoading && !permissions.isLoading;
+    signedIn &&
+    !chapters.isLoading &&
+    !offers.isLoading &&
+    !permissions.isLoading;
   const hasAccess =
     (Array.isArray(permissions.data?.permissions)
       ? permissions.data.permissions.length
@@ -71,7 +86,9 @@ export function NoChapter() {
   useEffect(() => {
     // The proxy only lets a signed-out visit through with an invite.
     if (session.state === "signed-out") {
-      window.location.replace(`/sign-in?redirectTo=${encodeURIComponent(JOIN_PATH)}`);
+      window.location.replace(
+        `/sign-in?redirectTo=${encodeURIComponent(JOIN_PATH)}`,
+      );
     }
   }, [session.state]);
 
@@ -100,7 +117,9 @@ export function NoChapter() {
         <JoinHeading
           gold
           eyebrow={JOIN_WORDS.noChapterEyebrow}
-          title={current ? JOIN_WORDS.anotherTitle : JOIN_WORDS.noChapterTitle(first)}
+          title={
+            current ? JOIN_WORDS.anotherTitle : JOIN_WORDS.noChapterTitle(first)
+          }
           line={current ? JOIN_WORDS.anotherLine(current) : null}
         />
       }
@@ -166,6 +185,36 @@ export function NoChapter() {
               <a href={CREATE_CHAPTER_PATH}>{JOIN_WORDS.startChapter}</a>
             </Button>
           )}
+          {current ? null : (
+            <Button
+              asChild
+              variant="quiet"
+              className="fr:w-full fr:border-transparent fr:bg-transparent"
+            >
+              {/* A council's officer starts it the same way (#5933). */}
+              <a href={START_COUNCIL_PATH}>{START_COUNCIL_ENTRY.action}</a>
+            </Button>
+          )}
+          <Button
+            variant="quiet"
+            size="small"
+            className="fr:self-center fr:border-transparent fr:bg-transparent"
+            pending={leave.leaving === "sign-out"}
+            onClick={() => {
+              setLeaveFailed(false);
+              void leave.signOut();
+            }}
+          >
+            {SHELL_WORDS.signOut}
+          </Button>
+          {leaveFailed ? (
+            <p
+              role="alert"
+              className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+            >
+              {TERMS_PROMPT_COPY.signOutFailed}
+            </p>
+          ) : null}
         </>
       }
     />

@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
     isPending: false,
     isError: false,
   },
+  signOut: vi.fn(async () => undefined),
+  deleteAccount: vi.fn(async () => undefined),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -25,13 +27,32 @@ vi.mock("@repo/hooks", async () => {
     }),
     useListChapters: () => state.chapters,
     usePendingInvites: () => state.offers,
+    useDeleteAccount: () => ({
+      mutateAsync: state.deleteAccount,
+      isPending: false,
+    }),
   };
 });
 vi.mock("@/lib/auth-session", () => ({
-  useAuthSession: () => ({ status: state.status, userId: "u-jordan" }),
+  useAuthSession: () => ({
+    status: state.status,
+    userId: "u-jordan",
+    signOut: state.signOut,
+  }),
 }));
 
-import { JOIN_WORDS } from "@repo/validation";
+import { ACCOUNT_PAGE_WORDS } from "@repo/hooks";
+import {
+  DELETE_ACCOUNT_WORDS,
+  JOIN_WORDS,
+  SHELL_WORDS,
+  START_COUNCIL_ENTRY,
+} from "@repo/validation";
+import {
+  peekRememberedInviteToken,
+  rememberInviteToken,
+  resetRememberedInviteForTests,
+} from "@/lib/onboarding/invite-token";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
@@ -107,5 +128,38 @@ describe("the phone's join with no invite in hand", () => {
     state.status = "unauthenticated";
     draw();
     expect(router.replace).toHaveBeenCalledWith("/sign-in");
+  });
+  it("Start a council sits beside Start a chapter (#5933)", async () => {
+    draw();
+    await press.press(START_COUNCIL_ENTRY.action);
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/create-chapter",
+      params: { kind: "council" },
+    });
+  });
+
+  it("Sign out forgets the account's remembered invite and ends the session", async () => {
+    resetRememberedInviteForTests();
+    rememberInviteToken("tok-old");
+    draw();
+    await press.press(SHELL_WORDS.signOut);
+    expect(peekRememberedInviteToken()).toBeNull();
+    expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("Delete account asks first, then deletes and signs out (Apple 5.1.1(v), #2295)", async () => {
+    draw();
+    await press.press(ACCOUNT_PAGE_WORDS.deleteAccount);
+    expect(state.deleteAccount).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(DELETE_ACCOUNT_WORDS.title);
+    // The page's button, then the dialog's confirming press, same words.
+    const confirms = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === DELETE_ACCOUNT_WORDS.confirm,
+    );
+    await act(async () => confirms.at(-1)!.props.onPress());
+    expect(state.deleteAccount).toHaveBeenCalledTimes(1);
+    expect(state.signOut).toHaveBeenCalledTimes(1);
   });
 });

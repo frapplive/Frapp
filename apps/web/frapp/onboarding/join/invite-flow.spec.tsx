@@ -27,6 +27,11 @@ const state = vi.hoisted(() => ({
   params: new URLSearchParams("token=tok-1"),
   phone: null as null | "ios" | "android",
   startOAuth: vi.fn(async () => ({ error: null, handedOff: false })),
+  activeChapter: null as string | null,
+  ownHouse: undefined as unknown,
+  qr: vi.fn<(url: string, options?: unknown) => Promise<string>>(
+    async () => "data:image/png;base64,qr",
+  ),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -50,6 +55,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAskForNewLink: () => ({ mutateAsync: state.ask, isPending: false }),
   useInviteFunnel: () => state.record,
   useInviteCardViewed: () => undefined,
+  useActiveChapterId: () => state.activeChapter,
+  useHouse: (options?: { enabled?: boolean }) => ({
+    data: options?.enabled === false ? undefined : state.ownHouse,
+  }),
 }));
 vi.mock("./join-session", () => ({
   useJoinSession: () => ({ ...state.session, recheck: state.recheck }),
@@ -77,10 +86,15 @@ vi.mock("@/lib/supabase/client", () => ({
   createSupabaseBrowserClient: () => ({ auth: {} }),
 }));
 vi.mock("../../shell/confirm-drop-uploads", () => ({
-  useConfirmDropUploads: () => ({ confirmDrop: async () => true, dialog: null }),
+  useConfirmDropUploads: () => ({
+    confirmDrop: async () => true,
+    dialog: null,
+  }),
 }));
 vi.mock("qrcode", () => ({
-  default: { toDataURL: async () => "data:image/png;base64,qr" },
+  default: {
+    toDataURL: (url: string, options?: unknown) => state.qr(url, options),
+  },
 }));
 
 const { InviteFlow } = await import("./invite-flow");
@@ -110,8 +124,20 @@ function card(overrides: Record<string, unknown> = {}) {
     house: {
       classes: [{ id: "f26", name: "Fall 2026" }],
       members: [
-        { id: "m1", initials: "OA", avatar_url: null, pledge_class_id: "f26", joined_at: RECENT },
-        { id: "m2", initials: "WN", avatar_url: null, pledge_class_id: "f26", joined_at: RECENT },
+        {
+          id: "m1",
+          initials: "OA",
+          avatar_url: null,
+          pledge_class_id: "f26",
+          joined_at: RECENT,
+        },
+        {
+          id: "m2",
+          initials: "WN",
+          avatar_url: null,
+          pledge_class_id: "f26",
+          joined_at: RECENT,
+        },
       ],
       invited_pending: 2,
     },
@@ -137,6 +163,8 @@ beforeEach(() => {
   state.me = undefined;
   state.memberships = [];
   state.phone = null;
+  state.activeChapter = null;
+  state.ownHouse = undefined;
   showCard();
 });
 
@@ -151,24 +179,34 @@ describe("a live link someone shared", () => {
     expect(
       screen.getByRole("heading", { name: "Marcus saved you a seat." }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Northfield · State University")).toBeInTheDocument();
+    expect(
+      screen.getByText("Northfield · State University"),
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Marcus H., Treasurer · November 28"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(JOIN_WORDS.homeLine(2, 4)),
-    ).toBeInTheDocument();
+    expect(screen.getByText(JOIN_WORDS.homeLine(2, 4))).toBeInTheDocument();
     for (const way of [JOIN_WORDS.apple, JOIN_WORDS.google, JOIN_WORDS.email]) {
       expect(screen.getByRole("button", { name: way })).toBeInTheDocument();
     }
-    expect(screen.getByText(JOIN_WORDS.termsPlaceholder, { exact: false })).toBeInTheDocument();
+    expect(
+      screen.getByText(JOIN_WORDS.termsPlaceholder, { exact: false }),
+    ).toBeInTheDocument();
     // A laptop offers the phone too.
-    expect(await screen.findByText(JOIN_WORDS.phoneInsteadTitle)).toBeInTheDocument();
+    expect(
+      await screen.findByText(JOIN_WORDS.phoneInsteadTitle),
+    ).toBeInTheDocument();
+    // The code carries the same link a copy button mints (`mintJoinUrl`).
+    expect(state.qr.mock.calls[0]?.[0]).toBe(
+      `${window.location.origin}/join?token=tok-1`,
+    );
   });
 
   it("marks this browser before Apple takes the page, to join on the way back", async () => {
     render(<InviteFlow token="tok-1" />);
-    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.apple }));
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.apple }),
+    );
     expect(state.startOAuth).toHaveBeenCalledWith(
       expect.anything(),
       "apple",
@@ -240,7 +278,9 @@ describe("the other invite cases (N-InviteStates)", () => {
     expect(
       screen.getByRole("heading", { name: JOIN_WORDS.noSharerTitle }),
     ).toBeInTheDocument();
-    expect(screen.getByText("From Northfield · 47 members")).toBeInTheDocument();
+    expect(
+      screen.getByText("From Northfield · 47 members"),
+    ).toBeInTheDocument();
   });
 
   it("joining months later counts the newest class", () => {
@@ -266,7 +306,9 @@ describe("the other invite cases (N-InviteStates)", () => {
     expect(
       screen.getByRole("heading", { name: JOIN_WORDS.expiredTitle }),
     ).toBeInTheDocument();
-    expect(screen.getByText(JOIN_WORDS.expiredLine("Marcus H."))).toBeInTheDocument();
+    expect(
+      screen.getByText(JOIN_WORDS.expiredLine("Marcus H.")),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/are home/)).toBeNull();
     expect(
       document.querySelector('[data-house-state="greyed"]'),
@@ -274,20 +316,35 @@ describe("the other invite cases (N-InviteStates)", () => {
     // Signed out on a laptop: asking needs an account, so the ways in open.
     const ask = deadInviteCopy(card({ state: "expired" }) as never).ask;
     await userEvent.click(screen.getByRole("button", { name: ask }));
-    expect(screen.getByRole("button", { name: JOIN_WORDS.apple })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: JOIN_WORDS.apple }),
+    ).toBeInTheDocument();
+  });
+
+  it("a member's dead copy names, line and button alike, the officer the ask reaches", () => {
+    // Marcus shared his copy of the link Paul made; the ask notifies Paul.
+    showCard({ state: "expired", house: null, invited_by: "Paul Carlson" });
+    render(<InviteFlow token="tok-1" />);
+    expect(
+      screen.getByText(JOIN_WORDS.expiredLine("Paul")),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Ask Paul for a new link" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Marcus can send/)).toBeNull();
   });
 
   it("an expired link on a phone texts the sharer with the ask typed", () => {
     state.phone = "android";
     showCard({ state: "expired", house: null });
     render(<InviteFlow token="tok-1" />);
-    expect(
-      screen.getByRole("link", { name: "Text Marcus" }),
-    ).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Text Marcus" })).toHaveAttribute(
       "href",
       "sms:?&body=Can%20you%20send%20me%20a%20new%20Northfield%20link%3F",
     );
-    expect(screen.getByRole("button", { name: JOIN_WORDS.haveLink })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: JOIN_WORDS.haveLink }),
+    ).toBeInTheDocument();
   });
 
   it("someone already in the chapter sees their room lit and opens it, never signing in again", async () => {
@@ -309,6 +366,51 @@ describe("the other invite cases (N-InviteStates)", () => {
     expect(state.select).toHaveBeenCalledWith("ch1");
     expect(state.replace).toHaveBeenCalledWith("/messages");
     expect(state.redeem).not.toHaveBeenCalled();
+  });
+
+  it("a member on a dead link still sees their own house lit, with its counts", () => {
+    state.session = { state: "signed-in", user: { id: "u1" } };
+    state.me = { id: "u1", display_name: "Jordan Reyes" };
+    state.memberships = [{ chapter_id: "ch1", member_id: "m1" }];
+    state.activeChapter = "ch1";
+    state.ownHouse = {
+      viewer_member_id: "m1",
+      classes: [{ id: "f26", name: "Fall 2026" }],
+      members: [
+        {
+          id: "m1",
+          user_id: "u1",
+          display_name: "Jordan Reyes",
+          avatar_url: null,
+          pledge_class_id: "f26",
+          joined_at: RECENT,
+        },
+        {
+          id: "m2",
+          user_id: "u2",
+          display_name: "Owen Avery",
+          avatar_url: null,
+          pledge_class_id: "f26",
+          joined_at: RECENT,
+        },
+        {
+          id: "m3",
+          user_id: "u3",
+          display_name: "Wes Nolan",
+          avatar_url: null,
+          pledge_class_id: "f26",
+          joined_at: RECENT,
+        },
+      ],
+      invited_pending: 1,
+    };
+    showCard({ state: "expired", house: null });
+    render(<InviteFlow token="tok-1" />);
+    expect(document.querySelector('[data-house-state="lit"]')).not.toBeNull();
+    expect(screen.getByText(JOIN_WORDS.homeCount(3, 4))).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: JOIN_WORDS.open("Northfield") }),
+    ).toBeInTheDocument();
   });
 
   it("a link that isn't an invite says so and takes another", () => {

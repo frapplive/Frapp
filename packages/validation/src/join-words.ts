@@ -9,9 +9,11 @@
  * name and an initial ("Marcus H."), as the invite card serves them.
  */
 
-/** "Marcus" from "Marcus H.", for the shorter lines. */
+import { firstNameOf } from "./name-parts";
+
+/** "Marcus" from "Marcus H.", for the shorter lines (`firstNameOf`). */
 function firstWord(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name;
+  return firstNameOf(name) ?? name.trim();
 }
 
 /** "November 28": the day a link was shared, as the boards write it. */

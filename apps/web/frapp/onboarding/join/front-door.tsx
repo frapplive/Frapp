@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { JOIN_WORDS } from "@repo/validation";
 import { curve, motion, timing } from "@repo/theme/tokens";
 import { Button } from "../../ui/button";
@@ -18,7 +24,9 @@ function subscribeReduced(notify: () => void) {
 function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(
     subscribeReduced,
-    () => typeof window !== "undefined" && !!window.matchMedia?.(REDUCE_QUERY).matches,
+    () =>
+      typeof window !== "undefined" &&
+      !!window.matchMedia?.(REDUCE_QUERY).matches,
     () => true,
   );
 }
@@ -53,13 +61,22 @@ export function FrontDoor({
   const leaf = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLDivElement>(null);
   const opened = useRef(false);
+  // The parent's callbacks live in refs so a parent re-render (the door
+  // flag being written, the profile cache updating) never restarts the
+  // swing or the timer.
+  const onOpenRef = useRef(onOpen);
+  const onInsideRef = useRef(onInside);
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+    onInsideRef.current = onInside;
+  });
 
   const openDoor = useCallback(() => {
     if (opened.current) return;
     opened.current = true;
     setOpen(true);
-    onOpen();
-  }, [onOpen]);
+    onOpenRef.current();
+  }, []);
 
   // Opens by itself after the beat.
   useEffect(() => {
@@ -75,8 +92,15 @@ export function FrontDoor({
     if (!reduced && typeof leaf.current?.animate === "function") {
       animations.push(
         leaf.current.animate(
-          [{ transform: "perspective(600px) rotateY(0deg)" }, { transform: "perspective(600px) rotateY(-78deg)" }],
-          { duration: motion.signature.duration, easing: settle, fill: "forwards" },
+          [
+            { transform: "perspective(600px) rotateY(0deg)" },
+            { transform: "perspective(600px) rotateY(-78deg)" },
+          ],
+          {
+            duration: motion.signature.duration,
+            easing: settle,
+            fill: "forwards",
+          },
         ),
       );
       if (light.current) {
@@ -93,18 +117,20 @@ export function FrontDoor({
     const wait = reduced
       ? timing.frontDoorBeat
       : motion.context.duration + motion.signature.duration;
-    const timer = window.setTimeout(onInside, wait);
+    const timer = window.setTimeout(() => onInsideRef.current(), wait);
     return () => {
       window.clearTimeout(timer);
       for (const animation of animations) animation.cancel();
     };
-  }, [open, reduced, onInside]);
+  }, [open, reduced]);
 
   // Reduced motion: the last frame, still.
   const still = open && reduced;
   return (
     <div className="fr:relative fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-8 fr:overflow-hidden">
-      <h1 className="fr:m-0 fr:text-display fr:text-text">{JOIN_WORDS.doorTitle(firstName)}</h1>
+      <h1 className="fr:m-0 fr:text-display fr:text-text">
+        {JOIN_WORDS.doorTitle(firstName)}
+      </h1>
       <div aria-hidden="true" className="fr:flex fr:items-end fr:gap-6">
         <div
           data-front-door={open ? "open" : "shut"}

@@ -18,12 +18,11 @@
  * finishes anything.
  */
 
+import { calendarDayKey, dayDividerLabel } from "@repo/chat-core/grouping";
+import { firstNameOf } from "@repo/validation";
+
 export type JoinStep =
-  | "invite"
-  | "your-room"
-  | "notifications"
-  | "front-door"
-  | "chapter";
+  "invite" | "your-room" | "notifications" | "front-door" | "chapter";
 
 export type JoinPlatform = "web" | "phone";
 
@@ -46,7 +45,10 @@ export function joinStepsFor({
 }
 
 /** The step after `step`, or "chapter" once there is none. */
-export function nextJoinStep(steps: readonly JoinStep[], step: JoinStep): JoinStep {
+export function nextJoinStep(
+  steps: readonly JoinStep[],
+  step: JoinStep,
+): JoinStep {
   const index = steps.indexOf(step);
   return index < 0 ? "chapter" : (steps[index + 1] ?? "chapter");
 }
@@ -62,11 +64,12 @@ export function finishesOnboarding(
   return questions[questions.length - 1] === step;
 }
 
-/** "Jordan" from "Jordan Reyes": how the flow speaks to the person. */
-export function joinFirstName(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/)[0];
-  return first ? first : null;
-}
+/**
+ * "Jordan" from "Jordan Reyes": how the flow speaks to the person. The same
+ * function as `firstNameOf` in `@repo/validation`, kept under the join
+ * flow's name for its callers.
+ */
+export const joinFirstName = firstNameOf;
 
 /**
  * "Text Marcus" on a dead link (`N-InviteStates`): Messages opens with the
@@ -146,4 +149,36 @@ export function placeMovedIn(
     placed.set(index, [...(placed.get(index) ?? []), arrival]);
   }
   return placed;
+}
+
+/**
+ * Where the tiles placed before one row (or after the last) sit among the
+ * day lines: each tile goes under its own day, with a day line over the
+ * first tile of a day the row above didn't carry, and the row below skips
+ * its own day line when a tile already drew it. `prevAt` is the row above
+ * (none at the top of the history), `rowAt` the row below (none after the
+ * last). Placement is by the oldest-first index (`placeMovedIn`).
+ */
+export function arrivalDays(
+  arrivals: readonly MovedIn[],
+  prevAt: string | undefined,
+  rowAt: string | undefined,
+): {
+  tiles: { arrival: MovedIn; dayLine: string | null }[];
+  rowDayDrawn: boolean;
+} {
+  const above = prevAt === undefined ? null : calendarDayKey(prevAt);
+  let day = above;
+  const tiles = [...arrivals]
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((arrival) => {
+      const own = calendarDayKey(arrival.at);
+      const dayLine =
+        own !== null && own !== day ? dayDividerLabel(arrival.at) : null;
+      if (own !== null) day = own;
+      return { arrival, dayLine };
+    });
+  const rowDayDrawn =
+    rowAt !== undefined && day !== above && calendarDayKey(rowAt) === day;
+  return { tiles, rowDayDrawn };
 }

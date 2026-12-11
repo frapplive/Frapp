@@ -1,18 +1,29 @@
 import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
+  ACCOUNT_PAGE_WORDS,
   joinFirstName,
   useCurrentUser,
   useListChapters,
   usePendingInvites,
 } from "@repo/hooks";
-import { JOIN_WORDS } from "@repo/validation";
+import {
+  JOIN_WORDS,
+  SHELL_WORDS,
+  START_COUNCIL_ENTRY,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
+import { useDeleteAccountDialog } from "../../settings/delete-account-dialog";
+import { space } from "../../theme";
 import { HOME_PATH } from "../../shell/places";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Group, Row } from "../../ui/row";
 import { ErrorCard } from "../../ui/states";
+import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
 import { joinFlowPath } from "./join-paths";
@@ -30,17 +41,36 @@ const SIGN_IN_PATH = "/sign-in";
  * the house is the gold outline. Any invite sent to the account's verified
  * email shows first, each opening its own house; then Paste a link; then a
  * quiet Start a chapter, so a brother can't start a second Northfield by
- * accident. A member here for another chapter gets "Open <chapter>" in its
- * place. Replaces today's s02 question for a previewer.
+ * accident, and Start a council beside it (#5933). A member here for
+ * another chapter gets "Open <chapter>" in their place. Sign out and Delete
+ * account close the page, as on today's s02: an account with no chapter
+ * can't reach Settings, and Apple asks that an account made in the app can
+ * be deleted in it (5.1.1(v), #2295). Replaces today's s02 question for a
+ * previewer.
  */
 export function NoChapter() {
   const router = useRouter();
-  const { status, userId } = useAuthSession();
+  const { status, userId, signOut } = useAuthSession();
   const signedIn = status === "authenticated";
   const me = useCurrentUser({ enabled: signedIn });
   const chapters = useListChapters({ enabled: signedIn });
   const offers = usePendingInvites(signedIn ? userId : null);
   const [pasting, setPasting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // The remembered invite was this account's, not the next one's.
+  const out = async () => {
+    setLeaving(true);
+    consumeRememberedInviteToken();
+    try {
+      await signOut();
+    } catch {
+      toast({ line: TERMS_PROMPT_COPY.signOutFailed });
+    } finally {
+      setLeaving(false);
+    }
+  };
+  const deleting = useDeleteAccountDialog({ onDeleted: out });
 
   // Only an invite opens joining signed out; with none, sign in first.
   useEffect(() => {
@@ -135,17 +165,54 @@ export function NoChapter() {
               }}
             />
           ) : (
-            <Button
-              wide
-              label={JOIN_WORDS.startChapter}
-              onPress={() => {
-                endJoinFlow();
-                router.push(CREATE_CHAPTER_PATH);
-              }}
-            />
+            <>
+              <Button
+                wide
+                label={JOIN_WORDS.startChapter}
+                onPress={() => {
+                  endJoinFlow();
+                  router.push(CREATE_CHAPTER_PATH);
+                }}
+              />
+              {/* A council's officer starts it the same way (#5933). */}
+              <Button
+                wide
+                label={START_COUNCIL_ENTRY.action}
+                onPress={() => {
+                  endJoinFlow();
+                  router.push({
+                    pathname: CREATE_CHAPTER_PATH,
+                    params: { kind: "council" },
+                  });
+                }}
+              />
+            </>
           )}
+          <View style={styles.leave}>
+            <Button
+              label={SHELL_WORDS.signOut}
+              pending={leaving}
+              onPress={() => void out()}
+            />
+            <Button
+              variant="quietDanger"
+              label={ACCOUNT_PAGE_WORDS.deleteAccount}
+              pending={leaving}
+              onPress={deleting.ask}
+            />
+          </View>
+          {deleting.dialog}
         </>
       }
     />
   );
 }
+
+const styles = StyleSheet.create({
+  leave: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: space[2],
+    marginTop: space[2],
+  },
+});

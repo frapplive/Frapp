@@ -15,6 +15,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import {
+  arrivalDays,
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
@@ -123,6 +124,26 @@ export function Timeline({
         : null,
     [rows, movedIn, hasOlder],
   );
+  // Each tile under its own day: before the row's day line when it moved in
+  // on the day above, with a day line of its own when its day is new.
+  const movedInBefore = (index: number) => {
+    const placed = tiles?.get(index);
+    if (!placed) return { tiles: null, rowDayDrawn: false };
+    const { tiles: drawn, rowDayDrawn } = arrivalDays(
+      placed,
+      rows[index - 1]?.row.message.created_at,
+      rows[index]?.row.message.created_at,
+    );
+    return {
+      rowDayDrawn,
+      tiles: drawn.map(({ arrival, dayLine }) => (
+        <Fragment key={`moved-in:${arrival.id}`}>
+          {dayLine ? <DayLine label={dayLine} /> : null}
+          <MovedInTile arrival={arrival} />
+        </Fragment>
+      )),
+    };
+  };
   const [awayFromBottom, setAwayFromBottom] = useState(false);
 
   const newRows = useMemo<NewMessagesRow[]>(
@@ -355,14 +376,13 @@ export function Timeline({
           {rows.map((decorated, index) => {
             const { row } = decorated;
             const key = row.message.client_message_id;
+            const arrivals = movedInBefore(index);
             return (
               <Fragment key={key}>
-                {decorated.startsDay ? (
+                {arrivals.tiles}
+                {decorated.startsDay && !arrivals.rowDayDrawn ? (
                   <DayLine label={dayDividerLabel(row.message.created_at)} />
                 ) : null}
-                {tiles?.get(index)?.map((arrival) => (
-                  <MovedInTile key={`moved-in:${arrival.id}`} arrival={arrival} />
-                ))}
                 {unread.dividerKey === key ? <NewLine /> : null}
                 <div data-row-index={index}>
                   <MessageRow
@@ -376,9 +396,7 @@ export function Timeline({
               </Fragment>
             );
           })}
-          {tiles?.get(rows.length)?.map((arrival) => (
-            <MovedInTile key={`moved-in:${arrival.id}`} arrival={arrival} />
-          ))}
+          {movedInBefore(rows.length).tiles}
           {footer}
         </div>
       </div>

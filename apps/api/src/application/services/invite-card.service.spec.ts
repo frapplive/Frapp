@@ -53,7 +53,11 @@ function resident(
   };
 }
 
-/** Invite card before sign-in (#6560): faces only for a live link, no full names. */
+/**
+ * Invite card before sign-in (#6560): faces only for a live link, and no
+ * full names in the sharer or the house. `invited_by` (the officer who made
+ * the invite) is still sent whole, because shipped builds read it.
+ */
 describe('InviteCardService', () => {
   let cardFacts: jest.Mock;
   let houseRead: jest.Mock;
@@ -174,6 +178,24 @@ describe('InviteCardService', () => {
     expect(json).not.toContain('user-a');
   });
 
+  it("sends the facts' invited_by as it is, and only the sharer is shortened", async () => {
+    cardFacts.mockResolvedValue({
+      details: details({ invited_by: 'Dana Whitfield' }),
+      live: true,
+      sharerUserId: 'user-7',
+    });
+
+    const card = await service.read('tok', NOW);
+
+    // The officer who made the invite, whole: shipped builds read it.
+    expect(card.invited_by).toBe('Dana Whitfield');
+    expect(card.sharer).toMatchObject({
+      first_name: 'Marcus',
+      last_initial: 'H',
+    });
+    expect(JSON.stringify(card)).not.toContain('Hale');
+  });
+
   it('names the sharer by first name and last initial, with their office and signed face', async () => {
     const card = await service.read('tok', NOW);
 
@@ -271,5 +293,17 @@ describe('inFraternalOrder', () => {
       'c2-z',
       'none',
     ]);
+  });
+
+  it('orders two classless members by last name, not by a stored place', async () => {
+    // Both rank past every class; their places count for nothing there.
+    const ordered = inFraternalOrder(
+      [
+        resident('zed', { last_name: 'Zimmer', fraternal_position: 1 }),
+        resident('al', { last_name: 'Adams', fraternal_position: 2 }),
+      ],
+      [{ id: 'c1', name: 'c1' }],
+    );
+    expect(ordered.map((member) => member.id)).toEqual(['al', 'zed']);
   });
 });

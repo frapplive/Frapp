@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   FlatList,
@@ -10,6 +17,7 @@ import {
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import {
+  arrivalDays,
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
@@ -295,6 +303,31 @@ export function Timeline({
   const heldId = kit.heldId ?? null;
   const { wrap, heldRow, room } = useHeldInView(heldId, jumpToMessage);
 
+  // Each tile under its own day: before the row's day line when it moved
+  // in on the day above, with a day line of its own when its day is new.
+  // `index` is oldest-first, as `placeMovedIn` places them.
+  const movedInBefore = useCallback(
+    (index: number) => {
+      const placed = tiles?.get(index);
+      if (!placed) return { tiles: null, rowDayDrawn: false };
+      const { tiles: drawn, rowDayDrawn } = arrivalDays(
+        placed,
+        rows[index - 1]?.row.message.created_at,
+        rows[index]?.row.message.created_at,
+      );
+      return {
+        rowDayDrawn,
+        tiles: drawn.map(({ arrival, dayLine }) => (
+          <Fragment key={`moved-in:${arrival.id}`}>
+            {dayLine ? <DayLine label={dayLine} /> : null}
+            <MovedInTile arrival={arrival} />
+          </Fragment>
+        )),
+      };
+    },
+    [tiles, rows],
+  );
+
   const dividerKey = unread.dividerKey;
   const renderItem = useCallback(
     ({ item, index }: { item: Item; index: number }) => {
@@ -307,14 +340,13 @@ export function Timeline({
         (newer !== undefined &&
           newer.row.message.client_message_id === dividerKey);
       const held = item.row.message.id === heldId;
+      const arrivals = movedInBefore(items.length - 1 - index);
       return (
         <View ref={held ? heldRow : undefined} collapsable={false}>
-          {item.startsDay ? (
+          {arrivals.tiles}
+          {item.startsDay && !arrivals.rowDayDrawn ? (
             <DayLine label={dayDividerLabel(item.row.message.created_at)} />
           ) : null}
-          {tiles?.get(items.length - 1 - index)?.map((arrival) => (
-            <MovedInTile key={`moved-in:${arrival.id}`} arrival={arrival} />
-          ))}
           {dividerKey === key ? <NewLine /> : null}
           <MessageRow
             message={item.row.message}
@@ -327,7 +359,7 @@ export function Timeline({
         </View>
       );
     },
-    [dividerKey, items, kit, landingId, heldId, heldRow, tiles],
+    [dividerKey, items, kit, landingId, heldId, heldRow, movedInBefore],
   );
 
   // The member sent: back to the newest, at once, before their message
@@ -390,9 +422,7 @@ export function Timeline({
         // message is held.
         ListHeaderComponent={
           <>
-            {tiles?.get(rows.length)?.map((arrival) => (
-              <MovedInTile key={`moved-in:${arrival.id}`} arrival={arrival} />
-            ))}
+            {movedInBefore(rows.length).tiles}
             {room > 0 ? (
               <View style={{ height: room }} testID="held-room" />
             ) : null}

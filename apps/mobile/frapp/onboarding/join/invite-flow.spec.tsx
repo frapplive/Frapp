@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
+import * as ExpoLinking from "expo-linking";
 
 type Read = {
   data: unknown;
@@ -29,6 +30,8 @@ const state = vi.hoisted(() => ({
   openURL: vi.fn(async () => undefined),
   oauth: vi.fn(async () => undefined),
   record: vi.fn(),
+  activeChapter: null as string | null,
+  ownHouse: undefined as unknown,
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -48,6 +51,10 @@ vi.mock("@repo/hooks", async () => {
     useRedeemInvite: () => ({ mutateAsync: state.redeem }),
     useInviteFunnel: () => state.record,
     useInviteCardViewed: () => undefined,
+    useActiveChapterId: () => state.activeChapter,
+    useHouse: (options?: { enabled?: boolean }) => ({
+      data: options?.enabled === false ? undefined : state.ownHouse,
+    }),
   };
 });
 vi.mock("@/lib/auth-session", () => ({
@@ -71,7 +78,11 @@ vi.mock("@/lib/onboarding/invite-visit", () => ({
 
 import { JOIN_WORDS } from "@repo/validation";
 import {
+  keepInviteThroughSignOut,
+  peekInviteTokenFromLink,
   peekRememberedInviteThen,
+  peekRememberedInviteToken,
+  rememberInviteToken,
   resetRememberedInviteForTests,
 } from "@/lib/onboarding/invite-token";
 import { pressByLabel } from "@/test/press-by-label";
@@ -152,6 +163,9 @@ describe("the phone's join from an invite", () => {
     state.details = read(card());
     state.me = read(undefined);
     state.chapters = read(undefined);
+    state.activeChapter = null;
+    state.ownHouse = undefined;
+    vi.mocked(ExpoLinking.useURL).mockReturnValue(null);
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -263,5 +277,67 @@ describe("the phone's join from an invite", () => {
     const words = draw();
     expect(words).toContain(JOIN_WORDS.unknownTitle);
     expect(words).toContain(JOIN_WORDS.pasteLabel);
+  });
+  it("a member on a dead link still sees their own house lit, with its counts", () => {
+    state.status = "authenticated";
+    state.me = read({ id: "u-jordan", display_name: "Jordan Reyes" });
+    state.chapters = read([{ chapter_id: "ch-north", member_id: "m-1" }]);
+    state.activeChapter = "ch-north";
+    state.ownHouse = {
+      viewer_member_id: "m-1",
+      classes: [{ id: "class-fall", name: "Fall 2026" }],
+      members: ["m-1", "m-2", "m-3"].map((id, index) => ({
+        id,
+        user_id: `u-${index}`,
+        display_name: `Member ${index}`,
+        avatar_url: null,
+        pledge_class_id: "class-fall",
+        joined_at: RECENT,
+      })),
+      invited_pending: 1,
+    };
+    state.details = read(card({ state: "expired", house: null }));
+    const words = draw();
+    expect(words).toContain(JOIN_WORDS.homeCount(3, 4));
+    expect(words).toContain(JOIN_WORDS.open("Northfield"));
+  });
+
+  it("marks the link that opened the app handled, so it never brings the invite back", () => {
+    const link = "frapp://join?token=tok-north";
+    vi.mocked(ExpoLinking.useURL).mockReturnValue(link);
+    draw();
+    expect(peekInviteTokenFromLink(link)).toBeNull();
+  });
+
+  it("leaves another invite's launch link alone", () => {
+    const link = "frapp://join?token=tok-other";
+    vi.mocked(ExpoLinking.useURL).mockReturnValue(link);
+    draw();
+    expect(peekInviteTokenFromLink(link)).toBe("tok-other");
+  });
+
+  it("closing the card forgets the invite, so it never reopens", () => {
+    rememberInviteToken("tok-north");
+    draw();
+    act(() => tree!.unmount());
+    tree = undefined;
+    expect(peekRememberedInviteToken()).toBeNull();
+  });
+
+  it("closing it while a sign-in from here is out keeps the invite, marked", async () => {
+    draw();
+    await press.press(JOIN_WORDS.apple);
+    act(() => tree!.unmount());
+    tree = undefined;
+    expect(peekRememberedInviteToken()).toBe("tok-north");
+    expect(peekRememberedInviteThen()).toBe("join");
+  });
+
+  it("closing it for Sign in another way keeps the invite (#5775)", () => {
+    draw();
+    keepInviteThroughSignOut("tok-north");
+    act(() => tree!.unmount());
+    tree = undefined;
+    expect(peekRememberedInviteToken()).toBe("tok-north");
   });
 });

@@ -16,6 +16,7 @@ import {
  */
 const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
+  myLink: null as { token: string } | null,
   give: vi.fn(),
   showRole: vi.fn(),
   classes: [] as { id: string; name: string }[],
@@ -64,6 +65,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  useMyChapterLinkShare: () => ({ data: state.myLink }),
   usePledgeClasses: () => ({ data: state.classes }),
   usePledgeClassOrder: () => ({
     read: { data: state.classes },
@@ -157,6 +159,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.dir = directory();
   state.classes = [];
+  state.myLink = null;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -164,6 +167,17 @@ afterEach(() => {
 });
 
 describe("the Directory on the phone", () => {
+  it("lets a member who can't invite copy their own link (#6560)", async () => {
+    state.myLink = { token: "tok-mine" };
+    await draw();
+    await press(/^More for/);
+    await press(WORDS.copyLink);
+    const { setStringAsync } = await import("expo-clipboard");
+    expect(setStringAsync).toHaveBeenCalledWith(
+      expect.stringMatching(/\/join\?token=tok-mine$/),
+    );
+  });
+
   it("shows Actives and Alumni with their counts, and Invited only to someone who can invite", async () => {
     await draw();
     expect(text()).toContain(WORDS.actives);

@@ -16,8 +16,10 @@ import { FrappRoot } from "../root/frapp-root";
  * account read: the one signed-out visit that reaches a page here is an
  * invite link, which the proxy lets through to `/join` so the invite's
  * house shows before sign-in (`isInviteVisit` in `proxy.ts`); every other
- * address here the proxy signs in first. Nothing a signed-out visitor sees
- * here is a member's: the invite card is public, token-scoped.
+ * address here the proxy signs in first. What a signed-out visitor sees here
+ * is the invite card (public, token-scoped, `POST /v1/invites/details`): on a
+ * live link, the members' faces and initials in the house, and the sharer's
+ * first name, last initial and office; never a member's full name.
  */
 export function StandaloneGate({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);

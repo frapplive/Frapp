@@ -46,6 +46,7 @@ import {
   type GiveRoleMode,
 } from "./give-role-mode";
 import { InviteSheet } from "./invite-sheet";
+import { useMyLinkItem } from "./my-link";
 import { InvitedList } from "./invited-list";
 import { OfficeList } from "./office-list";
 import { DIRECTORY_SORT_PARAM, ORDER_SORT } from "./order-path";
@@ -121,7 +122,9 @@ export function DirectoryScreen({
 
   const views = directoryViews(dir);
 
+  const myLink = useMyLinkItem(dir.can.invite);
   const more = [
+    ...(myLink ? [myLink] : []),
     ...(dir.can.invite && list !== "invited"
       ? [
           {

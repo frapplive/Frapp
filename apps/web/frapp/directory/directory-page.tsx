@@ -42,6 +42,7 @@ import {
 } from "./give-role-mode";
 import { InviteDialog } from "./invite-dialog";
 import { InvitedList } from "./invited-list";
+import { useMyLinkItem } from "./my-link";
 import { ProfilePane } from "../profile/profile-pane";
 import { MemberPane } from "./member-pane";
 import { MemberRows } from "./member-rows";
@@ -127,6 +128,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   );
 
   const views = directoryViews(dir);
+  const myLink = useMyLinkItem(dir.can.invite);
 
   const member =
     openId && dir.status === "ready" ? (
@@ -198,13 +200,18 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
               ) : undefined
             }
             more={
-              dir.can.giveRole && list !== "invited"
+              myLink || (dir.can.giveRole && list !== "invited")
                 ? [
-                    {
-                      label: WORDS.giveRoleToSeveral,
-                      icon: <UserPlus />,
-                      onSelect: mode.enter,
-                    },
+                    ...(myLink ? [myLink] : []),
+                    ...(dir.can.giveRole && list !== "invited"
+                      ? [
+                          {
+                            label: WORDS.giveRoleToSeveral,
+                            icon: <UserPlus />,
+                            onSelect: mode.enter,
+                          },
+                        ]
+                      : []),
                   ]
                 : undefined
             }

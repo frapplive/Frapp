@@ -20,6 +20,7 @@ import {
   type HouseState,
 } from "./house-layout";
 import type { InviteDetails, InviteLinkState } from "./invite-card";
+import { houseInputFrom, type House } from "./use-house";
 
 /** Who saved the visitor a seat: never a full name before sign-in. */
 export type InviteSharer = components["schemas"]["InviteSharerDto"];
@@ -32,12 +33,13 @@ export type InviteHouse = components["schemas"]["InviteHouseDto"];
  * - `live`: "<Sharer> saved you a seat", the house lit.
  * - `no-sharer`: a live link nobody shared, or whose sharer has left: the
  *   chapter's mark speaks instead.
- * - `months-later`: a live link into a house that filled up long ago: the
- *   newest class's line ("Spring 2027 class · 3 of 5 have moved in").
+ * - `months-later`: a live link into a house whose newest class moved in
+ *   long ago: that class's line ("Spring 2027 class · 3 of 5 have moved in").
  * - `expired`: any link that doesn't work (`state` says which), drawn grey
  *   with no counts and no faces; "Text <sharer>" asks for a new one.
  * - `already-member`: the signed-in visitor is already in the chapter: their
- *   room lit, "Open <chapter>", never a second sign-in.
+ *   room lit, "Open <chapter>", never a second sign-in. Drawn from their own
+ *   house (`ownHouse`) when the caller has it, so a dead link still shows it.
  */
 export type JoinInviteCase =
   | "live"
@@ -47,9 +49,9 @@ export type JoinInviteCase =
   | "already-member";
 
 /**
- * How long ago the house's first member moved in before a joiner counts as
- * joining "months later": two months, past a whole rush. Derived, not a
- * board's number.
+ * How long ago the newest class's first member moved in before a joiner
+ * counts as joining "months later": two months, past a whole rush. Derived,
+ * not a board's number.
  */
 export const MONTHS_LATER_DAYS = 60;
 
@@ -103,27 +105,47 @@ function residentOf(room: InviteHouse["members"][number]): HouseResident {
   };
 }
 
-function newestClassOf(
-  house: InviteHouse,
-): JoinInvite["newestClass"] {
+/** What the class reads need of a house: the card's, or the member's own. */
+type ClassedHouse = {
+  classes: readonly { id: string; name: string }[];
+  members: readonly { pledge_class_id: string | null; joined_at: string }[];
+  invited_pending: number;
+};
+
+/** The newest class with anyone in it, and its members. */
+function newestFilledClass(house: ClassedHouse) {
   for (let index = house.classes.length - 1; index >= 0; index -= 1) {
     const klass = house.classes[index]!;
-    const movedIn = house.members.filter(
+    const rooms = house.members.filter(
       (room) => room.pledge_class_id === klass.id,
-    ).length;
-    if (movedIn > 0) {
-      return {
-        name: klass.name,
-        movedIn,
-        of: movedIn + house.invited_pending,
-      };
-    }
+    );
+    if (rooms.length > 0) return { klass, rooms };
   }
   return null;
 }
 
-function filledLongAgo(house: InviteHouse, now: Date): boolean {
-  const times = house.members
+function newestClassOf(house: ClassedHouse): JoinInvite["newestClass"] {
+  const newest = newestFilledClass(house);
+  if (!newest) return null;
+  const movedIn = newest.rooms.length;
+  return {
+    name: newest.klass.name,
+    movedIn,
+    // An approximation: the invites still waiting are the chapter's, not
+    // this class's, because an invite carries no class. They're counted here
+    // since a joiner most likely lands in the newest class.
+    of: movedIn + house.invited_pending,
+  };
+}
+
+/**
+ * Whether the joiner comes "months later": the newest class's first member
+ * moved in `MONTHS_LATER_DAYS` or more ago. The newest class, not the
+ * chapter's oldest member, or every established chapter would read as months
+ * later and the live line ("N of M are home") would never show.
+ */
+function filledLongAgo(house: ClassedHouse, now: Date): boolean {
+  const times = (newestFilledClass(house)?.rooms ?? [])
     .map((room) => Date.parse(room.joined_at))
     .filter(Number.isFinite);
   if (times.length === 0) return false;
@@ -134,18 +156,43 @@ function filledLongAgo(house: InviteHouse, now: Date): boolean {
  * The join flow's invite case from the card (`useInviteDetails`), plus the
  * house to draw. `viewerMemberId` is the signed-in visitor's membership in
  * the card's chapter (`details.chapter_id`), when they already have one:
- * that is the already-member case, with their own room lit. Everyone else
- * gets a seat by the door on the unlabelled floor, since an invite carries
- * no class.
+ * that is the already-member case, with their own room lit. `ownHouse` is
+ * that member's own house (`useHouse`, `GET /v1/house`): given, the
+ * already-member case draws from it, lit with their room and its counts,
+ * whatever the link's state; without it, from the card. Everyone else gets
+ * a seat by the door on the unlabelled floor, since an invite carries no
+ * class.
  */
 export function joinInviteFrom(
   details: Pick<InviteDetails, "state" | "sharer" | "house">,
-  options: { viewerMemberId?: string | null; now?: Date } = {},
+  options: {
+    viewerMemberId?: string | null;
+    ownHouse?: House | null;
+    now?: Date;
+  } = {},
 ): JoinInvite {
   const now = options.now ?? new Date();
   const viewerMemberId = options.viewerMemberId ?? null;
   const live = details.state === "live";
   const sharer = details.sharer;
+  const ownHouse = viewerMemberId ? (options.ownHouse ?? null) : null;
+  if (viewerMemberId && ownHouse) {
+    return {
+      case: "already-member",
+      state: details.state,
+      sharer,
+      sharerName: inviteSharerName(sharer),
+      house: houseInputFrom(ownHouse, {
+        viewer: { memberId: viewerMemberId },
+      }),
+      houseState: "lit",
+      home: {
+        home: ownHouse.members.length,
+        of: ownHouse.members.length + ownHouse.invited_pending,
+      },
+      newestClass: newestClassOf(ownHouse),
+    };
+  }
   const house = live ? details.house : null;
 
   const input: HouseInput = house

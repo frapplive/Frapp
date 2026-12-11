@@ -548,15 +548,23 @@ ungated by `tests/proxy.spec.ts` and kept out of the shell's table and the membe
 previewing browser sees them in the new look; signing out clears the cookie, so a tester checks
 them signed in. Every prospect keeps today's `(public)` pages until the flip.
 
-Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has a page that is
-signed in but **outside the shell**: Start a council at `/start-council`, which a founder may open
-with no chapter yet. It lives in its own route group, `app/(frapp)/(standalone)/x/<route>/page.tsx`,
-under a layout with the new tree's root and the preview gate but not the app gate (which sends an
-account with no space to `/join`) and no shell; the page draws its own window. It joins through
-`NEW_FRAPP_ROUTES`, but has no line in `SHELL_PAGES`: the way-back walk names it in `NEW_TREE_OWES`,
-and the address walk in `NEW_TREE_OUTSIDE_DASHBOARD`, since today's page is an `(auth)` page the
-address table doesn't walk. The flip deletes today's `app/(auth)/start-council/` with the rest of
-today's council pages, or its address collides with this one once the `/x` prefix goes.
+Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has pages
+**outside the shell**: Start a council at `/start-council`, which a founder may open with no chapter
+yet, and, since Cutover 4.2 ([#6560](https://github.com/frapplive/Frapp/issues/6560)), joining:
+`/join`, the invite card, and `/welcome`, the steps after it. They live in their own route group,
+`app/(frapp)/(standalone)/x/<route>/page.tsx`, under a layout (`StandaloneGate`) with the new tree's
+root but not the app gate (which sends an account with no space to `/join`) and no shell; each page
+draws its own window. Signed in, the gate is the preview switch, as everywhere else. Signed out it
+draws on the cookie alone, reading nothing of an account, because the switch lives on the account:
+the one signed-out visit that reaches a page here is an invite link, which the proxy lets through to
+`/join` (`isInviteVisit`) so the invite's house shows before sign-in; every other address here signs
+in first. What that public card carries is the token-scoped `POST /v1/invites/details`: faces and
+initials, the sharer's first name and initial, no member's full name but the inviting officer's
+(`spec/behavior/onboarding.md`). These pages join through `NEW_FRAPP_ROUTES`, but have no line in
+`SHELL_PAGES`: the way-back walk names them in `NEW_TREE_OWES`, and the address walk in
+`NEW_TREE_OUTSIDE_DASHBOARD`, since today's pages are `(auth)` pages the address table doesn't walk.
+The flip deletes today's `app/(auth)/start-council/` with the rest of today's council pages, and
+today's join pages with theirs, or their addresses collide with these once the `/x` prefix goes.
 
 **On the phone, since the shell's phone half ([#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell there too, and no tab opens today's app. The new routes are one

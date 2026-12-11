@@ -62,13 +62,22 @@ export function FrontDoor({
   const opened = useRef(false);
   const swing = useSharedValue(0);
   const light = useSharedValue(0);
+  // The parent's callbacks live in refs so a parent re-render (the door
+  // flag being written, the steps changing) never restarts the swing or
+  // the timer.
+  const onOpenRef = useRef(onOpen);
+  const onInsideRef = useRef(onInside);
+  useEffect(() => {
+    onOpenRef.current = onOpen;
+    onInsideRef.current = onInside;
+  });
 
   const openDoor = useCallback(() => {
     if (opened.current) return;
     opened.current = true;
     setOpen(true);
-    onOpen();
-  }, [onOpen]);
+    onOpenRef.current();
+  }, []);
 
   // Opens by itself after the beat.
   useEffect(() => {
@@ -95,9 +104,9 @@ export function FrontDoor({
     const wait = reduced
       ? timing.frontDoorBeat
       : motion.context.duration + motion.signature.duration;
-    const timer = setTimeout(onInside, wait);
+    const timer = setTimeout(() => onInsideRef.current(), wait);
     return () => clearTimeout(timer);
-  }, [open, reduced, onInside, swing, light]);
+  }, [open, reduced, swing, light]);
 
   const leafStyle = useAnimatedStyle(() => ({
     opacity: reduced && swing.value === 1 ? opacity.hidden : opacity.shown,

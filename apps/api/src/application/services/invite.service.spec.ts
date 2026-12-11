@@ -4059,6 +4059,35 @@ describe('InviteService', () => {
       ).resolves.toMatchObject({ chapterId: 'ch-1' });
     });
 
+    it('dates a copy from when it was shared, not from its parent', async () => {
+      // The officer made the link in January; Jordan shared his copy in
+      // March, and the link was turned off a few days later.
+      arrangeShare(
+        parent({
+          created_at: '2024-01-01T00:00:00.000Z',
+          revoked_at: '2024-03-20T00:00:00.000Z',
+        }),
+        share({ created_at: '2024-03-15T00:00:00.000Z' }),
+      );
+      const now = new Date('2024-03-25T00:00:00.000Z');
+
+      // 84 days after the parent, 10 after the copy: still answers.
+      const { details } = await service.cardFacts('share-token', now);
+      expect(details.sent_at).toBe('2024-03-15T00:00:00.000Z');
+      expect(details.state).toBe('off');
+
+      // Past the cutoff counted from the copy, it is gone.
+      await expect(
+        service.cardFacts(
+          'share-token',
+          new Date(
+            new Date('2024-03-15T00:00:00.000Z').getTime() +
+              (DEAD_INVITE_DETAILS_DAYS + 1) * 24 * 60 * 60 * 1000,
+          ),
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
     it("a chapter link nobody shared has no sharer; a personal invite's sender does", async () => {
       mockInviteRepo.findByToken.mockResolvedValue(parent());
       expect((await service.cardFacts('parent-token')).sharerUserId).toBeNull();
@@ -4079,7 +4108,9 @@ describe('InviteService', () => {
     describe('findMyChapterLinkShare', () => {
       it("answers the caller's copy of the default role's live link", async () => {
         chapterDefaultRoleId = LINK_ROLE.id;
-        mockInviteRepo.findChapterLinks.mockResolvedValue([parent()]);
+        // One row: `inviteRow`'s expiry is read off the clock.
+        const link = parent();
+        mockInviteRepo.findChapterLinks.mockResolvedValue([link]);
         mockInviteRepo.findOrCreateShare.mockResolvedValue(share());
 
         await expect(
@@ -4087,7 +4118,7 @@ describe('InviteService', () => {
         ).resolves.toEqual({
           token: 'share-token',
           role: LINK_ROLE.name,
-          expires_at: parent().expires_at,
+          expires_at: link.expires_at,
         });
         expect(mockInviteRepo.findOrCreateShare).toHaveBeenCalledWith(
           'ch-1',
@@ -4147,6 +4178,8 @@ describe('InviteService', () => {
       mockUserRepo.findByIds.mockResolvedValue([
         userFixture({ id: 'user-2', display_name: 'Jordan Lee' }),
       ]);
+      // Jordan sees the "Someone joins the chapter" switch.
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-7']);
 
       await service.announceJoin({
         user_id: 'user-2',
@@ -4160,6 +4193,8 @@ describe('InviteService', () => {
         'ch-1',
         'share-1',
       );
+      // The copy's check already placed the sharer in the chapter.
+      expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
       expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
         'ch-1',
         ['user-7'],
@@ -4171,6 +4206,31 @@ describe('InviteService', () => {
         'ch-1',
         ['user-1'],
         expect.anything(),
+      );
+    });
+
+    it('does not push a sharer who has no switch to turn the notice off', async () => {
+      mockInviteRepo.findById.mockResolvedValue(parent());
+      mockInviteRepo.findShareById.mockResolvedValue(share());
+      mockUserRepo.findByIds.mockResolvedValue([
+        userFixture({ id: 'user-2', display_name: 'Jordan Lee' }),
+      ]);
+      // Only the officer holds the members switch; Jordan (user-7) doesn't.
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-1']);
+
+      await service.announceJoin({
+        user_id: 'user-2',
+        chapter_id: 'ch-1',
+        joined_via_invite_id: 'inv-link',
+        joined_via_share_id: 'share-1',
+        role_ids: [],
+      });
+
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+        'ch-1',
+        ['user-1'],
+        expect.objectContaining({ title: 'Jordan Lee joined' }),
       );
     });
   });

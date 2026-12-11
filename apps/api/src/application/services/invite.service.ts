@@ -24,7 +24,7 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
-import { Invite } from '#domain/entities/invite.entity';
+import { Invite, type InviteShare } from '#domain/entities/invite.entity';
 import { resolveInviteToken, type ResolvedInviteToken } from './invite-token';
 import type { Role } from '#domain/entities/role.entity';
 import {
@@ -1105,12 +1105,16 @@ export class InviteService {
     if (!described) throw new NotFoundException('Invite not found');
     const state = linkState(invite, described, now);
     const live = state === 'live';
+    // A member's copy was sent when it was made, not when the officer made
+    // the chapter link it copies (#6560): the card's date and the dead-link
+    // cutoff both count from there.
+    const sentAt = resolved.share?.created_at ?? invite.created_at;
     // A locked link still works once the chapter is restored, so it is not
     // dead and keeps answering.
     if (
       !live &&
       state !== 'locked' &&
-      now.getTime() - new Date(invite.created_at).getTime() >
+      now.getTime() - new Date(sentAt).getTime() >
         DEAD_INVITE_DETAILS_DAYS * DAY_MS
     ) {
       throw new NotFoundException('Invite not found');
@@ -1142,7 +1146,7 @@ export class InviteService {
         state,
         chapter_id: invite.chapter_id,
         member_count: memberCount,
-        sent_at: invite.created_at,
+        sent_at: sentAt,
       },
       live,
       sharerUserId,
@@ -1159,19 +1163,30 @@ export class InviteService {
     invite,
     share,
   }: ResolvedInviteToken): Promise<string | null> {
-    if (share) {
-      if (!share.shared_by) return null;
-      const member = await this.memberRepo.findById(share.shared_by);
-      return member && member.chapter_id === invite.chapter_id
-        ? member.user_id
-        : null;
-    }
+    if (share) return this.verifiedSharerOf(share);
     if (invite.reusable) return null;
     const sender = await this.memberRepo.findByUserAndChapter(
       invite.created_by,
       invite.chapter_id,
     );
     return sender ? invite.created_by : null;
+  }
+
+  /**
+   * The verified sharer of a member's copy of a chapter link (#6560), by
+   * `users.id`: the member who shared it, only while that membership is still
+   * in the copy's chapter. Null once they have left (`shared_by` is cleared)
+   * or the membership is another chapter's. The one check both the card
+   * ({@link sharerOf}) and the join notice ({@link shareSenderOf}) make.
+   */
+  private async verifiedSharerOf(
+    share: Pick<InviteShare, 'shared_by' | 'chapter_id'>,
+  ): Promise<string | null> {
+    if (!share.shared_by) return null;
+    const member = await this.memberRepo.findById(share.shared_by);
+    return member && member.chapter_id === share.chapter_id
+      ? member.user_id
+      : null;
   }
 
   /**
@@ -1647,18 +1662,43 @@ export class InviteService {
     // invites they sent working, and the notice names the new member.
     // A join by a member's copy of the chapter link (#6560) is that member's
     // to hear about, not the officer's who made the link; a copy whose member
-    // has left tells no one in their place.
-    const sender = member.joined_via_share_id
-      ? await this.shareSenderOf(chapterId, member.joined_via_share_id)
-      : invite.created_by;
-    const inviterStillIn =
-      sender !== null &&
-      sender !== userId &&
-      (await this.memberRepo
-        .findByUserAndChapter(sender, chapterId)
-        .then(Boolean)
-        .catch(() => false));
-    const inviterId = inviterStillIn ? sender : null;
+    // has left tells no one in their place. `shareSenderOf` already checked
+    // they're still in. Any member can share a copy, but only the members
+    // `MEMBER_JOINED_AUDIENCE` names see the `members` switch this notice
+    // goes out on, so a sharer outside it isn't pushed: they'd have no way to
+    // turn it off (notifications.md § Who can turn what off).
+    const holders = this.rbac.findUserIdsWithAnyPermissions(
+      chapterId,
+      MEMBER_JOINED_AUDIENCE,
+    );
+    // Handled where it's awaited; this keeps a failed read from surfacing as
+    // unhandled while the sender is still being read.
+    holders.catch(() => undefined);
+    let inviterId: string | null;
+    if (member.joined_via_share_id) {
+      const sharer = await this.shareSenderOf(
+        chapterId,
+        member.joined_via_share_id,
+      );
+      inviterId =
+        sharer !== null &&
+        sharer !== userId &&
+        (await holders.then(
+          (ids) => ids.includes(sharer),
+          () => false,
+        ))
+          ? sharer
+          : null;
+    } else {
+      const sender = invite.created_by;
+      const stillIn =
+        sender !== userId &&
+        (await this.memberRepo
+          .findByUserAndChapter(sender, chapterId)
+          .then(Boolean)
+          .catch(() => false));
+      inviterId = stillIn ? sender : null;
+    }
     const sends: Promise<void>[] = [];
     if (inviterId) {
       sends.push(
@@ -1681,11 +1721,7 @@ export class InviteService {
     // promise, so a failed roster read never costs the inviter their notice.
     sends.push(
       (async () => {
-        const holders = await this.rbac.findUserIdsWithAnyPermissions(
-          chapterId,
-          MEMBER_JOINED_AUDIENCE,
-        );
-        const recipients = holders.filter(
+        const recipients = (await holders).filter(
           (id) => id !== userId && id !== inviterId,
         );
         if (recipients.length === 0) return;
@@ -1725,9 +1761,7 @@ export class InviteService {
   ): Promise<string | null> {
     try {
       const share = await this.inviteRepo.findShareById(chapterId, shareId);
-      if (!share?.shared_by) return null;
-      const member = await this.memberRepo.findById(share.shared_by);
-      return member && member.chapter_id === chapterId ? member.user_id : null;
+      return share ? await this.verifiedSharerOf(share) : null;
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',

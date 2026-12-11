@@ -1,3 +1,4 @@
+import { dayDividerLabel } from "@repo/chat-core/grouping";
 import { describe, expect, it } from "vitest";
 import {
   askForLinkHref,
@@ -7,17 +8,14 @@ import {
   movedInArrivals,
   nextJoinStep,
   placeMovedIn,
+  arrivalDays,
 } from "./join-steps";
 
 describe("joinStepsFor", () => {
   it("asks about notifications on the phone only", () => {
-    expect(joinStepsFor({ platform: "phone", frontDoorPending: true })).toEqual([
-      "invite",
-      "your-room",
-      "notifications",
-      "front-door",
-      "chapter",
-    ]);
+    expect(joinStepsFor({ platform: "phone", frontDoorPending: true })).toEqual(
+      ["invite", "your-room", "notifications", "front-door", "chapter"],
+    );
     expect(joinStepsFor({ platform: "web", frontDoorPending: true })).toEqual([
       "invite",
       "your-room",
@@ -76,9 +74,21 @@ describe("movedInArrivals", () => {
     expect(
       movedInArrivals(
         [
-          { id: "a", display_name: "Jordan Reyes", joined_at: "2026-11-30T10:00:00Z" },
-          { id: "b", display_name: "Dev Shah", joined_at: "2026-11-20T10:00:00Z" },
-          { id: "c", display_name: "Old Hand", joined_at: "2026-09-01T10:00:00Z" },
+          {
+            id: "a",
+            display_name: "Jordan Reyes",
+            joined_at: "2026-11-30T10:00:00Z",
+          },
+          {
+            id: "b",
+            display_name: "Dev Shah",
+            joined_at: "2026-11-20T10:00:00Z",
+          },
+          {
+            id: "c",
+            display_name: "Old Hand",
+            joined_at: "2026-09-01T10:00:00Z",
+          },
           { id: "d", display_name: null, joined_at: "2026-11-29T10:00:00Z" },
           { id: "e", display_name: "Later", joined_at: "2026-12-30T10:00:00Z" },
         ],
@@ -110,5 +120,55 @@ describe("placeMovedIn", () => {
     expect(placeMovedIn(rows, [jordan], { hasOlder: false }).get(0)).toEqual([
       jordan,
     ]);
+  });
+});
+
+/**
+ * Where a tile sits among the day lines (review of #6560): under its own
+ * day, never under the next message's. Noon, so the viewer's local day is
+ * the date written, in any zone.
+ */
+describe("a tile's day", () => {
+  const at = (day: string, hour = "12") => `2026-12-${day}T${hour}:00:00Z`;
+  const jordan = (when: string) => ({
+    id: "m-jordan",
+    name: "Jordan Reyes",
+    at: when,
+    photo: null,
+  });
+
+  it("moved in on the day above: no line of its own, and the next day keeps its line", () => {
+    expect(arrivalDays([jordan(at("01", "18"))], at("01"), at("02"))).toEqual({
+      tiles: [{ arrival: jordan(at("01", "18")), dayLine: null }],
+      rowDayDrawn: false,
+    });
+  });
+
+  it("moved in on a day nobody wrote: its own line, and the next day keeps its line", () => {
+    expect(arrivalDays([jordan(at("02"))], at("01"), at("03"))).toEqual({
+      tiles: [
+        { arrival: jordan(at("02")), dayLine: dayDividerLabel(at("02")) },
+      ],
+      rowDayDrawn: false,
+    });
+  });
+
+  it("moved in on the next message's day: the tile carries the line, drawn once", () => {
+    expect(arrivalDays([jordan(at("02", "09"))], at("01"), at("02"))).toEqual({
+      tiles: [
+        { arrival: jordan(at("02", "09")), dayLine: dayDividerLabel(at("02")) },
+      ],
+      rowDayDrawn: true,
+    });
+  });
+
+  it("at the top of the history, or after the last message", () => {
+    expect(
+      arrivalDays([jordan(at("01"))], undefined, at("01")).rowDayDrawn,
+    ).toBe(true);
+    expect(arrivalDays([jordan(at("01", "18"))], at("01"), undefined)).toEqual({
+      tiles: [{ arrival: jordan(at("01", "18")), dayLine: null }],
+      rowDayDrawn: false,
+    });
   });
 });

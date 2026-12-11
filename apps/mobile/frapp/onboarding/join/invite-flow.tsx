@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
+import * as ExpoLinking from "expo-linking";
 import { useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
@@ -13,7 +14,9 @@ import {
   joinRedeemBody,
   possibleExistingMemberLine,
   redeemChapterId,
+  useActiveChapterId,
   useCurrentUser,
+  useHouse,
   useInviteCardViewed,
   useInviteDetails,
   useInviteFunnel,
@@ -29,10 +32,13 @@ import { successHaptic } from "@/lib/haptics";
 import {
   clearRememberedInviteThen,
   consumeRememberedInviteToken,
+  inviteKeptThroughSignOut,
   keepInviteThroughSignOut,
+  peekInviteTokenFromLink,
   peekRememberedInviteThen,
   peekRememberedInviteToken,
   rememberInviteToken,
+  takeInviteTokenFromLink,
   type JoinThen,
 } from "@/lib/onboarding/invite-token";
 import { inviteVisitId } from "@/lib/onboarding/invite-visit";
@@ -108,12 +114,52 @@ export function InviteFlow({ token }: { token: string }) {
     ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
       null)
     : null;
+  // Already a member: your own house, lit, even on a dead link. The house
+  // read is the active chapter's, so it stands in only when that is the
+  // invite's chapter.
+  const activeChapterId = useActiveChapterId();
+  const ownHouseHere =
+    !!membership && !!invite && activeChapterId === invite.chapter_id;
+  const ownHouse = useHouse({ enabled: ownHouseHere });
+  const ownHouseData = ownHouseHere ? (ownHouse.data ?? null) : null;
   const joinInvite = useMemo(
     () =>
       invite
-        ? joinInviteFrom(invite, { viewerMemberId: membership?.member_id })
+        ? joinInviteFrom(invite, {
+            viewerMemberId: membership?.member_id,
+            ownHouse: ownHouseData,
+          })
         : null,
-    [invite, membership?.member_id],
+    [invite, membership?.member_id, ownHouseData],
+  );
+
+  // The link that opened the app, once it has landed here: marked handled,
+  // as today's join screen marks it, so `useURL` (which keeps answering
+  // with the launch link for the life of the process) never brings this
+  // invite back after it is joined or declined.
+  const launchUrl = ExpoLinking.useURL();
+  useEffect(() => {
+    if (peekInviteTokenFromLink(launchUrl) === token) {
+      takeInviteTokenFromLink(launchUrl);
+    }
+  }, [launchUrl, token]);
+
+  // However the card closes (Back, the edge swipe, another screen), the
+  // invite is done with: nothing reopens it now or on the next launch, as
+  // today's second-chapter card forgets it. Except a sign-in started here,
+  // which carries the invite marked across leaving the app, and "Sign in
+  // another way" (#5775), which signs out to come back to this same invite.
+  useEffect(
+    () => () => {
+      if (
+        peekRememberedInviteToken() === token &&
+        peekRememberedInviteThen() === null &&
+        !inviteKeptThroughSignOut()
+      ) {
+        consumeRememberedInviteToken();
+      }
+    },
+    [token],
   );
 
   useInviteCardViewed(

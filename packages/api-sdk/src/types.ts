@@ -2842,7 +2842,7 @@ export interface paths {
         put?: never;
         /**
          * An invite link's chapter, sender, role and whether it still works, with no account needed
-         * @description Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). No full names.
+         * @description Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.
          */
         post: operations["InviteDetailsController_details_v1"];
         delete?: never;
@@ -11619,7 +11619,7 @@ export interface components {
             /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
             mark_text: string | null;
             accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
+            /** @description The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it. */
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
@@ -11638,7 +11638,7 @@ export interface components {
             /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
             mark_text: string | null;
             accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
+            /** @description The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it. */
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
@@ -11700,7 +11700,7 @@ export interface components {
         InviteSharerDto: {
             /** @description Their first name, or null when they have set none. */
             first_name: string | null;
-            /** @description Their last name's first letter, capitalised, or null for a one-word name. The full name is never sent before sign-in. */
+            /** @description Their last name's first letter, capitalised, or null for a one-word name. The sharer's full name is never sent before sign-in (the card's `invited_by` names the officer who made the invite, not the sharer). */
             last_initial: string | null;
             /** @description Their highest office in the chapter ("Treasurer"), or null when they hold none. */
             role_title: string | null;
@@ -11748,7 +11748,7 @@ export interface components {
             /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
             mark_text: string | null;
             accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
+            /** @description The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it. */
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;

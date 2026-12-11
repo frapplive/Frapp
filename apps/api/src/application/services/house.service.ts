@@ -62,9 +62,10 @@ export class HouseService {
       this.pledgeClassRepo.findByChapter(chapterId),
       this.inviteRepo.findByChapter(chapterId),
     ]);
-    // Unsorted: the client orders each floor with the Directory's own
-    // comparator (`fraternalOrderComparator` in `@repo/hooks`), so the two
-    // can't disagree.
+    // Unsorted: `GET /v1/house`'s client (`useHouse`) orders each floor with
+    // the Directory's comparator (`fraternalOrderComparator` in
+    // `@repo/validation`), and the invite card, which sends no last names,
+    // sorts here with the same one (`inFraternalOrder`), so none can disagree.
     const active = profiles.filter((profile) => !profile.is_alumni);
     const viewer =
       userId === null

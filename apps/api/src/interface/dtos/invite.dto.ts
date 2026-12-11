@@ -238,7 +238,8 @@ export class InvitePreviewResponseDto implements InvitePreview {
   @ApiProperty({
     nullable: true,
     type: String,
-    description: "The inviter's display name, or null when it can't be read.",
+    description:
+      "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it.",
   })
   invited_by: string | null;
 
@@ -267,7 +268,7 @@ export class InviteSharerDto implements InviteSharer {
     type: String,
     nullable: true,
     description:
-      "Their last name's first letter, capitalised, or null for a one-word name. The full name is never sent before sign-in.",
+      "Their last name's first letter, capitalised, or null for a one-word name. The sharer's full name is never sent before sign-in (the card's `invited_by` names the officer who made the invite, not the sharer).",
   })
   last_initial: string | null;
 

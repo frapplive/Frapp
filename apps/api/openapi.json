@@ -8987,7 +8987,7 @@
     },
     "/v1/invites/details": {
       "post": {
-        "description": "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). No full names.",
+        "description": "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.",
         "operationId": "InviteDetailsController_details_v1",
         "parameters": [],
         "requestBody": {
@@ -36773,7 +36773,7 @@
           "invited_by": {
             "type": "string",
             "nullable": true,
-            "description": "The inviter's display name, or null when it can't be read."
+            "description": "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it."
           },
           "role": {
             "type": "string",
@@ -36834,7 +36834,7 @@
           "invited_by": {
             "type": "string",
             "nullable": true,
-            "description": "The inviter's display name, or null when it can't be read."
+            "description": "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it."
           },
           "role": {
             "type": "string",
@@ -36997,7 +36997,7 @@
           "last_initial": {
             "type": "string",
             "nullable": true,
-            "description": "Their last name's first letter, capitalised, or null for a one-word name. The full name is never sent before sign-in."
+            "description": "Their last name's first letter, capitalised, or null for a one-word name. The sharer's full name is never sent before sign-in (the card's `invited_by` names the officer who made the invite, not the sharer)."
           },
           "role_title": {
             "type": "string",
@@ -37120,7 +37120,7 @@
           "invited_by": {
             "type": "string",
             "nullable": true,
-            "description": "The inviter's display name, or null when it can't be read."
+            "description": "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it."
           },
           "role": {
             "type": "string",

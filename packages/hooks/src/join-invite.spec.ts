@@ -10,6 +10,7 @@ import {
   type InviteSharer,
 } from "./join-invite";
 import type { InviteDetails } from "./invite-card";
+import type { House } from "./use-house";
 
 /**
  * #6560. The join flow's invite cases (`N-InviteStates`), told the same way
@@ -29,7 +30,8 @@ const MARCUS: InviteSharer = {
   avatar_url: "https://storage.example/signed/marcus?token=short",
 };
 
-function house(joinedAt = RECENT): InviteHouse {
+/** The newest class (Spring 2027) moved in at `newestAt`; Fall long before. */
+function house(joinedAt = RECENT, newestAt = RECENT): InviteHouse {
   return {
     classes: [
       { id: "class-fall", name: "Fall 2026" },
@@ -48,14 +50,14 @@ function house(joinedAt = RECENT): InviteHouse {
         initials: "JS",
         avatar_url: null,
         pledge_class_id: "class-spring",
-        joined_at: RECENT,
+        joined_at: newestAt,
       },
       {
         id: "m-3",
         initials: "TW",
         avatar_url: null,
         pledge_class_id: "class-spring",
-        joined_at: RECENT,
+        joined_at: newestAt,
       },
     ],
     invited_pending: 2,
@@ -124,20 +126,80 @@ describe("joinInviteFrom", () => {
     },
   );
 
-  it("already-member: their own room lit, whatever the link's state", () => {
+  it("already-member: their own room lit on a live link's house", () => {
     const live = joinInviteFrom(card(), { viewerMemberId: "m-2", now: NOW });
     expect(live.case).toBe("already-member");
+    expect(live.houseState).toBe("lit");
     expect(live.house.viewer).toEqual({ memberId: "m-2" });
+    expect(live.home).toEqual({ home: 3, of: 5 });
+  });
 
+  /** The member's own house, as `GET /v1/house` answers them. */
+  const OWN_HOUSE: House = {
+    classes: [{ id: "class-fall", name: "Fall 2026" }],
+    members: [
+      {
+        id: "m-2",
+        user_id: "u-2",
+        display_name: "Jordan Reyes",
+        first_name: "Jordan",
+        last_name: "Reyes",
+        avatar_url: "https://storage.example/signed/jr?token=short",
+        pledge_class_id: "class-fall",
+        fraternal_position: null,
+        joined_at: RECENT,
+      },
+      {
+        id: "m-1",
+        user_id: "u-1",
+        display_name: "Elias Brandt",
+        first_name: "Elias",
+        last_name: "Brandt",
+        avatar_url: null,
+        pledge_class_id: "class-fall",
+        fraternal_position: null,
+        joined_at: RECENT,
+      },
+    ],
+    invited_pending: 1,
+    viewer_member_id: "m-2",
+  } as House;
+
+  it.each(["live", "expired", "used"] as const)(
+    "already-member on a %s link draws their own house: their room lit, with counts",
+    (state) => {
+      const invite = joinInviteFrom(
+        card({ state, house: state === "live" ? house() : null }),
+        { viewerMemberId: "m-2", ownHouse: OWN_HOUSE, now: NOW },
+      );
+      expect(invite.case).toBe("already-member");
+      expect(invite.state).toBe(state);
+      expect(invite.houseState).toBe("lit");
+      expect(invite.house.viewer).toEqual({ memberId: "m-2" });
+      expect(invite.house.classes).toEqual(OWN_HOUSE.classes);
+      expect(invite.house.invitedPending).toBe(1);
+      // Their own house, in fraternal order: Brandt before Reyes.
+      expect(invite.house.residents.map((r) => r.id)).toEqual(["m-1", "m-2"]);
+      expect(invite.house.residents[1]).toMatchObject({
+        name: "Jordan Reyes",
+        photo: "https://storage.example/signed/jr?token=short",
+      });
+      expect(invite.home).toEqual({ home: 2, of: 3 });
+    },
+  );
+
+  it("already-member on a dead link without their house falls back to the outline", () => {
     const dead = joinInviteFrom(card({ state: "expired", house: null }), {
       viewerMemberId: "m-2",
       now: NOW,
     });
     expect(dead.case).toBe("already-member");
+    expect(dead.houseState).toBe("greyed");
+    expect(dead.home).toBeNull();
   });
 
-  it("months-later: a house that filled up long ago, with the newest class's line", () => {
-    const invite = joinInviteFrom(card({ house: house(LONG_AGO) }), {
+  it("months-later: the newest class moved in long ago, with its line", () => {
+    const invite = joinInviteFrom(card({ house: house(LONG_AGO, LONG_AGO) }), {
       now: NOW,
     });
     expect(invite.case).toBe("months-later");
@@ -146,6 +208,16 @@ describe("joinInviteFrom", () => {
       movedIn: 2,
       of: 4,
     });
+  });
+
+  it("live, not months-later, when only an older class moved in long ago", () => {
+    // An established chapter (Fall 2026 long ago) whose newest class is
+    // moving in now: the live line, "N of M are home".
+    const invite = joinInviteFrom(card({ house: house(LONG_AGO, RECENT) }), {
+      now: NOW,
+    });
+    expect(invite.case).toBe("live");
+    expect(invitePanelLine(invite)).toMatch(/ are home\./);
   });
 
   it("a live link whose house could not be read draws the outline", () => {

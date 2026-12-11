@@ -18,8 +18,10 @@ import {
   possibleExistingMemberLine,
   redeemChapterId,
   useAccessibleChapters,
+  useActiveChapterId,
   useAskForNewLink,
   useCurrentUser,
+  useHouse,
   useInviteCardViewed,
   useInviteDetails,
   useInviteFunnel,
@@ -30,6 +32,7 @@ import {
 import {
   inviteJoinFailureReason,
   JOIN_WORDS,
+  mintJoinUrl,
   openInAppUrl,
 } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
@@ -132,12 +135,23 @@ export function InviteFlow({ token }: { token: string }) {
     ? (memberships.find((each) => each.chapter_id === invite.chapter_id) ??
       null)
     : null;
+  // Already a member: your own house, lit, even on a dead link. The house
+  // read is the active chapter's, so it stands in only when that is the
+  // invite's chapter.
+  const activeChapterId = useActiveChapterId();
+  const ownHouseHere =
+    !!membership && !!invite && activeChapterId === invite.chapter_id;
+  const ownHouse = useHouse({ enabled: ownHouseHere });
+  const ownHouseData = ownHouseHere ? (ownHouse.data ?? null) : null;
   const joinInvite = useMemo(
     () =>
       invite
-        ? joinInviteFrom(invite, { viewerMemberId: membership?.member_id })
+        ? joinInviteFrom(invite, {
+            viewerMemberId: membership?.member_id,
+            ownHouse: ownHouseData,
+          })
         : null,
-    [invite, membership?.member_id],
+    [invite, membership?.member_id, ownHouseData],
   );
 
   useInviteCardViewed(
@@ -207,12 +221,24 @@ export function InviteFlow({ token }: { token: string }) {
         if (statusOf(error) === 410) void details.refetch();
       }
     },
-    [confirmDrop, details, goOn, isOffline, record, redeem, selectChapter, token],
+    [
+      confirmDrop,
+      details,
+      goOn,
+      isOffline,
+      record,
+      redeem,
+      selectChapter,
+      token,
+    ],
   );
 
   useEffect(() => {
     if (!arrived) return;
-    const timer = window.setTimeout(() => goOn(WELCOME_PATH), timing.arrivedBeat);
+    const timer = window.setTimeout(
+      () => goOn(WELCOME_PATH),
+      timing.arrivedBeat,
+    );
     return () => window.clearTimeout(timer);
   }, [arrived, goOn]);
 
@@ -350,7 +376,11 @@ export function InviteFlow({ token }: { token: string }) {
     phone !== null && live && then === null && !memberCase && !arrived;
 
   const heading = (
-    <InviteHeading invite={invite} joinInvite={joinInvite} firstName={firstName} />
+    <InviteHeading
+      invite={invite}
+      joinInvite={joinInvite}
+      firstName={firstName}
+    />
   );
 
   // The house as it stands: your room lit with your face once you're in.
@@ -366,7 +396,9 @@ export function InviteFlow({ token }: { token: string }) {
 
   const counts = joinInvite.home;
   const countLine = (text: string) => (
-    <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">{text}</p>
+    <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
+      {text}
+    </p>
   );
 
   let panel: React.ReactNode;
@@ -377,7 +409,9 @@ export function InviteFlow({ token }: { token: string }) {
   } else if (memberCase) {
     panel = (
       <>
-        {counts ? countLine(JOIN_WORDS.homeCount(counts.home, counts.of)) : null}
+        {counts
+          ? countLine(JOIN_WORDS.homeCount(counts.home, counts.of))
+          : null}
         <Button
           variant="main"
           className="fr:w-full"
@@ -418,7 +452,9 @@ export function InviteFlow({ token }: { token: string }) {
       <>
         {countLine(JOIN_WORDS.phoneLine(app.name))}
         <Button asChild variant="main" className="fr:w-full">
-          <a href={openInAppUrl(phone, token, app)}>{JOIN_WORDS.openInApp(app.name)}</a>
+          <a href={openInAppUrl(phone, token, app)}>
+            {JOIN_WORDS.openInApp(app.name)}
+          </a>
         </Button>
         {installUrl ? (
           <Button asChild className="fr:w-full">
@@ -513,7 +549,11 @@ function InviteHeading({
   const eyebrow = JOIN_WORDS.eyebrow(invite.chapter_name, invite.university);
   const sharer = joinInvite.sharerName;
   const sharerFace = sharer ? (
-    <Face name={sharer} src={joinInvite.sharer?.avatar_url ?? null} size="small" />
+    <Face
+      name={sharer}
+      src={joinInvite.sharer?.avatar_url ?? null}
+      size="small"
+    />
   ) : (
     <Face name={invite.chapter_name} shape="thing" size="small" />
   );
@@ -523,7 +563,9 @@ function InviteHeading({
       const viewer = joinInvite.house.viewer;
       const mine =
         viewer && "memberId" in viewer
-          ? joinInvite.house.residents.find((room) => room.id === viewer.memberId)
+          ? joinInvite.house.residents.find(
+              (room) => room.id === viewer.memberId,
+            )
           : undefined;
       const floor = joinInvite.house.classes.find(
         (klass) => klass.id === mine?.classId,
@@ -559,7 +601,10 @@ function InviteHeading({
           eyebrow={eyebrow}
           title={JOIN_WORDS.noSharerTitle}
           lead={sharerFace}
-          line={JOIN_WORDS.chapterLine(invite.chapter_name, invite.member_count)}
+          line={JOIN_WORDS.chapterLine(
+            invite.chapter_name,
+            invite.member_count,
+          )}
         />
       );
     default:
@@ -614,9 +659,12 @@ function DeadPanel({
   const sharer = joinInvite.sharerName;
   const copy = deadInviteCopy(invite);
   const askCopy = askForNewLinkCopy(invite);
+  // The line names whoever the button reaches: on a phone, the sharer, whom
+  // Messages texts; on a laptop, the link's maker, whom the ask notifies
+  // (on a member's copy, the officer behind it, not the member who shared).
   const line = (
     <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
-      {JOIN_WORDS.expiredLine(sharer)}
+      {JOIN_WORDS.expiredLine(onPhone ? sharer : invite.invited_by)}
     </p>
   );
   if (pasteOpen) {
@@ -655,7 +703,10 @@ function DeadPanel({
     return (
       <>
         {line}
-        <p role="status" className="fr:m-0 fr:text-center fr:text-meta fr:text-ok">
+        <p
+          role="status"
+          className="fr:m-0 fr:text-center fr:text-meta fr:text-ok"
+        >
           {askCopy.sent}
         </p>
       </>
@@ -664,7 +715,9 @@ function DeadPanel({
   if (!signedIn && askOpen) {
     return (
       <>
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{askCopy.signedOutHint}</p>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {askCopy.signedOutHint}
+        </p>
         {signIn}
       </>
     );
@@ -681,7 +734,10 @@ function DeadPanel({
         {copy.ask}
       </Button>
       {askError ? (
-        <p role="alert" className="fr:m-0 fr:text-center fr:text-meta fr:text-bad">
+        <p
+          role="alert"
+          className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+        >
           {askError}
         </p>
       ) : (
@@ -722,9 +778,14 @@ function PhoneInstead({ token }: { token: string }) {
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    const url = new URL("/join", window.location.origin);
-    url.searchParams.set("token", token);
-    QRCode.toDataURL(url.toString(), { width: 256, margin: 1, errorCorrectionLevel: "M" })
+    let url: string;
+    try {
+      url = mintJoinUrl(window.location.origin, token);
+    } catch {
+      // A public http: origin mints no link (`mintJoinUrl`): no code.
+      return;
+    }
+    QRCode.toDataURL(url, { width: 256, margin: 1, errorCorrectionLevel: "M" })
       .then((data) => {
         if (live) setQr(data);
       })

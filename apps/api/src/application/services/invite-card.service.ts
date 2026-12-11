@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   faceInitials,
+  fraternalOrderComparator,
   nameParts,
   officeTitle,
   tierPositionsOf,
@@ -20,8 +21,8 @@ import { ProfilePhotoUrlService } from './profile-photo-url.service';
 
 /**
  * Who saved the visitor a seat (#6560), as the card says it before anyone
- * signs in: a first name and a last initial, never the full name, and their
- * office. The face only on a live link.
+ * signs in: a first name and a last initial, never their full name, and their
+ * office. (The facts' `invited_by` is the inviting officer's display name.) The face only on a live link.
  */
 export interface InviteSharer {
   first_name: string | null;
@@ -65,48 +66,29 @@ export interface InviteCard extends InviteDetails {
   house: InviteHouse | null;
 }
 
-const byText = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { sensitivity: 'base' });
-
 /**
- * The Directory's fraternal order (`fraternalOrderComparator` in
- * `@repo/hooks`, `spec/behavior/members.md` § Pledge class and order number):
- * oldest class first, members with no class last; inside a class the stored
- * place, then A to Z by last name. Server-side here because the card sends no
- * last names for the client to sort by.
+ * The house's members in the Directory's fraternal order, by the one
+ * comparator every surface sorts with (`fraternalOrderComparator` in
+ * `@repo/validation`, `spec/behavior/members.md` § Pledge class and order
+ * number). Server-side here because the card sends no last names for the
+ * client to sort by.
  */
 export function inFraternalOrder(
   members: House['members'],
   classes: readonly HouseClass[],
 ): House['members'] {
-  const classRank = new Map(classes.map((klass, index) => [klass.id, index]));
-  const rankOf = (member: House['members'][number]) =>
-    (member.pledge_class_id
-      ? classRank.get(member.pledge_class_id)
-      : undefined) ?? Number.POSITIVE_INFINITY;
-  const lastKey = (member: House['members'][number]) => {
-    const parts = nameParts(member);
-    return parts.last || parts.first || member.display_name;
-  };
-  return [...members].sort((a, b) => {
-    const byClass = rankOf(a) - rankOf(b);
-    if (byClass !== 0) return byClass;
-    const placeA = a.fraternal_position ?? Number.POSITIVE_INFINITY;
-    const placeB = b.fraternal_position ?? Number.POSITIVE_INFINITY;
-    if (placeA !== placeB) return placeA < placeB ? -1 : 1;
-    return (
-      byText(lastKey(a), lastKey(b)) || byText(a.display_name, b.display_name)
-    );
-  });
+  return [...members].sort(fraternalOrderComparator(classes));
 }
 
 /**
  * The invite card a link opens on (#6560, Cutover 4.2): `InviteService`'s
  * facts, plus who saved the visitor a seat and, for a live link only, the
  * house with its members' faces (Paul's pick: faces before sign-in). A dead
- * link gets no house at all: no counts and no faces. Full names never leave
- * here: the sharer is a first name and an initial, and a room is initials and
- * a face. Faces are the short-lived signed photo addresses the house read
+ * link gets no house at all: no counts and no faces. The extras carry no
+ * full names: the sharer is a first name and an initial, and a room is
+ * initials and a face. The facts still carry `invited_by`, the inviting
+ * officer's display name (full, as they set it), because shipped builds read
+ * it (`InviteDetails`). Faces are the short-lived signed photo addresses the house read
  * already uses (`ProfilePhotoUrlService`).
  *
  * Both extras are cosmetic: a failed read draws the card without them rather

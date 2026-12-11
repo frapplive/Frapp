@@ -25,16 +25,19 @@ export function frontDoorSeenAtOf(user: unknown): string | null {
 }
 
 /**
- * Whether the front door should open: `undefined` while the account is still
- * loading (draw nothing yet), then `true` until the viewer has walked
- * through it once on any device.
+ * Whether the front door should open: `undefined` only while the account is
+ * still loading (draw nothing yet), then `true` until the viewer has walked
+ * through it once on any device. A failed read is `false`: the door is
+ * skipped and the flow goes on, rather than waiting on a read that won't
+ * come. It's a welcome beat, never a gate.
  */
 export function useFrontDoorPending(options?: {
   enabled?: boolean;
 }): boolean | undefined {
   const query = useCurrentUser(options);
-  if (query.data === undefined) return undefined;
-  return frontDoorSeenAtOf(query.data) === null;
+  if (query.data !== undefined) return frontDoorSeenAtOf(query.data) === null;
+  if (query.isError) return false;
+  return undefined;
 }
 
 /**
