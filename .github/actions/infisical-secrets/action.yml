@@ -79,6 +79,20 @@ inputs:
       `scripts/ci/__tests__/infisical-secrets-action.test.mjs`.
     required: false
     default: ""
+  export-file:
+    description: >
+      Empty (the default): inject into the job environment, as every other call
+      site does. Set to a path under the workspace, starting with a slash: write
+      the environment's secrets to that file instead, and touch no job variable.
+
+      Only production's deploy job passes it, for Infisical `staging`, whose
+      offsite backup destination (the four BACKUP_S3 names) production's
+      pre-migration backup needs (_deploy.yml, #7639). Injected into the job,
+      staging's whole store would reach production's builds. The step after
+      the call keeps those four names, masks them and deletes the file. The
+      file is written unmasked: nothing may print it.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -174,6 +188,8 @@ runs:
         env-slug: ${{ inputs.env-slug }}
         secret-path: "/"
         include-imports: true
+        export-type: ${{ inputs.export-file != '' && 'file' || 'env' }}
+        file-output-path: ${{ inputs.export-file != '' && inputs.export-file || '/.env' }}
 
     - name: Restore snapshotted env names this injection left empty
       if: ${{ inputs.preserve-nonempty != '' }}

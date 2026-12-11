@@ -128,7 +128,7 @@ Use when:
 
 Action:
 1. Freeze writes (maintenance mode if needed).
-2. Restore from a backup. If the damage is inside the last 7 days, start with Supabase's own daily backup (dashboard **Database → Backups**; [Backup reality](#backup-reality) below):
+2. Restore from a backup. **If a deploy's migration caused it, look first for the dump that deploy took just before its apply** (since #7639, every deploy carrying a migration that removes or rewrites data takes one): the run's summary names it under *Backup before a migration that removes data*, as `<environment>/<label>/` in the offsite bucket, and it is the newest dump there. Restore it as in [Restoring from an offsite dump](#restoring-from-an-offsite-dump); it is minutes old where the daily backups can be a day old. Otherwise, if the damage is inside the last 7 days, start with Supabase's own daily backup (dashboard **Database → Backups**; [Backup reality](#backup-reality) below):
    - **Restore to new project** (beta) when only some data is bad: it fills a separate project, and the rows can be copied back while the live project keeps every later write.
    - **Restore**, in place, when the whole database has to go back: the project is down while it runs, and every write since that backup is lost.
 
@@ -342,7 +342,7 @@ backups. The two now do different jobs:
 
 | | |
 | --- | --- |
-| Producer | [`.github/workflows/db-backup.yml`](../../.github/workflows/db-backup.yml) — nightly 06:30 UTC, plus `workflow_dispatch` |
+| Producer | [`.github/workflows/db-backup.yml`](../../.github/workflows/db-backup.yml) — nightly 06:30 UTC, plus `workflow_dispatch`. Also the deploy job ([`_deploy.yml`](../../.github/workflows/_deploy.yml), #7639), just before it applies a migration that removes or rewrites data, under the same prefix, by the same [`db-offsite-backup.sh`](../../scripts/ci/db-offsite-backup.sh); it mirrors no Storage, and none is needed to undo a migration |
 | Script | [`scripts/db-backup.sh`](../../scripts/db-backup.sh) |
 | Contents | three gzipped SQL files — roles, schema, data — plus a manifest carrying a SHA-256 per file. **A recovery pairs a database prefix with its Storage prefix**: `staging/<label>/` with `storage/`, `production/<label>/` with `storage-production/` |
 | Scope | **Both projects** since 2026-09-06. `frapp-staging` under the `staging/` prefix (jobs `backup-staging`, `backup-staging-storage`, `environment: staging`) and `frapp-prod` under `production/` (jobs `backup-production`, `backup-production-storage`). The production jobs run under a **`production-backup`** GitHub environment, not `production`; why, and how that environment must stay configured, is [`agent-infra.md` § GitHub environments and bootstrap secrets](../ci-cd/agent-infra.md#github-environments-and-bootstrap-secrets). Both environments share one code path: the [`db-offsite-backup`](../../.github/actions/db-offsite-backup/action.yml) and [`storage-offsite-backup`](../../.github/actions/storage-offsite-backup/action.yml) composite actions, each of which asserts the injected project ref / URL against `.github/environments.json` before touching anything, so a dump can never be filed under the wrong label. The org moved to Pro on 2026-09-28 (#1403); point-in-time recovery is not enabled. #1421 (hosted staging Storage restore rehearsal) passed 2026-09-07; a hosted production database restore is still unrehearsed. |
@@ -4168,7 +4168,7 @@ alter table public.chat_messages drop column if exists thread_last_reply;
 
 Two `update`s on deleted `chat_messages` rows: `payload` set to null, or, on an imported row, cut down to `source` and `author_username`. **It cannot be reverted by a migration**: the cleared values are gone from the database. Once #4421 is live nothing needs them back: no API read serves a deleted message's payload, and there is no undelete.
 
-If one must be recovered (a legal hold, for instance), there is no point-in-time recovery ([§ Backup reality](#backup-reality)). Use the backup the promoter took before the push ([`promotion.md`](database/promotion.md)), else the nightly `db-backup.yml` dump or Supabase's daily backup, whichever predates the push (the daily one is kept 7 days). Restore it into a scratch project as in [§ 2) Full rollback to backup/snapshot](#2-full-rollback-to-backupsnapshot) and copy the `payload` of the rows needed by `id`. Keep the migration file either way ([§ 3) Undo one migration](#3-undo-one-migration)).
+If one must be recovered (a legal hold, for instance), there is no point-in-time recovery ([§ Backup reality](#backup-reality)). Use the dump the deploy took just before its apply (its run summary names it; [§ 2](#2-full-rollback-to-backupsnapshot)), else the nightly `db-backup.yml` dump or Supabase's daily backup, whichever predates the push (the daily one is kept 7 days). Restore it into a scratch project as in [§ 2) Full rollback to backup/snapshot](#2-full-rollback-to-backupsnapshot) and copy the `payload` of the rows needed by `id`. Keep the migration file either way ([§ 3) Undo one migration](#3-undo-one-migration)).
 
 ## Rollback sign-up sheet claims (20261112250000)
 
@@ -4208,7 +4208,7 @@ alter table public.meeting_drafts drop column if exists recording_uploaded_by;
 
 Folds each chapter's Backwork departments whose codes differ only in case or spaces into one. Course entries are merged, files moved, the other department rows deleted (their course entries cascade), and the kept department's empty full name filled. **It cannot be reverted by a migration**: the deleted rows and each file's earlier `department_id` are gone from the database. Nothing needs them back: since #4485 every upload and the web upload sheet treat those codes as one department, so splitting them again would only bring the duplicate back.
 
-If a split must be restored, there is no point-in-time recovery ([§ Backup reality](#backup-reality)). Use the backup the promoter took before the push ([`promotion.md`](database/promotion.md)), else the nightly `db-backup.yml` dump or Supabase's daily backup, whichever predates the push (the daily one is kept 7 days). Restore it into a scratch project as in [§ 2) Full rollback to backup/snapshot](#2-full-rollback-to-backupsnapshot). Then, for the departments the promoter's pre-push listing named:
+If a split must be restored, there is no point-in-time recovery ([§ Backup reality](#backup-reality)). Use the dump the deploy took just before its apply (its run summary names it; [§ 2](#2-full-rollback-to-backupsnapshot)), else the nightly `db-backup.yml` dump or Supabase's daily backup, whichever predates the push (the daily one is kept 7 days). Restore it into a scratch project as in [§ 2) Full rollback to backup/snapshot](#2-full-rollback-to-backupsnapshot). Then, for the departments the promoter's pre-push listing named:
 
 1. Re-insert each deleted `backwork_departments` row by `id`, and set the kept department's `name` back to its backup value.
 2. Copy back `department_id` for the `backwork_resources` rows that had a deleted department, by `id`.

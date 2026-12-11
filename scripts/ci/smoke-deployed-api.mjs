@@ -154,6 +154,7 @@ export const SMOKE_RETRY_METHODS = new Set(["GET", "OPTIONS", "POST"]);
 const pass = (check, message) => ({ check, verdict: "pass", message });
 const warn = (check, message) => ({ check, verdict: "warn", message });
 const fail = (check, message) => ({ check, verdict: "fail", message });
+const notRun = (check, message) => ({ check, verdict: "not-run", message });
 
 function describeError(error) {
   if (error?.name === "TimeoutError" || error?.name === "AbortError") return "timed out";
@@ -448,11 +449,19 @@ async function probeAttachmentCopy({ supabaseUrl, serviceKey, fetchImpl }) {
   );
 }
 
-/** Run every check; a missing input fails only the checks that need it. */
+/**
+ * Run every check; a missing input fails only the checks that need it.
+ *
+ * `copyFunction: false` is the deploy's rehearsal boot (boot-api-on-rehearsal.mjs,
+ * #7639): an API booted on the disposable stack, which starts no edge runtime,
+ * so there is no copy function to ask. Its check is then reported `not run`,
+ * with that reason, never as a pass.
+ */
 export async function runSmokeChecks({
   env = process.env,
   fetchImpl = smokeFetch,
   readTrustedFile = gitFileReader(env.TRUSTED_SHA),
+  copyFunction = true,
 } = {}) {
   const environment = env.TARGET_ENVIRONMENT;
   if (environment !== "staging" && environment !== "production") {
@@ -498,6 +507,15 @@ export async function runSmokeChecks({
     }
   }
 
+  if (!copyFunction) {
+    results.push(
+      notRun(
+        `${COPY_FUNCTION}`,
+        "Not run: the disposable stack this API was booted on starts no edge runtime (supabase-start-disposable.sh), so there is no function to ask. The deploy asks the real one after it ships.",
+      ),
+    );
+    return results;
+  }
   const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter((name) => !env[name]);
   if (missing.length > 0) {
     results.push(fail(`${COPY_FUNCTION}`, `${missing.join(" and ")} not set; they come from Infisical. The copy-function check did not run.`));
@@ -519,6 +537,7 @@ export function report(results, label = "API") {
   const lines = results.map(({ check, verdict, message }) => {
     if (verdict === "pass") return `✅ [${label}] ${check}: ${message}`;
     if (verdict === "warn") return `::warning::[${label}] ${check}: ${message}`;
+    if (verdict === "not-run") return `::notice::[${label}] ${check}: ${message}`;
     return `::error::[${label}] ${check}: ${message}`;
   });
   return { lines, failed: results.filter((r) => r.verdict === "fail").length };

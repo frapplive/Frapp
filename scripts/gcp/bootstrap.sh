@@ -41,9 +41,10 @@
 #     carrying a credential (calendar feed tokens, OAuth callback codes) out
 #     of Google's request logs (#5268).
 #
-# Production deploys copy the image staging already ran from the staging
-# project's registry into their own, digest unchanged, so --staging-project
-# gives production's deployer read access there. That is the only
+# --staging-project gives production's deployer read access to staging's
+# registry. It was granted for production deploys to copy the image staging
+# ran; since #5228 each environment builds its own image (_deploy.yml), so no
+# deploy uses it now (#5335, which tracks removing it). It is the only
 # cross-project grant, and it only goes from production to staging.
 #
 # Why each piece exists, and the deploy flow it serves:
@@ -91,7 +92,7 @@ case "$ENVIRONMENT" in
   production)
     REGION="$GCP_PRODUCTION_REGION"
     if [[ -z "$STAGING_PROJECT_ID" ]]; then
-      echo "production needs --staging-project <nonprod-project-id>: its deploys copy the image staging ran." >&2
+      echo "production needs --staging-project <nonprod-project-id>: it grants read on staging's registry (unused since #5228; #5335 removes it)." >&2
       exit 2
     fi
     if [[ "$STAGING_PROJECT_ID" == "$PROJECT_ID" ]]; then
