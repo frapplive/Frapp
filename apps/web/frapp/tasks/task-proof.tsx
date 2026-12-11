@@ -20,7 +20,7 @@ import { Field, TextArea, TextField } from "../ui/field";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
-import { TaskPhotoViewer } from "./task-photo-viewer";
+import { TASK_PHOTO_ATTRIBUTE, TaskPhotoViewer } from "./task-photo-viewer";
 
 /** What the assignee has put together for Mark done, before it sends. */
 export interface ProofDraft {
@@ -74,6 +74,7 @@ export function TaskPhoto({
     <button
       type="button"
       aria-label={label}
+      {...{ [TASK_PHOTO_ATTRIBUTE]: photo.id }}
       disabled={!url.data}
       onClick={onOpen}
       className={cn(

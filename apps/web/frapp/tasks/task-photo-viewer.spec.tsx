@@ -20,6 +20,7 @@ import { HandedIn } from "./task-proof";
  * in a tab when it can't.
  */
 const download = vi.hoisted(() => vi.fn());
+const toasts = vi.hoisted(() => [] as string[]);
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -29,6 +30,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 vi.mock("../download", () => ({ downloadBlob: download }));
+vi.mock("../ui/toast", () => ({
+  toast: (message: { line: string }) => toasts.push(message.line),
+}));
 
 const photo = (id: string): LiveTaskPhoto => ({
   id,
@@ -56,8 +60,9 @@ function renderHandedIn(onContextMenu = vi.fn()) {
 
 beforeEach(() => {
   download.mockReset();
+  toasts.length = 0;
   vi.stubGlobal("fetch", vi.fn());
-  vi.spyOn(window, "open").mockReturnValue(null);
+  vi.spyOn(window, "open").mockReturnValue({ opener: window } as Window);
 });
 
 afterEach(() => {
@@ -169,10 +174,45 @@ describe("a task's photo viewer on web", () => {
       expect(window.open).toHaveBeenCalledWith(
         "https://signed.test/p1?token=abc",
         "_blank",
-        "noopener,noreferrer",
       ),
     );
+    expect(vi.mocked(window.open).mock.results[0]!.value.opener).toBeNull();
     expect(download).not.toHaveBeenCalled();
+    expect(toasts).toEqual([]);
+  });
+
+  it("says so when a popup blocker refuses that tab too", async () => {
+    vi.mocked(fetch).mockRejectedValue(new TypeError("Failed to fetch"));
+    vi.mocked(window.open).mockReturnValue(null);
+    const user = userEvent.setup();
+    renderHandedIn();
+    await user.click(
+      screen.getByRole("button", { name: TASK_PAGE_WORDS.proofPhoto(1, 3) }),
+    );
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: PHOTOS_COPY.download,
+      }),
+    );
+    await waitFor(() =>
+      expect(toasts).toEqual([TASK_PAGE_WORDS.downloadFailed]),
+    );
+  });
+
+  it("gives the focus back to the thumbnail of the photo it was showing", async () => {
+    const user = userEvent.setup();
+    renderHandedIn();
+    await user.click(
+      screen.getByRole("button", { name: TASK_PAGE_WORDS.proofPhoto(1, 3) }),
+    );
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "ArrowRight" });
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: TASK_PAGE_WORDS.proofPhoto(3, 3) }),
+      ),
+    );
   });
 
   it("keeps a right-click inside to itself, so no parent menu opens", async () => {

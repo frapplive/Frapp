@@ -83,8 +83,9 @@ vi.mock("@repo/hooks", async () => {
     useNow: () => new Date(2026, 11, 3, 12).getTime(),
     useCurrentChapter: () => ({ data: undefined }),
     useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
-    useTaskPhotoUrl: (_taskId: string, photo: { url?: string } | null) => ({
-      data: photo?.url ?? undefined,
+    // A fresh link of its own, never the read's, which may have gone stale.
+    useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => ({
+      data: photo ? `https://fresh.example/${photo.id}` : undefined,
       isError: false,
     }),
     useConfirmTask: () => write(state.confirm),
@@ -413,9 +414,13 @@ describe("a task's screen on the phone", () => {
     expect(text).toContain("2 of 2");
     await press("Save to Photos");
     expect(state.saved).toEqual([
-      { id: "p-2", url: "https://files.example/p-2" },
+      { id: "p-2", url: "https://fresh.example/p-2" },
     ]);
     expect(screenText(tree!)).toContain("Saved to Photos");
+    // The line is the shown photo's own: another photo has none.
+    await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
+    expect(screenText(tree!)).toContain("1 of 2");
+    expect(screenText(tree!)).not.toContain("Saved to Photos");
     await press("Close");
     expect(viewers()).toHaveLength(0);
   });

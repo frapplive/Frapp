@@ -89,6 +89,8 @@ export const TASK_PAGE_WORDS = {
    */
   proofPhoto: (place: number, total: number) =>
     total === 1 ? "Proof photo" : `Proof photo ${place} of ${total}`,
+  /** Web's Download, when neither the file nor a tab of the photo could open. */
+  downloadFailed: "Couldn't download this photo. Try again.",
   replyLabel: "Reply to the officer",
   replyPlaceholder: "What you changed",
   people: "People",

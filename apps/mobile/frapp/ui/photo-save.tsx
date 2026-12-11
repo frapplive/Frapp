@@ -9,8 +9,9 @@ type Saver = ReturnType<typeof useSavePhotos>;
 /**
  * Save in a photo viewer's top bar (`PhotoPages` `actions`), icon only,
  * beside the close: the control the chat, album and task viewers all draw
- * (#6770, `spec/behavior/photos.md` § Saving to the phone). Nothing on a
- * build without the media library. It holds while its save runs.
+ * (#6770; `spec/behavior/photos.md` § What a member sees and does,
+ * "Saving to the phone"). Nothing on a build without the media library. It
+ * holds while its save runs.
  */
 export function PhotoSaveAction({
   saver,
