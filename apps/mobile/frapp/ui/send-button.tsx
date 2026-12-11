@@ -1,0 +1,79 @@
+import { Pressable, StyleSheet } from "react-native";
+import { color, composerAnatomy, sendCorner } from "../theme";
+import { Symbol } from "./symbol";
+import { touchReach } from "./touch";
+
+const SIDE = composerAnatomy.control;
+/** Send is drawn a control across and answers a touch across 44. */
+const SEND_REACH = touchReach(SIDE, { width: SIDE });
+const FILL = composerAnatomy.send;
+
+/**
+ * Send, in the composer and in Ask's field: one shape wherever the phone
+ * draws it, as web's `ui/send-button.tsx` is on web (#7626). Its size,
+ * fills and glyphs are the composer's anatomy (`composerAnatomy` in
+ * `@repo/theme/tokens`), so the two apps' Send can't differ: the main
+ * button while ready, grey while not (Paul, 2026-11-28), an up arrow, and a
+ * check while it saves an edit. Its corner is concentric with the box it
+ * sits flush in (`sendCorner`, #7599).
+ *
+ * A grey Send still takes a press, so its owner can say why (principle
+ * 13); `inert` is for one with nothing to say, because the reason is
+ * already showing or something is on its way.
+ */
+export function SendButton({
+  label,
+  ready,
+  why,
+  glyph,
+  inert = false,
+  onPress,
+}: {
+  label: string;
+  ready: boolean;
+  /** Why it is grey, read with it; null when it isn't. */
+  why: string | null;
+  glyph: "send" | "save";
+  /** Grey with nothing to say: a press does nothing. */
+  inert?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={why ?? undefined}
+      accessibilityState={{ disabled: !ready }}
+      disabled={inert}
+      hitSlop={SEND_REACH}
+      onPress={onPress}
+      testID="send-button"
+      style={({ pressed }) => [
+        styles.send,
+        {
+          backgroundColor: !ready
+            ? color[FILL.fillOff]
+            : pressed
+              ? color.mainButtonPressed
+              : color[FILL.fill],
+        },
+      ]}
+    >
+      <Symbol
+        name={composerAnatomy.glyph[glyph]}
+        size="small"
+        tint={ready ? color[FILL.on] : color[FILL.onOff]}
+      />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  send: {
+    width: SIDE,
+    height: SIDE,
+    borderRadius: sendCorner(SIDE),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

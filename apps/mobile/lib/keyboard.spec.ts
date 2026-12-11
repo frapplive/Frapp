@@ -110,3 +110,46 @@ describe("keyboard isolation module", () => {
     expect(source).toMatch(/require\("react-native-keyboard-controller"\)/);
   });
 });
+
+/**
+ * The composer's bottom edge (#7626), as a measured layout rule: the space
+ * under the box on each platform with the keyboard up and down, at an
+ * iPhone's 34-point home bar and at none.
+ */
+describe("screenBottomPad", () => {
+  const gap = 8;
+  it("rests the box one gap over an iPhone's keyboard, the home bar's inset dropped", async () => {
+    const { screenBottomPad } = await import("./keyboard");
+    // The area rose by the keyboard's whole height: 34 + 8 under the box
+    // was the gap testers saw.
+    expect(
+      screenBottomPad({ keyboardUp: true, bottomInset: 34, gap, os: "ios" }),
+    ).toBe(gap);
+  });
+
+  it("keeps the inset under it on Android, whose area rose by the keyboard less the inset", async () => {
+    const { keyboardLift, screenBottomPad } = await import("./keyboard");
+    const keyboard = 300;
+    const inset = 24;
+    const pad = screenBottomPad({
+      keyboardUp: true,
+      bottomInset: inset,
+      gap,
+      os: "android",
+    });
+    // The box's foot, from the screen's bottom: the area's lift plus the pad.
+    expect(keyboardLift(keyboard, inset) + pad).toBe(keyboard + gap);
+  });
+
+  it("sits clear of the home bar with the keyboard down, and a gap off a bare edge", async () => {
+    const { screenBottomPad } = await import("./keyboard");
+    for (const os of ["ios", "android"] as const) {
+      expect(
+        screenBottomPad({ keyboardUp: false, bottomInset: 34, gap, os }),
+      ).toBe(34);
+      expect(
+        screenBottomPad({ keyboardUp: false, bottomInset: 0, gap, os }),
+      ).toBe(gap);
+    }
+  });
+});

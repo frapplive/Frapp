@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   keepNewMessageDraft,
   readNewMessageDraft,
@@ -91,7 +90,6 @@ const CONVERSATIONS_SHOWN = 3;
  */
 export function NewMessageScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId();
   const roster = useChapterRoster();
@@ -429,24 +427,22 @@ export function NewMessageScreen() {
             <EmptyLine line={dmSearchNoMatches(query)} />
           ) : null}
         </ScrollView>
-        <View style={{ paddingBottom: insets.bottom }}>
-          <Composer
-            placeholder={
-              picked.length > 0
-                ? COMPOSER_WORDS.personPlaceholder(toNames)
-                : NEW_MESSAGE_WORDS.placeholder
-            }
-            draft={words}
-            onDraft={setWords}
-            onSend={send}
-            canSend
-            error={null}
-            mentions={null}
-            hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
-            needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
-            busy={starting}
-          />
-        </View>
+        <Composer
+          placeholder={
+            picked.length > 0
+              ? COMPOSER_WORDS.personPlaceholder(toNames)
+              : NEW_MESSAGE_WORDS.placeholder
+          }
+          draft={words}
+          onDraft={setWords}
+          onSend={send}
+          canSend
+          error={null}
+          mentions={null}
+          hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
+          needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
+          busy={starting}
+        />
       </KeyboardAvoidingArea>
     </ConversationFrame>
   );

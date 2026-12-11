@@ -17,12 +17,15 @@ import {
   CircleCheck,
   Image,
   Paperclip,
-  Plus,
   Smile,
   X,
 } from "lucide-react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
+import {
+  composerModel,
+  type ComposerPart,
+} from "@repo/chat-core/composer-model";
 import {
   editUnchanged,
   type ComposerTarget,
@@ -52,13 +55,14 @@ import {
   type MentionPick,
   type RecordMentionPick,
 } from "@repo/validation";
+import { composerAnatomy } from "@repo/theme/tokens";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
-import { SendButton } from "../ui/send-button";
+import { COMPOSER_GLYPH, SendButton } from "../ui/send-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
@@ -120,7 +124,17 @@ import { ownOrigins } from "./own-link";
  *
  * A slash command or a question for Frapp is held with a line saying so,
  * never posted as words.
+ *
+ * What shows, in what order, and what Send does is the shared composer
+ * model (`@repo/chat-core/composer-model`, #7626), the phone's too, and
+ * every size and colour is the composer's anatomy (`composerAnatomy`): this
+ * file draws them and keeps its own state. Lines about the send (a hold,
+ * what it needs, why a press didn't go) sit over the box, as the phone's
+ * do, where they read with the strip and the photos.
  */
+
+/** The plus's glyph, by the composer's anatomy (#7626). */
+const PlusGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.plus];
 
 /** The symbol on each of the plus's form rows (R6Composer). */
 const CREATE_ICONS: Record<CreateKind, ReactNode> = {
@@ -212,14 +226,14 @@ export function Composer({
   /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
   className?: string;
   /**
-   * Why nothing can be sent right now, said under the box while it lasts:
+   * Why nothing can be sent right now, said over the box while it lasts:
    * a thread reply offline, which has no outbox to wait in.
    */
   hold?: string | null;
   /**
    * What a send still needs that the member can give (someone to send it
    * to, in a new message). Send is grey and says it under the pointer, and
-   * a press says it under the box, as it does for an empty box.
+   * a press says it over the box, as it does for an empty box.
    */
   needs?: string | null;
   /**
@@ -331,34 +345,45 @@ export function Composer({
     setHeld(null);
     onCancelTarget();
   };
-  // Photos and GIFs join a new message or a reply, never an edit or a
-  // forward, and not while nothing can be sent.
-  const wordsOnly = Boolean(editing) || Boolean(carrying);
-  const takesPhotos = Boolean(uploadTo) && !wordsOnly && !hold && !busy;
-  const takesGif =
-    Boolean(onSendGif) && gifs.available && !wordsOnly && !hold && !busy;
+  // The forms' rows, by the shared model; shown only where the composer
+  // model says the plus may add.
+  const formRows = create
+    ? plusCreateRows(create.context, {
+        replying: target?.kind === "reply",
+        photosStaged: staged.files.length,
+      })
+    : [];
+  // What shows, in what order, and what Send does: the shared model
+  // (#7626), the phone's too. This shell computes none of it.
+  const model = composerModel({
+    text,
+    files: staged.files.length,
+    uploading: staged.uploading,
+    target: target?.kind ?? null,
+    hold,
+    needs,
+    needsSaid,
+    canSend: true,
+    busy,
+    sending: saving ? (carrying ? "forward" : "edit") : null,
+    held,
+    error: null,
+    dragging,
+    adds: {
+      photos: Boolean(uploadTo),
+      gif: Boolean(onSendGif) && gifs.available,
+      forms: formRows.length,
+    },
+  });
+  const takesPhotos = model.adds && Boolean(uploadTo);
+  const takesGif = model.adds && Boolean(onSendGif) && gifs.available;
   // A picker that closed because GIFs went away (a thread went offline)
   // doesn't come back on its own when they return.
   if (!takesGif && pickingGif) setPickingGif(false);
   // Waiting above the field: kept while editing or forwarding, drawn again
   // after.
-  const files = wordsOnly ? [] : staged.files;
-  const uploading = !wordsOnly && staged.uploading;
-  // A forward, or minutes, go with or without a note.
-  const empty = !carrying && text.trim().length === 0 && files.length === 0;
-  // Send can't be pressed: held, nothing written, a photo still going up,
-  // or an edit still saving.
-  const blocked =
-    Boolean(hold) || Boolean(needs) || empty || uploading || saving || busy;
-  // What Send says on hover and to a screen reader while it can't be pressed.
-  const reason =
-    hold ??
-    needs ??
-    (empty
-      ? COMPOSER_WORDS.nothingToSend
-      : uploading
-        ? COMPOSER_WORDS.stillUploading
-        : null);
+  const files = model.wordsOnly ? [] : staged.files;
+  const createRows = model.adds ? formRows : [];
 
   // A strip opening, or a conversation changing, puts the cursor in the box.
   const targetKey = target
@@ -402,21 +427,19 @@ export function Composer({
   const submit = () => {
     // A press with nothing written says why nothing happened (#6678): the
     // word under the pointer alone never shows for a quick click.
-    if (hold || busy) return;
-    if (needs) {
-      setHeld(null);
-      setNeedsSaid(true);
-      return;
+    switch (model.send.press) {
+      case "wait":
+        return;
+      case "needs":
+        setHeld(null);
+        setNeedsSaid(true);
+        return;
+      case "say":
+        setHeld(model.send.why);
+        return;
+      case "send":
+        break;
     }
-    if (empty) {
-      setHeld(COMPOSER_WORDS.nothingToSend);
-      return;
-    }
-    if (uploading) {
-      setHeld(COMPOSER_WORDS.stillUploading);
-      return;
-    }
-    if (saving) return;
     if (editing) {
       // Nothing changed: it closes without a request, as the phone's does.
       if (editUnchanged(editOpened, editText)) {
@@ -591,16 +614,6 @@ export function Composer({
     };
   }, [dropZone, takesPhotos]);
 
-  // The forms' rows, by the shared model. Never while editing, held or
-  // waiting on a send, as Photo and GIF aren't.
-  const createRows =
-    create && !wordsOnly && !hold && !busy
-      ? plusCreateRows(create.context, {
-          replying: target?.kind === "reply",
-          photosStaged: staged.files.length,
-        })
-      : [];
-
   const addEntries: MenuEntry[] = [
     ...(takesPhotos
       ? [
@@ -641,7 +654,7 @@ export function Composer({
   let plus: ReactNode = null;
   // Where a GIF is all the plus holds (a thread's reply), it opens the
   // picker itself rather than a menu of one.
-  if (takesPhotos || createRows.length > 0) {
+  if (model.plus === "menu") {
     plus = (
       <Menu
         open={adding}
@@ -660,12 +673,12 @@ export function Composer({
         }}
         trigger={
           <IconButton label={COMPOSER_WORDS.add} quietLabel corner="flush">
-            <Plus aria-hidden="true" />
+            <PlusGlyph aria-hidden="true" />
           </IconButton>
         }
       />
     );
-  } else if (takesGif) {
+  } else if (model.plus === "gif") {
     plus = (
       <IconButton
         ref={plusButton}
@@ -674,16 +687,17 @@ export function Composer({
         aria-expanded={pickingGif}
         onClick={() => setPickingGif((open) => !open)}
       >
-        <Plus aria-hidden="true" />
+        <PlusGlyph aria-hidden="true" />
       </IconButton>
     );
   }
 
   const box = (
     <div
+      data-part="box"
       className={cn(
-        "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-composer fr:border fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:focus-within:border-control-mark",
-        plus ? "fr:pl-1.5" : "fr:pl-5",
+        "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-composer-gap fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
+        plus ? "fr:pl-composer-inset" : "fr:pl-composer-field-start",
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}
     >
@@ -718,8 +732,8 @@ export function Composer({
         data-grows
         rows={1}
         value={text}
-        readOnly={busy || forwardOut}
-        aria-busy={busy || forwardOut || undefined}
+        readOnly={model.fieldLocked}
+        aria-busy={model.fieldLocked || undefined}
         aria-label={placeholder}
         placeholder={placeholder}
         onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
@@ -736,7 +750,7 @@ export function Composer({
         }
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
+        className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
       />
       <EmojiPicker
         open={picking}
@@ -749,99 +763,123 @@ export function Composer({
         }
       />
       <SendButton
-        label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
-        blocked={blocked}
-        reason={reason}
+        label={model.send.label}
+        blocked={model.send.state === "off"}
+        reason={model.send.why}
         reasonId={reasonId}
-        editing={Boolean(editing)}
+        glyph={model.send.glyph}
         onClick={submit}
       />
       {/* Send's reason, read with it whether or not the word is showing. */}
       <span id={reasonId} hidden>
-        {reason}
+        {model.send.why}
       </span>
     </div>
   );
 
-  return (
-    <div ref={root} className={cn("fr:shrink-0", className)}>
-      {dragging ? (
-        <p
-          role="status"
-          className="fr:m-0 fr:mb-2 fr:pl-5 fr:text-meta fr:text-text-muted"
-        >
-          {COMPOSER_WORDS.dropHere}
-        </p>
-      ) : null}
-      {files.length > 0 ? (
-        <ul className="fr:m-0 fr:mb-3 fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:px-2 fr:pt-1.5">
-          {files.map((file) => (
-            <WaitingFile
-              key={file.key}
-              file={file}
-              onRemove={() => {
-                staged.remove(file.key);
-                field.current?.focus();
-              }}
-            />
-          ))}
-        </ul>
-      ) : null}
-      {target ? (
-        <div className="fr:mb-2 fr:flex fr:items-start fr:gap-2 fr:pl-4">
-          <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-              {target.kind === "edit" ? (
-                COMPOSER_WORDS.editing
-              ) : target.kind === "minutes" ? (
-                <>
-                  {MINUTES_CARD_WORDS.type}
-                  {" · "}
-                  <span className="fr:font-semibold fr:text-text">
-                    <EmojiText text={target.name} />
-                  </span>
-                </>
-              ) : target.name === null ? (
-                COMPOSER_WORDS.forwarding
-              ) : (
-                <>
-                  {target.kind === "reply"
-                    ? COMPOSER_WORDS.replyingTo
-                    : COMPOSER_WORDS.forwardingFrom}{" "}
-                  <span className="fr:font-semibold fr:text-text">
-                    <EmojiText text={target.name} />
-                  </span>
-                </>
-              )}
+  // Each part over the box, in the model's order (#7626): the phone draws
+  // the same ones in the same order.
+  const parts: Record<ComposerPart, ReactNode> = {
+    drop: (
+      <p
+        key="drop"
+        data-part="drop"
+        role="status"
+        className="fr:m-0 fr:mb-composer-lines fr:pl-5 fr:text-meta fr:text-text-muted"
+      >
+        {COMPOSER_WORDS.dropHere}
+      </p>
+    ),
+    error: null,
+    staged: (
+      <ul
+        key="staged"
+        data-part="staged"
+        className="fr:m-0 fr:mb-composer-lines fr:flex fr:list-none fr:flex-wrap fr:gap-1.5 fr:px-2 fr:pt-1.5"
+      >
+        {files.map((file) => (
+          <WaitingFile
+            key={file.key}
+            file={file}
+            onRemove={() => {
+              staged.remove(file.key);
+              field.current?.focus();
+            }}
+          />
+        ))}
+      </ul>
+    ),
+    target: target ? (
+      <div
+        key="target"
+        data-part="target"
+        className="fr:mb-composer-lines fr:flex fr:items-start fr:gap-2 fr:pl-4"
+      >
+        <div className="fr:min-w-0 fr:flex-1 fr:border-l-2 fr:border-line-strong fr:pl-2">
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {target.kind === "edit" ? (
+              COMPOSER_WORDS.editing
+            ) : target.kind === "minutes" ? (
+              <>
+                {MINUTES_CARD_WORDS.type}
+                {" · "}
+                <span className="fr:font-semibold fr:text-text">
+                  <EmojiText text={target.name} />
+                </span>
+              </>
+            ) : target.name === null ? (
+              COMPOSER_WORDS.forwarding
+            ) : (
+              <>
+                {target.kind === "reply"
+                  ? COMPOSER_WORDS.replyingTo
+                  : COMPOSER_WORDS.forwardingFrom}{" "}
+                <span className="fr:font-semibold fr:text-text">
+                  <EmojiText text={target.name} />
+                </span>
+              </>
+            )}
+          </p>
+          {target.kind !== "edit" ? (
+            <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
+              <EmojiText text={target.text} />
             </p>
-            {target.kind !== "edit" ? (
-              <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-faint">
-                <EmojiText text={target.text} />
-              </p>
-            ) : null}
-          </div>
-          <IconButton
-            label={
-              target.kind === "reply"
-                ? COMPOSER_WORDS.stopReplying
-                : target.kind === "forward"
-                  ? COMPOSER_WORDS.stopForwarding
-                  : target.kind === "minutes"
-                    ? MINUTES_CARD_WORDS.dontSend
-                    : COMPOSER_WORDS.stopEditing
-            }
-            size="small"
-            aria-disabled={forwardOut || undefined}
-            onClick={cancelTarget}
-          >
-            <X aria-hidden="true" />
-          </IconButton>
+          ) : null}
         </div>
-      ) : null}
-      {/* Always the same wrapper, so the field never remounts (losing its
-          focus and cursor) when GIFs become available or a thread goes
-          offline: only whether the picker can open changes. */}
+        <IconButton
+          label={
+            target.kind === "reply"
+              ? COMPOSER_WORDS.stopReplying
+              : target.kind === "forward"
+                ? COMPOSER_WORDS.stopForwarding
+                : target.kind === "minutes"
+                  ? MINUTES_CARD_WORDS.dontSend
+                  : COMPOSER_WORDS.stopEditing
+          }
+          size="small"
+          aria-disabled={forwardOut || undefined}
+          onClick={cancelTarget}
+        >
+          <X aria-hidden="true" />
+        </IconButton>
+      </div>
+    ) : null,
+    status: (
+      <p
+        key="status"
+        data-part="status"
+        role="status"
+        className="fr:m-0 fr:mb-composer-lines fr:pl-5 fr:text-meta fr:text-text-muted"
+      >
+        {model.status}
+      </p>
+    ),
+    // Always the same wrapper, so the field never remounts (losing its
+    // focus and cursor) when GIFs become available or a thread goes
+    // offline: only whether the picker can open changes.
+    box: (
       <GifPicker
+        key="box"
         anchor={box}
         open={takesGif && pickingGif}
         onOpenChange={setPickingGif}
@@ -853,14 +891,12 @@ export function Composer({
         keepOpenOn={plusButton}
         onClosed={() => field.current?.focus()}
       />
-      {hold || (needs && needsSaid) || held ? (
-        <p
-          role="status"
-          className="fr:m-0 fr:mt-2 fr:pl-5 fr:text-meta fr:text-text-muted"
-        >
-          {hold ?? (needs && needsSaid ? needs : held)}
-        </p>
-      ) : null}
+    ),
+  };
+
+  return (
+    <div ref={root} className={cn("fr:shrink-0", className)}>
+      {model.parts.map((part) => parts[part])}
     </div>
   );
 }

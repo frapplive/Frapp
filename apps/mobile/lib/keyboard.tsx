@@ -8,6 +8,7 @@ import {
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isExpoGo } from "./expo-go";
+import { useKeyboardUp } from "./use-keyboard-up";
 import { createIsolatedModule } from "./isolated-module";
 
 /**
@@ -218,4 +219,45 @@ function ScreenBottomKeyboardArea({
       {children}
     </Animated.View>
   );
+}
+
+/**
+ * The space under a field that sits at the bottom of an `atScreenBottom`
+ * area (the chat composer, #7626), so it rests `gap` above the keyboard
+ * while it is up and above the home bar while it is down.
+ *
+ * Down, the larger of the bottom inset and `gap`: a phone with a home bar
+ * keeps clear of it, one without still keeps `gap` off the edge. Up, it
+ * depends on how far the area rose. iOS's area rises by the keyboard's
+ * whole height, which already covers the home bar, so only `gap` is left;
+ * keeping the inset there is what put 42 points between the composer and
+ * the keyboard. Android's rises by the keyboard less the inset
+ * (`keyboardLift`), and Expo Go's window resizes over the inset, so there
+ * the inset stays under it and `gap` goes on top.
+ */
+export function screenBottomPad({
+  keyboardUp,
+  bottomInset,
+  gap,
+  os,
+}: {
+  keyboardUp: boolean;
+  bottomInset: number;
+  gap: number;
+  os: typeof Platform.OS;
+}): number {
+  if (!keyboardUp) return Math.max(bottomInset, gap);
+  return os === "ios" ? gap : bottomInset + gap;
+}
+
+/** `screenBottomPad` for this device, as the keyboard comes and goes. */
+export function useScreenBottomPad(gap: number): number {
+  const keyboardUp = useKeyboardUp();
+  const { bottom } = useSafeAreaInsets();
+  return screenBottomPad({
+    keyboardUp,
+    bottomInset: bottom,
+    gap,
+    os: Platform.OS,
+  });
 }

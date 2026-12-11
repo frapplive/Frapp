@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { composerModel } from "@repo/chat-core/composer-model";
 import {
   editUnchanged,
   type ComposerTarget,
@@ -30,6 +32,7 @@ import {
 } from "@repo/validation";
 import {
   color,
+  composerAnatomy as anatomy,
   opacity,
   radius,
   sendCorner,
@@ -40,9 +43,10 @@ import {
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
-import { useAccent } from "../ui/provider";
+import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { useScreenBottomPad } from "@/lib/keyboard";
 import type { ComposerAttach } from "./composer-attach";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
@@ -51,7 +55,7 @@ import { StagedPhotos } from "./staged-photos";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
-const PLUS_REACH = touchReach(size.controlSmall, { width: size.controlSmall });
+const PLUS_REACH = touchReach(anatomy.control, { width: anatomy.control });
 
 /** Each form's row symbol, as web's `CREATE_ICONS`. */
 const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
@@ -117,6 +121,14 @@ export type ComposerSend = {
  * unchanged Save just closes, an emptied one stays grey and says why, and
  * one the server refuses stays open with why under the strip. The plus
  * steps aside while editing, as it does for a forward.
+ *
+ * What shows, in what order, and what Send does is the shared composer
+ * model (`@repo/chat-core/composer-model`, #7626), web's too, and every
+ * size and colour is the composer's anatomy (`composerAnatomy`): this file
+ * draws them and keeps its own state. A grey Send takes a press and says
+ * why over the box (nothing written, a photo still going up), as web's
+ * does. The composer owns its bottom edge (`useScreenBottomPad`): the
+ * screens it sits in add no inset under it.
  *
  * A new message's composer (#6989) says what its send still `needs`
  * (someone to send it to) once Send is pressed without it, and waits
@@ -207,7 +219,6 @@ export function Composer({
     mentionPicks: MentionPick[],
   ) => Promise<void>;
 }) {
-  const accent = useAccent();
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
   const minutes = target?.kind === "minutes" ? target : null;
@@ -222,7 +233,10 @@ export function Composer({
   const targetKey = target
     ? `${target.kind}:${target.kind === "minutes" ? target.meetingId : target.messageId}`
     : null;
-  const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
+  const [held, setHeld] = useState<{
+    of: string | null;
+    line: string;
+  } | null>(null);
   const heldLine = held && held.of === targetKey ? held.line : null;
   // A forward or an edit on its way. While a forward is out the field and
   // its remove wait for the answer, so a remove pressed then never looks
@@ -285,23 +299,69 @@ export function Composer({
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
+  const plusButton = useRef<View>(null);
+  const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
+  const [pickingGif, setPickingGif] = useState(false);
+  // Photos wait above the field, kept while editing or forwarding and drawn
+  // again after; the model leaves them out of an edit or a forward.
+  const staged = attach?.photos ?? [];
+  // The forms' rows, by the shared model, as web's composer builds them.
+  // Shown only where the model says the plus may add.
+  const create = attach?.create ?? null;
+  const formRows = create
+    ? plusCreateRows(create.context, {
+        replying: target?.kind === "reply",
+        photosStaged: staged.length,
+      })
+    : [];
+  const gif = attach?.gif ?? null;
+  const model = composerModel({
+    text,
+    files: staged.length,
+    uploading: staged.some((photo) => photo.status === "uploading"),
+    target: target?.kind ?? null,
+    hold,
+    needs,
+    needsSaid,
+    canSend,
+    busy,
+    sending,
+    held: heldLine,
+    error,
+    dragging: false,
+    adds: {
+      photos: Boolean(attach?.pickPhotos),
+      gif: gif !== null && gif.off === null,
+      forms: formRows.length,
+    },
+  });
+  const photos = model.wordsOnly ? [] : staged;
+  const createRows = model.adds ? formRows : [];
+  // A picker that closed because GIFs went away doesn't come back on its
+  // own when they return.
+  if ((!model.adds || !gif) && pickingGif) setPickingGif(false);
+  // Nor does a menu whose plus went away (the send became held).
+  if (model.plus !== "menu" && plusAt) setPlusAt(null);
+
   const send = () => {
-    if (busy) return;
-    if (needs) {
-      setNeedsSaid(true);
-      return;
+    switch (model.send.press) {
+      case "wait":
+        return;
+      case "needs":
+        setNeedsSaid(true);
+        return;
+      case "say":
+        setHeld({ of: targetKey, line: model.send.why ?? "" });
+        return;
+      case "send":
+        break;
     }
-    if (sending) return;
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = text.trim();
     if (editing) {
       if (!onSaveEdit || !editNow) return;
       const id = editing.messageId;
       const of = `edit:${id}`;
-      if (!shown) {
-        setHeld({ of, line: COMPOSER_WORDS.nothingToSend });
-        return;
-      }
       // Nothing changed: it closes without a request.
       if (editUnchanged(editNow.opened, shown)) {
         list.clearPicks();
@@ -378,97 +438,48 @@ export function Composer({
     });
     list.clearPicks();
   };
-  const plusButton = useRef<View>(null);
-  const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
-  const [pickingGif, setPickingGif] = useState(false);
-  // Photos and GIFs join a message only when one can be sent, and never an
-  // edit or a forward.
-  const wordsOnly = passing !== null || editing !== null;
-  const takes = attach !== null && canSend && !hold && !busy && !wordsOnly;
-  const photos = takes ? attach.photos : [];
-  const gif = takes ? attach.gif : null;
-  // A picker that closed because GIFs went away doesn't come back on its
-  // own when they return.
-  if (!gif && pickingGif) setPickingGif(false);
-  // Nor does a menu whose plus went away (the send became held).
-  if (!takes && plusAt) setPlusAt(null);
-  const uploading = photos.some((photo) => photo.status === "uploading");
-  // A forward, and minutes, go with or without a note.
-  const empty = !passing && text.trim().length === 0 && photos.length === 0;
-  const ready =
-    canSend &&
-    !empty &&
-    !hold &&
-    !needs &&
-    !uploading &&
-    !busy &&
-    sending === null;
-  const reason =
-    hold ??
-    needs ??
-    (empty
-      ? COMPOSER_WORDS.nothingToSend
-      : uploading
-        ? COMPOSER_WORDS.stillUploading
-        : undefined);
-  // A press on a grey Send says what it needs, as does one on an emptied
-  // edit; any other grey Send is off.
-  const sendOff =
-    !ready &&
-    !(needs && !hold && !busy) &&
-    !(editing && empty && sending === null);
-
-  // The forms' rows, by the shared model, as web's composer builds them:
-  // never while editing, forwarding, held or waiting on a send, as Photo
-  // and GIF aren't.
-  const create = takes ? attach.create : null;
-  const createRows = create
-    ? plusCreateRows(create.context, {
-        replying: target?.kind === "reply",
-        photosStaged: photos.length,
-      })
-    : [];
-  const pickPhotos = takes ? attach.pickPhotos : null;
-  const entries: MenuEntry[] = takes
-    ? [
-        ...(pickPhotos
-          ? [
-              {
-                label: COMPOSER_WORDS.photo,
-                icon: "photo" as const,
-                detail: attach.photoOff ?? undefined,
-                disabled: attach.photoOff !== null,
-                onSelect: pickPhotos,
-              },
-            ]
-          : []),
-        ...(gif
-          ? [
-              {
-                label: COMPOSER_WORDS.gif,
-                icon: "gif" as const,
-                detail: gif.off ?? undefined,
-                disabled: gif.off !== null,
-                onSelect: () => setPickingGif(true),
-              },
-            ]
-          : []),
-        ...createRows.map(({ kind, label, why }): MenuEntry => ({
-          label,
-          icon: CREATE_SYMBOLS[kind],
-          detail:
-            why ??
-            (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
-          disabled: why !== null,
-          onSelect: () => create?.onOpen(kind),
-        })),
-      ]
-    : [];
+  const pickPhotos = model.adds ? (attach?.pickPhotos ?? null) : null;
+  const entries: MenuEntry[] =
+    model.plus === "menu" && attach
+      ? [
+          ...(pickPhotos
+            ? [
+                {
+                  label: COMPOSER_WORDS.photo,
+                  icon: "photo" as const,
+                  detail: attach.photoOff ?? undefined,
+                  disabled: attach.photoOff !== null,
+                  onSelect: pickPhotos,
+                },
+              ]
+            : []),
+          ...(gif
+            ? [
+                {
+                  label: COMPOSER_WORDS.gif,
+                  icon: "gif" as const,
+                  detail: gif.off ?? undefined,
+                  disabled: gif.off !== null,
+                  onSelect: () => setPickingGif(true),
+                },
+              ]
+            : []),
+          ...createRows.map(({ kind, label, why }): MenuEntry => ({
+            label,
+            icon: CREATE_SYMBOLS[kind],
+            detail:
+              why ??
+              (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
+            disabled: why !== null,
+            onSelect: () => create?.onOpen(kind),
+          })),
+        ]
+      : [];
   // A GIF is all this plus holds (a thread's reply): it opens the picker
   // itself, and is named for it. With no GIF it could open (offline, none
-  // set up), no plus.
-  const gifOnly = pickPhotos === null && createRows.length === 0;
-  const hasPlus = takes && (!gifOnly || (gif !== null && gif.off === null));
+  // set up), no plus. The model decides which.
+  const gifOnly = model.plus === "gif";
+  const hasPlus = model.plus !== null;
   // Opens upward from the plus's top left corner, so the menu stands over
   // it and the field, never under the keyboard.
   const openPlus = (event: GestureResponderEvent) => {
@@ -483,164 +494,173 @@ export function Composer({
       setPlusAt({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
     }
   };
+  // The composer owns its bottom edge: a gap over the keyboard, or clear of
+  // the home bar (#7626). The screens it sits in add nothing under it.
+  const bottom = useScreenBottomPad(anatomy.edge);
   // The strip's remove waits while its own forward is out.
   const stripWaits = forwardOut && passing !== null;
-  return (
-    <View style={styles.wrap}>
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-      {hold ? (
-        <Text accessibilityRole="alert" style={styles.hold}>
-          {hold}
-        </Text>
-      ) : null}
-      {!hold && needs && needsSaid ? (
-        <Text accessibilityRole="alert" style={styles.hold}>
-          {needs}
-        </Text>
-      ) : null}
-      {list.open ? (
-        <MentionList rows={list.rows} mentions={mentions} onPick={list.pick} />
-      ) : null}
-      {takes ? (
+  const parts = {
+    drop: null,
+    error: (
+      <Text
+        key="error"
+        testID="composer-error"
+        accessibilityRole="alert"
+        style={styles.error}
+      >
+        {error}
+      </Text>
+    ),
+    staged: attach ? (
+      <View key="staged" testID="composer-staged">
         <StagedPhotos
           photos={photos}
           onRemove={attach.removePhoto}
           onRetry={attach.retryPhoto}
         />
-      ) : null}
-      {target ? (
-        <View style={styles.target} testID="composer-target">
-          <View style={styles.targetWords}>
-            <Text numberOfLines={1} style={styles.targetTitle}>
-              {target.kind === "edit" ? (
-                COMPOSER_WORDS.editing
-              ) : target.kind === "minutes" ? (
-                <>
-                  {`${MINUTES_CARD_WORDS.type} · `}
-                  <Text style={styles.targetName}>
-                    {emojiText(target.name, "meta")}
-                  </Text>
-                </>
-              ) : target.name === null ? (
-                COMPOSER_WORDS.forwarding
-              ) : (
-                <>
-                  {target.kind === "reply"
-                    ? COMPOSER_WORDS.replyingTo
-                    : COMPOSER_WORDS.forwardingFrom}{" "}
-                  <Text style={styles.targetName}>
-                    {emojiText(target.name, "meta")}
-                  </Text>
-                </>
-              )}
+      </View>
+    ) : null,
+    target: target ? (
+      <View key="target" style={styles.target} testID="composer-target">
+        <View style={styles.targetWords}>
+          <Text numberOfLines={1} style={styles.targetTitle}>
+            {target.kind === "edit" ? (
+              COMPOSER_WORDS.editing
+            ) : target.kind === "minutes" ? (
+              <>
+                {`${MINUTES_CARD_WORDS.type} · `}
+                <Text style={styles.targetName}>
+                  {emojiText(target.name, "meta")}
+                </Text>
+              </>
+            ) : target.name === null ? (
+              COMPOSER_WORDS.forwarding
+            ) : (
+              <>
+                {target.kind === "reply"
+                  ? COMPOSER_WORDS.replyingTo
+                  : COMPOSER_WORDS.forwardingFrom}{" "}
+                <Text style={styles.targetName}>
+                  {emojiText(target.name, "meta")}
+                </Text>
+              </>
+            )}
+          </Text>
+          {target.kind !== "edit" ? (
+            <Text numberOfLines={1} style={styles.targetLine}>
+              {emojiText(target.text, "meta")}
             </Text>
-            {target.kind !== "edit" ? (
-              <Text numberOfLines={1} style={styles.targetLine}>
-                {emojiText(target.text, "meta")}
-              </Text>
-            ) : null}
-          </View>
-          {/* While a forward is on its way its remove waits: dimmed, out of
+          ) : null}
+        </View>
+        {/* While a forward is on its way its remove waits: dimmed, out of
               a touch's and a screen reader's reach, and deaf to a press
               that gets through anyway. */}
-          <View
-            style={stripWaits && styles.waiting}
-            pointerEvents={stripWaits ? "none" : "auto"}
-            accessibilityElementsHidden={stripWaits}
-            importantForAccessibility={
-              stripWaits ? "no-hide-descendants" : "auto"
-            }
-          >
-            <IconButton
-              symbol="close"
-              size="base"
-              label={
-                target.kind === "reply"
-                  ? COMPOSER_WORDS.stopReplying
-                  : target.kind === "edit"
-                    ? COMPOSER_WORDS.stopEditing
-                    : target.kind === "minutes"
-                      ? MINUTES_CARD_WORDS.dontSend
-                      : COMPOSER_WORDS.stopForwarding
-              }
-              onPress={() => {
-                if (stripWaits) return;
-                setHeld(null);
-                onCancelTarget?.();
-              }}
-            />
-          </View>
-        </View>
-      ) : null}
-      {heldLine ? (
-        <Text accessibilityRole="alert" style={styles.hold}>
-          {heldLine}
-        </Text>
-      ) : null}
-      <View style={[styles.bar, hasPlus && styles.barWithPlus]}>
-        {hasPlus ? (
-          <View ref={plusButton} collapsable={false}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add
-              }
-              accessibilityState={{
-                expanded: gifOnly ? pickingGif : plusAt !== null,
-              }}
-              hitSlop={PLUS_REACH}
-              onPress={openPlus}
-              style={({ pressed }) => [
-                styles.plus,
-                (pressed || plusAt !== null || (gifOnly && pickingGif)) &&
-                  styles.plusHeld,
-              ]}
-            >
-              <Symbol name="plus" tint={color.textMuted} />
-            </Pressable>
-          </View>
-        ) : null}
-        <TextInput
-          ref={field}
-          value={text}
-          {...list.fieldProps}
-          onChangeText={(body) => {
-            list.fieldProps.onChangeText(body);
-            if (body && !editing) onTyping?.();
-          }}
-          placeholder={placeholder}
-          placeholderTextColor={color.textFaint}
-          accessibilityLabel={placeholder}
-          multiline
-          editable={!busy && !forwardOut}
-          accessibilityState={{ busy: busy || forwardOut }}
-          style={[styles.field, busy && styles.fieldBusy]}
-        />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send
+        <View
+          style={stripWaits && styles.waiting}
+          pointerEvents={stripWaits ? "none" : "auto"}
+          accessibilityElementsHidden={stripWaits}
+          importantForAccessibility={
+            stripWaits ? "no-hide-descendants" : "auto"
           }
-          accessibilityHint={reason}
-          accessibilityState={{ disabled: !ready }}
-          disabled={sendOff}
-          onPress={send}
-          style={[
-            styles.send,
-            { backgroundColor: ready ? accent.primary : color.fillField },
-          ]}
         >
-          <Symbol
-            name={editing ? "check" : "message"}
-            size="small"
-            tint={ready ? accent.onPrimary : color.textOff}
+          <IconButton
+            symbol="close"
+            size="base"
+            label={
+              target.kind === "reply"
+                ? COMPOSER_WORDS.stopReplying
+                : target.kind === "edit"
+                  ? COMPOSER_WORDS.stopEditing
+                  : target.kind === "minutes"
+                    ? MINUTES_CARD_WORDS.dontSend
+                    : COMPOSER_WORDS.stopForwarding
+            }
+            onPress={() => {
+              if (stripWaits) return;
+              setHeld(null);
+              onCancelTarget?.();
+            }}
           />
-        </Pressable>
+        </View>
       </View>
+    ) : null,
+    status: (
+      <Text
+        key="status"
+        testID="composer-status"
+        accessibilityRole="alert"
+        style={styles.hold}
+      >
+        {model.status}
+      </Text>
+    ),
+    box: (
+      <View key="box" testID="composer-box" style={styles.lines}>
+        {list.open ? (
+          <MentionList
+            rows={list.rows}
+            mentions={mentions}
+            onPick={list.pick}
+          />
+        ) : null}
+        <View
+          style={[styles.bar, hasPlus && styles.barWithPlus]}
+          testID="composer-bar"
+        >
+          {hasPlus ? (
+            <View ref={plusButton} collapsable={false} testID="composer-plus">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add
+                }
+                accessibilityState={{
+                  expanded: gifOnly ? pickingGif : plusAt !== null,
+                }}
+                hitSlop={PLUS_REACH}
+                onPress={openPlus}
+                style={({ pressed }) => [
+                  styles.plus,
+                  (pressed || plusAt !== null || (gifOnly && pickingGif)) &&
+                    styles.plusHeld,
+                ]}
+              >
+                <Symbol name="plus" tint={color.textMuted} />
+              </Pressable>
+            </View>
+          ) : null}
+          <TextInput
+            ref={field}
+            testID="composer-field"
+            value={text}
+            {...list.fieldProps}
+            onChangeText={(body) => {
+              list.fieldProps.onChangeText(body);
+              if (body && !editing) onTyping?.();
+            }}
+            placeholder={placeholder}
+            placeholderTextColor={color.textFaint}
+            accessibilityLabel={placeholder}
+            multiline
+            editable={!model.fieldLocked}
+            accessibilityState={{ busy: model.fieldLocked }}
+            style={[styles.field, busy && styles.fieldBusy]}
+          />
+          <SendButton
+            label={model.send.label}
+            ready={model.send.state === "ready"}
+            why={model.send.why}
+            glyph={model.send.glyph}
+            inert={model.send.press === "wait"}
+            onPress={send}
+          />
+        </View>
+      </View>
+    ),
+  };
+  return (
+    <View style={[styles.wrap, { paddingBottom: bottom }]} testID="composer">
+      {model.parts.map((part) => parts[part])}
       <Menu
         at={plusAt}
         entries={entries}
@@ -660,13 +680,15 @@ export function Composer({
   );
 }
 
+// Every size, gap and colour here is the composer's anatomy
+// (`composerAnatomy`), the same values web's stylesheet is written from.
 const styles = StyleSheet.create({
   wrap: {
     paddingHorizontal: size.screenInset,
-    paddingTop: space[1.5],
-    paddingBottom: space[2],
-    gap: space[1],
+    paddingTop: anatomy.above,
+    gap: anatomy.lines,
   },
+  lines: { gap: anatomy.lines },
   error: { ...text("small"), color: color.bad },
   hold: { ...text("small"), color: color.textMuted },
   // The waiting message: a line down its side, as a quote (web's strip).
@@ -686,42 +708,44 @@ const styles = StyleSheet.create({
   targetName: { ...text("meta", "semibold"), color: color.text },
   targetLine: { ...text("meta"), color: color.textFaint },
   waiting: { opacity: opacity.disabled },
+  // One line of words fills the box exactly: the field is a control tall,
+  // its line centred by `fieldPad`, so the words sit level with the plus and
+  // Send. As it grows they stay at its foot, as web's do.
   bar: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: space[2],
-    minHeight: size.composer,
-    paddingLeft: size.controlInset,
-    paddingRight: space[1.5],
-    paddingVertical: space[1.5],
-    borderRadius: radius.composer,
+    gap: anatomy.gap,
+    minHeight: anatomy.height,
+    paddingLeft: anatomy.fieldStart,
+    paddingRight: anatomy.inset,
+    paddingVertical: anatomy.inset,
+    borderRadius: radius[anatomy.corner],
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.fieldEdge,
     backgroundColor: color.pane,
   },
   // The plus sits at the field's start, so the bar's inset is the send's.
-  barWithPlus: { paddingLeft: space[1.5] },
+  barWithPlus: { paddingLeft: anatomy.inset },
   plus: {
-    width: size.controlSmall,
-    height: size.controlSmall,
-    borderRadius: sendCorner(size.controlSmall),
+    width: anatomy.control,
+    height: anatomy.control,
+    borderRadius: sendCorner(anatomy.control),
     alignItems: "center",
     justifyContent: "center",
   },
   plusHeld: { backgroundColor: color.fillActive },
   field: {
     flex: 1,
-    ...text("body"),
+    ...text(anatomy.field),
     color: color.text,
-    maxHeight: size.fieldArea,
-    paddingVertical: space[1.5],
+    minHeight: anatomy.control,
+    maxHeight: anatomy.fieldMax,
+    paddingTop: anatomy.fieldPad,
+    paddingBottom: anatomy.fieldPad,
+    // Android's multiline field otherwise sets its words at the top.
+    ...(Platform.OS === "android"
+      ? { textAlignVertical: "center" as const }
+      : {}),
   },
   fieldBusy: { opacity: opacity.disabled },
-  send: {
-    width: size.controlSmall,
-    height: size.controlSmall,
-    borderRadius: sendCorner(size.controlSmall),
-    alignItems: "center",
-    justifyContent: "center",
-  },
 });

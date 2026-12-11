@@ -768,7 +768,10 @@ describe("a channel on the phone", () => {
       pressables().find(
         (node) => node.props.accessibilityLabel === COMPOSER_WORDS.send,
       )!;
-    expect(send().props.disabled).toBe(true);
+    // Grey, and a press says why rather than nothing (#7626, as web's).
+    expect(send().props.accessibilityState.disabled).toBe(true);
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).not.toHaveBeenCalled();
     act(() => tree?.unmount());
 
     state.chat = { ...state.chat, draft: "On my way" };

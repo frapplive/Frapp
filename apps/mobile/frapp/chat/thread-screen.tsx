@@ -429,26 +429,28 @@ function Thread({
     >
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
         <View style={styles.fill}>{body}</View>
-        <View style={{ paddingBottom: insets.bottom }}>
-          {canReply ? (
-            <Composer
-              placeholder={SIDE_PANE_WORDS.threadPlaceholder}
-              draft={draft}
-              onDraft={setDraft}
-              onSend={sendDraft}
-              canSend={!!viewerId}
-              mentions={composerMentions}
-              error={null}
-              hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-              onTyping={thread.emitTyping}
-              attach={gifAttach}
-            />
-          ) : (
+        {canReply ? (
+          <Composer
+            placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+            draft={draft}
+            onDraft={setDraft}
+            onSend={sendDraft}
+            canSend={!!viewerId}
+            mentions={composerMentions}
+            error={null}
+            hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+            onTyping={thread.emitTyping}
+            attach={gifAttach}
+          />
+        ) : (
+          // The composer keeps itself clear of the home bar (#7626); the
+          // line in its place does the same.
+          <View style={{ paddingBottom: insets.bottom }}>
             <Text style={styles.refusal}>
               {COMPOSER_WORDS.readOnly(channel.name)}
             </Text>
-          )}
-        </View>
+          </View>
+        )}
       </KeyboardAvoidingArea>
       {reactors.sheet}
       {picker.node}

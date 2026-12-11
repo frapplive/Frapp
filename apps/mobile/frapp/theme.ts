@@ -35,6 +35,7 @@ import { SHAPE_IN_FORCE } from "./shape";
 export {
   accent,
   color,
+  composerAnatomy,
   curve,
   emoji,
   eventTypeColor,

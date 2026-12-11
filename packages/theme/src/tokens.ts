@@ -843,6 +843,72 @@ export const type = {
 
 export type TypeRoleName = keyof typeof type;
 
+/**
+ * The chat composer's anatomy (#7626), once for web and the phone: how big
+ * each part is, how far apart, what type the words are set in, what Send
+ * is filled with, and which glyph each control draws. Web's stylesheet
+ * gets its `--spacing-composer-*` variables from here (`frapp-css.ts`) and
+ * the phone's `theme.ts` re-exports it, so the two composers can't size or
+ * colour a part differently. What shows when is the composer model
+ * (`@repo/chat-core/composer-model`).
+ *
+ * The one-line box is `height` inside its edge: the plus and Send, each
+ * `control` square, sit `inset` from the edge (36 + 2 × 6 = 48), so they
+ * are flush in its corners and Send's corner is concentric with it
+ * (`radius.send`, #7599). A line of words is centred in a control's height
+ * by `fieldPad` above and below it.
+ */
+export const composerAnatomy = {
+  /** The box with one line in it, inside its edge. */
+  height: size.composer,
+  /** Between the box's edge and the plus or Send. */
+  inset: space[1.5],
+  /** Where the words start when no plus comes before them. */
+  fieldStart: space[5],
+  /** Between the plus, the field, web's emoji button and Send. */
+  gap: space[2.5],
+  /** The plus and Send, square. */
+  control: size.control,
+  /** The type role the words are set in. */
+  field: "body",
+  /** Above and below a line of words, so it sits centred in a control's height. */
+  fieldPad: (size.control - type.body.lineHeight) / 2,
+  /** The most the field grows to (about four lines) before it scrolls. */
+  fieldMax: size.fieldArea,
+  /** Between the parts over the box: a strip, the staged photos, a line. */
+  lines: space[2],
+  /**
+   * The phone's: from the last message to the composer's first part. The
+   * composer owns it (the conversation's list leaves no foot of its own).
+   * Web's panes set the space around their composer themselves.
+   */
+  above: space[2.5],
+  /**
+   * The phone's: from the box to the keyboard while it is up, and the least
+   * from the box to the screen's bottom edge while it is down (the home
+   * bar's inset is used where it is larger).
+   */
+  edge: space[2],
+  /** The box's corner and Send's, by radius name, so a shape set reaches both. */
+  corner: "composer",
+  sendCorner: "send",
+  /** Send's fill and glyph colour, ready and grey (Paul, 2026-11-28), by colour name. */
+  send: {
+    fill: "mainButton",
+    fillHover: "mainButtonHover",
+    on: "onMainButton",
+    fillOff: "fillActive",
+    onOff: "textOff",
+  },
+  /** The glyph each control draws, by its semantic name (the phone's `Symbol` names). */
+  glyph: { plus: "plus", send: "send", save: "check" },
+} as const satisfies Record<string, unknown> & {
+  field: TypeRoleName;
+  corner: keyof typeof radius;
+  sendCorner: keyof typeof radius;
+  send: Record<string, ColorToken>;
+};
+
 /* -------------------------------------------------------------------------- */
 /* Elevation, layers, opacity                                                  */
 /* -------------------------------------------------------------------------- */
