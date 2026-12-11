@@ -13,7 +13,9 @@
     "**/playwright-report/**",
     "**/packages/api-sdk/src/types.ts",
     "**/*.d.ts",
-    "**/__snapshots__/**"
+    "**/__snapshots__/**",
+    "**/apps/web/components/**",
+    "**/apps/mobile/components/**"
   ],
   "reporters": ["console", "json"],
   "output": "./.jscpd",
@@ -21,5 +23,5 @@
   "gitignore": true,
   "minLines": 5,
   "minTokens": 50,
-  "threshold": 3.5
+  "threshold": 3.3
 }

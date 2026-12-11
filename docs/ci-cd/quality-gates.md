@@ -372,7 +372,22 @@ as a CI artifact.
 no way to grandfather individual clones. The only lever is a repo-wide duplication **percentage**
 that fails when exceeded. So the ratchet is:
 
-- **Current measurement: 3.43%** duplicated lines (5,505 clones, 65,692 duplicated lines across
+- **Scope: code that can still change.** Since 2026-12-11 the legacy UI's component folders,
+  `apps/web/components/` and `apps/mobile/components/`, are left out of the measurement. Legacy is
+  frozen (bug fixes only) and the cutover's sweep deletes it ([`spec/ui/cutover.md` § The sweep
+  PR](../../spec/ui/cutover.md#the-sweep-pr)), so its clones can't be fixed, only deleted. The
+  cutover also rebuilds each screen beside its legacy copy, and the fence forbids the new tree from
+  importing it, so every rebuilt screen added legacy-to-new clones by design: the Discord import
+  (#7724) added 2,440 duplicated lines, the photos rebuild (#7717) about 1,000, and legacy-to-new
+  grew from about 1,550 lines on 2026-12-10 to 5,256, which put `main` at 3.60% while the code still
+  being written stayed flat (3.08% at `e3c033c`, 3.07% at `cc5244a`, both with the legacy folders left out). The sweep
+  PR removes the two ignore entries with the folders. Legacy `app/` routes and the phone's `lib/`
+  stay in: `app/` holds the new tree's `(frapp)` route groups, which jscpd's ignore can't carve out.
+- **Current measurement: 3.07%** duplicated lines (3,795 clones, 45,810 duplicated lines across
+  5,827 files analysed; 45,810 / 1,493,633), measured 2026-12-11 at `cc5244a` with
+  `npm run check:duplication` on jscpd **5.4.3**, legacy component folders left out as above. The
+  same tree measured 3.60% with them in.
+- **Previous measurement: 3.43%** (legacy included) duplicated lines (5,505 clones, 65,692 duplicated lines across
   7,152 files analysed), measured 2026-12-10 on `claude/awesome-cori-bqmqhu` (based on `75e9baf`)
   with `npm run check:duplication` on jscpd **5.4.3**, after #7585 moved the logic the new look had
   copied between web (`apps/web/frapp`) and the phone (`apps/mobile/frapp`) into `@repo/hooks`.
@@ -393,7 +408,13 @@ that fails when exceeded. So the ratchet is:
   of an inclusive range). The same tree on 5.3.1 measures 14,235 lines, 3.91%, and 15,479 − 14,235
   is exactly the 1,244 clones. **Every figure below dated before 2026-09-27 is in 5.3.1's unit**
   and reads about one line per clone low against a current run.
-- **Threshold: 3.5%.** Ratcheted from 4.4% on 2026-11-17 against the 3.19% measurement above
+- **Threshold: 3.3%.** Lowered from 3.5% on 2026-12-11 with the scope change above, against the
+  3.07% measurement, leaving 0.23 points of headroom, as the 2026-09-17 ratchet did. The code
+  still being written is held to a lower bar than before. What the gate stops seeing is new-tree code
+  copied from a legacy component rather than moved to a shared package as the fence asks
+  ([`ui-cutover` § The fence](../../.claude/skills/ui-cutover/SKILL.md#the-fence)); review holds
+  that until the sweep, after which only one copy is left anyway.
+- **Previously 3.5%.** Ratcheted from 4.4% on 2026-11-17 against the 3.19% measurement above
   (#5204), leaving 0.31 points of headroom. That is more than the 2026-09-17 ratchet kept (0.22
   points, 4.1% over 3.88%) because the measurement once swung 0.35 points in a week (below), and
   the sweep's figure has not yet been watched across ordinary feature work.
