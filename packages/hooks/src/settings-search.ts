@@ -137,6 +137,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "tags",
   // 3F10 (#7452): Plan and billing's invoices.
   "invoices",
+  // 3H step 5 (#7697): Chat's Discord import.
+  "discord-import",
 ] as const;
 
 export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];
@@ -1010,7 +1012,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Discord import",
     area: "chapter",
     section: "Chat",
-    home: { page: "chapter-chat", tab: "chat" },
+    home: { page: "chapter-chat", tab: "chat", view: "discord-import" },
     keywords: ["discord", "import", "migrate", "history", "archive"],
     requires: ["channels:manage"],
     web: { page: "chat", params: { tool: "discord-import" } },

@@ -62,8 +62,20 @@ const WINDOW_PATHS = [
   ...BUILT_SETTINGS_PAGES.map((id) => settingsPagePath(settingsPageById(id))),
 ];
 
-/** What a page of the window reads from its address (`oldSettingsWebPath`). */
-const WINDOW_PARAMS = ["tab", "view", "item"];
+/**
+ * What a page of the window reads from its address (`oldSettingsWebPath`):
+ * its tab, view and item, and what Discord import's view reads itself (its
+ * page, and Discord's return; `settings-old-links.ts`, #7697).
+ */
+const WINDOW_PARAMS = [
+  "tab",
+  "view",
+  "item",
+  "page",
+  "discord",
+  "handshake",
+  "wizard",
+];
 
 /** Whether the new tree serves `route` at its own address. */
 function servedByNewTree(route: string): boolean {

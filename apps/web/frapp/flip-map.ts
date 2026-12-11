@@ -62,8 +62,16 @@ const OWED = 7713;
 const CHAT = 6450;
 /** Onboarding, the chapter wizard among it (Stage 4, #6459). */
 const ONBOARDING = 6459;
-/** Discord import (3H step 5, #7697). */
-const DISCORD = 7697;
+/**
+ * Discord import, Chat's view in the new Settings (3H step 5, #7697), as
+ * today's `/settings?tab=chat&tool=discord-import` opens there. The API's
+ * default Discord return is `/discord-import` (`DEFAULT_RETURN_PATH`), with
+ * the outcome's code (`discord`) and, for a server awaiting confirmation,
+ * the one-time token the view spends (`handshake`, always with `pending`).
+ */
+const DISCORD_IMPORT_VIEW = settingsTarget(
+  "/settings?tab=chat&tool=discord-import",
+);
 /** The Directory's and Profile's old links (3D7, #7439). */
 const DIRECTORY_LINKS = 7439;
 
@@ -166,11 +174,13 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Member check-in is cut (Paul, 2026-11-30): the QR opens the event's
   // page, as the page hands off today (#7412).
   "/check-in": redirect("/events", { by: { event: "/events?event=:event" } }),
-  "/discord-import": {
-    kind: "building",
-    issue: DISCORD,
-    waits: "Discord import in the new Settings' Chat page",
-  },
+  "/discord-import": redirect(DISCORD_IMPORT_VIEW, {
+    by: {
+      handshake: `${DISCORD_IMPORT_VIEW}&discord=pending&handshake=:handshake`,
+      discord: `${DISCORD_IMPORT_VIEW}&discord=:discord`,
+      "page=issues": `${DISCORD_IMPORT_VIEW}&page=issues`,
+    },
+  }),
   "/documents": home({ "new=minutes": OWED }),
   "/events": home({
     hours: OWED,
@@ -222,7 +232,6 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   },
   "/settings": home({
     channel: CHAT,
-    tool: DISCORD,
     zone: OWED,
     member: OWED,
     new: OWED,

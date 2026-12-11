@@ -28,13 +28,20 @@ import {
  *
  * A page not built yet (`BUILT_SETTINGS_PAGES`) keeps opening today's page,
  * and so does an address naming something only today's page opens (one
- * channel's settings, Discord import, a sign-in's return): the new page
- * would land without it.
+ * channel's settings, a sign-in's return): the new page would land without
+ * it. Discord import (`tool=discord-import`) opens Chat's view, carrying
+ * its page and Discord's return with it (3H step 5, #7697).
  */
 
 /** Where an old link opens: a page of the new Settings, a group, or today's page. */
 export type OldSettingsLink =
-  | { to: "page"; home: SettingHome; item?: string }
+  | {
+      to: "page";
+      home: SettingHome;
+      item?: string;
+      /** Parameters the view reads itself, carried as they came. */
+      carry?: Readonly<Record<string, string>>;
+    }
   | { to: "group"; area: SettingsArea }
   | { to: "today" };
 
@@ -117,6 +124,42 @@ const READ_ON_SETTINGS = [
   "module",
   "from",
 ] as const;
+
+/**
+ * Discord import (3H step 5, #7697): today's `tool=discord-import` opens
+ * Chat's Discord import view. It reads its own page (`page=issues`, what
+ * didn't come over) and Discord's return: `discord`, the outcome's code,
+ * and `handshake`, the one-time token the view spends and strips. `wizard`
+ * rode on an older return and still marks one.
+ */
+const DISCORD_IMPORT_TOOL = "discord-import";
+const DISCORD_IMPORT_HOME: SettingHome = {
+  page: "chapter-chat",
+  tab: "chat",
+  view: "discord-import",
+};
+const DISCORD_IMPORT_CARRIES = ["page", "discord", "handshake", "wizard"];
+const READ_ON_DISCORD_IMPORT = [
+  "tab",
+  "tool",
+  "from",
+  "setting",
+  ...DISCORD_IMPORT_CARRIES,
+];
+
+function discordImportLink(query: Query): OldSettingsLink {
+  if (!readsAll(query, READ_ON_DISCORD_IMPORT)) return { to: "today" };
+  const carry = Object.fromEntries(
+    DISCORD_IMPORT_CARRIES.flatMap((key) => {
+      const value = query[key];
+      return value === undefined ? [] : [[key, value]];
+    }),
+  );
+  const link = onPage(DISCORD_IMPORT_HOME);
+  return link.to === "page" && Object.keys(carry).length > 0
+    ? { ...link, carry }
+    : link;
+}
 
 /** Your own settings' parameters the new Settings reads. */
 const READ_ON_PREFERENCES = ["section", "setting"] as const;
@@ -263,6 +306,7 @@ export function oldSettingsWebLink(query: Query): OldSettingsLink | null {
       : { to: "today" };
   }
   if (!keys.some((key) => key !== "from")) return null;
+  if (query.tool === DISCORD_IMPORT_TOOL) return discordImportLink(query);
   return readsAll(query, READ_ON_SETTINGS)
     ? chapterLink(query)
     : { to: "today" };
@@ -289,6 +333,9 @@ export function oldSettingsWebPath(
   if (link.home.tab) params.set("tab", link.home.tab);
   if (link.home.view) params.set("view", link.home.view);
   if (link.item) params.set("item", link.item);
+  for (const [key, value] of Object.entries(link.carry ?? {})) {
+    params.set(key, value);
+  }
   const path = settingsPagePath(settingsPageById(link.home.page));
   const search = params.toString();
   return search ? `${path}?${search}` : path;

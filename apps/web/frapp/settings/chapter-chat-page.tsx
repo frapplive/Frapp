@@ -64,14 +64,15 @@ import {
   type OpenFeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
+import { DiscordImportView } from "./discord-import/discord-import-view";
 import { RowValue } from "./notifications-page";
 
 /**
  * Settings › Chapter › Chat (3F7, #7449; R12Chapter, R12Map): three tabs,
  * Chat, Announcements and Polls. Chat admin moves here: the Chat tab's Tools
  * are the chapter's channels and the report queue (Paul, 2026-11-11: reports
- * stay "on the DL", behind a row that counts them), then Discord import,
- * which opens today's wizard until 3H's one-sheet look (#6458). Birthday
+ * stay "on the DL", behind a row that counts them), then Discord import
+ * (3H step 5, #7697; `discord-import/`), each a view. Birthday
  * posts sits under Tools. Announcements holds the announcements channel,
  * where who can post is set; Polls holds its switch and Who can.
  *
@@ -81,15 +82,19 @@ import { RowValue } from "./notifications-page";
 export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
   const access = useChatToolAccess();
   // An address opens a tool only for who its row is shown to: a new
-  // report's notification opens the queue (`?view=reports`), and today's
-  // Chat admin link opens the channels (`?view=channels`, `old-links.ts`).
-  // Anyone else gets the page without it, and the queue asks nothing.
+  // report's notification opens the queue (`?view=reports`), today's Chat
+  // admin link opens the channels (`?view=channels`, `old-links.ts`), and
+  // today's Discord import link, Discord's return among them, opens the
+  // import (`?view=discord-import`). Anyone else gets the page without it,
+  // and the queue asks nothing.
   const opened =
     view === "reports" && access.reviews
       ? reportsView()
       : view === "channels" && access.manages
         ? channelsView()
-        : undefined;
+        : view === "discord-import" && access.manages
+          ? discordImportView()
+          : undefined;
   // The view is read once, when the page mounts, so the page remounts when
   // the permissions arrive and the address's view becomes allowed.
   return (
@@ -118,15 +123,20 @@ function channelsView() {
   };
 }
 
+function discordImportView() {
+  return {
+    key: "discord-import",
+    title: CHAPTER_CHAT_WORDS.discordImportTitle,
+    body: <DiscordImportView />,
+  };
+}
+
 /** Who sees the Chat tab's tools: Channels, and the report queue. */
 function useChatToolAccess() {
   return chatToolAccess(usePermissionList());
 }
 
 const CHANNELS_ENTRY = SETTINGS_INDEX.find((entry) => entry.id === "channels");
-const DISCORD_ENTRY = SETTINGS_INDEX.find(
-  (entry) => entry.id === "discord-import",
-);
 
 /**
  * A channel's own settings where they are today: Chat admin's channel page,
@@ -157,10 +167,10 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
     <Group>
       {manages ? <ChannelsRow onOpen={() => open(channelsView())} /> : null}
       {reviews ? <ReportsRow onOpen={() => open(reportsView())} /> : null}
-      {manages && DISCORD_ENTRY ? (
+      {manages ? (
         <Row
           title={CHAPTER_CHAT_WORDS.discordImport}
-          href={settingWebPath(DISCORD_ENTRY) ?? undefined}
+          onOpen={() => open(discordImportView())}
           trailing={<Opens />}
         />
       ) : null}
