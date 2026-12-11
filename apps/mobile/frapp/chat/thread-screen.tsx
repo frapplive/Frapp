@@ -5,14 +5,23 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { classifyMessage, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
-import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
+import {
+  channelAllowsThreadReplies,
+  rosterMembership,
+} from "@repo/chat-core/message-actions";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useViewerUserId } from "@repo/hooks";
+import {
+  resolveAuthorLabel,
+  useMemberDisplayNames,
+  useMyPermissions,
+  useViewerUserId,
+} from "@repo/hooks";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
+  can,
   COMPOSER_WORDS,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
@@ -44,7 +53,7 @@ import { Composer, type ComposerSend } from "./composer";
 import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
-import { useReactionPicker } from "./reaction-picker";
+import { useMessageActions } from "./message-actions";
 import { useReactorsSheet } from "./reactors-sheet";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 
@@ -185,6 +194,57 @@ function Thread({
     () => reactionToggle(viewerId, react, unreact),
     [viewerId, react, unreact],
   );
+  // Who reacted (#6627), on the first message and every reply.
+  const reactable = useMemo(
+    () => (root ? [root, ...thread.messages] : thread.messages),
+    [root, thread.messages],
+  );
+  // The press-and-hold sheet (#7590), the channel's own rows for a thread:
+  // no Reply (a reply here is the composer), nothing pinned or marked
+  // unread, and Edit of the first message left to the channel. Its picker
+  // is the chips' + too (#6967).
+  const permissions = useMyPermissions().data?.permissions as
+    | readonly string[]
+    | undefined;
+  const names = useMemberDisplayNames();
+  const { nameFor } = names;
+  const isMember = useMemo(
+    () =>
+      rosterMembership({
+        byId: names.byId,
+        isPending: names.isPending,
+        isError: names.isError,
+      }),
+    [names.byId, names.isPending, names.isError],
+  );
+  const authorName = useCallback(
+    (message: ChatMessage) => resolveAuthorLabel(message, nameFor, null),
+    [nameFor],
+  );
+  const isAuditLog = channel.is_audit_log === true;
+  const messageActions = useMessageActions({
+    channelId,
+    viewerId,
+    messages: reactable,
+    blockState,
+    canPost: canReply,
+    canReply: false,
+    canManage: can("channels:manage", permissions),
+    isAuditLog,
+    canReact: canReply,
+    toggleReaction,
+    setPinned: null,
+    remove: writes.remove,
+    markUnread: null,
+    channel,
+    permissions,
+    isMember,
+    authorName,
+    removePreview: writes.removePreview,
+  });
+  const { openActions, heldId } = messageActions;
+  const picker = { open: messageActions.pickReaction, node: messageActions.node };
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -204,8 +264,12 @@ function Thread({
       // A card in a thread is drawn but not answered here yet (#7036).
       act: null,
       memberCount: null,
+      openActions,
+      heldId,
     }),
     [
+      openActions,
+      heldId,
       viewerId,
       density,
       people,
@@ -219,24 +283,12 @@ function Thread({
   );
 
   const mentionTargets = useMentionTargets();
-  // Who reacted (#6627), on the first message and every reply.
-  const reactable = useMemo(
-    () => (root ? [root, ...thread.messages] : thread.messages),
-    [root, thread.messages],
-  );
   const reactors = useReactorsSheet({
     scope: `${channelId}:${rootId}`,
     messages: reactable,
     blockState,
     viewerId,
     faceOf: people.faceOf,
-  });
-  // The chips' + (#6967). The thread has no press-and-hold sheet yet
-  // (#7033), so it hosts the picker itself.
-  const picker = useReactionPicker({
-    messages: reactable,
-    viewerId,
-    toggleReaction,
   });
 
   // A new reply keeps the list at its end while the member is there; the

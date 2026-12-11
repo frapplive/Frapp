@@ -93,10 +93,14 @@ export type MessageActionsInput = {
   /** The member can react here: the sheet's reactions row is drawn. */
   canReact: boolean;
   toggleReaction: (message: ChatMessage, emoji: string) => void;
-  setPinned: (messageId: string, pinned: boolean) => Promise<void>;
+  /**
+   * Pins or unpins; `null` where nothing here is pinned: a thread's
+   * replies (a thread's sheet, #7590).
+   */
+  setPinned: ((messageId: string, pinned: boolean) => Promise<void>) | null;
   remove: (messageId: string) => Promise<void>;
   /** The read cursor's Mark unread (`useConversationReadCursor`). */
-  markUnread: (messageId: string) => void;
+  markUnread: ((messageId: string) => void) | null;
   /**
    * Pushes a message's thread (#6979), or `null` where threads aren't
    * offered (`channelAllowsThreads`): the sheet's "Reply in a thread".
@@ -310,11 +314,12 @@ export function useMessageActions(input: MessageActionsInput): {
       canSavePhotos:
         !acting.is_deleted && actingPhotos.length > 0 && canSavePhotos(),
       saved: saved.has(acting.id),
-      canPin: canChangeMessagePin(acting, canManage, isAuditLog),
+      canPin: !!setPinned && canChangeMessagePin(acting, canManage, isAuditLog),
       pinned: !!acting.is_pinned,
       // The unread count never counts the viewer's own, an imported row or
       // a blocked member's, so moving the cursor there would change nothing.
-      canMarkUnread: actions.canReport && acting.kind !== "imported",
+      canMarkUnread:
+        !!markUnread && actions.canReport && acting.kind !== "imported",
       canCopyLink: !acting.thread_root_id,
       // Web's condition (`conversation.tsx`): where threads are offered.
       canThread: !!openThread && opensThread(acting),
@@ -352,11 +357,12 @@ export function useMessageActions(input: MessageActionsInput): {
         void bookmark(id).catch(failed(MESSAGE_ACTION_FAILED.save)),
       unsave: () =>
         void unbookmark(id).catch(failed(MESSAGE_ACTION_FAILED.unsave)),
-      pin: () => void setPinned(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
+      pin: () =>
+        void setPinned?.(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
       unpin: () =>
-        void setPinned(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
+        void setPinned?.(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
       remindMe: () => setReminding({ id, step: "times" }),
-      markUnread: () => markUnread(id),
+      markUnread: () => markUnread?.(id),
       forward: forwardTo
         ? () =>
             setForwarding(

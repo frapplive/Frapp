@@ -30,6 +30,8 @@ import {
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
+import { visibleTypingUsers } from "@repo/chat-core/blocks";
+import { typingLabel } from "@repo/chat-core/typing-label";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
@@ -352,6 +354,11 @@ function Conversation({
   const mark = useConversationOpenMark(channel.id, stamped);
 
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
+  // Who is typing here, less anyone the viewer blocked.
+  const typing = typingLabel(
+    visibleTypingUsers(chat.typingUsers, blockState, viewerId),
+    (id) => people.nameOf?.(id) ?? "",
+  );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
@@ -818,6 +825,17 @@ function Conversation({
       {messageActions.node}
       {reactors.sheet}
       <View style={{ paddingBottom: insets.bottom }}>
+        {/* Who is typing, over the composer, as the thread says it and
+            today's channel did (#7590). Its room is kept while empty, so
+            the list doesn't jump as someone starts and stops. */}
+        <Text
+          accessibilityLiveRegion="polite"
+          numberOfLines={1}
+          style={styles.typing}
+          testID="typing-line"
+        >
+          {typing ?? ""}
+        </Text>
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>
         ) : (
@@ -851,6 +869,12 @@ function Conversation({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  typing: {
+    ...text("small"),
+    color: color.textFaint,
+    paddingHorizontal: size.screenInset,
+    minHeight: space[5],
+  },
   inset: { paddingHorizontal: size.screenInset },
   unavailable: {
     flex: 1,

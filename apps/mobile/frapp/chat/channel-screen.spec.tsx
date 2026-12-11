@@ -168,7 +168,6 @@ vi.mock("@repo/hooks", async () => {
     useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
     useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
-    useNowDate: () => new Date("2026-12-10T12:00:00Z"),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     // The plus's Poll row (4g2) reads the chapter's modules.
     useChapterModulesRead: () => ({
@@ -543,6 +542,7 @@ describe("a channel on the phone", () => {
       ],
       isLoading: false,
       loadError: null,
+      typingUsers: [],
       reload: vi.fn(),
       isReloading: false,
       hasOlder: false,
@@ -1126,6 +1126,15 @@ describe("a channel on the phone", () => {
         // Today's Block, in red under the line (#7590).
         "Block Jordan Ellis",
       ]);
+    });
+
+    it("says who is typing over the composer, as the thread does (#7590)", async () => {
+      state.chat = { ...state.chat, typingUsers: ["u1"] };
+      await draw();
+      const line = tree!.root.find(
+        (node) => node.props.testID === "typing-line",
+      );
+      expect(String(line.props.children)).toMatch(/is typing/);
     });
 
     it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {
