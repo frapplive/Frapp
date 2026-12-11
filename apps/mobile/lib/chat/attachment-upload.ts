@@ -874,10 +874,18 @@ export type ConfirmedImageResult =
 export async function pickUploadAndConfirmImage(
   options: ImageUploadOptions & {
     confirm: (storagePath: string) => Promise<unknown>;
+    /** Where the photo comes from: the library (the default) or the camera. */
+    source?: "library" | "camera";
   },
 ): Promise<ConfirmedImageResult> {
-  const { confirm, ...upload } = options;
-  const picked = await pickImage(upload);
+  const { confirm, source = "library", ...upload } = options;
+  const picked =
+    source === "camera" ? await takeImage(upload) : await pickImage(upload);
+  // A camera that is off for Frapp is refused in its own words, which name
+  // Settings: the caller says it like any other refusal.
+  if (picked.status === "blocked") {
+    return { status: "refused", reason: picked.reason };
+  }
   if (picked.status !== "picked") return picked;
   // The upload and its confirm count as one, so Restart to update waits
   // for the confirm too (#7103).

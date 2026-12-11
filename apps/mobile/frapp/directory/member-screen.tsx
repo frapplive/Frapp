@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -19,12 +19,18 @@ import {
   useMemberBody,
   useMemberMessage,
   useMemberPage,
+  useMemberPointsHistory,
   useRemoveMemberAsk,
   type MemberMenuIcon,
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
+import {
+  POINTS_LEDGER_WORDS,
+  usePointWords,
+} from "@repo/hooks/points-tools";
+import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
@@ -35,6 +41,7 @@ import {
   UnblockDialog,
   UnmuteDialog,
 } from "../chat/moderation-sheets";
+import { AdjustForm } from "../settings/points-tools";
 import { TABS, channelPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -46,11 +53,11 @@ import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast, toastLine } from "../ui/toast";
 
 /**
@@ -368,7 +375,76 @@ function MemberBody({
           </View>
         </Group>
       ) : null}
+      <PointsHistory
+        userId={userId}
+        shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
+      />
     </View>
+  );
+}
+
+/**
+ * Another member's points (R15Profile; 3D7, #7439), web's `PointsHistory`
+ * in `member-pane.tsx`: for an officer who reads the ledger, every line
+ * behind their number this semester, and Adjust opened on them.
+ */
+function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
+  const history = useMemberPointsHistory(userId, shows);
+  const words = usePointWords();
+  const [adjusting, setAdjusting] = useState(false);
+  if (!history.shown) return null;
+  const { read, lines } = history;
+  return (
+    <Section
+      title={PROFILE_RECORDS_WORDS.history}
+      count={lines.length > 0 ? lines.length : undefined}
+    >
+      {history.canAdjust ? (
+        <View style={styles.adjust}>
+          <Button
+            size="base"
+            label={POINTS_LEDGER_WORDS.adjust(words)}
+            onPress={() => setAdjusting(true)}
+          />
+        </View>
+      ) : null}
+      {read.isError && read.data === undefined ? (
+        <ErrorCard
+          title={PROFILE_RECORDS_WORDS.theirPointsFailed}
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          retrying={read.isFetching}
+        />
+      ) : read.data === undefined ? (
+        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading}>
+          <SkeletonRow lead="none" />
+        </Skeleton>
+      ) : lines.length === 0 ? (
+        <EmptyLine line={PROFILE_RECORDS_WORDS.noPoints} />
+      ) : (
+        <Group>
+          {lines.map((line) => (
+            <Row
+              key={line.id}
+              size="base"
+              title={line.title}
+              meta={line.meta || undefined}
+              label={line.spoken}
+              trailing={<Text style={styles.amount}>{line.amount}</Text>}
+            />
+          ))}
+        </Group>
+      )}
+      <Sheet
+        open={adjusting}
+        onClose={() => setAdjusting(false)}
+        title={POINTS_LEDGER_WORDS.adjust(words)}
+      >
+        {adjusting ? (
+          <AdjustForm member={userId} onClose={() => setAdjusting(false)} />
+        ) : null}
+      </Sheet>
+    </Section>
   );
 }
 
@@ -583,6 +659,12 @@ const styles = StyleSheet.create({
   name: { ...text("display", "light"), color: color.text },
   line: { ...text("meta"), color: color.textMuted },
   warn: { ...text("meta"), color: color.warn },
+  adjust: { alignSelf: "flex-start" },
+  amount: {
+    ...text("label", "semibold"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
+  },
   actions: {
     flexDirection: "row",
     flexWrap: "wrap",

@@ -193,6 +193,39 @@ describe("your page", () => {
     );
   });
 
+  it("Do Not Disturb asks how long, and sends when it ends (R15Profile)", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(screen.getByRole("menuitem", { name: /Do Not Disturb/ }));
+    expect(
+      screen.getByRole("menuitem", { name: /Until I turn it off/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: /Until tomorrow/ }),
+    ).toBeInTheDocument();
+    const before = Date.now();
+    screen.getByRole("menuitem", { name: /For 1 hour/ }).focus();
+    await user.keyboard("{Enter}");
+    const [body] = state.settings.mock.calls.at(-1)!;
+    expect(body.status).toBe("dnd");
+    const ends = Date.parse(body.status_expires_at);
+    expect(ends - before).toBeGreaterThanOrEqual(3_599_000);
+    expect(ends - before).toBeLessThan(3_700_000);
+  });
+
+  it("the status chip says when it ends (R15Profile)", () => {
+    const ends = new Date(Date.now() + 3_600_000);
+    state.settingsData = {
+      status: "online",
+      custom_status: "At practice",
+      custom_status_expires_at: ends.toISOString(),
+    };
+    open();
+    const chip = screen.getByRole("button", { name: /^Status: At practice, Until / });
+    expect(chip).toHaveTextContent(/At practice· Until /);
+  });
+
   it("a custom status saves with when it clears", async () => {
     const user = userEvent.setup();
     open();

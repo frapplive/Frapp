@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Circle, Pencil, Smile } from "lucide-react";
+import { ChevronDown, Pencil, Smile } from "lucide-react";
 import {
   useCurrentUser,
   useMemberByUserId,
@@ -10,10 +10,6 @@ import {
   type Directory,
 } from "@repo/hooks";
 import { cutChips } from "@repo/hooks/member-assignments";
-import {
-  MEMBER_STATUS_HINT,
-  MEMBER_STATUS_LABEL,
-} from "@repo/hooks/member-status";
 import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
@@ -33,7 +29,7 @@ import {
 import { formatPhone } from "@repo/formatting";
 import { useChapterModules } from "../chat/chapter-modules";
 import { GiveRoleDialog } from "../directory/member-pane";
-import { OWN_STATUSES, useOwnStatus } from "../shell/own-status";
+import { ownStatusEntries, useOwnStatus } from "../shell/own-status";
 import { Chip } from "../ui/chip";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -330,13 +326,7 @@ function Header({
   const faces = useMemberDisplayNames();
   const own = useOwnStatus();
   const entries: MenuEntry[] = [
-    ...OWN_STATUSES.map((option) => ({
-      label: MEMBER_STATUS_LABEL[option],
-      detail: MEMBER_STATUS_HINT[option],
-      icon: <Circle aria-hidden="true" />,
-      checked: option === own.status,
-      onSelect: () => own.setStatus(option),
-    })),
+    ...ownStatusEntries(own.status, own.setStatus),
     "separator",
     {
       label: WORDS.customStatus,
@@ -368,13 +358,18 @@ function Header({
             trigger={
               <button
                 type="button"
-                aria-label={`${WORDS.status}: ${own.line}`}
+                aria-label={`${WORDS.status}: ${own.line}${own.until ? `, ${own.until}` : ""}`}
                 className={cn(
                   "fr:inline-flex fr:h-control-small fr:max-w-full fr:cursor-pointer fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:border-line fr:bg-transparent fr:px-3 fr:text-meta fr:text-text fr:hover:bg-fill-hover",
                   FOCUS_CLASS,
                 )}
               >
                 <span className="fr:truncate">{own.line}</span>
+                {own.until ? (
+                  <span className="fr:shrink-0 fr:text-text-muted">
+                    · {own.until}
+                  </span>
+                ) : null}
                 <ChevronDown
                   aria-hidden="true"
                   className="fr:size-icon-small fr:shrink-0"

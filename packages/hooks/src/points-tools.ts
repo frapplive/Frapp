@@ -475,15 +475,18 @@ export function adjustDraftUnmet(
  */
 export function useAdjustPointsForm({
   tell,
+  member = "",
 }: {
   tell: (line: string) => void;
+  /** The member it opens on: from their own page (3D7, #7439). */
+  member?: string;
 }) {
   const words = usePointWords();
   const adjust = useAdjustPoints();
   const membersQuery = useMembers();
   const viewerId = useViewerUserId();
   const [draft, setDraft] = useState<AdjustDraft>({
-    member: "",
+    member,
     amount: "10",
     category: "MANUAL",
     reason: "",

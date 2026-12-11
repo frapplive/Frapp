@@ -1217,4 +1217,31 @@ describe("counting uploads in flight", () => {
     expect(duringConfirm).toBeGreaterThan(0);
     expect(uploadsInFlight()).toBe(0);
   });
+
+  it("takes the photo with the camera when asked to, and says a camera that's off as a refusal", async () => {
+    grantedCamera();
+    shot({
+      uri: "file:///shot.jpg",
+      fileName: "shot.jpg",
+      mimeType: "image/jpeg",
+      fileSize: 2048,
+    });
+    const options = {
+      kind: "image" as const,
+      requestUploadUrl: vi.fn().mockResolvedValue(TICKET),
+      confirm: vi.fn().mockResolvedValue({}),
+      copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+      source: "camera" as const,
+    };
+    expect(await pickUploadAndConfirmImage(options)).toEqual({
+      status: "updated",
+    });
+    expect(picker.launchImageLibraryAsync).not.toHaveBeenCalled();
+    picker.getCameraPermissionsAsync.mockResolvedValue({
+      granted: false,
+      canAskAgain: false,
+    } as never);
+    const blocked = await pickUploadAndConfirmImage(options);
+    expect(blocked.status).toBe("refused");
+  });
 });

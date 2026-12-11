@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * The Profile tab is your page (#6454 step 3D5; R9bPhones), web's
  * `profile-pane.spec.tsx` as the tab's screen: your name, class and status,
  * roles three then "N more", facts with Add for what is missing, Edit
- * profile, Set a status and Change photo first in "...", then the shell's
+ * profile, Set a status, Take a photo and Choose from your photos first in "...", then the shell's
  * own entries; and Edit profile sends only what changed, asks before the X
  * throws a change away, and keeps a draft when left.
  */
@@ -194,7 +194,8 @@ describe("your Profile tab", () => {
     expect(menuLabels()).toEqual([
       "Edit profile",
       "Set a status",
-      "Change photo",
+      "Take a photo",
+      "Choose from your photos",
       "What's new",
       "Gallery",
       "Glass test",
@@ -213,6 +214,21 @@ describe("your Profile tab", () => {
     expect(state.signOut).toHaveBeenCalledTimes(1);
   });
 
+  it("takes a photo with the camera, or chooses one from the library (R15Profile)", async () => {
+    const { pickAndSetProfilePhoto } = await import("@/lib/more/profile-photo");
+    await draw(<ProfileScreen />);
+    await press("More for Profile");
+    await press("Take a photo");
+    expect(vi.mocked(pickAndSetProfilePhoto).mock.calls.at(-1)?.[1]).toBe(
+      "camera",
+    );
+    await press("More for Profile");
+    await press("Choose from your photos");
+    expect(vi.mocked(pickAndSetProfilePhoto).mock.calls.at(-1)?.[1]).toBe(
+      "library",
+    );
+  });
+
   it("a photo adds Remove photo, last and red", async () => {
     state.me = { ...MAYA, avatar_url: "https://example.com/a.jpg" };
     await draw(<ProfileScreen />);
@@ -229,6 +245,33 @@ describe("your Profile tab", () => {
       { status: "idle", status_expires_at: null },
       expect.anything(),
     );
+  });
+});
+
+describe("a status with an end on the phone (R15Profile)", () => {
+  it("Do Not Disturb lists how long, and sends when it ends", async () => {
+    state.settingsData = { status: "dnd" };
+    await draw(<ProfileScreen />);
+    await press("Status, Do Not Disturb");
+    expect(text()).toContain("How long");
+    expect(text()).toContain("Until tomorrow");
+    const before = Date.now();
+    await press("For 8 hours");
+    const [body] = state.settings.mock.calls.at(-1)!;
+    expect(body.status).toBe("dnd");
+    const ends = Date.parse(body.status_expires_at);
+    expect(ends - before).toBeGreaterThanOrEqual(8 * 3_600_000 - 1000);
+    expect(ends - before).toBeLessThan(8 * 3_600_000 + 60_000);
+  });
+
+  it("the status under your name says when it ends", async () => {
+    state.settingsData = {
+      status: "online",
+      custom_status: "At practice",
+      custom_status_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    };
+    await draw(<ProfileScreen />);
+    expect(text()).toMatch(/At practice · Until /);
   });
 });
 

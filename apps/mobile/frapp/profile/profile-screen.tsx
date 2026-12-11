@@ -169,11 +169,18 @@ export function ProfileScreen({
       icon: "react",
       onSelect: () => setStatusOpen(true),
     },
+    // R15Profile's photo sheet: take one or choose one.
     {
-      label: WORDS.changePhoto,
+      label: WORDS.takePhoto,
       icon: "camera",
       disabled: photo.busy,
-      onSelect: photo.pick,
+      onSelect: () => photo.pick("camera"),
+    },
+    {
+      label: WORDS.choosePhoto,
+      icon: "photo",
+      disabled: photo.busy,
+      onSelect: () => photo.pick("library"),
     },
     "separator",
     {
@@ -341,7 +348,7 @@ export function ProfileScreen({
           {className ? <Text style={styles.line}>{className}</Text> : null}
           {own.status ? (
             <PickerPill
-              shown={own.line}
+              shown={own.until ? `${own.line} · ${own.until}` : own.line}
               label={WORDS.status}
               size="small"
               held={statusOpen}
@@ -418,16 +425,19 @@ function usePhotoChange() {
   const confirm = useConfirmAvatar();
   const remove = useRemoveAvatar();
   const [busy, setBusy] = useState(false);
-  const pick = () => {
+  const pick = (source: "library" | "camera") => {
     if (!chapterId) {
       toast({ line: WORDS.photoNeedsChapter });
       return;
     }
     setBusy(true);
-    void pickAndSetProfilePhoto({
-      requestUploadUrl: (body) => requestUrl.mutateAsync(body),
-      confirm: (path) => confirm.mutateAsync(path),
-    }).then((result) => {
+    void pickAndSetProfilePhoto(
+      {
+        requestUploadUrl: (body) => requestUrl.mutateAsync(body),
+        confirm: (path) => confirm.mutateAsync(path),
+      },
+      source,
+    ).then((result) => {
       setBusy(false);
       if (result.status === "updated") toast({ line: WORDS.photoUpdated });
       if (result.status === "refused")

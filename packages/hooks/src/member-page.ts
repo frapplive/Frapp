@@ -31,6 +31,10 @@ import { useChannels, useGetOrCreateDm } from "./use-chat";
 import { useBlockedUserIds } from "./use-chat-safety";
 import type { Directory } from "./use-directory";
 import { useNowDate } from "./use-now";
+import { ledgerAccess } from "./points-tools";
+import { pointsRecord } from "./profile-records";
+import { useMemberPoints } from "./use-points";
+import { useMyPermissions } from "./use-user";
 import {
   useCorrectMemberProfile,
   useGiveRole,
@@ -599,4 +603,25 @@ export function useMemberMessage(input: {
     );
   };
   return { state, pending: dm.isPending, message };
+}
+
+/**
+ * Another member's points on their page (R15Profile, "another member's
+ * points"; 3D7, #7439): for a viewer who holds `points:view_all`, the lines
+ * behind their number this semester, newest first, as your own Points tab
+ * draws yours (`pointsRecord`), and Adjust for one who holds
+ * `points:adjust`. Nobody else reads them: the API refuses, and a member's
+ * place stays the one row every member sees (`useMemberBody`). Never on an
+ * alumnus or where the chapter doesn't use points.
+ */
+export function useMemberPointsHistory(userId: string, shows: boolean) {
+  const access = ledgerAccess(useMyPermissions().data?.permissions);
+  const on = shows && access.canView;
+  const read = useMemberPoints(userId, "semester", { enabled: on });
+  return {
+    shown: on,
+    canAdjust: on && access.canAdjust,
+    read,
+    lines: pointsRecord(read.data).lines,
+  };
 }

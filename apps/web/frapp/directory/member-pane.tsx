@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
@@ -25,6 +25,7 @@ import {
   useMemberBody,
   useMemberMessage,
   useMemberPage,
+  useMemberPointsHistory,
   useRemoveMemberAsk,
   type MemberMenuIcon,
   type MemberPageMember,
@@ -33,6 +34,11 @@ import {
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
+  POINTS_LEDGER_WORDS,
+  usePointWords,
+} from "@repo/hooks/points-tools";
+import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
+import {
   BlockDialog,
   LiftTimeoutDialog,
   MuteDialog,
@@ -40,6 +46,7 @@ import {
   UnblockDialog,
   UnmuteDialog,
 } from "../chat/moderation-dialogs";
+import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -51,9 +58,9 @@ import { type MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 
 /**
@@ -374,7 +381,82 @@ function MemberBody({
           </div>
         </Group>
       ) : null}
+      <PointsHistory
+        userId={userId}
+        shows={dir.modules.points && !alumnus && userId !== dir.viewerId}
+      />
     </div>
+  );
+}
+
+/**
+ * Another member's points (R15Profile; 3D7, #7439): for an officer who
+ * reads the ledger, every line behind their number this semester, as your
+ * own Points tab draws yours, and Adjust, opened on them
+ * (`useMemberPointsHistory`). Nothing for anyone else.
+ */
+function PointsHistory({ userId, shows }: { userId: string; shows: boolean }) {
+  const history = useMemberPointsHistory(userId, shows);
+  const words = usePointWords();
+  const [adjusting, setAdjusting] = useState(false);
+  if (!history.shown) return null;
+  const { read, lines } = history;
+  return (
+    <Section
+      title={PROFILE_RECORDS_WORDS.history}
+      count={lines.length > 0 ? lines.length : undefined}
+    >
+      {history.canAdjust ? (
+        <Button
+          size="small"
+          className="fr:self-start"
+          onClick={() => setAdjusting(true)}
+        >
+          {POINTS_LEDGER_WORDS.adjust(words)}
+        </Button>
+      ) : null}
+      {read.isError && read.data === undefined ? (
+        <ErrorCard
+          title={PROFILE_RECORDS_WORDS.theirPointsFailed}
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          retrying={read.isFetching}
+        />
+      ) : read.data === undefined ? (
+        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading}>
+          <SkeletonRow lead="none" />
+        </Skeleton>
+      ) : lines.length === 0 ? (
+        <EmptyLine>{PROFILE_RECORDS_WORDS.noPoints}</EmptyLine>
+      ) : (
+        <Group aria-label={PROFILE_RECORDS_WORDS.history}>
+          {lines.map((line) => (
+            <Row
+              key={line.id}
+              title={line.title}
+              meta={line.meta || undefined}
+              trailing={
+                <span
+                  aria-label={line.spoken}
+                  className="fr:text-label fr:font-semibold fr:tabular-nums fr:text-text"
+                >
+                  {line.amount}
+                </span>
+              }
+            />
+          ))}
+        </Group>
+      )}
+      <Dialog
+        open={adjusting}
+        onOpenChange={setAdjusting}
+        title={POINTS_LEDGER_WORDS.adjust(words)}
+      >
+        {adjusting ? (
+          <AdjustForm member={userId} onClose={() => setAdjusting(false)} />
+        ) : null}
+      </Dialog>
+    </Section>
   );
 }
 

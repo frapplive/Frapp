@@ -1,5 +1,6 @@
 import {
   ownStatusLine,
+  ownStatusUntil,
   type MemberStatus,
   type OwnStatus,
 } from "./member-status";
@@ -51,11 +52,13 @@ export function ownStatusControls({
     status,
     away,
     line: ownStatusLine(own, away),
+    /** When `line` ends ("Until 3:45 PM"), or `null`. */
+    until: ownStatusUntil(own, new Date()),
     pending: update.isPending,
-    /** A status until you change it. */
-    setStatus: (next: MemberStatus) =>
+    /** A status until `endsAt` (ISO; Do Not Disturb's lengths), or until you change it. */
+    setStatus: (next: MemberStatus, endsAt: string | null = null) =>
       update.mutate(
-        { status: next, status_expires_at: null },
+        { status: next, status_expires_at: endsAt },
         { onError: failed },
       ),
     /** Your own line, until `endsAt` (ISO) or until you clear it; `null` clears. */

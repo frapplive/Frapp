@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   codePointLength,
   CUSTOM_STATUS_MAX,
+  dndChoices,
   initialLineDuration,
   LINE_DURATIONS,
   lineProblem,
@@ -27,7 +28,9 @@ const NEVER = "never";
  * pressing the status under your name opens the four choices and your own
  * line, with when it clears, as web's status menu and its custom status
  * dialog hold them (`frapp/profile/status-dialog.tsx`). A choice takes at
- * once; the line saves on Done, and a blank one clears it.
+ * once; the line saves on Done, and a blank one clears it. With Do Not
+ * Disturb on, its lengths follow under How long (R15Profile), as web's
+ * submenu lists them (`ownStatusEntries`).
  */
 export function StatusSheet({
   open,
@@ -83,8 +86,29 @@ function StatusBody({ onClose }: { onClose: () => void }) {
           label: MEMBER_STATUS_LABEL[status],
           detail: MEMBER_STATUS_HINT[status],
         }))}
-        onPick={own.setStatus}
+        onPick={(next) => own.setStatus(next)}
       />
+      {own.status === "dnd" ? (
+        <View>
+          <Text style={[styles.label, styles.inset]}>
+            {own.until ? `${WORDS.howLong} · ${own.until}` : WORDS.howLong}
+          </Text>
+          <PickerList
+            value={null}
+            options={dndChoices(new Date()).map((choice) => ({
+              value: choice.duration ?? NEVER,
+              label: choice.label,
+              detail: choice.detail ?? undefined,
+            }))}
+            onPick={(picked) => {
+              const choice = dndChoices(new Date()).find(
+                (each) => (each.duration ?? NEVER) === picked,
+              );
+              if (choice) own.setStatus("dnd", choice.endsAt());
+            }}
+          />
+        </View>
+      ) : null}
       <View style={styles.line}>
         <Field label={WORDS.customStatus} error={problem}>
           <TextField
@@ -132,5 +156,6 @@ const styles = StyleSheet.create({
   count: { ...text("meta"), color: color.textFaint, textAlign: "right" },
   foot: { flexDirection: "row", alignItems: "center", gap: space[2] },
   label: { ...text("meta"), color: color.textMuted },
+  inset: { paddingHorizontal: size.screenInset },
   spacer: { flex: 1 },
 });

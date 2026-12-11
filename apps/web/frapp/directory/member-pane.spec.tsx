@@ -29,6 +29,9 @@ const state = vi.hoisted(() => ({
   block: vi.fn(),
   unblock: vi.fn(),
   toast: vi.fn(),
+  permissions: [] as string[],
+  memberPoints: undefined as unknown,
+  adjust: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -50,6 +53,25 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
 }));
 vi.mock("../ui/toast", () => ({ toast: state.toast }));
+// Another member's points (3D7): who may read the ledger, and their lines.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-points")>()),
+  useMemberPoints: (_id: string, _window: string, options: { enabled: boolean }) => ({
+    data: options.enabled ? state.memberPoints : undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useAdjustPoints: () => ({
+    mutateAsync: state.adjust,
+    isPending: false,
+    reset: vi.fn(),
+  }),
+}));
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
@@ -76,6 +98,8 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   useCorrectMemberProfile: () => ({ mutate: state.correct, isPending: false }),
   useGiveRole: () => ({ mutate: state.give, isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
+  // The members Adjust can pick from.
+  useMembers: () => ({ data: [state.member].filter(Boolean) }),
 }));
 vi.mock("@repo/hooks/standings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/standings")>()),
@@ -172,6 +196,8 @@ beforeEach(() => {
   state.member = { ...COLE };
   state.memberError = false;
   state.blockIds = new Set();
+  state.permissions = [];
+  state.memberPoints = undefined;
 });
 afterEach(cleanup);
 
@@ -580,6 +606,58 @@ describe("MemberPane", () => {
         "Block Cole Hartman",
         "Remove from Northfield",
       ]);
+    });
+  });
+
+  describe("another member's points (R15Profile, 3D7)", () => {
+    const LEDGER = {
+      balance: 212,
+      transactions: [
+        {
+          id: "t1",
+          amount: 15,
+          category: "MANUAL",
+          description: "Ran the philanthropy table",
+          created_at: "2026-11-20T15:00:00Z",
+        },
+        {
+          id: "t2",
+          amount: -5,
+          category: "FINE",
+          description: "Missed chapter",
+          created_at: "2026-11-18T15:00:00Z",
+        },
+      ],
+    };
+
+    it("shows a ledger reader every line behind the number, newest first", () => {
+      state.permissions = ["points:view_all"];
+      state.memberPoints = LEDGER;
+      open();
+      const history = screen.getByRole("list", { name: "History" });
+      const rows = within(history).getAllByRole("listitem");
+      expect(rows).toHaveLength(2);
+      expect(rows[0]).toHaveTextContent("Ran the philanthropy table");
+      expect(rows[0]).toHaveTextContent("+15");
+      expect(rows[1]).toHaveTextContent("-5");
+      // Reading only: no Adjust without points:adjust.
+      expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
+    });
+
+    it("shows a member no one's ledger, only the place every member sees", () => {
+      state.memberPoints = LEDGER;
+      open();
+      expect(screen.queryByRole("list", { name: "History" })).toBeNull();
+      expect(screen.getByText("212 · 3rd of 47")).toBeInTheDocument();
+    });
+
+    it("opens Adjust on them for an officer who may adjust", async () => {
+      state.permissions = ["points:view_all", "points:adjust"];
+      state.memberPoints = LEDGER;
+      open();
+      await userEvent.click(screen.getByRole("button", { name: /^Adjust/ }));
+      const dialog = screen.getByRole("dialog", { name: /^Adjust/ });
+      expect(within(dialog).getByText("Cole Hartman")).toBeInTheDocument();
     });
   });
 });

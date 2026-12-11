@@ -33,6 +33,9 @@ export const PROFILE_RECORDS_WORDS = {
   noPoints: "No points yet this semester.",
   loadingPoints: "Loading your points",
   pointsFailed: "Your points didn't load",
+  // Another member's, on their page (3D7, #7439).
+  theirPointsLoading: "Loading their points",
+  theirPointsFailed: "Their points didn't load",
   // Hours (R9bHours, R15Profile).
   serviceHours: "service hours",
   studyHours: "study hours this week",

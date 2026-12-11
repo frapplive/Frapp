@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   block: vi.fn(),
   unblock: vi.fn(),
   toast: vi.fn(),
+  permissions: [] as string[],
+  memberPoints: undefined as unknown,
 }));
 
 vi.mock("react-native", async () => {
@@ -55,7 +57,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
   // The moderation forms' reads and writes (#7529), as chat's forms use them.
-  useFrappClient: () => ({}),
   useMemberByUserId: () => ({ data: state.profile, isError: false }),
   useTimeOutMember: () => ({ mutateAsync: state.timeOut, isPending: false }),
   useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
@@ -63,6 +64,24 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
   useBlockMember: () => ({ mutate: state.block, isPending: false }),
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+}));
+// Another member's points (3D7): who may read the ledger, and their lines.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-points")>()),
+  useMemberPoints: (
+    _id: string,
+    _window: string,
+    options: { enabled: boolean },
+  ) => ({
+    data: options.enabled ? state.memberPoints : undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
@@ -108,6 +127,7 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
 
 import { Linking } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
@@ -168,9 +188,11 @@ const draw = async () => {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={new QueryClient()}>
-        <FrappUi>
-          <MemberScreen userId="u1" />
-        </FrappUi>
+        <FrappClientProvider client={{} as never}>
+          <FrappUi>
+            <MemberScreen userId="u1" />
+          </FrappUi>
+        </FrappClientProvider>
       </QueryClientProvider>,
     );
   });
@@ -203,6 +225,8 @@ beforeEach(() => {
   state.dir = directory();
   state.profile = { ...COLE };
   state.blockIds = new Set();
+  state.permissions = [];
+  state.memberPoints = undefined;
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -454,6 +478,37 @@ describe("a member's page on the phone", () => {
       expect(text()).toContain("Unblock Cole Hartman?");
       await press("Unblock");
       expect(state.unblock).toHaveBeenCalledWith("u1");
+    });
+  });
+
+  describe("another member's points (R15Profile, 3D7), as web's pane", () => {
+    const LEDGER = {
+      balance: 212,
+      transactions: [
+        {
+          id: "t1",
+          amount: 15,
+          category: "MANUAL",
+          description: "Ran the philanthropy table",
+          created_at: "2026-11-20T15:00:00Z",
+        },
+      ],
+    };
+
+    it("shows a ledger reader the lines behind the number, and Adjust to one who may adjust", async () => {
+      state.permissions = ["points:view_all", "points:adjust"];
+      state.memberPoints = LEDGER;
+      await draw();
+      expect(text()).toContain("History");
+      expect(text()).toContain("Ran the philanthropy table");
+      expect(text()).toContain("+15");
+      expect(labels().some((label) => label.startsWith("Adjust"))).toBe(true);
+    });
+
+    it("shows anyone else no ledger", async () => {
+      state.memberPoints = LEDGER;
+      await draw();
+      expect(text()).not.toContain("Ran the philanthropy table");
     });
   });
 });
