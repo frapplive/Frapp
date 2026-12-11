@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { movedFrom } from "./http/server.js";
-import { icon } from "./http/pages.js";
 import { storeItems } from "./github-copy.js";
 import { STYLES } from "./http/styles.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import type { ShellData } from "../web/routes.js";
 
 let running: Running | undefined;
 const open: Db[] = [];
@@ -22,15 +22,17 @@ async function signedIn() {
   const db = await testDatabase();
   open.push(db);
   running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER] });
-  // An issue's page is a server page still (#7400 moves it): it draws the server's sidebar.
   await storeItems(db, [issue(6)], NOON);
   const browser = running.browser();
   await browser.signIn(OWNER);
   return { db, browser };
 }
 
-/** A server page that draws the sidebar: an issue's own, which marks the Roadmap. */
-const SERVER_PAGE = "/issues/6";
+/**
+ * Every page is React's since an issue's own moved (#7400), so the server draws no sidebar: the app's
+ * (web/shell/sidebar.tsx) draws it from `/shell.json`, which these cases read.
+ */
+const shellOf = async (browser: ReturnType<Running["browser"]>) => (await (await browser.get("/shell.json")).json()) as ShellData;
 
 /** A session id as the gateway makes them: 43 characters. */
 const sessionId = (letter: string) => letter.repeat(43);
@@ -60,24 +62,15 @@ const placesOf = (html: string) => [...sidebarOf(html).matchAll(/<a class="rw[^"
 describe("the sidebar", () => {
   it("lists the places in order (no Inbox since #7600), then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
-    // An issue's page, which marks the Roadmap.
-    const html = await (await browser.get(SERVER_PAGE)).text();
-    expect(placesOf(html)).toEqual(["/work", "/roadmap", "/metrics", "/health", "/agents"]);
-    expect(html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
-    const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
-    // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
-    expect([...menu.matchAll(/<a class="mi" href="([^"]+)"[^>]*>(<svg[^>]*><path d="[^"]+"\/><\/svg>)?([^<]+)<\/a>/g)].map((match) => [match[1], !!match[2], match[3]])).toEqual([
-      ["/settings", true, "Settings"],
-      ["/settings/gateway", true, "MCP gateway"],
-      ["/playbook", true, "Playbook"],
-    ]);
-    expect(menu).toContain(`href="/settings">${icon("settings")}Settings<`);
-    expect(menu).toContain(`href="/settings/gateway">${icon("gateway")}MCP gateway<`);
-    expect(menu).toContain(`href="/playbook">${icon("playbook")}Playbook<`);
-    expect(menu).not.toContain("Sign out");
-    expect(menu).not.toContain("/auth/logout");
-    // Settings has one way in: the menu.
-    expect(placesOf(html)).not.toContain("/settings");
+    // Every place, and every page in the menu, answers the app, which draws the sidebar and marks the place (web/shell/sidebar.tsx);
+    // an issue's page is the Roadmap's. The places' order and the menu are that file's (PLACES, MENU).
+    for (const path of ["/work", "/roadmap", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook", "/issues/6"]) {
+      const html = await (await browser.get(path)).text();
+      expect(html, path).toContain('<div id="app">');
+      expect(placesOf(html), path).toEqual([]);
+    }
+    // What the sidebar shows besides its places: who is signed in, the one count, and the agents.
+    expect(await shellOf(browser)).toEqual({ login: OWNER.login, work: expect.any(Number), incident: false, agents: [], moreAgents: 0 });
   });
 
   it("signs out with the session's token, and Settings is a React page that reads who is signed in (#7405)", async () => {
@@ -100,11 +93,8 @@ describe("the sidebar", () => {
   it("scrolls only the agents: their rows sit in the list, under its heading", async () => {
     const { db, browser } = await signedIn();
     await agent(db, "Burner Account", sessionId("a"), "working", 5, 6861);
-    const side = sidebarOf(await (await browser.get(SERVER_PAGE)).text());
-    const list = /<div class="sbl">([\s\S]*?)<\/div><\/div><\/div>/.exec(side)?.[1] ?? "";
-    expect(list).toContain(`href="/agents/${sessionId("a")}"`);
-    expect(list).not.toContain('class="sbh');
-    expect(side.indexOf('class="sbh')).toBeLessThan(side.indexOf('class="sbl"'));
+    // The list's rows (web/shell/sidebar.tsx draws them under the heading, in `.sbl`): each agent, by its session.
+    expect((await shellOf(browser)).agents.map((row) => row.id)).toEqual([sessionId("a")]);
   });
 
   it("lets the sidebar itself never scroll, the agents list scroll with no bar, and a dialog's scroller keep a thin one", () => {
@@ -133,12 +123,11 @@ describe("the sidebar", () => {
 
   it("calls the gateway the MCP gateway wherever a person reads it", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/settings.json", "/settings/gateway.json", "/agents.json", "/settings/accounts.json", SERVER_PAGE]) {
+    for (const path of ["/settings.json", "/settings/gateway.json", "/agents.json", "/settings/accounts.json", "/shell.json"]) {
       const text = textOf(await (await browser.get(path)).text());
       expect(text, path).not.toMatch(/the gateway/i);
     }
     expect(JSON.stringify(await (await browser.get("/settings.json")).json())).toContain("MCP gateway");
-    expect(await (await browser.get(SERVER_PAGE)).text()).toContain(`${icon("gateway")}MCP gateway<`);
   });
 
   it("lists what needs a person and then what is working, with a dot on the ones that need a person, and leaves out the done and the silent", async () => {
@@ -154,18 +143,16 @@ describe("the sidebar", () => {
       OWNER.login,
       sessionId("c"),
     ]);
-    const side = sidebarOf(await (await browser.get(SERVER_PAGE)).text());
-    const rows = [...side.matchAll(/<a class="sbr" href="\/agents\/(\w+)"[\s\S]*?<\/a>/g)].map((match) => ({ id: match[1]?.[0], text: textOf(match[0]).trim(), dot: match[0].includes('class="sbd"') }));
+    const shell = await shellOf(browser);
+    const rows = shell.agents.map((row) => ({ id: row.id[0], text: `${row.label} ${row.on}`, dot: row.needsPerson }));
     // What needs a person comes first, then what is working (facts.ts `SESSION_STATES`).
     expect(rows).toEqual([
       { id: "b", text: "Paul Personal No issue named", dot: true },
       { id: "c", text: "Frapp Devs Admin #6875", dot: true },
       { id: "a", text: "Burner Account #6861", dot: false },
     ]);
-    expect(textOf(side)).toContain("Agents 3");
-    // The dot is named for what it means: the agent waits on the reader (#7054 renamed "Needs you").
-    expect(side).toContain('<span class="sbd" role="img" aria-label="Waiting on you" title="Waiting on you"></span>');
-    // An agent's own page is a React page (#7402), whose sidebar marks its row (web/shell/sidebar.tsx).
+    expect(shell.moreAgents).toBe(0);
+    // The dot, named "Waiting on you" for what it means (#7054 renamed "Needs you"), and an agent's own page marking its row are web/shell/sidebar.tsx's (#7402).
   });
 
   it("shows the dot only to someone who can act on it: the owner, or the account's own person", async () => {
@@ -173,14 +160,13 @@ describe("the sidebar", () => {
     await agent(db, "Burner Account", sessionId("a"), "blocked", 5);
     const teammate = (running as Running).browser();
     await teammate.signIn(STRANGER);
-    const side = sidebarOf(await (await teammate.get(SERVER_PAGE)).text());
-    expect(side).toContain("Burner Account");
-    expect(side).not.toContain('class="sbd"');
+    expect((await shellOf(teammate)).agents.map((row) => [row.label, row.needsPerson])).toEqual([["Burner Account", false]]);
   });
 
   it("says so when no agent is running", async () => {
     const { browser } = await signedIn();
-    expect(textOf(sidebarOf(await (await browser.get(SERVER_PAGE)).text()))).toContain("None running");
+    // The app's sidebar draws no agents list then (web/shell/sidebar.tsx).
+    expect(await shellOf(browser)).toMatchObject({ agents: [], moreAgents: 0 });
   });
 });
 

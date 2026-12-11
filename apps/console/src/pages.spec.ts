@@ -260,11 +260,15 @@ describe("the pages' frame", () => {
 
   it("marks the section a person is on", async () => {
     const { running, browser } = await signedIn();
-    // An issue's page, a server page until #7400, marks the Roadmap.
+    // An issue's page was the last server page with a sidebar; since #7400 it is React's, and the app marks the place.
     await storeItems(running.db, [issue(6)], NOON);
     const html = await (await browser.get("/issues/6")).text();
-    expect(html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
-    expect(html).toContain('<a class="rw" href="/health">');
+    expect(html).toContain('<div id="app">');
+    expect(html).not.toContain('class="rw');
+    // React's sidebar (web/shell/sidebar.tsx) marks the Roadmap on an issue's page and New issue, and Work on a pull request's.
+    const sidebar = readFileSync(new URL("../web/shell/sidebar.tsx", import.meta.url), "utf8");
+    expect(sidebar).toMatch(/\{ title: "Roadmap", to: "\/roadmap", icon: "roadmap", under: "\/issues\/" \}/);
+    expect(sidebar).toMatch(/\{ title: "Work", to: WORK_PATH, [^}]*under: "\/pulls\/" \}/);
   });
 });
 
@@ -361,12 +365,13 @@ describe("when a stalled claim releases itself", () => {
 });
 
 describe("the boxes that send on Ctrl+Enter or Cmd+Enter (#6948)", () => {
-  it("are marked for the script: an issue comment (a message to an agent and a card's answer are React's, web/pages/agents.tsx; a lesson's form too, web/pages/playbook.tsx)", () => {
-    for (const file of ["work-pages.ts"]) {
-      const source = readFileSync(new URL(`./http/${file}`, import.meta.url), "utf8");
-      expect(source, file).toMatch(/<textarea[^>]*data-send-keys/);
-    }
+  it("send an issue comment (React's since #7400, web/pages/item.tsx; a message to an agent and a card's answer are too, web/pages/agents.tsx; a lesson's form too, web/pages/playbook.tsx)", () => {
+    const item = readFileSync(new URL("../web/pages/item.tsx", import.meta.url), "utf8");
+    expect(item).toMatch(/event\.key === "Enter" && \(event\.ctrlKey \|\| event\.metaKey\)/);
+    // One line of JSX: its arrow functions hold a ">", so the tag is read to the line's end.
+    expect(item).toMatch(/<textarea[^\n]*onKeyDown=\{keys\}[^\n]*aria-label="Comment"/);
     // The issue's description is long-form: no send key.
-    expect(readFileSync(new URL("./http/work-pages.ts", import.meta.url), "utf8")).toMatch(/<textarea class="ta" name="text" rows="7"(?![^>]*data-send-keys)/);
+    const newIssue = readFileSync(new URL("../web/pages/new-issue.tsx", import.meta.url), "utf8");
+    expect(newIssue).toMatch(/<textarea className="ta" id=\{`\$\{id\}-text`\} rows=\{7\}(?![^\n]*onKeyDown)/);
   });
 });

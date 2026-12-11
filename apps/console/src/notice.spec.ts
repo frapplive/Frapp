@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { REGISTERED_CLIENT } from "./agent-door.js";
 import { createCards } from "./cards.js";
 import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
@@ -275,13 +276,19 @@ describe("every POST route a person presses", () => {
   }, 60_000);
 
   it("puts what was not done in the same line, in its bad state, keeping what was typed", async () => {
-    const { post } = await desk();
+    const { post, browser, csrf } = await desk();
+    // A form sent without JSON is told why on a page of its own.
     const refused = await post("/issues/1/priority", { priority: "P9" });
     expect(refused.status).toBe(422);
-    expect(refused.html).toContain('<div class="ntc bad" role="alert" data-notice="stay">');
     expect(refused.text).toContain("That priority is not one the tracker has.");
+    // An issue's page asks in JSON (#7400): told why in place, and a comment's words are handed back for its box.
+    const asJson = async (path: string, form: Record<string, string>) => {
+      const response = await browser.post(path, { csrf, once: newOnce(), ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return [response.status, await response.json()];
+    };
+    expect(await asJson("/issues/1/priority", { priority: "P9" })).toEqual([422, { problem: "That priority is not one the tracker has." }]);
+    expect(await asJson("/issues/1/comment", { text: " " })).toEqual([422, { problem: "The comment is empty.", draft: " " }]);
     // An agent's page asks in JSON (#7402): what was not sent is said beside the box, which keeps what was typed.
-    const { browser, csrf } = await desk();
     const unsent = await browser.post(`/agents/${AGENT}/message`, { csrf, once: newOnce(), text: "" }, { Origin: running?.origin ?? "", Accept: "application/json" });
     expect([unsent.status, await unsent.json()]).toEqual([422, { problem: expect.any(String) }]);
   });
@@ -292,22 +299,27 @@ describe("a start pressed on the Roadmap (#7068, #7181)", () => {
     const { post, browser, csrf } = await desk();
     const asJson = async (path: string, form: Record<string, string>) => {
       const response = await browser.post(path, { csrf, once: newOnce(), ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
-      return { status: response.status, body: (await response.json()) as { href?: string; problem?: string } };
+      return {
+        status: response.status,
+        location: response.headers.get("location"),
+        body: (await response.json()) as { href?: string; notice?: string; problem?: string; confirm?: { words: string; fields: Record<string, string> } },
+      };
     };
     // The Roadmap asks for JSON: told the row its start landed on, or, with an agent live on it, why nothing started.
     const fromRoadmap = await asJson("/issues/3/start", { kind: "plan", account: "" });
-    expect([fromRoadmap.status, fromRoadmap.body.href]).toEqual([200, expect.stringMatching(/^\/work#row-\d+$/)]);
+    expect([fromRoadmap.status, fromRoadmap.body.href, fromRoadmap.location]).toEqual([201, expect.stringMatching(/^\/work#row-\d+$/), fromRoadmap.body.href]);
     const live = await asJson("/issues/1/start", { kind: "plan", account: "" });
     expect([live.status, live.body.problem]).toEqual([409, expect.stringContaining("Open #1 to start another.")]);
+    // A form sent without JSON lands on its row.
     const started = await post("/issues/2/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(started.status).toBe(303);
     expect(started.location).toMatch(/^\/work#row-\d+$/);
-    // An agent is live on #1: the issue's page asks first, and the start sent again goes ahead.
-    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
-    expect(asked.status).toBe(409);
-    expect(asked.html).toContain('name="again" value="1"');
-    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
-    expect(confirmed.location).toMatch(/^\/work#row-\d+$/);
+    // An agent is live on #1: the issue's page (#7400), which says it can ask (`ask`), is asked first, and the start sent again goes ahead.
+    const asked = await asJson("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, ask: "1" });
+    expect([asked.status, asked.body.confirm?.fields]).toEqual([409, { kind: "plan", account: `${OWNER.id}:Account A` }]);
+    expect(asked.body.confirm?.words).toEqual(expect.any(String));
+    const confirmed = await asJson("/issues/1/start", { ...asked.body.confirm?.fields, again: "1" });
+    expect([confirmed.status, confirmed.body.href]).toEqual([201, expect.stringMatching(/^\/work#row-\d+$/)]);
   });
 });
 
@@ -450,9 +462,12 @@ describe("the same press received twice", () => {
 
   it("draws a fresh value into every form, each time the page is drawn", async () => {
     const { browser } = await desk();
-    const values = async () => [...(await (await browser.get("/issues/1")).text()).matchAll(/name="once" value="([^"]+)"/g)].map((found) => found[1]);
+    // The server's one page with a form left since an issue's page moved to React (#7400, whose writes make their own value,
+    // web/api.ts `postForm`): Connect Claude.
+    const connect = `/connect?${new URLSearchParams({ response_type: "code", client_id: REGISTERED_CLIENT, redirect_uri: "https://claude.ai/api/mcp/auth_callback", state: "s", code_challenge: "c".repeat(43), code_challenge_method: "S256" })}`;
+    const values = async () => [...(await (await browser.get(connect)).text()).matchAll(/name="once" value="([^"]+)"/g)].map((found) => found[1]);
     const [first, second] = [await values(), await values()];
-    expect(first.length).toBeGreaterThan(2);
+    expect(first.length).toBeGreaterThan(0);
     expect(new Set(first).size).toBe(first.length);
     expect(first.some((value) => second.includes(value))).toBe(false);
   });

@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { CallData, GatewayData, WorkData } from "../web/routes.js";
+import { movedRoute, type CallData, type GatewayData, type ItemData, type WorkData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -745,10 +745,10 @@ describe("the tools", () => {
     const closed = await call(client, "set_state", { number: 6, state: "backlog" });
     expect(closed.text).toBe("That issue is closed. Open it again first.");
     expect((await call(client, "reopen_issue", { number: 6 })).value).toMatchObject({ state: "in_review" });
-    // The page a person opens shows what the agent did, at once.
+    // The page a person opens shows what the agent did, at once: an issue's page reads it as JSON (#7400).
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(textOf(await (await browser.get("/issues/7")).text())).toContain("Send button is cut off");
+    expect(((await (await browser.get("/issues/7.json")).json()) as ItemData).title).toBe("Send button is cut off");
 
     // The audit log names the person and the connection, and never what was written.
     const { rows: audits } = await db.query<{ action: string; actor_login: string; detail: Record<string, unknown> }>(
@@ -1497,9 +1497,15 @@ describe("pages that update by themselves", () => {
     await console_([issue(6)]);
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    // Issues' list, Pull requests and Agents are React pages (#7181, #7182, #7402); an issue's own page is still the server's.
-    expect(await (await browser.get("/issues/6")).text()).toContain('<main class="pane" data-live-areas="');
-    // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
-    expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
+    // Every page is React's since an issue's own moved (#7400): the app answers both addresses, and no server page marks live areas.
+    for (const path of ["/issues/6", "/issues/new"]) {
+      const html = await (await browser.get(path)).text();
+      expect(html, path).toContain('<div id="app">');
+      expect(html, path).not.toContain("data-live-areas");
+    }
+    // What a page fetched by address listens to is its read's facts: an issue's own change and every list its words come from.
+    expect(movedRoute("/issues/6")?.read(new URLSearchParams(), "/issues/6").facts).toEqual(["issue:6", "issues", "pulls", "agents", "plans", "stalls", "talk"]);
+    // New issue reads only the issues its choices come from; what is typed is the page's own, so a read again keeps it (web/pages/new-issue.tsx).
+    expect(movedRoute("/issues/new")?.read(new URLSearchParams(), "/issues/new").facts).toEqual(["issues"]);
   });
 });
