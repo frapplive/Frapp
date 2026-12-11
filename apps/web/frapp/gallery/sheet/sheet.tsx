@@ -8,7 +8,6 @@ import { SectionHeader } from "../../ui/section-header";
 import { BackworkUploadSheet } from "./backwork-upload";
 import { CouncilHomeSheet, StartCouncilSheet } from "./council";
 import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
-import { AlbumSheet, PhotosSheet } from "./photos";
 
 /**
  * Stage 3H's batch sheet (#7423, step 0 of #6458): the screens no board
@@ -24,8 +23,6 @@ export const SHEET_SCREENS: readonly {
   title: string;
   draw: () => ReactNode;
 }[] = [
-  { key: "photos", title: "Photos", draw: () => <PhotosSheet /> },
-  { key: "album", title: "Photos: an album", draw: () => <AlbumSheet /> },
   { key: "council", title: "Council home", draw: () => <CouncilHomeSheet /> },
   { key: "start-council", title: "Start a council", draw: () => <StartCouncilSheet /> },
   { key: "backwork-upload", title: "Backwork: upload", draw: () => <BackworkUploadSheet /> },

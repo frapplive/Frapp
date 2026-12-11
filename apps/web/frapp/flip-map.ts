@@ -1,0 +1,261 @@
+import {
+  oldSettingsWebLink,
+  oldSettingsWebPath,
+} from "@repo/hooks/settings-old-links";
+import { HOME_PATH } from "./routes";
+import {
+  BACKWORK_VIEW_ADDRESS,
+  MOVED_TASK_PARAMS,
+  NEW_TASK_INTENT,
+  PREFERENCES_REDIRECT,
+  PREFERENCES_RETURNS,
+} from "./preview.js";
+
+/**
+ * Where each of today's web pages goes at the flip (cutover 3H step 6,
+ * #7698; `spec/ui/cutover.md` § The flip PR). One entry per member route:
+ * every page under `app/(dashboard)`, the redirect-only ones included
+ * (an old link, a bookmark or a notification still reaches them), and
+ * `/check-in`, the check-in QR's page (`EXTRA_ROUTES`). Auth, onboarding
+ * and public pages are Stage 4's (#6459) and `PUBLIC_ROUTES`'.
+ *
+ * - `home`: the new tree serves the address itself (`NEW_FRAPP_ROUTES`,
+ *   `MEETING_ADDRESSES`).
+ * - `redirect`: the flip sends the address `to` a page the new tree serves,
+ *   carrying only parameters that page opens (`LEARNED_ADDRESS_PARAMS`).
+ *   `by` holds the finer rules a query needs first: `key` (any value, given
+ *   to the target as `:key`) or `key=value`, to its own target. Today these
+ *   are `preview.js`'s rules behind the switch, which the flip deletes
+ *   (step 3), so the flip PR writes them from here.
+ * - `building`: the page that takes it isn't in the new tree yet. `issue`
+ *   builds it, and `then` is where it goes once built, when that is known.
+ *
+ * `home` and `redirect` may also say what they `owe`: a parameter (or
+ * `key=value`) today's page still answers and the new page can't open,
+ * with the issue that gives it a home. For a `home` that is exactly what
+ * `preview.js` keeps on today's page, and the spec holds the two together.
+ *
+ * The flip PR (#6460) can't land while `STILL_BUILDING` or `STILL_OWED`
+ * lists anything. `flip-map.spec.ts` walks the routes and holds every entry
+ * to the new tree. Data only: nothing routes from this file before the
+ * flip. It reads `preview.js`, which the flip deletes, so the flip PR moves
+ * what it reads here first.
+ */
+export type Owes = Readonly<Record<string, number>>;
+export type FlipEntry =
+  | { kind: "home"; owes?: Owes }
+  | {
+      kind: "redirect";
+      to: string;
+      by?: Readonly<Record<string, string>>;
+      owes?: Owes;
+      why?: string;
+    }
+  | { kind: "building"; issue: number; waits: string; then?: string };
+
+/** The pages outside `app/(dashboard)` a member reaches from inside the app. */
+export const EXTRA_ROUTES = ["/check-in"] as const;
+
+/** Old addresses no other open issue owns (#7713). */
+const OWED = 7713;
+/** Messages, chat and a channel's settings (Stage 2, #6450). */
+const CHAT = 6450;
+/** Onboarding, the chapter wizard among it (Stage 4, #6459). */
+const ONBOARDING = 6459;
+/** Discord import (3H step 5, #7697). */
+const DISCORD = 7697;
+/** The Directory's and Profile's old links (3D7, #7439). */
+const DIRECTORY_LINKS = 7439;
+
+const HOME: FlipEntry = { kind: "home" };
+
+function home(owes: Owes): FlipEntry {
+  return { kind: "home", owes };
+}
+
+function redirect(
+  to: string,
+  extra: Omit<Extract<FlipEntry, { kind: "redirect" }>, "kind" | "to"> = {},
+): FlipEntry {
+  return { kind: "redirect", to, ...extra };
+}
+
+/**
+ * Where today's Chapter settings address opens in the new Settings, as an
+ * old link there does (`@repo/hooks/settings-old-links`), so the map and the
+ * window never disagree. One the window still leaves on today's page has no
+ * target, which the spec fails on: such an entry is `building`.
+ */
+function settingsTarget(address: string): string {
+  const query = Object.fromEntries(
+    new URL(address, "https://frapp.invalid").searchParams,
+  );
+  const link = oldSettingsWebLink(query);
+  if (link === null) return "/settings";
+  return link.to === "today" ? "" : oldSettingsWebPath(link);
+}
+
+/** Profile's Points and Hours tabs, which no address opens yet. */
+const PROFILE_TAB_WAITS =
+  "Profile opens a tab from its address (today's `?open=`), so the old " +
+  "link lands on the tab and not on About (3D7)";
+
+/**
+ * Activity's links in Calendar (3A5, 3A8, 3A9): a task, its review or its
+ * request for more time opens the task's page, Everyone's or a group's
+ * the chapter's Tasks, and New task Calendar's. As `movedActivityRedirects`
+ * in `preview.js`, first match wins.
+ */
+const ACTIVITY_BY: Readonly<Record<string, string>> = {
+  new: `/events?new=${NEW_TASK_INTENT}`,
+  ...Object.fromEntries(
+    MOVED_TASK_PARAMS.map((key) => [key, `/events?task=:${key}`]),
+  ),
+  view: "/events?view=tasks&whose=chapter",
+  group: "/events?view=tasks&whose=chapter",
+};
+
+/**
+ * The redirect-only pages that send to today's Chapter settings, with the
+ * address each sends to (`flip-map.spec.ts` holds each to the page's own
+ * constant, so the two can't drift).
+ */
+export const SETTINGS_REDIRECTS = {
+  "/billing": "/settings?tab=billing",
+  "/chat-admin": "/settings?tab=chat&page=chat-admin",
+  "/geofences": "/settings?tab=geofences&page=study-zones",
+  "/reports": "/settings?tab=reports&page=reports",
+  "/roles": "/settings?tab=roles",
+} as const;
+
+/** Each member route, as the route walk names it. */
+export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
+  // Root goes to Messages (#6458's inventory); today's goes to `/chat`.
+  "/": redirect(HOME_PATH),
+  "/activity": redirect("/events?view=tasks", {
+    by: ACTIVITY_BY,
+    owes: { posting: OWED, item: OWED },
+  }),
+  // Today's sends `task`, `group` and `new` on to `/activity`.
+  "/tasks": redirect("/events?view=tasks", { by: ACTIVITY_BY }),
+  "/affiliations": {
+    kind: "building",
+    issue: 7712,
+    waits:
+      "School and council in the new Settings' Chapter profile, which 3F " +
+      "didn't build",
+  },
+  "/alumni": redirect("/members?tab=alumni"),
+  "/ask": HOME,
+  "/backwork": redirect(BACKWORK_VIEW_ADDRESS, { owes: { panel: OWED } }),
+  "/backwork/upload": HOME,
+  // Today's sends a member without `billing:view` to My invoices, which has
+  // no page in the new Settings; Plan and billing says what they can't see.
+  "/billing": redirect(settingsTarget(SETTINGS_REDIRECTS["/billing"]), {
+    owes: { checkout: OWED },
+  }),
+  "/chapters": {
+    kind: "building",
+    issue: 7695,
+    waits: "the council's home in the new tree (web only)",
+  },
+  "/chat": home({ new: CHAT, setup: ONBOARDING }),
+  "/chat-admin": redirect(settingsTarget(SETTINGS_REDIRECTS["/chat-admin"]), {
+    owes: { channel: CHAT },
+  }),
+  // Member check-in is cut (Paul, 2026-11-30): the QR opens the event's
+  // page, as the page hands off today (#7412).
+  "/check-in": redirect("/events", { by: { event: "/events?event=:event" } }),
+  "/discord-import": {
+    kind: "building",
+    issue: DISCORD,
+    waits: "Discord import in the new Settings' Chat page",
+  },
+  "/documents": home({ "new=minutes": OWED }),
+  "/events": home({
+    hours: OWED,
+    gcal: OWED,
+    gcal_code: OWED,
+    gcal_state: OWED,
+  }),
+  "/geofences": redirect(settingsTarget(SETTINGS_REDIRECTS["/geofences"]), {
+    owes: { zone: OWED },
+  }),
+  // Posted minutes are Resources' Minutes view (3C13, #7305); today's
+  // `?new=1` opens New minutes, which the new look has no form for.
+  "/meetings": redirect("/documents?type=minutes", { owes: { new: OWED } }),
+  "/meetings/[id]": HOME,
+  "/meetings/[id]/notes": HOME,
+  "/meetings/[id]/transcript": HOME,
+  "/members": home({ new: DIRECTORY_LINKS }),
+  "/messages": HOME,
+  "/photos": {
+    kind: "building",
+    issue: 7694,
+    waits: "Photos and albums under More",
+  },
+  "/points": {
+    kind: "building",
+    issue: DIRECTORY_LINKS,
+    waits: PROFILE_TAB_WAITS,
+    then: "/profile",
+  },
+  // An outside sign-in's return is served by the page that finishes it
+  // (3F3, #7445), not sent on with the rest.
+  "/preferences": redirect(PREFERENCES_REDIRECT.to, {
+    by: Object.fromEntries(
+      Object.entries(PREFERENCES_RETURNS).map(([section, page]) => [
+        `section=${section}`,
+        page,
+      ]),
+    ),
+  }),
+  "/profile": home({ open: DIRECTORY_LINKS, new: DIRECTORY_LINKS }),
+  "/reports": redirect(settingsTarget(SETTINGS_REDIRECTS["/reports"])),
+  "/roles": redirect(settingsTarget(SETTINGS_REDIRECTS["/roles"])),
+  "/rush": home({ view: OWED, new: OWED }),
+  "/service": {
+    kind: "building",
+    issue: DIRECTORY_LINKS,
+    waits: PROFILE_TAB_WAITS,
+    then: "/profile",
+  },
+  "/settings": home({
+    channel: CHAT,
+    tool: DISCORD,
+    zone: OWED,
+    member: OWED,
+    new: OWED,
+  }),
+  "/study": {
+    kind: "building",
+    issue: DIRECTORY_LINKS,
+    waits: PROFILE_TAB_WAITS,
+    then: "/profile",
+  },
+  "/whats-new": HOME,
+};
+
+/**
+ * Today's pages whose new home isn't built yet, each with its issue. The
+ * flip PR's check is that this is empty.
+ */
+export const STILL_BUILDING: readonly string[] = Object.entries(WEB_FLIP_MAP)
+  .filter(([, entry]) => entry.kind === "building")
+  .map(([route]) => route);
+
+/**
+ * The old addresses today's page still answers and the new page can't
+ * open, as `route?key`, each with its issue. The flip PR's check is that
+ * this is empty too.
+ */
+export const STILL_OWED: Readonly<Record<string, number>> = Object.fromEntries(
+  Object.entries(WEB_FLIP_MAP).flatMap(([route, entry]) =>
+    entry.kind === "building"
+      ? []
+      : Object.entries(entry.owes ?? {}).map(([key, issue]) => [
+          `${route}?${key}`,
+          issue,
+        ]),
+  ),
+);

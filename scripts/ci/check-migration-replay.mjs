@@ -2,6 +2,10 @@
 
 // Production migration REPLAY gate.
 //
+// Since #7639 (2026-12-11) a staging deploy that carries a migration runs it
+// too, against staging's applied state (`--label staging`); "production"
+// below reads as "the database the deploy applies to".
+//
 // The question this answers is the one no other check in this repo asks:
 // "will these migrations apply to the database they are actually about to be
 // applied to?"
@@ -208,7 +212,7 @@ export function describePartition({ baseline, pending, foreign, backDated }, lab
  * database: the failure that matters most here is a gate that reports success
  * having verified nothing, and that is a logic bug, not a SQL bug.
  */
-export function decideOutcome({ partition, replay }) {
+export function decideOutcome({ partition, replay, label = "production" }) {
   const { foreign, pending, backDated = [], newestApplied = null } = partition;
 
   if (foreign.length > 0) {
@@ -216,8 +220,8 @@ export function decideOutcome({ partition, replay }) {
       ok: false,
       code: "foreign-migrations",
       message:
-        `${foreign.length} migration(s) are applied on production but exist in no repo file. ` +
-        `Production's state cannot be faithfully reconstructed, so this gate cannot certify ` +
+        `${foreign.length} migration(s) are applied on ${label} but exist in no repo file. ` +
+        `Its state cannot be faithfully reconstructed, so this gate cannot certify ` +
         `anything — and \`supabase db push\` will refuse to run in this state anyway. ` +
         `Reconcile first: ${DRIFT_AND_ORDERING} § Reconciling a foreign migration row.`,
     };
@@ -258,7 +262,7 @@ export function decideOutcome({ partition, replay }) {
     return {
       ok: true,
       code: "nothing-pending",
-      message: "No migrations are pending against production — nothing to replay.",
+      message: `No migrations are pending against ${label} — nothing to replay.`,
     };
   }
 
@@ -281,8 +285,8 @@ export function decideOutcome({ partition, replay }) {
       code: "replay-failed",
       message:
         `Replay FAILED applying \`${replay.failedFile ?? "unknown"}\` against a database ` +
-        `reconstructed at production's current state. This migration would fail the same way ` +
-        `against production.\n\n${replay.error ?? ""}`.trim(),
+        `reconstructed at ${label}'s current state. This migration would fail the same way ` +
+        `against ${label}.\n\n${replay.error ?? ""}`.trim(),
     };
   }
 
@@ -291,7 +295,7 @@ export function decideOutcome({ partition, replay }) {
     code: "replay-clean",
     message:
       `${pending.length} pending migration(s) applied cleanly to a disposable database ` +
-      `reconstructed at production's current applied state.`,
+      `reconstructed at ${label}'s current applied state.`,
   };
 }
 
@@ -356,6 +360,7 @@ function restoreParked() {
  */
 export function replayAgainstDisposable({
   pending,
+  label = "production",
   // In CI the Supabase CLI is installed on PATH by `.github/actions/supabase-cli`,
   // and the workflow names it in REPLAY_SUPABASE_CLI, so the rehearsal runs the
   // very binary the apply after it runs. Elsewhere `resolveSupabaseCli` picks the
@@ -370,7 +375,7 @@ export function replayAgainstDisposable({
   let parked = [];
   try {
     parked = parkPending(pending);
-    console.log(`\n── Phase 1: rebuild production's applied state (${pending.length} pending file(s) parked)`);
+    console.log(`\n── Phase 1: rebuild ${label}'s applied state (${pending.length} pending file(s) parked)`);
     const reset = cli(["db", "reset", "--local"], { allowFailure: true, quiet: true });
     if (!reset.ok) {
       return {
@@ -378,7 +383,7 @@ export function replayAgainstDisposable({
         phase: "baseline",
         failedFile: null,
         error:
-          `Could not rebuild production's applied state — the BASELINE failed to apply, which ` +
+          `Could not rebuild ${label}'s applied state — the BASELINE failed to apply, which ` +
           `is a problem with the reconstruction, not with the pending migrations.\n${reset.out}`,
       };
     }
@@ -484,10 +489,10 @@ export async function runReplayGate({
     partition.backDated.length === 0 &&
     partition.pending.length > 0
   ) {
-    replay = replayImpl({ pending: partition.pending });
+    replay = replayImpl({ pending: partition.pending, label });
   }
 
-  const outcome = decideOutcome({ partition, replay });
+  const outcome = decideOutcome({ partition, replay, label });
   const heading = outcome.ok ? "### Migration replay: PASS" : "### Migration replay: FAIL";
   writeSummary(`${heading}\n\n${outcome.message}\n\n\`\`\`\n${describePartition(partition, label)}\n\`\`\``);
 

@@ -216,6 +216,9 @@ describe("the phone shell's table of where things open", () => {
         SHELL_PATHS.resourceUpload,
         SHELL_PATHS.resourceAccess,
         SHELL_PATHS.resourceFile,
+        // A council has no albums (#7694).
+        PLACE_PATHS.photos,
+        SHELL_PATHS.photoAlbum,
       ].sort(),
     );
   });
@@ -541,6 +544,7 @@ describe("the phone's shell", () => {
         false,
       );
       expect(chapterPageHasRows(["directory"], 1, false)).toBe(true);
+      expect(chapterPageHasRows(["photos"], 1, false)).toBe(true);
       expect(chapterPageHasRows([], 2, false)).toBe(true);
       // Chapter settings by the Settings lists' rule (#6456), not the
       // shell's first guess: a place alone opens nothing.
@@ -555,17 +559,25 @@ describe("the phone's shell", () => {
         "Directory",
         "Resources",
         "Recruitment",
+        "Photos",
         "Chapter settings",
       ]);
       await press("Recruitment");
       expect(vi.mocked(router.push).mock.calls).toEqual([["/x/recruitment"]]);
     });
 
+    it("opens Photos from its row (#7694)", async () => {
+      await draw(<ChapterPage />);
+      await press("Photos");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/photos"]]);
+    });
+
     it("draws only what a plain member has", async () => {
       state.permissions = ["members:view"];
       state.chapter = { ...state.chapter, enabled_modules: ALL_OFF };
       await draw(<ChapterPage />);
-      expect(labels("button")).toEqual(["Back to Chat", "Directory"]);
+      // Photos has no module: every member has the chapter's albums.
+      expect(labels("button")).toEqual(["Back to Chat", "Directory", "Photos"]);
     });
 
     it("switches chapter from a sheet, and lands on the first tab", async () => {

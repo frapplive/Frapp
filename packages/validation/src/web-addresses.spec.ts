@@ -248,7 +248,7 @@ describe("new-look phone screens (#7609)", () => {
     [`/members?member=${ID}`, `/x/member?member=${ID}`],
     [`/members?tab=alumni&member=${ID}`, `/x/member?member=${ID}`],
     [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
-    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/photos?album=${ID}`, `/x/photo-album?id=${ID}`],
     [`/chat?channel=c1`, "/x/channel?channel=c1"],
     [`/chat?channel=c1&utm_source=slack`, "/x/channel?channel=c1"],
     [`/events?view=tasks&event=${ID}`, `/x/event?id=${ID}`],

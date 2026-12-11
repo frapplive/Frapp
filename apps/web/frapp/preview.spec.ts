@@ -356,6 +356,7 @@ describe("new Frapp preview routing", () => {
       ],
       "/rush": ["prospect"],
       "/members": ["tab", "member", "sort"],
+      "/photos": ["album", "panel"],
       "/settings": [
         "tab",
         "page",

@@ -4,7 +4,6 @@ import { Header } from "../../ui/header";
 import { Group, Row } from "../../ui/row";
 import { Screen } from "../../ui/screen";
 import { SHELL_PATHS } from "../../shell/places";
-import { AlbumSheet, ChapterPageSheet, PhotosSheet } from "./photos";
 import { ArrangeChannelsSheet } from "./settings";
 
 /**
@@ -16,9 +15,6 @@ import { ArrangeChannelsSheet } from "./settings";
  * it goes when its screens are built.
  */
 export const SHEET_SCREENS: readonly { key: string; title: string; draw: () => ReactNode }[] = [
-  { key: "chapter", title: "The chapter's page, with Photos", draw: () => <ChapterPageSheet /> },
-  { key: "photos", title: "Photos", draw: () => <PhotosSheet /> },
-  { key: "album", title: "Photos: an album", draw: () => <AlbumSheet /> },
   { key: "arrange-channels", title: "Arrange channels", draw: () => <ArrangeChannelsSheet /> },
 ];
 

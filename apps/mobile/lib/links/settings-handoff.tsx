@@ -4,13 +4,8 @@ import {
   CHAT_REPORTS_HOME,
   oldPhoneSettingsLink,
   type OldPhoneSettingsRoute,
-  type OldSettingsLink,
 } from "@repo/hooks/settings-old-links";
-import {
-  PLACE_PATHS,
-  SHELL_PATHS,
-  settingsPageRoute,
-} from "@/frapp/shell/places";
+import { oldSettingsLinkPath } from "@/frapp/shell/places";
 import {
   CHAT_REPORTS_SCREEN,
   FALLBACK_SCREEN_PARAM,
@@ -41,26 +36,12 @@ function plain(params: RouteParams): Record<string, string> {
   );
 }
 
-/** An old link's place in the new tree, or `null` for today's screen. */
-function pathOf(link: OldSettingsLink): string | null {
-  if (link.to === "today") return null;
-  if (link.to === "group") {
-    return link.area === "chapter"
-      ? PLACE_PATHS.chapterSettings
-      : SHELL_PATHS.settings;
-  }
-  return settingsPageRoute(
-    { id: link.home.page },
-    { tab: link.home.tab, view: link.home.view, item: link.item },
-  );
-}
-
 /** Where an old settings route hands off to. */
 export function settingsHandoff(
   route: OldPhoneSettingsRoute,
   params: RouteParams,
 ): Handoff | null {
-  const path = pathOf(oldPhoneSettingsLink(route, plain(params)));
+  const path = oldSettingsLinkPath(oldPhoneSettingsLink(route, plain(params)));
   return path ? { path, subject: null } : null;
 }
 
@@ -71,7 +52,7 @@ export function settingsHandoff(
  */
 export function notificationsHandoff(params: RouteParams): Handoff | null {
   if (plain(params)[FALLBACK_SCREEN_PARAM] !== CHAT_REPORTS_SCREEN) return null;
-  const path = pathOf({ to: "page", home: CHAT_REPORTS_HOME });
+  const path = oldSettingsLinkPath({ to: "page", home: CHAT_REPORTS_HOME });
   return path ? { path, subject: null } : null;
 }
 

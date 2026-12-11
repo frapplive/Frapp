@@ -1127,6 +1127,15 @@ export const float = {
 export type FloatToken = keyof typeof float;
 
 /**
+ * How far a press travels before a gesture counts. `swipe`: sideways, before
+ * a press on a photo viewer steps to the next photo rather than being a tap
+ * (iOS Photos and Google Photos step the same way).
+ */
+export const gesture = {
+  swipe: 48,
+} as const;
+
+/**
  * The house of rooms (#6559): its geometry, at the size `L-House2` draws it
  * (a 390 point phone), and its motion. In px on web, points on the phone.
  * The house is drawn at this size and scaled as one piece to fit where it

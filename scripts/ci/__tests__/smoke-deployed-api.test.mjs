@@ -192,6 +192,31 @@ describe("runSmokeChecks: a healthy deploy", () => {
   });
 });
 
+// The deploy's rehearsal boot (#7639) asks an API on the disposable stack,
+// which has no edge runtime: the copy check is named as not run, never passed.
+describe("runSmokeChecks: the rehearsal boot", () => {
+  it("runs the API checks and reports the copy check not run, with no POST and no key needed", async () => {
+    const { fetchImpl, calls } = makeFetch(routes());
+    const results = await runSmokeChecks({
+      env: env({ SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "" }),
+      fetchImpl,
+      readTrustedFile: trusted(),
+      copyFunction: false,
+    });
+    assert.deepEqual(verdicts(results), [
+      `pass CORS admits ${PROD_ORIGIN}`,
+      `pass CORS refuses ${STAGING_ORIGIN}`,
+      "pass client policy serves ios/0.9.0",
+      "pass client policy serves android/0.9.0",
+      `not-run ${COPY_FUNCTION}`,
+    ]);
+    assert.equal(calls.filter((c) => c.method === "POST").length, 0);
+    const { lines, failed } = report(results, "new build on the rehearsal");
+    assert.equal(failed, 0);
+    assert.match(lines.at(-1), /^::notice::\[new build on the rehearsal\] discord-attachment-copy: Not run: /);
+  });
+});
+
 describe("runSmokeChecks: CORS", () => {
   it("fails when this environment's dashboard isn't admitted, naming what came back", async () => {
     const { byCheck } = await run({ table: routes({ [`OPTIONS ${API}/v1/client-policy`]: preflight([]) }) });

@@ -158,7 +158,7 @@ describe("the replay/apply fence", () => {
   it("is production's step, after the rehearsal and before the apply", () => {
     const names = sharedSteps().map((s) => s.name);
     const fence = names.indexOf(STEP_NAME);
-    assert.ok(names.indexOf("Rehearse the migration against production's applied state") < fence);
+    assert.ok(names.indexOf("Rehearse the migration against the environment's applied state") < fence);
     assert.ok(fence < names.indexOf("Stop the disposable Supabase stack"));
     assert.ok(fence < names.indexOf("Run migrations (apply)"));
   });
@@ -544,16 +544,20 @@ describe("production's steps run in the order that fails before it writes", () =
   const ORDER = [
     "Provider guardrail preflight",
     "Inject production secrets from Infisical",
+    "List the pending migrations",
     "Check out the commit being deployed",
     "Start disposable Supabase stack",
-    "Rehearse the migration against production's applied state",
+    "Rehearse the migration against the environment's applied state",
     STEP_NAME,
+    "Build the API image",
+    "Boot the new API on the rehearsed database",
+    "Boot the build serving today on the rehearsed database",
     "Stop the disposable Supabase stack",
     "Run migrations (dry-run)",
     "Assert supabase config was not rewritten by link (before the apply)",
-    "Build the API image",
     "Build the Vercel production bundles (web + landing)",
     "Stop here (dry run only)",
+    "Back up before a migration that removes data",
     "Run migrations (apply)",
     "Assert supabase config was not rewritten by link",
     "Deploy the API to Cloud Run",
@@ -562,7 +566,7 @@ describe("production's steps run in the order that fails before it writes", () =
     "Deploy the commit to Vercel production (web + landing)",
   ];
 
-  it("preflight, rehearse, build, stop on a dry run, then apply, API, verify, frontends", () => {
+  it("preflight, rehearse, build, boot both builds, stop on a dry run, then apply, API, verify, frontends", () => {
     const names = sharedSteps().map((s) => s.name);
     const at = ORDER.map((name) => {
       assert.ok(names.includes(name), `step "${name}" not found`);
@@ -632,18 +636,25 @@ describe("the dry run rehearses the build and ships nothing", () => {
 
   // The rehearsal is the only thing that has ever executed the write first, so
   // a migrations-only run (still a write) and a dry run both need it.
-  it("the rehearsal, the fence and the stack are production's, and gated on nothing else", () => {
+  // Production rehearses on every run; staging when something is pending
+  // (#7639). Gated on nothing else: not dry_run, not scope.
+  it("the rehearsal, the fence and the stack run on every production run, and gated on nothing else", () => {
     for (const name of [
       "Start disposable Supabase stack",
-      "Rehearse the migration against production's applied state",
+      "Rehearse the migration against the environment's applied state",
       STEP_NAME,
       "Stop the disposable Supabase stack",
-      "Provider guardrail preflight",
     ]) {
       const step = byName().get(name);
       assert.ok(step, `step "${name}" not found`);
-      assert.equal(step.if, "inputs.environment == 'production'", `"${name}"'s condition changed`);
+      assert.equal(
+        step.if,
+        "inputs.environment == 'production' || steps.pending.outputs.count != '0'",
+        `"${name}"'s condition changed`,
+      );
     }
+    assert.equal(byName().get("Provider guardrail preflight")?.if, "inputs.environment == 'production'");
+    assert.equal(byName().get("List the pending migrations")?.if ?? null, null, "the pending list gained a condition");
     assert.doesNotMatch(withoutComments(readFileSync(SHARED, "utf8")), /continue-on-error/);
   });
 
@@ -934,7 +945,15 @@ describe("the Vercel steps run on the pre-injection env baseline", () => {
     assert.match(production.body, USES_INFISICAL);
     assert.match(production.body, /env-slug:\s*"prod"/);
     assert.equal(production.if, "inputs.environment == 'production'");
-    assert.equal(steps().filter((s) => USES_INFISICAL.test(s.body)).length, 2);
+    // Two injections into the job env. The third call reads production's
+    // backup destination into a file (`export-file`, #7639), adding nothing to
+    // the env the baseline is measured against.
+    const calls = steps().filter((s) => USES_INFISICAL.test(s.body));
+    assert.equal(calls.filter((s) => !/export-file:/.test(s.body)).length, 2);
+    assert.deepEqual(
+      calls.filter((s) => /export-file:/.test(s.body)).map((s) => s.name),
+      ["Read the offsite backup destination from Infisical staging (production)"],
+    );
   });
 
   it("hands every Vercel step the file the record step wrote", () => {
@@ -1093,6 +1112,8 @@ describe("SHA validation runs before the production environment (run 34234768094
     const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
     assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
     const shared = workflowJobs(SHARED);
+    // One job, so it reaches the gate when desktop does: a job before it (the
+    // backup, #7639, tried and moved inside) would delay it and ask again.
     assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
     assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");
     assert.equal(shared[0].keys.get("concurrency").get("group"), "db-migrate-${{ inputs.environment }}");
