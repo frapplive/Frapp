@@ -541,7 +541,13 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     expect(
       screen.getByRole("switch", { name: "Take sign-ups" }),
     ).toHaveAttribute("aria-checked", "true");
-    expect(screen.getByText("Questions").nextSibling).toHaveTextContent("2");
+    // Questions opens the form in Settings › Recruitment (R14Signups).
+    const questions = screen.getByRole("link", { name: "Questions" });
+    expect(questions).toHaveAttribute(
+      "href",
+      "/settings/chapter/recruitment?view=interest-form",
+    );
+    expect(questions.closest("[role=listitem]")).toHaveTextContent("2");
     expect(
       screen.getByRole("button", { name: "Owen Tran" }),
     ).toBeInTheDocument();
@@ -563,6 +569,15 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
       { is_open: false },
       expect.anything(),
     );
+  });
+
+  it("opens Questions in Settings only for a role that manages recruitment", async () => {
+    state.permissions = EXEC;
+    state.pipeline = bigPipeline();
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    expect(screen.getByText("Questions")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Questions" })).toBeNull();
   });
 
   it("gives today's sign-ups to recruiters through the List on no owner", async () => {
