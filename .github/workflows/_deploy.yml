@@ -55,7 +55,128 @@ permissions:
   contents: read
 
 jobs:
+  # ── A fresh offsite backup before a migration that removes data (#7639) ──
+  # Migrations apply with no click from the owner (#7333), so a migration that
+  # drops, truncates, deletes or rewrites data is preceded by a dump, made by
+  # the nightly job's own action (db-offsite-backup) into the same bucket and
+  # prefix, so the restore playbook finds it as the newest dump. A failed dump
+  # fails this job, and the deploy job doesn't start.
+  #
+  # Its own job, under the environment db-backup.yml's job for it uses,
+  # because production's offsite destination (`BACKUP_S3_*`) lives only in
+  # Infisical `staging` (db-backup.yml's header says why). Injecting staging
+  # into the deploy job would put staging's values in production's builds.
+  # Here nothing else runs, and no deployed code runs at all: the job checks
+  # out the trusted ref and reads the deployed commit's migrations from git's
+  # object store (classify-migration-risk.mjs). It runs before the deploy job's
+  # lock and approval: it only reads. A dry run lists, and takes no backup. The
+  # deploy job checks again, against what it is about to apply.
+  backup-staging:
+    name: Back up before a migration that removes data (staging)
+    if: inputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    permissions:
+      contents: read
+    timeout-minutes: 35
+    outputs:
+      label: ${{ steps.backup.outputs.label }}
+    steps:
+      - name: Check out the trusted ref
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Objects only, for git cat-file; nothing from it is checked out or run.
+      - name: Fetch the commit being deployed
+        env:
+          DEPLOY_SHA: ${{ inputs.sha }}
+        run: git fetch --no-tags --depth=1 origin "$DEPLOY_SHA"
+
+      - name: Inject staging secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      - name: List the pending migrations
+        id: pending
+        env:
+          TARGET_ENVIRONMENT: staging
+          MIGRATIONS_REF: ${{ inputs.sha }}
+        run: node scripts/ci/classify-migration-risk.mjs
+
+      - name: Dump, upload, verify and prune
+        id: backup
+        if: steps.pending.outputs.removes_data == 'true'
+        uses: ./.github/actions/db-offsite-backup
+        with:
+          environment: staging
+          summary-title: Backup before a migration that removes data
+
+  # Production's, as db-backup.yml's `backup-production`: under
+  # `production-backup` (no reviewers, `main` only), with staging injected
+  # first for the bucket and `prod` second for everything else.
+  backup-production:
+    name: Back up before a migration that removes data (production)
+    if: inputs.environment == 'production'
+    runs-on: ubuntu-latest
+    environment: production-backup
+    permissions:
+      contents: read
+    timeout-minutes: 35
+    outputs:
+      label: ${{ steps.backup.outputs.label }}
+    steps:
+      - name: Check out the trusted ref
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the commit being deployed
+        env:
+          DEPLOY_SHA: ${{ inputs.sha }}
+        run: git fetch --no-tags --depth=1 origin "$DEPLOY_SHA"
+
+      # FIRST: the offsite destination. `BACKUP_S3_*` live only here for now.
+      - name: Inject the offsite destination from Infisical staging
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "staging"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+
+      # SECOND: the source. Every name both define now holds production's value;
+      # the backup action asserts the project ref before it links.
+      - name: Inject production secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          env-slug: "prod"
+          client-id: ${{ secrets.INFISICAL_MACHINE_IDENTITY_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          preserve-nonempty: "BACKUP_S3_ENDPOINT,BACKUP_S3_BUCKET,BACKUP_S3_ACCESS_KEY_ID,BACKUP_S3_SECRET_ACCESS_KEY"
+
+      - name: List the pending migrations
+        id: pending
+        env:
+          TARGET_ENVIRONMENT: production
+          MIGRATIONS_REF: ${{ inputs.sha }}
+        run: node scripts/ci/classify-migration-risk.mjs
+
+      - name: Dump, upload, verify and prune
+        id: backup
+        if: ${{ steps.pending.outputs.removes_data == 'true' && !inputs.dry_run }}
+        uses: ./.github/actions/db-offsite-backup
+        with:
+          environment: production
+          summary-title: Backup before a migration that removes data
+
   deploy:
+    # Exactly one backup job runs, the one for this environment. A failed or
+    # cancelled one stops the deploy before it starts.
+    needs: [backup-staging, backup-production]
+    if: ${{ !cancelled() && (needs.backup-staging.result == 'success' || needs.backup-production.result == 'success') }}
     runs-on: ubuntu-latest
     # The caller's environment: its secrets, its main-only rule, its reviewers.
     environment: ${{ inputs.environment }}
@@ -312,30 +433,46 @@ jobs:
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/check-deploy-config.mjs"
 
-      # ── Production: rehearse the migration before touching the database ──
-      # The stack migration-replay starts, through the same script (#2609), from the
-      # trusted copy.
+      # ── What this run would apply, and whether any of it removes data (#7639) ──
+      # Read-only: the Management API's applied list against this commit's
+      # files. Both environments, every run. Its list is also what a dry run
+      # reads, and it is written before any build can be killed. From the
+      # trusted copy. `removes_data` is checked against the backup job below.
+      - name: List the pending migrations
+        id: pending
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          TRUSTED_CI: ${{ runner.temp }}/trusted-ci
+        run: node "$TRUSTED_CI/classify-migration-risk.mjs"
+
+      # ── Rehearse the migration before touching the database ──────────────
+      # Production rehearses on every run: the replay is also what reads its
+      # applied state for foreign and back-dated versions. Staging rehearses
+      # when something is pending (#7639), which most of its deploys don't
+      # carry, so they pay nothing. The stack migration-replay starts, through
+      # the same script (#2609), from the trusted copy.
       - name: Start disposable Supabase stack
-        if: inputs.environment == 'production'
+        if: inputs.environment == 'production' || steps.pending.outputs.count != '0'
         env:
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: bash "$TRUSTED_CI/supabase-start-disposable.sh"
 
-      # The #1332 gate, against live production state, which it only reads. Not
-      # gated on dry_run or scope: it is the only rehearsal of the write.
-      # REPLAY_SUPABASE_CLI pins it to the binary the apply runs.
-      - name: Rehearse the migration against production's applied state
+      # The #1332 gate, against the environment's live applied state, which it
+      # only reads. Not gated on dry_run or scope: it is the only rehearsal of
+      # the write. REPLAY_SUPABASE_CLI pins it to the binary the apply runs.
+      - name: Rehearse the migration against the environment's applied state
         id: replay
-        if: inputs.environment == 'production'
+        if: inputs.environment == 'production' || steps.pending.outputs.count != '0'
         env:
           REPLAY_SUPABASE_CLI: supabase
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
         run: |
           set -euo pipefail
           if [ -z "${SUPABASE_PROJECT_REF:-}" ]; then
-            echo "::error::SUPABASE_PROJECT_REF is not set in the Infisical 'prod' environment. See docs/internal/environment/SECRETS_MANAGEMENT.md."
+            echo "::error::SUPABASE_PROJECT_REF is not set in this environment's Infisical ($TARGET_ENVIRONMENT). See docs/internal/environment/SECRETS_MANAGEMENT.md."
             exit 1
           fi
-          node scripts/ci/check-migration-replay.mjs | tee "${RUNNER_TEMP:-/tmp}/replay.log"
+          node scripts/ci/check-migration-replay.mjs --label "$TARGET_ENVIRONMENT" | tee "${RUNNER_TEMP:-/tmp}/replay.log"
 
           # `nothing-pending` exits 0 having rehearsed nothing. Read the
           # machine-readable line, never the human message.
@@ -351,7 +488,9 @@ jobs:
       # leaves migrations parked, and the apply would then push none and report
       # success: docs/ops/database/promotion.md § Production: one path, two scopes.
       - name: Fence — the working tree must be intact before anything is applied
-        if: inputs.environment == 'production'
+        if: inputs.environment == 'production' || steps.pending.outputs.count != '0'
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
         run: |
           set -euo pipefail
 
@@ -373,37 +512,11 @@ jobs:
           # Asserted BEFORE the stack is torn down, so a missing secret fails
           # while the stack a re-run would need is still up.
           if [ -z "${SUPABASE_DB_PASSWORD:-}" ]; then
-            echo "::error::SUPABASE_DB_PASSWORD is not set in the Infisical 'prod' environment. Every migration job fails without it (supabase/cli#5091). See docs/internal/environment/ENV_REFERENCE.md."
+            echo "::error::SUPABASE_DB_PASSWORD is not set in this environment's Infisical (${TARGET_ENVIRONMENT:-unknown}). Every migration job fails without it (supabase/cli#5091). See docs/internal/environment/ENV_REFERENCE.md."
             exit 1
           fi
 
           echo "Fence holds: migrations intact, tree clean, DB password present."
-
-      # Not `|| true`: a local stack left up while the CLI is linked to a remote
-      # project is where a CLI change could silently retarget.
-      - name: Stop the disposable Supabase stack
-        if: inputs.environment == 'production'
-        run: supabase stop --no-backup
-
-      # Lists what is pending, so a failed apply's log says what it tried. On a
-      # production dry run this is the list promotion.md says to read. Before the
-      # builds, so a killed build can't end a dry run without it. Nothing between
-      # here and the apply may apply a migration. The gap is not inert: the builds
-      # construct a Supabase client and upload source maps to Sentry.
-      - name: Run migrations (dry-run)
-        env:
-          TARGET_ENVIRONMENT: ${{ inputs.environment }}
-        run: node scripts/run-migration.mjs --env "$TARGET_ENVIRONMENT" --dry-run
-
-      # The dry run's `supabase link` rewrites config.toml in some CLI lines. Catch
-      # that before anything is written, on every run (#723, #835).
-      - name: Assert supabase config was not rewritten by link (before the apply)
-        run: |
-          if ! git diff --quiet HEAD -- supabase/config.toml; then
-            echo "::error::\`supabase link\` rewrote supabase/config.toml during the dry run. Nothing has been applied. Compare the diff below with the CLI pinned in .github/actions/supabase-cli before deploying."
-            git diff HEAD -- supabase/config.toml
-            exit 1
-          fi
 
       # For the source-map check (#2489): only a bundle uploaded after this counts.
       - name: Note when this run's builds begin
@@ -494,6 +607,107 @@ jobs:
             .
           echo "Built $TAG for the Cloud Run step."
 
+      # ── Boot both builds on the rehearsed database (#7639) ───────────────
+      # The stack now holds the environment's applied state plus this run's
+      # pending migrations. The build this run ships and the build serving
+      # today must each become ready on it and pass the deployed-API smoke,
+      # or the deploy stops here, before anything is applied. The container
+      # gets only the stack's URL and key and placeholders, never this job's
+      # Infisical values (boot-api-on-rehearsal.mjs). Each step's duration is in
+      # the run summary. With nothing pending there is nothing to rehearse: the
+      # Cloud Run candidate check still proves the new build on the real database.
+      - name: Boot the new API on the rehearsed database
+        if: steps.pending.outputs.count != '0'
+        timeout-minutes: 8
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          API_IMAGE_BUILT: ${{ steps.api-image.outcome == 'success' }}
+          CLOUD_RUN_IMAGE: ${{ steps.ids.outputs.cloud_run_image }}
+          DEPLOY_SHA: ${{ inputs.sha }}
+          PENDING_FILES: ${{ steps.pending.outputs.files }}
+          TRUSTED_SHA: ${{ github.sha }}
+          TRUSTED_CI: ${{ runner.temp }}/trusted-ci
+        run: |
+          set -euo pipefail
+          if [ "$API_IMAGE_BUILT" != "true" ]; then
+            echo "Not applicable: this run ships no new API build, so the build serving today (next step) is the one that runs on the migrated database." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          IMAGE="$CLOUD_RUN_IMAGE:$DEPLOY_SHA" BOOT_LABEL=new EXPECTED_COMMIT="$DEPLOY_SHA" \
+            node "$TRUSTED_CI/boot-api-on-rehearsal.mjs"
+
+      # The build that takes traffic now: read from the Cloud Run service, pulled
+      # by digest from the environment's own registry with the deployer's token
+      # (as the Cloud Run step signs in), and booted on the same database. If it
+      # fails, the migration is not rollback-safe. A revision on this run's own
+      # commit was booted above as the new build.
+      - name: Boot the build serving today on the rehearsed database
+        if: steps.pending.outputs.count != '0'
+        timeout-minutes: 12
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+          API_IMAGE_BUILT: ${{ steps.api-image.outcome == 'success' }}
+          DEPLOY_SHA: ${{ inputs.sha }}
+          PENDING_FILES: ${{ steps.pending.outputs.files }}
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          GCP_REGION: ${{ steps.ids.outputs.gcp_region }}
+          CLOUD_RUN_SERVICE: ${{ steps.ids.outputs.cloud_run_service }}
+          CLOUD_RUN_IMAGE: ${{ steps.ids.outputs.cloud_run_image }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          TRUSTED_SHA: ${{ github.sha }}
+          TRUSTED_CI: ${{ runner.temp }}/trusted-ci
+        run: |
+          set -euo pipefail
+          REGISTRY_HOST="${CLOUD_RUN_IMAGE%%/*}"
+          TOKEN_FILE="$(mktemp)"
+          SERVING_FILE="$(mktemp)"
+          trap 'rm -f "$TOKEN_FILE" "$SERVING_FILE"; docker logout "$REGISTRY_HOST" >/dev/null 2>&1 || true' EXIT
+          SERVING_FILE="$SERVING_FILE" node "$TRUSTED_CI/live-api-image.mjs"
+          TOKEN_FILE="$TOKEN_FILE" node "$TRUSTED_CI/gcp-access-token.mjs"
+          docker login --username oauth2accesstoken --password-stdin "$REGISTRY_HOST" < "$TOKEN_FILE"
+          rm -f "$TOKEN_FILE"
+          while read -r REVISION IMAGE COMMIT PERCENT; do
+            if [ "$COMMIT" = "$DEPLOY_SHA" ] && [ "$API_IMAGE_BUILT" = "true" ]; then
+              echo "$REVISION ($PERCENT%) runs this run's own commit, booted above as the new build."
+              continue
+            fi
+            echo "Pulling $IMAGE, which $REVISION serves ($PERCENT% of traffic)."
+            timeout 5m docker pull --quiet "$IMAGE"
+            IMAGE="$IMAGE" REVISION="$REVISION" BOOT_LABEL=previous EXPECTED_COMMIT="$COMMIT" \
+              node "$TRUSTED_CI/boot-api-on-rehearsal.mjs"
+            docker rmi "$IMAGE" >/dev/null 2>&1 || true
+          done < "$SERVING_FILE"
+
+      # Not `|| true`: a local stack left up while the CLI is linked to a remote
+      # project is where a CLI change could silently retarget. After both boots:
+      # they run on this stack, and the dry run's `supabase link` comes next.
+      - name: Stop the disposable Supabase stack
+        if: inputs.environment == 'production' || steps.pending.outputs.count != '0'
+        run: supabase stop --no-backup
+
+      # Lists what is pending, so a failed apply's log says what it tried. On a
+      # production dry run this is the list promotion.md says to read. The API
+      # image is built before it now, for the rehearsal boots, so "List the
+      # pending migrations" (from the same Management API read) is what a killed
+      # build leaves behind. Nothing between here and the apply may apply a
+      # migration. The gap is not inert: the builds construct a Supabase client
+      # and upload source maps to Sentry.
+      - name: Run migrations (dry-run)
+        env:
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+        run: node scripts/run-migration.mjs --env "$TARGET_ENVIRONMENT" --dry-run
+
+      # The dry run's `supabase link` rewrites config.toml in some CLI lines. Catch
+      # that before anything is written, on every run (#723, #835).
+      - name: Assert supabase config was not rewritten by link (before the apply)
+        run: |
+          if ! git diff --quiet HEAD -- supabase/config.toml; then
+            echo "::error::\`supabase link\` rewrote supabase/config.toml during the dry run. Nothing has been applied. Compare the diff below with the CLI pinned in .github/actions/supabase-cli before deploying."
+            git diff HEAD -- supabase/config.toml
+            exit 1
+          fi
+
       # Built before anything is applied, so a failed build ships nothing.
       - name: Build the Vercel preview bundles (web + landing)
         if: steps.plan.outputs.upload == 'true'
@@ -551,9 +765,12 @@ jobs:
             echo "Commit: \`$SHA\` · scope: \`$SCOPE\`"
             echo ""
             echo "The commit passed validation, the migration replay ran against production's"
-            echo "applied state, and the pending set is listed in the **Run migrations (dry-run)**"
-            echo "step's log. Named, not \"the previous step\": on a \`full\` run the build steps sit"
-            echo "between that step and this summary."
+            echo "applied state, and the pending set is listed in the **List the pending migrations**"
+            echo "and **Run migrations (dry-run)** steps' logs. When something was pending, the new"
+            echo "API build and the build serving today were each booted on the rehearsed database"
+            echo "and passed their checks (their sections of this summary). A real run would also"
+            echo "take a fresh offsite backup first if a pending migration removes data; a dry run"
+            echo "takes none."
             echo ""
             echo "The config check passed. Its section of this summary lists what it checked in"
             echo "Infisical \`prod\` and anything it skipped. It can't see whether the Secret Manager"
@@ -587,6 +804,31 @@ jobs:
             echo ""
             echo "Re-run with the dry-run box (\`dry_run_only\`) unchecked to deploy it."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # The backup job decided from what was pending when it ran; this job may
+      # have waited for the lock since, behind another deploy. So a migration
+      # that removes data must have a backup from this run, or nothing applies.
+      - name: Check a backup precedes a migration that removes data
+        if: ${{ !inputs.dry_run }}
+        env:
+          REMOVES_DATA: ${{ steps.pending.outputs.removes_data }}
+          BACKUP_LABEL: ${{ needs.backup-staging.outputs.label }}${{ needs.backup-production.outputs.label }}
+          TARGET_ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          if [ "$REMOVES_DATA" != "true" ]; then
+            echo "Nothing pending removes data, so no backup is needed before the apply."
+            exit 0
+          fi
+          if [ -z "$BACKUP_LABEL" ]; then
+            echo "::error::A pending migration removes data (see \"List the pending migrations\"), but this run's backup job took no backup: it saw nothing that removes data when it ran. Re-run the workflow so the backup job reads the current state. Nothing has been applied."
+            exit 1
+          fi
+          {
+            echo "### Backup before a migration that removes data"
+            echo ""
+            echo "Taken by this run's backup job before the apply: \`$TARGET_ENVIRONMENT/$BACKUP_LABEL/\` in the offsite bucket. Restore: docs/ops/db-rollback-playbook.md."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       # Every run, so the next run retries a skipped or failed apply. `db push` is a
       # no-op when nothing is pending.

@@ -304,6 +304,12 @@ describe("Infisical call sites", () => {
       // `inputs.environment` (#2805). Production's slug is `prod`.
       ["_deploy.yml", "deploy", "staging"],
       ["_deploy.yml", "deploy", "prod"],
+      // The pre-migration backup (#7639), one job per environment, each as
+      // db-backup.yml's job for it: production's injects `staging` for the
+      // bucket, then `prod`, so staging's values never reach the deploy job.
+      ["_deploy.yml", "backup-staging", "staging"],
+      ["_deploy.yml", "backup-production", "staging"],
+      ["_deploy.yml", "backup-production", "prod"],
       // The migration gates on pull_request read the published snapshot and
       // inject nothing (#2518). This is the read that publishes it, in the
       // `automation` environment (main-only, #2583). It injects both, because
@@ -346,7 +352,7 @@ describe("Infisical call sites", () => {
       "the Infisical call-site roster changed. Each entry is file / job / slug; " +
         "update this list deliberately if a site legitimately moved.",
     );
-    assert.equal(actual.length, 18);
+    assert.equal(actual.length, 21);
   });
 
   it("leaves no hand-written injection or preflight anywhere", () => {
@@ -676,8 +682,16 @@ describe("local actions resolve at every call site", () => {
 
   // The guard's own teeth, on the one file whose trust changes mid-job.
   describe("fails on the moves that would break _deploy.yml's trust split", () => {
-    const deploy = workflows.find((w) => w.name === "_deploy.yml").text;
+    // The `deploy` job alone: the backup jobs before it (#7639) check out only
+    // the trusted ref and never move, so these moves can't reach them.
+    const whole = workflows.find((w) => w.name === "_deploy.yml").text;
+    const deploy = `jobs:\n${whole.slice(whole.indexOf("\n  deploy:\n") + 1)}`;
     const verdicts = (text) => localActionCalls(text).map((c) => c.state);
+
+    it("trusts the backup jobs' calls, which run before any move", () => {
+      const backups = whole.slice(0, whole.indexOf("\n  deploy:\n"));
+      assert.deepEqual(verdicts(backups), ["trusted", "trusted", "trusted", "trusted", "trusted"]);
+    });
 
     it("passes the file as it is", () => {
       assert.deepEqual(verdicts(deploy), ["trusted", "trusted", "trusted"]);
@@ -766,7 +780,7 @@ describe("preserve-nonempty on Infisical inject", () => {
     assert.ok(restoreAt > injectAt, "restore must run after the Infisical inject");
   });
 
-  it("only the two production backup prod injects pass the four BACKUP_S3_* names", () => {
+  it("only the three production backup prod injects pass the four BACKUP_S3_* names", () => {
     const sites = [];
     for (const { name, text } of workflows) {
       const lines = linesOf(text).map((l) => (/^\s*#/.test(l) ? "" : l));
@@ -785,8 +799,9 @@ describe("preserve-nonempty on Infisical inject", () => {
       [
         ["db-backup.yml", "backup-production", BACKUP_S3_NAMES],
         ["db-backup.yml", "backup-production-storage", BACKUP_S3_NAMES],
+        ["_deploy.yml", "backup-production", BACKUP_S3_NAMES],
       ].sort(),
-      "preserve-nonempty belongs only on the two production backup prod injects",
+      "preserve-nonempty belongs only on the three production backup prod injects",
     );
   });
 

@@ -26,6 +26,12 @@ inputs:
       production job injects TWO Infisical environments (see db-backup.yml), and
       this is what proves the project actually linked is the one the job claims.
     required: true
+  summary-title:
+    description: >
+      The heading of the step summary this writes. The deploy's pre-migration
+      backup (_deploy.yml, #7639) names itself; the nightly job keeps the default.
+    required: false
+    default: "Nightly DB backup"
 
 runs:
   using: composite
@@ -181,9 +187,10 @@ runs:
       env:
         BACKUP_ENVIRONMENT: ${{ inputs.environment }}
         LABEL: ${{ steps.dump.outputs.label }}
+        SUMMARY_TITLE: ${{ inputs.summary-title }}
       run: |
         {
-          echo "## Nightly DB backup — ${BACKUP_ENVIRONMENT}"
+          echo "## ${SUMMARY_TITLE} — ${BACKUP_ENVIRONMENT}"
           echo
           echo "- Source: Supabase project \`${SUPABASE_PROJECT_REF:0:8}…\` (${BACKUP_ENVIRONMENT}, per .github/environments.json)"
           echo "- Label: \`${LABEL}\`"
@@ -194,3 +201,12 @@ runs:
           echo "storage job for the same environment in this workflow (#1290); a full"
           echo "recovery needs both halves. See db-rollback-playbook.md."
         } >> "$GITHUB_STEP_SUMMARY"
+
+# Below `runs:`, not with the inputs: the manifest above `runs:` is evaluated
+# with no step context (infisical-secrets-action.test.mjs).
+outputs:
+  label:
+    description: >
+      The dump's label, the UTC timestamp it lands under in the bucket
+      (`<environment>/<label>/`). The deploy links it from its summary.
+    value: ${{ steps.dump.outputs.label }}

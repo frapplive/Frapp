@@ -166,6 +166,15 @@ re-run.
 > thing that was _not_ verified directly) is in
 > `docs/ci-cd/agent-infra.md` § GitHub environments and bootstrap
 > secrets — read that rather than trusting a restatement here.
+>
+> _Changed 2026-12-11 (#7639): migrations no longer wait on a person reading
+> them. Paul, 2026-12-10 (#7333): they apply with no click from him once the
+> automated checks pass. Before anything is applied, every deploy now boots
+> the new API build and the build serving today on the rehearsed database and
+> takes a backup before a migration that removes data
+> ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
+> The Required reviewers click above still gates a production run as a whole;
+> removing it is #7341's._
 
 **Production's applied migrations are a provider read, not a fact this page
 keeps.** The dry run below lists what is pending before anything applies, and
@@ -187,19 +196,24 @@ The hand reads taken from 2026-08-29 to 2026-09-07 are a dated entry in the
       requires. Older migrations are ledgered in the [promotion log](promotion-log.md)
       and the rollback playbook instead
 - [ ] Query/index/policy changes reviewed by at least one backend reviewer
-- [ ] For a **production** promotion, a backup **taken by you**, with the dump path
-      or object key recorded on the PR — or an explicit, written acceptance that
-      there is no recovery path for this promotion. Nothing takes one for you at
-      promotion time: `db-backup.yml` dumps `frapp-prod` nightly since 2026-09-06
-      (the most recent `production/<label>/` in the bucket may be up to a day old,
-      and the job is only as real as its last green run). Supabase's own daily backup, which
+- [ ] A migration that removes data (drops a table or column, truncates,
+      deletes rows, changes a column's type) is backed up by the deploy itself,
+      in both environments: a fresh offsite dump before the apply, which the
+      run's summary names, and the deploy stops if the dump fails
+      ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
+      For anything else, the newest backup is the nightly one: `db-backup.yml`
+      dumps `frapp-prod` nightly since 2026-09-06 (the most recent
+      `production/<label>/` in the bucket may be up to a day old, and the job is
+      only as real as its last green run). Supabase's own daily backup, which
       the org has on Pro since 2026-09-28, can be up to a day old too, and point-in-time
       recovery is not enabled
-      ([`db-rollback-playbook.md`](../db-rollback-playbook.md#backup-reality) § Backup reality),
-      so this box cannot be ticked by having read it. This replaced an older item
-      that asked you to _confirm_ Supabase backups: there were none to confirm, so
-      it could only ever be ticked falsely.
-      `scripts/db-backup.sh` can dump any project. It always needs a reachable
+      ([`db-rollback-playbook.md`](../db-rollback-playbook.md#backup-reality) § Backup reality).
+      _Changed 2026-12-11 (#7639): this item asked for a production backup
+      **taken by you**, with the dump path recorded on the PR, because nothing
+      took one at promotion time. The deploy now takes one when a migration
+      removes data. It replaced, in turn, an item that asked you to confirm
+      Supabase backups, when there were none to confirm._
+      `scripts/db-backup.sh` can dump any project by hand. It always needs a reachable
       Docker daemon (`supabase db dump` runs pg_dump in a container). Prefer
       `--db-url` for a one-off — nothing is left behind **in the tree**, unlike
       `--linked`, which needs `supabase link` and leaves the link under
