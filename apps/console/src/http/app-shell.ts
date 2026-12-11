@@ -61,12 +61,19 @@ export function readWebAssets(directory: string): WebAssets | null {
  * The page a moved route answers with. It carries no inline script and no
  * style, as the content security policy requires, and nothing read from the
  * database but the session, so it is sent at once.
+ *
+ * `reads` are the JSON reads the page will make first: its own and the
+ * sidebar's (#7665). Each is preloaded, so the browser asks for it while the
+ * script downloads instead of after it has run, and the app's own fetch of
+ * the same address is handed that answer (web/api.ts `getJson` asks the same
+ * way: same-origin credentials, CORS mode).
  */
-export function appShell(csrfToken: string, assets: WebAssets): string {
+export function appShell(csrfToken: string, assets: WebAssets, reads: readonly string[] = []): string {
   return (
     `<!doctype html><html lang="en"><head>${PAGE_HEAD}` +
     `<meta name="console-csrf" content="${escapeHtml(csrfToken)}">` +
     `<title>Frapp Console</title>` +
+    reads.map((url) => `<link rel="preload" as="fetch" href="${escapeHtml(url)}" crossorigin="anonymous">`).join("") +
     `<link rel="stylesheet" href="${assets.style.path}">` +
     `<script type="module" src="${assets.script.path}"></script>` +
     // A browser that runs no script is told why the page is empty, and where the pages that need none are.

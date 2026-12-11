@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
-import { agentById, agentsAtWork, agentsOn, conversation, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
+import { agentById, agentsAtWork, agentsOn, conversation, isSessionId, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
@@ -62,17 +62,16 @@ export function createAgentViews(host: ViewHost) {
 
   /** One agent's page. Throws `Missing` when the console knows no such session. */
   async function readAgent(id: string, reader: Pick<Person, "githubId" | "owner">) {
+    // What is read by the session's id alone goes out beside the session itself (#7665): a round trip fewer. A session
+    // the console does not know reads nothing more, and those three answers are dropped. An id no session could have reads nothing.
+    if (!isSessionId(id)) throw new Missing();
+    const byId = Promise.all([notes(db, { session: id }, NOTES_SHOWN), conversation(db, id), calls(db, { session: id }, { limit: CALLS_SHOWN })]);
+    byId.catch(() => null);
     const agent = await agentById(db, id, now());
     if (!agent) throw new Missing();
-    const [written, messages, called, earlier] = await Promise.all([
-      notes(db, { session: agent.id }, NOTES_SHOWN),
-      conversation(db, agent.id),
-      calls(db, { session: agent.id }, { limit: CALLS_SHOWN }),
-      sameWork(db, agent, now()),
-    ]);
     // Its plan's card, while that still waits for a yes (#7187): the plan's words and the choices, answered there. Who
     // may answer is Work's rule (cards.ts `mayAnswer`): anyone else is told who answers it, so the read is kept per person.
-    const card = agent.planWaiting?.card ? await host.cards.get(agent.planWaiting.card) : null;
+    const [[written, messages, called], earlier, card] = await Promise.all([byId, sameWork(db, agent, now()), agent.planWaiting?.card ? host.cards.get(agent.planWaiting.card) : null]);
     return agentData({
       agent,
       notes: written,

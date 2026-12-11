@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Link as RouterLink } from "react-router";
 
 import { Icon } from "./kit/icon.js";
-import { queryOf } from "./query.js";
+import { prefetchRoute } from "./prefetch.js";
 import { movedRoute } from "./routes.js";
 
 /**
@@ -32,7 +32,9 @@ interface LinkProps {
 
 /**
  * The console's one link. A moved page navigates in the app, and loads its
- * data ahead when the pointer or the keyboard reaches the link. A page not
+ * data ahead when the pointer or the keyboard reaches the link, or a finger
+ * or button first presses it (a phone has no hover): the press starts the
+ * read a click's release would otherwise start. A page not
  * moved yet is a plain link, so the server answers it as before. A link that
  * leaves the console opens a new tab and carries the symbol that says so.
  */
@@ -55,13 +57,9 @@ export function Link({ to, children, current, state, ...rest }: LinkProps) {
       </a>
     );
   }
-  const ahead = () => {
-    const url = new URL(to, window.location.origin);
-    const route = movedRoute(url.pathname);
-    if (route) void client.prefetchQuery(queryOf(route.read(url.searchParams, url.pathname)));
-  };
+  const ahead = () => prefetchRoute(client, to);
   return (
-    <RouterLink to={to} state={state} onMouseEnter={ahead} onFocus={ahead} {...marks}>
+    <RouterLink to={to} state={state} onMouseEnter={ahead} onFocus={ahead} onPointerDown={ahead} onTouchStart={ahead} {...marks}>
       {children}
     </RouterLink>
   );

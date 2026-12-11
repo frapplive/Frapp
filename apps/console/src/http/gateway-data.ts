@@ -9,6 +9,7 @@
  */
 
 import { MCP_PATH, type Connection } from "../agent-door.js";
+import { isSessionId } from "../agent-talk.js";
 import {
   CALLS_COUNTED,
   CALLS_KEPT_DAYS,
@@ -83,7 +84,7 @@ export function parseCallFilter(query: URLSearchParams): CallFilter {
   return {
     ...(text("person") ? { person: text("person") } : {}),
     ...(connection !== undefined ? { connection } : {}),
-    ...(/^[A-Za-z0-9_-]{43}$/.test(text("session")) ? { session: text("session") } : {}),
+    ...(isSessionId(text("session")) ? { session: text("session") } : {}),
     ...(issue !== undefined ? { issue } : {}),
     ...(/^[a-z_]{1,64}$/.test(text("tool")) ? { tool: text("tool") } : {}),
     ...((OUTCOMES as readonly string[]).includes(outcome) ? { outcome: outcome as Outcome } : {}),
