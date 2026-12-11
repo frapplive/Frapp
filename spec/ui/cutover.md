@@ -734,7 +734,10 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    they drew wait for the sweep. A legacy address whose job now lives at another address gets a
    redirect to it. A legacy screen the new app has no page for loses its route here as well, so no
    member is left on the legacy shell: the epic names Dues, deleted at the flip and rebuilt in the
-   new look when dues returns after the beta.
+   new look when dues returns after the beta. Each legacy route's home or redirect is in the flip
+   maps, `apps/web/frapp/flip-map.ts` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR
+   reads; their specs walk every legacy route, and the PR can't land while either map's
+   `STILL_BUILDING` lists one.
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
    gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the

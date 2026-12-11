@@ -1,4 +1,5 @@
 import type { SettingsPageView } from "@repo/hooks/settings-search";
+import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
@@ -575,4 +576,23 @@ export function settingsPageRoute(
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
+}
+
+/**
+ * An old settings link's place in the new tree (3F10, #7452): its page
+ * (`settingsPageRoute`), or its list for a link to a group. `null` keeps
+ * today's screen. The link hand-off (`lib/links/settings-handoff.tsx`) and
+ * the flip map (`frapp/flip-map.ts`) read it.
+ */
+export function oldSettingsLinkPath(link: OldSettingsLink): string | null {
+  if (link.to === "today") return null;
+  if (link.to === "group") {
+    return link.area === "chapter"
+      ? PLACE_PATHS.chapterSettings
+      : SHELL_PATHS.settings;
+  }
+  return settingsPageRoute(
+    { id: link.home.page },
+    { tab: link.home.tab, view: link.home.view, item: link.item },
+  );
 }
