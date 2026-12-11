@@ -176,7 +176,7 @@ describe("the Work read of the line", () => {
         pull: null,
         // No session has reached the console yet, so there is no agent page to open.
         agentHref: null,
-        menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
+        menu: { move: false, startNow: false, confirm: null, remove: false, release: false, moveAccount: null },
         parent: null,
         chips: [],
         run: { mark: "starting", word: "Starting", step: null, where: "Account A · just now", continuesAt: null, checks: null },
@@ -193,7 +193,7 @@ describe("the Work read of the line", () => {
         detail: `Plan · Console chooses · Waiting for a free slot, number 1 in line. · Asked by ${OWNER.login}`,
         place: 1,
         row: rowIn(second.location),
-        menu: { move: true, startNow: true, confirm: null, remove: true, release: false },
+        menu: { move: true, startNow: true, confirm: null, remove: true, release: false, moveAccount: null },
       }),
     ]);
 
@@ -313,6 +313,33 @@ describe("the running starts and the line say what is true (#7353)", () => {
     });
     expect(runningOf(await owner.work()).map((one) => one.number)).toEqual([2]);
     expect(await owner.write(`/queue/start/${startOf(3)}/release`)).toEqual({ status: 409, body: { problem: "That start no longer holds a slot." } });
+  });
+
+  it("offers Move to another account on a paused build only, to its asker and the owner, and says each refusal (#7732)", async () => {
+    const { db, owner, signedIn, plan, connection } = await desk();
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 5, NOON);
+    await plan(1);
+    await plan(2);
+    const { rows: made } = await db.query<{ id: string | number; issue: number }>("select id, issue from console.agent_starts order by id");
+    const startOf = (issue: number) => Number(made.find((one) => one.issue === issue)?.id);
+    // Both run as builds with a session working; #1's account then reaches its limit.
+    await db.query("update console.agent_starts set kind = 'build'");
+    await sessionOf(db, connection, 1, 1, "working");
+    await sessionOf(db, connection, 2, 2, "working");
+    expect(runningOf(await owner.work()).map((one) => one.menu.moveAccount)).toEqual([null, null]);
+    expect(await owner.write(`/queue/start/${startOf(1)}/move`)).toEqual({ status: 409, body: { problem: "Only a build paused at its account's usage limit is moved to another account." } });
+    await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
+    expect(runningOf(await owner.work()).map((one) => [one.number, one.menu.moveAccount?.account ?? null])).toEqual([
+      [1, "Account A"],
+      [2, "Account A"],
+    ]);
+    const other = await signedIn(STRANGER);
+    expect(runningOf(await other.work()).every((one) => !one.menu.moveAccount)).toBe(true);
+    expect(await other.write(`/queue/start/${startOf(1)}/move`)).toEqual({ status: 403, body: { problem: "Only the person who asked for a start, or the owner, moves it to another account." } });
+    expect(await owner.write(`/queue/start/${startOf(1)}/move`, { account: "Nobody" })).toEqual({ status: 409, body: { problem: "No connected Claude account is named Nobody." } });
+    expect(await owner.write(`/queue/start/${startOf(1)}/move`, { account: "Account A" })).toEqual({ status: 409, body: { problem: "That is the account it is paused in. Pick another, or any with room." } });
+    // These builds were made without a plan, so there is no yes to carry over.
+    expect(await owner.write(`/queue/start/${startOf(1)}/move`)).toEqual({ status: 409, body: { problem: "Its plan is no longer the one built (a newer plan was posted, or it was given back), so there is nothing to carry over." } });
   });
 
   it("gives Release to the person who asked for a stuck start, and reads the Settings flag time and the account's usage limit", async () => {

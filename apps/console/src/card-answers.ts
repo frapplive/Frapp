@@ -140,7 +140,8 @@ export async function resumeTarget(db: Db, card: number, now: Date): Promise<Res
       "select s.id, s.kind, s.resumes, s.account_github_id, s.account_label, " +
       "(select a.state from asker a order by a.last_seen_at desc limit 1) as state, (select max(a.last_seen_at) from asker a) as last_seen_at, " +
       "(select c.issue from console.agent_cards c where c.id = $1) as issue " +
-      "from console.agent_starts s where (s.kind in ('plan', 'build') or (s.kind = 'resume' and s.resumes in ('plan', 'build'))) and s.outcome = 'started' " +
+      // A start moved to another account (#7732) is never resumed: the start that took it over does its work.
+      "from console.agent_starts s where (s.kind in ('plan', 'build') or (s.kind = 'resume' and s.resumes in ('plan', 'build'))) and s.outcome = 'started' and s.moved_at is null " +
       "and s.issue = (select c.issue from console.agent_cards c where c.id = $1) " +
       `and exists (select 1 from asker g where ${SESSION_OF}) order by s.id desc limit 1`,
     [card],
