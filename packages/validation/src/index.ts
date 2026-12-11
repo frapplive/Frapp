@@ -171,6 +171,9 @@ export {
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
 export * from "./frapp-link";
+// The fraternal order: one comparator for the Directory, the house and the
+// invite card (#6529, #6560). See ./fraternal-order.
+export * from "./fraternal-order";
 // The house of rooms' words (#6559).
 export * from "./house-words";
 // A chapter's public interest form (#5977): limits, the approved consent
@@ -187,9 +190,6 @@ export * from "./invite-paste";
 // drift on what a copied join link is or whether a public http: origin is
 // allowed. See ./invite-token.
 export * from "./invite-token";
-// The fraternal order: one comparator for the Directory, the house and the
-// invite card (#6529, #6560). See ./fraternal-order.
-export * from "./fraternal-order";
 // The join flow's words, web and the phone (Cutover 4.2, #6560).
 export * from "./join-words";
 export * from "./last-year";
