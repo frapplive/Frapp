@@ -50,7 +50,7 @@ import {
   DiscordImportNotice,
 } from "./discord-import-frame";
 import type { DiscordImportPage as DiscordImportSubpage } from "@/lib/settings/settings-paths";
-import { useBotUsable } from "./use-bot-usable";
+import { useBotUsable } from "@repo/hooks/discord-import/use-bot-usable";
 import { DiscordImportSkeleton } from "./discord-import-skeleton";
 
 /** Where the wizard opens: the step after "Choose how" for a picked source. */

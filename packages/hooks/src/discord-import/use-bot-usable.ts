@@ -1,4 +1,7 @@
-import { useDiscordAvailability, useDiscordConnection } from "@repo/hooks";
+import {
+  useDiscordAvailability,
+  useDiscordConnection,
+} from "../use-discord-connection";
 
 /**
  * Whether "Connect Discord" can be offered. Availability is about STARTING a

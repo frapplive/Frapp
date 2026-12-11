@@ -56,7 +56,7 @@ import {
   presetCutoff,
   type CutoffPreset,
 } from "./review-step";
-import { useBotUsable } from "./use-bot-usable";
+import { useBotUsable } from "@repo/hooks/discord-import/use-bot-usable";
 import {
   NO_SIDEBAR_GROUPS,
   keptSidebarGroups,

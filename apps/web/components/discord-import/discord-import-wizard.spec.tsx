@@ -176,6 +176,19 @@ vi.mock("@repo/hooks", () => ({
   DISCORD_CONNECT_MESSAGES: {},
 }));
 
+// `useBotUsable` (now in `@repo/hooks/discord-import`) reads these at
+// their own path, past the barrel mock above.
+vi.mock("@repo/hooks/use-discord-connection", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDiscordAvailability: () => ({ data: availability.value }),
+  useDiscordConnection: () => ({
+    data: connection.value,
+    isPending: false,
+    refetch: () => Promise.resolve(),
+    ...connectionRead.value,
+  }),
+}));
+
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));

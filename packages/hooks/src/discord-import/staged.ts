@@ -4,6 +4,9 @@
  * upload's file counts.
  */
 
+/** The two ways in: Frapp's bot reads the server, or an uploaded export. */
+export type ImportSource = "bot" | "upload";
+
 export interface StagedChannel {
   channelId: string;
   channelName: string;
