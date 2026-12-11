@@ -130,6 +130,8 @@ function Pickers() {
   const [endTime, setEndTime] = useState<string | null>("17:00");
   const [excuse, setExcuse] = useState(false);
   const [reason, setReason] = useState("");
+  const [reminding, setReminding] = useState(false);
+  const [remindAt, setRemindAt] = useState<string | null>("09:00");
   return (
     <Samples>
       <Sample label="Picker: a few options, a check on the current one">
@@ -184,6 +186,21 @@ function Pickers() {
       <Sample label="TimeField: type any time, such as 6:48 pm">
         <TimeField label="Starts" value={start} onChange={setStart} />
         <TimeField label="Due time" value={time} onChange={setTime} placeholder="Add a time" />
+      </Sample>
+      <Sample label="A picker in a dialog: its list opens over the dialog and scrolls">
+        <Button size="small" onClick={() => setReminding(true)}>Remind me</Button>
+        <Dialog
+          open={reminding}
+          onOpenChange={setReminding}
+          title="Remind me"
+          actions={
+            <Button size="small" variant="main" onClick={() => setReminding(false)}>
+              Set
+            </Button>
+          }
+        >
+          <TimeField label="Time" value={remindAt} onChange={setRemindAt} />
+        </Dialog>
       </Sample>
       <Sample label="in a dialog: Send is greyed until there is a reason">
         <Button size="small" onClick={() => setExcuse(true)}>Ask to be excused</Button>

@@ -8,7 +8,7 @@ import {
   type SyntheticEvent,
 } from "react";
 import { SCRIM_CLASS } from "./dialog";
-import { useLayerHost } from "./layer-host";
+import { FloatsOverDialog, useLayerHost } from "./layer-host";
 
 /**
  * A viewer: something opened large over the whole window (a photo, and
@@ -97,7 +97,7 @@ export function Viewer({
           className="fr:fixed fr:inset-window-inset fr:z-dialog fr:flex fr:flex-col fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-text fr:shadow-dialog fr:outline-none fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none"
         >
           <RadixDialog.Title className="fr:sr-only">{label}</RadixDialog.Title>
-          {children}
+          <FloatsOverDialog>{children}</FloatsOverDialog>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

@@ -37,6 +37,38 @@ export function LayerHost({ children }: { children: ReactNode }) {
 }
 
 /**
+ * Which layer a float (a popover, a menu, a picker's list) takes.
+ *
+ * Every layer portals into the one host, so they stack by their z-index, and
+ * a float's is below a dialog's (`--z-index-float` 40, the scrim 50, a
+ * dialog 60). That is right for a float opened from the page, which a dialog
+ * opened after it covers. A float opened from inside a dialog (Remind's time,
+ * a task dialog's date) would draw under the dialog's own scrim: dimmed,
+ * blurred, and unreachable, since the scrim takes every press and wheel over
+ * it (#7685). So a dialog says it holds its floats (`FloatsOverDialog`), and
+ * a float opened inside one takes the dialog's layer. It mounts after the
+ * dialog, later in the host, so at the same z-index it paints above it.
+ *
+ * The settings window needs no help: it mounts a `LayerHost` of its own
+ * inside itself, so its floats sit inside its layer already.
+ */
+const OverDialogContext = createContext(false);
+
+/** Wraps a dialog's content: the floats opened inside it draw above it. */
+export function FloatsOverDialog({ children }: { children: ReactNode }) {
+  return <OverDialogContext value={true}>{children}</OverDialogContext>;
+}
+
+/** A float's layer on a page. */
+const FLOAT_LAYER_CLASS = "fr:z-float";
+/** A float's layer when it is opened inside a dialog. */
+const OVER_DIALOG_LAYER_CLASS = "fr:z-dialog";
+
+/** The layer class a float takes where it is opened (see above). */
+export const useFloatLayerClass = (): string =>
+  useContext(OverDialogContext) ? OVER_DIALOG_LAYER_CLASS : FLOAT_LAYER_CLASS;
+
+/**
  * The element a floating layer portals into. `null` before the Window has
  * mounted (and in a test that renders a layer with no Window), where Radix
  * falls back to the document's body.

@@ -40,7 +40,11 @@ export async function signInAsDemoPresident(page: Page) {
   }, DEMO_CHAPTER_ID);
   // Seeded logins have accepted no Terms (#2302). The prompt is the
   // dashboard's, so it mounts on a dashboard route, not on the sign-in redirect.
-  await page.goto("/members", { waitUntil: "networkidle" });
+  // An account previewing the new Frapp is sent on from here as the page
+  // loads, which aborts this navigation; the page it lands on is fine.
+  await page
+    .goto("/members", { waitUntil: "networkidle" })
+    .catch(() => page.waitForLoadState("networkidle"));
   const terms = page.locator("#terms-prompt-accept");
   if (await terms.isVisible().catch(() => false)) {
     await terms.check();
