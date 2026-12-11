@@ -195,6 +195,13 @@
   --spacing-month-dot: 4px;
   --spacing-emoji: 1.25em;
 
+  /* The composer's anatomy (#7626): the phone reads the same values */
+  --spacing-composer-inset: 6px;
+  --spacing-composer-field-start: 20px;
+  --spacing-composer-gap: 10px;
+  --spacing-composer-field-pad: 7px;
+  --spacing-composer-lines: 8px;
+
   /* Radius */
   --radius-pane: 20px;
   --radius-group: 14px;

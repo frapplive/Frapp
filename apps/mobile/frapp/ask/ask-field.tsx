@@ -1,13 +1,10 @@
 import type { RefObject } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, TextInput, View } from "react-native";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
-import { color, radius, sendCorner, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { useHoverWord } from "../ui/hover-word";
+import { SendButton } from "../ui/send-button";
 import { Symbol } from "../ui/symbol";
-import { touchReach } from "../ui/touch";
-
-/** Send is drawn 36 across and answers a touch across 44. */
-const SEND_REACH = touchReach(size.control, { width: size.control });
 
 /**
  * Frapp Intelligence's one field on the phone (R11Start, R11Answer): a
@@ -44,31 +41,16 @@ export function AskField({
 
   const send = (
     <View ref={anchor} collapsable={false}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={ASK_COPY.send}
-        accessibilityHint={unmet ?? undefined}
-        accessibilityState={{ disabled: blocked }}
-        hitSlop={SEND_REACH}
+      <SendButton
+        label={ASK_COPY.send}
+        ready={!blocked}
+        why={unmet}
+        glyph="send"
         onPress={() => {
           if (unmet !== null) say(unmet);
           else if (!blocked) onSend();
         }}
-        style={({ pressed }) => [
-          styles.send,
-          blocked
-            ? styles.sendOff
-            : pressed
-              ? styles.sendPressed
-              : styles.sendOn,
-        ]}
-      >
-        <Symbol
-          name="send"
-          size="small"
-          tint={blocked ? color.textOff : color.onMainButton}
-        />
-      </Pressable>
+      />
       {reason}
     </View>
   );
@@ -142,14 +124,4 @@ const styles = StyleSheet.create({
   // box's whole width.
   wordsTall: { minHeight: size.composer, maxHeight: size.fieldAreaTall },
   wordsRow: { flex: 1, maxHeight: size.fieldArea },
-  send: {
-    width: size.control,
-    height: size.control,
-    borderRadius: sendCorner(size.control),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  sendOn: { backgroundColor: color.mainButton },
-  sendPressed: { backgroundColor: color.mainButtonPressed },
-  sendOff: { backgroundColor: color.fillActive },
 });
