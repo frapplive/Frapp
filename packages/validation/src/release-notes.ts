@@ -128,6 +128,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Directory, Rush and Backwork upload in the new look now use the whole window with a member or file open.",
       "Titles under names in the directory and chat now show an office only, never a tag role like \"21+\".",
+      "In the new look's chat, a message's menu now has Flag, Mention, Block, Time out and Mute, as before.",
     ],
   },
   {
