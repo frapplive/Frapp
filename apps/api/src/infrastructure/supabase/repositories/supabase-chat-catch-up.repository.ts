@@ -74,14 +74,18 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
   async findRushRootIds(
     rootIds: readonly string[],
   ): Promise<ReadonlySet<string>> {
-    if (rootIds.length === 0) return new Set();
-    const { data, error } = await this.supabase
-      .from('chat_messages')
-      .select('id')
-      .in('id', [...rootIds])
-      .eq('kind', 'rush');
-    if (error) throw new SupabaseQueryError(error);
-    return new Set((data ?? []).map((row) => row.id));
+    const rush = new Set<string>();
+    // In chunks: a long chat's roots can outgrow one request (`chunkIds`).
+    for (const chunk of chunkIds([...new Set(rootIds)])) {
+      const { data, error } = await this.supabase
+        .from('chat_messages')
+        .select('id')
+        .in('id', chunk)
+        .eq('kind', 'rush');
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) rush.add(row.id);
+    }
+    return rush;
   }
 
   async unreadStart(input: {
@@ -167,33 +171,11 @@ export class SupabaseChatCatchUpRepository implements IChatCatchUpRepository {
     chapterId: string;
     messageId: string;
   }): Promise<CatchUpMessagePlace | null> {
-    const { data, error } = await this.supabase
-      .from('chat_messages')
-      .select(
-        'channel_id, created_at, thread_root_id, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id, type, is_audit_log)',
-      )
-      .eq('id', input.messageId)
-      .eq('chat_channels.chapter_id', input.chapterId)
-      .in('chat_channels.type', CHAPTER_CHANNEL_TYPES)
-      .eq('chat_channels.is_audit_log', false)
-      .eq('is_deleted', false)
-      .in('kind', WRITTEN_KINDS)
-      .neq('content', '')
-      .maybeSingle();
-    if (error) throw new SupabaseQueryError(error);
-    if (!data) return null;
-    const row = data as unknown as CatchUpMessagePlace;
-    if (
-      row.thread_root_id !== null &&
-      (await this.findRushRootIds([row.thread_root_id])).size > 0
-    ) {
-      return null;
-    }
-    return {
-      channel_id: row.channel_id,
-      created_at: row.created_at,
-      thread_root_id: row.thread_root_id,
-    };
+    const found = await this.locateMessages({
+      chapterId: input.chapterId,
+      messageIds: [input.messageId],
+    });
+    return found.get(input.messageId) ?? null;
   }
 
   async locateMessages(input: {

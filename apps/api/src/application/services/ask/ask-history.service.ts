@@ -361,15 +361,25 @@ export class AskHistoryService implements OnModuleInit {
       })),
     );
     const shown = new Map<string, AskHistoryTurnRecord>();
-    await Promise.all(
-      checked.map(async ({ row, record }, index) => {
+    await Promise.all([
+      ...checked.map(async ({ row, record }, index) => {
         const verdict = verdicts[index];
         if (verdict === 'keep') return;
         const out = takenOut(record);
         shown.set(row.id, out);
         if (verdict === 'remove') await this.saveTakenOut(row, out);
       }),
-    );
+      // A turn taken out before every source went with it (a consent
+      // take-out before #7425 kept its document chips) loses them now.
+      ...opened.map(async ({ row, record }) => {
+        if (!record.removed || (record.answer?.sources.length ?? 0) === 0) {
+          return;
+        }
+        const out = takenOut(record);
+        shown.set(row.id, out);
+        await this.saveTakenOut(row, out);
+      }),
+    ]);
     return {
       ...summary,
       last_opened_at: now.toISOString(),
@@ -411,15 +421,7 @@ export class AskHistoryService implements OnModuleInit {
     try {
       const ring = aiStoredTextKeyRing();
       if (ring === null) return;
-      await this.store.replaceTurn(
-        row.id,
-        sealAiText(
-          ring,
-          JSON.stringify(record),
-          askHistoryTurnContext(row.user_id),
-        ),
-        [],
-      );
+      await this.replaceTakenOut(ring, row, record);
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
@@ -589,12 +591,29 @@ export class AskHistoryService implements OnModuleInit {
       await this.store.deleteTurn(turn.id);
       return true;
     }
-    await this.store.replaceTurn(
-      turn.id,
-      sealAiText(ring, JSON.stringify(takenOut(record)), context),
+    await this.replaceTakenOut(ring, turn, takenOut(record));
+    return true;
+  }
+
+  /**
+   * Saves a turn in its taken-out form and clears its authors: with the
+   * answer's words gone, nobody's messages are left in it. The one way both
+   * take-outs (consent, and the check on open) are saved.
+   */
+  private replaceTakenOut(
+    ring: NonNullable<ReturnType<typeof aiStoredTextKeyRing>>,
+    row: AskConversationTurnRow,
+    record: AskHistoryTurnRecord,
+  ): Promise<void> {
+    return this.store.replaceTurn(
+      row.id,
+      sealAiText(
+        ring,
+        JSON.stringify(record),
+        askHistoryTurnContext(row.user_id),
+      ),
       [],
     );
-    return true;
   }
 
   /** A chat's name, or null when it no longer opens. */

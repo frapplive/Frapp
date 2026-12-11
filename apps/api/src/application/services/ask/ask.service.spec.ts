@@ -1684,9 +1684,22 @@ describe('AskService', () => {
                       cut: false,
                       ms: 1,
                     },
+                    // A card the loop proposed is not a read: its name is
+                    // no tool History knows, and would erase the answer.
+                    {
+                      tool: 'propose_task',
+                      outcome: 'ok',
+                      argBytes: 2,
+                      sources: 0,
+                      chars: 0,
+                      cut: false,
+                      ms: 1,
+                    },
                   ],
                 },
               ],
+              // A channel a result named, as a list of channels does.
+              entities: [{ type: 'channel', id: 'ch-named', name: 'exec' }],
             }),
           },
         ],
@@ -1703,6 +1716,7 @@ describe('AskService', () => {
             { type: 'message', channel_id: null, message_id: null },
             { type: 'document', document_id: 'doc-1' },
             { type: 'backwork', backwork_id: 'bw-1' },
+            { type: 'message', channel_id: 'ch-named', message_id: null },
             // The call that failed read nothing, so it is not kept.
             { type: 'tool', name: 'roster' },
             { type: 'tool', name: 'search_messages' },
@@ -3103,8 +3117,26 @@ describe('AskService', () => {
           },
           ref: { type: 'channel', id: CHANNEL },
           label: 'The channel you asked from',
+          read: { type: 'message', channel_id: CHANNEL, message_id: null },
         },
       ];
+
+      it('tells History what the member had open, so a kept answer is checked against it (#7425)', async () => {
+        const { service } = build({
+          openAt,
+          loop: [{ type: 'end', outcome: outcome() }],
+        });
+        const heard: AskSourcesRead[] = [];
+        await run(service, {
+          from: { channel_id: CHANNEL },
+          onSourcesRead: (read: AskSourcesRead) => heard.push(read),
+        });
+        expect(heard[0].reads).toContainEqual({
+          type: 'message',
+          channel_id: CHANNEL,
+          message_id: null,
+        });
+      });
 
       it('looks it up as the asker and hands it to the loop beside who is asking', async () => {
         const { service, from, loop } = build({

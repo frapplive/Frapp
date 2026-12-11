@@ -115,7 +115,9 @@ import {
 } from './ask-tool';
 import { nameInLine, recordFactsLine } from './ask-lines';
 import {
-  readOfTarget,
+  UNKNOWN_READ,
+  channelRead,
+  readOfSource,
   uniqueReads,
   type AskHistoryRead,
   type AskSourcesRead,
@@ -165,6 +167,11 @@ interface AskRun {
   promptVersion: string;
   /** The reads that ran, by name. */
   tools: readonly string[];
+  /**
+   * What the model was given beside its sources, for Ask History's check
+   * (#7425): what the member had open, and the channels the answer may name.
+   */
+  contextReads?: readonly AskHistoryRead[];
 }
 
 /**
@@ -355,7 +362,7 @@ function passageEntry(
           channel_id: passage.channelId,
           message_id: passage.messageId,
         }
-      : readOfTarget(target),
+      : readOfSource({ id: passage.id, target }),
     ref: chat
       ? { type: 'chat' }
       : passage.sourceType === 'chapter_document'
@@ -461,12 +468,8 @@ function agentSourceEntry(source: AgentSource, title: string): AskSourceEntry {
     authorIds: source.chat ? source.authorIds : [],
     ref: agentSourceRef(source),
     read: source.chat
-      ? (readOfTarget(source.target) ?? {
-          type: 'message',
-          channel_id: null,
-          message_id: null,
-        })
-      : readOfTarget(source.target),
+      ? (readOfSource(source) ?? UNKNOWN_READ)
+      : readOfSource(source),
     model: { id: source.id, title, text: source.text },
     view: {
       id: source.id,
@@ -623,12 +626,14 @@ export class AskService {
   ) {}
 
   /** The live reads by name, either path's: what History checks by tool. */
+  private readToolNamesCache: ReadonlySet<string> | null = null;
   private get readToolNames(): ReadonlySet<string> {
-    return new Set(
+    this.readToolNamesCache ??= new Set(
       [...this.tools, ...this.agentTools]
         .filter((tool) => tool.effect === 'read')
         .map((tool) => tool.name),
     );
+    return this.readToolNamesCache;
   }
 
   /**
@@ -1032,6 +1037,15 @@ export class AskService {
       task: 'ask.agent',
       promptVersion: ASK_AGENT_PROMPT_VERSION,
       tools: [...ran],
+      contextReads: [
+        // What the member had open, read beside the question.
+        ...openAt.flatMap((part) => (part.read ? [part.read] : [])),
+        // A channel a result named (a list of channels names them in one
+        // source with no link), which the answer may name too.
+        ...outcome.entities.flatMap((entity) =>
+          entity.type === 'channel' ? [channelRead(entity.id)] : [],
+        ),
+      ],
     };
     let answer = this.answerFrom(
       outcome.result,
@@ -1467,6 +1481,7 @@ export class AskService {
       authorIds: [...new Set(entries.flatMap((entry) => entry.authorIds))],
       reads: uniqueReads([
         ...entries.flatMap((entry) => (entry.read ? [entry.read] : [])),
+        ...(run.contextReads ?? []),
         ...run.tools
           .filter((name) => this.readToolNames.has(name))
           .map((name): AskHistoryRead => ({ type: 'tool', name })),

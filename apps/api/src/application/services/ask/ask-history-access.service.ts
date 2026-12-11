@@ -1,22 +1,27 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { SystemPermissions } from '#domain/constants/permissions';
+import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { isModuleEnabled } from '@repo/validation';
+import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
+import type { AskConversationOwner } from '#domain/repositories/ask-history.repository.interface';
 import {
   BACKWORK_RESOURCE_REPOSITORY,
   type IBackworkResourceRepository,
 } from '#domain/repositories/backwork.repository.interface';
 import {
-  CHAT_MEMBER_BLOCK_REPOSITORY,
-  type IChatMemberBlockRepository,
-} from '#domain/repositories/chat-moderation.repository.interface';
-import {
   CHAT_CATCH_UP_REPOSITORY,
   type IChatCatchUpRepository,
 } from '#domain/repositories/chat-catch-up.repository.interface';
-import type { AskConversationOwner } from '#domain/repositories/ask-history.repository.interface';
+import {
+  CHAT_MEMBER_BLOCK_REPOSITORY,
+  type IChatMemberBlockRepository,
+} from '#domain/repositories/chat-moderation.repository.interface';
+import { chunkIds } from '#domain/utils/chunk-ids';
 import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
 import { ChannelAccessService } from '../channel-access.service';
 import { CorpusRetrievalService } from '../corpus/corpus-retrieval.service';
+import { EventService } from '../event.service';
+import { MeetingService } from '../meeting.service';
 import { RbacService } from '../rbac.service';
+import { TaskService } from '../task.service';
 import { AGENT_READ_TOOLS, type AgentReadTool } from './agent/agent-tool';
 import type { AskHistoryRead } from './ask-history-reads';
 import {
@@ -43,18 +48,11 @@ export interface AskHistoryTurnReads {
   authorIds: readonly string[];
 }
 
-/** Backwork's own read rule: `GET /v1/backwork/:id`'s permission and module. */
-const BACKWORK_RULE: AgentToolSpec = {
-  name: 'backwork',
-  description: '',
-  permission: SystemPermissions.BACKWORK_UPLOAD,
-  alsoPermittedBy: [SystemPermissions.BACKWORK_ADMIN],
-  module: 'backwork',
-  effect: 'read',
-};
+/** The live tool whose rule a backwork file is read by. */
+const BACKWORK_TOOL = 'find_backwork';
 
-/** A lookup's answer, or null when it could not be read. */
-type Lookup<T> = T | null;
+/** A set of ids, or null when it could not be read. */
+type Found = ReadonlyMap<string, string | null> | null;
 
 /**
  * Ask History's check on each open (#7425, Paul's pick of 2026-12-11;
@@ -63,22 +61,30 @@ type Lookup<T> = T | null;
  * turn names is asked again, as its owner in that chapter, through the same
  * rules the live read used:
  *
- * - a message: its channel still in the owner's channel list
- *   (`filterAccessibleChannelIds`), and the message still one the chat
- *   index would read (`locateMessages`: written by a member, not deleted,
- *   in a chapter channel of this chapter, not under a recruitment card) and
- *   still in that channel;
- * - a document or minutes: the corpus source's own `readableBy`, which
- *   leaves out anything gone;
- * - backwork: still published in the chapter, and the owner still holds
- *   backwork's permission with its module on;
- * - a live read: the owner still may use that tool (`toolsMemberMayUse`). A
+ * - a channel, and a message in it: the channel still in the owner's
+ *   channel list (`filterAccessibleChannelIds`), and the message still one
+ *   the chat index would read (`locateMessages`: written by a member, not
+ *   deleted, in a chapter channel of this chapter, not under a recruitment
+ *   card) and still in that channel;
+ * - a document: the library's own rule (the corpus source's `readableBy`,
+ *   which leaves out anything gone), with the documents module on;
+ * - minutes: `MeetingService.readableAmong`, the rule every minutes read
+ *   uses (a draft its author or a minutes officer may read passes), with the
+ *   meetings module on;
+ * - an event: still on the owner's calendar (`findVisibleByIds`), with the
+ *   events module on;
+ * - a task: still there, and the owner's own or theirs to manage, with the
+ *   tasks module on;
+ * - backwork: still published in the chapter, and the owner may still use
+ *   the backwork read (`find_backwork`'s permission and module);
+ * - a live read: the owner may still use that tool (`toolsMemberMayUse`). A
  *   name no tool has fails;
  * - and nobody whose messages it read is someone the owner has blocked.
  *
- * One batched read per kind for the whole chat, never one per turn. A
- * lookup that fails is reported and leaves the turns that needed it
- * `withhold`, never `keep` and never `remove`.
+ * One call per kind for the whole chat, never one per turn, each split into
+ * chunks so a long chat's ids never overflow a request. A lookup that fails
+ * is reported and leaves the turns that needed it `withhold`, never `keep`
+ * and never `remove`.
  */
 @Injectable()
 export class AskHistoryAccessService {
@@ -95,6 +101,9 @@ export class AskHistoryAccessService {
       'findBlockedUserIds'
     >,
     private readonly corpus: CorpusRetrievalService,
+    private readonly meetings: MeetingService,
+    private readonly events: EventService,
+    private readonly tasks: TaskService,
     @Inject(BACKWORK_RESOURCE_REPOSITORY)
     private readonly backwork: Pick<IBackworkResourceRepository, 'findByIds'>,
     private readonly rbac: RbacService,
@@ -127,105 +136,124 @@ export class AskHistoryAccessService {
         }),
       ),
     ];
-    const channelIds = idsOf('message', (read) => read.channel_id);
-    const messageIds = idsOf('message', (read) => read.message_id);
-    const documentIds = idsOf('document', (read) => read.document_id);
-    const meetingIds = idsOf('meeting', (read) => read.meeting_id);
-    const backworkIds = idsOf('backwork', (read) => read.backwork_id);
     const needsPermissions = reads.some(
-      (read) => read.type === 'tool' || read.type === 'backwork',
+      (read) =>
+        read.type === 'tool' ||
+        read.type === 'backwork' ||
+        read.type === 'task',
     );
     const needsBlocks = turns.some((turn) => turn.authorIds.length > 0);
     const { chapterId, userId } = owner;
+    const ids = (set: Iterable<string>) =>
+      new Map([...set].map((id) => [id, null]));
 
-    const [open, found, documents, minutes, published, held, blocked] =
-      await Promise.all([
-        this.lookup(
-          'channels',
-          channelIds.length > 0,
-          () =>
-            this.channels.filterAccessibleChannelIds(
-              chapterId,
-              userId,
-              channelIds,
+    const [
+      open,
+      found,
+      documents,
+      minutes,
+      visibleEvents,
+      tasks,
+      published,
+      held,
+      blocked,
+    ] = await Promise.all([
+      this.lookup(
+        'channels',
+        idsOf('message', (r) => r.channel_id),
+        (chunk) =>
+          this.channels
+            .filterAccessibleChannelIds(chapterId, userId, chunk)
+            .then(ids),
+      ),
+      this.lookup(
+        'messages',
+        idsOf('message', (r) => r.message_id),
+        (chunk) =>
+          this.messages
+            .locateMessages({ chapterId, messageIds: chunk })
+            .then(
+              (places) =>
+                new Map(
+                  [...places].map(([id, place]) => [id, place.channel_id]),
+                ),
             ),
-          new Set<string>(),
-        ),
-        this.lookup(
-          'messages',
-          messageIds.length > 0,
-          async () => {
-            const places = await this.messages.locateMessages({
-              chapterId,
-              messageIds,
-            });
-            return new Map(
-              [...places].map(([id, place]) => [id, place.channel_id]),
-            );
-          },
-          new Map<string, string>(),
-        ),
-        this.lookup(
-          'documents',
-          documentIds.length > 0,
-          () =>
-            this.corpus.readableAmong(
-              chapterId,
-              userId,
-              'chapter_document',
-              documentIds,
-            ),
-          new Set<string>(),
-        ),
-        this.lookup(
-          'minutes',
-          meetingIds.length > 0,
-          () =>
-            this.corpus.readableAmong(
-              chapterId,
-              userId,
-              'meeting_minutes',
-              meetingIds,
-            ),
-          new Set<string>(),
-        ),
-        this.lookup(
-          'backwork',
-          backworkIds.length > 0,
-          async () => {
-            const rows = await this.backwork.findByIds(backworkIds, chapterId);
-            return new Set(rows.map((row) => row.id));
-          },
-          new Set<string>(),
-        ),
-        this.lookup(
-          'permissions',
-          needsPermissions,
-          async () => {
-            return new Set(
-              await this.rbac.getEffectivePermissions(chapterId, userId),
-            );
-          },
-          new Set<string>(),
-        ),
-        this.lookup(
-          'blocks',
-          needsBlocks,
-          async () => {
-            return new Set(
-              await this.blocks.findBlockedUserIds(chapterId, userId),
-            );
-          },
-          new Set<string>(),
-        ),
-      ]);
+      ),
+      this.lookup(
+        'documents',
+        idsOf('document', (r) => r.document_id),
+        (chunk) =>
+          this.corpus
+            .readableAmong(chapterId, userId, 'chapter_document', chunk)
+            .then(ids),
+      ),
+      this.lookup(
+        'minutes',
+        idsOf('meeting', (r) => r.meeting_id),
+        (chunk) =>
+          this.meetings.readableAmong(chapterId, userId, chunk).then(ids),
+      ),
+      this.lookup(
+        'events',
+        idsOf('event', (r) => r.event_id),
+        (chunk) =>
+          this.events
+            .findVisibleByIds(chunk, chapterId, userId)
+            .then((rows) => ids(rows.map((row) => row.id))),
+      ),
+      // A task is read only from what the member had open, one per turn at
+      // most, so one read each is few. Each answers with its assignee.
+      this.lookup(
+        'tasks',
+        idsOf('task', (r) => r.task_id),
+        async (chunk) => {
+          const rows = await Promise.all(
+            chunk.map(async (id) => {
+              try {
+                const task = await this.tasks.findById(id, chapterId);
+                return [[id, task.assignee_id ?? null] as const];
+              } catch (error) {
+                if (error instanceof NotFoundException) return [];
+                throw error;
+              }
+            }),
+          );
+          return new Map(rows.flat());
+        },
+      ),
+      this.lookup(
+        'backwork',
+        idsOf('backwork', (r) => r.backwork_id),
+        (chunk) =>
+          this.backwork
+            .findByIds(chunk, chapterId)
+            .then((rows) => ids(rows.map((row) => row.id))),
+      ),
+      this.lookup('permissions', needsPermissions ? ['-'] : [], () =>
+        this.rbac.getEffectivePermissions(chapterId, userId).then(ids),
+      ),
+      this.lookup('blocks', needsBlocks ? ['-'] : [], () =>
+        this.blocks.findBlockedUserIds(chapterId, userId).then(ids),
+      ),
+    ]);
 
-    const mayUse = (rule: AgentToolSpec): boolean | undefined =>
-      held === null
-        ? undefined
-        : toolsMemberMayUse([rule], held, enabledModules).length === 1;
-    const has = (set: Lookup<ReadonlySet<string>>, id: string) =>
+    const moduleOn = (key: string) => isModuleEnabled(enabledModules, key);
+    const has = (set: Found, id: string) =>
       set === null ? undefined : set.has(id);
+    const mayUse = (rule: AgentToolSpec | undefined): boolean | undefined => {
+      if (!rule) return false;
+      return held === null
+        ? undefined
+        : toolsMemberMayUse([rule], new Set(held.keys()), enabledModules)
+            .length === 1;
+    };
+    /** False wins over unknown, and unknown over true. */
+    const all = (...results: Array<boolean | undefined>) =>
+      results.includes(false)
+        ? false
+        : results.includes(undefined)
+          ? undefined
+          : true;
 
     /** True: passes. False: fails. Undefined: could not be read. */
     const passes = (read: AskHistoryRead): boolean | undefined => {
@@ -233,29 +261,35 @@ export class AskHistoryAccessService {
         case 'message': {
           if (read.channel_id === null) return false;
           const channel = has(open, read.channel_id);
-          if (channel === false) return false;
           if (read.message_id === null) return channel;
-          if (found === null) return undefined;
-          if (found.get(read.message_id) !== read.channel_id) return false;
-          return channel;
+          return all(
+            channel,
+            found === null
+              ? undefined
+              : found.get(read.message_id) === read.channel_id,
+          );
         }
         case 'document':
-          return has(documents, read.document_id);
+          return all(moduleOn('documents'), has(documents, read.document_id));
         case 'meeting':
-          return has(minutes, read.meeting_id);
-        case 'backwork': {
-          const exists = has(published, read.backwork_id);
-          if (exists === false) return false;
-          const permitted = mayUse(BACKWORK_RULE);
-          if (permitted === false) return false;
-          return exists === undefined || permitted === undefined
-            ? undefined
-            : true;
+          return all(moduleOn('meetings'), has(minutes, read.meeting_id));
+        case 'event':
+          return all(moduleOn('events'), has(visibleEvents, read.event_id));
+        case 'task': {
+          if (!moduleOn('tasks')) return false;
+          if (tasks === null) return undefined;
+          if (!tasks.has(read.task_id)) return false;
+          if (tasks.get(read.task_id) === userId) return true;
+          if (held === null) return undefined;
+          return held.has(WILDCARD) || held.has(SystemPermissions.TASKS_MANAGE);
         }
-        case 'tool': {
-          const tool = this.toolsByName.get(read.name);
-          return tool ? mayUse(tool) : false;
-        }
+        case 'backwork':
+          return all(
+            has(published, read.backwork_id),
+            mayUse(this.toolsByName.get(BACKWORK_TOOL)),
+          );
+        case 'tool':
+          return mayUse(this.toolsByName.get(read.name));
         default:
           // A kind this server does not know can't be checked, so it fails.
           return false;
@@ -278,18 +312,19 @@ export class AskHistoryAccessService {
   }
 
   /**
-   * A batched read, or null when it failed (reported, with no ids or text).
-   * One that is not needed is never made, and answers `empty`.
+   * A batched read by id, in chunks small enough for one request each, as
+   * id → value. Null when any chunk failed (reported, with no ids or text).
+   * A lookup with no ids is never made, and answers empty.
    */
-  private async lookup<T>(
+  private async lookup(
     what: string,
-    needed: boolean,
-    read: () => Promise<T>,
-    empty: T,
-  ): Promise<Lookup<T>> {
-    if (!needed) return empty;
+    ids: readonly string[],
+    read: (chunk: string[]) => Promise<ReadonlyMap<string, string | null>>,
+  ): Promise<Found> {
+    if (ids.length === 0) return new Map();
     try {
-      return await read();
+      const parts = await Promise.all(chunkIds([...ids]).map(read));
+      return new Map(parts.flatMap((part) => [...part]));
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',

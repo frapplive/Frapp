@@ -6,10 +6,11 @@ import type { AskAnswer, AskSourceTarget } from '@repo/validation';
  * (#7425, Paul's pick of 2026-12-11; `spec/behavior/ai.md` § One
  * conversation). Ids only: the words are the answer's own.
  *
- * - `message`: a channel message, or a stretch of one channel's chat. A
- *   chat source whose channel was not known is kept with a null channel,
- *   which no check passes.
- * - `document`, `meeting`, `backwork`: a record by id.
+ * - `message`: a channel message, or a channel alone (a stretch of chat with
+ *   no message to point at, a channel the answer names, or the channel the
+ *   member asked from). A chat source whose channel was not known is kept
+ *   with a null channel, which no check passes.
+ * - `document`, `meeting`, `event`, `task`, `backwork`: a record by id.
  * - `tool`: a live read, by the tool's name; its rule is the permission and
  *   module of the route it mirrors (`toolsMemberMayUse`).
  */
@@ -21,6 +22,8 @@ export type AskHistoryRead =
     }
   | { type: 'document'; document_id: string }
   | { type: 'meeting'; meeting_id: string }
+  | { type: 'event'; event_id: string }
+  | { type: 'task'; task_id: string }
   | { type: 'backwork'; backwork_id: string }
   | { type: 'tool'; name: string };
 
@@ -32,13 +35,32 @@ export interface AskSourcesRead {
   reads: readonly AskHistoryRead[];
 }
 
+/** A channel alone: passes while the member can open the channel. */
+export function channelRead(channelId: string): AskHistoryRead {
+  return { type: 'message', channel_id: channelId, message_id: null };
+}
+
+/** A read no check passes: a source whose record is not known. */
+export const UNKNOWN_READ: AskHistoryRead = {
+  type: 'message',
+  channel_id: null,
+  message_id: null,
+};
+
+/** A source as both a live source and a kept chip carry it. */
+interface SourceLike {
+  /** `message:<id>`, `document:<id>:<chunk>`, `event:<id>`, `tool:<name>`… */
+  id: string;
+  target: AskSourceTarget | { type: string } | null | undefined;
+}
+
 /**
- * What a source's link names as a read, for the ones that name a record.
- * A live-data page is not one: the tool that read it is kept by name.
+ * The record a source is, from its link or, for an event (whose link is the
+ * calendar page), its id. Null for live data, which is kept by the tool's
+ * name instead.
  */
-export function readOfTarget(
-  target: AskSourceTarget | null,
-): AskHistoryRead | null {
+export function readOfSource(source: SourceLike): AskHistoryRead | null {
+  const target = source.target as AskSourceTarget | null | undefined;
   switch (target?.type) {
     case 'message':
       return {
@@ -53,8 +75,10 @@ export function readOfTarget(
     case 'backwork':
       return { type: 'backwork', backwork_id: target.backwork_id };
     default:
-      return null;
+      break;
   }
+  const event = /^event:([^:]+)/.exec(source.id);
+  return event ? { type: 'event', event_id: event[1] } : null;
 }
 
 /** The same read once, in the order first seen. */
@@ -73,29 +97,22 @@ export function uniqueReads(
 }
 
 /**
- * A turn saved before reads were kept (staging, 2026-12-08 to this change):
- * what can still be checked, from the sources it cites. Two shapes can't be
- * proven safe and get a read no check passes, so they are taken out on first
- * open: an answer that read chat but cites no message (which channel is not
- * known), and one with a live-data source (which tool, and so which
- * permission, is not known).
+ * A turn saved before reads were kept (staging, from 2026-12-08 until
+ * #7425 shipped): what can still be checked, from the sources it cites.
+ * What can't be proven safe gets a read no check passes, so it is taken out
+ * on first open: a cited source that names no record (live data, whose tool
+ * and so whose permission is not known; a list of channels), and an answer
+ * that read chat but cites no message (which channel is not known).
  */
 export function readsOfOldAnswer(
   answer: AskAnswer,
   readChat: boolean,
 ): AskHistoryRead[] {
-  const reads: AskHistoryRead[] = [];
-  for (const source of answer.sources) {
-    const target = source.target as AskSourceTarget | null | undefined;
-    if (target?.type === 'page') {
-      reads.push({ type: 'tool', name: '' });
-      continue;
-    }
-    const read = readOfTarget(target ?? null);
-    if (read) reads.push(read);
-  }
+  const reads = answer.sources.map(
+    (source) => readOfSource(source) ?? UNKNOWN_READ,
+  );
   if (readChat && !reads.some((read) => read.type === 'message')) {
-    reads.push({ type: 'message', channel_id: null, message_id: null });
+    reads.push(UNKNOWN_READ);
   }
   return uniqueReads(reads);
 }

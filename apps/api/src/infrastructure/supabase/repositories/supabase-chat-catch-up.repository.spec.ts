@@ -322,7 +322,7 @@ describe('SupabaseChatCatchUpRepository — tenant scope', () => {
     });
     expect(filtersOf(0)).toEqual(
       expect.arrayContaining([
-        ['id', 'a-reply'],
+        ['id', ['a-reply']],
         ['chat_channels.chapter_id', CHAPTER_A],
         ['chat_channels.type', ['PUBLIC', 'PRIVATE', 'ROLE_GATED']],
         ['chat_channels.is_audit_log', false],

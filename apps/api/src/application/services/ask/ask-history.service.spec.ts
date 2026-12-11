@@ -201,7 +201,14 @@ function accessWorld() {
       ['m-exec', { channel_id: 'ch-exec', is_deleted: false }],
     ]),
     documents: new Set(['doc-1', 'doc-private']),
-    minutes: new Set(['mtg-1']),
+    // Minutes by `MeetingService.readableAmong`'s rule: a draft its author
+    // may read is among them.
+    minutes: new Set(['mtg-1', 'mtg-draft']),
+    events: new Set(['ev-1']),
+    tasks: new Map([
+      ['task-mine', 'user-1'],
+      ['task-theirs', 'user-2'],
+    ]),
     backwork: new Set(['bw-1']),
     permissions: new Set([
       'members:view',
@@ -264,11 +271,32 @@ function accessWorld() {
         ids: readonly string[],
       ) => {
         fail(type);
-        const open =
-          type === 'chapter_document' ? world.documents : world.minutes;
-        return new Set(ids.filter((id) => open.has(id)));
+        expect(type).toBe('chapter_document');
+        return new Set(ids.filter((id) => world.documents.has(id)));
       },
     ),
+  };
+  const meetings = {
+    readableAmong: jest.fn(
+      async (_chapter: string, _user: string, ids: readonly string[]) => {
+        fail('meeting_minutes');
+        return new Set(ids.filter((id) => world.minutes.has(id)));
+      },
+    ),
+  };
+  const events = {
+    findVisibleByIds: jest.fn(async (ids: readonly string[]) => {
+      fail('events');
+      return ids.filter((id) => world.events.has(id)).map((id) => ({ id }));
+    }),
+  };
+  const tasks = {
+    findById: jest.fn(async (id: string) => {
+      fail('tasks');
+      const assignee = world.tasks.get(id);
+      if (!assignee) throw new NotFoundException('Task not found');
+      return { id, assignee_id: assignee };
+    }),
   };
   const backwork = {
     findByIds: jest.fn(async (ids: string[]) => {
@@ -289,15 +317,23 @@ function accessWorld() {
     messages,
     blocks,
     corpus as never,
+    meetings as never,
+    events as never,
+    tasks as never,
     backwork as never,
     rbac as never,
     [spec('roster', 'members:view', null)],
     [
       spec('event_attendance', 'events:update', 'events'),
       spec('chapter_tasks', 'tasks:manage', 'tasks'),
+      spec('find_backwork', 'backwork:upload', 'backwork'),
     ],
   );
-  return { world, access, lookups: { channels, messages, corpus, rbac } };
+  return {
+    world,
+    access,
+    lookups: { channels, messages, corpus, meetings, rbac },
+  };
 }
 
 function build() {
@@ -780,7 +816,7 @@ describe('AskHistoryService', () => {
       ...ANSWER,
       read_chat: false,
       sources: targets.map((target, index) => ({
-        id: `s${index}`,
+        id: typeof target.id === 'string' ? target.id : `s${index}`,
         kind: 'document',
         title: 'Private file',
         detail: null,
@@ -1061,6 +1097,105 @@ describe('AskHistoryService', () => {
       });
     });
 
+    it('keeps an answer that read a draft the owner may still read (list_meetings)', async () => {
+      const { saveAnswer, service } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'meeting', meeting_id: 'mtg-draft' }],
+      });
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+    });
+
+    it('takes out an answer from documents or minutes once their module is off', async () => {
+      const { saveAnswer, service } = build();
+      const doc = await saveAnswer(ME, { reads: [DOCUMENT] });
+      const minutes = await saveAnswer(ME, { reads: [MINUTES] });
+      expect(
+        (await service.read(doc!.id, ME, NOW, { documents: false })).turns[0]
+          .removed,
+      ).toBe(true);
+      expect(
+        (await service.read(minutes!.id, ME, NOW, { meetings: false })).turns[0]
+          .removed,
+      ).toBe(true);
+    });
+
+    it('takes out an answer from an event no longer on the owner’s calendar', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'event', event_id: 'ev-1' }],
+      });
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(false);
+      world.events.delete('ev-1');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('checks a task the member had open: their own stays, another’s goes with tasks:manage', async () => {
+      const { saveAnswer, service, world } = build();
+      const mine = await saveAnswer(ME, {
+        reads: [{ type: 'task', task_id: 'task-mine' }],
+      });
+      const theirs = await saveAnswer(ME, {
+        reads: [{ type: 'task', task_id: 'task-theirs' }],
+      });
+      const gone = await saveAnswer(ME, {
+        reads: [{ type: 'task', task_id: 'task-gone' }],
+      });
+      world.permissions.delete('tasks:manage');
+      const removed = async (id: string) =>
+        (await service.read(id, ME, NOW, null)).turns[0].removed;
+      expect(await removed(mine!.id)).toBe(false);
+      expect(await removed(theirs!.id)).toBe(true);
+      expect(await removed(gone!.id)).toBe(true);
+    });
+
+    it('takes out an answer naming a channel the owner has since left', async () => {
+      const { saveAnswer, service, world } = build();
+      const saved = await saveAnswer(ME, {
+        reads: [{ type: 'message', channel_id: 'ch-exec', message_id: null }],
+      });
+      world.channels.delete('ch-exec');
+      expect(
+        (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+      ).toBe(true);
+    });
+
+    it('withholds every answer when the check itself throws, and saves nothing', async () => {
+      const { saveAnswer, service, memory } = build();
+      const saved = await saveAnswer(ME, { reads: [DOCUMENT] });
+      const before = memory.turns[0].sealed;
+      jest
+        .spyOn(AskHistoryAccessService.prototype, 'check')
+        .mockRejectedValueOnce(new Error('a bug in the check'));
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].removed).toBe(true);
+      expect(chat.turns[0].answer!.text).toBe('');
+      expect(memory.turns[0].sealed).toBe(before);
+    });
+
+    it('strips the chips a consent take-out from before this change left on a turn', async () => {
+      const { saveAnswer, service, memory } = build();
+      const saved = await saveAnswer(ME);
+      const record = stored(memory);
+      memory.turns[0].sealed = sealAiText(
+        parseAiTextKeyRing(KEY),
+        JSON.stringify({
+          ...record,
+          removed: true,
+          answer: { ...record.answer, text: '', citations: [] },
+        }),
+        askHistoryTurnContext('user-1'),
+      );
+      const chat = await service.read(saved!.id, ME, NOW, null);
+      expect(chat.turns[0].answer!.sources).toEqual([]);
+      expect(stored(memory).answer!.sources).toEqual([]);
+    });
+
     describe('a turn saved before reads were kept', () => {
       it('is checked by the sources it cites', async () => {
         const { saveAnswer, service, world, memory } = build();
@@ -1117,6 +1252,52 @@ describe('AskHistoryService', () => {
         const { saveAnswer, service, memory } = build();
         const saved = await saveAnswer(ME);
         fromBefore(memory, cites({ type: 'page', page: 'members' }));
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      });
+
+      it('is taken out when it cites live data with no link, such as a list of channels', async () => {
+        const { saveAnswer, service, memory } = build();
+        const saved = await saveAnswer(ME);
+        fromBefore(memory, {
+          ...cites(),
+          sources: [
+            {
+              id: 'tool:list_channels',
+              kind: 'chat',
+              title: 'Your channels',
+              detail: null,
+              date: null,
+              target: null,
+            },
+          ],
+        });
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(true);
+      });
+
+      it('checks an event it cites by the event’s id, though its link is the calendar', async () => {
+        const { saveAnswer, service, world, memory } = build();
+        const saved = await saveAnswer(ME);
+        fromBefore(memory, {
+          ...cites(),
+          sources: [
+            {
+              id: 'event:ev-1',
+              kind: 'events',
+              title: 'Formal',
+              detail: null,
+              date: null,
+              target: { type: 'page', page: 'events' },
+            },
+          ],
+        });
+        expect(
+          (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
+        ).toBe(false);
+        world.events.delete('ev-1');
         expect(
           (await service.read(saved!.id, ME, NOW, null)).turns[0].removed,
         ).toBe(true);
