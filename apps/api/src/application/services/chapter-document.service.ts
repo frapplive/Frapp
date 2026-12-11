@@ -7,6 +7,7 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import {
   DOCUMENT_FOLDER_NAME_MAX,
@@ -86,7 +87,15 @@ import {
   type ChannelAccessOption,
 } from './channel-access-list.service';
 import { RbacService } from './rbac.service';
-import { MeetingService, type PostedMinutesFacts } from './meeting.service';
+import {
+  MeetingService,
+  postedMinutesFacts,
+  type PostedMinutesFacts,
+} from './meeting.service';
+import {
+  RESOURCES_ONE_TRIP_READER,
+  type IResourcesOneTripReader,
+} from '#domain/repositories/resources-one-trip-reader.interface';
 import {
   assertUploadRequestAllowed,
   assertUploadedPathUnder,
@@ -228,6 +237,14 @@ export class ChapterDocumentService {
     private readonly meetings: MeetingService,
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapterRepo: IChapterRepository,
+    /**
+     * The one-trip Resources reads (#7606, PROOF ONLY): `null` on today's
+     * path, else Way A or Way B as `RESOURCES_READ_PATH` picks. Deleted, or
+     * made the only path, once Paul picks.
+     */
+    @Optional()
+    @Inject(RESOURCES_ONE_TRIP_READER)
+    private readonly oneTrip: IResourcesOneTripReader | null = null,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -1506,6 +1523,17 @@ export class ChapterDocumentService {
     filter?: Pick<ChapterDocumentFilter, 'folder' | 'search'>,
     options: { minutes?: boolean } = {},
   ): Promise<ListedDocument[]> {
+    if (this.oneTrip) {
+      const read = await this.oneTrip.listDocuments(chapterId, userId, {
+        folder: filter?.folder,
+        search: filter?.search,
+        withMinutes: options.minutes === true,
+      });
+      const facts = new Map(
+        read.minutes.map((row) => [row.id, postedMinutesFacts(row)]),
+      );
+      return read.documents.map((doc) => listed(doc, facts));
+    }
     const { documents, minutes } = await this.seen(
       chapterId,
       userId,
@@ -1624,6 +1652,7 @@ export class ChapterDocumentService {
     chapterId: string,
     userId: string,
   ): Promise<LeveledFolder[]> {
+    if (this.oneTrip) return this.oneTrip.listFolders(chapterId, userId);
     const [seen, held] = await Promise.all([
       this.foldersSeen(chapterId, userId),
       this.held(chapterId, userId),

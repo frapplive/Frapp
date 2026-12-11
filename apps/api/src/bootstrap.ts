@@ -17,6 +17,7 @@ import { jsonCompression } from './interface/middleware/json-compression.middlew
 import { bodyParserErrorMiddleware } from './interface/middleware/body-parser-errors.middleware';
 import { requestIdMiddleware } from './interface/middleware/request-id.middleware';
 import { requestReadsMiddleware } from './interface/middleware/request-reads.middleware';
+import { requestTripsMiddleware } from './interface/middleware/request-trips.middleware';
 import { RequestReadsInterceptor } from './interface/interceptors/request-reads.interceptor';
 import { VALIDATION_PIPE_OPTIONS } from './interface/pipes/validation-pipe.options';
 import { LoggingInterceptor } from './interface/interceptors/logging.interceptor';
@@ -247,6 +248,10 @@ export function configureApp(
   // the rest of the request shares (#3728). `RequestReadsInterceptor` below
   // ends that sharing at a write's handler.
   app.use(requestReadsMiddleware);
+
+  // Before the guards too, so their Supabase calls are counted with the
+  // handler's: database, Auth and Storage apart, on the request's span (#7606).
+  app.use(requestTripsMiddleware);
 
   // Here, not in `main.ts`, so the e2e suite parses bodies as production does.
   // After the request id: these register at once, and a body they refuse

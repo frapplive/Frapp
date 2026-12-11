@@ -19,7 +19,7 @@ import { fetchAllById } from '../supabase.utils';
 const PAGE_SIZE = 1000;
 
 /** Display order: `sort_order`, then name, then id so ties stay put. */
-function displayOrder(
+export function displayOrder(
   a: ChapterDocumentFolder,
   b: ChapterDocumentFolder,
 ): number {

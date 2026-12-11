@@ -25,7 +25,7 @@ const PAGE_SIZE = 1000;
 const NOT_A_FOLDER_COPY = 'drive_file_id.is.null,drive_link_status.not.is.null';
 
 /** Newest first, then by id, so files added together keep one order. */
-function newestFirst(a: ChapterDocument, b: ChapterDocument): number {
+export function newestFirst(a: ChapterDocument, b: ChapterDocument): number {
   const byTime = Date.parse(b.created_at) - Date.parse(a.created_at);
   if (byTime !== 0) return byTime;
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;

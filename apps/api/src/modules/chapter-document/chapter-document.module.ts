@@ -20,6 +20,16 @@ import { MinutesDocumentSweepService } from '../../application/workers/minutes-d
 import { ChapterModule } from '../chapter/chapter.module';
 import { MeetingModule } from '../meeting/meeting.module';
 import { RbacModule } from '../rbac/rbac.module';
+import {
+  RESOURCES_ONE_TRIP_READER,
+  type IResourcesOneTripReader,
+} from '#domain/repositories/resources-one-trip-reader.interface';
+import { SupabaseRpcResourcesReader } from '../../infrastructure/resources/supabase-rpc-resources.reader';
+import {
+  PgResourcesReader,
+  RESOURCES_DATABASE_URL_ENV,
+} from '../../infrastructure/resources/pg-resources.reader';
+import { resourcesReadPath } from '../../infrastructure/resources/resources-read-path';
 
 @Module({
   // Who can see (#3642 piece 1) checks lists as a chat channel's are:
@@ -54,6 +64,29 @@ import { RbacModule } from '../rbac/rbac.module';
       useClass: SupabaseChapterDocumentTypeRepository,
     },
     { provide: STORAGE_PROVIDER, useClass: SupabaseStorageService },
+    // #7606, PROOF ONLY: which way the two Resources reads go. Today's path
+    // unless `RESOURCES_READ_PATH` is `a` or `b`.
+    SupabaseRpcResourcesReader,
+    PgResourcesReader,
+    {
+      provide: RESOURCES_ONE_TRIP_READER,
+      inject: [SupabaseRpcResourcesReader, PgResourcesReader],
+      useFactory: (
+        wayA: SupabaseRpcResourcesReader,
+        wayB: PgResourcesReader,
+      ): IResourcesOneTripReader | null => {
+        const path = resourcesReadPath(process.env.RESOURCES_READ_PATH);
+        // Way B without its connection string would fail every caller of
+        // these reads (uploads, stars, the bootstrap), so the API refuses to
+        // start instead, and the deploy's health check catches it.
+        if (path === 'b' && !process.env[RESOURCES_DATABASE_URL_ENV]) {
+          throw new Error(
+            `RESOURCES_READ_PATH=b needs ${RESOURCES_DATABASE_URL_ENV}`,
+          );
+        }
+        return path === 'a' ? wayA : path === 'b' ? wayB : null;
+      },
+    },
     ChannelAccessListService,
     {
       provide: CHAT_CATEGORY_REPOSITORY,

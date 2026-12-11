@@ -1,4 +1,5 @@
 import { Agent } from 'undici';
+import { countedTrip, tripKindOf } from '../observability/request-trips';
 
 /**
  * How long an idle connection to Supabase stays open for the next call.
@@ -123,6 +124,21 @@ export function createSupabaseFetch(
 ): typeof fetch {
   return (input, init) => {
     const url = requestUrl(input);
+    // Each call is one trip of its kind for the request's count (#7606):
+    // PostgREST, Auth and Storage apart, so a read's database trips can be
+    // told from the Auth and Storage calls Sentry counts beside them.
+    return countedTrip(
+      tripKindOf(url?.pathname ?? ''),
+      () => boundedFetch(url, input, init),
+      url?.pathname,
+    );
+  };
+
+  function boundedFetch(
+    url: URL | null,
+    input: Parameters<typeof fetch>[0],
+    init: Parameters<typeof fetch>[1],
+  ): Promise<Response> {
     const callerSignal =
       init?.signal ?? (input instanceof Request ? input.signal : undefined);
     if (url !== null && boundedPath(url.pathname)) {
@@ -146,5 +162,5 @@ export function createSupabaseFetch(
       } as PooledInit).finally(() => clearTimeout(timer));
     }
     return fetch(input, { ...init, dispatcher } as PooledInit);
-  };
+  }
 }
