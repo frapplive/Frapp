@@ -11,11 +11,16 @@
 import { describe, expect, test } from "vitest";
 import {
   applyReactionInsert,
+  cacheFromPage,
   emptyCache,
   markMessageDeleted,
   markRecorded,
   markUnconfirmed,
+  mergeHeldPage,
   mergeServerRow,
+  mergeServerRows,
+  mergeSincePage,
+  mergeUnheldRows,
   upsertOptimistic,
 } from "./cache";
 import {
@@ -666,5 +671,269 @@ describe("photo geometry (#3879)", () => {
     expect(
       markMessageDeleted(cache, "m1").byId["m1"]!.attachment_photos,
     ).toBeUndefined();
+  });
+});
+
+describe("single-pass batch merges", () => {
+  test("preserves input cache immutability and unmodified message references", () => {
+    let base = cacheFromPage(
+      [
+        row({ id: "m1", client_message_id: "cm1", created_at: "2026-08-15T00:00:00Z" }),
+        row({ id: "m2", client_message_id: "cm2", created_at: "2026-08-15T00:02:00Z" }),
+      ],
+      [voteAction("a1", "u1")],
+    );
+    // Add an optimistic message with a reaction so we can verify confirming it
+    // plus applying a new batch action never mutates the prior cache's objects.
+    base = upsertOptimistic(base, {
+      ...optimisticMessage({
+        clientMessageId: "cm3",
+        channelId: "c1",
+        senderId: "u1",
+        content: "pending",
+      }),
+      created_at: "2026-08-15T00:03:00Z",
+    });
+    base = applyReactionInsert(base, {
+      id: "a-opt",
+      message_id: "cm3",
+      user_id: "u1",
+      action_type: "reaction:👍",
+      payload: null,
+      created_at: "2026-08-15T00:03:01Z",
+    });
+
+    const snapshot = structuredClone(base);
+    const untouchedM1 = base.byId["m1"];
+    const untouchedM2 = base.byId["m2"];
+
+    const { cache: next, added } = mergeUnheldRows(
+      base,
+      [
+        row({
+          id: "m0",
+          client_message_id: "cm0",
+          created_at: "2026-08-14T23:59:00Z",
+        }),
+        row({
+          id: "m3",
+          client_message_id: "cm3",
+          created_at: "2026-08-15T00:03:00Z",
+          content: "confirmed",
+        }),
+      ],
+      [
+        {
+          id: "a-m3-new",
+          message_id: "m3",
+          user_id: "u2",
+          action_type: "reaction:👍",
+          payload: null,
+          created_at: "2026-08-15T00:03:02Z",
+        },
+        // Action targeting an already-held row must be ignored by mergeUnheldRows.
+        {
+          id: "a-held-ignored",
+          message_id: "m1",
+          user_id: "u9",
+          action_type: "reaction:🔥",
+          payload: null,
+          created_at: "2026-08-15T00:03:03Z",
+        },
+      ],
+    );
+
+    expect(added).toBe(2);
+    // Input cache is completely unmutated.
+    expect(base).toEqual(snapshot);
+    // Unmodified messages retain object identity for React Query structural sharing.
+    expect(next.byId["m1"]).toBe(untouchedM1);
+    expect(next.byId["m2"]).toBe(untouchedM2);
+    // Optimistic entry was replaced under its server id with reactions carried + merged.
+    expect(next.byId["cm3"]).toBeUndefined();
+    expect(next.byId["m3"]?.reactions["reaction:👍"]).toEqual(["u1", "u2"]);
+    expect(next.byId["m3"]?.actions.map((a) => a.id)).toEqual([
+      "a-opt",
+      "a-m3-new",
+    ]);
+    expect(next.actionIndex["a-held-ignored"]).toBeUndefined();
+    expect(next.order).toEqual(["m0", "m1", "m2", "m3"]);
+  });
+
+  test("handles duplicate server IDs within one batch while carrying forward state and masks", () => {
+    const maskedRest = row({
+      id: "m1",
+      client_message_id: "cm1",
+      sender_id: "u-blocked",
+      content: "[redacted by server]",
+      sender_blocked: true,
+      created_at: "2026-08-15T00:00:00Z",
+    });
+    const echoUpdate: RawChatMessage = row({
+      id: "m1",
+      client_message_id: "cm1",
+      sender_id: "u-blocked",
+      content: "raw words",
+      is_pinned: true,
+      created_at: "2026-08-15T00:00:00Z",
+    });
+    delete echoUpdate.sender_blocked;
+
+    let base = upsertOptimistic(emptyCache(), {
+      ...optimisticMessage({
+        clientMessageId: "cm1",
+        channelId: "c1",
+        senderId: "u-blocked",
+        content: "pending",
+      }),
+      created_at: "2026-08-15T00:00:00Z",
+    });
+    base = applyReactionInsert(base, {
+      id: "a-init",
+      message_id: "cm1",
+      user_id: "u2",
+      action_type: "reaction:👀",
+      payload: null,
+      created_at: "2026-08-15T00:00:01Z",
+    });
+
+    const next = mergeServerRows(base, [maskedRest, echoUpdate]);
+
+    expect(next.order).toEqual(["m1"]);
+    expect(next.byId["cm1"]).toBeUndefined();
+    expect(next.byId["m1"]).toMatchObject({
+      content: "raw words",
+      is_pinned: true,
+      _blockEvaluated: false,
+      sender_blocked: true,
+    });
+    expect(next.byId["m1"]?.reactions["reaction:👀"]).toEqual(["u2"]);
+    expect(next.byId["m1"]?.actions.map((a) => a.id)).toEqual(["a-init"]);
+  });
+
+  test("deduplicates reactions and enforces actionIndex idempotency in cacheFromPage and mergeUnheldRows", () => {
+    const actions: RawChatMessageAction[] = [
+      voteAction("a1", "u1"),
+      // Exact duplicate action id — must be ignored.
+      voteAction("a1", "u1"),
+      // Distinct action id for same user & action_type — reactions list deduplicates user.
+      voteAction("a2", "u1"),
+      voteAction("a3", "u2"),
+    ];
+
+    const page = cacheFromPage([row({ id: "m1" })], actions);
+    expect(page.byId["m1"]?.reactions["vote"]).toEqual(["u1", "u2"]);
+    expect(page.byId["m1"]?.actions.map((a) => a.id)).toEqual([
+      "a1",
+      "a2",
+      "a3",
+    ]);
+    expect(Object.keys(page.actionIndex).sort()).toEqual(["a1", "a2", "a3"]);
+
+    // Applying an already-indexed action id in mergeUnheldRows is a no-op.
+    const { cache: next } = mergeUnheldRows(
+      page,
+      [row({ id: "m2", client_message_id: "cm2", created_at: "2026-08-15T00:05:00Z" })],
+      [
+        {
+          ...voteAction("a1", "u3"),
+          message_id: "m2",
+        },
+        {
+          ...voteAction("a4", "u3"),
+          message_id: "m2",
+        },
+      ],
+    );
+    expect(next.byId["m2"]?.reactions["vote"]).toEqual(["u3"]);
+    expect(next.byId["m2"]?.actions.map((a) => a.id)).toEqual(["a4"]);
+  });
+
+  test("returns the input cache reference unchanged when zero rows qualify", () => {
+    const base = cacheFromPage(
+      [
+        row({
+          id: "m1",
+          client_message_id: "cm1",
+          edited_at: "2026-08-15T00:10:00Z",
+        }),
+      ],
+      [],
+    );
+
+    expect(mergeServerRows(base, [])).toBe(base);
+    expect(
+      mergeHeldPage(base, [
+        // Unheld row
+        row({ id: "m-other", client_message_id: "cm-other" }),
+        // Held row with an older edit
+        row({ id: "m1", edited_at: "2026-08-15T00:05:00Z" }),
+      ]),
+    ).toBe(base);
+    expect(
+      mergeSincePage(
+        base,
+        [row({ id: "m1", edited_at: "2026-08-15T00:05:00Z" })],
+        50,
+      ),
+    ).toBe(base);
+    const unheldResult = mergeUnheldRows(
+      base,
+      [row({ id: "m1" })],
+      [voteAction("a1", "u1")],
+    );
+    expect(unheldResult.cache).toBe(base);
+    expect(unheldResult.added).toBe(0);
+  });
+
+  test("mergeHeldPage confirms optimistic rows and skips unheld/stale rows in one pass", () => {
+    let base = cacheFromPage(
+      [
+        row({
+          id: "m1",
+          client_message_id: "cm1",
+          content: "v1",
+          created_at: "2026-08-15T00:00:00Z",
+        }),
+      ],
+      [],
+    );
+    base = upsertOptimistic(base, {
+      ...optimisticMessage({
+        clientMessageId: "cm2",
+        channelId: "c1",
+        senderId: "u1",
+        content: "sending",
+      }),
+      created_at: "2026-08-15T00:02:00Z",
+    });
+
+    const next = mergeHeldPage(base, [
+      row({
+        id: "m1",
+        client_message_id: "cm1",
+        content: "v2",
+        edited_at: "2026-08-15T00:01:00Z",
+        created_at: "2026-08-15T00:00:00Z",
+      }),
+      row({
+        id: "m2",
+        client_message_id: "cm2",
+        content: "sent",
+        created_at: "2026-08-15T00:02:00Z",
+      }),
+      row({
+        id: "m3-unheld",
+        client_message_id: "cm3",
+        content: "should stay out",
+        created_at: "2026-08-15T00:03:00Z",
+      }),
+    ]);
+
+    expect(next.order).toEqual(["m1", "m2"]);
+    expect(next.byId["m1"]?.content).toBe("v2");
+    expect(next.byId["cm2"]).toBeUndefined();
+    expect(next.byId["m2"]?.content).toBe("sent");
+    expect(next.byId["m3-unheld"]).toBeUndefined();
   });
 });

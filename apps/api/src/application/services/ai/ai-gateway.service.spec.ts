@@ -1044,6 +1044,9 @@ describe('AiGatewayService leaves no text behind', () => {
     Sentry.init({
       ...buildSentryOptions('https://fixturekey@o0.ingest.example.invalid/1'),
       tracesSampleRate: 1,
+      // The builder's sampler wins over `tracesSampleRate` (#3580), so it is
+      // overridden too, or nine runs in ten ship no transaction to read.
+      tracesSampler: () => 1,
       // The default set leaks a test environment per worker, and
       // `ContextLines` would attach this file's own source, canaries and all.
       defaultIntegrations: false,
