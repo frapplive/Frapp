@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { HttpException } from '@nestjs/common';
 import {
   SCHOOL_CODE_LENGTH,
@@ -463,6 +464,18 @@ describe('SchoolService', () => {
       expect(hashSchoolCodeIp('::ffff:203.0.113.9')).toBe(
         hashSchoolCodeIp('203.0.113.9'),
       );
+    });
+
+    it('preserves the pre-existing SHA-256 hash for IPv4 addresses', () => {
+      const expectedSchool = createHash('sha256')
+        .update('school-code-ip:203.0.113.9')
+        .digest('hex');
+      const expectedForm = createHash('sha256')
+        .update('interest-form-ip:203.0.113.9')
+        .digest('hex');
+
+      expect(hashSchoolCodeIp('203.0.113.9')).toBe(expectedSchool);
+      expect(hashCodeIp('203.0.113.9', 'interest-form-ip')).toBe(expectedForm);
     });
 
     it('keeps hash scopes separate for the same IP', () => {
