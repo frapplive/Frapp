@@ -636,14 +636,6 @@ describe('canPingAnyRole', () => {
 describe('ChatMentionService.listMentionRoles', () => {
   function service(permissions: string[], channelAccess = readersStub()) {
     const memberRepo = {
-      findByChapter: jest.fn().mockResolvedValue(
-        members.map((m, i) => ({
-          id: `m-${i + 1}`,
-          chapter_id: 'ch-1',
-          user_id: m.user_id,
-          role_ids: m.role_ids,
-        })),
-      ),
       findChapterMemberIdentities: jest.fn().mockResolvedValue(members),
     } as unknown as IMemberRepository;
     const rbac = {
@@ -750,7 +742,7 @@ describe('ChatMentionService.listMentionRoles', () => {
     expect(list.every((view) => view.mentionable)).toBe(true);
   });
 
-  it('opens a shared-read scope for channel-scoped calls and does not shadow an outer runWithSharedReads scope', async () => {
+  it('keeps the single joined query for standalone calls and reuses the shared roster only when already in scope', async () => {
     const rawFindByChapter = jest.fn().mockResolvedValue(
       members.map((m, i) => ({
         id: `m-${i + 1}`,
@@ -765,7 +757,7 @@ describe('ChatMentionService.listMentionRoles', () => {
           rawFindByChapter(chapterId),
         ),
       ),
-      findChapterMemberIdentities: jest.fn(),
+      findChapterMemberIdentities: jest.fn().mockResolvedValue(members),
     } as unknown as IMemberRepository;
     const rawFindDisplay = jest.fn(async (ids: string[]) =>
       members
@@ -805,17 +797,34 @@ describe('ChatMentionService.listMentionRoles', () => {
       channelAccess,
     );
 
-    // Standalone channel-scoped call shares one findByChapter between listMentionRoles and readersOf.
+    // 1. Standalone without channel_id: single joined query (1 trip), no roster/users split.
+    await mentions.listMentionRoles('ch-1', 'u2');
+    expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
+    expect(rawFindByChapter).not.toHaveBeenCalled();
+    expect(rawFindDisplay).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 2. Standalone with channel_id: keeps findChapterMemberIdentities in parallel
+    // with readersOf so there is no extra sequential members -> users wait.
     await mentions.listMentionRoles('ch-1', 'u2', CHANNEL.id);
-    expect(rawFindByChapter).toHaveBeenCalledTimes(1);
-    expect(rawFindDisplay).toHaveBeenCalledTimes(1);
-    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+    expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
+    expect(rawFindByChapter).toHaveBeenCalledTimes(1); // from readersOf only
+    expect(rawFindDisplay).not.toHaveBeenCalled();
 
-    rawFindByChapter.mockClear();
-    rawFindDisplay.mockClear();
+    jest.clearAllMocks();
 
-    // Nested inside an outer runWithSharedReads (like BootstrapService or ChatChannelOpenService):
-    // listMentionRoles reuses the outer scope's roster and display-identity reads instead of shadowing them.
+    // 3. Inside runWithSharedReads when NO roster read is in scope (e.g. partial bootstrap):
+    // still takes the single joined query instead of splitting into members + users.
+    await runWithSharedReads(() => mentions.listMentionRoles('ch-1', 'u2'));
+    expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
+    expect(rawFindByChapter).not.toHaveBeenCalled();
+    expect(rawFindDisplay).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 4. Inside runWithSharedReads with the roster already in scope (e.g. ChatChannelOpenService):
+    // reuses the shared roster and display-identity reads, skipping findChapterMemberIdentities.
     await runWithSharedReads(async () => {
       const roster = await memberRepo.findByChapter('ch-1');
       await userRepo.findDisplayIdentitiesByIds(roster.map((m) => m.user_id));
@@ -823,32 +832,56 @@ describe('ChatMentionService.listMentionRoles', () => {
     });
     expect(rawFindByChapter).toHaveBeenCalledTimes(1);
     expect(rawFindDisplay).toHaveBeenCalledTimes(1);
+    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 5. Inside runWithSharedReads when a sibling fan-out branch starts the roster read
+    // later in the same tick (like BootstrapService where `member_roster` follows `mention_roles`):
+    // still reuses the shared roster and display-identity reads.
+    await runWithSharedReads(async () => {
+      await Promise.all([
+        mentions.listMentionRoles('ch-1', 'u2'),
+        (async () => {
+          const roster = await memberRepo.findByChapter('ch-1');
+          await userRepo.findDisplayIdentitiesByIds(
+            roster.map((m) => m.user_id),
+          );
+        })(),
+      ]);
+    });
+    expect(rawFindByChapter).toHaveBeenCalledTimes(1);
+    expect(rawFindDisplay).toHaveBeenCalledTimes(1);
+    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
   });
 
-  it('preserves namesAutomaticGroupsGiveWayTo collisions on member display_name and drops orphaned members', async () => {
+  it('preserves namesAutomaticGroupsGiveWayTo collisions on member display_name and drops orphaned members on the shared-roster path', async () => {
+    const rawRoster = [
+      {
+        id: 'm-1',
+        chapter_id: 'ch-1',
+        user_id: 'u1',
+        role_ids: ['member', 'officers', 42],
+      },
+      // Orphaned member: no matching row in users.
+      {
+        id: 'm-2',
+        chapter_id: 'ch-1',
+        user_id: 'u-orphan',
+        role_ids: ['member', 'officers'],
+      },
+      // Member whose display_name is null / non-string.
+      {
+        id: 'm-3',
+        chapter_id: 'ch-1',
+        user_id: 'u-noname',
+        role_ids: ['member'],
+      },
+    ];
     const memberRepo = {
-      findByChapter: jest.fn().mockResolvedValue([
-        {
-          id: 'm-1',
-          chapter_id: 'ch-1',
-          user_id: 'u1',
-          role_ids: ['member', 'officers', 42],
-        },
-        // Orphaned member: no matching row in users.
-        {
-          id: 'm-2',
-          chapter_id: 'ch-1',
-          user_id: 'u-orphan',
-          role_ids: ['member', 'officers'],
-        },
-        // Member whose display_name is null / non-string.
-        {
-          id: 'm-3',
-          chapter_id: 'ch-1',
-          user_id: 'u-noname',
-          role_ids: ['member'],
-        },
-      ]),
+      findByChapter: jest.fn((chapterId: string) =>
+        readOnceShared(`members:chapter:${chapterId}`, async () => rawRoster),
+      ),
       findChapterMemberIdentities: jest.fn(),
     } as unknown as IMemberRepository;
     const userRepo = {
@@ -907,9 +940,13 @@ describe('ChatMentionService.listMentionRoles', () => {
       readersStub(),
     );
 
-    const list = (await mentions.listMentionRoles('ch-1', 'u1')).map(
-      toMentionRoleEntry,
-    );
+    const list = await runWithSharedReads(async () => {
+      await memberRepo.findByChapter('ch-1');
+      return (await mentions.listMentionRoles('ch-1', 'u1')).map(
+        toMentionRoleEntry,
+      );
+    });
+    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
     // "Art" major gives way to member "Art Vandelay"; "Computer Science" stays.
     // Orphaned member and non-string display_name member are omitted from counts.
     expect(list.map(({ name, member_count }) => [name, member_count])).toEqual([

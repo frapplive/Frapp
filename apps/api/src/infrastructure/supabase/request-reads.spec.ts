@@ -1,5 +1,4 @@
 import {
-  ensureSharedReads,
   hasSharedRead,
   readOncePerRequest,
   readOnceShared,
@@ -242,34 +241,6 @@ describe('request reads', () => {
         expect(hasSharedRead('k')).toBe(false);
         await expect(readOnceShared('k', read)).resolves.toBe('row');
       });
-    });
-
-    it('ensureSharedReads opens a fresh scope outside one and reuses an outer scope without shadowing', async () => {
-      const read = counting({ id: 'u1' });
-      await ensureSharedReads(async () => {
-        await readOnceShared('k', read);
-        await readOnceShared('k', read);
-      });
-      expect(read).toHaveBeenCalledTimes(1);
-
-      await runWithSharedReads(async () => {
-        await readOnceShared('k', read);
-        await ensureSharedReads(async () => {
-          await readOnceShared('k', read);
-        });
-      });
-      expect(read).toHaveBeenCalledTimes(2);
-    });
-
-    it('runWithSharedReads still isolates a nested scope from an outer one', async () => {
-      const read = counting({ id: 'u1' });
-      await runWithSharedReads(async () => {
-        await readOnceShared('k', read);
-        await runWithSharedReads(async () => {
-          await readOnceShared('k', read);
-        });
-      });
-      expect(read).toHaveBeenCalledTimes(2);
     });
   });
 });

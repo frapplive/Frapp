@@ -54,7 +54,7 @@ import {
 import { ChapterPresenceReader } from './chapter-presence-reader.service';
 import { withMembers } from './chapter-group.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { ensureSharedReads } from '../../infrastructure/supabase/request-reads';
+import { hasSharedRead } from '../../infrastructure/supabase/request-reads';
 
 /**
  * A chapter role, tier or group as the mention picker and the resolver see
@@ -457,9 +457,13 @@ export class ChatMentionService {
   /**
    * Builds `ChapterMemberIdentity` rows from the shared chapter roster
    * (`findByChapter`) and display-identity (`findDisplayIdentitiesByIds`)
-   * reads so `listMentionRoles` reuses the same queries as
-   * `MemberService.findRosterByChapter`, `ChannelAccessService.listChannelMembers`,
-   * and `RbacService.getChapterMemberAccess` inside a shared-read scope.
+   * reads when the roster is already in an active shared-read scope (such as
+   * `BootstrapService.load` or `ChatChannelOpenService.open`).
+   *
+   * Outside a scope with the roster already in flight — including standalone
+   * `GET /v1/channels/mention-roles` calls with or without `channel_id` —
+   * keeps the single joined `findChapterMemberIdentities` query so callers do
+   * not pay an extra sequential round trip (`members` then `users`).
    *
    * Matches `SupabaseMemberRepository.findChapterMemberIdentities` semantics:
    * drops any member whose user row is missing or has a non-string
@@ -468,6 +472,17 @@ export class ChatMentionService {
   private async loadChapterMemberIdentities(
     chapterId: string,
   ): Promise<ChapterMemberIdentity[]> {
+    const rosterKey = `members:chapter:${chapterId}`;
+    if (!hasSharedRead(rosterKey)) {
+      // Yield one microtask so sibling branches started later in the same
+      // `runWithSharedReads` fan-out (e.g. `BootstrapService`'s `member_roster`
+      // section, which follows `mention_roles`) register their roster read
+      // before we decide.
+      await Promise.resolve();
+    }
+    if (!hasSharedRead(rosterKey)) {
+      return this.memberRepo.findChapterMemberIdentities(chapterId);
+    }
     const members = await this.memberRepo.findByChapter(chapterId);
     if (!members.length) return [];
     const userIds = [
@@ -517,44 +532,40 @@ export class ChatMentionService {
     userId: string,
     channelId?: string,
   ): Promise<MentionRoleView[]> {
-    return ensureSharedReads(async () => {
-      const channel = channelId
-        ? await this.channelAccess.assertChannelAccess(
-            channelId,
-            chapterId,
-            userId,
-            'read',
-          )
-        : null;
-      const [candidates, roles, permissions, sets, readers] = await Promise.all(
-        [
-          this.loadChapterMemberIdentities(chapterId),
-          this.rbac.findByChapter(chapterId),
-          this.rbac.getEffectivePermissions(chapterId, userId),
-          this.readSets(chapterId),
-          channel
-            ? this.channelAccess
-                .readersOf(chapterId, [channel])
-                .then((map) => map.get(channel.id) ?? new Set<string>())
-            : null,
-        ],
-      );
-      const officer = canPingAnyRole(permissions);
-      // `@here` holds nobody here, so it is left out with the empty roles: it
-      // is no role, and the clients add its row after `@everyone`'s
-      // (`withHereMention`), which is the switch it follows.
-      return mentionRoleViews(roles, candidates, sets)
-        .map((view) =>
-          readers
-            ? {
-                ...view,
-                member_ids: view.member_ids.filter((id) => readers.has(id)),
-              }
-            : view,
+    const channel = channelId
+      ? await this.channelAccess.assertChannelAccess(
+          channelId,
+          chapterId,
+          userId,
+          'read',
         )
-        .filter((view) => view.member_ids.length > 0)
-        .map((view) => withMentionable(view, officer));
-    });
+      : null;
+    const [candidates, roles, permissions, sets, readers] = await Promise.all([
+      this.loadChapterMemberIdentities(chapterId),
+      this.rbac.findByChapter(chapterId),
+      this.rbac.getEffectivePermissions(chapterId, userId),
+      this.readSets(chapterId),
+      channel
+        ? this.channelAccess
+            .readersOf(chapterId, [channel])
+            .then((map) => map.get(channel.id) ?? new Set<string>())
+        : null,
+    ]);
+    const officer = canPingAnyRole(permissions);
+    // `@here` holds nobody here, so it is left out with the empty roles: it
+    // is no role, and the clients add its row after `@everyone`'s
+    // (`withHereMention`), which is the switch it follows.
+    return mentionRoleViews(roles, candidates, sets)
+      .map((view) =>
+        readers
+          ? {
+              ...view,
+              member_ids: view.member_ids.filter((id) => readers.has(id)),
+            }
+          : view,
+      )
+      .filter((view) => view.member_ids.length > 0)
+      .map((view) => withMentionable(view, officer));
   }
 }
 

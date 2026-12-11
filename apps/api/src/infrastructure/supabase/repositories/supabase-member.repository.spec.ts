@@ -1,9 +1,5 @@
 import { SupabaseMemberRepository } from './supabase-member.repository';
-import {
-  ensureSharedReads,
-  runWithRequestReads,
-  runWithSharedReads,
-} from '../request-reads';
+import { runWithRequestReads } from '../request-reads';
 import {
   CHAPTER_A,
   CHAPTER_B,
@@ -278,31 +274,6 @@ describe('SupabaseMemberRepository.findChapterMemberIdentities', () => {
       },
       { user_id: 'user-2', display_name: 'Bob', role_ids: [] },
     ]);
-  });
-
-  it('shares reads within runWithSharedReads and nested ensureSharedReads, and reads fresh outside a scope', async () => {
-    const { client } = clientReturning([
-      {
-        id: 'member-1',
-        user_id: 'user-1',
-        role_ids: ['role-officers'],
-        users: { id: 'user-1', display_name: 'Jane Doe' },
-      },
-    ]);
-    const repo = new SupabaseMemberRepository(client as never);
-
-    await runWithSharedReads(async () => {
-      const [first, second] = await Promise.all([
-        repo.findChapterMemberIdentities('chapter-1'),
-        ensureSharedReads(() => repo.findChapterMemberIdentities('chapter-1')),
-      ]);
-      expect(first).toEqual(second);
-      expect(first).not.toBe(second);
-    });
-    expect(client.from).toHaveBeenCalledTimes(1);
-
-    await repo.findChapterMemberIdentities('chapter-1');
-    expect(client.from).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -170,19 +170,6 @@ export function runWithSharedReads<T>(fn: () => T): T {
 }
 
 /**
- * Runs `fn` inside the active shared-read scope if one is already open, or
- * opens a fresh {@link runWithSharedReads} scope otherwise. Unlike
- * {@link runWithSharedReads}, this never shadows an outer scope's map, so a
- * read-only service method that runs both standalone and inside a fan-out
- * (`BootstrapService.load`, `ChatChannelOpenService.open`) shares reads with
- * its caller when nested and still deduplicates its own reads when called
- * directly.
- */
-export function ensureSharedReads<T>(fn: () => T): T {
-  return sharedScope.getStore() ? fn() : runWithSharedReads(fn);
-}
-
-/**
  * Whether this scope has already started (or finished) the read for `key`,
  * so a narrower read can be answered from it at no cost. False outside a
  * scope, and for a read that failed.
