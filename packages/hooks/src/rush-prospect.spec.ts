@@ -12,7 +12,7 @@ import {
   rushProspectThread,
   rushStageChoices,
 } from "./rush-prospect";
-import { rushCandidateFixture } from "./rush-fixtures";
+import { RUSH_NO_BID, rushCandidateFixture } from "./rush-fixtures";
 import type { RushStageView } from "./rush-pipeline";
 import type { RushContact, RushNote } from "./use-rush-pipeline";
 
@@ -69,12 +69,13 @@ function stage(
 describe("rushProspectThread", () => {
   it("merges the first line, contacts and notes by time, oldest first, split by day", () => {
     const days = rushProspectThread({
-      candidate: { id: "p1", created_at: at(19, 14, 14) },
+      candidate: rushCandidateFixture({ created_at: at(19, 14, 14) }),
       contacts: [
         contact("c2", 25, at(25, 15, 30), { kind: "in_person" }),
         contact("c1", 19, at(19, 18, 40)),
       ],
       notes: [note("n2", at(25, 16, 5)), note("n1", at(21, 21, 48))],
+      today: dayKey(26),
     });
     expect(days.map((day) => day.day)).toEqual([
       dayKey(19),
@@ -90,9 +91,10 @@ describe("rushProspectThread", () => {
 
   it("puts a contact dated to an earlier day at the head of that day, with no time", () => {
     const days = rushProspectThread({
-      candidate: { id: "p1", created_at: at(19, 9) },
+      candidate: rushCandidateFixture({ created_at: at(19, 9) }),
       contacts: [contact("late", 21, at(25, 10))],
       notes: [note("n1", at(21, 8))],
+      today: dayKey(26),
     });
     const day21 = days.find((day) => day.day === dayKey(21));
     expect(day21?.items.map((item) => item.id)).toEqual(["late", "n1"]);
@@ -205,6 +207,7 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
           closed_reason: null,
           last_contact_on: dayKey(19),
           last_contact_by_name: "Chris",
+          ...RUSH_NO_BID,
         },
         [stage("met", 1, "met")],
         today,
@@ -214,6 +217,7 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
 
   it("says since when a bid is out, and when it was accepted", () => {
     const base = {
+      ...RUSH_NO_BID,
       stage: "bid_ready",
       closed_reason: null,
       last_contact_on: dayKey(19),
@@ -225,8 +229,24 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
         { ...base, bid_state: "extended", bid_extended_at: at(19, 20) },
         stages,
         today,
+        new Date(2026, 0, 20, 12),
       ),
     ).toBe("Bid out since yesterday");
+    // Closed since (it withdrew): the closed reason stays.
+    expect(
+      rushProspectMeta(
+        {
+          ...base,
+          stage: "closed",
+          closed_reason: "withdrew",
+          bid_state: "extended",
+          bid_extended_at: at(19, 20),
+        },
+        [stage("closed", 5, "closed")],
+        today,
+        new Date(2026, 0, 20, 12),
+      ),
+    ).toMatch(/^closed · Withdrew/i);
     expect(
       rushProspectMeta(
         {
@@ -251,8 +271,9 @@ describe("rushFollowUpStrip and rushProspectMeta", () => {
 
 describe("rushBidThreadItems", () => {
   const today = dayKey(20);
+  const NOW = new Date(2026, 0, 20, 12);
   const lines = (over: Parameters<typeof rushCandidateFixture>[0]) =>
-    rushBidThreadItems(rushCandidateFixture(over), today).map((item) =>
+    rushBidThreadItems(rushCandidateFixture(over), today, NOW).map((item) =>
       item.kind === "bid"
         ? [item.event, item.who, item.what, item.detail]
         : [item.kind],
@@ -275,6 +296,25 @@ describe("rushBidThreadItems", () => {
     ]);
   });
 
+  it("says no open-until once the bid is past its day or the prospect closed", () => {
+    const out = {
+      bid_state: "extended" as const,
+      bid_extended_at: at(18, 20),
+      bid_extended_by_name: "Adrian Soto",
+    };
+    // Past its day, before the hourly sweep flips its state.
+    expect(lines({ ...out, bid_expires_at: at(19, 23, 30) })[0]?.[2]).toBe(
+      "extended a bid",
+    );
+    expect(
+      lines({
+        ...out,
+        bid_expires_at: at(22, 23),
+        closed_reason: "withdrew",
+      })[0]?.[2],
+    ).toBe("extended a bid");
+  });
+
   it("adds a recorded yes while it waits to be confirmed", () => {
     expect(
       lines({
@@ -283,10 +323,12 @@ describe("rushBidThreadItems", () => {
         bid_extended_by_name: "Cole Hartman",
         bid_acceptance_recorded_at: at(20, 11, 40),
         bid_acceptance_recorded_by_name: "Cole Hartman",
+        bid_confirm_emailed: true,
       }),
     ).toEqual([
       ["extended", "Cole Hartman", "extended a bid", null],
       ["recorded", "Cole Hartman", "recorded that Owen accepted", null],
+      ["emailed", "Owen", "was emailed to confirm", null],
     ]);
   });
 

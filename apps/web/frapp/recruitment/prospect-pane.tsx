@@ -98,6 +98,7 @@ const KIND_ICONS: Record<RushContactKind, ReactNode> = {
 const BID_ICONS: Record<RushBidEvent, ReactNode> = {
   extended: <Mail aria-hidden="true" />,
   recorded: <Check aria-hidden="true" />,
+  emailed: <Mail aria-hidden="true" />,
   confirmed: <CircleCheck aria-hidden="true" />,
   invited: <UserPlus aria-hidden="true" />,
   declined: <X aria-hidden="true" />,

@@ -47,9 +47,9 @@ const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view
  * `rush:manage`'s, as every change to the form is.
  *
  * - **Sign-up form:** open or closed, a switch that saves at once, and how
- *   many questions it asks. Questions opens the form in Settings ›
- *   Recruitment (3F, #6456), where the questions are changed, as R14Signups'
- *   chevron draws.
+ *   many questions it asks. For `rush:manage`, Questions opens the form in
+ *   Settings › Recruitment (3F, #6456), where the questions are changed, as
+ *   R14Signups' chevron draws; Settings lists that page for no one else.
  *   "Who hears about a sign-up" isn't drawn: the settings read doesn't
  *   carry it.
  * - **Codes:** each code, then the link with no code; New code adds one.
@@ -116,45 +116,48 @@ export function RecruitmentSignups({
   return (
     <div className="fr:flex fr:flex-col fr:gap-6 fr:pb-6">
       <Group>
-        <div
-          role="listitem"
-          className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:border-b fr:border-line fr:px-4 fr:py-2"
-        >
-          <span className="fr:min-w-0 fr:flex-1 fr:text-label fr:font-semibold fr:text-text">
-            {WORDS.form}
-          </span>
-          <span className="fr:text-meta fr:text-text-muted">
-            {form.is_open ? WORDS.open : WORDS.closed}
-          </span>
-          {canChange ? (
-            <Switch
-              label={WORDS.openSwitch}
-              checked={form.is_open}
-              disabled={update.isPending}
-              onCheckedChange={(open) =>
-                update.mutate(
-                  { is_open: open },
-                  {
-                    onError: (error) =>
-                      toast({
-                        line: `${open ? WORDS.failed.open : WORDS.failed.close}. ${errorCopy(error)}`,
-                      }),
-                  },
-                )
-              }
-            />
-          ) : null}
-        </div>
+        <Row
+          title={WORDS.form}
+          trailing={
+            <span className="fr:flex fr:items-center fr:gap-3">
+              <span className="fr:text-meta fr:text-text-muted">
+                {form.is_open ? WORDS.open : WORDS.closed}
+              </span>
+              {canChange ? (
+                <Switch
+                  label={WORDS.openSwitch}
+                  checked={form.is_open}
+                  disabled={update.isPending}
+                  onCheckedChange={(open) =>
+                    update.mutate(
+                      { is_open: open },
+                      {
+                        onError: (error) =>
+                          toast({
+                            line: `${open ? WORDS.failed.open : WORDS.failed.close}. ${errorCopy(error)}`,
+                          }),
+                      },
+                    )
+                  }
+                />
+              ) : null}
+            </span>
+          }
+        />
+        {/* Settings › Recruitment lists the form only for a role that changes
+            it, so the row opens it only for one. */}
         <Row
           title={WORDS.questions}
-          href={FORM_SETTINGS_PATH}
+          href={canManage ? FORM_SETTINGS_PATH : undefined}
           trailing={
             <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
               {form.questions.length}
-              <ChevronRight
-                aria-hidden="true"
-                className="fr:size-icon-small fr:text-text-faint"
-              />
+              {canManage ? (
+                <ChevronRight
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:text-text-faint"
+                />
+              ) : null}
             </span>
           }
         />

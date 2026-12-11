@@ -16,7 +16,8 @@ import type { RushPipelineCandidate } from "./use-rush-pipeline";
  * takes) are the API's and `@repo/validation`'s; this only words them.
  */
 
-type BidCandidate = Pick<
+/** The bid fields a prospect's bid words read. */
+export type RushBidCandidate = Pick<
   RushPipelineCandidate,
   | "user_id"
   | "bid_state"
@@ -35,7 +36,7 @@ type BidCandidate = Pick<
 
 /** A recorded acceptance still waiting for the PNM or an officer. */
 export function rushBidWaiting(
-  candidate: Pick<BidCandidate, "bid_state" | "bid_acceptance_recorded_at">,
+  candidate: Pick<RushBidCandidate, "bid_state" | "bid_acceptance_recorded_at">,
 ): boolean {
   return (
     candidate.bid_state === "extended" &&
@@ -54,7 +55,7 @@ export type RushBidBadge = {
  * "Accepted", or how an answered bid ended. Nothing before a bid.
  */
 export function rushBidBadge(
-  candidate: Pick<BidCandidate, "bid_state" | "bid_acceptance_recorded_at">,
+  candidate: Pick<RushBidCandidate, "bid_state" | "bid_acceptance_recorded_at">,
 ): RushBidBadge | null {
   switch (candidate.bid_state) {
     case "extended":
@@ -74,15 +75,36 @@ export function rushBidBadge(
   }
 }
 
-/** An ISO time's day on this device, in `formatRushDay`'s words. */
-function dayOf(iso: string, today: string): string {
-  return formatRushDay(localIsoDate(new Date(iso)), today);
+/**
+ * `formatRushDay` inside a sentence: "Last contacted today", "Follow-up
+ * tomorrow". Weekdays and months keep their capital.
+ */
+export function rushDayInSentence(day: string, today: string): string {
+  const said = formatRushDay(day, today);
+  return said === "Today" || said === "Yesterday" || said === "Tomorrow"
+    ? said.toLowerCase()
+    : said;
 }
 
-function inSentence(day: string): string {
-  return day === "Today" || day === "Yesterday" || day === "Tomorrow"
-    ? day.toLowerCase()
-    : day;
+/** An ISO time's day on this device, inside a sentence: "today", "Monday". */
+export function rushInstantInSentence(iso: string, today: string): string {
+  return rushDayInSentence(localIsoDate(new Date(iso)), today);
+}
+
+/**
+ * Whether a bid is still out: extended, and not past its day. The hourly
+ * sweep flips an expired bid's state up to an hour late, so its time is
+ * read too.
+ */
+export function rushBidOpen(
+  candidate: Pick<RushBidCandidate, "bid_state" | "bid_expires_at">,
+  now: Date = new Date(),
+): boolean {
+  return (
+    candidate.bid_state === "extended" &&
+    (candidate.bid_expires_at === null ||
+      new Date(candidate.bid_expires_at) > now)
+  );
 }
 
 /**
@@ -98,14 +120,14 @@ function inSentence(day: string): string {
  * `null` before a bid.
  */
 export function rushBidLines(
-  candidate: BidCandidate,
+  candidate: RushBidCandidate,
   today: string,
 ): { title: string; detail: string | null } | null {
   const answered = candidate.bid_answered_at
-    ? inSentence(dayOf(candidate.bid_answered_at, today))
+    ? rushInstantInSentence(candidate.bid_answered_at, today)
     : null;
   const expires = candidate.bid_expires_at
-    ? inSentence(dayOf(candidate.bid_expires_at, today))
+    ? rushInstantInSentence(candidate.bid_expires_at, today)
     : null;
   switch (candidate.bid_state) {
     case "extended": {
@@ -121,7 +143,7 @@ export function rushBidLines(
         };
       }
       const sent = candidate.bid_extended_at
-        ? inSentence(dayOf(candidate.bid_extended_at, today))
+        ? rushInstantInSentence(candidate.bid_extended_at, today)
         : null;
       const by = candidate.bid_extended_by_name;
       return {
@@ -185,7 +207,7 @@ export interface RushBidActions {
  */
 export function rushBidActions(
   candidate: Pick<
-    BidCandidate,
+    RushBidCandidate,
     "user_id" | "bid_state" | "bid_acceptance_recorded_at" | "bid_expires_at"
   >,
   access: Pick<RushPipelineAccess, "bid" | "manage">,
@@ -193,10 +215,7 @@ export function rushBidActions(
   now: Date = new Date(),
 ): RushBidActions {
   const self = viewerId !== null && candidate.user_id === viewerId;
-  const open =
-    candidate.bid_state === "extended" &&
-    (candidate.bid_expires_at === null ||
-      new Date(candidate.bid_expires_at) > now);
+  const open = rushBidOpen(candidate, now);
   const waiting = open && candidate.bid_acceptance_recorded_at !== null;
   const may = (allowed: boolean) => allowed && !self;
   return {
@@ -267,7 +286,7 @@ export const RUSH_BID_STRIP_WORDS = {
  * once it ended any other way. `null` before a bid.
  */
 export function rushBidStatus(
-  candidate: Pick<BidCandidate, "bid_state">,
+  candidate: Pick<RushBidCandidate, "bid_state">,
 ): "waiting" | "done" | "excused" | null {
   switch (candidate.bid_state) {
     case "extended":
@@ -292,7 +311,7 @@ export function rushBidStatus(
  * Extending a first bid stays in "..." (it is rarer than the next stage).
  */
 export function rushBidMain(
-  candidate: Pick<BidCandidate, "bid_state">,
+  candidate: Pick<RushBidCandidate, "bid_state">,
   actions: RushBidActions,
 ): "confirm" | "answer" | "extendAgain" | null {
   if (actions.confirm) return "confirm";

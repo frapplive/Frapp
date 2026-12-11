@@ -14,10 +14,12 @@ import {
   type RushStageView,
 } from "./rush-pipeline";
 import {
+  rushBidOpen,
   rushDayInSentence,
-  rushLastContactLine,
-  RUSH_FIELD_WORDS,
-} from "./rush-work";
+  rushInstantInSentence,
+  type RushBidCandidate,
+} from "./rush-bids";
+import { rushLastContactLine, RUSH_FIELD_WORDS } from "./rush-work";
 import type {
   RushContact,
   RushNote,
@@ -183,6 +185,7 @@ export type RushBidEvent =
   | "extended"
   | "recorded"
   | "confirmed"
+  | "emailed"
   | "invited"
   | "declined"
   | "rescinded"
@@ -223,24 +226,14 @@ const KIND_ORDER = { origin: 0, contact: 1, bid: 2, note: 3 } as const;
 /** The bid fields the thread draws its bid lines from. */
 export type RushBidThreadCandidate = Pick<
   RushPipelineCandidate,
-  | "id"
-  | "display_name"
-  | "bid_state"
-  | "bid_extended_at"
-  | "bid_extended_by_name"
-  | "bid_expires_at"
-  | "bid_acceptance_recorded_at"
-  | "bid_acceptance_recorded_by_name"
-  | "bid_answered_at"
-  | "bid_answered_by_name"
-  | "bid_answered_via"
-  | "bid_rescind_reason"
-  | "bid_invite_sent"
->;
+  "id" | "display_name" | "closed_reason"
+> &
+  Omit<RushBidCandidate, "user_id">;
 
 /**
  * A prospect's bid as lines in their thread (R15Recruit): who extended it
- * (and, while it is open, until when), who recorded a yes, then how it
+ * (and, while it is open, until when), who recorded a yes and that the
+ * prospect was emailed to confirm it, then how it
  * ended: confirmed (by the prospect from the email, or by a member) and the
  * invite that went out, declined, rescinded with its reason, or expired. The
  * pipeline read keeps only the latest bid, so an earlier one that was
@@ -250,6 +243,7 @@ export type RushBidThreadCandidate = Pick<
 export function rushBidThreadItems(
   candidate: RushBidThreadCandidate,
   today: string,
+  now: Date = new Date(),
 ): RushThreadItem[] {
   if (candidate.bid_state === "none" || !candidate.bid_extended_at) return [];
   const name = firstName(candidate.display_name);
@@ -269,13 +263,13 @@ export function rushBidThreadItems(
     what,
     detail,
   });
-  const open = candidate.bid_state === "extended";
+  // "Open until" only while it is: not past its day, and not on a prospect
+  // closed since (closing leaves the bid's state as it was).
   const until =
-    open && candidate.bid_expires_at
-      ? `, open until ${rushDayInSentence(
-          localIsoDate(new Date(candidate.bid_expires_at)),
-          today,
-        )}`
+    rushBidOpen(candidate, now) &&
+    candidate.closed_reason == null &&
+    candidate.bid_expires_at
+      ? `, open until ${rushInstantInSentence(candidate.bid_expires_at, today)}`
       : "";
   const items = [
     item(
@@ -296,6 +290,16 @@ export function rushBidThreadItems(
           : `${name}'s yes was recorded`,
       ),
     );
+    if (candidate.bid_confirm_emailed) {
+      items.push(
+        item(
+          "emailed",
+          candidate.bid_acceptance_recorded_at,
+          name,
+          "was emailed to confirm",
+        ),
+      );
+    }
   }
   const answered = candidate.bid_answered_at;
   const by = candidate.bid_answered_by_name;
@@ -360,8 +364,7 @@ export function rushBidThreadItems(
  *   day is placed at the time it was logged; one dated to an earlier day has
  *   no real time, so it leads that day and draws none;
  * - each note at the time it was written;
- * - the bid's lines, when the candidate carries its fields and a `today`
- *   (`rushBidThreadItems`).
+ * - the bid's lines (`rushBidThreadItems`).
  *
  * Moves between stages and owner changes aren't drawn: no read returns them
  * yet. Items at the same moment keep that order: the first line, contacts,
@@ -373,12 +376,11 @@ export function rushProspectThread({
   notes,
   today,
 }: {
-  candidate: Pick<RushPipelineCandidate, "id" | "created_at"> &
-    Partial<RushBidThreadCandidate>;
+  candidate: Pick<RushPipelineCandidate, "created_at"> & RushBidThreadCandidate;
   contacts: readonly RushContact[];
   notes: readonly RushNote[];
-  /** `YYYY-MM-DD` on this device; with it, the bid's lines are drawn. */
-  today?: string;
+  /** `YYYY-MM-DD` on this device. */
+  today: string;
 }): RushThreadDay[] {
   const items: RushThreadItem[] = [
     {
@@ -408,9 +410,7 @@ export function rushProspectThread({
       timed: true,
       note,
     })),
-    ...(today && candidate.bid_state && candidate.display_name
-      ? rushBidThreadItems(candidate as RushBidThreadCandidate, today)
-      : []),
+    ...rushBidThreadItems(candidate, today),
   ];
   items.sort((a, b) => a.at - b.at || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
   const days: RushThreadDay[] = [];
@@ -430,30 +430,33 @@ export function rushProspectThread({
  * The quiet line under the prospect's name. No read says when they entered
  * their stage (the board's "Engaged since Monday"), so it says the stage
  * and the last contact, which are known: "Engaged · Last contacted Monday ·
- * by Chris". A bid that is out or accepted says so instead, as R15Recruit
- * draws it: "Bid out since Monday", "Accepted today".
+ * by Chris". A bid that is out (on a prospect still open) or accepted says
+ * so instead, as R15Recruit draws it: "Bid out since Monday", "Accepted
+ * today".
  */
 export function rushProspectMeta(
   candidate: Pick<
     RushPipelineCandidate,
     "stage" | "closed_reason" | "last_contact_on" | "last_contact_by_name"
   > &
-    Partial<
-      Pick<
-        RushPipelineCandidate,
-        "bid_state" | "bid_extended_at" | "bid_answered_at"
-      >
+    Pick<
+      RushBidCandidate,
+      "bid_state" | "bid_extended_at" | "bid_expires_at" | "bid_answered_at"
     >,
   stages: readonly RushStageView[],
   today: string,
+  now: Date = new Date(),
 ): string {
-  const day = (at: string) =>
-    rushDayInSentence(localIsoDate(new Date(at)), today);
-  if (candidate.bid_state === "extended" && candidate.bid_extended_at) {
-    return `Bid out since ${day(candidate.bid_extended_at)}`;
+  // A prospect closed with a bid still out keeps its closed reason here.
+  if (
+    candidate.closed_reason == null &&
+    rushBidOpen(candidate, now) &&
+    candidate.bid_extended_at
+  ) {
+    return `Bid out since ${rushInstantInSentence(candidate.bid_extended_at, today)}`;
   }
   if (candidate.bid_state === "accepted" && candidate.bid_answered_at) {
-    return `Accepted ${day(candidate.bid_answered_at)}`;
+    return `Accepted ${rushInstantInSentence(candidate.bid_answered_at, today)}`;
   }
   return `${rushStageLabel(stages, candidate)} · ${rushLastContactLine(
     candidate,

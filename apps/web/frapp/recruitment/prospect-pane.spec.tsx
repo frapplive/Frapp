@@ -667,6 +667,8 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
       prospect({ stage: "closed", closed_reason: "no_response" }),
     );
     expect(screen.getByText("Closed · No response")).toBeInTheDocument();
+    // A closed prospect keeps notes but takes no logged contact (R15Recruit).
+    expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Reopen" }));
     expect(onMove).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: "p1" }),
@@ -754,7 +756,7 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     }
   });
 
-  it("names a declined and a rescinded bid in the strip", () => {
+  it("names a declined and a rescinded bid in the strip and the thread", async () => {
     renderPane(
       CHAIR,
       prospect({ bid_state: "declined", bid_answered_by_name: "Dana" }),
@@ -765,12 +767,22 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
       CHAIR,
       prospect({
         bid_state: "rescinded",
+        bid_extended_at: inDays(-3),
+        bid_extended_by_name: "Chris",
+        bid_answered_at: inDays(0),
         bid_answered_by_name: "Dana",
         bid_rescind_reason: "Grades came back",
       }),
     );
     expect(screen.getByText(/^Rescinded by Dana/)).toBeInTheDocument();
-    expect(screen.getByText(/Grades came back/)).toBeInTheDocument();
+    // The strip and the thread's rescind line both carry the reason.
+    expect(
+      await screen.findByText(
+        (_, el) =>
+          el?.tagName === "P" && el.textContent === "Dana rescinded the bid",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Grades came back/)).toHaveLength(2);
   });
 
   it("offers no Extend again without rush:bid", () => {

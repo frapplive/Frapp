@@ -53,20 +53,24 @@ import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetailsSheet } from "./prospect-details-sheet";
 
 /**
- * The phone's words the web pane has no need of: its side column is always
- * in view, where the phone opens it from a button.
+ * A bid line's symbol: web's pane's icons in the phone's glyphs (R15Recruit). The
+ * phone has no ban glyph, so a rescinded bid wears the crossed circle.
  */
-/** A bid line's symbol, as web's pane draws it (R15Recruit). */
 const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
   extended: "email",
   recorded: "check",
+  emailed: "email",
   confirmed: "done",
   invited: "invite",
   declined: "close",
-  rescinded: "unavailable",
+  rescinded: "absent",
   expired: "excused",
 };
 
+/**
+ * The phone's words the web pane has no need of: its side column is always
+ * in view, where the phone opens it from a button.
+ */
 export const PROSPECT_PHONE_WORDS = {
   details: "Details",
 } as const;

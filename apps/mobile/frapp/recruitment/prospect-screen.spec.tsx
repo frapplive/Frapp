@@ -342,6 +342,9 @@ describe("a prospect on the phone", () => {
     expect(
       tree!.root.findAll((n) => n.props.testID === "bid-strip").length,
     ).toBe(1);
+    // Notes still work; no logged contact (R15Recruit).
+    expect(labels()).not.toContain(RUSH_CONTACT_KIND_PAST.call);
+    expect(labels()).not.toContain(WORDS.moreKinds);
     await press(STRIP.reopen);
     expect(state.calls.move).toHaveBeenCalledWith(
       { candidateId: "p1", stage: "new", closedReason: undefined },
