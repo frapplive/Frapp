@@ -58,7 +58,17 @@ export function ArrangeChannelsScreen() {
 
   let body;
   if (permissions === null) {
-    body = null;
+    // Nothing while the permissions are read; a failed read can be retried.
+    body = mine.isError ? (
+      <View style={styles.inset}>
+        <ErrorCard
+          title={WORDS.loadFailed}
+          error={mine.error}
+          retrying={mine.isFetching}
+          onRetry={() => void mine.refetch()}
+        />
+      </View>
+    ) : null;
   } else if (!allowed) {
     body = <EmptyLine line={WORDS.cantArrange} />;
   } else {
@@ -100,18 +110,27 @@ function ArrangeList() {
   const entries = pending ?? drawn;
   const categoryIds = categories.map((category) => category.id);
 
-  const saveChannels = (from: number, to: number): ArrangeEntry[] | null => {
+  // Each save answers where the row landed, in the screen's own words
+  // ("general moved to 2 of 3 in Committees"), for a drop and a step alike.
+  const saveChannels = (from: number, to: number): string | null => {
+    const held = entries[from];
     const moved = moveChannelEntry(entries, from, to);
-    if (!moved) return null;
+    if (!held || !moved) return null;
     setPending(moved.entries);
     reorder
       .mutateAsync(moved.write)
       .catch(() => toast({ line: WORDS.saveFailed }))
       .finally(() => setPending(null));
-    return moved.entries;
+    return movedAnnouncement(
+      moved.entries,
+      moved.entries.findIndex((each) => each.key === held.key),
+    );
   };
 
-  const saveCategories = (next: string[]) => {
+  const saveCategories = (
+    next: string[],
+    held: { categoryId: string; label: string },
+  ): string => {
     const byId = new Map(categories.map((category) => [category.id, category]));
     setPending(
       arrangeEntries(
@@ -123,17 +142,19 @@ function ArrangeList() {
       .mutateAsync(next)
       .catch(() => toast({ line: WORDS.categoryFailed }))
       .finally(() => setPending(null));
+    return categoryMovedAnnouncement(next, held.label, held.categoryId);
   };
 
-  const onMove = (from: number, to: number) => {
+  const onMove = (from: number, to: number): string | undefined => {
     const entry = entries[from];
-    if (!entry) return;
-    if (entry.kind === "channel") {
-      saveChannels(from, to);
-      return;
-    }
+    if (!entry) return undefined;
+    if (entry.kind === "channel") return saveChannels(from, to) ?? undefined;
     const next = categoryDropOrder(entries, from, to);
-    if (next) saveCategories(next);
+    if (!next || entry.categoryId === null) return undefined;
+    return saveCategories(next, {
+      categoryId: entry.categoryId,
+      label: entry.label,
+    });
   };
 
   // A screen reader's Move up and Move down: a channel one row (into the
@@ -142,17 +163,14 @@ function ArrangeList() {
     const entry = entries[index];
     if (!entry) return null;
     const by = direction === "up" ? -1 : 1;
-    if (entry.kind === "channel") {
-      const moved = saveChannels(index, index + by);
-      if (!moved) return null;
-      const landed = moved.findIndex((each) => each.key === entry.key);
-      return movedAnnouncement(moved, landed);
-    }
+    if (entry.kind === "channel") return saveChannels(index, index + by);
     if (entry.categoryId === null) return null;
     const next = moveCategory(categoryIds, entry.categoryId, by);
     if (!next) return null;
-    saveCategories(next);
-    return categoryMovedAnnouncement(next, entry.label, entry.categoryId);
+    return saveCategories(next, {
+      categoryId: entry.categoryId,
+      label: entry.label,
+    });
   };
 
   if (channelsQuery.data === undefined || categoriesQuery.data === undefined) {
@@ -174,8 +192,12 @@ function ArrangeList() {
     );
   }
 
-  const rows: SortableRow[] = entries.map((entry) => {
+  // Only the moves `onStep` makes are offered: a channel never goes above
+  // the first heading, and a category moves among the categories.
+  const rows: SortableRow[] = entries.map((entry, index) => {
     if (entry.kind === "heading") {
+      const place =
+        entry.categoryId === null ? -1 : categoryIds.indexOf(entry.categoryId);
       return {
         key: entry.key,
         label: entry.label,
@@ -183,10 +205,12 @@ function ArrangeList() {
         heading: true,
         // The default group always heads the list.
         fixed: entry.categoryId === null,
+        steps: { up: place > 0, down: place >= 0 && place < categoryIds.length - 1 },
       };
     }
     return {
       key: entry.key,
+      steps: { up: index > 1, down: index < entries.length - 1 },
       label: entry.isPrivate
         ? WORDS.privateChannel(entry.name)
         : entry.name,

@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   reorder: vi.fn(),
   reorderCategories: vi.fn(),
   offline: false,
+  pending: false,
+  permissionsError: null as unknown,
+  refetchPermissions: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -35,6 +38,10 @@ vi.mock("@repo/hooks", async () => {
         state.permissions === null
           ? undefined
           : { permissions: state.permissions },
+      isError: state.permissionsError !== null,
+      error: state.permissionsError,
+      isFetching: false,
+      refetch: state.refetchPermissions,
     }),
     useChannels: () => ({
       data: state.channels,
@@ -52,7 +59,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     useReorderChannels: () => ({
       mutateAsync: state.reorder,
-      isPending: false,
+      isPending: state.pending,
     }),
     useReorderCategories: () => ({
       mutateAsync: state.reorderCategories,
@@ -97,6 +104,9 @@ beforeEach(() => {
   state.categories = CATEGORIES;
   state.channelsError = null;
   state.offline = false;
+  state.pending = false;
+  state.permissionsError = null;
+  state.refetchPermissions.mockReset();
   state.refetch.mockReset();
   state.reorder.mockReset().mockResolvedValue(undefined);
   state.reorderCategories.mockReset().mockResolvedValue(undefined);
@@ -129,12 +139,37 @@ const rowNamed = (label: string) =>
       Array.isArray(node.props.accessibilityActions) &&
       node.props.accessibilityLabel === label,
   )[0];
-/** Sortable's own `onMove`, as a drop calls it. */
+/** Sortable's own `onMove`, as a drop calls it: answers what is said. */
 const drop = async (from: number, to: number) => {
   const sortable = tree!.root.findAll(
-    (node) => typeof node.props.onMove === "function" && node.props.grip,
+    (node) =>
+      typeof node.props.onMove === "function" && node.props.grip === "handle",
   )[0]!;
-  await act(async () => sortable.props.onMove(from, to));
+  let said: unknown;
+  await act(async () => {
+    said = sortable.props.onMove(from, to);
+  });
+  return said;
+};
+const moves = (label: string) =>
+  rowNamed(label)!.props.accessibilityActions.map(
+    (action: { name: string }) => action.name,
+  );
+const order = () =>
+  tree!.root
+    .findAll(
+      (node) =>
+        Array.isArray(node.props.accessibilityActions) &&
+        typeof node.props.accessibilityLabel === "string",
+    )
+    .map((node) => node.props.accessibilityLabel as string);
+const pressLabel = async (label: string) => {
+  const button = tree!.root.findAll(
+    (node) =>
+      node.props.accessibilityLabel === label &&
+      typeof node.props.onPress === "function",
+  )[0]!;
+  await act(async () => button.props.onPress());
 };
 const step = async (label: string, actionName: "moveUp" | "moveDown") => {
   await act(async () =>
@@ -170,10 +205,54 @@ describe("Arrange channels on the phone", () => {
     expect(words).not.toContain("announcements");
   });
 
-  it("offers Try again when the channels don't load", async () => {
+  it("offers Try again when the channels don't load, and reads them again", async () => {
     state.channels = undefined;
-    state.channelsError = new Error("offline");
+    state.channelsError = { status: 503 };
     expect(screenText(await mount())).toContain(WORDS.loadFailed);
+    await pressLabel("Try again");
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("shows nothing while the channels load", async () => {
+    state.channels = undefined;
+    const words = screenText(await mount());
+    expect(words).not.toContain(WORDS.loadFailed);
+    expect(words).not.toContain("Committees");
+  });
+
+  it("offers Try again when the permissions can't be read", async () => {
+    state.permissions = null;
+    state.permissionsError = { status: 503 };
+    expect(screenText(await mount())).toContain(WORDS.loadFailed);
+    await pressLabel("Try again");
+    expect(state.refetchPermissions).toHaveBeenCalled();
+  });
+
+  it("draws the three-line handle at each row, and hears a category as a header", async () => {
+    await mount();
+    const symbols = tree!.root
+      .findAll((node) => typeof node.props.name === "string" && node.props.tint)
+      .map((node) => node.props.name as string);
+    expect(symbols).toContain("handle");
+    expect(symbols).not.toContain("grip");
+    expect(rowNamed("Committees")!.props.accessibilityRole).toBe("header");
+    expect(rowNamed("general")!.props.accessibilityRole).toBeUndefined();
+  });
+
+  it("offers only the moves it can make", async () => {
+    await mount();
+    expect(moves("announcements")).toEqual(["moveDown"]);
+    expect(moves("general")).toEqual(["moveUp", "moveDown"]);
+    expect(moves("Chapter")).toEqual(["moveDown"]);
+    expect(moves("Committees")).toEqual(["moveUp"]);
+  });
+
+  it("says where a dropped row landed, in the screen's own words", async () => {
+    await mount();
+    expect(await drop(5, 3)).toBe("Committees moved to 1 of 2 categories");
+    act(() => tree?.unmount());
+    await mount();
+    expect(await drop(2, 0)).toBe("general moved to 1 of 2 in Channels");
   });
 
   it("saves a channel dropped under another heading as that category's order", async () => {
@@ -225,14 +304,29 @@ describe("Arrange channels on the phone", () => {
     expect(rowNamed("Private channel exec")).toBeDefined();
   });
 
-  it("says so in a toast when a save is refused", async () => {
-    state.reorder.mockRejectedValue(new Error("refused"));
+  it("says so in a toast when a save is refused, and puts the order back", async () => {
+    let refuse: (error: Error) => void = () => {};
+    state.reorder.mockReturnValue(
+      new Promise((_, reject) => {
+        refuse = reject;
+      }),
+    );
     await mount();
+    const before = order();
     await drop(2, 1);
+    expect(order()).not.toEqual(before);
+    await act(async () => refuse(new Error("refused")));
     expect(state.toast).toHaveBeenCalledWith({ line: WORDS.saveFailed });
+    expect(order()).toEqual(before);
     state.reorderCategories.mockRejectedValue(new Error("refused"));
     await drop(5, 3);
     expect(state.toast).toHaveBeenCalledWith({ line: WORDS.categoryFailed });
+  });
+
+  it("holds the rows still while a save is out", async () => {
+    state.pending = true;
+    await mount();
+    expect(rowNamed("general")!.props.accessibilityActions).toEqual([]);
   });
 
   it("holds the handles still while offline", async () => {

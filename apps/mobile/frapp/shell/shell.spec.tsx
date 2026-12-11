@@ -462,6 +462,22 @@ describe("the phone's shell", () => {
   });
 
   describe("the Chat tab", () => {
+    it("gives the list Arrange channels only for who manages channels (#7696)", async () => {
+      state.permissions = [];
+      await draw(<ChatTab />);
+      expect(
+        tree!.root.findByType("ChannelList" as never).props.onArrange,
+      ).toBeUndefined();
+      act(() => tree?.unmount());
+      state.permissions = ["channels:manage"];
+      await draw(<ChatTab />);
+      const list = tree!.root.findByType("ChannelList" as never);
+      act(() => list.props.onArrange());
+      expect(vi.mocked(router.push).mock.calls).toContainEqual([
+        "/x/arrange-channels",
+      ]);
+    });
+
     it("opens the last channel at launch with no slide, and holds the list until then (#7153)", async () => {
       launchJump.holding = true;
       await draw(<ChatTab />);

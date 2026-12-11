@@ -218,9 +218,13 @@ export function categoryDropOrder(
 }
 
 /**
- * Arrange channels' words (#7696), today's phone screen's
- * (`app/(app)/arrange-channels.tsx`). No subtitle: Paul kept "Everyone in
- * the chapter sees this order" off (2026-12-11, #6458).
+ * Arrange channels' words (#7696), for the new tree's screen and today's
+ * (`app/(app)/arrange-channels.tsx`), whose failure and permission lines
+ * these are. `list` and `privateChannel` are the new screen's own: today's
+ * names every row "Channel <name>" or "Private channel <name>", the new one
+ * a public channel by its name alone, as the channel list does. No
+ * subtitle: Paul kept "Everyone in the chapter sees this order" off
+ * (2026-12-11, #6458).
  */
 export const ARRANGE_CHANNELS_WORDS = {
   title: ARRANGE_CHANNELS_LABEL,

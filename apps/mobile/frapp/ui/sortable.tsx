@@ -77,6 +77,12 @@ export interface SortableRow {
    * the label type, and heard as a header, still with its moves.
    */
   heading?: boolean;
+  /**
+   * The screen reader's moves this row offers, when they aren't simply
+   * "not first" and "not last": a list whose rows move in groups
+   * (Arrange channels' headings) offers only the moves its `onStep` makes.
+   */
+  steps?: { up: boolean; down: boolean };
   /** 1 is a sub-item, one step in under the row above. */
   depth?: 0 | 1;
   /** Done or put off: grey, and struck through when `struck`. */
@@ -101,8 +107,12 @@ type SortableProps = {
   movable: boolean;
   /** The grips and menus show but wait (a write is out). */
   waiting?: boolean;
-  /** A drop: the row at `from` onto `to`'s place. */
-  onMove: (from: number, to: number) => void;
+  /**
+   * A drop: the row at `from` onto `to`'s place. A list that doesn't put
+   * the row at `to` (it lands elsewhere, or moves in a group) answers what
+   * to say; otherwise the list says "<row>, <to> of <rows>".
+   */
+  onMove: (from: number, to: number) => string | void;
   /**
    * Move up and Move down, in place of a one-place move: for a list whose
    * rows move in groups. Answers what to say.
@@ -176,7 +186,7 @@ export function Sortable({
       if (to !== from && rows[from] && rows[to]) {
         const label = rows[from]!.label;
         resetPending.current = true;
-        onMove(from, to);
+        const said = onMove(from, to);
         // A drop the list refuses (a parent onto its own sub-item) leaves
         // the order as it was, so no redraw clears the held row: clear it
         // here, and say nothing moved by saying nothing.
@@ -189,7 +199,7 @@ export function Sortable({
           }
           selectionHaptic();
           AccessibilityInfo.announceForAccessibility(
-            SORTABLE_WORDS.movedTo(label, to + 1, rows.length),
+            said || SORTABLE_WORDS.movedTo(label, to + 1, rows.length),
           );
         });
         return;
@@ -333,10 +343,10 @@ function SortableRowView({
   const moves =
     movable && !waiting
       ? [
-          ...(index > 0
+          ...((row.steps ? row.steps.up : index > 0)
             ? [{ name: "moveUp", label: SORTABLE_WORDS.moveUp }]
             : []),
-          ...(index < count - 1
+          ...((row.steps ? row.steps.down : index < count - 1)
             ? [{ name: "moveDown", label: SORTABLE_WORDS.moveDown }]
             : []),
         ]
