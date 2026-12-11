@@ -22,12 +22,19 @@ import { ZONE } from "./day.js";
 import { RUNNING_STARTS, runningCutoffs } from "./session-ties.js";
 import { DEFAULT_METER_STOPS, keepsRoom, meterStopsOf, METER_STOPS_KEY, type MeterStops } from "./settings.js";
 
-/** The kinds pacing learns a figure for: a build (and a resumed one), a fix, and the rest (a plan, an investigation, an answer). */
-export type PaceKind = "build" | "chore" | "plan";
+/**
+ * The kinds pacing learns a figure for: a build (and a resumed one), a fix, and the rest (a plan, an investigation, an answer).
+ * A deep start (#7010) runs a stronger model that spends the window faster, so its build and its plan are learned apart and
+ * do not skew the standard figures.
+ */
+export type PaceKind = "build" | "chore" | "plan" | "deep_build" | "deep_plan";
 
-export const paceKind = (kind: string, resumes: string | null = null): PaceKind =>
+export const paceKind = (kind: string, resumes: string | null = null, depth: string | null = "standard"): PaceKind => {
   // A scheduled job (#7584) reads much of the board, so it is paced as a build.
-  kind === "build" || kind === "job" || (kind === "resume" && resumes === "build") ? "build" : kind === "chore" ? "chore" : "plan";
+  const base = kind === "build" || kind === "job" || (kind === "resume" && resumes === "build") ? "build" : kind === "chore" ? "chore" : "plan";
+  // Only a plan, a build and their resumes are ever deep (starts.ts `depthOf`).
+  return depth === "deep" && base !== "chore" ? (base === "build" ? "deep_build" : "deep_plan") : base;
+};
 
 /** What a start of a kind uses of a 5-hour window, in percent, and how long it runs, in minutes. */
 export interface Expected {
@@ -46,6 +53,9 @@ export const DEFAULT_USE: Readonly<Record<PaceKind, Expected>> = {
   build: { use: 22, minutes: 75, learnedFrom: 0 },
   chore: { use: 8, minutes: 20, learnedFrom: 0 },
   plan: { use: 4, minutes: 15, learnedFrom: 0 },
+  // Estimates until LEARN_LEAST deep runs finish: half again a standard one's use, a little longer.
+  deep_build: { use: 33, minutes: 90, learnedFrom: 0 },
+  deep_plan: { use: 6, minutes: 20, learnedFrom: 0 },
 };
 
 /** How many finished starts of a kind its learned figure needs before it replaces the default. */
@@ -133,7 +143,7 @@ const median = (values: readonly number[]) => {
  * at or after its end), the median of each; a kind with fewer than LEARN_LEAST keeps its default.
  */
 export function learn(history: ReadonlyMap<string, { readings: readonly Reading[]; spans: readonly Span[] }>): Record<PaceKind, Expected> {
-  const seen: Record<PaceKind, { use: number; minutes: number }[]> = { build: [], chore: [], plan: [] };
+  const seen: Record<PaceKind, { use: number; minutes: number }[]> = { build: [], chore: [], plan: [], deep_build: [], deep_plan: [] };
   for (const { readings, spans } of history.values()) {
     if (readings.length < 2) continue;
     const used = attribute(readings, spans);
@@ -148,7 +158,7 @@ export function learn(history: ReadonlyMap<string, { readings: readonly Reading[
     seen[kind].length >= LEARN_LEAST
       ? { use: median(seen[kind].map((one) => one.use)), minutes: Math.max(1, median(seen[kind].map((one) => one.minutes))), learnedFrom: seen[kind].length }
       : DEFAULT_USE[kind];
-  return { build: figure("build"), chore: figure("chore"), plan: figure("plan") };
+  return { build: figure("build"), chore: figure("chore"), plan: figure("plan"), deep_build: figure("deep_build"), deep_plan: figure("deep_plan") };
 }
 
 /** A start running in an account now, and what it has used so far. */
@@ -274,6 +284,7 @@ interface SpanRow {
   id: string | number;
   kind: string;
   resumes: string | null;
+  depth: string | null;
   account_github_id: string | number;
   account_label: string;
   taken_at: Stamp;
@@ -284,14 +295,14 @@ interface SpanRow {
 /** The taken starts (tests aside) whose bound session called after `since`: each ran from when it was taken to its last call. */
 const spansSince = (db: Db, since: Date) =>
   db.query<SpanRow>(
-    "select s.id, s.kind, s.resumes, s.account_github_id, s.account_label, s.taken_at, g.last_seen_at, g.state from console.agent_starts s " +
+    "select s.id, s.kind, s.resumes, s.depth, s.account_github_id, s.account_label, s.taken_at, g.last_seen_at, g.state from console.agent_starts s " +
       "join console.agent_sessions g on g.id = s.bound_session where s.kind <> 'test' and s.taken_at is not null and g.last_seen_at > $1 and g.last_seen_at > s.taken_at",
     [since],
   );
 
 const spanOf = (row: SpanRow, now: Date, finished: boolean): Span => ({
   id: Number(row.id),
-  kind: paceKind(row.kind, row.resumes),
+  kind: paceKind(row.kind, row.resumes, row.depth),
   from: new Date(row.taken_at),
   to: finished ? new Date(row.last_seen_at) : now,
   limitHit: row.state === "limit_hit",
@@ -338,8 +349,8 @@ export async function readPacing(db: Db, now: Date, freshMinutes: number, keptOn
       "select github_id, label, limits from console.account_meters where read_at > $1 union all select null, null, value from console.settings where key = $2",
       [new Date(now.getTime() - freshMinutes * 60_000), METER_STOPS_KEY],
     ),
-    db.query<{ id: string | number; kind: string; account_github_id: string | number; account_label: string; created_at: Stamp; taken_at: Stamp | null; resumes: string | null; state: string | null }>(
-      `select r.*, s.taken_at, s.resumes from (${RUNNING_STARTS}) r join console.agent_starts s on s.id = r.id`,
+    db.query<{ id: string | number; kind: string; account_github_id: string | number; account_label: string; created_at: Stamp; taken_at: Stamp | null; resumes: string | null; depth: string | null; state: string | null }>(
+      `select r.*, s.taken_at, s.resumes, s.depth from (${RUNNING_STARTS}) r join console.agent_starts s on s.id = r.id`,
       runningCutoffs(now),
     ),
   ]);
@@ -370,7 +381,7 @@ export async function readPacing(db: Db, now: Date, freshMinutes: number, keptOn
     const reset = session.resetsAt ? new Date(session.resetsAt) : null;
     const resetsAt = reset && Number.isFinite(reset.getTime()) && reset > now ? reset : null;
     const here = running.filter((row) => paceKey(Number(row.account_github_id), row.account_label) === key);
-    const spans = here.map((row) => ({ id: Number(row.id), kind: paceKind(row.kind, row.resumes), from: new Date(row.taken_at ?? row.created_at), to: now, waiting: row.state === "waiting_for_review" }));
+    const spans = here.map((row) => ({ id: Number(row.id), kind: paceKind(row.kind, row.resumes, row.depth), from: new Date(row.taken_at ?? row.created_at), to: now, waiting: row.state === "waiting_for_review" }));
     const history = readings.filter((row) => paceKey(Number(row.github_id), row.label) === key).map((row) => ({ at: new Date(row.read_at), session: Number(row.session_percent) }));
     const beside = others.filter((row) => !runningIds.has(Number(row.id)) && paceKey(Number(row.account_github_id), row.account_label) === key).map((row) => spanOf(row, now, true));
     const used = attribute(history, [...spans, ...beside]);

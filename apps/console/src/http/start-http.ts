@@ -27,7 +27,8 @@ import { atATime } from "../settings.js";
 import { canBeStarted, queueTileOf, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
-import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type StartKind, type Starts } from "../starts.js";
+import { taskModels } from "../health.js";
+import { accountWhy, isDepth, NotStarted, type Depth, notStartable, START_KINDS, type Account, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import {
   ACCOUNTS_ADDRESS_PATH,
@@ -38,6 +39,7 @@ import {
   LIMIT_CLEAR_PATH,
   LIMIT_PATH,
   setupHref,
+  depthOf,
   setupStepOf,
   WORK_PATH,
   WORK_READ,
@@ -151,12 +153,16 @@ export function createStartRoutes(host: StartHost) {
 
   /** `GET /settings/accounts.json` (#7405): every account's row, the starts made, and the task's prompt, for this reader. */
   async function accountsRead(session: Session): Promise<AccountsData> {
-    const [accounts, made, gaps, reach, usage] = await Promise.all([starts.accounts(), starts.recent(), openGaps(db), reachOf(db), accountUsage(db, now())]);
-    // The setup's last step shows this reader's newest test in each of their own accounts.
+    const [accounts, made, gaps, reach, usage, models] = await Promise.all([starts.accounts(), starts.recent(), openGaps(db), reachOf(db), accountUsage(db, now()), taskModels(db, now())]);
+    // The setup's last step shows this reader's newest test in each of their own accounts, of each of its tasks (#7010).
     const own = accounts.filter((account) => account.githubId === session.githubId);
-    const tests = await Promise.all(own.map(async (account) => [account.label, await starts.lastTest(session, account.label)] as const));
-    const lastTests = new Map(tests.flatMap(([label, test]) => (test ? [[label, test] as const] : [])));
-    return accountsData({ accounts, starts: made, lastTests, canStore: starts.canStore(), gaps, reach, usage, reader: { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, now: now() });
+    // A deep test is read only where the account has a deep task: elsewhere there is none to show.
+    const testsOf = async (depth: Depth) => {
+      const tests = await Promise.all(own.filter((account) => depth === "standard" || account.deep).map(async (account) => [account.label, await starts.lastTest(session, account.label, depth)] as const));
+      return new Map(tests.flatMap(([label, test]) => (test ? [[label, test] as const] : [])));
+    };
+    const [lastTests, deepTests] = await Promise.all([testsOf("standard"), testsOf("deep")]);
+    return accountsData({ accounts, starts: made, lastTests, deepTests, models, canStore: starts.canStore(), gaps, reach, usage, reader: { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, now: now() });
   }
 
   /**
@@ -322,7 +328,7 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
       if (path === OLD_SETUP_PATH && !posting) {
-        redirect(response, setupHref(url.searchParams.get("label") ?? "", setupStepOf(url.searchParams.get("step")) ?? undefined));
+        redirect(response, setupHref(url.searchParams.get("label") ?? "", setupStepOf(url.searchParams.get("step")) ?? undefined, depthOf(url.searchParams.get("depth"))));
         return true;
       }
       if (path === ACCOUNTS_ADDRESS_PATH && posting) {
@@ -330,16 +336,18 @@ export function createStartRoutes(host: StartHost) {
         const label = form.get("label") ?? "";
         // Replacing is its own small dialog, which closes when saved; the setup goes on to its last step, the test.
         const replacing = form.get("from") === "replace";
+        // Which of the account's two tasks (#7010): the deep one has its own setup, over the same page.
+        const depth = depthOf(form.get("depth"));
         try {
-          await starts.setAddress(session, label, (form.get("url") ?? "").trim(), (form.get("token") ?? "").trim());
+          await starts.setAddress(session, label, (form.get("url") ?? "").trim(), (form.get("token") ?? "").trim(), depth);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           // The page keeps the address typed for another try; the token is never sent back.
           refused(request, response, 422, error.message);
           return true;
         }
-        await audit(db, "agent_start_address_set", session, { account: label });
-        await ended(request, response, replacing ? ACCOUNTS_PATH : setupHref(label, 4), "address_stored");
+        await audit(db, "agent_start_address_set", session, { account: label, depth });
+        await ended(request, response, replacing ? ACCOUNTS_PATH : setupHref(label, 4, depth), "address_stored");
         return true;
       }
       if (path === ACCOUNTS_REMOVE_PATH && posting) {
@@ -351,8 +359,9 @@ export function createStartRoutes(host: StartHost) {
           refused(request, response, 422, `Type ${label} exactly to remove its start address.`);
           return true;
         }
-        // Already gone (removed in another tab) ends the same way: no address.
-        if (await starts.removeAddress(session, label)) await audit(db, "agent_start_address_removed", session, { account: label });
+        // Already gone (removed in another tab) ends the same way: no address. The standard one takes the deep one with it (#7010).
+        const depth = depthOf(form.get("depth"));
+        if (await starts.removeAddress(session, label, depth)) await audit(db, "agent_start_address_removed", session, { account: label, depth });
         await ended(request, response, ACCOUNTS_PATH, "address_removed");
         return true;
       }
@@ -383,10 +392,12 @@ export function createStartRoutes(host: StartHost) {
         const form = await host.requireCsrf(request, session);
         const label = form.get("label") ?? "";
         // Asked from the setup's last step, the answer is shown there.
-        const back = form.get("from") === "setup" ? setupHref(label, 4) : ACCOUNTS_PATH;
+        // A test of the account's deep task tests that task (#7010).
+        const depth = depthOf(form.get("depth"));
+        const back = form.get("from") === "setup" ? setupHref(label, 4, depth) : ACCOUNTS_PATH;
         try {
-          const started = await starts.start({ kind: "test", issue: null, account: { githubId: session.githubId, label }, by: session });
-          await audit(db, "agent_started", session, { start: started.id, kind: "test", account: started.account });
+          const started = await starts.start({ kind: "test", issue: null, account: { githubId: session.githubId, label }, by: session, depth });
+          await audit(db, "agent_started", session, { start: started.id, kind: "test", account: started.account, depth });
           await ended(request, response, back, "test_started", { start: started.id }, 201);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
@@ -396,7 +407,7 @@ export function createStartRoutes(host: StartHost) {
             return true;
           }
           // One Anthropic refused is on the page as a row: this person's newest test in that account.
-          const row = await starts.lastTest(session, label);
+          const row = await starts.lastTest(session, label, depth);
           await ended(request, response, back, "test_failed", row ? { start: row.id } : {}, 201);
         }
         return true;
@@ -516,7 +527,9 @@ export function createStartRoutes(host: StartHost) {
       // its audit and every refusal are the card's own.
       const building = posting ? /^\/queue\/(\d{1,12})\/build$/.exec(path) : null;
       if (building) {
-        await host.requireCsrf(request, session);
+        const form = await host.requireCsrf(request, session);
+        // The depth a person switched the build to on its row (#7010); left out, its plan's.
+        const depth = form.get("depth");
         const owner = host.isOwner(session.githubId);
         const row = (await queue.line()).find((one) => one.id === Number(building[1]));
         const press = row && row.card !== null ? buildPress(row, await host.cards.get(row.card), { githubId: session.githubId, owner }) : null;
@@ -526,7 +539,7 @@ export function createStartRoutes(host: StartHost) {
         }
         let answered: Awaited<ReturnType<Cards["answer"]>>;
         try {
-          answered = await host.cards.answer(press.card.id, { option: press.option }, { githubId: session.githubId, login: session.login, owner });
+          answered = await host.cards.answer(press.card.id, { option: press.option, ...(isDepth(depth) ? { depth } : {}) }, { githubId: session.githubId, login: session.login, owner });
         } catch (error) {
           if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
           host.json(response, error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409, { problem: error.message });
@@ -578,13 +591,15 @@ export function createStartRoutes(host: StartHost) {
           if (live.length && !sameKindOnItsWay(live, kind)) {
             // The Roadmap offers no start on an issue an agent is on; one that arrived meanwhile is said, and its page asks.
             if (asJson) throw new NotStarted(`${liveWords(live, at)} Open #${found.number} to start another.`);
-            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
+            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}), ...(isDepth(form.get("depth")) ? { depth: form.get("depth") ?? "" } : {}) };
             await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
             return true;
           }
         }
         // Through the start queue (#7018): it starts now when a slot is free, else waits in line, and the line says so.
-        const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
+        // The depth picked in the menu (#7010); left out, a build's plan's and a plan's standard.
+        const depth = form.get("depth");
+        const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null, ...(isDepth(depth) ? { depth } : {}) });
         // It lands on its own row on Work, running or waiting (#7179), from an issue's page and from the Roadmap alike.
         // A build asked for again on the plan whose build is already in line is not refused (#7187): it lands on that row.
         // The Roadmap stays where it is and says where the start went (#7420); an issue's page lands on its row of Work.

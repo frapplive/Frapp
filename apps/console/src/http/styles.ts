@@ -97,6 +97,12 @@ svg.dots{stroke-width:3}
 .mi{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:10px;font-size:14px;font-weight:400;color:inherit;width:100%;border:0;background:none;text-align:left;white-space:nowrap}
 .mi:hover,.mi.on{background:rgba(255,255,255,.08);color:inherit}
 .mi svg{width:16px;height:16px;color:var(--mut)}
+.dp{display:flex;gap:4px;margin:0 0 6px;padding:0 0 6px;border:0;border-bottom:1px solid var(--line2)}
+.dp label{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;border-radius:9px;font-size:13px;color:var(--mut);cursor:pointer}
+.dp input{position:absolute;opacity:0;pointer-events:none}
+.dp label:has(input:checked){background:rgba(255,255,255,.08);color:inherit}
+.dp label:has(input:disabled){opacity:.45;cursor:default}
+.dp label:has(input:focus-visible){outline:2px solid var(--line2)}
 /* A scroller in floating chrome keeps a bar, thin and quiet: a dialog has no other cue that more is below. */
 .pop.wide,.dbd,.cg{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent}
 .lb{font-size:12.5px;font-weight:600;color:var(--mut);margin-bottom:6px}

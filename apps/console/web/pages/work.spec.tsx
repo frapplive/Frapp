@@ -151,6 +151,30 @@ describe("the Work page (#7420)", () => {
     expect(posts(asked)).toEqual(["POST /cards/7/answer option=1"]);
   });
 
+  /** Work with the plan's card on #1 recommending a deep build (#7010), Deep off with this reason when given. */
+  const deepData = (deepOff: string | null): WorkData => JSON.parse(JSON.stringify(DATA).replace('"id":7,', `"depth":${JSON.stringify({ recommended: "deep", deepOff })},"id":7,`)) as WorkData;
+
+  it("starts a plan's build at the depth it recommends, which the reader may switch on its card (#7010)", async () => {
+    const { asked } = await opened("/work", (path) => (path.endsWith("/answer") ? { status: 200, body: { href: "/work#row-11", notice: "#1 added" } } : { status: 200, body: {} }), deepData(null));
+    fireEvent.click(within(rowEl("issue-1")).getByRole("button", { name: "Review the plan: #1 Title issue-1" }));
+    const card = screen.getByRole("article", { name: "A thin scroll bar" });
+    const depths = within(card).getByRole("group", { name: "Build depth" });
+    expect(within(depths).getByRole("button", { name: /Deep/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(card).getByRole("button", { name: /Build it as written \(deep\)/ })).toBeTruthy();
+    fireEvent.click(within(depths).getByRole("button", { name: "Standard" }));
+    fireEvent.click(within(card).getByRole("button", { name: /^Build it as written/ }));
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /cards/7/answer option=1&depth=standard"]));
+  });
+
+  it("holds Deep off on a card, saying why, while no account has a deep task", async () => {
+    await opened("/work", undefined, deepData("No Claude account has a deep task yet. Add one in Settings, Starting agents."));
+    fireEvent.click(within(rowEl("issue-1")).getByRole("button", { name: "Review the plan: #1 Title issue-1" }));
+    const depths = within(screen.getByRole("article", { name: "A thin scroll bar" })).getByRole("group", { name: "Build depth" });
+    const deep = within(depths).getByRole("button", { name: /Deep/ }) as HTMLButtonElement;
+    expect([deep.disabled, deep.title]).toEqual([true, "No Claude account has a deep task yet. Add one in Settings, Starting agents."]);
+    expect(within(depths).getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("starts a fix at once and draws its chip in the button's place; Merge opens GitHub in a new tab", async () => {
     const chip = { words: "Starting in Account A", symbol: "run" as const, href: "/work#row-50", open: true };
     // The next read says what the press's answer said: the chip, and no button while the fix is open.

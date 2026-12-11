@@ -8,7 +8,7 @@
 import { answerOf, mayAnswer, type Card, type ChangeState } from "../cards.js";
 import { OPTION_LEADS_WORD, type Symbol } from "../facts.js";
 import type { Person } from "../home.js";
-import { GIVE_BACK_MINUTES } from "../starts.js";
+import { GIVE_BACK_MINUTES, noDeepWords } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { WORK_PATH, workCardHref, workIssueHref, type DecisionCard } from "../../web/routes.js";
 import { markdown } from "./markdown.js";
@@ -103,6 +103,8 @@ export function cardView(card: Card, reader: Pick<Person, "githubId" | "owner"> 
       .sort((a, b) => Number(b.recommended) - Number(a.recommended)),
     planHtml: card.planBody ? markdown(card.planBody) : null,
     answeredBy: reader && !mayAnswer(card, reader) ? `${card.byLogin}, whose account asked, or the owner answers this.` : null,
+    // A build's depth (#7010), switchable on the card while some account has a deep task.
+    depth: card.planId !== null && card.options.some((option) => option.builds) ? { recommended: card.planDepth, deepOff: card.deepReady ? null : noDeepWords(null) } : null,
   };
 }
 

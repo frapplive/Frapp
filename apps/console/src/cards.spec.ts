@@ -372,6 +372,22 @@ describe("answering a card", () => {
     expect(rows).toEqual([{ actor_login: OWNER.login, detail: { card: card?.id, issue: 1, option: 1, typed: false, start: answered.started?.id } }]);
   });
 
+  it("builds at the depth the plan recommends, or the one the person switched to on the card (#7010)", async () => {
+    const { run, cards, fired, starts } = await desk();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_A, "deep");
+    await run("post_plan", "planner", { issue: 1, plan: "Rebuild the queue.", depth: "deep" });
+    const [card] = await cards.open();
+    expect(card).toMatchObject({ planDepth: "deep", deepReady: true });
+    // Switched to standard, the build fires the standard task.
+    await cards.answer(card?.id ?? 0, { option: 0, depth: "standard" }, { ...owner, owner: true });
+    expect(fired.map((one) => one.url)).toEqual([URL_A]);
+    // Not switched, it fires the deep one.
+    await run("post_plan", "planner-2", { issue: 2, plan: "Rebuild it again.", depth: "deep" });
+    const [second] = await cards.open();
+    await cards.answer(second?.id ?? 0, { option: 0 }, { ...owner, owner: true });
+    expect(fired.map((one) => one.url)).toEqual([URL_A, URL_B]);
+  });
+
   it("answers once when two presses arrive at the same moment", async () => {
     const { run, cards, fired } = await desk();
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
@@ -1165,7 +1181,7 @@ describe("a start on the saved prompt", () => {
     expect((await starts.accounts()).find((one) => one.label === "Account A")?.promptVersion).toBeNull();
     const made = await starts.start({ kind: "plan", issue: 1, account: A, by: owner });
     expect(await run("check_in", "planner", { issue: 1, state: "starting", connectors: ["Sentry"] })).toMatchObject({ checked_in: true });
-    expect(await run("get_start", "planner", { start: made.id, prompt_version: PROMPT_VERSION })).toEqual({ start: made.id, kind: "plan", steps: START_STEPS.plan, issue: 1, channel: null, message: null, model: MODEL_ASK });
+    expect(await run("get_start", "planner", { start: made.id, prompt_version: PROMPT_VERSION })).toEqual({ start: made.id, kind: "plan", depth: "standard", steps: START_STEPS.plan, issue: 1, channel: null, message: null, model: MODEL_ASK });
     expect(await run("get_issue", "planner", { number: 1 })).toMatchObject({ number: 1 });
     expect(await run("post_plan", "planner", { issue: 1, plan: "Change the one line." })).toMatchObject({ issue: 1, state: "waiting" });
     expect((await starts.accounts()).find((one) => one.label === "Account A")).toMatchObject({ promptVersion: PROMPT_VERSION });

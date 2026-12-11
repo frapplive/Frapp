@@ -77,6 +77,8 @@ const card = {
   bySession: null,
   planId: 195,
   planBody: "The plan.",
+  planDepth: "standard",
+  deepReady: false,
   question: "Build it?",
   options: [
     {
