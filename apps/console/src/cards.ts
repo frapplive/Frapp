@@ -328,7 +328,11 @@ export interface Answerer extends Actor {
 
 /** The option picked, counted from 0, or the words typed under "Something else". */
 /** With an option, the depth its build runs at when the person switched it (#7010). */
-type CardPick = ({ option: number; depth?: Depth } | { text: string }) & { said?: string | null };
+/**
+ * `heldStaysOpen`: a build picked on a held issue is refused and the card stays open, as any other refusal (#7035). Set by
+ * the answers no person picked one by one (Start all, an epic's go), so the card still waits for a person once the hold ends.
+ */
+type CardPick = ({ option: number; depth?: Depth; heldStaysOpen?: boolean } | { text: string }) & { said?: string | null };
 
 /** The most a relayed answer's `said` keeps: a link to the person's message, or their words (#7019). */
 export const SAID_MOST = 1_000;
@@ -649,12 +653,13 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       const relay = by.agent ? { connectionId: by.agent.connectionId, label: by.agent.label } : null;
       const picksBuild = option !== null && card.options[option]?.builds === true && card.planId !== null;
       // A build picked on a held issue (#7035): the pick is kept and the card answered, and nothing starts. The plan still
-      // waits, so it is built from the issue's page once the hold is released. Any other refusal takes nothing.
+      // waits, so it is built from the issue's page once the hold is released. Any other refusal takes nothing, and so does
+      // a hold when the answer was not one person's pick of this card (`heldStaysOpen`).
       let notStarted: string | null = null;
       if (picksBuild && card.state === "open") {
         const found = await readItem(db, card.issue);
         const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
-        if (refusal && found && refusal === onHoldWords(found.number, found.hold)) notStarted = refusal;
+        if (refusal && found && refusal === onHoldWords(found.number, found.hold) && !("heldStaysOpen" in pick && pick.heldStaysOpen)) notStarted = refusal;
         else if (refusal) throw new NotStarted(refusal);
       }
       const builds = picksBuild && notStarted === null;

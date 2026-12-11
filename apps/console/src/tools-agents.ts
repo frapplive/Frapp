@@ -164,7 +164,7 @@ async function buildOnGo(context: ToolContext, go: Go, plan: number): Promise<{ 
   const giver = personFor({ allowlist: context.people }, { githubId: go.byGithubId, login: go.byLogin });
   if (!mayAnswer(card, giver)) return { used: false, on: go.issue, why: `${go.byLogin} may not answer a card from this account, so it waits for a person.` };
   try {
-    const answered = await context.cards.answer(card.id, { option }, { githubId: giver.githubId, login: giver.login, owner: giver.owner, go: go.id });
+    const answered = await context.cards.answer(card.id, { option, heldStaysOpen: true }, { githubId: giver.githubId, login: giver.login, owner: giver.owner, go: go.id });
     if (!answered.done) return { used: false, on: go.issue, why: "Its card was already answered." };
     return { used: true, on: go.issue, by: go.byLogin, state: answered.started ? "started" : "waiting" };
   } catch (error) {
