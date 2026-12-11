@@ -54,40 +54,8 @@ export async function assertZipUnpackedWithinLimit(
   maxBytes = MAX_UNPACKED_BYTES,
   maxEntries = MAX_ZIP_ENTRIES,
 ): Promise<void> {
-  const zip = await JSZip.loadAsync(bytes);
-  const entries = Object.values(zip.files);
-  if (entries.length > maxEntries) throw new OfficeFileTooLarge();
-
-  let unpacked = 0;
-  for (const entry of entries) {
-    if (entry.dir) continue;
-    await new Promise<void>((resolve, reject) => {
-      let settled = false;
-      const finish = (error?: Error) => {
-        if (settled) return;
-        settled = true;
-        if (error !== undefined) reject(error);
-        else resolve();
-      };
-      const stream = entry.nodeStream('nodebuffer') as NodeJS.ReadableStream & {
-        pause(): void;
-        destroy?(): void;
-      };
-      stream.on('data', (chunk: Buffer) => {
-        if (settled) return;
-        unpacked += chunk.length;
-        if (unpacked > maxBytes) {
-          stream.pause();
-          stream.destroy?.();
-          finish(new OfficeFileTooLarge());
-        }
-      });
-      stream.on('error', (error: unknown) =>
-        finish(error instanceof Error ? error : new Error(String(error))),
-      );
-      stream.on('end', () => finish());
-    });
-  }
+  const pkg = await Package.open(bytes, maxBytes, maxEntries);
+  await pkg.verifyAllEntries();
 }
 
 /** Every descendant with this local name, whatever its namespace prefix. */
@@ -120,10 +88,21 @@ function parse(xml: string): Element | null {
 class Package {
   private unpacked = 0;
 
-  private constructor(private readonly zip: JSZip) {}
+  private constructor(
+    private readonly zip: JSZip,
+    private readonly maxBytes: number,
+  ) {}
 
-  static async open(bytes: Uint8Array): Promise<Package> {
-    return new Package(await JSZip.loadAsync(bytes));
+  static async open(
+    bytes: Uint8Array,
+    maxBytes = MAX_UNPACKED_BYTES,
+    maxEntries = MAX_ZIP_ENTRIES,
+  ): Promise<Package> {
+    const zip = await JSZip.loadAsync(bytes);
+    if (Object.values(zip.files).length > maxEntries) {
+      throw new OfficeFileTooLarge();
+    }
+    return new Package(zip, maxBytes);
   }
 
   has(path: string): boolean {
@@ -137,36 +116,71 @@ class Package {
   }
 
   /**
+   * Streams one entry, counting actual inflated bytes against `partMax` and
+   * the package's cumulative `maxBytes`, stopping immediately if either is
+   * exceeded.
+   */
+  private streamEntry(
+    file: JSZip.JSZipObject,
+    partMax: number,
+    onChunk?: (chunk: Buffer) => void,
+  ): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let part = 0;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        if (error !== undefined) reject(error);
+        else resolve();
+      };
+      const stream = file.nodeStream('nodebuffer') as NodeJS.ReadableStream & {
+        pause(): void;
+        destroy?(): void;
+      };
+      stream.on('data', (chunk: Buffer) => {
+        if (settled) return;
+        part += chunk.length;
+        this.unpacked += chunk.length;
+        if (part > partMax || this.unpacked > this.maxBytes) {
+          stream.pause();
+          stream.destroy?.();
+          finish(new OfficeFileTooLarge());
+          return;
+        }
+        onChunk?.(chunk);
+      });
+      stream.on('error', (error: unknown) =>
+        finish(error instanceof Error ? error : new Error(String(error))),
+      );
+      stream.on('end', () => finish());
+    });
+  }
+
+  /** Streams every non-directory entry without buffering to enforce `maxBytes`. */
+  async verifyAllEntries(): Promise<void> {
+    for (const entry of Object.values(this.zip.files)) {
+      if (entry.dir) continue;
+      await this.streamEntry(entry, this.maxBytes);
+    }
+  }
+
+  /**
    * A part's text, counted as it inflates, against the file's total and
    * `partMax`: a few kilobytes of zip can unpack to gigabytes, so the read
    * stops at the limit rather than after.
    */
-  text(path: string, partMax = MAX_UNPACKED_BYTES): Promise<string | null> {
+  async text(
+    path: string,
+    partMax = MAX_UNPACKED_BYTES,
+  ): Promise<string | null> {
     const file = this.zip.file(path);
-    if (!file) return Promise.resolve(null);
-    return new Promise((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      let part = 0;
-      const stream = file.nodeStream('nodebuffer');
-      stream.on('data', (chunk: Buffer) => {
-        part += chunk.length;
-        this.unpacked += chunk.length;
-        if (part > partMax || this.unpacked > MAX_UNPACKED_BYTES) {
-          (stream as NodeJS.ReadableStream & { pause(): void }).pause();
-          reject(new OfficeFileTooLarge());
-          return;
-        }
-        chunks.push(chunk);
-      });
-      stream.on('error', reject);
-      stream.on('end', () =>
-        resolve(
-          Buffer.concat(chunks)
-            .toString('utf8')
-            .replace(/^\uFEFF/, ''),
-        ),
-      );
-    });
+    if (!file) return null;
+    const chunks: Buffer[] = [];
+    await this.streamEntry(file, partMax, (chunk) => chunks.push(chunk));
+    return Buffer.concat(chunks)
+      .toString('utf8')
+      .replace(/^\uFEFF/, '');
   }
 
   /** A part's relationships, id to the target's path inside the zip. */

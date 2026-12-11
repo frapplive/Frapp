@@ -1,5 +1,5 @@
+import { Worker } from 'node:worker_threads';
 import { Injectable } from '@nestjs/common';
-import { extractRawText } from 'mammoth';
 import {
   DOCUMENT_TEXT_EXTRACT_MAX_BYTES,
   type ExtractedDocumentText,
@@ -19,6 +19,71 @@ export const EXTRACT_MAX_BYTES = DOCUMENT_TEXT_EXTRACT_MAX_BYTES;
 export const EXTRACT_MAX_PAGES = 500;
 /** About 375,000 tokens: more text than this from one file is skipped. */
 const EXTRACT_MAX_CHARS = 1_500_000;
+/**
+ * Heap cap for the Word parser worker: mammoth builds a DOM and document tree
+ * in memory, so running it in a bounded worker prevents a dense XML part from
+ * exhausting the API process.
+ */
+const DOCX_WORKER_MAX_OLD_GENERATION_MB = 128;
+const DOCX_WORKER_MAX_YOUNG_GENERATION_MB = 16;
+
+type DocxWorkerResponse =
+  { ok: true; value: string } | { ok: false; message: string };
+
+const DOCX_WORKER_SCRIPT = `
+const { parentPort, workerData } = require('node:worker_threads');
+const { extractRawText } = require(workerData.mammothPath);
+extractRawText({ buffer: Buffer.from(workerData.bytes) })
+  .then((result) => parentPort.postMessage({ ok: true, value: result.value }))
+  .catch((error) =>
+    parentPort.postMessage({
+      ok: false,
+      message: error instanceof Error ? error.message : String(error),
+    }),
+  );
+`;
+
+function extractDocxTextInWorker(bytes: Uint8Array): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(DOCX_WORKER_SCRIPT, {
+      eval: true,
+      workerData: {
+        bytes,
+        mammothPath: require.resolve('mammoth'),
+      },
+      resourceLimits: {
+        maxOldGenerationSizeMb: DOCX_WORKER_MAX_OLD_GENERATION_MB,
+        maxYoungGenerationSizeMb: DOCX_WORKER_MAX_YOUNG_GENERATION_MB,
+      },
+    });
+    let settled = false;
+    const settle = (fn: () => void) => {
+      if (settled) return;
+      settled = true;
+      void worker.terminate().finally(fn);
+    };
+    worker.on('message', (msg: DocxWorkerResponse) => {
+      settle(() => {
+        if (msg.ok) resolve(msg.value);
+        else reject(new Error(msg.message));
+      });
+    });
+    worker.on('error', (error: NodeJS.ErrnoException) => {
+      settle(() => {
+        if (error.code === 'ERR_WORKER_OUT_OF_MEMORY') {
+          reject(new OfficeFileTooLarge());
+        } else {
+          reject(error);
+        }
+      });
+    });
+    worker.on('exit', (code) => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`Word parser worker exited with code ${code}`));
+    });
+  });
+}
 
 const DOCX_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -155,7 +220,6 @@ export class DocumentTextExtractor implements IDocumentTextExtractor {
 
   private async docxText(bytes: Uint8Array): Promise<string> {
     await assertZipUnpackedWithinLimit(bytes);
-    const result = await extractRawText({ buffer: Buffer.from(bytes) });
-    return result.value;
+    return extractDocxTextInWorker(bytes);
   }
 }

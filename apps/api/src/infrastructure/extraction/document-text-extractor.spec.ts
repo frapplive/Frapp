@@ -306,7 +306,7 @@ describe('DocumentTextExtractor', () => {
     ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
   });
 
-  it('skips a Word document whose ZIP unpacks past the limit before mammoth inflates it', async () => {
+  it('skips a Word document whose ZIP unpacks past the limit', async () => {
     const padding = ' '.repeat(40 * 1024 * 1024);
     const archive = new JSZip();
     archive.file(
@@ -321,23 +321,52 @@ describe('DocumentTextExtractor', () => {
       'word/document.xml',
       `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p><!--${padding}--></w:body></w:document>`,
     );
-    const bomb = await archive.generateAsync({
+    const oversized = await archive.generateAsync({
       type: 'uint8array',
       compression: 'DEFLATE',
       compressionOptions: { level: 9 },
     });
-    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
+    expect(oversized.byteLength).toBeLessThan(1024 * 1024);
     await expect(
       extractor.extract({
-        bytes: bomb,
+        bytes: oversized,
         contentType: DOCX_TYPE,
-        fileName: 'bomb.docx',
+        fileName: 'oversized.docx',
+      }),
+    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+  });
+
+  it('skips a small Word archive whose XML holds too many tiny elements for the parser memory cap', async () => {
+    const archive = new JSZip();
+    archive.file(
+      '[Content_Types].xml',
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    );
+    archive.file(
+      '_rels/.rels',
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    );
+    archive.file(
+      'word/document.xml',
+      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${'<a/>'.repeat(262_144)}</w:body></w:document>`,
+    );
+    const dense = await archive.generateAsync({
+      type: 'uint8array',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 9 },
+    });
+    expect(dense.byteLength).toBeLessThan(10 * 1024);
+    await expect(
+      extractor.extract({
+        bytes: dense,
+        contentType: DOCX_TYPE,
+        fileName: 'dense.docx',
       }),
     ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
   });
 
   it('skips a Word document whose cumulative entries or entry count exceed the ZIP limits', async () => {
-    const multiPartBomb = await zip({
+    const multiPart = await zip({
       '[Content_Types].xml': '<Types/>',
       'word/document.xml':
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hi</w:t></w:r></w:p></w:body></w:document>',
@@ -345,10 +374,10 @@ describe('DocumentTextExtractor', () => {
       'word/media/part2.bin': ' '.repeat(12 * 1024 * 1024),
       'word/media/part3.bin': ' '.repeat(12 * 1024 * 1024),
     });
-    expect(multiPartBomb.byteLength).toBeLessThan(1024 * 1024);
+    expect(multiPart.byteLength).toBeLessThan(1024 * 1024);
     await expect(
       extractor.extract({
-        bytes: multiPartBomb,
+        bytes: multiPart,
         contentType: DOCX_TYPE,
         fileName: 'multi-part.docx',
       }),
