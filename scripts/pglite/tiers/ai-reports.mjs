@@ -94,6 +94,9 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
     // Whose channel messages an Ask History answer read: member ids, so the
     // answer can be taken out when one stops sharing (20261208180921).
     "ai_ask_conversation_turns.chat_author_ids",
+    // The cards an Ask History turn ended in or came with: suggestion ids,
+    // so the list can say what a chat made (20261211161622, #7369).
+    "ai_ask_conversation_turns.suggestion_ids",
     "ai_ask_feedback.rating",
     "ai_ask_feedback.reason",
     "ai_ask_trace_steps.kind",
