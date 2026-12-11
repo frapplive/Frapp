@@ -956,6 +956,22 @@ describe("the pages for starting agents", () => {
     expect((await post("/settings/accounts/test", { label: "Account A", csrf: "guessed" })).status).toBe(403);
   });
 
+  it("offer an issue's page a Standard/Deep switch, Deep off with the reason until a deep task is stored, and start at the depth picked (#7010)", async () => {
+    const { db, post, read, fired } = await app();
+    await connection(db, OWNER, "Account A");
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const before = (await read("/issues/1")).html;
+    expect(before).toContain('<input type="radio" name="depth" value="standard" checked>');
+    expect(before).toContain('title="No Claude account has a deep task yet. Add one in Settings, Starting agents."><input type="radio" name="depth" value="deep" disabled>');
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    expect((await read("/issues/1")).html).toContain('<input type="radio" name="depth" value="deep">');
+    const planned = await post("/issues/1/start", { kind: "plan", account: "", depth: "deep" });
+    expect(planned.status).toBe(303);
+    expect(fired.at(-1)?.url).toBe(URL_B);
+    expect((await read("/issues/1")).text).toContain("Plan start 1 · Deep · Account A");
+  });
+
   it("start a plan from an issue's page, then the build once a plan waits", async () => {
     const { db, post, read, fired, running: app_ } = await app();
     const a = await connection(db, OWNER, "Account A");
@@ -1407,6 +1423,36 @@ describe("a deep start (#7010)", () => {
     // The same starts on the standard task would make it silent.
     await db.query("update console.agent_starts set depth = 'standard'");
     expect((await starts.accounts())[0]?.silentSince).toEqual(NOON);
+  });
+
+  it("gives back a deep build only while its own task runs the current prompt", async () => {
+    const { db, starts } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    // The standard task runs the current prompt; the deep one has reported none.
+    await db.query("update console.agent_start_addresses set prompt_version = $1 where depth = 'standard'", [PROMPT_VERSION]);
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    expect(built.depth).toBe("deep");
+    const later = new Date(NOON.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, later)).toEqual([]);
+    await db.query("update console.agent_start_addresses set prompt_version = $1 where depth = 'deep'", [PROMPT_VERSION]);
+    expect(await giveBack(db, later)).toEqual([{ start: built.id, issue: 1, plan }]);
+  });
+
+  it("resumes a deep start on the deep task, reading its depth from the start it picks up", async () => {
+    const { db, starts, fired } = await standardOnly();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_B, "deep");
+    await db.query("update console.agent_start_addresses set prompt_version = $1", [PROMPT_VERSION]);
+    const plan = await starts.planPosted(1, "Rebuild the queue.", { ...owner, label: "Account A", session: "planner" }, undefined, "deep");
+    const built = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    await db.query("update console.agent_starts set taken_at = created_at");
+    const { rows } = await db.query<{ id: string | number }>(
+      "insert into console.agent_cards (issue, by_github_id, by_login, by_label, question, options, reason, created_at, state, answer_option, answered_by_github_id, answered_by_login, answered_at) " +
+        "values (1, $1, $2, 'Account A', 'Which?', '[{\"label\":\"A\",\"effect\":\"A.\",\"recommended\":true,\"builds\":false},{\"label\":\"B\",\"effect\":\"B.\",\"recommended\":false,\"builds\":false}]'::jsonb, 'Why.', $3, 'answered', 0, $1, $2, $3) returning id",
+      [OWNER.id, OWNER.login, NOON],
+    );
+    const resumed = await starts.start({ kind: "resume", issue: 1, account: null, by: owner, card: Number(rows[0]?.id), resumesStart: built.id });
+    expect([resumed.depth, fired.at(-1)?.url]).toEqual(["deep", URL_B]);
   });
 
   it("refuses the same task's address for both depths, either way round", async () => {

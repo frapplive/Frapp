@@ -371,6 +371,22 @@ describe("answering a card", () => {
     expect(rows).toEqual([{ actor_login: OWNER.login, detail: { card: card?.id, issue: 1, option: 1, typed: false, start: answered.started?.id } }]);
   });
 
+  it("builds at the depth the plan recommends, or the one the person switched to on the card (#7010)", async () => {
+    const { run, cards, fired, starts } = await desk();
+    await starts.setAddress(owner, "Account A", URL_B, TOKEN_A, "deep");
+    await run("post_plan", "planner", { issue: 1, plan: "Rebuild the queue.", depth: "deep" });
+    const [card] = await cards.open();
+    expect(card).toMatchObject({ planDepth: "deep", deepReady: true });
+    // Switched to standard, the build fires the standard task.
+    await cards.answer(card?.id ?? 0, { option: 0, depth: "standard" }, { ...owner, owner: true });
+    expect(fired.map((one) => one.url)).toEqual([URL_A]);
+    // Not switched, it fires the deep one.
+    await run("post_plan", "planner-2", { issue: 2, plan: "Rebuild it again.", depth: "deep" });
+    const [second] = await cards.open();
+    await cards.answer(second?.id ?? 0, { option: 0 }, { ...owner, owner: true });
+    expect(fired.map((one) => one.url)).toEqual([URL_A, URL_B]);
+  });
+
   it("answers once when two presses arrive at the same moment", async () => {
     const { run, cards, fired } = await desk();
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
