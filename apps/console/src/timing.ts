@@ -39,8 +39,9 @@ export interface Meter {
   /** How many waits on GitHub the request made (#7665): a page should make none. */
   ghCalls: number;
   /**
-   * Time its queries spent waiting for a free database connection before they were sent (#7665), added up. Part of
-   * `db`: a request whose queries queue behind others' for the pool shows it here, not as a slow database.
+   * Time its queries spent waiting for a free database connection before they were sent (#7665), added up over its
+   * queries: ten queries that each waited 100 ms say 1,000 ms, more than the request took. A request whose queries
+   * queue behind others' for the pool shows it here, not as a slow database.
    */
   poolMs: number;
   /** What is in flight now, and since when each kind has been. */
@@ -161,8 +162,8 @@ const poolWaits: number[] = [];
 
 /**
  * A query waited `ms` for a free connection of the pool (db.ts `connect`). Added to the current request's meter, and kept
- * for Speed's stats whoever asked: five connections shared by the pages, the agents' calls and the background jobs queue
- * up when they are all in use, and that wait is otherwise read as a slow database.
+ * for Speed's stats whoever asked: the pool's connections (db.ts `connect`) are shared by the pages, the agents' calls and
+ * the background jobs, which queue up when they are all in use, and that wait is otherwise read as a slow database.
  */
 export function poolWaited(ms: number): void {
   const meter = meters.getStore();
@@ -174,8 +175,7 @@ export function poolWaited(ms: number): void {
 /** The waits for a connection as Speed says them: the middle one and the slowest 5%, or null before any query. */
 export function poolWaitsRead(): { medianMs: number; p95Ms: number; count: number } | null {
   if (!poolWaits.length) return null;
-  const sorted = [...poolWaits].sort((a, b) => a - b);
-  return { medianMs: round(median(sorted)), p95Ms: round(sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] as number), count: sorted.length };
+  return { medianMs: round(median(poolWaits)), p95Ms: round(p95(poolWaits)), count: poolWaits.length };
 }
 
 /** Runs `work` outside any request's meter: a read that may outlive the request that started it. */
@@ -205,7 +205,7 @@ const round = (ms: number) => Math.round(ms * 10) / 10;
 /** The `Server-Timing` header for a meter, as it stands at `at`: numbers and fixed names only. */
 export function serverTiming(meter: Meter, at: number = meter.clock()): string {
   const { total, db, gh, other } = walls(meter, at);
-  return `total;dur=${round(total)}, db;dur=${round(db)};desc="${meter.queries} queries, ${meter.waves} waves", pool;dur=${round(meter.poolMs)}, gh;dur=${round(gh)};desc="${meter.ghCalls} calls", other;dur=${round(other)}`;
+  return `total;dur=${round(total)}, db;dur=${round(db)};desc="${meter.queries} queries, ${meter.waves} waves", pool;dur=${round(meter.poolMs)};desc="added up over its queries", gh;dur=${round(gh)};desc="${meter.ghCalls} calls", other;dur=${round(other)}`;
 }
 
 /** The fields the request's log line carries. */
@@ -273,6 +273,12 @@ export const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
+};
+
+/** The slowest 5%: the value under which 95% of them sit. Callers pass at least one. Speed's every "slowest 5%" of the console's own is this. */
+export const p95 = (values: readonly number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] as number;
 };
 
 /** The event loop's delay over the last full window: its 99th percentile and its worst, in milliseconds. */

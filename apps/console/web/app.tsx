@@ -34,9 +34,13 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
  * whole, and a slower one draws it at once with a skeleton where its content will be (shell.tsx), so a click never
  * leaves the last page up while the server works. A read that fails still shows the page, which says so itself.
  *
+ * An address that names a place on its page (`#error-…`, `#calls`) waits for its read whole, so ScrollRestoration
+ * has the place to land on. `hashOf` is the fragment of the address being opened, which the loader's request does not
+ * carry (main.tsx reads it from the router).
+ *
  * Each loader also says an open begins (opens.ts), so Health › Speed can say how long people wait.
  */
-export function routesFor(client: QueryClient): RouteObject[] {
+export function routesFor(client: QueryClient, hashOf: () => string = () => ""): RouteObject[] {
   return [
     {
       Component: Shell,
@@ -48,18 +52,22 @@ export function routesFor(client: QueryClient): RouteObject[] {
           const url = new URL(request.url);
           const query = queryOf(route.read(url.searchParams, url.pathname));
           const kept = client.getQueryData(query.queryKey) !== undefined;
-          const first = openBegins(route.id, query.queryKey, kept) === "load";
+          openBegins(route.id, query.queryKey, kept);
           const read = client.ensureQueryData(query).catch(() => null);
           if (kept) return null;
-          // A full load of an address that names a row (a link to an error, `#error-…`) waits for the rows, so
-          // ScrollRestoration has them to land on. A click to one in the app is Work's, which lands once its rows come.
-          await (first && window.location.hash ? read : Promise.race([read, wait(SKELETON_AFTER_MS)]));
+          await (hashOf() ? read : Promise.race([read, wait(SKELETON_AFTER_MS)]));
           return null;
         },
       })),
     },
   ];
 }
+
+/** The fragment of the address `router` is opening: the one it is on its way to, or on a first load the one it starts at. */
+export const hashGoingTo = (router: () => DataRouter | undefined) => () => {
+  const state = router()?.state;
+  return (state?.navigation.location ?? state?.location)?.hash ?? "";
+};
 
 export function App({ client, router }: { client: QueryClient; router: DataRouter }) {
   return (

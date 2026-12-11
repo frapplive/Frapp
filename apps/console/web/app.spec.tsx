@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { leave } from "./api.js";
+import { resetOpens, send } from "./opens.js";
 import { kindOf } from "./link.js";
 import type { FindData, ShellData } from "./routes.js";
 import { BAR_AFTER_MS } from "./shell/top-bar.js";
@@ -258,6 +259,56 @@ describe("a page whose read is slow (#7665)", () => {
     expect(screen.queryByRole("link", { name: /Sign-in page/ })).toBeNull();
     land(new Response(JSON.stringify({ rows: [], from: "Nov 12", to: "Dec 11" })));
     await waitFor(() => expect(screen.queryByRole("status", { name: "Loading" })).toBeNull());
+  });
+
+  it("waits for the read of an address that names a place on its page, so there is a place to land on", async () => {
+    let land: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => (url === "/health/uptime.json" ? new Promise<Response>((resolve) => (land = resolve)) : Promise.resolve(new Response(JSON.stringify(url === "/shell.json" ? SHELL : found("Sign-in page")))))),
+    );
+    liveStream();
+    const { router } = drawApp("/find?q=sign-in");
+    await screen.findByRole("link", { name: /Sign-in page/ });
+    await act(async () => {
+      void router.navigate("/health/uptime#row-1");
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+    // Past the skeleton's wait, the page before is still up: no skeleton, since the place is not there to land on yet.
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+    expect(screen.getByRole("link", { name: /Sign-in page/ })).toBeTruthy();
+    land(new Response(JSON.stringify({ rows: [], from: "Nov 12", to: "Dec 11" })));
+    await waitFor(() => expect(screen.queryByRole("link", { name: /Sign-in page/ })).toBeNull());
+  });
+
+  it("measures each open and sends it, numbers and the page's id only (#7665)", async () => {
+    resetOpens();
+    const sent: URLSearchParams[] = [];
+    vi.stubGlobal("navigator", { ...navigator, sendBeacon: (_url: string, body: URLSearchParams) => (sent.push(body), true) });
+    answer(READS);
+    liveStream();
+    const { router } = drawApp("/find?q=sign-in");
+    await screen.findByRole("link", { name: /Sign-in page/ });
+    await act(async () => {
+      void router.navigate("/find?q=nothing");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    await waitFor(() => {
+      send();
+      expect(sent.flatMap((body) => JSON.parse(body.get("opens") ?? "[]") as { route: string; kind: string }[]).map((one) => `${one.route}/${one.kind}`)).toEqual(expect.arrayContaining(["find/load", "find/first"]));
+    });
+    expect(sent[0]?.get("opens")).not.toContain("sign-in");
+  });
+});
+
+describe("the sidebar's places", () => {
+  it("are loaded ahead once the first page is drawn and the browser is idle (#7665)", async () => {
+    vi.stubGlobal("requestIdleCallback", (done: () => void) => (done(), 1));
+    vi.stubGlobal("cancelIdleCallback", () => {});
+    const asked = answer(READS);
+    liveStream();
+    drawApp("/find?q=sign-in");
+    await waitFor(() => expect(asked).toEqual(expect.arrayContaining(["/work.json", "/health.json"])));
   });
 });
 

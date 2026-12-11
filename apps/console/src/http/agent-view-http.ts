@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
-import { agentById, agentsAtWork, agentsOn, conversation, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
+import { agentById, agentsAtWork, agentsOn, conversation, isSessionId, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
@@ -64,7 +64,7 @@ export function createAgentViews(host: ViewHost) {
   async function readAgent(id: string, reader: Pick<Person, "githubId" | "owner">) {
     // What is read by the session's id alone goes out beside the session itself (#7665): a round trip fewer. A session
     // the console does not know reads nothing more, and those three answers are dropped. An id no session could have reads nothing.
-    if (!/^[A-Za-z0-9_-]{43}$/.test(id)) throw new Missing();
+    if (!isSessionId(id)) throw new Missing();
     const byId = Promise.all([notes(db, { session: id }, NOTES_SHOWN), conversation(db, id), calls(db, { session: id }, { limit: CALLS_SHOWN })]);
     byId.catch(() => null);
     const agent = await agentById(db, id, now());

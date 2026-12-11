@@ -9,7 +9,7 @@
  */
 
 import { ROUTES, type MovedRoute, OPEN_KINDS, type OpenKind } from "../web/routes.js";
-import { median } from "./timing.js";
+import { median, p95 } from "./timing.js";
 
 /** One open, as the browser reports it. */
 export interface Open {
@@ -63,12 +63,6 @@ export function parseOpens(text: string | null): Open[] {
     return [{ route: route as MovedRoute["id"], kind: kind as OpenKind, ms: time, reads: count, bytes: weight }];
   });
 }
-
-/** The slowest 5%: the value under which 95% of them sit. */
-const p95 = (values: readonly number[]) => {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] as number;
-};
 
 export interface Opens {
   record(opens: readonly Open[]): void;

@@ -23,7 +23,7 @@ export function Shell() {
   useEffect(() => sendOnLeave(), []);
   // Find from anywhere, as on the server pages: "/" outside a field, or Ctrl+K or Cmd+K. On Find itself the box takes the keys.
   const navigate = useNavigate();
-  const { pathname, search } = useLocation();
+  const { pathname, search, key } = useLocation();
   const route = movedRoute(pathname);
   const read = route?.read(new URLSearchParams(search), pathname) ?? null;
   useEffect(() => {
@@ -50,7 +50,8 @@ export function Shell() {
       <main className="pane">
         <StatusBar />
         <Outlet />
-        {read && route ? <Pending read={read} page={route.id} /> : null}
+        {/* A page with a named part (one agent, one lesson, one call) is a page of its own for each item. */}
+        {read && route ? <Pending read={read} page={route.path.includes(":") ? pathname : route.id} open={key} /> : null}
       </main>
       <ScrollRestoration />
     </>
@@ -63,7 +64,7 @@ export function Shell() {
  * slow read after a moment), so this is where that content would be. It only watches the read the page itself makes:
  * it never asks for it. When the content is there, the open is measured (opens.ts).
  */
-function Pending({ read, page }: { read: Read; page: string }) {
+function Pending({ read, page, open }: { read: Read; page: string; open: string }) {
   const { data, isError } = useQuery({ ...queryOf(read), enabled: false, placeholderData: undefined });
   const ready = data !== undefined;
   // A page that moves to another read of its own (a filter, a tab, the next search) keeps what it drew until the new
@@ -71,9 +72,11 @@ function Pending({ read, page }: { read: Read; page: string }) {
   const [drawn, setDrawn] = useState<string | null>(null);
   // Followed while drawing (React's way to keep state in step with what it was given), not in an effect.
   if (ready && drawn !== page) setDrawn(page);
+  // Once per open (`open` is the address's own key): Starting agents and its dialogs share one read.
+  const key = JSON.stringify(read.key);
   useEffect(() => {
-    if (ready) contentShown(read.key);
-  }, [ready, read.key]);
+    if (ready) contentShown(JSON.parse(key) as string[]);
+  }, [ready, key, open]);
   return ready || isError || drawn === page ? null : <Skeleton />;
 }
 

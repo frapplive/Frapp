@@ -49,7 +49,8 @@ const SAMPLE: Record<MovedRoute["id"], (ids: { lesson: number; call: number }) =
   "health-access": () => "/health/access",
   "health-uptime": () => "/health/uptime",
   "health-agents": () => "/health/agents",
-  "health-speed": () => "/health/speed?source=console",
+  // Its default open, Web: the console's own source reads only the session.
+  "health-speed": () => "/health/speed",
   "health-errors": () => "/health/errors",
   "health-deploys": () => "/health/deploys",
   roadmap: () => "/roadmap",

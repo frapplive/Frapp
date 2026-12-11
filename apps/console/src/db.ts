@@ -85,7 +85,7 @@ export function connect(databaseUrl: string, { ca = null }: { ca?: string | null
     ssl: tlsOptions(databaseUrl, ca),
     // One small machine and a free database. Five was too few once a dozen agents' calls, the pages and the background
     // jobs shared them (#7665: live calls spent ~250 ms a query, most of it queued for a connection). Supabase's session
-    // pooler gives the free plan's database 15; ten leaves room for a backup's own. Speed's "Wait for a database
+    // pooler gives the free plan's database 15; ten leaves room for a second client on the same string (a laptop's console, a script). Speed's "Wait for a database
     // connection" says whether they still queue.
     max: 10,
     idleTimeoutMillis: 30_000,
@@ -94,22 +94,36 @@ export function connect(databaseUrl: string, { ca = null }: { ca?: string | null
   });
   // An idle connection the pooler drops must not take the process down.
   pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
-  /** A free connection, and how long it took to get one (timing.ts `poolWaited`). */
+  /** A free connection, and how long it took to get one, or to be refused one (timing.ts `poolWaited`). */
   const acquire = async () => {
     const asked = performance.now();
-    const client = await pool.connect();
-    poolWaited(performance.now() - asked);
-    return client;
+    try {
+      return await pool.connect();
+    } finally {
+      poolWaited(performance.now() - asked);
+    }
   };
-  /** One statement on a connection of its own. Like `pool.query`, a connection whose statement failed is let go, never handed out again. */
+  /**
+   * `work` on a connection of its own, as `pool.query` runs a statement. While a connection is checked out the pool no
+   * longer listens for its errors, and a connection that drops with nobody listening takes the process down, so one is
+   * listened for here until it goes back. A connection whose work failed is let go, never handed out again, as
+   * `pool.query` does.
+   */
   const onConnection = async <T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
     const client = await acquire();
+    let lost: Error | undefined;
+    const heard = (error: Error) => {
+      lost = error;
+    };
+    client.on("error", heard);
     try {
       const result = await work(client);
-      client.release();
+      client.off("error", heard);
+      client.release(lost);
       return result;
     } catch (error) {
-      client.release(error as Error);
+      client.off("error", heard);
+      client.release(lost ?? (error as Error));
       throw error;
     }
   };
@@ -122,19 +136,18 @@ export function connect(databaseUrl: string, { ca = null }: { ca?: string | null
     async exec(sql) {
       await onConnection((client) => client.query(sql));
     },
-    async transaction<T>(work: (tx: Db) => Promise<T>) {
-      const client = await acquire();
-      try {
+    transaction<T>(work: (tx: Db) => Promise<T>) {
+      return onConnection(async (client) => {
         await client.query("begin");
-        const result = await work(clientDb(client));
-        await client.query("commit");
-        return result;
-      } catch (error) {
-        await client.query("rollback").catch(() => {});
-        throw error;
-      } finally {
-        client.release();
-      }
+        try {
+          const result = await work(clientDb(client));
+          await client.query("commit");
+          return result;
+        } catch (error) {
+          await client.query("rollback").catch(() => {});
+          throw error;
+        }
+      });
     },
     async close() {
       await pool.end();

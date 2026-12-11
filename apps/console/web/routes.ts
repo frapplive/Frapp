@@ -22,6 +22,11 @@ export interface Read {
   key: readonly string[];
   url: string;
   facts: readonly string[];
+  /**
+   * True for the read of one item (an agent, a lesson, a call): moving to another item never draws the last one's data
+   * while the next one's is on its way (#7665), where a list keeps its rows on screen while a filter is read.
+   */
+  item?: boolean;
 }
 
 /** The state symbols the server draws with (src/http/pages.ts `Symbol`), as the browser's kit names them. */
@@ -1079,7 +1084,7 @@ export function lessonIn(path: string): number | null {
 export function lessonRead(path: string): Read {
   const id = lessonIn(path) ?? 0;
   // Its From line is an issue or a pull request as the copy has it, whose title can change under it.
-  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook", "issues", "pulls"] };
+  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook", "issues", "pulls"], item: true };
 }
 
 /** How a lesson stands, as a row and its page show it. Every word is the server's. */
@@ -1213,7 +1218,7 @@ export function callIn(path: string): number | null {
 /** One call's read: a call is written once, but its session's next calls join it as neighbours. */
 export function callRead(path: string): Read {
   const id = callIn(path) ?? 0;
-  return { key: ["gateway", "call", String(id)], url: `${callPageHref(id)}.json`, facts: ["calls"] };
+  return { key: ["gateway", "call", String(id)], url: `${callPageHref(id)}.json`, facts: ["calls"], item: true };
 }
 
 /** One call as a line: in the log, and as a neighbour on a call's page. */
@@ -1633,7 +1638,7 @@ export interface AgentData {
 /** One agent's read, by the id in its address. Its notes and messages, its calls, its plan's card and its work each change it. */
 export function agentRead(_search: URLSearchParams, path = ""): Read {
   const id = path.slice(AGENTS_AT_WORK_PATH.length + 1);
-  return { key: ["agent", id], url: `${agentHref(id)}.json`, facts: ["agents", "talk", "plans", "cards", "issues", "pulls"] };
+  return { key: ["agent", id], url: `${agentHref(id)}.json`, facts: ["agents", "talk", "plans", "cards", "issues", "pulls"], item: true };
 }
 
 /** What a message sent from an agent's page tells it: what came of it, why it was not sent, or that the same press was already sent. */
@@ -1662,7 +1667,7 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ, budget: { queries: 10, waves: 2, github: 0 } },
-  { id: "health-speed", path: SPEED_PATH, read: speedRead, budget: { queries: 1, waves: 1, github: 0 } },
+  { id: "health-speed", path: SPEED_PATH, read: speedRead, budget: { queries: 4, waves: 3, github: 0 } },
   { id: "health-errors", path: ERRORS_PATH, read: errorsRead, budget: { queries: 3, waves: 2, github: 1 } },
   { id: "health-deploys", path: DEPLOYS_PATH, read: () => DEPLOYS_READ, budget: { queries: 1, waves: 1, github: 1 } },
   {
