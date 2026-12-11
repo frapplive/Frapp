@@ -107,7 +107,7 @@ export const NEW_ADDRESS_ROUTES = Object.freeze({
 });
 
 /** Whether an address fits a `NEW_ADDRESS_ROUTES` key, `:name` being one segment. */
-function fitsAddress(pattern, address) {
+export function fitsAddress(pattern, address) {
   const want = pattern.split("/");
   const have = address.split("/");
   return (
