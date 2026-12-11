@@ -831,6 +831,27 @@ describe("console jobs judged by their saved schedule (#7591)", () => {
     );
   });
 
+  it("keeps judging a missed run when the owner saves the same schedule again", () => {
+    // Sunday 11-15's run left no record; Monday's unchanged save excuses nothing.
+    const verdict = evaluate([
+      savedSchedule("backlog-grooming", SWITCHED_ON),
+      savedSchedule("backlog-grooming", Date.parse("2026-11-16T15:00:00Z")),
+    ]);
+    assert.equal(grooming(verdict).status, "missing");
+  });
+
+  it("trusts the owner's save over a run record's older copy posted after it", () => {
+    // A run record posted while the owner switched the job off carries on=yes.
+    const line =
+      "routine-schedule: v1 job=backlog-grooming on=yes days=0 at=22:37 zone=America/New_York";
+    const verdict = evaluate([
+      savedSchedule("backlog-grooming", SWITCHED_ON),
+      savedSchedule("backlog-grooming", Date.parse("2026-11-10T12:00:00Z"), { on: "no" }),
+      jobRun("backlog-grooming", Date.parse("2026-11-10T12:00:05Z"), line),
+    ]);
+    assert.equal(grooming(verdict).off, true);
+  });
+
   it("judges nothing for a job whose newest schedule says it is off", () => {
     const verdict = evaluate([
       savedSchedule("backlog-grooming", SWITCHED_ON),

@@ -38,14 +38,17 @@ The order matters: each phase files what the next one sorts.
 3. **AI edits review**: follow [`ai-edits-review`](../ai-edits-review/SKILL.md) (added
    2026-12-01, Paul: learn from what people change in Frapp Intelligence's suggestions).
 4. **Triage**: follow [`issue-triage`](../issue-triage/SKILL.md), Pass A (the inbox, including
-   what phases 1 to 3 just filed). **Pass B (the Backlog batch) is not this run's**: the console's
-   [`backlog-grooming`](../backlog-grooming/SKILL.md) job took it over and runs after this one.
-   *When the Claude task runs this:* run Pass B too, but only while
-   [#2966](https://github.com/frapplive/Frapp/issues/2966) has no
-   `routine-run: v1 routine=backlog-grooming outcome=done` record from `frapp-console[bot]`; once
-   one is there, skip it as the console job does.
+   what phases 1 to 3 just filed), and Pass B (its Backlog batch) only when the console's
+   [`backlog-grooming`](../backlog-grooming/SKILL.md) job is off. It is on when the newest
+   `routine-schedule: v1 job=backlog-grooming …` line that `frapp-console[bot]` posted on
+   [#2966](https://github.com/frapplive/Frapp/issues/2966) (its own comment ending
+   `Recorded by the Frapp console (#7584).`) says `on=yes`; then the job grooms the Backlog after
+   this run and you skip Pass B. With no such line, or `on=no`, run Pass B. This is the one home of
+   that rule, for the console job and the Claude task alike, so the Backlog is never left
+   ungroomed while grooming is off.
 
-Inside a phase, its skill wins, with four exceptions that this skill owns:
+Inside a phase, its skill wins, with the exceptions below, which this skill owns (Pass B's, above,
+is one too):
 
 - **A curator maintenance cap.** The curator's maintenance pass takes one slice of the open
   `suggestion` issues per run, about 30 of them, chosen without state: sort the in-scope issues
@@ -133,7 +136,9 @@ has no "Board Sweep" format section, append this format to the body under a date
 body is append-only: add, never rewrite). Post no run record: the console comments it on #2966
 when the run ends, and the heartbeat reads it there. Then end as the job's steps say:
 `check_in` with state `waiting_for_review` when a card you asked is still open (a `done` check-in
-withdraws it before anyone answers), else `done`.
+withdraws it before anyone answers), else `done`. When the marker-count guard failed or nothing
+could run, say so on the ledger and check in `blocked` with a one-line note instead: the console
+then records the run `stopped`, which is what the heartbeat should see.
 
 *When the Claude task runs this:* your last tracker write is the
 [run record](../../../docs/ci-cd/routines.md#run-record-all-routines), `routine=board-sweep`:

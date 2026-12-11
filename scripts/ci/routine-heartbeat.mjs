@@ -120,11 +120,11 @@ export const CONSOLE_JOBS = [
 // Every day is all seven days.
 export const SCHEDULE_PATTERN =
   /^routine-schedule: v1 job=([a-z-]+) on=(yes|no) days=([0-6](?:,[0-6]){0,6}) at=(\d\d):(\d\d) zone=([A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2})$/;
-// How far back schedule records are read. A job that is on posts one with each
-// run, so a weekly job always has one in reach, with weeks to spare for a run
-// that waited for room. A job with none in reach (no save and no run for five
-// weeks) is not judged: the console was down or off that long, which the
-// console's own uptime watch reports.
+// How far back schedule records are read. The console posts one after each save,
+// after each due time it skips while a run is stuck, and inside each run record,
+// so a job that is on has one in reach whenever the console is up and ticking. A
+// job with none in reach is not judged: the console was down that long, which
+// the console's own uptime watch reports.
 export const SCHEDULE_LOOKBACK_MS = 35 * 24 * 60 * 60 * 1000;
 
 // How much later than the computed fire a real one can land: the hour a
@@ -159,7 +159,8 @@ export const BRINGUP_FAILS_DOC =
 const LEADING_MARKUP = /^(?:[>*_`-]+\s*)+/;
 
 // Pages of heartbeat comments to read. Three routines post about nine records a
-// week, so a hundred-comment page covers months. The issue is public, so a
+// week, and the console's jobs a few more (run records, schedule saves and
+// repeats), so the five weeks read fit in a page or two. The issue is public, so a
 // flood of other comments could push the records past the cap; a read that
 // hits it is reported unreadable rather than judged on part of the list.
 const MAX_COMMENT_PAGES = 10;
@@ -300,14 +301,23 @@ function trustedAuthor(comment) {
   );
 }
 
-function consoleRecord(comment, lines) {
-  if (comment?.user?.login !== CONSOLE_LOGIN) return false;
-  const said = lines.filter(Boolean);
-  const slug = said[0]?.match(RECORD_PATTERN)?.[1];
-  return (
-    CONSOLE_JOBS.some((job) => job.slug === slug) &&
-    said.at(-1)?.endsWith(CONSOLE_RECORD_END) === true
-  );
+/**
+ * The non-empty lines of a comment the console posted as itself, or null for
+ * any other: its App's login, and its last line the console's ending.
+ */
+function consoleSaid(comment) {
+  if (comment?.user?.login !== CONSOLE_LOGIN) return null;
+  if (typeof comment.body !== "string") return null;
+  const said = comment.body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return said.at(-1)?.endsWith(CONSOLE_RECORD_END) === true ? said : null;
+}
+
+function consoleRecord(comment) {
+  const slug = consoleSaid(comment)?.[0]?.match(RECORD_PATTERN)?.[1];
+  return CONSOLE_JOBS.some((job) => job.slug === slug);
 }
 
 /**
@@ -326,7 +336,7 @@ export function parseRecords(comments) {
     if (!Number.isFinite(createdAt) || typeof comment.body !== "string")
       continue;
     const lines = comment.body.split("\n").map((line) => line.trim());
-    if (!trustedAuthor(comment) && !consoleRecord(comment, lines)) continue;
+    if (!trustedAuthor(comment) && !consoleRecord(comment)) continue;
     const at = lines.findIndex((line) =>
       RECORD_PATTERN.test(line.replace(LEADING_MARKUP, "")),
     );
@@ -365,14 +375,8 @@ export function parseSchedules(comments) {
   const schedules = [];
   for (const comment of comments ?? []) {
     const createdAt = Date.parse(comment?.created_at);
-    if (!Number.isFinite(createdAt) || typeof comment.body !== "string")
-      continue;
-    if (comment.user?.login !== CONSOLE_LOGIN) continue;
-    const said = comment.body
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-    if (said.at(-1)?.endsWith(CONSOLE_RECORD_END) !== true) continue;
+    const said = consoleSaid(comment);
+    if (!Number.isFinite(createdAt) || !said) continue;
     const at = said.findIndex((line) => SCHEDULE_PATTERN.test(line));
     if (at === -1) continue;
     const [, job, on, days, hours, minutes, zone] =
@@ -399,8 +403,11 @@ const scheduleKey = (one) =>
   `${one.on}|${one.weekdays.join(",")}|${one.atMinute}|${one.zone}`;
 
 /**
- * Each console job with the schedule it is judged by: the newest schedule
- * record's days, time and zone. `since` is when the owner last saved a change
+ * Each console job with the schedule it is judged by: the days, time and zone
+ * of the newest record the console posted on its own (a save, or a repeat after
+ * a skipped due time), else of the newest run record's copy. A run record
+ * posted while the owner saved can carry the schedule from before the save, so
+ * it never outranks one. `since` is when the owner last saved a change
  * to it (switched it on, or moved it), so a fire before that save is not
  * judged: a job moved from Sunday to Saturday on a Wednesday isn't missing
  * Saturday's run before the move (#7591). With no such save in reach, every
@@ -409,14 +416,19 @@ const scheduleKey = (one) =>
 export function consoleJobsFrom(schedules) {
   return CONSOLE_JOBS.map((job) => {
     const own = (schedules ?? []).filter((one) => one.job === job.slug);
-    const latest = own.at(-1);
+    const latest = own.filter((one) => one.saved).at(-1) ?? own.at(-1);
     if (!latest?.on) return { ...job, since: null };
+    // Each console-posted record is compared with the one before it (a run
+    // record's copy only before the first): a repeat or an unchanged save
+    // moves nothing, so pressing Save again can't excuse a missed run.
     let since = -Infinity;
     let before = null;
     for (const one of own) {
-      if (one.saved && (!before || scheduleKey(one) !== scheduleKey(before)))
-        since = one.createdAt;
-      before = one;
+      if (one.saved) {
+        if (!before || scheduleKey(one) !== scheduleKey(before))
+          since = one.createdAt;
+        before = one;
+      } else if (!before?.saved) before = one;
     }
     return {
       ...job,
@@ -602,7 +614,7 @@ export async function readHeartbeat({
   });
   if (comments === null) {
     return unreadable(
-      `could not read every run record on #${HEARTBEAT_ISSUE} (a page failed, or more than ${MAX_COMMENT_PAGES * 100} comments since the fire before the oldest due one)`,
+      `could not read every run record on #${HEARTBEAT_ISSUE} (a page failed, or more than ${MAX_COMMENT_PAGES * 100} comments since ${new Date(since).toISOString()})`,
     );
   }
   return evaluateHeartbeat({

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { JOBS, latestDue, nextDue, scheduleWords } from "./job-list.js";
-import { HEARTBEAT_ISSUE, parseClock, parseWeekdays, readJobs, recordComment, recordRuns, runJobNow, scheduleLine, setJob, tickJobs } from "./jobs.js";
+import { HEARTBEAT_ISSUE, parseClock, parseWeekdays, readJobs, recordComment, recordRuns, recordSchedules, runJobNow, scheduleLine, setJob, tickJobs } from "./jobs.js";
 import { createQueue } from "./queue.js";
 import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
@@ -232,24 +232,58 @@ describe("the scheduler", () => {
     expect(rows.map((row) => row.scheduled_job)).toEqual(["board-sweep", SLUG]);
   });
 
-  it("comments each saved schedule on the heartbeat issue, which judges the job by it (#7591)", async () => {
+  it("comments each saved schedule on the heartbeat issue once, and tries again when GitHub refuses (#7591)", async () => {
     const one = await desk();
     const posted: { issue: number; body: string }[] = [];
+    let refuse = false;
     const post = (issue: number, body: string) => {
+      if (refuse) return Promise.reject(new Error("GitHub said no"));
       posted.push({ issue, body });
       return Promise.resolve();
     };
-    expect(await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [6], atMinute: 22 * 60 + 37 }, one.now(), post)).toEqual({ recorded: true });
+    const logged: string[] = [];
+    const schedules = () => recordSchedules({ db: one.db, post, log: (line) => void logged.push(line) });
+    expect(await schedules()).toEqual([]);
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [6], atMinute: 22 * 60 + 37 }, one.now());
+    expect(await schedules()).toEqual([SLUG]);
+    expect(await schedules()).toEqual([]);
     expect(posted).toHaveLength(1);
     expect(posted[0]?.issue).toBe(HEARTBEAT_ISSUE);
     const lines = posted[0]?.body.split("\n") ?? [];
     // The line routine-heartbeat.mjs SCHEDULE_PATTERN reads first, the ending it trusts last.
     expect(lines[0]).toBe("routine-schedule: v1 job=backlog-grooming on=yes days=6 at=22:37 zone=America/New_York");
+    expect(lines[1]).toBe(`Saved by ${OWNER.login} in the console's Settings › Jobs.`);
     expect(lines.at(-1)).toBe("Recorded by the Frapp console (#7584).");
     expect(scheduleLine(SLUG, { enabled: false, weekdays: [], atMinute: 7 })).toBe("routine-schedule: v1 job=backlog-grooming on=no days=0,1,2,3,4,5,6 at=00:07 zone=America/New_York");
-    // GitHub refusing the comment doesn't undo the save.
-    expect(await setJob(one.db, theOwner, SLUG, { enabled: false, weekdays: [6], atMinute: 600 }, one.now(), () => Promise.reject(new Error("GitHub said no")))).toEqual({ recorded: false });
+    // Switched off while GitHub refuses: the save stands, the failure is logged with its cause, and the next pass posts it.
+    await setJob(one.db, theOwner, SLUG, { enabled: false, weekdays: [6], atMinute: 600 }, one.now());
+    refuse = true;
+    expect(await schedules()).toEqual([]);
+    expect(logged.join("\n")).toContain("GitHub said no");
     expect(await grooming(one)).toMatchObject({ enabled: false, schedule: { weekdays: [6], atMinute: 600 } });
+    refuse = false;
+    expect(await schedules()).toEqual([SLUG]);
+    expect(posted.at(-1)?.body).toMatch(/^routine-schedule: v1 job=backlog-grooming on=no days=6 at=10:00 /);
+  });
+
+  it("repeats the schedule when a due time is skipped, so a job whose run is stuck stays judged", async () => {
+    const one = await desk();
+    const posted: string[] = [];
+    const post = (_issue: number, body: string) => {
+      posted.push(body);
+      return Promise.resolve();
+    };
+    const schedules = () => recordSchedules({ db: one.db, post });
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [], atMinute: 8 * 60 }, one.now());
+    await schedules();
+    await markLimit(one.db, { githubId: OWNER.id, label: "Account A" }, { until: new Date("2026-12-20T00:00:00Z"), by: OWNER.login, byAgent: false }, one.now());
+    one.at(new Date("2026-12-13T13:01:00Z"));
+    await one.tick();
+    expect(await schedules()).toEqual([]);
+    one.at(new Date("2026-12-14T13:01:00Z"));
+    expect((await one.tick()).skipped).toEqual([SLUG]);
+    expect(await schedules()).toEqual([SLUG]);
+    expect(posted.at(-1)?.split("\n").slice(0, 2)).toEqual(["routine-schedule: v1 job=backlog-grooming on=yes days=0,1,2,3,4,5,6 at=08:00 zone=America/New_York", "Repeated: a due time was skipped while the run before is still in line or running."]);
   });
 
   it("shows Board Sweep off at the routine's slot, and grooming after it", async () => {

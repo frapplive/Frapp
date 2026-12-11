@@ -43,7 +43,7 @@ import { accessData } from "./access-data.js";
 import { openGaps } from "../gaps.js";
 import { messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
 import { settingsData } from "./settings-data.js";
-import { parseClock, parseWeekdays, readJobs, recordRuns, runJobNow, setJob, tickJobs } from "../jobs.js";
+import { parseClock, parseWeekdays, readJobs, recordRuns, recordSchedules, runJobNow, setJob, tickJobs } from "../jobs.js";
 import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
@@ -998,13 +998,9 @@ export function createApp(options: AppOptions) {
     saveSettings(request, response, session, "jobs", async (form, by) => {
       const enabled = form.get("enabled");
       if (enabled !== "1" && enabled !== "0") throw new NotValid("A job is On or Off.");
-      // The saved schedule is commented on the heartbeat issue, which judges the job by it (#7591).
-      const app = options.copy?.()?.app ?? null;
-      const post = app ? async (issue: number, body: string) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) : undefined;
-      const saved = await setJob(db, by, form.get("job") ?? "", { enabled: enabled === "1", weekdays: parseWeekdays(form.getAll("weekdays").flatMap((value) => value.split(",")).filter(Boolean)), atMinute: parseClock(form.get("at") ?? "") }, now(), post);
+      // The jobs tick comments the saved schedule on the heartbeat issue, which judges the job by it (#7591).
+      await setJob(db, by, form.get("job") ?? "", { enabled: enabled === "1", weekdays: parseWeekdays(form.getAll("weekdays").flatMap((value) => value.split(",")).filter(Boolean)), atMinute: parseClock(form.get("at") ?? "") }, now());
       announce(live, ["agents"]);
-      // The save stands; the job's next run record carries its schedule to the heartbeat issue instead.
-      if (post && !saved.recorded) log(JSON.stringify({ event: "job_schedule_record_failed", job: form.get("job") ?? "" }));
     });
 
   /** The owner's Run now on a job: one run joins the start queue at once (jobs.ts `runJobNow`). */
@@ -1218,8 +1214,12 @@ export function createApp(options: AppOptions) {
             if (ticked.queued.length || ticked.skipped.length) announce(live, ["agents"]);
           })
           .catch(failed("jobs_tick_failed"));
-      // Without GitHub the records wait: each run is recorded once the console can comment.
-      if (app) void recordRuns({ db, now: at, log, post: async (issue, body) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) }).catch(failed("jobs_record_failed"));
+      // Without GitHub the records wait: each run, and each saved or skipped schedule, is recorded once the console can comment.
+      if (app) {
+        const post = async (issue: number, body: string) => void (await app.send("POST", `/issues/${issue}/comments`, { body }));
+        void recordRuns({ db, now: at, log, post }).catch(failed("jobs_record_failed"));
+        void recordSchedules({ db, log, post }).catch(failed("jobs_schedule_failed"));
+      }
     }, JOBS_TICK_MS).unref();
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
