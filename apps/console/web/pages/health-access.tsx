@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLocation } from "react-router";
 
 import { postForm } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Failed } from "../kit/failed.js";
+import { readAnswer, thrown, usePress, type Outcome } from "../kit/press.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { ACCESS_READ, GRANTED_PATH, SHELL_READ, WORK_READ, type AccessData, type AccessRow, type CardReply } from "../routes.js";
+import { ACCESS_READ, GRANTED_PATH, SHELL_READ, WORK_READ, type AccessData, type AccessRow } from "../routes.js";
 import { Header, useTitle } from "./health.js";
 
 /**
@@ -23,8 +24,8 @@ export function AccessPage() {
   const client = useQueryClient();
   const { hash } = useLocation();
   const { data, isError } = useQuery(queryOf<AccessData>(ACCESS_READ));
-  const [granting, setGranting] = useState<string | null>(null);
-  const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
+  // Each Granted is a press of its own (kit/press.tsx, #7647): only its own button waits, and its toast says how it ended.
+  const press = usePress();
   const ready = data !== undefined;
 
   // A link to one missing thing (`/health/access#gaps-connector-sentry`, from Starting agents) lands on its row.
@@ -35,20 +36,19 @@ export function AccessPage() {
     if (found && typeof found.scrollIntoView === "function") found.scrollIntoView({ block: "center" });
   }, [hash, ready]);
 
-  const grant = async (row: AccessRow) => {
-    if (granting !== null || !row.grant.length) return;
-    setGranting(row.key);
-    setSaid(null);
-    try {
-      const response = await postForm(GRANTED_PATH, { ids: row.grant.join(",") });
-      const body = (await response.json().catch(() => null)) as CardReply | null;
-      if (response.ok && body && "notice" in body) setSaid({ bad: false, words: body.notice ?? "" });
-      else setSaid({ bad: true, words: `Not marked granted. ${body && "problem" in body ? body.problem : `The console answered ${response.status}.`}` });
-    } catch {
-      setSaid({ bad: true, words: "Not marked granted. The console did not answer." });
-    }
-    await Promise.all([client.invalidateQueries({ queryKey: ACCESS_READ.key }), client.invalidateQueries({ queryKey: WORK_READ.key }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
-    setGranting(null);
+  /** Granted: the missing thing was put right. The page and Work are read again in the background. */
+  const grant = (row: AccessRow) => {
+    if (!row.grant.length) return;
+    void press.run(`grant-${row.key}`, `Granted: ${row.title}`, async (signal): Promise<Outcome> => {
+      let outcome: Outcome;
+      try {
+        outcome = (await readAnswer(await postForm(GRANTED_PATH, { ids: row.grant.join(",") }, signal))).outcome;
+      } catch {
+        outcome = thrown(signal);
+      }
+      for (const read of [ACCESS_READ, WORK_READ, SHELL_READ]) void client.invalidateQueries({ queryKey: read.key });
+      return outcome;
+    });
   };
 
   return (
@@ -56,11 +56,6 @@ export function AccessPage() {
       <Header />
       <div className="col hp">
         <Failed failed={isError} />
-        {said ? (
-          <p className={`note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
-            {said.words}
-          </p>
-        ) : null}
         {data && !data.rows.length ? <p className="note">{data.empty}</p> : null}
         {data ? (
           <Section title="Went on without it">
@@ -73,7 +68,7 @@ export function AccessPage() {
                 detail={`${row.detail} · ${row.place}`}
                 end={
                   row.grant.length ? (
-                    <Button quiet label={`Granted: ${row.title}`} onPress={() => void grant(row)} disabled={granting !== null}>
+                    <Button quiet label={`Granted: ${row.title}`} onPress={() => grant(row)} pending={press.pending(`grant-${row.key}`)}>
                       Granted
                     </Button>
                   ) : null

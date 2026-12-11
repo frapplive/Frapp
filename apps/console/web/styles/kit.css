@@ -105,3 +105,17 @@ a.btn.gh:hover{color:#f5f5f5}
 .mnl [role=menuitem]:disabled{opacity:.45;cursor:default}
 .mnl [role=menuitem]{display:flex;align-items:center;gap:10px}
 .mnl .mno{width:13px;height:13px;margin-left:auto;color:var(--mut2)}
+
+/* A button whose own press is on its way (kit/press.tsx): quieter, same words, and nothing else on the page waits. */
+.btn.pend{opacity:.6;cursor:progress}
+/* The press toasts (#7647): bottom right, above everything, never covering the page with a spinner. */
+.toasts{position:fixed;right:16px;bottom:16px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:8px;width:min(380px,calc(100vw - 32px));pointer-events:none}
+.toast{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:var(--float);box-shadow:0 8px 24px rgba(0,0,0,.4);pointer-events:auto;animation:tin .16s ease-out}
+.toast.failed{border-color:rgba(255,156,156,.4)}
+.toast .tsb{flex:1;min-width:0;display:flex;flex-direction:column}
+.toast .tst{font-size:13.5px;font-weight:600;line-height:19px}
+.toast .tsa{display:flex;gap:6px;flex:none}
+.toast .tsa .btn{height:28px;padding:0 10px;font-size:12.5px}
+@keyframes tin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+@media (max-width:820px){.toasts{left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:auto}}

@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
@@ -204,10 +204,42 @@ describe("Health › Overview", () => {
     await waitFor(() => expect(asked.filter((url) => url === "/health.json").length).toBeGreaterThan(1));
   });
 
-  it("says a refused press in red, in the console's words", async () => {
+  it("says a refused press in its toast, in the console's words, with Retry", async () => {
     opened("/health", {}, () => ({ status: 409, body: { problem: "Every account is out of usage." } }));
     fireEvent.click(await screen.findByRole("button", { name: "Investigate #13" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("Every account is out of usage.");
+    const tray = screen.getByRole("log", { name: "Presses" });
+    expect(await within(tray).findByText("Every account is out of usage.")).toBeTruthy();
+    expect(within(tray).getByText("Not sent: Investigate #13")).toBeTruthy();
+    expect(within(tray).getByRole("button", { name: "Retry: Investigate #13" })).toBeTruthy();
+  });
+
+  it("keeps the page live while one press is on its way: another incident's Investigate still posts (#7647)", async () => {
+    const two = { ...OVERVIEW, incidents: [OVERVIEW.incidents![0]!, { ...OVERVIEW.incidents![0]!, number: 15, title: "Mail is failing", href: "/issues/15" }] };
+    const posted: string[] = [];
+    const held: { release?: () => void } = {};
+    opened("/health", { "/health.json": two }, (path) => {
+      posted.push(path);
+      return undefined;
+    });
+    // The first press hangs until released; the answer table answers the rest.
+    const answered = globalThis.fetch;
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+      input === "/issues/13/investigate"
+        ? new Promise<Response>((resolve) => {
+            posted.push(input);
+            held.release = () => resolve(new Response(JSON.stringify({ notice: "Started #13." }), { status: 200 }));
+          })
+        : answered(input, init),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Investigate #13" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Investigate #13" }).getAttribute("aria-busy")).toBe("true"));
+    const other = screen.getByRole("button", { name: "Investigate #15" });
+    expect((other as HTMLButtonElement).disabled).toBe(false);
+    expect(other.getAttribute("aria-busy")).toBeNull();
+    fireEvent.click(other);
+    await waitFor(() => expect(posted).toEqual(["/issues/13/investigate", "/issues/15/investigate"]));
+    held.release?.();
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Started #13.")).toBeTruthy();
   });
 });
 
