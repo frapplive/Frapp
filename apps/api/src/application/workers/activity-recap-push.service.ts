@@ -17,7 +17,10 @@ import {
   ActivityRecapService,
   type ActivityRecap,
 } from '../services/activity-recap.service';
-import { NotificationService } from '../services/notification.service';
+import {
+  NotificationService,
+  type NotifyRecipientOverride,
+} from '../services/notification.service';
 import { RbacService } from '../services/rbac.service';
 import { DEFAULT_PUSH_TIME_ZONE } from '../services/push-copy';
 import { localClock, localDateKey } from '../services/local-clock';
@@ -33,6 +36,9 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  */
 const RECAP_PUSH_FROM_HOUR = 9;
 const RECAP_PUSH_UNTIL_HOUR = 12;
+
+/** Maximum concurrent recap loads per chapter sweep. */
+const RECAP_LOAD_CONCURRENCY = 10;
 
 /**
  * The preference category the push is sent under: the "Weekly recap" switch
@@ -191,49 +197,128 @@ export class ActivityRecapPushService {
     if (readers.length === 0) return 0;
     // The zone a push to the member would use (`recipientTimeZone`).
     const zones = await this.notificationService.timeZonesFor(readers);
-    let sent = 0;
+
+    const dueReaders: Array<{ userId: string; week: RecapPushWeek }> = [];
     for (const userId of readers) {
       const week = recapPushWeek(now, zones.get(userId) ?? null);
-      if (!week) continue;
-      if (!(await this.claims.claim(chapter.id, userId, week.firstDay))) {
-        continue;
-      }
-      try {
-        if (await this.sendRecap(chapter, userId, week, now)) sent += 1;
-      } catch (error) {
+      if (week) dueReaders.push({ userId, week });
+    }
+    if (dueReaders.length === 0) return 0;
+
+    const ready: Array<{ userId: string; week: RecapPushWeek; body: string }> =
+      [];
+    let nextIndex = 0;
+    const workerCount = Math.min(RECAP_LOAD_CONCURRENCY, dueReaders.length);
+
+    await Promise.all(
+      Array.from({ length: workerCount }, async () => {
+        while (nextIndex < dueReaders.length) {
+          const { userId, week } = dueReaders[nextIndex++];
+          let claimed = false;
+          try {
+            claimed = await this.claims.claim(
+              chapter.id,
+              userId,
+              week.firstDay,
+            );
+            if (!claimed) continue;
+
+            const body = await this.loadRecapBody(chapter, userId, week, now);
+            if (body) {
+              ready.push({ userId, week, body });
+            }
+          } catch (error) {
+            reportCaughtFailure(this.logger, {
+              level: 'warning',
+              site: 'activity-recap-push',
+              message: `recap push failed for a member of chapter ${chapter.id}; tried again next tick`,
+              error,
+            });
+            if (claimed) {
+              await this.releaseClaim(chapter.id, userId, week.firstDay);
+            }
+          }
+        }
+      }),
+    );
+
+    if (ready.length === 0) return 0;
+
+    const readyByUser = new Map(ready.map((entry) => [entry.userId, entry]));
+    const overridesByUser = new Map<string, NotifyRecipientOverride>(
+      ready.map((entry) => [entry.userId, { body: entry.body }]),
+    );
+
+    try {
+      const result = await this.notificationService.notifyMembers(
+        chapter.id,
+        ready.map((entry) => entry.userId),
+        {
+          title: `Last week in ${chapter.name}`,
+          body: ready[0].body,
+          category: RECAP_NOTIFICATION_CATEGORY,
+          data: { target: { screen: 'activity' } },
+        },
+        { overridesByUser },
+      );
+
+      for (const failedUserId of result.failedUserIds) {
+        const entry = readyByUser.get(failedUserId);
+        if (!entry) continue;
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: 'activity-recap-push',
           message: `recap push failed for a member of chapter ${chapter.id}; tried again next tick`,
-          error,
         });
-        await this.claims
-          .release(chapter.id, userId, week.firstDay)
-          .catch((releaseError: unknown) => {
-            // The claim stays, so this member's recap won't go out this week.
-            reportCaughtFailure(this.logger, {
-              level: 'error',
-              site: 'activity-recap-push-release',
-              message: `recap push claim for a member of chapter ${chapter.id} could not be given back; their recap is skipped this week`,
-              error: releaseError,
-            });
-          });
+        await this.releaseClaim(chapter.id, failedUserId, entry.week.firstDay);
       }
+
+      return result.insertedUserIds.length;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'activity-recap-push',
+        message: `recap push failed for a member of chapter ${chapter.id}; tried again next tick`,
+        error,
+      });
+      await Promise.all(
+        ready.map((entry) =>
+          this.releaseClaim(chapter.id, entry.userId, entry.week.firstDay),
+        ),
+      );
+      return 0;
     }
-    return sent;
+  }
+
+  private async releaseClaim(
+    chapterId: string,
+    userId: string,
+    firstDay: string,
+  ): Promise<void> {
+    await this.claims
+      .release(chapterId, userId, firstDay)
+      .catch((releaseError: unknown) => {
+        // The claim stays, so this member's recap won't go out this week.
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'activity-recap-push-release',
+          message: `recap push claim for a member of chapter ${chapterId} could not be given back; their recap is skipped this week`,
+          error: releaseError,
+        });
+      });
   }
 
   /**
-   * Reads the member's recap and sends it. False for a week with nothing to
-   * recap; throws for one that couldn't be read whole, so the caller gives
-   * the claim back.
+   * Reads the member's recap and formats its push body. Null for a week with
+   * nothing to recap; throws for one that couldn't be read whole, so the caller
+   * gives the claim back.
    */
-  private async sendRecap(
+  private async loadRecapBody(
     chapter: ChapterRecapPushTarget,
     userId: string,
     week: RecapPushWeek,
     now: Date,
-  ): Promise<boolean> {
+  ): Promise<string | null> {
     const recap = await this.recapService.getRecap(
       chapter.id,
       userId,
@@ -250,14 +335,6 @@ export class ActivityRecapPushService {
         `recap parts unavailable: ${recap.unavailable.join(', ')}`,
       );
     }
-    const body = recapPushBody(recap);
-    if (!body) return false;
-    await this.notificationService.notifyUser(userId, chapter.id, {
-      title: `Last week in ${chapter.name}`,
-      body,
-      category: RECAP_NOTIFICATION_CATEGORY,
-      data: { target: { screen: 'activity' } },
-    });
-    return true;
+    return recapPushBody(recap);
   }
 }

@@ -11,7 +11,11 @@ import { CHAT_THREAD_REPOSITORY } from '#domain/repositories/chat-thread.reposit
 const threadRepoStub = {
   findFollowStates: jest.fn().mockResolvedValue(new Map()),
 };
-import { NotificationService } from '../services/notification.service';
+import {
+  NotificationService,
+  type NotifyMembersOptions,
+  type NotifyPayload,
+} from '../services/notification.service';
 import {
   CHAT_PUSH_CATCH_UP_LIMIT,
   CHAT_PUSH_CATCH_UP_MAX_PAGES,
@@ -53,6 +57,8 @@ jest.mock('@sentry/nestjs', () => ({
 describe('ChatPushWorkerService', () => {
   let service: ChatPushWorkerService;
   let notifyUser: jest.Mock;
+  let notifyMembers: jest.Mock;
+  let delivered: jest.Mock;
   let findByChapter: jest.Mock;
   let findForUsers: jest.Mock;
   let getEffectivePermissions: jest.Mock;
@@ -92,6 +98,37 @@ describe('ChatPushWorkerService', () => {
 
   beforeEach(async () => {
     notifyUser = jest.fn().mockResolvedValue(undefined);
+    delivered = jest.fn();
+    notifyMembers = jest.fn(
+      async (
+        chapterId: string,
+        userIds: readonly string[],
+        payload: NotifyPayload,
+        options?: NotifyMembersOptions,
+      ) => {
+        for (const userId of userIds) {
+          const override = options?.overridesByUser?.get(userId);
+          const resolved: NotifyPayload = override
+            ? {
+                ...payload,
+                ...(override.title !== undefined
+                  ? { title: override.title }
+                  : {}),
+                ...(override.body !== undefined ? { body: override.body } : {}),
+                ...(override.data !== undefined
+                  ? { data: { ...(payload.data ?? {}), ...override.data } }
+                  : {}),
+              }
+            : payload;
+          delivered(userId, chapterId, resolved);
+        }
+        return {
+          insertedUserIds: [...userIds],
+          preferenceSkippedUserIds: [],
+          failedUserIds: [],
+        };
+      },
+    );
     taskMentionsStub.remindFrom.mockReset().mockResolvedValue([]);
     findDisplayIdentitiesByIds = jest.fn(async (ids: string[]) =>
       ids
@@ -178,7 +215,7 @@ describe('ChatPushWorkerService', () => {
         },
         {
           provide: NotificationService,
-          useValue: { notifyUser },
+          useValue: { notifyUser, notifyMembers },
         },
         {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
@@ -279,7 +316,7 @@ describe('ChatPushWorkerService', () => {
     /*
       `spec/behavior/chat/README.md` § Report and block. A push is the one
       delivery that reaches past every client-side list — it lands on a lock
-      screen and `notifyUser` persists a notification row — so the block has to
+      screen and `delivered` persists a notification row — so the block has to
       be applied to the AUDIENCE, not to the preview.
     */
     it('does not notify a recipient who has blocked the sender', async () => {
@@ -307,8 +344,8 @@ describe('ChatPushWorkerService', () => {
         'blocker',
         'bystander',
       ]);
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith(
         'bystander',
         'chap-1',
         expect.anything(),
@@ -335,7 +372,7 @@ describe('ChatPushWorkerService', () => {
         });
       }
 
-      const data = notifyUser.mock.calls.map(
+      const data = delivered.mock.calls.map(
         (c) => (c[2] as { data: Record<string, unknown> }).data,
       );
       expect(data).toHaveLength(3);
@@ -345,7 +382,7 @@ describe('ChatPushWorkerService', () => {
           senderId: 'sender',
         });
       } // Every push stacks with its channel's others on iOS.
-      for (const call of notifyUser.mock.calls) {
+      for (const call of delivered.mock.calls) {
         expect(call[2]).toMatchObject({ threadId: `chat:${CHANNEL.id}` });
       }
     });
@@ -381,14 +418,14 @@ describe('ChatPushWorkerService', () => {
         created_at: '',
       });
 
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('never reads preferences for an audience it has not filtered', async () => {
       // Ordering, as an assertion. The block filter has to run before anything
       // that could produce a delivery — a preference read is harmless on its
       // own, but it is the step immediately before the fan-out loop, so if the
-      // blocker is still in the list here they are still in it at `notifyUser`.
+      // blocker is still in the list here they are still in it at `delivered`.
       service.__setChannelForTest(CHANNEL);
       setMembers(['sender', 'blocker', 'bystander']);
       filterOutBlockers.mockResolvedValue(['bystander']);
@@ -427,7 +464,7 @@ describe('ChatPushWorkerService', () => {
         }),
       ).resolves.toBeUndefined();
 
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
   });
 
@@ -459,7 +496,7 @@ describe('ChatPushWorkerService', () => {
           enabled_modules: null,
         }),
       );
-      expect(notifyUser.mock.calls.map(([to]) => to)).toEqual(['b']);
+      expect(delivered.mock.calls.map(([to]) => to)).toEqual(['b']);
     });
 
     it('still pushes the chat push to an assignee whose reminder did not count', async () => {
@@ -469,10 +506,7 @@ describe('ChatPushWorkerService', () => {
         { task_id: 't', user_id: 'a', reminded: false, skipped: 'limited' },
       ]);
       await send(`again ${TOKEN}`);
-      expect(notifyUser.mock.calls.map(([to]) => to).sort()).toEqual([
-        'a',
-        'b',
-      ]);
+      expect(delivered.mock.calls.map(([to]) => to).sort()).toEqual(['a', 'b']);
     });
 
     it("runs the reminder pass for a task linked on the API's own APP_URL (#7609)", async () => {
@@ -512,7 +546,7 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledTimes(0); // mentions tier + no mention
+    expect(delivered).toHaveBeenCalledTimes(0); // mentions tier + no mention
   });
 
   it('pushes announcements to recipients with the default level', async () => {
@@ -527,8 +561,8 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledTimes(2);
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(delivered).toHaveBeenCalledWith(
       'a',
       'chap-1',
       expect.objectContaining({
@@ -558,7 +592,7 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledWith(
       'a',
       'chap-1',
       expect.objectContaining({
@@ -567,7 +601,7 @@ describe('ChatPushWorkerService', () => {
         category: 'announcements',
       }),
     );
-    expect(notifyUser).not.toHaveBeenCalledWith(
+    expect(delivered).not.toHaveBeenCalledWith(
       'a',
       'chap-1',
       expect.objectContaining({ category: 'chat' }),
@@ -607,8 +641,8 @@ describe('ChatPushWorkerService', () => {
       await service.handleMessage(threadReply());
 
       expect(threadRepoStub.findFollowStates).toHaveBeenCalledWith('root-1');
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith(
         'a',
         'chap-1',
         expect.objectContaining({
@@ -634,12 +668,8 @@ describe('ChatPushWorkerService', () => {
 
       await service.handleMessage(threadReply(['b']));
 
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
-        'b',
-        'chap-1',
-        expect.any(Object),
-      );
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith('b', 'chap-1', expect.any(Object));
     });
   });
 
@@ -659,7 +689,7 @@ describe('ChatPushWorkerService', () => {
       mentions: ['a'],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledWith(
       'a',
       'chap-1',
       expect.objectContaining({
@@ -684,8 +714,8 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledTimes(1);
-    expect(notifyUser).toHaveBeenCalledWith('b', 'chap-1', expect.any(Object));
+    expect(delivered).toHaveBeenCalledTimes(1);
+    expect(delivered).toHaveBeenCalledWith('b', 'chap-1', expect.any(Object));
   });
 
   it('pushes an announcement through presence', async () => {
@@ -701,9 +731,9 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledTimes(2);
-    expect(notifyUser).toHaveBeenCalledWith('a', 'chap-1', expect.any(Object));
-    expect(notifyUser).toHaveBeenCalledWith('b', 'chap-1', expect.any(Object));
+    expect(delivered).toHaveBeenCalledTimes(2);
+    expect(delivered).toHaveBeenCalledWith('a', 'chap-1', expect.any(Object));
+    expect(delivered).toHaveBeenCalledWith('b', 'chap-1', expect.any(Object));
   });
 
   it('honors a per-channel off preference', async () => {
@@ -727,7 +757,7 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledTimes(0);
+    expect(delivered).toHaveBeenCalledTimes(0);
   });
 
   /**
@@ -797,15 +827,15 @@ describe('ChatPushWorkerService', () => {
     //
     // Without this, the test passes with the preference never delivered: `'a'`
     // falls to the channel default for a `text` message, the mention fires,
-    // and `notifyUser` is called exactly once — the same assertions below,
+    // and `delivered` is called exactly once — the same assertions below,
     // reached with no mute to override. So assert what the worker was
     // RETURNED. A future "mentions override mutes anyway, skip the read"
     // optimisation is exactly what this catches.
     await expect(findForUsers.mock.results[0]?.value).resolves.toEqual(
       new Map([['a', [pref]]]),
     );
-    expect(notifyUser).toHaveBeenCalledTimes(1);
-    expect(notifyUser).toHaveBeenCalledWith('a', 'chap-1', expect.any(Object));
+    expect(delivered).toHaveBeenCalledTimes(1);
+    expect(delivered).toHaveBeenCalledWith('a', 'chap-1', expect.any(Object));
   });
 
   // #3846: a photo or file sent with no text used to push an empty body, which
@@ -824,7 +854,7 @@ describe('ChatPushWorkerService', () => {
       metadata: { attachment_count: 1 },
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledWith(
       'a',
       'chap-1',
       expect.objectContaining({
@@ -860,12 +890,12 @@ describe('ChatPushWorkerService', () => {
       'blocker',
       'bystander',
     ]);
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledWith(
       'bystander',
       'chap-1',
       expect.objectContaining({ body: 'Forwarded: grill is ready' }),
     );
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledWith(
       'blocker',
       'chap-1',
       expect.objectContaining({ body: 'Forwarded a message' }),
@@ -888,7 +918,7 @@ describe('ChatPushWorkerService', () => {
     });
 
     expect(filterOutBlockers).toHaveBeenCalledTimes(1);
-    expect(notifyUser).toHaveBeenCalledWith(
+    expect(delivered).toHaveBeenCalledWith(
       'a',
       'chap-1',
       expect.objectContaining({ body: 'look at this' }),
@@ -1032,7 +1062,7 @@ describe('ChatPushWorkerService', () => {
       mentions: [],
       created_at: '',
     });
-    expect(notifyUser).toHaveBeenCalledTimes(0);
+    expect(delivered).toHaveBeenCalledTimes(0);
   });
 
   it('pushes every message of a quick burst with its own text', async () => {
@@ -1052,8 +1082,8 @@ describe('ChatPushWorkerService', () => {
         created_at: '',
       });
     }
-    expect(notifyUser).toHaveBeenCalledTimes(5);
-    notifyUser.mock.calls.forEach((call, i) => {
+    expect(delivered).toHaveBeenCalledTimes(5);
+    delivered.mock.calls.forEach((call, i) => {
       // Each push is tied to the message it quotes, so deleting the message
       // deletes its row (#4418).
       expect(call[2]).toMatchObject({
@@ -1093,7 +1123,7 @@ describe('ChatPushWorkerService', () => {
       mentions: ['carol'],
     });
 
-    const notified = notifyUser.mock.calls.map((c) => c[0]);
+    const notified = delivered.mock.calls.map((c) => c[0]);
     expect(notified).not.toContain('carol');
   });
 
@@ -1122,7 +1152,7 @@ describe('ChatPushWorkerService', () => {
       mentions: ['bob'],
     });
 
-    expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(['bob']);
+    expect(delivered.mock.calls.map((c) => c[0])).toEqual(['bob']);
   });
 
   it('gates a channel with a who-can-see list on the recipient holding an entry in it', async () => {
@@ -1158,7 +1188,7 @@ describe('ChatPushWorkerService', () => {
       mentions: ['pledge', 'officer'],
     });
 
-    expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(['officer']);
+    expect(delivered.mock.calls.map((c) => c[0])).toEqual(['officer']);
   });
 
   // #5643: the chat routes and `can_read_chat_channel` refuse a member whose
@@ -1202,7 +1232,7 @@ describe('ChatPushWorkerService', () => {
         'officer',
         'pledge',
       ]);
-      expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(
+      expect(delivered.mock.calls.map((c) => c[0])).toEqual(
         shape.type === 'DM' ? [] : ['officer'],
       );
     },
@@ -1228,7 +1258,7 @@ describe('ChatPushWorkerService', () => {
       created_at: '2019-03-04T00:00:00.000Z',
     });
 
-    expect(notifyUser).not.toHaveBeenCalled();
+    expect(delivered).not.toHaveBeenCalled();
     expect(findByChapter).not.toHaveBeenCalled();
   });
 
@@ -1246,7 +1276,7 @@ describe('ChatPushWorkerService', () => {
       created_at: '2026-11-13T18:00:00.000Z',
     });
 
-    expect(notifyUser).not.toHaveBeenCalled();
+    expect(delivered).not.toHaveBeenCalled();
     expect(findByChapter).not.toHaveBeenCalled();
   });
 
@@ -1266,7 +1296,7 @@ describe('ChatPushWorkerService', () => {
       created_at: '2019-03-04T00:00:00.000Z',
     });
 
-    expect(notifyUser).not.toHaveBeenCalled();
+    expect(delivered).not.toHaveBeenCalled();
   });
 
   describe('one instance per message (#2846)', () => {
@@ -1310,7 +1340,7 @@ describe('ChatPushWorkerService', () => {
       ]);
 
       expect(store).toHaveBeenCalledTimes(2);
-      expect(notifyUser.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b']);
+      expect(delivered.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b']);
       // The loser stopped at the claim: one roster load, not two.
       expect(findByChapter).toHaveBeenCalledTimes(1);
     });
@@ -1325,7 +1355,7 @@ describe('ChatPushWorkerService', () => {
 
       await expect(worker.handleMessage(MESSAGE)).resolves.toBeUndefined();
 
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       expect(Sentry.captureException).toHaveBeenCalledTimes(1);
       expect(
         jest.mocked(Sentry.captureException).mock.calls[0]?.[1],
@@ -1339,14 +1369,29 @@ describe('ChatPushWorkerService', () => {
       const worker = await compileWorker({ claim: sharedClaimStore() });
       worker.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
       setMembers(['sender', 'a', 'b']);
-      notifyUser.mockImplementation(async (userId: string) => {
-        if (userId === 'a') throw new Error('push provider down');
-      });
+      notifyMembers.mockImplementationOnce(
+        async (
+          chapterId: string,
+          userIds: readonly string[],
+          payload: NotifyPayload,
+        ) => {
+          for (const userId of userIds) {
+            delivered(userId, chapterId, payload);
+          }
+          return {
+            insertedUserIds: userIds.filter((id) => id !== 'a'),
+            preferenceSkippedUserIds: [],
+            failedUserIds: userIds.filter((id) => id === 'a'),
+          };
+        },
+      );
       jest.mocked(Sentry.captureException).mockClear();
 
       await worker.handleMessage(MESSAGE);
 
-      expect(notifyUser.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b']);
+      expect(notifyUser).not.toHaveBeenCalled();
+      expect(notifyMembers).toHaveBeenCalledTimes(1);
+      expect(delivered.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b']);
       expect(Sentry.captureException).toHaveBeenCalledTimes(1);
       expect(
         jest.mocked(Sentry.captureException).mock.calls[0]?.[1],
@@ -1354,6 +1399,63 @@ describe('ChatPushWorkerService', () => {
         level: 'warning',
         tags: { caught_at: 'chat-push-notify-recipient' },
       });
+    });
+
+    it('batches all decided chat recipients in one notifyMembers call with per-recipient overrides and never calls notifyUser', async () => {
+      const worker = await compileWorker({ claim: sharedClaimStore() });
+      worker.__setChannelForTest(CHANNEL);
+      setMembers(['sender', 'a', 'b', 'c']);
+      setPrefs({
+        a: [
+          {
+            user_id: 'a',
+            chapter_id: 'chap-1',
+            scope: 'channel',
+            scope_id: CHANNEL.id,
+            scope_kind: null,
+            level: 'all',
+          },
+        ],
+        b: [
+          {
+            user_id: 'b',
+            chapter_id: 'chap-1',
+            scope: 'channel',
+            scope_id: CHANNEL.id,
+            scope_kind: null,
+            level: 'mentions',
+          },
+        ],
+        c: [
+          {
+            user_id: 'c',
+            chapter_id: 'chap-1',
+            scope: 'channel',
+            scope_id: CHANNEL.id,
+            scope_kind: null,
+            level: 'all',
+          },
+        ],
+      });
+
+      await worker.handleMessage({
+        ...MESSAGE,
+        channel_id: CHANNEL.id,
+        mentions: ['b'],
+      });
+
+      expect(notifyUser).not.toHaveBeenCalled();
+      expect(notifyMembers).toHaveBeenCalledTimes(1);
+      expect(findDisplayIdentitiesByIds).toHaveBeenCalledTimes(1);
+      const [chapterId, userIds, payload, options] = notifyMembers.mock
+        .calls[0] as [string, string[], NotifyPayload, NotifyMembersOptions];
+      expect(chapterId).toBe('chap-1');
+      expect(userIds).toEqual(['a', 'b', 'c']);
+      expect(payload.data).not.toHaveProperty('mentioned');
+      expect(options?.overridesByUser?.get('b')).toEqual({
+        data: { mentioned: true },
+      });
+      expect(options?.overridesByUser?.has('a')).toBe(false);
     });
 
     it('the instance that loses the claim still joins the channel presence', async () => {
@@ -1379,7 +1481,7 @@ describe('ChatPushWorkerService', () => {
       await first.handleMessage(MESSAGE);
       await second.handleMessage(MESSAGE);
 
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
       for (const open of [openFirst, openSecond]) {
         expect(open).toHaveBeenCalledTimes(1);
         expect(open).toHaveBeenCalledWith(
@@ -1401,7 +1503,7 @@ describe('ChatPushWorkerService', () => {
       await worker.handleMessage(MESSAGE);
       await worker.handleMessage(MESSAGE);
 
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
     });
 
     it.each(['taken', 'gone', 'failed'])(
@@ -1415,7 +1517,7 @@ describe('ChatPushWorkerService', () => {
 
         expect(claim).toHaveBeenCalledWith('m-claim');
         expect(findByChapter).not.toHaveBeenCalled();
-        expect(notifyUser).not.toHaveBeenCalled();
+        expect(delivered).not.toHaveBeenCalled();
       },
     );
 
@@ -1426,7 +1528,7 @@ describe('ChatPushWorkerService', () => {
 
       await expect(service.handleMessage(MESSAGE)).resolves.toBeUndefined();
 
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('takes no claim for an imported message', async () => {
@@ -1513,8 +1615,8 @@ describe('ChatPushWorkerService', () => {
         CHAT_PUSH_CATCH_UP_LIMIT,
       );
       expect(claim.mock.calls.map((c) => c[0])).toEqual(['m-1', 'm-2']);
-      expect(notifyUser).toHaveBeenCalledTimes(2);
-      expect(notifyUser.mock.calls.every((c) => c[0] === 'a')).toBe(true);
+      expect(delivered).toHaveBeenCalledTimes(2);
+      expect(delivered.mock.calls.every((c) => c[0] === 'a')).toBe(true);
     });
 
     it('a message Realtime also delivered is pushed once', async () => {
@@ -1547,7 +1649,7 @@ describe('ChatPushWorkerService', () => {
         worker.catchUp(NOW),
       ]);
 
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
     });
 
     it('a failed read is reported and pushes nothing', async () => {
@@ -1663,17 +1765,17 @@ describe('ChatPushWorkerService', () => {
       for (let i = 0; i < 20; i++) {
         await new Promise((resolve) => setImmediate(resolve));
       }
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
 
       onStatus?.('CHANNEL_ERROR');
       onStatus?.('SUBSCRIBED');
-      for (let i = 0; i < 50 && notifyUser.mock.calls.length < 2; i++) {
+      for (let i = 0; i < 50 && delivered.mock.calls.length < 2; i++) {
         await new Promise((resolve) => setImmediate(resolve));
       }
 
       expect(unclaimedSince).toHaveBeenCalledTimes(2);
       expect(store.mock.calls.map((c) => c[0])).toEqual(['m-gap-1', 'm-gap-2']);
-      expect(notifyUser).toHaveBeenCalledTimes(2);
+      expect(delivered).toHaveBeenCalledTimes(2);
       await worker.onApplicationShutdown();
     });
 
@@ -1763,14 +1865,14 @@ describe('ChatPushWorkerService', () => {
         ...over,
       });
     const titles = () =>
-      notifyUser.mock.calls.map((c) => (c[2] as { title: string }).title);
+      delivered.mock.calls.map((c) => (c[2] as { title: string }).title);
 
     it('pushes every DM message by default, titled with the sender alone', async () => {
       service.__setChannelForTest(DM);
       setMembers(['sender', 'alice', 'carol']);
       await send(DM.id);
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith(
         'alice',
         'chap-1',
         expect.objectContaining({
@@ -1798,7 +1900,7 @@ describe('ChatPushWorkerService', () => {
         ],
       });
       await send(DM.id);
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('still pushes a muted DM that mentions the recipient, once', async () => {
@@ -1817,7 +1919,7 @@ describe('ChatPushWorkerService', () => {
         ],
       });
       await send(DM.id, { content: 'hey @alice', mentions: ['alice'] });
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
     });
 
     it('titles a named group DM with the sender and the group', async () => {
@@ -1857,7 +1959,7 @@ describe('ChatPushWorkerService', () => {
       });
       setMembers(['sender', 'a', 'b']);
       await send('ch-gen');
-      expect(notifyUser.mock.calls.map((c) => c[0])).toEqual(['a', 'b']);
+      expect(delivered.mock.calls.map((c) => c[0])).toEqual(['a', 'b']);
       expect(titles()).toEqual([
         'Sam Rivera in #general',
         'Sam Rivera in #general',
@@ -1874,7 +1976,7 @@ describe('ChatPushWorkerService', () => {
       setMembers(['sender', 'a']);
       onChannelDefaults('a');
       await send('ch-gen');
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
 
       service.__setChannelForTest({
         ...CHANNEL,
@@ -1883,7 +1985,7 @@ describe('ChatPushWorkerService', () => {
         default_notification_level: 'all',
       });
       await send('ch-social');
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
     });
 
     it("lets a member's own level beat the officer-set default", async () => {
@@ -1907,7 +2009,7 @@ describe('ChatPushWorkerService', () => {
         ],
       });
       await send('ch-social');
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('treats a public read-only channel named like announcements as one', async () => {
@@ -1921,7 +2023,7 @@ describe('ChatPushWorkerService', () => {
       });
       setMembers(['sender', 'a']);
       await send('ch-exec-ann');
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'a',
         'chap-1',
         expect.objectContaining({
@@ -1942,7 +2044,7 @@ describe('ChatPushWorkerService', () => {
       setMembers(['sender', 'a']);
       onChannelDefaults('a');
       await send('ch-im');
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('keeps every message of an announcement burst URGENT and in its own category', async () => {
@@ -1951,8 +2053,8 @@ describe('ChatPushWorkerService', () => {
       for (let i = 0; i < 4; i++) {
         await send(ANNOUNCEMENT_CHANNEL.id, { id: `m${i}` });
       }
-      expect(notifyUser).toHaveBeenCalledTimes(4);
-      for (const call of notifyUser.mock.calls) {
+      expect(delivered).toHaveBeenCalledTimes(4);
+      for (const call of delivered.mock.calls) {
         expect(call[2]).toEqual(
           expect.objectContaining({
             title: 'Announcement from Sam Rivera',
@@ -2010,7 +2112,7 @@ describe('ChatPushWorkerService', () => {
       });
       setMembers(['sender', 'a']);
       await send('ch-gen', { kind: 'announcement' });
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'a',
         'chap-1',
         expect.objectContaining({
@@ -2031,7 +2133,7 @@ describe('ChatPushWorkerService', () => {
       });
       setMembers(['sender', 'alice']);
       await send('gdm-ann');
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'alice',
         'chap-1',
         expect.objectContaining({
@@ -2051,7 +2153,7 @@ describe('ChatPushWorkerService', () => {
       onChannelDefaults('a');
       await send(ANNOUNCEMENT_CHANNEL.id);
       // An ordinary channel now: `mentions` by default, so no push at all.
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('still pushes when the sender name cannot be read', async () => {
@@ -2082,7 +2184,7 @@ describe('ChatPushWorkerService', () => {
     describe('who the push is from, for the phone to draw (#6024)', () => {
       const SENDER_PHOTO = 'chapters/chap-1/profiles/sender/photo.jpg';
       const communicationFor = (recipient: string) =>
-        notifyUser.mock.calls
+        delivered.mock.calls
           .filter((c) => c[0] === recipient)
           .map((c) => (c[2] as { communication?: unknown }).communication);
       const withPhoto = (avatar_url: string | null) =>
@@ -2180,7 +2282,7 @@ describe('ChatPushWorkerService', () => {
         service.__setChannelForTest(DM);
         setMembers(['sender', 'alice']);
         await send(DM.id);
-        const [payload] = notifyUser.mock.calls.map(
+        const [payload] = delivered.mock.calls.map(
           (c) => c[2] as { data: Record<string, unknown> },
         );
         expect(payload.data).not.toHaveProperty('communication');
@@ -2189,7 +2291,7 @@ describe('ChatPushWorkerService', () => {
 
     describe('what the in-app list draws a row by (#4346)', () => {
       const dataFor = (recipient: string) =>
-        notifyUser.mock.calls
+        delivered.mock.calls
           .filter((c) => c[0] === recipient)
           .map((c) => (c[2] as { data: Record<string, unknown> }).data);
 
@@ -2290,7 +2392,7 @@ describe('ChatPushWorkerService', () => {
           if (i === 3) expect(d).toMatchObject({ mentioned: true });
           else expect(d).not.toHaveProperty('mentioned');
         });
-        const mentionPush = notifyUser.mock.calls.filter(
+        const mentionPush = delivered.mock.calls.filter(
           (c) => c[0] === 'alice',
         )[3][2] as { body: string };
         expect(mentionPush.body).toContain('can you cover saturday');
@@ -2313,7 +2415,7 @@ describe('ChatPushWorkerService', () => {
           channelName: 'Rush chairs',
         });
 
-        notifyUser.mockClear();
+        delivered.mockClear();
         service.__setChannelForTest({
           ...group,
           id: 'gdm-2',
@@ -2387,7 +2489,7 @@ describe('ChatPushWorkerService', () => {
       });
       error.mockRestore();
       expect(findByChapter).not.toHaveBeenCalled();
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('pushes nothing, quietly, when the channel is gone', async () => {
@@ -2398,7 +2500,7 @@ describe('ChatPushWorkerService', () => {
       expect(findPushRouting).toHaveBeenCalledWith('ch-uncached');
       expect(warn).not.toHaveBeenCalled();
       expect(findByChapter).not.toHaveBeenCalled();
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('caches the row it read, so the next message does not read again', async () => {
@@ -2470,7 +2572,14 @@ describe('ChatPushWorkerService', () => {
           },
           {
             provide: NotificationService,
-            useValue: { notifyUser: jest.fn().mockResolvedValue(undefined) },
+            useValue: {
+              notifyUser: jest.fn().mockResolvedValue(undefined),
+              notifyMembers: jest.fn().mockResolvedValue({
+                insertedUserIds: [],
+                preferenceSkippedUserIds: [],
+                failedUserIds: [],
+              }),
+            },
           },
           {
             provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,

@@ -18,7 +18,10 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
-import { NotificationService } from '../services/notification.service';
+import {
+  NotificationService,
+  type NotifyRecipientOverride,
+} from '../services/notification.service';
 import { ProfilePhotoUrlService } from '../services/profile-photo-url.service';
 import type { PushCommunication } from '#domain/adapters/notification.interface';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
@@ -804,9 +807,8 @@ export class ChatPushWorkerService
       ? await this.threads.findFollowStates(threadRootId)
       : null;
 
-    // Read once, and only once a recipient is actually getting a push: most
-    // messages in a `mentions` channel push nobody.
-    let sender: Promise<PushSender | null> | null = null;
+    const decidedRecipientIds: string[] = [];
+    const overridesByUser = new Map<string, NotifyRecipientOverride>();
 
     for (const recipientId of recipientIds) {
       // Reminded about a task this message mentions: that push was theirs.
@@ -829,33 +831,54 @@ export class ChatPushWorkerService
       });
       if (decision !== 'send') continue;
 
-      sender ??= this.resolveSender(row.sender_id);
-      const payload = this.buildPayload(
-        channel,
-        row.sender_id,
-        !copyReaders || copyReaders.has(recipientId)
-          ? senderPreview
-          : withheldPreview,
-        await sender,
-        threadRootId,
-        mentioned,
-        row.id,
+      decidedRecipientIds.push(recipientId);
+      const useWithheld = Boolean(copyReaders && !copyReaders.has(recipientId));
+      if (useWithheld || mentioned) {
+        overridesByUser.set(recipientId, {
+          ...(useWithheld ? { body: withheldPreview } : {}),
+          ...(mentioned ? { data: { mentioned: true } } : {}),
+        });
+      }
+    }
+
+    if (decidedRecipientIds.length === 0) return outcome;
+
+    // Read once, and only once a recipient is actually getting a push: most
+    // messages in a `mentions` channel push nobody.
+    const pushSender = await this.resolveSender(row.sender_id);
+    const payload = this.buildPayload(
+      channel,
+      row.sender_id,
+      senderPreview,
+      pushSender,
+      threadRootId,
+      false,
+      row.id,
+    );
+
+    try {
+      const result = await this.notificationService.notifyMembers(
+        channel.chapter_id,
+        decidedRecipientIds,
+        payload,
+        overridesByUser.size > 0 ? { overridesByUser } : undefined,
       );
-      try {
-        await this.notificationService.notifyUser(
-          recipientId,
-          channel.chapter_id,
-          payload,
-        );
-        outcome.sent += 1;
-      } catch (err) {
+      outcome.sent = result.insertedUserIds.length;
+      for (const recipientId of result.failedUserIds) {
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: 'chat-push-notify-recipient',
           message: `chat-push: notify failed for recipient ${recipientId}`,
-          error: err,
+          error: new Error('chat-push: notifyMembers failed for recipient'),
         });
       }
+    } catch (err) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-push-notify-recipient',
+        message: `chat-push: notify failed for ${decidedRecipientIds.length} recipients`,
+        error: err,
+      });
     }
     return outcome;
   }

@@ -53,6 +53,8 @@ describe('ScheduledJobsService', () => {
   let remindPending: jest.Mock;
   let excusedUserIds: jest.Mock;
   let notifyUser: jest.Mock;
+  let notifyMembers: jest.Mock;
+  let delivered: jest.Mock;
   let timeZonesFor: jest.Mock;
   let getDuesGraceDays: jest.Mock;
   let claimDispatch: jest.Mock;
@@ -107,6 +109,23 @@ describe('ScheduledJobsService', () => {
     remindPending = jest.fn().mockResolvedValue(undefined);
     excusedUserIds = jest.fn().mockResolvedValue(new Set());
     notifyUser = jest.fn().mockResolvedValue(undefined);
+    delivered = jest.fn();
+    notifyMembers = jest.fn(
+      async (
+        chapterId: string,
+        userIds: readonly string[],
+        payload: Record<string, unknown>,
+      ) => {
+        for (const userId of userIds) {
+          delivered(userId, chapterId, payload);
+        }
+        return {
+          insertedUserIds: [...userIds],
+          preferenceSkippedUserIds: [],
+          failedUserIds: [],
+        };
+      },
+    );
     // Default: every member reads their clock in UTC.
     timeZonesFor = jest.fn((ids: string[]) =>
       Promise.resolve(new Map(ids.map((id) => [id, 'UTC']))),
@@ -198,7 +217,7 @@ describe('ScheduledJobsService', () => {
         },
         {
           provide: NotificationService,
-          useValue: { notifyUser, timeZonesFor },
+          useValue: { notifyUser, notifyMembers, timeZonesFor },
         },
         { provide: ChapterWorkflowsService, useValue: { getDuesGraceDays } },
         { provide: ReportRetentionService, useValue: { sweepExpiredReports } },
@@ -401,7 +420,7 @@ describe('ScheduledJobsService', () => {
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 1,
       });
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
       // The guard's own error, not `toISOString`'s RangeError, so the event
       // that failed is the one named.
       expect(captureException).toHaveBeenCalledWith(
@@ -426,15 +445,15 @@ describe('ScheduledJobsService', () => {
         sent: 1,
       });
 
-      expect(notifyUser).toHaveBeenCalledTimes(2);
-      expect(notifyUser).toHaveBeenCalledWith('user-1', 'chap-1', {
+      expect(delivered).toHaveBeenCalledTimes(2);
+      expect(delivered).toHaveBeenCalledWith('user-1', 'chap-1', {
         title: 'Chapter Meeting',
         // 12:00 → 12:20 is 20 minutes, not the 30-minute window width.
         body: 'Starts in 20 minutes · Required',
         category: 'events',
         data: { target: { screen: 'events', eventId: 'evt-1' } },
       });
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-2',
         'chap-1',
         expect.anything(),
@@ -454,8 +473,8 @@ describe('ScheduledJobsService', () => {
       expect(excusedUserIds).toHaveBeenCalledWith('chap-1', 'evt-1', [
         'APPROVED',
       ]);
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.anything(),
@@ -478,7 +497,7 @@ describe('ScheduledJobsService', () => {
 
       await service.sweepEventReminders(NOW);
 
-      expect(notifyUser.mock.calls[0][2].body).toBe(`${phrase} · Required`);
+      expect(delivered.mock.calls[0][2].body).toBe(`${phrase} · Required`);
     });
 
     it('queries the window (now, now + lead] so a started event is never notified about', async () => {
@@ -514,7 +533,7 @@ describe('ScheduledJobsService', () => {
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 0,
       });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       expect(resolveRequiredMembers).not.toHaveBeenCalled();
     });
 
@@ -525,7 +544,7 @@ describe('ScheduledJobsService', () => {
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 0,
       });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       // Claimed, then released — not stranded. An event that gains its first
       // required member later in the window must still be claimable.
       expect(releaseDispatch).toHaveBeenCalledWith(
@@ -563,7 +582,7 @@ describe('ScheduledJobsService', () => {
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 0,
       });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       expect(resolveRequiredMembers).not.toHaveBeenCalled();
       expect(releaseDispatch).toHaveBeenCalledWith(
         'chap-1',
@@ -580,7 +599,7 @@ describe('ScheduledJobsService', () => {
 
       await service.sweepEventReminders(NOW);
 
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       expect(releaseDispatch).toHaveBeenCalled();
     });
 
@@ -622,7 +641,7 @@ describe('ScheduledJobsService', () => {
 
     it('releases the claim when every delivery failed, so the next tick retries', async () => {
       findEventsStartingBetween.mockResolvedValue([UPCOMING]);
-      notifyUser.mockRejectedValue(new Error('push provider down'));
+      notifyMembers.mockRejectedValue(new Error('push provider down'));
 
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 0,
@@ -642,9 +661,11 @@ describe('ScheduledJobsService', () => {
         { user_id: 'user-1', role_ids: [] },
         { user_id: 'user-2', role_ids: [] },
       ]);
-      notifyUser
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('unreachable'));
+      notifyMembers.mockResolvedValueOnce({
+        insertedUserIds: ['user-1'],
+        preferenceSkippedUserIds: [],
+        failedUserIds: ['user-2'],
+      });
 
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 1,
@@ -659,10 +680,11 @@ describe('ScheduledJobsService', () => {
         { user_id: 'user-2', role_ids: [] },
         { user_id: 'user-3', role_ids: [] },
       ]);
-      notifyUser
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('unreachable'))
-        .mockRejectedValueOnce(new Error('unreachable'));
+      notifyMembers.mockResolvedValueOnce({
+        insertedUserIds: ['user-1'],
+        preferenceSkippedUserIds: [],
+        failedUserIds: ['user-2', 'user-3'],
+      });
       const errorSpy = jest
         .spyOn(Logger.prototype, 'error')
         .mockImplementation(() => undefined);
@@ -713,7 +735,46 @@ describe('ScheduledJobsService', () => {
       // Passing no `priority` is load-bearing: NotificationService exempts
       // URGENT from both the category preference and quiet hours, so naming a
       // priority here would silently opt reminders out of both.
-      expect(notifyUser.mock.calls[0][2]).not.toHaveProperty('priority');
+      expect(delivered.mock.calls[0][2]).not.toHaveProperty('priority');
+    });
+
+    it('batches all event reminder recipients into one notifyMembers call and never calls notifyUser', async () => {
+      findEventsStartingBetween.mockResolvedValue([UPCOMING]);
+      resolveRequiredMembers.mockResolvedValue([
+        { user_id: 'user-1', role_ids: [] },
+        { user_id: 'user-2', role_ids: [] },
+        { user_id: 'user-3', role_ids: [] },
+      ]);
+
+      await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
+        sent: 1,
+      });
+
+      expect(notifyUser).not.toHaveBeenCalled();
+      expect(notifyMembers).toHaveBeenCalledTimes(1);
+      expect(notifyMembers).toHaveBeenCalledWith(
+        'chap-1',
+        ['user-1', 'user-2', 'user-3'],
+        expect.objectContaining({ category: 'events' }),
+      );
+    });
+
+    it('keeps the claim when all recipients are preference-skipped rather than retrying forever', async () => {
+      findEventsStartingBetween.mockResolvedValue([UPCOMING]);
+      resolveRequiredMembers.mockResolvedValue([
+        { user_id: 'user-1', role_ids: [] },
+        { user_id: 'user-2', role_ids: [] },
+      ]);
+      notifyMembers.mockResolvedValueOnce({
+        insertedUserIds: [],
+        preferenceSkippedUserIds: ['user-1', 'user-2'],
+        failedUserIds: [],
+      });
+
+      await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
+        sent: 1,
+      });
+      expect(releaseDispatch).not.toHaveBeenCalled();
     });
 
     it('keeps sweeping when one event cannot resolve its audience', async () => {
@@ -728,7 +789,7 @@ describe('ScheduledJobsService', () => {
       await expect(service.sweepEventReminders(NOW)).resolves.toEqual({
         sent: 1,
       });
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
     });
 
     // The per-event catch is the reason handleEventReminderSweep needs no
@@ -778,7 +839,7 @@ describe('ScheduledJobsService', () => {
         'DUE_SOON',
         TOMORROW,
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({
@@ -801,7 +862,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepInvoiceReminders(MORNING);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({
@@ -829,7 +890,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepInvoiceReminders(MORNING);
 
       expect(result).toEqual({ sent: 0 });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('notifies once an invoice passes due_date plus the chapter dues grace', async () => {
@@ -848,7 +909,7 @@ describe('ScheduledJobsService', () => {
         'OVERDUE',
         '2026-07-28',
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({ title: 'Payment overdue' }),
@@ -862,7 +923,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepInvoiceReminders(MORNING);
 
       expect(result).toEqual({ sent: 0 });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('ignores debt that went overdue before the lookback window', async () => {
@@ -873,7 +934,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepInvoiceReminders(MORNING);
 
       expect(result).toEqual({ sent: 0 });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('resolves the dues grace once per chapter, not once per invoice', async () => {
@@ -902,12 +963,12 @@ describe('ScheduledJobsService', () => {
       );
 
       expect(result).toEqual({ sent: 2 });
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({ title: 'Payment due today' }),
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({ title: 'Payment overdue' }),
@@ -938,7 +999,7 @@ describe('ScheduledJobsService', () => {
     // must give the claim back or the reminder is lost forever.
     it('releases the claim when delivery fails entirely', async () => {
       findOpenInvoicesDueBetween.mockResolvedValue([INVOICE]);
-      notifyUser.mockRejectedValue(new Error('supabase down'));
+      notifyMembers.mockRejectedValue(new Error('supabase down'));
 
       const result = await service.sweepInvoiceReminders(MORNING);
 
@@ -1122,8 +1183,8 @@ describe('ScheduledJobsService', () => {
 
       expect(result).toEqual({ sent: 1 });
       // No priority: NORMAL, which keeps the member's Tasks switch and quiet
-      // hours in force. Only URGENT skips them in `notifyUser`.
-      expect(notifyUser).toHaveBeenCalledWith('user-1', 'chap-1', {
+      // hours in force. Only URGENT skips them in `delivered`.
+      expect(delivered).toHaveBeenCalledWith('user-1', 'chap-1', {
         title: 'Book the venue',
         body: 'Due in 1 hour',
         category: 'tasks',
@@ -1143,7 +1204,7 @@ describe('ScheduledJobsService', () => {
         { ...TASK, due_date: TODAY, due_at: at(25) },
       ]);
       await service.sweepTimedTaskReminders(NOW);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({ body: 'Due in 25 minutes' }),
@@ -1158,7 +1219,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTimedTaskReminders(NOW);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledTimes(2);
+      expect(delivered).toHaveBeenCalledTimes(2);
       expect(claimDispatch).toHaveBeenCalledWith(
         'chap-1',
         'TASK',
@@ -1187,7 +1248,7 @@ describe('ScheduledJobsService', () => {
         TODAY,
       );
       expect(findByUserAndChapter).not.toHaveBeenCalled();
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     // The read now runs after the claim. A failure releases it for the next
@@ -1201,7 +1262,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTimedTaskReminders(NOW);
 
       expect(result).toEqual({ sent: 0 });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       expect(releaseDispatch).toHaveBeenCalledWith(
         'chap-1',
         'TASK',
@@ -1228,8 +1289,8 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTaskReminders(MORNING);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({
@@ -1249,7 +1310,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTaskReminders(MORNING);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({ title: 'Task due today' }),
@@ -1264,8 +1325,8 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTaskReminders(MORNING);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledTimes(2);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(2);
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({
@@ -1273,7 +1334,7 @@ describe('ScheduledJobsService', () => {
           body: 'Overdue · was due Tuesday, August 4',
         }),
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'admin-1',
         'chap-1',
         expect.objectContaining({ title: 'Book the venue' }),
@@ -1293,13 +1354,13 @@ describe('ScheduledJobsService', () => {
 
       expect(result).toEqual({ sent: 1 });
       expect(followerRecipients).toHaveBeenCalledWith(followed, 'chap-1');
-      expect(notifyUser.mock.calls.map(([id]) => id).sort()).toEqual([
+      expect(delivered.mock.calls.map(([id]) => id).sort()).toEqual([
         'admin-1',
         'exec-2',
         'exec-3',
         'user-1',
       ]);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'exec-2',
         'chap-1',
         expect.objectContaining({
@@ -1334,7 +1395,7 @@ describe('ScheduledJobsService', () => {
 
       await service.sweepTaskReminders(MORNING);
 
-      const to = notifyUser.mock.calls.map(([id]) => id);
+      const to = delivered.mock.calls.map(([id]) => id);
       expect(to.filter((id) => id === 'exec-2')).toHaveLength(1);
       expect(claimed.has('group-9:OVERDUE:2026-08-04')).toBe(true);
       expect(to).toEqual(expect.arrayContaining(['user-1', 'user-2']));
@@ -1351,8 +1412,8 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTaskReminders(MORNING);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledTimes(1);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({ title: 'Book the venue' }),
@@ -1366,7 +1427,7 @@ describe('ScheduledJobsService', () => {
 
       await service.sweepTaskReminders(MORNING);
 
-      expect(notifyUser).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(1);
       // A self-assigned task needs no membership lookup for the assigner.
       expect(findByUserAndChapter).not.toHaveBeenCalled();
     });
@@ -1377,13 +1438,30 @@ describe('ScheduledJobsService', () => {
       findIncompleteTasksDueBetween.mockResolvedValue([
         { ...TASK, due_date: '2026-08-04' },
       ]);
-      notifyUser.mockRejectedValueOnce(new Error('push token rejected'));
+      notifyMembers.mockImplementationOnce(
+        async (
+          chapterId: string,
+          userIds: readonly string[],
+          payload: Record<string, unknown>,
+        ) => {
+          for (const userId of userIds) {
+            delivered(userId, chapterId, payload);
+          }
+          return {
+            insertedUserIds: userIds.filter((id) => id !== 'user-1'),
+            preferenceSkippedUserIds: [],
+            failedUserIds: userIds.filter((id) => id === 'user-1'),
+          };
+        },
+      );
 
       const result = await service.sweepTaskReminders(MORNING);
 
       expect(result).toEqual({ sent: 1 });
-      expect(notifyUser).toHaveBeenCalledTimes(2);
-      expect(notifyUser).toHaveBeenLastCalledWith(
+      expect(notifyUser).not.toHaveBeenCalled();
+      expect(notifyMembers).toHaveBeenCalledTimes(1);
+      expect(delivered).toHaveBeenCalledTimes(2);
+      expect(delivered).toHaveBeenLastCalledWith(
         'admin-1',
         'chap-1',
         expect.objectContaining({ title: 'Book the venue' }),
@@ -1402,7 +1480,7 @@ describe('ScheduledJobsService', () => {
       const result = await service.sweepTaskReminders(MORNING);
 
       expect(result).toEqual({ sent: 0 });
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
       // The assigner's membership is read only by the tick that wins the
       // claim, not by every losing tick while the task sits overdue (#5307).
       expect(findByUserAndChapter).not.toHaveBeenCalled();
@@ -1463,8 +1541,8 @@ describe('ScheduledJobsService', () => {
         await expect(
           service.sweepTaskReminders(new Date('2026-08-05T16:00:00Z')),
         ).resolves.toEqual({ sent: 1 });
-        expect(notifyUser).toHaveBeenCalledTimes(1);
-        expect(notifyUser).toHaveBeenCalledWith(
+        expect(delivered).toHaveBeenCalledTimes(1);
+        expect(delivered).toHaveBeenCalledWith(
           'user-1',
           'chap-1',
           expect.objectContaining({ title: 'Task due tomorrow' }),
@@ -1489,7 +1567,7 @@ describe('ScheduledJobsService', () => {
         await expect(
           service.sweepTaskReminders(new Date('2026-08-04T23:30:00Z')),
         ).resolves.toEqual({ sent: 1 });
-        expect(notifyUser).toHaveBeenCalledWith(
+        expect(delivered).toHaveBeenCalledWith(
           'user-1',
           'chap-1',
           expect.objectContaining({ title: 'Task due today' }),
@@ -1952,7 +2030,7 @@ describe('ScheduledJobsService', () => {
         'FOLLOW_UP',
         TODAY,
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-1',
         'chap-1',
         expect.objectContaining({
@@ -2009,7 +2087,7 @@ describe('ScheduledJobsService', () => {
         'FOLLOW_UP',
         TODAY,
       );
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('tells an owner once that a prospect went stale, keyed on the day', async () => {
@@ -2024,7 +2102,7 @@ describe('ScheduledJobsService', () => {
         'STALE',
         '2026-08-05',
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-2',
         'chap-1',
         expect.objectContaining({
@@ -2061,7 +2139,7 @@ describe('ScheduledJobsService', () => {
         'STALE',
         '2026-08-05',
       );
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-2',
         'chap-1',
         expect.objectContaining({
@@ -2075,7 +2153,7 @@ describe('ScheduledJobsService', () => {
         { ...OWNED, last_contact_on: null, created_at: '2026-07-06T12:00:00Z' },
       ]);
       await service.sweepRushStale(MORNING);
-      expect(notifyUser).toHaveBeenCalledWith(
+      expect(delivered).toHaveBeenCalledWith(
         'user-2',
         'chap-1',
         expect.objectContaining({
@@ -2114,7 +2192,7 @@ describe('ScheduledJobsService', () => {
         '2026-08-05',
       );
       expect(releaseDispatch).toHaveBeenCalled();
-      expect(notifyUser).not.toHaveBeenCalled();
+      expect(delivered).not.toHaveBeenCalled();
     });
 
     it('runs the stale sweep even when the follow-up sweep fails', async () => {
@@ -2129,7 +2207,7 @@ describe('ScheduledJobsService', () => {
 
         await service.handleRushFollowUpSweep();
 
-        expect(notifyUser).toHaveBeenCalledWith(
+        expect(delivered).toHaveBeenCalledWith(
           'user-2',
           'chap-1',
           expect.objectContaining({ title: 'Sam Lee needs a follow-up' }),

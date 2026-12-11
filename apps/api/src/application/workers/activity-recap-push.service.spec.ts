@@ -174,6 +174,22 @@ describe('ActivityRecapPushService', () => {
         Promise.resolve(new Map(ids.map((id) => [id, 'America/New_York']))),
       ),
       notifyUser: jest.fn().mockResolvedValue(undefined),
+      notifyMembers: jest.fn(
+        async (
+          _chapterId: string,
+          userIds: string[],
+          _payload?: Record<string, unknown>,
+          _options?: { overridesByUser?: Map<string, { body?: string }> },
+        ): Promise<{
+          insertedUserIds: string[];
+          preferenceSkippedUserIds: string[];
+          failedUserIds: string[];
+        }> => ({
+          insertedUserIds: [...userIds],
+          preferenceSkippedUserIds: [],
+          failedUserIds: [],
+        }),
+      ),
     };
     const service = new ActivityRecapPushService(
       chapterRepo as never,
@@ -217,16 +233,29 @@ describe('ActivityRecapPushService', () => {
         now: NOW,
       },
     );
-    expect(deps.notificationService.notifyUser).toHaveBeenCalledWith(
-      'u-member',
-      'chap-1',
-      {
-        title: 'Last week in Alpha Beta',
-        body: '2 events attended',
-        category: RECAP_NOTIFICATION_CATEGORY,
-        data: { target: { screen: 'activity' } },
-      },
-    );
+    expect(deps.notificationService.notifyUser).not.toHaveBeenCalled();
+    expect(deps.notificationService.notifyMembers).toHaveBeenCalledTimes(1);
+    const [chapterId, userIds, payload, options] = deps.notificationService
+      .notifyMembers.mock.calls[0] as [
+      string,
+      string[],
+      Record<string, unknown>,
+      { overridesByUser?: Map<string, { body?: string }> },
+    ];
+    expect(chapterId).toBe('chap-1');
+    expect(userIds).toEqual(['u-member', 'u-president']);
+    expect(payload).toEqual({
+      title: 'Last week in Alpha Beta',
+      body: '2 events attended',
+      category: RECAP_NOTIFICATION_CATEGORY,
+      data: { target: { screen: 'activity' } },
+    });
+    expect(options?.overridesByUser?.get('u-member')).toEqual({
+      body: '2 events attended',
+    });
+    expect(options?.overridesByUser?.get('u-president')).toEqual({
+      body: '2 events attended',
+    });
     expect(RECAP_NOTIFICATION_CATEGORY).toBe('recap');
   });
 
@@ -252,6 +281,7 @@ describe('ActivityRecapPushService', () => {
     deps.claims.claim.mockResolvedValue(false);
     await expect(deps.service.sweep(NOW)).resolves.toBe(0);
     expect(deps.recapService.getRecap).not.toHaveBeenCalled();
+    expect(deps.notificationService.notifyMembers).not.toHaveBeenCalled();
     expect(deps.notificationService.notifyUser).not.toHaveBeenCalled();
   });
 
@@ -259,6 +289,7 @@ describe('ActivityRecapPushService', () => {
     const deps = build();
     deps.recapService.getRecap.mockResolvedValue(recap());
     await expect(deps.service.sweep(NOW)).resolves.toBe(0);
+    expect(deps.notificationService.notifyMembers).not.toHaveBeenCalled();
     expect(deps.notificationService.notifyUser).not.toHaveBeenCalled();
     expect(deps.claims.release).not.toHaveBeenCalled();
   });
@@ -268,17 +299,85 @@ describe('ActivityRecapPushService', () => {
     deps.recapService.getRecap.mockResolvedValueOnce(
       recap({ events_attended: 2, unavailable: ['points'] }),
     );
-    deps.notificationService.notifyUser.mockRejectedValueOnce(
+    deps.notificationService.notifyMembers.mockRejectedValueOnce(
       new Error('push down'),
     );
 
     await expect(deps.service.sweep(NOW)).resolves.toBe(0);
 
-    expect(deps.notificationService.notifyUser).toHaveBeenCalledTimes(1);
+    expect(deps.notificationService.notifyMembers).toHaveBeenCalledTimes(1);
     expect(deps.claims.release.mock.calls).toEqual([
       ['chap-1', 'u-member', '2026-11-08'],
       ['chap-1', 'u-president', '2026-11-08'],
     ]);
+  });
+
+  it('releases claims only for members whose insert failed and keeps claims for inserted or preference-skipped members', async () => {
+    const deps = build();
+    deps.rbac.findUserIdsWithAnyPermissions.mockResolvedValue([
+      'u-inserted',
+      'u-skipped',
+      'u-failed',
+    ]);
+    deps.recapService.getRecap.mockImplementation(
+      async (_chapId: string, userId: string) =>
+        recap({
+          events_attended:
+            userId === 'u-inserted' ? 1 : userId === 'u-skipped' ? 2 : 3,
+        }),
+    );
+    deps.notificationService.notifyMembers.mockResolvedValueOnce({
+      insertedUserIds: ['u-inserted'],
+      preferenceSkippedUserIds: ['u-skipped'],
+      failedUserIds: ['u-failed'],
+    });
+
+    await expect(deps.service.sweep(NOW)).resolves.toBe(1);
+
+    expect(deps.notificationService.notifyUser).not.toHaveBeenCalled();
+    expect(deps.notificationService.notifyMembers).toHaveBeenCalledTimes(1);
+    const [, userIds, , options] = deps.notificationService.notifyMembers.mock
+      .calls[0] as [
+      string,
+      string[],
+      Record<string, unknown>,
+      { overridesByUser?: Map<string, { body?: string }> },
+    ];
+    expect(userIds).toEqual(
+      expect.arrayContaining(['u-inserted', 'u-skipped', 'u-failed']),
+    );
+    expect(options?.overridesByUser?.get('u-inserted')).toEqual({
+      body: '1 event attended',
+    });
+    expect(options?.overridesByUser?.get('u-failed')).toEqual({
+      body: '3 events attended',
+    });
+    expect(deps.claims.release.mock.calls).toEqual([
+      ['chap-1', 'u-failed', '2026-11-08'],
+    ]);
+  });
+
+  it('loads due recaps with bounded concurrency and dispatches in one notifyMembers call', async () => {
+    const deps = build();
+    const readers = Array.from({ length: 25 }, (_, i) => `u-${i}`);
+    deps.rbac.findUserIdsWithAnyPermissions.mockResolvedValue(readers);
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    deps.recapService.getRecap.mockImplementation(async () => {
+      inFlight += 1;
+      peakInFlight = Math.max(peakInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      inFlight -= 1;
+      return recap({ events_attended: 1 });
+    });
+
+    await expect(deps.service.sweep(NOW)).resolves.toBe(25);
+
+    expect(peakInFlight).toBeGreaterThan(1);
+    expect(peakInFlight).toBeLessThanOrEqual(10);
+    expect(deps.notificationService.notifyMembers).toHaveBeenCalledTimes(1);
+    expect(deps.notificationService.notifyUser).not.toHaveBeenCalled();
   });
 
   it('keeps going, and says the recap is skipped, when a claim cannot be given back', async () => {

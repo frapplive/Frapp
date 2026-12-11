@@ -1612,20 +1612,34 @@ export class ScheduledJobsService {
     const recipients = [...new Set(resolved)];
     let delivered = 0;
 
-    for (const userId of recipients) {
+    if (recipients.length > 0) {
       try {
-        await this.notificationService.notifyUser(userId, params.chapterId, {
-          title: params.title,
-          body: params.body,
-          category: params.category,
-          data: { target: params.target },
-        });
-        delivered += 1;
+        const result = await this.notificationService.notifyMembers(
+          params.chapterId,
+          recipients,
+          {
+            title: params.title,
+            body: params.body,
+            category: params.category,
+            data: { target: params.target },
+          },
+        );
+        delivered =
+          result.insertedUserIds.length +
+          result.preferenceSkippedUserIds.length;
+        for (const userId of result.failedUserIds) {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: `scheduled-reminder-delivery:${sweep}`,
+            message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${userId} failed`,
+            error: new Error('scheduled reminder delivery failed'),
+          });
+        }
       } catch (error) {
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: `scheduled-reminder-delivery:${sweep}`,
-          message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${userId} failed`,
+          message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${recipients.length} recipients failed`,
           error,
         });
       }

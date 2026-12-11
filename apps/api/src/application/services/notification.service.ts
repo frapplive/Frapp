@@ -19,7 +19,9 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
 import type {
   INotificationProvider,
+  PushBatchEntry,
   PushCommunication,
+  PushPayload,
 } from '#domain/adapters/notification.interface';
 import type {
   Notification,
@@ -188,6 +190,30 @@ export type NotifyPayload = {
   personalize?: (recipient: NotifyRecipient) => { title: string; body: string };
 };
 
+export type NotifyRecipientOverride = {
+  title?: string;
+  body?: string;
+  /** Shallow-merged onto the base payload's `data` for this recipient. */
+  data?: Record<string, unknown>;
+};
+
+export type NotifyMembersOptions = {
+  overridesByUser?: ReadonlyMap<string, NotifyRecipientOverride>;
+};
+
+export interface NotifyMembersResult {
+  /** User IDs whose in-app notification row was inserted (and queued for best-effort push). */
+  insertedUserIds: string[];
+  /** User IDs skipped because their category preference switch is disabled. */
+  preferenceSkippedUserIds: string[];
+  /**
+   * User IDs that failed before their in-app row could be committed
+   * (preference lookup chunk failure, settings lookup chunk failure, or
+   * notification `createMany` chunk failure).
+   */
+  failedUserIds: string[];
+}
+
 /**
  * The zone a member's clock reads in: the one their app last reported
  * (`user_settings.time_zone`, sent on every request as `x-time-zone`), else the
@@ -206,18 +232,34 @@ export function recipientTimeZone(
   return null;
 }
 
-/** The payload as one recipient reads it: `personalize` applied, then dropped. */
+/**
+ * The payload as one recipient reads it: `personalize` and any per-recipient
+ * override applied, `personalize` dropped, and U+FFFC cleaned out.
+ */
 function payloadFor(
   payload: NotifyPayload,
   userId: string,
   settings: UserSettings | null,
+  override?: NotifyRecipientOverride,
 ): NotifyPayload {
   const { personalize, ...rest } = payload;
-  if (!personalize) return rest;
-  return {
-    ...rest,
-    ...personalize({ userId, timeZone: recipientTimeZone(settings) }),
-  };
+  let resolved: NotifyPayload = personalize
+    ? {
+        ...rest,
+        ...personalize({ userId, timeZone: recipientTimeZone(settings) }),
+      }
+    : rest;
+  if (override) {
+    resolved = {
+      ...resolved,
+      ...(override.title !== undefined ? { title: override.title } : {}),
+      ...(override.body !== undefined ? { body: override.body } : {}),
+      ...(override.data !== undefined
+        ? { data: { ...(resolved.data ?? {}), ...override.data } }
+        : {}),
+    };
+  }
+  return cleanText(resolved);
 }
 
 /**
@@ -554,13 +596,22 @@ export class NotificationService {
     chapterId: string,
     memberUserIds: readonly string[],
     sent: NotifyPayload,
-  ): Promise<void> {
+    options?: NotifyMembersOptions,
+  ): Promise<NotifyMembersResult> {
     const payload = cleanText(sent);
     const userIds = [...new Set(memberUserIds)];
-    if (userIds.length === 0) return;
+    if (userIds.length === 0) {
+      return {
+        insertedUserIds: [],
+        preferenceSkippedUserIds: [],
+        failedUserIds: [],
+      };
+    }
 
     const category = payload.category ?? 'default';
     const priority = payload.priority ?? 'NORMAL';
+    const preferenceSkippedUserIds: string[] = [];
+    const failedUserIds: string[] = [];
 
     let eligible = userIds;
     if (isMemberSwitchable(category, priority)) {
@@ -575,12 +626,24 @@ export class NotificationService {
         'preference lookup',
         chapterId,
       );
+      failedUserIds.push(...failedIds);
       const skipped = new Set(failedIds);
       const disabled = new Set(
         prefs.filter((pref) => !pref.is_enabled).map((pref) => pref.user_id),
       );
+      for (const id of userIds) {
+        if (!skipped.has(id) && disabled.has(id)) {
+          preferenceSkippedUserIds.push(id);
+        }
+      }
       eligible = userIds.filter((id) => !disabled.has(id) && !skipped.has(id));
-      if (eligible.length === 0) return;
+      if (eligible.length === 0) {
+        return {
+          insertedUserIds: [],
+          preferenceSkippedUserIds,
+          failedUserIds,
+        };
+      }
     }
 
     // URGENT ignores quiet hours, so the settings read is only for NORMAL /
@@ -595,9 +658,16 @@ export class NotificationService {
         'settings lookup',
         chapterId,
       );
+      failedUserIds.push(...failedIds);
       const skipped = new Set(failedIds);
       eligible = eligible.filter((id) => !skipped.has(id));
-      if (eligible.length === 0) return;
+      if (eligible.length === 0) {
+        return {
+          insertedUserIds: [],
+          preferenceSkippedUserIds,
+          failedUserIds,
+        };
+      }
       settingsByUser = new Map(settingsRows.map((row) => [row.user_id, row]));
     }
 
@@ -615,10 +685,16 @@ export class NotificationService {
       return { userId, effectivePriority };
     });
 
+    const overridesByUser = options?.overridesByUser;
     const payloadByUser = new Map(
       recipients.map(({ userId }) => [
         userId,
-        payloadFor(payload, userId, settingsByUser.get(userId) ?? null),
+        payloadFor(
+          payload,
+          userId,
+          settingsByUser.get(userId) ?? null,
+          overridesByUser?.get(userId),
+        ),
       ]),
     );
 
@@ -649,6 +725,7 @@ export class NotificationService {
         created.push(...result.value);
       } else {
         insertFailures += chunk.length;
+        failedUserIds.push(...chunk.map((recipient) => recipient.userId));
         reportCaughtFailure(this.logger, {
           level: 'error',
           site: 'chapter-notify-insert-failed',
@@ -664,13 +741,19 @@ export class NotificationService {
       );
     }
 
-    if (created.length === 0) return;
-
-    const createdUserIds = [
+    const insertedUserIds = [
       ...new Set(created.map((notification) => notification.user_id)),
     ];
+    if (created.length === 0) {
+      return {
+        insertedUserIds,
+        preferenceSkippedUserIds,
+        failedUserIds,
+      };
+    }
+
     const { rows: tokens } = await this.loadInChunks(
-      createdUserIds,
+      insertedUserIds,
       (chunk) => this.pushTokenRepo.findByUserIds(chunk),
       'token lookup',
       chapterId,
@@ -690,28 +773,92 @@ export class NotificationService {
       ]),
     );
 
-    const pushResults = await Promise.allSettled(
-      created.map(async (notification) => {
-        const userTokens = tokensByUser.get(notification.user_id) ?? [];
-        await this.sendPushAndPrune(
-          userTokens,
+    const batchEntries: PushBatchEntry[] = [];
+    for (const notification of created) {
+      const userTokens = tokensByUser.get(notification.user_id) ?? [];
+      if (userTokens.length === 0) continue;
+      batchEntries.push({
+        targets: userTokens.map((token) => ({
+          token: token.token,
+          // A row read before the column existed has no value: a no.
+          drawsChatPushes: token.draws_chat_pushes === true,
+        })),
+        payload: this.buildPushPayload(
           notification.id,
           chapterId,
           payloadByUser.get(notification.user_id) ?? payload,
           priorityByUser.get(notification.user_id) ?? 'NORMAL',
           category,
-        );
-      }),
-    );
-
-    const pushFailures = pushResults.filter(
-      (result) => result.status === 'rejected',
-    ).length;
-    if (pushFailures > 0) {
-      this.logger.warn(
-        `Chapter notify push failed for ${pushFailures} of ${created.length} recipients in ${chapterId}`,
-      );
+        ),
+      });
     }
+
+    if (batchEntries.length > 0) {
+      try {
+        const { invalidTokens } =
+          await this.pushProvider.sendBatch(batchEntries);
+        await this.pruneInvalidTokens(invalidTokens);
+      } catch (err) {
+        reportCaughtFailure(this.logger, {
+          level: 'error',
+          site: 'chapter-notify-push-failed',
+          message: `Chapter notify push failed for ${batchEntries.length} of ${created.length} recipients in ${chapterId}`,
+          error: err,
+        });
+      }
+    }
+
+    return {
+      insertedUserIds,
+      preferenceSkippedUserIds,
+      failedUserIds,
+    };
+  }
+
+  private buildPushPayload(
+    notificationId: string,
+    chapterId: string,
+    payload: NotifyPayload,
+    priority: NotifyPayload['priority'],
+    category: string,
+  ): PushPayload {
+    return {
+      title: payload.title,
+      body: payload.body,
+      data: {
+        ...payload.data,
+        notificationId,
+        chapterId,
+        ...(payload.chatMessageId ? { messageId: payload.chatMessageId } : {}),
+      },
+      priority,
+      // Forwarded for delivery telemetry only — lets `push_delivery`
+      // records be sliced by category (see the Expo provider).
+      category,
+      threadId: payload.threadId,
+      categoryId: payload.categoryId,
+      communication: payload.communication,
+    };
+  }
+
+  private async pruneInvalidTokens(
+    invalidTokens: readonly string[],
+  ): Promise<void> {
+    const uniqueTokens = [...new Set(invalidTokens)];
+    if (uniqueTokens.length === 0) return;
+
+    await Promise.all(
+      uniqueTokens.map((token) =>
+        this.pushTokenRepo.deleteByToken(token).catch((err) => {
+          logThrowable(
+            this.logger,
+            'warn',
+            'Failed to prune invalid push token',
+            err,
+          );
+        }),
+      ),
+    );
   }
 
   /**
@@ -744,39 +891,16 @@ export class NotificationService {
         // A row read before the column existed has no value: a no.
         drawsChatPushes: token.draws_chat_pushes === true,
       })),
-      {
-        title: payload.title,
-        body: payload.body,
-        data: {
-          ...payload.data,
-          notificationId,
-          chapterId,
-          ...(payload.chatMessageId
-            ? { messageId: payload.chatMessageId }
-            : {}),
-        },
+      this.buildPushPayload(
+        notificationId,
+        chapterId,
+        payload,
         priority,
-        // Forwarded for delivery telemetry only — lets `push_delivery`
-        // records be sliced by category (see the Expo provider).
         category,
-        threadId: payload.threadId,
-        categoryId: payload.categoryId,
-        communication: payload.communication,
-      },
-    );
-
-    await Promise.all(
-      invalidTokens.map((token) =>
-        this.pushTokenRepo.deleteByToken(token).catch((err) => {
-          logThrowable(
-            this.logger,
-            'warn',
-            'Failed to prune invalid push token',
-            err,
-          );
-        }),
       ),
     );
+
+    await this.pruneInvalidTokens(invalidTokens);
   }
 
   /**
