@@ -737,22 +737,24 @@ function EventFormFrame({
               checked={draft.attendance.calendarOnly === true}
               onChange={(on) => update(withEventFormCalendarOnly(draft, on))}
             />
-            <View style={styles.showsIn}>
-              <Text style={styles.showsInLabel}>
-                {EVENT_FORM_LABELS.showsIn}
-              </Text>
-              <Picker
-                label={EVENT_FORM_LABELS.showsIn}
-                value={draft.showsIn ?? SHOWS_IN_AUTO}
-                options={showsInOptions}
-                onChange={(value) =>
-                  update({
-                    ...draft,
-                    showsIn: value === SHOWS_IN_AUTO ? null : value,
-                  })
-                }
-              />
-            </View>
+            {grants.setsRequirements ? (
+              <View style={styles.showsIn}>
+                <Text style={styles.showsInLabel}>
+                  {EVENT_FORM_LABELS.showsIn}
+                </Text>
+                <Picker
+                  label={EVENT_FORM_LABELS.showsIn}
+                  value={draft.showsIn ?? SHOWS_IN_AUTO}
+                  options={showsInOptions}
+                  onChange={(value) =>
+                    update({
+                      ...draft,
+                      showsIn: value === SHOWS_IN_AUTO ? null : value,
+                    })
+                  }
+                />
+              </View>
+            ) : null}
           </Group>
         ) : null}
       </View>

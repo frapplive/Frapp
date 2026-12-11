@@ -43,7 +43,10 @@ export class EventChannelService {
   /**
    * Refuses a "Shows in" channel the event can't name: one the member
    * setting it can't read (404 or 403, as any channel read), or a direct
-   * conversation. `null` and omitted pass: the same people rule decides.
+   * conversation. Only whoever can edit events picks one (403 otherwise):
+   * every member may create an event, and a member's event must not take
+   * over the header of a channel only officers post in. `null` and omitted
+   * pass: the same people rule decides.
    */
   async assertShowsIn(
     chapterId: string,
@@ -51,6 +54,11 @@ export class EventChannelService {
     channelId: string | null | undefined,
   ): Promise<void> {
     if (!channelId) return;
+    if (!(await this.canEdit(chapterId, userId))) {
+      throw new ForbiddenException(
+        'Only someone who can edit events picks the channel an event shows in.',
+      );
+    }
     const channel = await this.chat.getChannel(channelId, chapterId, userId);
     if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
       throw new BadRequestException(
@@ -205,7 +213,14 @@ export class EventChannelService {
     // The checker answers the conversation the message is really in.
     const channelId =
       checked?.kind === 'message' ? checked.channel_id : from.channel_id;
-    await this.chat.getChannel(channelId, chapterId, userId);
+    const channel = await this.chat.getChannel(channelId, chapterId, userId);
+    // Everyone invited reads the agenda, and none of them is in the adder's
+    // direct conversation: its ids stay out of it.
+    if (channel.type === 'DM' || channel.type === 'GROUP_DM') {
+      throw new BadRequestException(
+        "A message from a direct conversation can't be linked on an agenda.",
+      );
+    }
     return { channel_id: channelId, message_id: from.message_id };
   }
 }

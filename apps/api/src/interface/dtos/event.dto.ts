@@ -1167,11 +1167,10 @@ export class AddEventAgendaItemDto {
   @ApiProperty({
     maxLength: 64,
     description:
-      "The new item's id, made by the client, so an Add sent twice adds one item.",
+      "The new item's id, a UUID made by the client, so an Add sent twice adds one item. A UUID only, so a member can never claim an id the server makes for its own agenda writes (`s-…`, `n-…`).",
+    format: 'uuid',
   })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(64)
+  @IsUUID()
   id: string;
 
   @ApiProperty({ maxLength: EVENT_AGENDA_ITEM_MAX })

@@ -655,20 +655,22 @@ function EventFormFrame({
                   }
                 />
               </PropertyRow>
-              <PropertyRow label={EVENT_FORM_LABELS.showsIn}>
-                <Picker
-                  label={EVENT_FORM_LABELS.showsIn}
-                  value={draft.showsIn ?? SHOWS_IN_AUTO}
-                  options={showsInOptions}
-                  align="end"
-                  onChange={(value) =>
-                    update({
-                      ...draft,
-                      showsIn: value === SHOWS_IN_AUTO ? null : value,
-                    })
-                  }
-                />
-              </PropertyRow>
+              {grants.setsRequirements ? (
+                <PropertyRow label={EVENT_FORM_LABELS.showsIn}>
+                  <Picker
+                    label={EVENT_FORM_LABELS.showsIn}
+                    value={draft.showsIn ?? SHOWS_IN_AUTO}
+                    options={showsInOptions}
+                    align="end"
+                    onChange={(value) =>
+                      update({
+                        ...draft,
+                        showsIn: value === SHOWS_IN_AUTO ? null : value,
+                      })
+                    }
+                  />
+                </PropertyRow>
+              ) : null}
             </div>
           ) : null}
         </>

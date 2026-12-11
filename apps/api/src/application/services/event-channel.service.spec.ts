@@ -117,8 +117,16 @@ describe('EventChannelService (#7689)', () => {
       expect(chat.getChannel).not.toHaveBeenCalled();
     });
 
-    it('refuses a direct conversation', async () => {
+    it('refuses a member who cannot edit events, before any channel read', async () => {
       const { service, chat } = build();
+      await expect(
+        service.assertShowsIn(CHAPTER, ME, CHANNEL),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(chat.getChannel).not.toHaveBeenCalled();
+    });
+
+    it('refuses a direct conversation', async () => {
+      const { service, chat } = build(meeting(), true);
       chat.getChannel.mockResolvedValue({ id: CHANNEL, type: 'DM' });
       await expect(
         service.assertShowsIn(CHAPTER, ME, CHANNEL),
@@ -126,7 +134,7 @@ describe('EventChannelService (#7689)', () => {
     });
 
     it("refuses a channel the member can't read, as the channel read does", async () => {
-      const { service, chat } = build();
+      const { service, chat } = build(meeting(), true);
       chat.getChannel.mockRejectedValue(new NotFoundException());
       await expect(
         service.assertShowsIn(CHAPTER, ME, CHANNEL),
@@ -188,6 +196,25 @@ describe('EventChannelService (#7689)', () => {
         channel_id: 'real-channel',
         message_id: 'm1',
       });
+    });
+
+    it('adds nothing for a message in a direct conversation', async () => {
+      const { service, chat, events } = build();
+      chat.getChannel.mockResolvedValue({ id: 'dm', type: 'DM' });
+      await expect(
+        service.addAgendaItem(
+          EVENT,
+          CHAPTER,
+          ME,
+          {
+            id: 'item-1',
+            text: 'Order the mics',
+            from_message: { channel_id: 'dm', message_id: 'm1' },
+          },
+          NOW,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(events.appendAgendaItem).not.toHaveBeenCalled();
     });
 
     it("adds nothing when the member can't read the message's conversation", async () => {
