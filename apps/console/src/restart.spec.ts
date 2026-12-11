@@ -302,7 +302,7 @@ describe("a write while the console is starting", () => {
 describe("a write sent again with the same key", () => {
   it("is offered on every writing tool, and on no tool that only reads", () => {
     const keyed = TOOLS.filter((tool) => "key" in tool.inputSchema.properties).map((tool) => tool.name);
-    expect(keyed.sort()).toEqual(["add_comment", "ask", "create_issue", "fix_conflicts", "investigate", "post_note", "post_plan", "queue_add", "report", "send_message", "start_agent"]);
+    expect(keyed.sort()).toEqual(["add_comment", "ask", "create_issue", "fix_conflicts", "investigate", "move_start", "post_note", "post_plan", "queue_add", "report", "send_message", "start_agent"]);
     for (const tool of TOOLS.filter((one) => keyed.includes(one.name))) {
       expect(tool.writes).toBe(true);
       expect(tool.description).toContain("send it again with the same key");

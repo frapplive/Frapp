@@ -96,6 +96,8 @@ export interface WorkMenu {
   remove: boolean;
   /** Release on a stuck start, for its asker or the owner. */
   release: boolean;
+  /** "Move to another account" on a build paused at its account's limit (#7732), for its asker or the owner: the account it is paused in. Absent or null otherwise. */
+  moveAccount?: string | null;
 }
 
 /**

@@ -5,6 +5,7 @@ import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
+import { movedNotice, moveStart } from "./moves.js";
 import { DEFAULT_AT_A_TIME, setAtATime, setMeterStops, STARTS_AN_HOUR } from "./settings.js";
 import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
@@ -1309,5 +1310,114 @@ describe("what happens after a press (#7182)", () => {
     tick(11);
     await queue.runOnce();
     await expect(starts.steps(first, { githubId: OWNER.id, label: "Account A" }, "late-session", PROMPT_VERSION)).rejects.toThrow(/put back in line/);
+  });
+});
+
+describe("moving a paused build to another account (#7732)", () => {
+  const ownerWho = { ...owner, owner: true };
+  /** A plan posted on #1 by an agent, its build started in Account A, and a session of it working there. */
+  async function pausedBuild(labels = ["Account A", "Account B"], branch: string | null = null) {
+    const made = await desk({ labels });
+    const { db, queue, checkedIn } = made;
+    const { rows } = await db.query<{ id: string | number }>(
+      "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'The plan.', $1, $2, 'Account A', 'planner') returning id",
+      [OWNER.id, OWNER.login],
+    );
+    const plan = Number(rows[0]?.id);
+    const build = startedId(await queue.add({ kind: "build", issue: 1, plan, account: { githubId: OWNER.id, label: "Account A" }, by: owner }));
+    await checkedIn(build, "working", 1);
+    if (branch) await db.query("update console.agent_sessions set branch = $2 where id = $1", [`mcp-${build}`, branch]);
+    const limit = () =>
+      db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, made.now(), new Date(made.now().getTime() + 6 * 3_600_000)]);
+    return { ...made, plan, build, limit };
+  }
+  const planRow = async (db: Db, plan: number) =>
+    (await db.query<{ state: string; build_start_id: string | number | null; decided_by_login: string | null }>("select state, build_start_id, decided_by_login from console.agent_plans where id = $1", [plan])).rows[0];
+
+  it("starts the same plan's build in another account at once, with the yes it had, and tells only the paused session to stop", async () => {
+    const { db, queue, starts, plan, build, limit, fired, took } = await pausedBuild();
+    await limit();
+    const moved = await queue.moveStart(build, ownerWho, null);
+    if ("refused" in moved) throw new Error(moved.refused);
+    expect(moved).toMatchObject({ start: build, from: "Account A", to: null, started: { account: "Account B" }, branch: null, session: `mcp-${build}` });
+    const next = moved.started?.id ?? 0;
+    expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, plan, account: "Account B" });
+    // The plan stays built, now by the new start, and the yes is still who gave it.
+    expect(await planRow(db, plan)).toMatchObject({ state: "built", decided_by_login: OWNER.login });
+    expect(Number((await planRow(db, plan))?.build_start_id)).toBe(next);
+    // The old start holds no slot and names the start that took over.
+    expect((await queue.runningStarts()).map((one) => one.start)).toEqual([next]);
+    expect(Number((await db.query<{ moved_to_start_id: number }>("select moved_to_start_id from console.agent_starts where id = $1", [build])).rows[0]?.moved_to_start_id)).toBe(next);
+    // The paused session is refused; the new one reads the plan's steps, built from main.
+    await expect(took(build, `mcp-${build}`)).rejects.toThrow(`Start ${build} was moved to another account by ${OWNER.login}: stop, push nothing, and check in as done.`);
+    const steps = await took(next, "mcp-new", "Account B");
+    expect(steps).toMatchObject({ kind: "build", moved_from: build, branch: null });
+    expect(steps.steps).toContain("before it pushed a branch");
+    expect(await starts.plan(plan)).toMatchObject({ state: "built" });
+    const { rows: audits } = await db.query<{ detail: Record<string, unknown> }>("select detail from console.audit_log where action = 'start_moved'");
+    expect(audits.map((one) => one.detail)).toEqual([{ start: build, kind: "build", issue: 1, from: "Account A", to: "any", row: moved.row, branch: null, pull: null }]);
+  });
+
+  it("carries a pushed branch and its pull request to the new build", async () => {
+    const { db, queue, build, limit, took } = await pausedBuild(["Account A", "Account B"], "claude/one");
+    await storeItems(db, [issue(41, { title: "Pull 41", pull_request: { merged_at: null }, body: "Fixes #1" } as never)], NOON);
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) values (41, $1, 'claude/one', 'main', true, 'clean', false, 1, 1, 0, 0, '[]'::jsonb, 'none', false, $2, $2)",
+      ["b".repeat(40), NOON],
+    );
+    await limit();
+    const moved = await queue.moveStart(build, ownerWho, { githubId: OWNER.id, label: "Account B" });
+    if ("refused" in moved) throw new Error(moved.refused);
+    expect(moved).toMatchObject({ branch: "claude/one", pull: 41, to: "Account B" });
+    const steps = await took(moved.started?.id ?? 0, "mcp-new", "Account B");
+    expect(steps).toMatchObject({ moved_from: build, branch: "claude/one", pull: 41 });
+    expect(steps.steps).toContain("Check out its branch claude/one");
+  });
+
+  it("refuses a running start, a finished one, someone who did not ask for it, and the account it is in", async () => {
+    const { queue, build, limit, checkedIn } = await pausedBuild();
+    expect(await queue.moveStart(build, ownerWho, null)).toEqual({ refused: "not_paused" });
+    await limit();
+    expect(await queue.moveStart(build, { githubId: 999, login: "someone", owner: false }, null)).toEqual({ refused: "not_allowed" });
+    expect(await queue.moveStart(build, ownerWho, { githubId: OWNER.id, label: "Account A" })).toEqual({ refused: "same_account" });
+    // Watching its pull request is not paused, even at the limit: its tile says so.
+    await checkedIn(build, "waiting_for_review", 1);
+    expect(await queue.moveStart(build, ownerWho, null)).toEqual({ refused: "not_paused" });
+    await checkedIn(build, "done", 1);
+    expect(await queue.moveStart(build, ownerWho, null)).toEqual({ refused: "not_holding" });
+  });
+
+  it("messages the paused session alone, never the issue the new build reads too", async () => {
+    const { db, queue, build, limit } = await pausedBuild();
+    await limit();
+    const moved = await moveStart(db, queue, build, ownerWho, null, NOON);
+    if ("refused" in moved) throw new Error(moved.refused);
+    expect(moved.told).toBe(true);
+    const { rows } = await db.query<{ body: string; to_session_id: string | null; to_issue: number | null }>("select body, to_session_id, to_issue from console.agent_messages");
+    expect(rows).toEqual([{ body: `Start ${build} was moved to another account by ${OWNER.login}: stop, push nothing, and check in as done.`, to_session_id: `mcp-${build}`, to_issue: null }]);
+    expect(movedNotice(moved)).toBe(`Moved start ${build} from Account A to Account B (start ${moved.started?.id}). It had pushed no branch, so the plan is built from main. The paused session is told to stop on its next call.`);
+  });
+
+  it("lets the start's asker move it", async () => {
+    const { queue, build, limit } = await pausedBuild();
+    await limit();
+    expect(await queue.moveStart(build, { ...owner, owner: false }, null)).toMatchObject({ start: build, started: { account: "Account B" } });
+  });
+
+  it("waits in line, never in the account it left, and gives the plan back for a yes if the row is removed", async () => {
+    const { db, queue, plan, build, limit, fired } = await pausedBuild(["Account A"]);
+    await limit();
+    const moved = await queue.moveStart(build, ownerWho, null);
+    if ("refused" in moved) throw new Error(moved.refused);
+    expect(moved.started).toBeNull();
+    expect(fired).toHaveLength(1);
+    // The limit lifts: "any" still never goes back to Account A, and the row keeps waiting with its plan built.
+    await db.query("delete from console.account_limits");
+    await queue.runOnce();
+    expect(fired).toHaveLength(1);
+    expect((await queue.line()).map((row) => [row.id, row.kind, row.state, row.requeuedFrom])).toEqual([[moved.row, "build", "waiting", build]]);
+    expect(await planRow(db, plan)).toMatchObject({ state: "built", decided_by_login: OWNER.login });
+    expect(await queue.cancel(moved.row, ownerWho)).toBe(true);
+    expect(await planRow(db, plan)).toEqual({ state: "waiting", build_start_id: null, decided_by_login: null });
   });
 });

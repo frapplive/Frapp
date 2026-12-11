@@ -518,11 +518,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report", "report_gap", "list_starts", "ask", "get_card", "list_cards", "answer_card", "list_errors"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "move_start", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report", "report_gap", "list_starts", "ask", "get_card", "list_cards", "answer_card", "list_errors"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report", "report_gap", "ask", "get_card", "answer_card"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "move_start", "queue_add", "fix_conflicts", "investigate", "post_plan", "report", "report_gap", "ask", "get_card", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -879,6 +879,22 @@ describe("the tools", () => {
 });
 
 describe("what an agent is working on", () => {
+  it("tells a session of a build moved to another account to stop, and takes only done or blocked from it (#7732)", async () => {
+    const { db } = await console_([issue(6)]);
+    const { client } = await connected();
+    await call(client, "check_in", { issue: 6, state: "working" });
+    const session = (await db.query<{ id: string }>("select id from console.agent_sessions")).rows[0]?.id ?? "";
+    const { rows } = await db.query<{ id: string | number }>(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at, bound_session, released_at, released_by_login, moved_at) " +
+        "values ($1, $2, 'Account A', 'build', 6, $1, $2, 'started', $3, $4, $3, 'octo-owner', $3) returning id",
+      [OWNER.id, OWNER.login, NOON, session],
+    );
+    const stop = `Start ${Number(rows[0]?.id)} was moved to another account by octo-owner: stop, push nothing, and check in as done.`;
+    expect(await call(client, "check_in", { issue: 6, state: "working" })).toMatchObject({ isError: true, text: stop });
+    expect((await call(client, "check_in", { issue: 6, state: "done" })).value).toMatchObject({ moved: stop, checked_in: true, state: "done" });
+  });
+
+
   it("binds a session's later calls to the issue it checked in on, and shows it on the Agents page", async () => {
     const { db } = await console_([issue(6, { title: "Messages arrive twice", labelled: ["P1"] }), issue(7)]);
     const { client, transport } = await connected();

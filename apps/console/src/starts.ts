@@ -702,6 +702,13 @@ export interface StartAsk {
   card?: number | null;
   resumesStart?: number | null;
   /**
+   * For a build moved off a paused account (#7732): the start it was moved from. Its plan is built already, by that start,
+   * and this one takes it over: the yes carries over. Set on any build row put back in line; only a moved start counts.
+   */
+  movedFrom?: number | null;
+  /** The account a moved build left: with no account named, it goes anywhere else. */
+  avoid?: { githubId: number; label: string } | null;
+  /**
    * False when the owner's Start now waived pacing (queue.ts `startNow`): the start goes to the account with the most room
    * even if its 5-hour window may fill before its agents finish (pacing.ts). Absent, pacing holds.
    */
@@ -771,6 +778,8 @@ export interface StartSteps {
   resumes_start?: number;
   plan?: number | null;
   branch?: string | null;
+  /** For a build that took over one moved off its account (#7732): the start it came from. */
+  moved_from?: number;
 }
 
 /** What a job's agent reads with get_start (#7584): the kind's steps, then the job's own: its name and its skill. */
@@ -785,6 +794,21 @@ export const jobSteps = (job: Pick<JobDefinition, "name" | "skill">) =>
  */
 export const resumeSteps = (resumes: AnyKind, onIncident = false) =>
   `${START_STEPS.resume}\n\nThe steps of the earlier ${kindWord(resumes)}, quoted:\n${onIncident && resumes === "build" ? INCIDENT_BUILD_STEPS : START_STEPS[resumes]}`;
+
+/** The plan start $1 built, still built, following a resume of a resume back to its build, as `resumeFacts` follows it (#7732). */
+export const PLAN_OF_START =
+  "with recursive chain(id, resumes_start) as (select id, resumes_start from console.agent_starts where id = $1 " +
+  "union all select s.id, s.resumes_start from console.agent_starts s join chain c on s.id = c.resumes_start) " +
+  "select p.id from console.agent_plans p join chain c on p.build_start_id = c.id where p.state = 'built' order by p.id desc limit 1";
+
+/** What a moved build's session is told when it calls again (#7732): get_start refuses it with this, and check_in leads with it. */
+export const movedWords = (start: number, login: string) => `Start ${start} was moved to another account by ${login}: stop, push nothing, and check in as done.`;
+
+/** What a build moved off its account carries to the start that takes it over (#7732): the start it came from, and that one's branch. */
+export const movedSteps = (from: number, branch: string | null) =>
+  branch
+    ? `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit. Check out its branch ${branch} and merge main in with \`npm run merge:main\` (never a rebase or a force-push), read_notes and list_agents for how far it got, and carry on from its step. If its pull request merged meanwhile, start from main on a new branch.`
+    : `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit before it pushed a branch: build the plan from main.`;
 
 async function resumeFacts(tx: Db, card: number, resumes: AnyKind, resumesStart: number, issue: number | null, at: Date) {
   // The plan the work began from, following a resume of a resume back to its build.
@@ -808,6 +832,17 @@ async function resumeFacts(tx: Db, card: number, resumes: AnyKind, resumesStart:
     steps: resumeSteps(resumes, onIncident),
     facts: { card, resumes, resumes_start: resumesStart, plan: plans[0] ? Number(plans[0].id) : null, branch, ...(pulls[0] ? { pull: Number(pulls[0].number) } : {}) },
   };
+}
+
+/** The branch and pull request a moved build's session left (#7732), the newest session's, as `resumeFacts` reads them. */
+async function movedFacts(tx: Db, from: number): Promise<{ moved_from: number; branch: string | null; pull?: number }> {
+  const { rows: sessions } = await tx.query<{ branch: string }>(
+    `select g.branch from console.agent_starts s join console.agent_sessions g on ${SESSION_OF} where s.id = $1 and g.branch is not null order by g.last_seen_at desc limit 1`,
+    [from],
+  );
+  const branch = sessions[0]?.branch ?? null;
+  const { rows: pulls } = branch ? await tx.query<{ number: number }>("select d.number from console.github_pulls d where d.head_ref = $1 order by d.number desc limit 1", [branch]) : { rows: [] };
+  return { moved_from: from, branch, ...(pulls[0] ? { pull: Number(pulls[0].number) } : {}) };
 }
 
 export interface Starts {
@@ -1210,6 +1245,23 @@ export function createStarts({
     return rows[0] ? toPlan(rows[0]) : null;
   };
 
+  /**
+   * The plan a moved build takes over (#7732): the one start `from` built, still built, when `from` was moved and nothing
+   * has taken it over yet. A newer plan posted on the issue since is the one to say yes to: the start is refused then.
+   * Null when `from` was not moved (a build put back in line for another reason builds a waiting plan as before).
+   */
+  const movedPlan = async (from: number, issue: number | null, tx: Db): Promise<Plan | null> => {
+    const { rows: was } = await tx.query<{ moved_at: Stamp | null; moved_to_start_id: string | number | null }>("select moved_at, moved_to_start_id from console.agent_starts where id = $1", [from]);
+    if (!was[0]?.moved_at) return null;
+    if (was[0].moved_to_start_id !== null) throw new NotStarted(`Start ${from} was already taken over by start ${was[0].moved_to_start_id}.`);
+    const { rows: plans } = await tx.query<{ id: string | number }>(PLAN_OF_START, [from]);
+    const plan = plans[0] ? Number(plans[0].id) : null;
+    if (plan === null) throw new NotStarted(`The plan start ${from} built no longer waits to be built.`);
+    if (issue !== null && (await planFor(issue, tx))) throw new NotStarted(`A newer plan was posted on #${issue}. Read it before it is built.`);
+    const { rows } = await tx.query<PlanRecord>(`${PLAN_SELECT}where p.id = $1`, [plan]);
+    return rows[0] ? toPlan(rows[0]) : null;
+  };
+
   const limited = (account: Account) => startsHeld(account, now());
   const heldWords = (account: Account) =>
     outOfUsage(account, now())
@@ -1264,6 +1316,8 @@ export function createStarts({
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
     const startable = all.filter((account) => {
       const facts = task(account);
+      // A build moved off its account never goes back there (#7732).
+      if (ask.avoid && account.githubId === ask.avoid.githubId && account.label === ask.avoid.label) return false;
       return facts !== null && (!STEPS_ONLY(ask.kind) || promptCurrent(facts).current);
     });
     if (!startable.length) {
@@ -1274,7 +1328,8 @@ export function createStarts({
             ? `No Claude account whose ${depth === "deep" ? "deep " : ""}task runs the current prompt can be started. ${NOT_SEEN} from Settings.`
             : "No Claude account can be started yet. A start address is stored in Settings.";
       // A resume hands over a person's answer (#6887): it waits in line until an account runs the current prompt, rather than being lost.
-      throw ask.kind === "resume" ? noRoom(words) : new NotStarted(words);
+      // A build moved off its account (#7732) waits too: the one account it left may be the only one there is today.
+      throw ask.kind === "resume" || ask.avoid ? noRoom(words) : new NotStarted(words);
     }
     const ready = startable.filter((account) => !limited(account) && (ask.kind === "test" || !notPickingUp(account)));
     if (!ready.length)
@@ -1337,8 +1392,10 @@ export function createStarts({
       await tx.query("select pg_advisory_xact_lock($1::bigint)", [START_LOCK]);
       // A start the console did not live to finish is no longer on its way.
       await tx.query("update console.agent_starts set outcome = 'failed', reason = 'no_answer' where outcome = 'asked' and created_at < $1", [new Date(now().getTime() - ASKED_SECONDS * 1000)]);
-      const waiting = ask.kind === "build" && ask.issue !== null ? await planFor(ask.issue, tx) : null;
-      if (ask.kind === "build") {
+      // A build moved off its account (#7732) builds the plan the start it came from built: the yes carries over.
+      const moved = ask.kind === "build" && ask.movedFrom != null ? await movedPlan(ask.movedFrom, ask.issue, tx) : null;
+      const waiting = moved ?? (ask.kind === "build" && ask.issue !== null ? await planFor(ask.issue, tx) : null);
+      if (ask.kind === "build" && !moved) {
         if (!waiting) throw new NotStarted(`No plan is waiting on #${ask.issue}. Start with a plan.`);
         // A yes is to the plan that was read. A newer one posted since is not that plan.
         if (ask.plan != null && ask.plan !== waiting.id) throw new NotStarted(`A newer plan was posted on #${ask.issue}. Read it before it is built.`);
@@ -1378,7 +1435,7 @@ export function createStarts({
         );
         if (rows[0]?.incident && !rows[0].investigated) throw new NotStarted(`#${ask.issue} is a live alert: only a fix an investigation found is built on it.`);
       }
-      if (ask.kind !== "test" && ask.issue !== null) {
+      if (ask.kind !== "test" && ask.issue !== null && !moved) {
         // One that got no answer counts too: Anthropic may have started it. A resume is one per card (#6887), not per issue.
         const resume = ask.kind === "resume";
         const { rows } = await tx.query(
@@ -1439,14 +1496,14 @@ export function createStarts({
         const { rows: took } = await tx.query(`update console.agent_cards c set resume_start = $2 where c.id = $1 and not ${RESUME_HELD} returning c.id`, [ask.card, id]);
         if (!took.length) throw new NotStarted(`Card ${ask.card} was already resumed.`);
       }
-      return { id, account, url: address.url, token, waiting, depth };
+      return { id, account, url: address.url, token, waiting, moved: moved !== null, depth };
     });
   }
 
   async function start(ask: StartAsk): Promise<Started> {
     const sealing = key();
     if (!sealing) throw new NotStarted("The console cannot read a stored token until it is connected to GitHub.");
-    const { id, account, url, token, waiting, depth } = await claim(ask, sealing);
+    const { id, account, url, token, waiting, moved, depth } = await claim(ask, sealing);
     if (!token) throw new NotStarted(failureWords("token_unreadable"), "token_unreadable", true);
     const fired = await fire(url, token, startText({ id, kind: ask.kind, issue: ask.issue, plan: waiting?.id ?? null, account: account.label, by: ask.by.login }));
     if (!fired.ok) {
@@ -1455,7 +1512,11 @@ export function createStarts({
       throw new NotStarted(failureWords(fired.reason), fired.reason, true, fired.reason === "http_429", { githubId: account.githubId, label: account.label });
     }
     await db.query("update console.agent_starts set outcome = 'started', reason = null, session_id = $2, session_url = $3 where id = $1", [id, fired.sessionId, fired.sessionUrl]);
-    if (waiting) {
+    if (moved && waiting && ask.movedFrom != null) {
+      // The plan is this start's now, with the yes it had: who said it and when stay as they were (#7732).
+      await db.query("update console.agent_plans set build_start_id = $2 where id = $1 and state = 'built'", [waiting.id, id]);
+      await db.query("update console.agent_starts set moved_to_start_id = $2 where id = $1", [ask.movedFrom, id]);
+    } else if (waiting) {
       await db.query("update console.agent_plans set state = 'built', build_start_id = $2, decided_by_login = $3, decided_at = $4 where id = $1 and state = 'waiting'", [waiting.id, id, ask.by.login, now()]);
       // A yes given from the issue's page or by a tool answers the plan's card too. One answered on the card itself is already closed, with its answer.
       await db.query("update console.agent_cards set state = 'answered', answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open'", [waiting.id, ask.by.githubId, ask.by.login, now()]);
@@ -1585,8 +1646,12 @@ export function createStarts({
           resumes_start: string | number | null;
           scheduled_job: string | null;
           depth: Depth;
+          moved_at: Stamp | null;
+          released_by_login: string | null;
+          moved_from: string | number | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, scheduled_job, depth, " +
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, scheduled_job, depth, moved_at, released_by_login, " +
+            "(select m.id from console.agent_starts m where m.moved_to_start_id = s.id order by m.id desc limit 1) as moved_from, " +
             "(released_by_login = 'console' and exists (select 1 from console.agent_queue q where q.requeued_from = s.id)) as requeued from console.agent_starts s where id = $1 for update",
           [id],
         );
@@ -1596,6 +1661,8 @@ export function createStarts({
         // A session that wakes after its build was given back would build a plan that waits again, or was built since (#7087).
         if (row.given_back_at) throw new NotValid(`Start ${id} was given back at ${date(row.given_back_at).toISOString()} because it never checked in; its plan waits again. Stop.`);
         // One the queue put back in line because its account did not pick it up (#7182): another start does this work now.
+        // Moved to another account while it was paused (#7732): another start does this work now, and this one must not double it.
+        if (row.moved_at) throw new NotValid(movedWords(id, row.released_by_login ?? "a person"));
         if (row.requeued) throw new NotValid(`Start ${id} was put back in line because its account did not pick it up, and another start does this work now. Stop.`);
         await tx.query("update console.agent_starts set taken_at = $2 where id = $1 and taken_at is null", [id, now()]);
         if (row.kind === "answer") {
@@ -1659,16 +1726,19 @@ export function createStarts({
         // A job's own steps are quoted under the kind's (job-list.ts): fixed text from code, as every kind's are.
         const job = row.kind === "job" ? scheduledJobOf(row.scheduled_job) : null;
         const resumed = row.kind === "resume" && row.card !== null && row.resumes !== null && row.resumes_start !== null ? await resumeFacts(tx, Number(row.card), row.resumes, Number(row.resumes_start), row.issue, now()) : null;
+        // A build that took over a moved one (#7732) carries its branch, and its pull request, to pick the work up from.
+        const took = row.kind === "build" && row.moved_from !== null ? await movedFacts(tx, Number(row.moved_from)) : null;
         return {
           start: id,
           kind: row.kind,
           depth: row.depth === "deep" ? "deep" : "standard",
-          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : job ? jobSteps(job) : START_STEPS[row.kind],
+          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : took ? movedSteps(took.moved_from, took.branch) : job ? jobSteps(job) : START_STEPS[row.kind],
           issue: row.issue,
           channel,
           message: messageId,
           ...(row.kind === "chore" && row.issue !== null && row.job ? { pull: row.issue, job: row.job, may_queue: row.may_queue === true } : {}),
           ...(resumed ? resumed.facts : {}),
+          ...(took ?? {}),
           ...(job ? { scheduled_job: job.slug, skill: job.skill } : {}),
         };
       });

@@ -24,7 +24,7 @@ import type { Waiting } from "../home.js";
 import { fixWords, type FixView } from "../fixes.js";
 import { githubUrl } from "../github.js";
 import { quietFor, releaseWords } from "../issue-now.js";
-import { kindTitle, rowAsker, type QueueRow, type RunningStart } from "../queue.js";
+import { isPaused, kindTitle, rowAsker, type QueueRow, type RunningStart } from "../queue.js";
 import type { OutOfUsage, StuckItem } from "../stalls.js";
 import { hrefOf, type PullFacts, type PullRow } from "../work.js";
 import {
@@ -205,10 +205,15 @@ const trackWords = (track: Record<TrackStop, StopState>) => TRACK_STOPS.map((sto
 const releasableOf = (one: Piece, input: Pick<WorkInput, "owner" | "reader">) =>
   one.starts.find((start) => start.said.actions.includes("release") && (input.owner || start.start.byGithubId === input.reader));
 
-/** What a waiting row offers this reader, from the first row of it in line, and Release from its running start. */
-function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader">): WorkMenu {
+/** The start on a row this reader may move to another account (#7732): a build paused at its account's limit, theirs or any for the owner. */
+const movableOf = (one: Piece, input: Pick<WorkInput, "owner" | "reader" | "now">) =>
+  one.starts.find((start) => isPaused(start.start, input.now) && (start.start.kind === "build" || start.start.kind === "resume") && (input.owner || start.start.byGithubId === input.reader));
+
+/** What a waiting row offers this reader, from the first row of it in line, and Release or Move to another account from its running start. */
+function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader" | "now">): WorkMenu {
   const row = one.rows[0];
   const releasable = releasableOf(one, input);
+  const movable = movableOf(one, input);
   const startNow = row !== undefined && input.owner && row.state === "waiting";
   return {
     move: row !== undefined && input.owner && row.state !== "starting",
@@ -216,6 +221,7 @@ function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader">): WorkMen
     confirm: startNow && row ? startNowConfirm(row) : null,
     remove: row !== undefined && (input.owner || row.byGithubId === input.reader) && row.state !== "starting",
     release: releasable !== undefined,
+    moveAccount: movable ? movable.start.account : null,
   };
 }
 
@@ -735,7 +741,8 @@ export function workData(input: WorkInput): WorkData {
       place: section === "up_next" ? (firstRow?.place ?? null) : null,
       row: firstRow?.id ?? start?.start.row ?? null,
       // The start Release frees: the stuck one this reader may release, so the start checked is the start sent.
-      start: (releasableOf(one, input) ?? start)?.start.start ?? null,
+      // Move to another account sends the paused one (#7732).
+      start: (releasableOf(one, input) ?? movableOf(one, input) ?? start)?.start.start ?? null,
       agentHref: agentOf(one),
       pull: one.pull ? { number: one.pull.number, href: hrefOf({ isPull: true, number: one.pull.number }), githubHref: githubUrl(one.pull.number, true) } : one.merged ? { number: one.merged.number, href: hrefOf({ isPull: true, number: one.merged.number }), githubHref: githubUrl(one.merged.number, true) } : null,
       menu: menuOf(one, input),
