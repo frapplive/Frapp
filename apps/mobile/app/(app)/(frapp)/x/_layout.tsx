@@ -1,8 +1,10 @@
 import { useEffect } from "react";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
+import { FrappLayoutError, frappStackScreenLayout } from "@/frapp/root/frapp-error";
+import { LoadingScreen } from "@/frapp/shell/loading-screen";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { NewFrappNotice } from "@/frapp/shell/new-frapp-notice";
 import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
@@ -56,13 +58,27 @@ export default function NewFrappLayout() {
   useEffect(() => {
     if (leaving) router.dismissTo("/");
   }, [leaving, router]);
+  // The switch not read yet: the still shape of a screen, in the new look
+  // (3H, #7693), never a blank ground.
+  if (preview.isPending) {
+    return (
+      <FrappFonts>
+        <FrappUi>
+          <LoadingScreen />
+        </FrappUi>
+      </FrappFonts>
+    );
+  }
   if (!on) return null;
   return (
     <FrappFonts>
       <FrappUi over={<StatusPills />}>
         <FrappShell>
           <AppGate>
-            <Stack screenOptions={NEW_FRAPP_SCREEN}>
+            <Stack
+              screenOptions={NEW_FRAPP_SCREEN}
+              screenLayout={frappStackScreenLayout}
+            >
               <Stack.Screen name="channel" options={channelScreenOptions} />
               <Stack.Screen name="resources" getId={resourcesScreenId} />
             </Stack>
@@ -73,4 +89,13 @@ export default function NewFrappLayout() {
       </FrappUi>
     </FrappFonts>
   );
+}
+
+/**
+ * This layout itself failing (its gate, its shell, a provider): the new
+ * look's error, in place of the layout (3H, #7693). A screen's own failure
+ * stops at its `screenLayout` boundary first.
+ */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <FrappLayoutError {...props} />;
 }

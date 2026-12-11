@@ -19,6 +19,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
+import { LoadingScreen } from "../shell/loading-screen";
 import { useLeavePreview } from "../shell/use-leave-preview";
 import { size, space } from "../theme";
 import { Button } from "../ui/button";
@@ -147,7 +148,9 @@ export function AppGate({ children }: { children: ReactNode }) {
       </GateFrame>
     );
   }
-  // Holding, or on the way to one of today's screens: nothing of the app.
+  // Holding: the still shape of a screen (3H, #7693).
+  if (verdict === "hold") return <LoadingScreen />;
+  // On the way to one of today's screens: nothing of the app.
   return <GateFrame>{null}</GateFrame>;
 }
 

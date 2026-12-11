@@ -22,6 +22,8 @@ import {
   type ReleaseNote,
 } from "./release-notes";
 import {
+  allReleaseNoteChanges,
+  searchReleaseNoteChanges,
   RELEASE_NOTE_AREAS,
   releaseNoteArea,
   releaseNoteChangesByDate,
@@ -757,5 +759,47 @@ describe("releaseNoteChangesByDate", () => {
       ["2026-11-29", ["a", "b"]],
       ["2026-11-28", ["old"]],
     ]);
+  });
+});
+
+describe("allReleaseNoteChanges / searchReleaseNoteChanges", () => {
+  const notes: ReleaseNote[] = [
+    {
+      date: "2026-12-02",
+      title: "Newer",
+      changes: ["Chat threads open faster."],
+      web: ["Calendar's Month view shows week numbers."],
+    },
+    { date: "2026-12-01", title: "Older", changes: ["Tasks can be pinned."] },
+  ];
+
+  it("lists every change newest entry first, each in its place order", () => {
+    expect(allReleaseNoteChanges(notes)).toEqual([
+      { date: "2026-12-02", place: "everywhere", line: "Chat threads open faster." },
+      { date: "2026-12-02", place: "web", line: "Calendar's Month view shows week numbers." },
+      { date: "2026-12-01", place: "everywhere", line: "Tasks can be pinned." },
+    ]);
+  });
+
+  it("defaults to the real notes", () => {
+    expect(allReleaseNoteChanges().length).toBeGreaterThan(0);
+  });
+
+  it("keeps everything for an empty or blank search", () => {
+    const all = allReleaseNoteChanges(notes);
+    expect(searchReleaseNoteChanges(all, "")).toEqual(all);
+    expect(searchReleaseNoteChanges(all, "   ")).toEqual(all);
+  });
+
+  it("matches every word, any case and order, in the line or the words over it", () => {
+    const all = allReleaseNoteChanges(notes);
+    expect(searchReleaseNoteChanges(all, "PINNED").map((c) => c.line)).toEqual([
+      "Tasks can be pinned.",
+    ]);
+    // "web" is in the meta line ("Calendar, Web"), not the change itself.
+    expect(searchReleaseNoteChanges(all, "web month").map((c) => c.line)).toEqual([
+      "Calendar's Month view shows week numbers.",
+    ]);
+    expect(searchReleaseNoteChanges(all, "threads nothing")).toEqual([]);
   });
 });

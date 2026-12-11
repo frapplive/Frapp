@@ -1,4 +1,5 @@
 import {
+  RELEASE_NOTES,
   RELEASE_NOTE_PLACES,
   freshReleaseNoteLines,
   releaseNoteGroups,
@@ -230,4 +231,37 @@ export function releaseNoteChangesByDate(
   return [...byDate.entries()]
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([date, list]) => ({ date, changes: list }));
+}
+
+/**
+ * Every change in the notes, newest entry first and each entry in its place
+ * order: the list the What's new page and screen draw in full (3H, #7693).
+ */
+export function allReleaseNoteChanges(
+  notes: readonly ReleaseNote[] = RELEASE_NOTES,
+): ReleaseNoteChange[] {
+  return notes.flatMap((note) =>
+    releaseNoteGroups(note).flatMap((group) =>
+      group.lines.map((line) => ({ date: note.date, place: group.place, line })),
+    ),
+  );
+}
+
+/**
+ * What's new's search, the same on web and the phone: a change matches when
+ * every word typed is in its line or in the words over it (its area and
+ * where it is, `releaseNoteChangeMeta`), any case, in any order. So "chat
+ * web" finds a web-only chat change. An empty search keeps every change.
+ */
+export function searchReleaseNoteChanges(
+  changes: readonly ReleaseNoteChange[],
+  query: string,
+): ReleaseNoteChange[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...changes];
+  return changes.filter((change) => {
+    const haystack =
+      `${change.line} ${releaseNoteChangeMeta(change.line, change.place)}`.toLowerCase();
+    return words.every((word) => haystack.includes(word));
+  });
 }

@@ -30,6 +30,16 @@ vi.mock("@/frapp/shell/frapp-shell", () => ({ FrappShell: "FrappShell" }));
 vi.mock("@/frapp/shell/status-pills", () => ({ StatusPills: "StatusPills" }));
 vi.mock("@/frapp/ui/provider", () => ({ FrappUi: "FrappUi" }));
 vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
+vi.mock("@/frapp/fonts", () => ({
+  FrappFonts: ({ children }: { children?: unknown }) => children ?? null,
+}));
+vi.mock("@/frapp/shell/loading-screen", () => ({
+  LoadingScreen: "LoadingScreen",
+}));
+vi.mock("@/frapp/root/frapp-error", () => ({
+  FrappLayoutError: "FrappLayoutError",
+  frappStackScreenLayout: () => null,
+}));
 vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
@@ -38,6 +48,7 @@ vi.mock("@/frapp/shell/new-frapp-notice", () => ({
 }));
 
 import { Stack } from "expo-router";
+import { frappStackScreenLayout } from "@/frapp/root/frapp-error";
 import { channelScreenOptions } from "@/frapp/shell/stack";
 import NewFrappLayout, {
   unstable_settings,
@@ -59,9 +70,12 @@ describe("the new Frapp's route guard on the phone", () => {
     return tree!;
   };
 
-  it("draws nothing, and goes nowhere, while the switch is read", () => {
+  it("draws the still shape of a screen, and goes nowhere, while the switch is read (3H, #7693)", () => {
     read.value = { isPending: true };
-    expect(draw().toJSON()).toBeNull();
+    const drawn = draw();
+    const provider = drawn.root.findByType("FrappUi" as never);
+    expect(provider.findAllByType("LoadingScreen" as never)).toHaveLength(1);
+    expect(drawn.root.findAllByType("FrappShell" as never)).toHaveLength(0);
     expect(router.dismissTo).not.toHaveBeenCalled();
   });
 
@@ -105,6 +119,8 @@ describe("the new Frapp's route guard on the phone", () => {
   it("puts every new route in one stack that goes back by the platform's gesture", () => {
     read.value = { isPending: false, data: { allowed: true, on: true } };
     const stack = draw().root.findByType(Stack as never);
+    // Each pushed screen in the new look's own error boundary (3H, #7693).
+    expect(stack.props.screenLayout).toBe(frappStackScreenLayout);
     expect(stack.props.screenOptions).toMatchObject({
       headerShown: false,
       gestureEnabled: true,

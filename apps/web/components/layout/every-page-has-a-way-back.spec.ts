@@ -103,6 +103,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "The withdraw link's page, opened from an email with no account.",
   "/x/recruitment/confirm":
     "The bid confirmation, opened from an email with no account.",
+  // The new tree's catch-all (3H, #7693): it only calls `notFound()`, so the
+  // shell draws `x/not-found.tsx`, which has its own header and the one way
+  // on to Messages; the sidebar beside it is the way anywhere else.
+  "/x/[...missing]":
+    "Any address no page answers: the not-found page, inside the shell.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");

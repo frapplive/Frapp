@@ -482,8 +482,12 @@ with `&view=reports` for the report queue; Calendar, Meetings, Resources, Points
 chapter Frapp Intelligence, Plan and billing, Logs, and Reports and data built 2026-12-10, #7450 to #7452,
 a tool or list each opens landing with `?view=`, a report with `?item=`; and since 3F10 an old settings
 link, `/settings?tab=&page=` and `/preferences?section=`, opens its page here, while one naming a
-channel, a Discord import, a study zone or a member keeps today's page) is a placeholder that
-says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
+channel, a Discord import, a study zone or a member keeps today's page) and What's new (`/whats-new`,
+built 2026-12-11, 3H #7693: every change under its day, with a search) is a placeholder that
+says "Not built yet." until its stage builds it. An address under one the new tree serves with no
+page of its own draws the new not-found page inside the shell (`x/[...missing]` and
+`x/not-found.tsx`), a page on its way draws the still shape of rows under its name
+(`x/loading.tsx`), and a page that throws draws the new error card (`x/error.tsx`). Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
 opened the chat placeholder, and the shell, not the address, kept which channel.
@@ -498,7 +502,10 @@ pilot's second slice the same day), so a reload and Back reopen it. A message a 
 The shell carries the app-wide pieces too. The one connection indicator is a symbol beside the bell,
 only while something is wrong, saying what today's pill says (`connectionIndicator`). What's new
 opens by itself on today's rule and markers (`decideWhatsNew`), so an entry shown in one app is not
-shown again in the other, and your menu's What's new row carries a dot while one waits. Two pieces
+shown again in the other, and your menu's What's new row carries a dot while one waits. Over the page, beside the sidebar, the shell carries today's three notices
+on today's rules and markers, as glass bars (`frapp/shell/shell-notices.tsx`, 3H #7693): Get the
+desktop app in a computer's browser, Role preview while an officer views the app as a role, and Get
+the app in a phone's browser. Two pieces
 wait for their stage: the channel list, the Messages count and the bell read on load and on refetch,
 not live, until Stage 2 opens the realtime plumbing chat needs anyway ([#6450](https://github.com/frapplive/Frapp/issues/6450);
 live since 2026-12-03, when that plumbing opened);
@@ -561,8 +568,14 @@ open too, #7590), 3E5 Frapp Intelligence
 Recruitment (`/x/recruitment`, #7500, the chapter's word for it, with the chair's one-stage board), a
 prospect pushed over it (`/x/prospect?prospect=<id>`, #7501) and its sign-up codes at the table
 (`/x/recruitment-signups`, #7502, from the list's More); every other page (the other places behind the
-chapter's page, What's new, and whatever else a tile of the plus starts) is a placeholder with a
-way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
+chapter's page, and whatever else a tile of the plus starts) is a placeholder with a
+way back that says "Not built yet." What's new is its own screen (`/x/whats-new`,
+`frapp/shell/whats-new-screen.tsx`, 3H #7693): every change under its day, with a search. A path
+under `/x` that no screen answers draws the new tree's not-found screen (`/x/[...missing]`, one line
+and Go to Chat), a screen that throws draws the new tree's error card
+(`frapp/root/frapp-error.tsx`, each screen and tab in its own boundary), and while the preview
+switch or the gate is still deciding the screen is the still shape of rows
+(`frapp/shell/loading-screen.tsx`). The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`
 screen, with the way back to Messages and its own three dots. A swipe left anywhere on the Chat tab
@@ -607,7 +620,7 @@ web's do, until Stage 2. What's new opens by itself, once, as the system's sheet
 deciding. It shares today's decision and markers (`lib/whats-new-decision.ts`), so an entry shows
 once across both apps. Today's sheet sits out under `/x`, and while the account's preview switch
 is being read or is on, since that launch moves into the new Frapp. Its See all updates, like the Profile
-tab's What's new row, opens the placeholder until What's new is rebuilt. Not on the phone yet:
+tab's What's new row, opens the What's new screen. Not on the phone yet:
 arranging the plus's tiles, which the sheet reads from the arrangement made in today's app.
 
 Known limits until Stage 1:

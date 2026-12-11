@@ -18,6 +18,7 @@ import {
 } from "./open-channel";
 import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
 import { ShellLive } from "./shell-live";
+import { ShellNotices } from "./shell-notices";
 import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { useWindowForm } from "./use-window-form";
@@ -98,9 +99,14 @@ function ShellBody({ children }: { children: ReactNode }) {
         onSearch={() => setFinding(true)}
         bell={<Bell onNavigate={(path) => router.push(path)} />}
       />
-      <main className="fr:flex fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
-        {children}
-      </main>
+      {/* The shell's notices (Get the desktop app, Role preview, Get the
+          app) sit over the page, beside the sidebar (3H, #7693). */}
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:gap-pane-gap">
+        <ShellNotices />
+        <main className="fr:flex fr:min-h-0 fr:min-w-0 fr:flex-1 fr:gap-pane-gap">
+          {children}
+        </main>
+      </div>
       {finding ? (
         <FindDialog
           open
