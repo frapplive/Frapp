@@ -71,7 +71,7 @@ tracker's own ([`github-pm.md`](../../../docs/ci-cd/github-pm.md),
   Comment instead.
 - What you write is public: the repository is. No member's name, no secret.
 
-Give every write a `key` you make up once for that change (`post_plan`, `create_issue`,
+Give every write a `key` you make up once for that change (`post_plan`, `report`, `create_issue`,
 `add_comment`, `post_note`, `send_message`, `start_agent`,
 `fix_conflicts`, `investigate`). When a call's outcome is unknown (a 502,
 "Bad Gateway", a timeout, `not_ready`), send it again with the same key and the same arguments: a
@@ -155,10 +155,12 @@ in words; read it, and do not look for another way to do what it refused.
 A session the console started is told so by its first message, with the issue and whether it is to
 plan or to build. To plan: read the issue, its newest `Agent brief` comment and the lessons `check_in` hands you.
 When the brief has an "Already known: verify, don't redo" table, check each claim first with the
-cheapest check that settles it, open the plan with that table marked CONFIRMED, REFUTED or
-UNCHECKED and one line of evidence each, and don't research a confirmed claim again; if a claim the
-work rests on is refuted, say so in the plan instead of planning around it. Post the plan with
-`post_plan`, check in as waiting for review, and stop. The plan reaches a person as a card they
+cheapest check that settles it, send each row in `post_plan`'s `claims` (its number, the claim,
+CONFIRMED, REFUTED or UNCHECKED, and one line of evidence), and don't research a confirmed claim
+again; the console opens the plan's comment with them as a table and shows them first on its card,
+so don't repeat the table in the plan's words. If a claim the work rests on is refuted, say so in
+the plan instead of planning around it. Post the plan with `post_plan`, check in as waiting for
+review, and stop. The plan reaches a person as a card they
 answer in one press, so give `post_plan` the choices you see as `options` (2 to 4, one recommended,
 with `recommended_because`, and `builds: true` on each one that is a yes to the plan: at least one
 must be, and the rest start nothing); with none the card offers "Build it" and "Hold". Give
@@ -174,9 +176,11 @@ calls, when you need to know what another agent did. What each tool takes:
 [`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
 
 Report on the issue when your state changes (plan ready, blocked on a person, pull request ready,
-done or stopped), never to narrate progress, and send the agent or person who briefed you one line
-pointing to it with `send_message`. Every report has the same short shape, ending with what the
-brief left unclear: [`agent-handoff.md` § Reporting back](../../../docs/guides/agent-handoff.md#reporting-back).
+done or stopped), never to narrate progress, with one `report` call instead of `add_comment` and
+`send_message`: it writes the issue comment in the guide's shape, sends one line to the connection
+that started your session, and posts one line to the epic's Hub channel while the Hub is on. Every
+report has the same short shape, ending with what the brief left unclear:
+[`agent-handoff.md` § Reporting back](../../../docs/guides/agent-handoff.md#reporting-back).
 
 An epic's steps can build without a card each (#7017). When your plan's work is the issue's
 sub-issues (it files them, or works through them), set `files_steps: true`: a yes on its card is

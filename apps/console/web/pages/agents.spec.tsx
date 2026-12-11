@@ -130,6 +130,8 @@ const CARD: DecisionCard = {
   reason: "It is the whole job.",
   returned: null,
   pull: null,
+  claims: [],
+  claimsMissing: null,
   changes: [],
   youWillSee: [],
   size: [],
@@ -509,6 +511,27 @@ describe("an agent's page (#7402)", () => {
     expect(within(card).queryByText("Answer in your own words")).toBeNull();
     expect(within(card).getByText("Build it as written")).toBeTruthy();
     expect(within(card).getByText("winston, whose account asked, or the owner answers this.")).toBeTruthy();
+  });
+
+  it("draws a plan's claims first, the refuted one marked, and says when a brief's claims were not sent (#7617)", async () => {
+    await agentPage({
+      ...AGENT,
+      card: {
+        ...CARD,
+        claims: [
+          { n: 1, claim: "post_plan has no claims field", verdict: "CONFIRMED", evidence: "tools-agents.ts" },
+          { n: 2, claim: "The Hub posts to #dev", verdict: "REFUTED", evidence: "HUB_ENABLED is false" },
+        ],
+      },
+    });
+    const card = await screen.findByRole("article", { name: "Agents and the agent page are React pages" });
+    const claims = within(card).getByRole("list", { name: "Claims from the brief" });
+    const rows = within(claims).getAllByRole("listitem");
+    expect(rows.map((row) => row.className)).toEqual(["cclr", "cclr bad"]);
+    expect(within(rows[1] as HTMLElement).getByRole("img", { name: "Refuted" })).toBeTruthy();
+    expect(within(rows[1] as HTMLElement).getByText("Refuted:")).toBeTruthy();
+    // First: before the issue and the changes.
+    expect(claims.compareDocumentPosition(within(card).getByText("Issue")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("says when the console knows no such agent", async () => {

@@ -99,10 +99,12 @@ The issue is the record; everything else points to it. An agent posts when its s
 | When | Issue comment (the full report) | Console | Hub channel (one line and a link) |
 | ---- | ------------------------------- | ------- | --------------------------------- |
 | Starting | none | `check_in` starting | none |
-| Plan ready | the plan, opening with the claims table | `post_plan`; `send_message` to the sender | "Plan for #N waits for a yes" |
-| Blocked, or a question | "Question for <who>", what was tried, the options | `check_in` blocked; `send_message` to the sender | only when a person must answer |
-| Pull request open and green | its link, the checks run and their results | `check_in` in review | "PR for #N is ready" |
-| Done or stopped | the closing report | `check_in` stopping; `post_note` on the epic; `add_lesson` when it applies beyond this issue | "#N done", or "#N stopped" and why |
+| Plan ready | the plan, opening with the claims table | `post_plan` with `claims`; `report` kind `plan` | "Plan for #N waits for a yes" |
+| Blocked, or a question | "Question for <who>", what was tried, the options | `check_in` blocked; `report` kind `question` | only when a person must answer |
+| Pull request open and green | its link, the checks run and their results | `check_in` in review; `report` kind `pr` | "PR for #N is ready" |
+| Done or stopped | the closing report | `check_in` stopping; `report` kind `done`; `post_note` on the epic; `add_lesson` when it applies beyond this issue | "#N done", or "#N stopped" and why |
+
+`report` (since [#7617](https://github.com/frapplive/Frapp/issues/7617)) is one call for the comment, the line to the connection that started the session, and the Hub line: it writes the comment in the shape below, so the agent never assembles it by hand. `post_plan`'s `claims` carries the claims table as rows, which the console renders at the top of the plan's comment and shows first on its card, a REFUTED row marked; a plan whose issue's brief has the table and that sends none is flagged on its card.
 
 Every report, under about 300 words:
 

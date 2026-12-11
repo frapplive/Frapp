@@ -610,6 +610,10 @@ export interface DecisionCard {
   /** Said on an `ask` card whose agent carries on with the recommended answer until a person picks (#6887); null otherwise. */
   carryOn: string | null;
   pull: { number: number; href: string; added: number | null; removed: number | null } | null;
+  /** What a plan found of its brief's claims (#7617), drawn first; a refuted one is marked. Empty on any other card. */
+  claims: readonly { n: number; claim: string; verdict: "CONFIRMED" | "REFUTED" | "UNCHECKED"; evidence: string }[];
+  /** Said when its issue's brief has a claims table and its plan sent none (#7617); null otherwise. */
+  claimsMissing: string | null;
   changes: readonly { what: string; now: ChangeSide; after: ChangeSide }[];
   youWillSee: readonly string[];
   /** The size, as tiles: a number or a short word over what it counts. */

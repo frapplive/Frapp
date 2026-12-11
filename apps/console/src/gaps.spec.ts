@@ -269,6 +269,8 @@ describe("report_gap", () => {
 
   it("is said to every session at connect and in the task's prompt", () => {
     expect(INSTRUCTIONS).toContain("report_gap");
+    // One report call for a change of state (#7617).
+    expect(INSTRUCTIONS).toContain("one report call");
     expect(TASK_PROMPT).toContain("report_gap");
     expect(TASK_PROMPT).toContain('"connectors"');
   });
