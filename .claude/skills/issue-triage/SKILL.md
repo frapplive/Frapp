@@ -130,6 +130,11 @@ List every open issue labeled `triage`. For each:
 
 ## Pass B — Backlog grooming
 
+The console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns this pass now (#7584):
+the Board Sweep runs only Pass A, except as the [`board-sweep`](../board-sweep/SKILL.md) skill's
+Phase 4 says for its old Claude task. Its rules below still bind that job where its own skill
+doesn't override them.
+
 Groom about 50 Backlog issues per run, oldest-groomed first, so successive runs cover the whole
 Backlog. Much of the `suggestion` backlog lands unprioritized, and a correct priority is what
 keeps real work from being buried under suggestions in `/next`.

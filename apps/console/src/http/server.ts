@@ -998,8 +998,13 @@ export function createApp(options: AppOptions) {
     saveSettings(request, response, session, "jobs", async (form, by) => {
       const enabled = form.get("enabled");
       if (enabled !== "1" && enabled !== "0") throw new NotValid("A job is On or Off.");
-      await setJob(db, by, form.get("job") ?? "", { enabled: enabled === "1", weekdays: parseWeekdays(form.getAll("weekdays").flatMap((value) => value.split(",")).filter(Boolean)), atMinute: parseClock(form.get("at") ?? "") }, now());
+      // The saved schedule is commented on the heartbeat issue, which judges the job by it (#7591).
+      const app = options.copy?.()?.app ?? null;
+      const post = app ? async (issue: number, body: string) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) : undefined;
+      const saved = await setJob(db, by, form.get("job") ?? "", { enabled: enabled === "1", weekdays: parseWeekdays(form.getAll("weekdays").flatMap((value) => value.split(",")).filter(Boolean)), atMinute: parseClock(form.get("at") ?? "") }, now(), post);
       announce(live, ["agents"]);
+      // The save stands; the job's next run record carries its schedule to the heartbeat issue instead.
+      if (post && !saved.recorded) log(JSON.stringify({ event: "job_schedule_record_failed", job: form.get("job") ?? "" }));
     });
 
   /** The owner's Run now on a job: one run joins the start queue at once (jobs.ts `runJobNow`). */

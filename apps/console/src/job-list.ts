@@ -23,17 +23,26 @@ export interface JobDefinition {
 }
 
 /**
- * Backlog grooming first (Paul, 2026-12-10). Sunday 21:07 in the owner's zone by default: the Board Sweep's slot, whose
- * triage phase it takes over.
+ * In the order they run on a Sunday night, in the owner's zone by default (Paul, 2026-12-10). The Board Sweep keeps the
+ * routine's slot, 21:07, and files into triage; grooming follows at 22:37 and sorts what it filed, having taken over the
+ * sweep's Backlog batch (issue-triage Pass B). No two jobs share a default time.
  */
 export const JOBS: readonly JobDefinition[] = [
+  {
+    slug: "board-sweep",
+    name: "Board Sweep",
+    does: "Harvests what last week's pull requests left for a person, keeps the agents' suggestions current and files a few new ones, finds what Frapp Intelligence's suggestions keep getting wrong, triages the inbox, and posts its report on the jobs ledger.",
+    skill: "board-sweep",
+    weekdays: [0],
+    atMinute: 21 * 60 + 7,
+  },
   {
     slug: "backlog-grooming",
     name: "Backlog grooming",
     does: "Sorts every open issue into the eight bucket epics, closes duplicates, done-but-open and stale issues, sets priority, area and state in the bucket order, returns stale claims, fixes stale Blocked by lines, and posts a summary with per-bucket counts on the jobs ledger.",
     skill: "backlog-grooming",
     weekdays: [0],
-    atMinute: 21 * 60 + 7,
+    atMinute: 22 * 60 + 37,
   },
 ];
 

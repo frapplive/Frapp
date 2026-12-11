@@ -31,7 +31,10 @@
 //
 // The Frapp console's scheduled jobs (#7584) leave the same record, written by
 // the console itself as its GitHub App when a job's run ends; see
-// `CONSOLE_JOBS` for which comments of the App count.
+// `CONSOLE_JOBS` for which comments of the App count. A job is judged by the
+// schedule the owner saved in the console, which the console also comments on
+// the heartbeat issue (`SCHEDULE_PATTERN`, #7591), so moving a job's days or
+// time needs no edit here.
 //
 // It never PUTs a Routine, a workflow or a comment on the heartbeat issue; its
 // only write is the alert. Tests: scripts/ci/__tests__/routine-heartbeat.test.mjs.
@@ -97,24 +100,32 @@ export const ROUTINES = [
 /**
  * The Frapp console's scheduled jobs (#7584, apps/console/src/job-list.ts): the
  * console starts an agent on a schedule and itself comments the run record when
- * the run ends, as `frapp-console[bot]`. Their schedule is entered as the
- * routines' is, in EDT-time UTC. `since` is null while the owner has not yet
- * switched the job on in Settings › Jobs (each job starts off): a job is not
- * judged until it is set to that day, in the change that moves its routine over
- * and removes that routine's row above. A schedule the owner moves in Settings
- * moves this row too.
+ * the run ends, as `frapp-console[bot]`. Only the slug and name live here. Each
+ * job's days, time and zone come from the newest schedule record the console
+ * commented on the heartbeat issue (`consoleJobsFrom`, #7591): one when the
+ * owner saves the job in Settings › Jobs, and a copy inside every run record. A
+ * job that is off, or has no schedule record in reach, is not judged.
+ *
+ * Board Sweep is both a routine above and a job here while both run (routines.md
+ * § Console jobs): a record counts for the routine only when a person or the
+ * routines' account posted it, and for the job only when the console did.
  */
 export const CONSOLE_JOBS = [
-  // Sunday 21:07 ET, the Board Sweep's slot, whose triage phase it takes over.
-  {
-    slug: "backlog-grooming",
-    name: "Backlog grooming (console job)",
-    minute: 7,
-    hour: 1,
-    weekday: 1,
-    since: null,
-  },
+  { slug: "board-sweep", name: "Board Sweep (console job)" },
+  { slug: "backlog-grooming", name: "Backlog grooming (console job)" },
 ];
+
+// A job's schedule line, as apps/console/src/jobs.ts `scheduleLine` writes it:
+// `routine-schedule: v1 job=board-sweep on=yes days=0 at=21:07 zone=America/New_York`.
+// Every day is all seven days.
+export const SCHEDULE_PATTERN =
+  /^routine-schedule: v1 job=([a-z-]+) on=(yes|no) days=([0-6](?:,[0-6]){0,6}) at=(\d\d):(\d\d) zone=([A-Za-z_]+(?:\/[A-Za-z_+-]+){0,2})$/;
+// How far back schedule records are read. A job that is on posts one with each
+// run, so a weekly job always has one in reach, with weeks to spare for a run
+// that waited for room. A job with none in reach (no save and no run for five
+// weeks) is not judged: the console was down or off that long, which the
+// console's own uptime watch reports.
+export const SCHEDULE_LOOKBACK_MS = 35 * 24 * 60 * 60 * 1000;
 
 // How much later than the computed fire a real one can land: the hour a
 // schedule that follows daylight saving moves in EST. A record counts for a
@@ -163,10 +174,74 @@ export const ALERT = defineAlert({
   labels: ["area:ci", "P2"],
 });
 
+const DAY = 24 * HOUR;
+
+/** What a zone's clock and calendar read at `at`, written as if it were UTC. */
+function wallIn(at, zone) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: zone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(at))
+      .map((part) => [part.type, Number(part.value)]),
+  );
+  return Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second,
+  );
+}
+
 /**
- * The latest instant at or before `at` that matches the schedule, in UTC.
+ * The moment a zone's clock reads `wall` (a wall time written as UTC), as the
+ * console's day.ts `momentAt` works it out, so both agree on a job's fire: a
+ * time the clocks skip is the moment an hour later, one they repeat is its
+ * first pass.
+ */
+function momentAt(wall, zone) {
+  const ahead = (at) => wallIn(at, zone) - at;
+  const at = wall - ahead(wall - ahead(wall));
+  return wallIn(at, zone) === wall ? at : at + HOUR;
+}
+
+function validZone(zone) {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A console job's latest fire at or before `at`: its days and time in its zone. */
+function lastZonedFire(job, at) {
+  const today = Math.floor(wallIn(at, job.zone) / DAY) * DAY;
+  for (let back = 0; back <= 8; back += 1) {
+    const wallDay = today - back * DAY;
+    if (!job.weekdays.includes(new Date(wallDay).getUTCDay())) continue;
+    const fire = momentAt(wallDay + job.atMinute * 60 * 1000, job.zone);
+    if (fire <= at) return fire;
+  }
+  return -Infinity;
+}
+
+/**
+ * The latest instant at or before `at` that matches the schedule, in UTC. A
+ * console job carries its zone, and is worked out in it for each date, so
+ * daylight saving moves it with the clock.
  */
 export function lastScheduledFire(routine, at) {
+  if (routine.zone) return lastZonedFire(routine, at);
   const day = new Date(at);
   const fire = Date.UTC(
     day.getUTCFullYear(),
@@ -270,6 +345,7 @@ export function parseRecords(comments) {
     records.push({
       routine,
       outcome,
+      fromConsole: comment.user?.login === CONSOLE_LOGIN,
       ...(sandbox ? { sandbox } : {}),
       reason: reason.slice(0, 300),
       createdAt,
@@ -277,6 +353,79 @@ export function parseRecords(comments) {
     });
   }
   return records.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/**
+ * The console's schedule records in a page of issue comments, oldest first.
+ * Only the console's own comments count (its App's login and its closing line,
+ * as for a record): a save's, which opens with the schedule line, and a run
+ * record's, whose schedule line repeats the job's schedule after its reason.
+ */
+export function parseSchedules(comments) {
+  const schedules = [];
+  for (const comment of comments ?? []) {
+    const createdAt = Date.parse(comment?.created_at);
+    if (!Number.isFinite(createdAt) || typeof comment.body !== "string")
+      continue;
+    if (comment.user?.login !== CONSOLE_LOGIN) continue;
+    const said = comment.body
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (said.at(-1)?.endsWith(CONSOLE_RECORD_END) !== true) continue;
+    const at = said.findIndex((line) => SCHEDULE_PATTERN.test(line));
+    if (at === -1) continue;
+    const [, job, on, days, hours, minutes, zone] =
+      said[at].match(SCHEDULE_PATTERN);
+    // Inside a run record, only the job's own record carries its schedule.
+    if (at !== 0 && said[0].match(RECORD_PATTERN)?.[1] !== job) continue;
+    if (!CONSOLE_JOBS.some((one) => one.slug === job)) continue;
+    if (Number(hours) > 23 || Number(minutes) > 59 || !validZone(zone))
+      continue;
+    schedules.push({
+      job,
+      on: on === "yes",
+      weekdays: [...new Set(days.split(",").map(Number))].sort((a, b) => a - b),
+      atMinute: Number(hours) * 60 + Number(minutes),
+      zone,
+      saved: at === 0,
+      createdAt,
+    });
+  }
+  return schedules.sort((a, b) => a.createdAt - b.createdAt);
+}
+
+const scheduleKey = (one) =>
+  `${one.on}|${one.weekdays.join(",")}|${one.atMinute}|${one.zone}`;
+
+/**
+ * Each console job with the schedule it is judged by: the newest schedule
+ * record's days, time and zone. `since` is when the owner last saved a change
+ * to it (switched it on, or moved it), so a fire before that save is not
+ * judged: a job moved from Sunday to Saturday on a Wednesday isn't missing
+ * Saturday's run before the move (#7591). With no such save in reach, every
+ * fire is judged. `since` is null for a job that is off or has no record.
+ */
+export function consoleJobsFrom(schedules) {
+  return CONSOLE_JOBS.map((job) => {
+    const own = (schedules ?? []).filter((one) => one.job === job.slug);
+    const latest = own.at(-1);
+    if (!latest?.on) return { ...job, since: null };
+    let since = -Infinity;
+    let before = null;
+    for (const one of own) {
+      if (one.saved && (!before || scheduleKey(one) !== scheduleKey(before)))
+        since = one.createdAt;
+      before = one;
+    }
+    return {
+      ...job,
+      weekdays: latest.weekdays,
+      atMinute: latest.atMinute,
+      zone: latest.zone,
+      since,
+    };
+  });
 }
 
 /**
@@ -293,16 +442,25 @@ export function parseRecords(comments) {
  *
  * `ok` is false when any routine is `missing`, `stopped` or `sandboxDown`.
  */
-export function evaluateHeartbeat({ records, now, judgeFrom }) {
-  const routines = [...ROUTINES, ...CONSOLE_JOBS].map((routine) => {
-    const fire = dueFire(routine, now);
-    const base = { slug: routine.slug, name: routine.name, fire };
-    // A console job not yet switched on is not judged at all.
+export function evaluateHeartbeat({ records, now, judgeFrom, schedules = [] }) {
+  const jobs = consoleJobsFrom(schedules);
+  const routines = [...ROUTINES, ...jobs].map((routine) => {
+    const isJob = jobs.includes(routine);
+    const base = { slug: routine.slug, name: routine.name };
+    // A console job that is off, or whose schedule isn't known, is not judged at all.
     if (routine.since === null) return { ...base, status: "not-judged", off: true };
+    const fire = dueFire(routine, now);
+    Object.assign(base, { fire });
     if (fire < judgeFrom) return { ...base, status: "not-judged" };
     if (fire < (routine.since ?? -Infinity))
-      return { ...base, status: "not-judged", beforeTask: true };
-    const own = records.filter((r) => r.routine === routine.slug);
+      return {
+        ...base,
+        status: "not-judged",
+        ...(isJob ? { beforeSchedule: true } : { beforeTask: true }),
+      };
+    const own = records.filter(
+      (r) => r.routine === routine.slug && Boolean(r.fromConsole) === isJob,
+    );
     const sandboxes = own
       .filter((r) => r.sandbox && r.createdAt >= previousFire(routine, fire))
       .slice(-SANDBOX_DOWN_RUNS)
@@ -355,7 +513,10 @@ function describeStatus(r) {
   if (r.status === "stopped")
     return `${r.name}: its ${iso(r.fire)} run stopped${r.reason ? ` (${r.reason})` : ""}`;
   if (r.status === "done") return `${r.name}: done`;
-  if (r.off) return `${r.name}: not judged (not switched on yet)`;
+  if (r.off)
+    return `${r.name}: not judged (switched off, or no schedule record from the console in reach)`;
+  if (r.beforeSchedule)
+    return `${r.name}: not judged (its ${iso(r.fire)} run predates its saved schedule)`;
   if (r.beforeTask)
     return `${r.name}: not judged (its ${iso(r.fire)} run predates its scheduled task)`;
   return `${r.name}: not judged (its ${iso(r.fire)} run predates this watch)`;
@@ -425,9 +586,11 @@ export async function readHeartbeat({
     );
   }
   // From the oldest fire before a due one, which covers every routine's last
-  // two fires for the sandbox check.
+  // two fires for the sandbox check, and far enough back to hold each console
+  // job's newest schedule record and the fires it judges.
   const since = Math.min(
-    ...[...ROUTINES, ...CONSOLE_JOBS].map((routine) =>
+    now - SCHEDULE_LOOKBACK_MS,
+    ...ROUTINES.map((routine) =>
       previousFire(routine, dueFire(routine, now)),
     ),
   );
@@ -442,7 +605,12 @@ export async function readHeartbeat({
       `could not read every run record on #${HEARTBEAT_ISSUE} (a page failed, or more than ${MAX_COMMENT_PAGES * 100} comments since the fire before the oldest due one)`,
     );
   }
-  return evaluateHeartbeat({ records: parseRecords(comments), now, judgeFrom });
+  return evaluateHeartbeat({
+    records: parseRecords(comments),
+    schedules: parseSchedules(comments),
+    now,
+    judgeFrom,
+  });
 }
 
 export function buildAlertIssueBody({ verdict, repo, runUrl }) {
