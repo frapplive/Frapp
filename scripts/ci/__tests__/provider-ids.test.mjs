@@ -36,6 +36,7 @@ const cloudRun = (overrides = {}) => ({
   region: "us-east4",
   minInstances: 0,
   maxInstances: 1,
+  watchMinutes: 10,
   ...overrides,
 });
 
@@ -96,6 +97,7 @@ describe("parseProviderIds", () => {
       cloudRunProvider: "projects/211663803311/locations/global/workloadIdentityPools/github/providers/frapplive-frapp",
       cloudRunMinInstances: "0",
       cloudRunMaxInstances: "1",
+      apiWatchMinutes: "10",
       vercelTeamId: "team_abc",
       vercelWebProjectId: "prj_web",
       vercelLandingProjectId: "prj_landing",
@@ -139,6 +141,8 @@ describe("Cloud Run (#5228)", () => {
       ["a missing number", config((c) => (delete c.environments.staging.cloudRun.projectNumber, c)), "staging"],
       ["min above max", config((c) => ((c.environments.staging.cloudRun.minInstances = 2), c)), "staging"],
       ["no max", config((c) => (delete c.environments.staging.cloudRun.maxInstances, c)), "staging"],
+      ["no watch time", config((c) => (delete c.environments.staging.cloudRun.watchMinutes, c)), "staging"],
+      ["a watch of no time", config((c) => ((c.environments.staging.cloudRun.watchMinutes = 0), c)), "staging"],
       [
         "one project for both",
         config((c) => ((c.environments.production.cloudRun = cloudRun({ minInstances: 1 })), c)),
@@ -170,7 +174,7 @@ describe("provider-ids.mjs", () => {
         "cloud_run_deployer=frapp-deployer@prod-456.iam.gserviceaccount.com\n" +
         "cloud_run_runtime=frapp-api-runtime@prod-456.iam.gserviceaccount.com\n" +
         "cloud_run_provider=projects/930610426605/locations/global/workloadIdentityPools/github/providers/frapplive-frapp\n" +
-        "cloud_run_min_instances=1\ncloud_run_max_instances=1\n" +
+        "cloud_run_min_instances=1\ncloud_run_max_instances=1\napi_watch_minutes=10\n" +
         "vercel_team_id=team_abc\n" +
         "vercel_web_project_id=prj_web\nvercel_landing_project_id=prj_landing\n",
     );
@@ -241,6 +245,7 @@ describe("every consumer reads the ids step of its own job", () => {
     ["CLOUD_RUN_PROVIDER", "cloud_run_provider"],
     ["CLOUD_RUN_MIN_INSTANCES", "cloud_run_min_instances"],
     ["CLOUD_RUN_MAX_INSTANCES", "cloud_run_max_instances"],
+    ["API_WATCH_MINUTES", "api_watch_minutes"],
     ["VERCEL_TEAM_ID", "vercel_team_id"],
     ["VERCEL_WEB_PROJECT_ID", "vercel_web_project_id"],
     ["VERCEL_LANDING_PROJECT_ID", "vercel_landing_project_id"],
@@ -248,6 +253,8 @@ describe("every consumer reads the ids step of its own job", () => {
   // Which environment each job's ids step reads.
   const EXPECTED = new Map([
     ["_deploy.yml/deploy", "${{ inputs.environment }}"],
+    ["api-watch.yml/watch", "staging"],
+    ["api-watch-drill.yml/drill", "staging"],
     ["deploy-staging.yml/prune-vercel-staging", "staging"],
     ["deploy-production.yml/desktop", "production"],
     ["desktop-release.yml/plan", "staging"],

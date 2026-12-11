@@ -184,6 +184,11 @@ function cloudRunIds(block, name, source) {
   if (minInstances > maxInstances) {
     throw new Error(`${source}: "${name}".cloudRun.minInstances is above maxInstances.`);
   }
+  // How long api-watch.mjs watches a new revision once it takes traffic (#7641).
+  const { watchMinutes } = block;
+  if (!Number.isInteger(watchMinutes) || watchMinutes < 1 || watchMinutes > 60) {
+    throw new Error(`${source}: "${name}".cloudRun.watchMinutes must be a whole number of minutes from 1 to 60.`);
+  }
   return {
     gcpProjectId: projectId,
     gcpRegion: region,
@@ -194,6 +199,7 @@ function cloudRunIds(block, name, source) {
     cloudRunProvider: workloadIdentityProvider(projectNumber),
     cloudRunMinInstances: String(minInstances),
     cloudRunMaxInstances: String(maxInstances),
+    apiWatchMinutes: String(watchMinutes),
   };
 }
 

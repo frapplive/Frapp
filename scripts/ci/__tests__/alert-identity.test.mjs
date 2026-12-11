@@ -11,6 +11,7 @@ import {
   raiseAlert,
   resolveAlert,
 } from "../lib/alert-issue.mjs";
+import * as apiWatchAlert from "../api-watch-alert.mjs";
 import * as checkMigrationDrift from "../check-migration-drift.mjs";
 import * as clockAheadTests from "../clock-ahead-tests.mjs";
 import * as deployAlert from "../deploy-alert.mjs";
@@ -59,6 +60,7 @@ function codeLines(source) {
 // serve two workflows from one table, and sentry-sourcemaps-alert.mjs one alert
 // per project and environment.
 const FLAT = {
+  "api-watch-alert": apiWatchAlert,
   "check-migration-drift": checkMigrationDrift,
   "clock-ahead-tests": clockAheadTests,
   "pr-base-sync": prBaseSync,

@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 import {
   CANDIDATE_TAG,
+  KNOWN_GOOD_TAG,
+  knownGoodFor,
+  trafficForPromotion,
   assertDigestRef,
   buildService,
   candidateHealthUrl,
@@ -163,9 +166,48 @@ describe("traffic", () => {
       latestReadyRevision: `${SERVICE_NAME}/revisions/frapp-api-old`,
       trafficStatuses: [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", percent: 100 }],
     };
+    // With no known-good tag yet, the revision serving before the move gets
+    // it, so the first watch has somewhere to roll back to (#7641).
     assert.deepEqual(trafficForDeploy(existing, "frapp-api-new"), [
-      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 0, tag: CANDIDATE_TAG },
+    ]);
+  });
+
+  it("keeps the known-good tag on its revision at 0% when another serves", () => {
+    const existing = {
+      trafficStatuses: [
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", tag: KNOWN_GOOD_TAG },
+      ],
+    };
+    assert.equal(knownGoodFor(existing), "frapp-api-a");
+    assert.deepEqual(trafficForDeploy(existing, "frapp-api-c"), [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", percent: 0, tag: KNOWN_GOOD_TAG },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-c", percent: 0, tag: CANDIDATE_TAG },
+    ]);
+  });
+
+  it("calls no revision of a split known-good", () => {
+    const existing = {
+      trafficStatuses: [
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-a", percent: 50 },
+        { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-b", percent: 50 },
+      ],
+    };
+    assert.equal(knownGoodFor(existing), null);
+    assert.ok(trafficForDeploy(existing, "frapp-api-c").every((t) => t.tag !== KNOWN_GOOD_TAG));
+  });
+
+  it("moves all traffic on promotion and keeps known-good where it was", () => {
+    const traffic = [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 0, tag: CANDIDATE_TAG },
+    ];
+    assert.deepEqual(trafficForPromotion(traffic, "frapp-api-new"), [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-new", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 0, tag: KNOWN_GOOD_TAG },
     ]);
   });
 
@@ -194,7 +236,10 @@ describe("buildService", () => {
     assert.equal(body.invokerIamDisabled, true);
     // Only the balancer reaches it: one public path, one chain to trust (#5269).
     assert.equal(body.ingress, "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER");
-    assert.deepEqual(body.template.scaling, { minInstanceCount: 0, maxInstanceCount: 1 });
+    // The minimum is the service's, which follows traffic, so a revision kept
+    // only for its known-good tag runs (and bills) nothing (#7641).
+    assert.deepEqual(body.scaling, { minInstanceCount: 0 });
+    assert.deepEqual(body.template.scaling, { maxInstanceCount: 1 });
     assert.equal(body.template.labels.commit, SHA);
     const [container] = body.template.containers;
     assert.equal(container.resources.cpuIdle, false);
@@ -218,6 +263,7 @@ describe("buildService", () => {
 describe("deployCloudRun", () => {
   const existingService = () => ({
     name: SERVICE_NAME,
+    etag: '"e1"',
     latestReadyRevision: `${SERVICE_NAME}/revisions/frapp-api-old`,
     trafficStatuses: [{ type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100 }],
   });
@@ -237,7 +283,11 @@ describe("deployCloudRun", () => {
     assert.equal(writes[0].body.traffic.find((t) => t.tag === CANDIDATE_TAG).percent, 0);
     assert.deepEqual(writes[1].body.traffic, [
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: result.revision, percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 0, tag: KNOWN_GOOD_TAG },
     ]);
+    // The first write carries the etag of the read its traffic came from, so
+    // a rollback in between refuses it rather than being undone (#7641).
+    assert.equal(writes[0].body.etag, '"e1"');
     // The same template, so no second revision, and the etag of the read it
     // was made from, so a change made in between refuses the write.
     assert.deepEqual(writes[1].body.template, writes[0].body.template);
@@ -252,8 +302,9 @@ describe("deployCloudRun", () => {
     const writes = calls.filter((c) => c.method === "PATCH");
     assert.equal(writes.length, 2);
     // The failed revision, which holds every secret, answers on no public host.
+    // The known-good tag stays.
     assert.deepEqual(writes[1].body.traffic, [
-      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100 },
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
     ]);
     assert.equal(writes[1].body.etag, '"e2"');
   });

@@ -864,8 +864,9 @@ describe("installs run before any secret, and the trust split holds", () => {
       checks.map((s) => s.name),
       ["Check Sentry has this commit's source maps (staging)", "Check Sentry has this commit's source maps (production)"],
     );
-    // Last: nothing after them can be skipped by one, and they judge what shipped.
-    assert.deepEqual(sharedSteps().slice(-2).map((s) => s.name), checks.map((s) => s.name));
+    // Last but for production's API watch: they judge what shipped, and only
+    // the watch, which comes after everything that ships, follows them.
+    assert.deepEqual(sharedSteps().slice(-3, -1).map((s) => s.name), checks.map((s) => s.name));
     for (const step of checks) {
       assert.equal(step.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"), `"${step.name}" reads another copy`);
       assert.match(step.body, /run: node "\$TRUSTED_CI\/verify-sentry-sourcemaps\.mjs"/);
@@ -879,6 +880,23 @@ describe("installs run before any secret, and the trust split holds", () => {
     assert.equal(production.env.get("API_BUILT"), "true");
     assert.equal(production.env.get("FRONTENDS_BUILT"), "true");
     assert.match(production.body, /^\s*id: sourcemaps-production$/m);
+  });
+
+  // #7641: production's API watch is a step of this job, never a job of its
+  // own (a second environment gate, playbook lesson 206), runs last, from the
+  // trusted copy, on a real full run only, and watches the revision this run
+  // deployed.
+  it("watches the new API revision last, from the trusted copy, on a real full production run only", () => {
+    const copy = sharedSteps()[at("Keep a trusted copy of the served-commit check")];
+    const watch = sharedSteps().at(-1);
+    assert.equal(watch.name, "Watch the new API revision, and roll back if it fails (production)");
+    assert.equal(watch.if, "${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}");
+    assert.match(watch.body, /run: node "\$TRUSTED_CI\/api-watch\.mjs"/);
+    assert.equal(watch.env.get("TRUSTED_CI"), copy.env.get("TRUSTED_CI"));
+    assert.equal(watch.env.get("WATCH_REVISION"), "${{ steps.cloud-run.outputs.revision }}");
+    assert.equal(watch.env.get("DEPLOY_SHA"), INPUT_SHA);
+    assert.equal(watch.env.get("API_WATCH_MINUTES"), "${{ steps.ids.outputs.api_watch_minutes }}");
+    assert.ok(at(watch.name) > at("Deploy the commit to Vercel production (web + landing)"));
   });
 });
 

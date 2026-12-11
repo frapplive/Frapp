@@ -71,9 +71,10 @@ jobs:
     # checks under 5, Vercel READY 30, source maps under 3: 129) plus the
     # installs, builds and the rehearsal stack, which took about 5 of the job's
     # 9 minutes on run 36873240684 (2026-10-01, before the API build). 140
-    # bounds them all; it was 105 before the boots and the backup (#7639).
-    # Deploy production's `desktop` job waits on this one, so its limit follows.
-    timeout-minutes: 140
+    # bounded them all; it was 105 before the boots and the backup (#7639).
+    # Production's API watch adds its 18 (#7641): 160. Deploy production's
+    # `desktop` job waits on this one, so its limit follows.
+    timeout-minutes: 160
     # The environment's migration lock, and a lock only while this job is the one
     # thing that migrates either database. Never cancel a running deploy: it can
     # leave a half-migrated database or hosts on different commits. Why, and what
@@ -972,8 +973,10 @@ jobs:
             SERVICE_LABEL=frapp-landing \
             node scripts/ci/ensure-vercel-staging-alias.mjs
 
-      # LAST, and it never fails the job: did Sentry get this commit's source maps
-      # (#2489)? From the trusted copy. docs/ops/deployment/ci-cd.md § Source maps.
+      # After everything that ships, and it never fails the job: did Sentry get
+      # this commit's source maps (#2489)? From the trusted copy.
+      # docs/ops/deployment/ci-cd.md § Source maps. Only production's API watch
+      # comes after it, so a rollback there can't skip this check.
       - name: Check Sentry has this commit's source maps (staging)
         id: sourcemaps-staging
         if: inputs.environment == 'staging' && (steps.plan.outputs.deploy == 'true' || steps.plan.outputs.upload == 'true')
@@ -995,3 +998,30 @@ jobs:
           SOURCEMAPS_SINCE: ${{ steps.builds-start.outputs.at }}
           TRUSTED_CI: ${{ runner.temp }}/trusted-ci
         run: node "$TRUSTED_CI/verify-sentry-sourcemaps.mjs"
+
+      # LAST: production's API watch (#7641). Ten minutes of probes through
+      # api.frapp.live, and Sentry's new issues for the commit; when they fail,
+      # traffic goes back to the revision tagged `known-good` and the job fails,
+      # which raises *Deploy production failed* with this step named. A step of
+      # this job, not a job of its own: one would need `environment: production`
+      # and so a second approval (playbook lesson 206). Staging's watch is
+      # api-watch.yml, which holds no deploy slot. Why and what it can't see:
+      # scripts/ci/api-watch.mjs. Its verdict and rounds go to the step summary.
+      - name: Watch the new API revision, and roll back if it fails (production)
+        if: ${{ inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only' }}
+        # The watch (10) plus one settling round and the wait to move the tag (5).
+        timeout-minutes: 18
+        env:
+          TARGET_ENVIRONMENT: production
+          SERVICE_LABEL: frapp-api-prod
+          DEPLOY_SHA: ${{ inputs.sha }}
+          WATCH_REVISION: ${{ steps.cloud-run.outputs.revision }}
+          TRUSTED_SHA: ${{ github.sha }}
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          GCP_REGION: ${{ steps.ids.outputs.gcp_region }}
+          CLOUD_RUN_SERVICE: ${{ steps.ids.outputs.cloud_run_service }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+          API_WATCH_MINUTES: ${{ steps.ids.outputs.api_watch_minutes }}
+          TRUSTED_CI: ${{ runner.temp }}/trusted-ci
+        run: node "$TRUSTED_CI/api-watch.mjs"
