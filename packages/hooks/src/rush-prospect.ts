@@ -178,8 +178,30 @@ export function rushProspectOriginLine(
   return sourceLabel ? `Signed up at ${sourceLabel}` : "Signed up";
 }
 
+/** What a bid line in the thread records (R15Recruit). */
+export type RushBidEvent =
+  | "extended"
+  | "recorded"
+  | "confirmed"
+  | "invited"
+  | "declined"
+  | "rescinded"
+  | "expired";
+
 export type RushThreadItem =
   | { kind: "origin"; id: string; at: number; timed: true }
+  | {
+      kind: "bid";
+      id: string;
+      at: number;
+      timed: true;
+      event: RushBidEvent;
+      /** Who did it, in the strong weight; `null` when nobody did (it expired). */
+      who: string | null;
+      what: string;
+      /** A rescind's reason. */
+      detail: string | null;
+    }
   | {
       kind: "contact";
       id: string;
@@ -196,7 +218,138 @@ export type RushThreadDay = {
   items: RushThreadItem[];
 };
 
-const KIND_ORDER = { origin: 0, contact: 1, note: 2 } as const;
+const KIND_ORDER = { origin: 0, contact: 1, bid: 2, note: 3 } as const;
+
+/** The bid fields the thread draws its bid lines from. */
+export type RushBidThreadCandidate = Pick<
+  RushPipelineCandidate,
+  | "id"
+  | "display_name"
+  | "bid_state"
+  | "bid_extended_at"
+  | "bid_extended_by_name"
+  | "bid_expires_at"
+  | "bid_acceptance_recorded_at"
+  | "bid_acceptance_recorded_by_name"
+  | "bid_answered_at"
+  | "bid_answered_by_name"
+  | "bid_answered_via"
+  | "bid_rescind_reason"
+  | "bid_invite_sent"
+>;
+
+/**
+ * A prospect's bid as lines in their thread (R15Recruit): who extended it
+ * (and, while it is open, until when), who recorded a yes, then how it
+ * ended: confirmed (by the prospect from the email, or by a member) and the
+ * invite that went out, declined, rescinded with its reason, or expired. The
+ * pipeline read keeps only the latest bid, so an earlier one that was
+ * extended again isn't drawn. Names come as the read gives them; the read
+ * carries no ids, so the viewer isn't called You here.
+ */
+export function rushBidThreadItems(
+  candidate: RushBidThreadCandidate,
+  today: string,
+): RushThreadItem[] {
+  if (candidate.bid_state === "none" || !candidate.bid_extended_at) return [];
+  const name = firstName(candidate.display_name);
+  const item = (
+    event: RushBidEvent,
+    at: string,
+    who: string | null,
+    what: string,
+    detail: string | null = null,
+  ): RushThreadItem => ({
+    kind: "bid",
+    id: `bid-${event}-${candidate.id}`,
+    at: new Date(at).getTime(),
+    timed: true,
+    event,
+    who,
+    what,
+    detail,
+  });
+  const open = candidate.bid_state === "extended";
+  const until =
+    open && candidate.bid_expires_at
+      ? `, open until ${rushDayInSentence(
+          localIsoDate(new Date(candidate.bid_expires_at)),
+          today,
+        )}`
+      : "";
+  const items = [
+    item(
+      "extended",
+      candidate.bid_extended_at,
+      candidate.bid_extended_by_name,
+      `${candidate.bid_extended_by_name ? "extended a bid" : "A bid was extended"}${until}`,
+    ),
+  ];
+  if (candidate.bid_acceptance_recorded_at) {
+    items.push(
+      item(
+        "recorded",
+        candidate.bid_acceptance_recorded_at,
+        candidate.bid_acceptance_recorded_by_name,
+        candidate.bid_acceptance_recorded_by_name
+          ? `recorded that ${name} accepted`
+          : `${name}'s yes was recorded`,
+      ),
+    );
+  }
+  const answered = candidate.bid_answered_at;
+  const by = candidate.bid_answered_by_name;
+  switch (candidate.bid_state) {
+    case "accepted":
+      if (!answered) break;
+      items.push(
+        candidate.bid_answered_via === "pnm"
+          ? item("confirmed", answered, name, "confirmed from the email")
+          : item(
+              "confirmed",
+              answered,
+              by,
+              by
+                ? `confirmed that ${name} accepted`
+                : `${name}'s yes was confirmed`,
+            ),
+      );
+      if (candidate.bid_invite_sent === true) {
+        items.push(item("invited", answered, name, "was invited to join"));
+      }
+      break;
+    case "declined":
+      if (!answered) break;
+      items.push(
+        item(
+          "declined",
+          answered,
+          by,
+          by ? `recorded that ${name} declined` : `${name} declined`,
+        ),
+      );
+      break;
+    case "rescinded":
+      if (!answered) break;
+      items.push(
+        item(
+          "rescinded",
+          answered,
+          by,
+          by ? "rescinded the bid" : "The bid was rescinded",
+          candidate.bid_rescind_reason,
+        ),
+      );
+      break;
+    case "expired": {
+      const at = answered ?? candidate.bid_expires_at;
+      if (at)
+        items.push(item("expired", at, null, "The bid expired with no answer"));
+      break;
+    }
+  }
+  return items;
+}
 
 /**
  * A prospect's thread (R14Prospect), oldest first so the newest sits by the
@@ -206,20 +359,26 @@ const KIND_ORDER = { origin: 0, contact: 1, note: 2 } as const;
  * - each logged contact on the day it happened. A contact logged that same
  *   day is placed at the time it was logged; one dated to an earlier day has
  *   no real time, so it leads that day and draws none;
- * - each note at the time it was written.
+ * - each note at the time it was written;
+ * - the bid's lines, when the candidate carries its fields and a `today`
+ *   (`rushBidThreadItems`).
  *
  * Moves between stages and owner changes aren't drawn: no read returns them
  * yet. Items at the same moment keep that order: the first line, contacts,
- * then notes.
+ * the bid's lines, then notes.
  */
 export function rushProspectThread({
   candidate,
   contacts,
   notes,
+  today,
 }: {
-  candidate: Pick<RushPipelineCandidate, "id" | "created_at">;
+  candidate: Pick<RushPipelineCandidate, "id" | "created_at"> &
+    Partial<RushBidThreadCandidate>;
   contacts: readonly RushContact[];
   notes: readonly RushNote[];
+  /** `YYYY-MM-DD` on this device; with it, the bid's lines are drawn. */
+  today?: string;
 }): RushThreadDay[] {
   const items: RushThreadItem[] = [
     {
@@ -249,6 +408,9 @@ export function rushProspectThread({
       timed: true,
       note,
     })),
+    ...(today && candidate.bid_state && candidate.display_name
+      ? rushBidThreadItems(candidate as RushBidThreadCandidate, today)
+      : []),
   ];
   items.sort((a, b) => a.at - b.at || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
   const days: RushThreadDay[] = [];
@@ -268,16 +430,31 @@ export function rushProspectThread({
  * The quiet line under the prospect's name. No read says when they entered
  * their stage (the board's "Engaged since Monday"), so it says the stage
  * and the last contact, which are known: "Engaged · Last contacted Monday ·
- * by Chris".
+ * by Chris". A bid that is out or accepted says so instead, as R15Recruit
+ * draws it: "Bid out since Monday", "Accepted today".
  */
 export function rushProspectMeta(
   candidate: Pick<
     RushPipelineCandidate,
     "stage" | "closed_reason" | "last_contact_on" | "last_contact_by_name"
-  >,
+  > &
+    Partial<
+      Pick<
+        RushPipelineCandidate,
+        "bid_state" | "bid_extended_at" | "bid_answered_at"
+      >
+    >,
   stages: readonly RushStageView[],
   today: string,
 ): string {
+  const day = (at: string) =>
+    rushDayInSentence(localIsoDate(new Date(at)), today);
+  if (candidate.bid_state === "extended" && candidate.bid_extended_at) {
+    return `Bid out since ${day(candidate.bid_extended_at)}`;
+  }
+  if (candidate.bid_state === "accepted" && candidate.bid_answered_at) {
+    return `Accepted ${day(candidate.bid_answered_at)}`;
+  }
   return `${rushStageLabel(stages, candidate)} · ${rushLastContactLine(
     candidate,
     today,

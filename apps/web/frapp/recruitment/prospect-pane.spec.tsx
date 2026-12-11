@@ -721,6 +721,8 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
       prospect({
         stage: "closed",
         bid_state: "accepted",
+        bid_extended_at: inDays(-3),
+        bid_extended_by_name: "Dana",
         bid_answered_via: "pnm",
         bid_answered_at: inDays(0),
       }),
@@ -732,6 +734,15 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     expect(
       screen.queryByRole("button", { name: "Record an answer" }),
     ).toBeNull();
+    // Nothing is left to do (R15Recruit): no Log a contact.
+    expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
+    expect(
+      await screen.findByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          el.textContent === "Owen confirmed from the email",
+      ),
+    ).toBeInTheDocument();
     const more = screen.queryByRole("button", {
       name: "More for Owen Bradley",
     });

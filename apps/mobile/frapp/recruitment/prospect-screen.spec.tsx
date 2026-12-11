@@ -349,6 +349,26 @@ describe("a prospect on the phone", () => {
     );
   });
 
+  it("draws an accepted bid's lines and offers no Log a contact (R15Recruit)", async () => {
+    state.pipeline = pipeline([
+      candidate({
+        bid_state: "accepted",
+        bid_extended_at: new Date(2026, 11, 8, 20).toISOString(),
+        bid_extended_by_name: "Dana Reyes",
+        bid_answered_at: new Date(2026, 11, 10, 9).toISOString(),
+        bid_answered_via: "pnm",
+        bid_invite_sent: true,
+      }),
+    ]);
+    await draw();
+    expect(text()).toContain("Accepted today");
+    expect(text()).toContain("extended a bid");
+    expect(text()).toContain("confirmed from the email");
+    expect(text()).toContain("was invited to join");
+    expect(labels()).not.toContain(RUSH_CONTACT_KIND_PAST.call);
+    expect(labels()).not.toContain(WORDS.moreKinds);
+  });
+
   it("reads the pipeline again once before saying the prospect is gone", async () => {
     const refetch = vi.fn(() => Promise.resolve());
     state.pipeline = pipeline([], { refetch });

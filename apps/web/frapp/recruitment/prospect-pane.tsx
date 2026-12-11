@@ -5,10 +5,14 @@ import {
   ArrowRight,
   ArrowUp,
   AtSign,
+  Ban,
   CalendarClock,
   CalendarPlus,
+  Check,
   ChevronDown,
   CircleAlert,
+  CircleCheck,
+  CircleMinus,
   Mail,
   MessageSquare,
   Pencil,
@@ -17,6 +21,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import {
   formatTimeOfDay,
@@ -35,6 +40,7 @@ import {
   RUSH_PROSPECT_WORDS as WORDS,
   RUSH_QUICK_CONTACT_KINDS,
   rushContactThreadWords,
+  type RushBidEvent,
 } from "@repo/hooks/rush-prospect";
 import {
   RUSH_CONTACT_KIND_OPTIONS,
@@ -87,6 +93,16 @@ const KIND_ICONS: Record<RushContactKind, ReactNode> = {
   social_dm: <AtSign aria-hidden="true" />,
   email: <Mail aria-hidden="true" />,
   event: <CalendarClock aria-hidden="true" />,
+};
+
+const BID_ICONS: Record<RushBidEvent, ReactNode> = {
+  extended: <Mail aria-hidden="true" />,
+  recorded: <Check aria-hidden="true" />,
+  confirmed: <CircleCheck aria-hidden="true" />,
+  invited: <UserPlus aria-hidden="true" />,
+  declined: <X aria-hidden="true" />,
+  rescinded: <Ban aria-hidden="true" />,
+  expired: <CircleMinus aria-hidden="true" />,
 };
 
 const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
@@ -411,6 +427,23 @@ function ThreadLine({
         time={formatTimeOfDay(candidate.created_at)}
       >
         {origin}
+      </EventLine>
+    );
+  }
+  if (item.kind === "bid") {
+    return (
+      <EventLine
+        icon={BID_ICONS[item.event]}
+        time={formatTimeOfDay(new Date(item.at).toISOString())}
+        detail={item.detail}
+      >
+        {item.who ? (
+          <>
+            <span className="fr:font-semibold">{item.who}</span> {item.what}
+          </>
+        ) : (
+          item.what
+        )}
       </EventLine>
     );
   }

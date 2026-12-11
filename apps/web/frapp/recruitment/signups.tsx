@@ -10,6 +10,8 @@ import {
   type RushPipelineCandidate,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { featurePage } from "@repo/hooks/settings-feature-page";
+import { settingsPagePath } from "@repo/hooks/settings-pages";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupCodes,
@@ -34,6 +36,9 @@ import { toast } from "../ui/toast";
 /** How many of today's sign-ups show before "Show all". */
 const TODAY_SHOWN = 3;
 
+/** The sign-up form's view in Settings › Recruitment (`?view=interest-form`). */
+const FORM_SETTINGS_PATH = `${settingsPagePath(featurePage("recruitment"))}?view=interest-form`;
+
 /**
  * Recruitment's Sign-ups (R14Signups, #6457 step 3G6): the interest form,
  * its codes and today's sign-ups in one view, for everyone who can open
@@ -42,7 +47,9 @@ const TODAY_SHOWN = 3;
  * `rush:manage`'s, as every change to the form is.
  *
  * - **Sign-up form:** open or closed, a switch that saves at once, and how
- *   many questions it asks. Changing the questions is Settings' (3F, #6456).
+ *   many questions it asks. Questions opens the form in Settings ›
+ *   Recruitment (3F, #6456), where the questions are changed, as R14Signups'
+ *   chevron draws.
  *   "Who hears about a sign-up" isn't drawn: the settings read doesn't
  *   carry it.
  * - **Codes:** each code, then the link with no code; New code adds one.
@@ -138,17 +145,19 @@ export function RecruitmentSignups({
             />
           ) : null}
         </div>
-        <div
-          role="listitem"
-          className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:px-4 fr:py-2"
-        >
-          <span className="fr:min-w-0 fr:flex-1 fr:text-label fr:font-semibold fr:text-text">
-            {WORDS.questions}
-          </span>
-          <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
-            {form.questions.length}
-          </span>
-        </div>
+        <Row
+          title={WORDS.questions}
+          href={FORM_SETTINGS_PATH}
+          trailing={
+            <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
+              {form.questions.length}
+              <ChevronRight
+                aria-hidden="true"
+                className="fr:size-icon-small fr:text-text-faint"
+              />
+            </span>
+          }
+        />
       </Group>
 
       <section className="fr:flex fr:flex-col fr:gap-1">

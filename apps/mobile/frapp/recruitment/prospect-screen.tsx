@@ -19,6 +19,7 @@ import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushContactThreadWords,
+  type RushBidEvent,
 } from "@repo/hooks/rush-prospect";
 import {
   rushTodayKey,
@@ -55,6 +56,17 @@ import { ProspectDetailsSheet } from "./prospect-details-sheet";
  * The phone's words the web pane has no need of: its side column is always
  * in view, where the phone opens it from a button.
  */
+/** A bid line's symbol, as web's pane draws it (R15Recruit). */
+const BID_SYMBOLS: Record<RushBidEvent, SymbolName> = {
+  extended: "email",
+  recorded: "check",
+  confirmed: "done",
+  invited: "invite",
+  declined: "close",
+  rescinded: "unavailable",
+  expired: "excused",
+};
+
 export const PROSPECT_PHONE_WORDS = {
   details: "Details",
 } as const;
@@ -424,6 +436,23 @@ function ThreadLine({
         time={formatTimeOfDay(candidate.created_at)}
       >
         {origin}
+      </EventLine>
+    );
+  }
+  if (item.kind === "bid") {
+    return (
+      <EventLine
+        symbol={BID_SYMBOLS[item.event]}
+        time={formatTimeOfDay(new Date(item.at).toISOString())}
+        detail={item.detail}
+      >
+        {item.who ? (
+          <>
+            <Text style={styles.eventWho}>{item.who}</Text> {item.what}
+          </>
+        ) : (
+          item.what
+        )}
       </EventLine>
     );
   }
