@@ -3860,6 +3860,9 @@ tbody .tr:first-child {
   width: 190px;
   text-align: center;
 }
+.tr.th > th + th {
+  color: var(--color-text-muted);
+}
 .tr > td {
   color: var(--color-text-faint);
 }
