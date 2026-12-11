@@ -160,8 +160,12 @@ function AlbumPage({
   const photos = album.photos;
   const editable = album.can_edit;
   const saveAllKey = `album:${album.id}`;
-  const saveOneKey = `album-photo:${album.id}`;
-  useSaveToasts([saver.stateFor(saveAllKey), saver.stateFor(saveOneKey)]);
+  // One key per photo, so saving one never waits on, or drops, another.
+  const saveOneKey = (photo: AlbumPhoto) => `album-photo:${photo.id}`;
+  useSaveToasts([
+    saver.stateFor(saveAllKey),
+    ...photos.map((photo) => saver.stateFor(saveOneKey(photo))),
+  ]);
 
   const failed = (what: PhotosWrite, error: unknown) =>
     toast({
@@ -270,7 +274,7 @@ function AlbumPage({
           {
             label: `Save to ${CAMERA_ROLL_NAME}`,
             icon: "save",
-            onSelect: () => void saver.save(saveOneKey, [photo]),
+            onSelect: () => void saver.save(saveOneKey(photo), [photo]),
           },
         ]
       : [];
@@ -417,20 +421,30 @@ function AlbumPage({
 }
 
 /**
- * How a save from the grid went, said once as a toast: "Saved 12 photos to
- * Photos", or why it didn't (`saveMessage`).
+ * How a save from the grid went, said once per save as a toast: "Saved 12
+ * photos to Photos", or why it didn't (`saveMessage`). A save that starts
+ * again under the same key is said again when it ends, even in the same
+ * words.
  */
 function useSaveToasts(states: readonly (SaveState | null)[]) {
-  const said = useRef(new Set<string>());
-  const lines = states
-    .filter((state): state is SaveState => state?.message != null)
-    .map((state) => `${state.key}\n${state.message}`);
-  const key = lines.join("\u0000");
+  // What was last said for each key; a key that is saving again is cleared.
+  const said = useRef(new Map<string, string>());
+  const entries = states
+    .filter((state): state is SaveState => state !== null)
+    .map((state) => `${state.key}\n${state.message ?? ""}`);
+  const key = entries.join("\u0000");
   useEffect(() => {
-    for (const line of key ? key.split("\u0000") : []) {
-      if (said.current.has(line)) continue;
-      said.current.add(line);
-      toast({ line: line.slice(line.indexOf("\n") + 1) });
+    for (const entry of key ? key.split("\u0000") : []) {
+      const at = entry.indexOf("\n");
+      const saveKey = entry.slice(0, at);
+      const message = entry.slice(at + 1);
+      if (!message) {
+        said.current.delete(saveKey);
+        continue;
+      }
+      if (said.current.get(saveKey) === message) continue;
+      said.current.set(saveKey, message);
+      toast({ line: message });
     }
   }, [key]);
 }

@@ -25,7 +25,7 @@ export type AlbumTitleAsk =
  * New album and Rename (P3HPhonePhotos, P3HPhoneAlbum): one field in a
  * short dialog, as Resources asks New folder and Rename on the phone
  * (`resources/resource-dialogs.tsx`) and web asks both
- * (`apps/web/frapp/photos/album-title-dialog.tsx`). The button waits for a
+ * (`apps/web/frapp/photos/album-dialogs.tsx`). The button waits for a
  * title, the field stops at the API's 80 characters, and a refusal is said
  * under the field. A new album opens once it is made (`onCreated`), the way
  * Google Photos goes straight into a new album to add to it.

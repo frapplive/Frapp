@@ -64,7 +64,7 @@ const ADD_PANEL = DOCKED_PANELS.photos.add;
  *
  * An album opens in place of the grid at `?album=<id>` (`AlbumPane`), and its
  * Add photos turns that pane to the add flow at `&panel=add`
- * (`AddPhotosPane`): today's addresses (`spec/behavior/photos.md`
+ * (`AddPhotosPane`): today's addresses (`spec/ui/web-dashboard/README.md`
  * § Addresses), so a link, a chat's album offer and Back all keep working.
  * Opening pushes the address and the back crumb goes Back over it
  * (`@/lib/address/address`). An address the read in hand doesn't hold is read
@@ -112,7 +112,7 @@ export function PhotosPage() {
   const [readGoneId, setReadGoneId] = useState<string | null>(null);
   const dead = openId !== null && (gone || readGoneId === openId);
   // A dead album leaves the address, and the page says so in one line until
-  // another album opens (§ Addresses).
+  // another album opens (`spec/ui/web-dashboard/README.md` § Addresses).
   const [deadAlbum, setDeadAlbum] = useState<string | null>(null);
   if (dead && deadAlbum !== openId) setDeadAlbum(openId);
   if (openId !== null && !dead && deadAlbum !== null) setDeadAlbum(null);
@@ -274,7 +274,7 @@ export function PhotosPage() {
         />
         <PaneBody>
           {deadAlbum !== null ? (
-            // An album the address names that isn't here (§ Addresses).
+            // An album the address names that isn't here (web README § Addresses).
             <p
               role="status"
               className="fr:m-0 fr:text-label fr:text-text-muted"

@@ -33,8 +33,8 @@ export function swipeStep(
 export const ALBUM_TILE_ATTRIBUTE = "data-album-photo";
 
 /**
- * An album's photos opened large (`spec/behavior/photos.md` § Screens, "A
- * photo opens full screen and swipes to the next"), on the new tree's
+ * An album's photos opened large (`spec/behavior/photos.md` § Screens: a
+ * photo opens full screen and steps to the next), on the new tree's
  * `Viewer`, as chat's photo viewer is (R15Messages): the album's name and
  * which one of how many in the top bar, Download and the close at its edge,
  * arrows at the sides that wrap at the ends, the arrow keys and a swipe.

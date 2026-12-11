@@ -358,6 +358,16 @@ describe("An album on the phone", () => {
     expect(menuRows()).toEqual([expect.stringMatching(/^Save to /)]);
   });
 
+  it("saves each photo under its own key, so a second save never waits on the first", async () => {
+    await drawAlbum();
+    await longPress("Photo 2 of 3");
+    await press(/^Save to /);
+    await longPress("Photo 3 of 3");
+    await press(/^Save to /);
+    const keys = h.save.mock.calls.map((call) => call[0]);
+    expect(new Set(keys).size).toBe(2);
+  });
+
   it("gives an editor Rename, Change cover and Delete album, last", async () => {
     h.album = album({ can_edit: true });
     await drawAlbum();

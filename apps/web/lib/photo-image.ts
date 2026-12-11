@@ -6,7 +6,7 @@ import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
 /**
  * How web draws a stored photo before and while it loads, shared by chat's
  * attachments (`components/chat/message-attachments.tsx`) and Photos' albums
- * (`components/photos/`): the stored size when it gives the shape, the
+ * in both trees (`components/photos/`, `frapp/photos/photo-square.tsx`): the stored size when it gives the shape, the
  * ThumbHash blur behind the image until it paints, and the smaller preview
  * copy first, falling back to the original when the copy fails.
  */
