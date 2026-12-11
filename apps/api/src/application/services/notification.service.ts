@@ -201,6 +201,13 @@ export type NotifyMembersOptions = {
   overridesByUser?: ReadonlyMap<string, NotifyRecipientOverride>;
 };
 
+export interface NotifyChunkFailure {
+  /** Number of recipients in the failed chunk. */
+  count: number;
+  /** Underlying error thrown by the failed repository chunk call. */
+  cause: unknown;
+}
+
 export interface NotifyMembersResult {
   /** User IDs whose in-app notification row was inserted (and queued for best-effort push). */
   insertedUserIds: string[];
@@ -212,6 +219,11 @@ export interface NotifyMembersResult {
    * notification `createMany` chunk failure).
    */
   failedUserIds: string[];
+  /**
+   * Per-chunk failure summaries (recipient count + underlying cause) so callers
+   * can report once per failed chunk instead of once per failed user.
+   */
+  failedChunks?: NotifyChunkFailure[];
 }
 
 /**
@@ -605,6 +617,7 @@ export class NotificationService {
         insertedUserIds: [],
         preferenceSkippedUserIds: [],
         failedUserIds: [],
+        failedChunks: [],
       };
     }
 
@@ -612,10 +625,15 @@ export class NotificationService {
     const priority = payload.priority ?? 'NORMAL';
     const preferenceSkippedUserIds: string[] = [];
     const failedUserIds: string[] = [];
+    const failedChunks: NotifyChunkFailure[] = [];
 
     let eligible = userIds;
     if (isMemberSwitchable(category, priority)) {
-      const { rows: prefs, failedIds } = await this.loadInChunks(
+      const {
+        rows: prefs,
+        failedIds,
+        failedChunks: prefFailedChunks,
+      } = await this.loadInChunks(
         userIds,
         (chunk) =>
           this.preferenceRepo.findByUsersChapterCategory(
@@ -627,6 +645,7 @@ export class NotificationService {
         chapterId,
       );
       failedUserIds.push(...failedIds);
+      failedChunks.push(...prefFailedChunks);
       const skipped = new Set(failedIds);
       const disabled = new Set(
         prefs.filter((pref) => !pref.is_enabled).map((pref) => pref.user_id),
@@ -642,6 +661,7 @@ export class NotificationService {
           insertedUserIds: [],
           preferenceSkippedUserIds,
           failedUserIds,
+          failedChunks,
         };
       }
     }
@@ -652,13 +672,18 @@ export class NotificationService {
     // window — this path just does not pay for that lookup.
     let settingsByUser = new Map<string, UserSettings>();
     if (priority !== 'URGENT' || payload.personalize) {
-      const { rows: settingsRows, failedIds } = await this.loadInChunks(
+      const {
+        rows: settingsRows,
+        failedIds,
+        failedChunks: settingsFailedChunks,
+      } = await this.loadInChunks(
         eligible,
         (chunk) => this.settingsRepo.findByUserIds(chunk),
         'settings lookup',
         chapterId,
       );
       failedUserIds.push(...failedIds);
+      failedChunks.push(...settingsFailedChunks);
       const skipped = new Set(failedIds);
       eligible = eligible.filter((id) => !skipped.has(id));
       if (eligible.length === 0) {
@@ -666,6 +691,7 @@ export class NotificationService {
           insertedUserIds: [],
           preferenceSkippedUserIds,
           failedUserIds,
+          failedChunks,
         };
       }
       settingsByUser = new Map(settingsRows.map((row) => [row.user_id, row]));
@@ -726,6 +752,7 @@ export class NotificationService {
       } else {
         insertFailures += chunk.length;
         failedUserIds.push(...chunk.map((recipient) => recipient.userId));
+        failedChunks.push({ count: chunk.length, cause: result.reason });
         reportCaughtFailure(this.logger, {
           level: 'error',
           site: 'chapter-notify-insert-failed',
@@ -749,6 +776,7 @@ export class NotificationService {
         insertedUserIds,
         preferenceSkippedUserIds,
         failedUserIds,
+        failedChunks,
       };
     }
 
@@ -812,6 +840,7 @@ export class NotificationService {
       insertedUserIds,
       preferenceSkippedUserIds,
       failedUserIds,
+      failedChunks,
     };
   }
 
@@ -914,11 +943,16 @@ export class NotificationService {
     load: (chunk: string[]) => Promise<T[]>,
     label: string,
     chapterId: string,
-  ): Promise<{ rows: T[]; failedIds: string[] }> {
-    if (ids.length === 0) return { rows: [], failedIds: [] };
+  ): Promise<{
+    rows: T[];
+    failedIds: string[];
+    failedChunks: NotifyChunkFailure[];
+  }> {
+    if (ids.length === 0) return { rows: [], failedIds: [], failedChunks: [] };
 
     const rows: T[] = [];
     const failedIds: string[] = [];
+    const failedChunks: NotifyChunkFailure[] = [];
     const chunks = chunkIds(ids);
     const results = await Promise.allSettled(
       chunks.map((chunk) => load(chunk)),
@@ -930,6 +964,7 @@ export class NotificationService {
         rows.push(...result.value);
       } else {
         failedIds.push(...chunk);
+        failedChunks.push({ count: chunk.length, cause: result.reason });
         reportCaughtFailure(this.logger, {
           level: 'error',
           site: 'chapter-notify-chunk-lookup-failed',
@@ -944,7 +979,7 @@ export class NotificationService {
         `Chapter notify ${label} failed for ${failedIds.length} of ${ids.length} recipients in ${chapterId}`,
       );
     }
-    return { rows, failedIds };
+    return { rows, failedIds, failedChunks };
   }
 
   /**

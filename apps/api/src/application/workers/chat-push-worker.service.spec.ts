@@ -17,6 +17,13 @@ import {
   type NotifyPayload,
 } from '../services/notification.service';
 import {
+  NOTIFICATION_PREFERENCE_REPOSITORY,
+  NOTIFICATION_REPOSITORY,
+  PUSH_TOKEN_REPOSITORY,
+  USER_SETTINGS_REPOSITORY,
+} from '#domain/repositories/notification.repository.interface';
+import { NOTIFICATION_PROVIDER } from '#domain/adapters/notification.interface';
+import {
   CHAT_PUSH_CATCH_UP_LIMIT,
   CHAT_PUSH_CATCH_UP_MAX_PAGES,
   CHAT_PUSH_CATCH_UP_WINDOW_MS,
@@ -902,6 +909,169 @@ describe('ChatPushWorkerService', () => {
     );
   });
 
+  it('delivers the withheld forward preview in both the in-app row and the push through the real NotificationService', async () => {
+    const createMany = jest.fn(
+      async (
+        rows: Array<{
+          chapter_id: string;
+          user_id: string;
+          title: string;
+          body: string;
+          data?: Record<string, unknown>;
+        }>,
+      ) =>
+        rows.map((row, idx) => ({
+          id: `notif-${idx + 1}`,
+          chapter_id: row.chapter_id,
+          user_id: row.user_id,
+          title: row.title,
+          body: row.body,
+          data: row.data ?? {},
+          read_at: null,
+          created_at: new Date().toISOString(),
+        })),
+    );
+    const sendBatch = jest.fn().mockResolvedValue({ invalidTokens: [] });
+    const realBlockService = {
+      filterOutBlockers: jest.fn(
+        async (_chapterId: string, senderId: string | null, ids: string[]) =>
+          senderId === 'author' ? ids.filter((id) => id !== 'blocker') : ids,
+      ),
+    };
+
+    const mod = await Test.createTestingModule({
+      providers: [
+        ChatPushWorkerService,
+        NotificationService,
+        { provide: TaskMentionService, useValue: taskMentionsStub },
+        {
+          provide: CHAPTER_REPOSITORY,
+          useValue: {
+            findById: jest.fn().mockResolvedValue({ enabled_modules: null }),
+          },
+        },
+        ...profilePhotoProviders(),
+        { provide: CHAT_THREAD_REPOSITORY, useValue: threadRepoStub },
+        { provide: USER_REPOSITORY, useValue: { findDisplayIdentitiesByIds } },
+        ChannelCacheService,
+        {
+          provide: SUPABASE_CLIENT,
+          useValue: {
+            channel: jest.fn(() => ({
+              subscribe: jest.fn(),
+              presenceState: () => ({}),
+            })),
+          },
+        },
+        { provide: MEMBER_REPOSITORY, useValue: { findByChapter } },
+        {
+          provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
+          useValue: { findForUsers },
+        },
+        {
+          provide: CHAT_CHANNEL_REPOSITORY,
+          useValue: { findPushRouting },
+        },
+        {
+          provide: CHAT_PUSH_DISPATCH_REPOSITORY,
+          useValue: { claim, purgeBefore },
+        },
+        {
+          provide: RbacService,
+          useValue: { getEffectivePermissions, getChapterMemberAccess },
+        },
+        { provide: ChatBlockService, useValue: realBlockService },
+        { provide: NOTIFICATION_REPOSITORY, useValue: { createMany } },
+        {
+          provide: PUSH_TOKEN_REPOSITORY,
+          useValue: {
+            findByUserIds: jest.fn().mockResolvedValue([
+              {
+                id: 't-1',
+                user_id: 'blocker',
+                token: 'ExponentPushToken[blocker]',
+                draws_chat_pushes: false,
+              },
+              {
+                id: 't-2',
+                user_id: 'bystander',
+                token: 'ExponentPushToken[bystander]',
+                draws_chat_pushes: false,
+              },
+            ]),
+            deleteByToken: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: NOTIFICATION_PREFERENCE_REPOSITORY,
+          useValue: {
+            findByUsersChapterCategory: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: USER_SETTINGS_REPOSITORY,
+          useValue: {
+            findByUserIds: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: NOTIFICATION_PROVIDER,
+          useValue: {
+            sendToUser: jest.fn(),
+            sendBatch,
+          },
+        },
+      ],
+    }).compile();
+
+    const realWorker = mod.get(ChatPushWorkerService);
+    realWorker.__setCatchUpPresenceSyncMsForTest(0);
+    realWorker.__setChannelForTest(CHANNEL);
+    setMembers(['sender', 'blocker', 'bystander']);
+
+    await realWorker.handleMessage({
+      id: 'm1',
+      channel_id: CHANNEL.id,
+      sender_id: 'sender',
+      content: '',
+      kind: 'text',
+      mentions: ['blocker', 'bystander'],
+      forwarded_from: { sender_id: 'author', content: 'grill is ready' },
+      created_at: '',
+    });
+
+    // In-app rows written via createMany: blocker gets withheld preview, bystander gets full preview.
+    expect(createMany).toHaveBeenCalledTimes(1);
+    const insertedRows = createMany.mock.calls[0][0] as Array<{
+      user_id: string;
+      body: string;
+    }>;
+    expect(insertedRows.find((r) => r.user_id === 'blocker')?.body).toBe(
+      'Forwarded a message',
+    );
+    expect(insertedRows.find((r) => r.user_id === 'bystander')?.body).toBe(
+      'Forwarded: grill is ready',
+    );
+
+    // Expo batch entries: same per-recipient bodies, each stamped with its own notificationId.
+    expect(sendBatch).toHaveBeenCalledTimes(1);
+    const batchEntries = sendBatch.mock.calls[0][0] as Array<{
+      targets: Array<{ token: string }>;
+      payload: { body: string; data?: Record<string, unknown> };
+    }>;
+    const blockerPush = batchEntries.find(
+      (e) => e.targets[0]?.token === 'ExponentPushToken[blocker]',
+    );
+    const bystanderPush = batchEntries.find(
+      (e) => e.targets[0]?.token === 'ExponentPushToken[bystander]',
+    );
+    expect(blockerPush?.payload.body).toBe('Forwarded a message');
+    expect(bystanderPush?.payload.body).toBe('Forwarded: grill is ready');
+    expect(blockerPush?.payload.data?.notificationId).not.toBe(
+      bystanderPush?.payload.data?.notificationId,
+    );
+  });
+
   it('asks nothing more of the block list for a forward with a comment', async () => {
     service.__setChannelForTest(CHANNEL);
     setMembers(['sender', 'a']);
@@ -1378,10 +1548,12 @@ describe('ChatPushWorkerService', () => {
           for (const userId of userIds) {
             delivered(userId, chapterId, payload);
           }
+          const chunkCause = new Error('insert chunk failed');
           return {
             insertedUserIds: userIds.filter((id) => id !== 'a'),
             preferenceSkippedUserIds: [],
             failedUserIds: userIds.filter((id) => id === 'a'),
+            failedChunks: [{ count: 1, cause: chunkCause }],
           };
         },
       );
@@ -1393,6 +1565,9 @@ describe('ChatPushWorkerService', () => {
       expect(notifyMembers).toHaveBeenCalledTimes(1);
       expect(delivered.mock.calls.map((c) => c[0]).sort()).toEqual(['a', 'b']);
       expect(Sentry.captureException).toHaveBeenCalledTimes(1);
+      expect(
+        jest.mocked(Sentry.captureException).mock.calls[0]?.[0],
+      ).toMatchObject({ message: 'insert chunk failed' });
       expect(
         jest.mocked(Sentry.captureException).mock.calls[0]?.[1],
       ).toMatchObject({

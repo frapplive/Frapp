@@ -1614,6 +1614,7 @@ describe('NotificationService', () => {
         insertedUserIds: ['u-plain', 'u-mentioned', 'u-withheld'],
         preferenceSkippedUserIds: ['u-skipped'],
         failedUserIds: [],
+        failedChunks: [],
       });
 
       expect(mockNotificationRepo.createMany).toHaveBeenCalledWith([
@@ -1686,6 +1687,7 @@ describe('NotificationService', () => {
         insertedUserIds: [],
         preferenceSkippedUserIds: [],
         failedUserIds: [],
+        failedChunks: [],
       });
       expect(mockPushTokenRepo.findByUserIds).not.toHaveBeenCalled();
       expect(mockPushProvider.sendBatch).not.toHaveBeenCalled();
@@ -1741,8 +1743,38 @@ describe('NotificationService', () => {
         insertedUserIds: ['u-1', 'u-2'],
         preferenceSkippedUserIds: [],
         failedUserIds: [],
+        failedChunks: [],
       });
       errorSpy.mockRestore();
+    });
+
+    it('records failedChunks with chunk count and cause when an insert chunk fails', async () => {
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const cause = new Error('insert timeout');
+      stubChapterNotify({
+        userIds: ['u-1', 'u-2'],
+        createManyImpl: () => Promise.reject(cause),
+      });
+
+      const result = await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Hi',
+        body: 'There',
+        category: 'chat',
+      });
+
+      expect(result).toEqual({
+        insertedUserIds: [],
+        preferenceSkippedUserIds: [],
+        failedUserIds: ['u-1', 'u-2'],
+        failedChunks: [{ count: 2, cause }],
+      });
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
     });
 
     it('benchmark: 150-recipient (180-token) fan-out drops DB calls from 600+ to <15 and Expo HTTP calls from 150 to 2', async () => {

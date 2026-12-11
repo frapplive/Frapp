@@ -1627,13 +1627,19 @@ export class ScheduledJobsService {
         delivered =
           result.insertedUserIds.length +
           result.preferenceSkippedUserIds.length;
-        for (const userId of result.failedUserIds) {
-          reportCaughtFailure(this.logger, {
-            level: 'warning',
-            site: `scheduled-reminder-delivery:${sweep}`,
-            message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${userId} failed`,
-            error: new Error('scheduled reminder delivery failed'),
-          });
+        if (result.failedUserIds.length > 0) {
+          const failedChunks =
+            result.failedChunks && result.failedChunks.length > 0
+              ? result.failedChunks
+              : [{ count: result.failedUserIds.length, cause: undefined }];
+          for (const chunk of failedChunks) {
+            reportCaughtFailure(this.logger, {
+              level: 'warning',
+              site: `scheduled-reminder-delivery:${sweep}`,
+              message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${chunk.count} recipient(s) failed`,
+              ...(chunk.cause !== undefined ? { error: chunk.cause } : {}),
+            });
+          }
         }
       } catch (error) {
         reportCaughtFailure(this.logger, {

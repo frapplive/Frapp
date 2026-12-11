@@ -1,4 +1,9 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Logger,
+  type OnApplicationShutdown,
+} from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { RECAP_PUSH_AUDIENCE } from '@repo/validation';
 import { recapFigures } from '@repo/formatting';
@@ -37,8 +42,15 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 const RECAP_PUSH_FROM_HOUR = 9;
 const RECAP_PUSH_UNTIL_HOUR = 12;
 
-/** Maximum concurrent recap loads per chapter sweep. */
+/** Maximum concurrent recap loads per chapter sweep batch. */
 const RECAP_LOAD_CONCURRENCY = 10;
+
+/**
+ * Maximum due members claimed, loaded, and dispatched in one batch. Keeping
+ * each batch bounded limits how many weekly claims are in flight before
+ * `notifyMembers` runs, matching `ID_CHUNK_SIZE` and Expo's 100-message chunk.
+ */
+export const RECAP_BATCH_SIZE = 100;
 
 /**
  * The preference category the push is sent under: the "Weekly recap" switch
@@ -129,17 +141,29 @@ export function recapPushBody(recap: ActivityRecap): string | null {
  * (`activity_recap_pushes`, keyed by chapter, member and the week's first
  * day): only the claim that lands sends, so a member hears once however many
  * replicas tick. A recap that couldn't be read whole, or a send that failed
- * before its in-app row was written (`notifyUser` rejects only then; a push
- * the provider drops after that is reported there and not retried, or the
- * row would be written twice), gives its claim back, so the next tick in the
- * window tries again; an empty week keeps it, so it isn't read again each
- * hour. Ticks on one replica don't
- * overlap. A canceled chapter sends none.
+ * before its in-app row was written (`notifyMembers` reports those in
+ * `failedUserIds` or throws; a push the provider drops after that is reported
+ * there and not retried, or the row would be written twice), gives its claim
+ * back, so the next tick in the window tries again; an empty week keeps it, so
+ * it isn't read again each hour. Due members are processed in batches of
+ * {@link RECAP_BATCH_SIZE} and any unsent claims in flight are released on
+ * shutdown, so an instance stopping mid-sweep does not strand a chapter's week.
+ * Ticks on one replica don't overlap. A canceled chapter sends none.
  */
 @Injectable()
-export class ActivityRecapPushService {
+export class ActivityRecapPushService implements OnApplicationShutdown {
   private readonly logger = new Logger(ActivityRecapPushService.name);
   private running = false;
+  private shuttingDown = false;
+  /**
+   * Claims won in the active batch that have not yet been handed to
+   * `notifyMembers` (and are not empty weeks). Released on shutdown so an
+   * instance stopped between load and send does not lose those members' week.
+   */
+  private readonly pendingClaims = new Map<
+    string,
+    { chapterId: string; userId: string; firstDay: string }
+  >();
 
   constructor(
     @Inject(CHAPTER_REPOSITORY)
@@ -162,12 +186,24 @@ export class ActivityRecapPushService {
     }
   }
 
+  async onApplicationShutdown(): Promise<void> {
+    this.shuttingDown = true;
+    const toRelease = [...this.pendingClaims.values()];
+    this.pendingClaims.clear();
+    await Promise.all(
+      toRelease.map((entry) =>
+        this.releaseClaim(entry.chapterId, entry.userId, entry.firstDay),
+      ),
+    );
+  }
+
   /** One pass over every chapter. Returns how many pushes went out. */
   async sweep(now: Date): Promise<number> {
-    if (!recapPushSeason(now)) return 0;
+    if (this.shuttingDown || !recapPushSeason(now)) return 0;
     const chapters = await this.chapterRepo.findForRecapPush();
     let sent = 0;
     for (const chapter of chapters) {
+      if (this.shuttingDown) break;
       try {
         sent += await this.sweepChapter(chapter, now);
       } catch (error) {
@@ -194,7 +230,7 @@ export class ActivityRecapPushService {
       chapter.id,
       RECAP_PUSH_AUDIENCE,
     );
-    if (readers.length === 0) return 0;
+    if (readers.length === 0 || this.shuttingDown) return 0;
     // The zone a push to the member would use (`recipientTimeZone`).
     const zones = await this.notificationService.timeZonesFor(readers);
 
@@ -203,17 +239,39 @@ export class ActivityRecapPushService {
       const week = recapPushWeek(now, zones.get(userId) ?? null);
       if (week) dueReaders.push({ userId, week });
     }
-    if (dueReaders.length === 0) return 0;
+    if (dueReaders.length === 0 || this.shuttingDown) return 0;
 
-    const ready: Array<{ userId: string; week: RecapPushWeek; body: string }> =
-      [];
+    let sent = 0;
+    for (
+      let offset = 0;
+      offset < dueReaders.length && !this.shuttingDown;
+      offset += RECAP_BATCH_SIZE
+    ) {
+      const batch = dueReaders.slice(offset, offset + RECAP_BATCH_SIZE);
+      sent += await this.sweepChapterBatch(chapter, batch, now);
+    }
+    return sent;
+  }
+
+  private async sweepChapterBatch(
+    chapter: ChapterRecapPushTarget,
+    batch: ReadonlyArray<{ userId: string; week: RecapPushWeek }>,
+    now: Date,
+  ): Promise<number> {
+    const ready: Array<{
+      userId: string;
+      week: RecapPushWeek;
+      body: string;
+      claimKey: string;
+    }> = [];
     let nextIndex = 0;
-    const workerCount = Math.min(RECAP_LOAD_CONCURRENCY, dueReaders.length);
+    const workerCount = Math.min(RECAP_LOAD_CONCURRENCY, batch.length);
 
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
-        while (nextIndex < dueReaders.length) {
-          const { userId, week } = dueReaders[nextIndex++];
+        while (nextIndex < batch.length && !this.shuttingDown) {
+          const { userId, week } = batch[nextIndex++];
+          const claimKey = `${chapter.id}:${userId}:${week.firstDay}`;
           let claimed = false;
           try {
             claimed = await this.claims.claim(
@@ -223,10 +281,31 @@ export class ActivityRecapPushService {
             );
             if (!claimed) continue;
 
-            const body = await this.loadRecapBody(chapter, userId, week, now);
-            if (body) {
-              ready.push({ userId, week, body });
+            if (this.shuttingDown) {
+              await this.releaseClaim(chapter.id, userId, week.firstDay);
+              break;
             }
+            this.pendingClaims.set(claimKey, {
+              chapterId: chapter.id,
+              userId,
+              firstDay: week.firstDay,
+            });
+
+            const body = await this.loadRecapBody(chapter, userId, week, now);
+            if (!body) {
+              // Empty week: keep the claim so it is not read again this hour.
+              this.pendingClaims.delete(claimKey);
+              continue;
+            }
+
+            if (this.shuttingDown) {
+              if (this.pendingClaims.delete(claimKey)) {
+                await this.releaseClaim(chapter.id, userId, week.firstDay);
+              }
+              break;
+            }
+
+            ready.push({ userId, week, body, claimKey });
           } catch (error) {
             reportCaughtFailure(this.logger, {
               level: 'warning',
@@ -234,7 +313,7 @@ export class ActivityRecapPushService {
               message: `recap push failed for a member of chapter ${chapter.id}; tried again next tick`,
               error,
             });
-            if (claimed) {
+            if (claimed && this.pendingClaims.delete(claimKey)) {
               await this.releaseClaim(chapter.id, userId, week.firstDay);
             }
           }
@@ -243,6 +322,24 @@ export class ActivityRecapPushService {
     );
 
     if (ready.length === 0) return 0;
+
+    if (this.shuttingDown) {
+      await Promise.all(
+        ready
+          .filter((entry) => this.pendingClaims.delete(entry.claimKey))
+          .map((entry) =>
+            this.releaseClaim(chapter.id, entry.userId, entry.week.firstDay),
+          ),
+      );
+      return 0;
+    }
+
+    // Hand off to `notifyMembers`: once the write is in flight, its
+    // `failedUserIds` / `catch` handler owns claim release so we never release
+    // a claim whose in-app row is already committing.
+    for (const entry of ready) {
+      this.pendingClaims.delete(entry.claimKey);
+    }
 
     const readyByUser = new Map(ready.map((entry) => [entry.userId, entry]));
     const overridesByUser = new Map<string, NotifyRecipientOverride>(
@@ -262,15 +359,30 @@ export class ActivityRecapPushService {
         { overridesByUser },
       );
 
-      for (const failedUserId of result.failedUserIds) {
-        const entry = readyByUser.get(failedUserId);
-        if (!entry) continue;
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'activity-recap-push',
-          message: `recap push failed for a member of chapter ${chapter.id}; tried again next tick`,
-        });
-        await this.releaseClaim(chapter.id, failedUserId, entry.week.firstDay);
+      if (result.failedUserIds.length > 0) {
+        const failedChunks =
+          result.failedChunks && result.failedChunks.length > 0
+            ? result.failedChunks
+            : [{ count: result.failedUserIds.length, cause: undefined }];
+        for (const chunk of failedChunks) {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'activity-recap-push',
+            message: `recap push failed for ${chunk.count} member(s) of chapter ${chapter.id}; tried again next tick`,
+            ...(chunk.cause !== undefined ? { error: chunk.cause } : {}),
+          });
+        }
+        await Promise.all(
+          result.failedUserIds.map((failedUserId) => {
+            const entry = readyByUser.get(failedUserId);
+            if (!entry) return Promise.resolve();
+            return this.releaseClaim(
+              chapter.id,
+              failedUserId,
+              entry.week.firstDay,
+            );
+          }),
+        );
       }
 
       return result.insertedUserIds.length;
@@ -278,7 +390,7 @@ export class ActivityRecapPushService {
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'activity-recap-push',
-        message: `recap push failed for a member of chapter ${chapter.id}; tried again next tick`,
+        message: `recap push failed for ${ready.length} member(s) of chapter ${chapter.id}; tried again next tick`,
         error,
       });
       await Promise.all(

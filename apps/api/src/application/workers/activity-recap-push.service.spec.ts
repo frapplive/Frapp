@@ -1,5 +1,6 @@
 import {
   ActivityRecapPushService,
+  RECAP_BATCH_SIZE,
   RECAP_NOTIFICATION_CATEGORY,
   recapPushBody,
   recapPushSeason,
@@ -401,5 +402,98 @@ describe('ActivityRecapPushService', () => {
       new Error('down'),
     );
     await expect(deps.service.sweep(NOW)).resolves.toBe(2);
+  });
+
+  it('sends in batches of RECAP_BATCH_SIZE so earlier batches are dispatched before later ones are claimed', async () => {
+    const deps = build();
+    const total = RECAP_BATCH_SIZE + 5;
+    const readers = Array.from({ length: total }, (_, i) => `u-${i}`);
+    deps.rbac.findUserIdsWithAnyPermissions.mockResolvedValue(readers);
+
+    const events: string[] = [];
+    deps.claims.claim.mockImplementation(
+      async (_chapId: string, userId: string) => {
+        if (userId === `u-${RECAP_BATCH_SIZE}`) {
+          events.push('claim-batch-2');
+        }
+        return true;
+      },
+    );
+    deps.notificationService.notifyMembers.mockImplementation(
+      async (_chapId: string, userIds: string[]) => {
+        events.push(`send:${userIds.length}`);
+        return {
+          insertedUserIds: [...userIds],
+          preferenceSkippedUserIds: [],
+          failedUserIds: [],
+        };
+      },
+    );
+
+    await expect(deps.service.sweep(NOW)).resolves.toBe(total);
+
+    expect(deps.notificationService.notifyMembers).toHaveBeenCalledTimes(2);
+    expect(events).toEqual([
+      `send:${RECAP_BATCH_SIZE}`,
+      'claim-batch-2',
+      'send:5',
+    ]);
+  });
+
+  it('stops claiming and releases outstanding claims when shutdown arrives between load and send', async () => {
+    const deps = build();
+    // 12 members with RECAP_LOAD_CONCURRENCY = 10: u-10 and u-11 are not yet
+    // claimed while u-1 is paused in getRecap.
+    const readers = Array.from({ length: 12 }, (_, i) => `u-${i}`);
+    deps.rbac.findUserIdsWithAnyPermissions.mockResolvedValue(readers);
+
+    let releasePausedLoad!: () => void;
+    let firstLoadedResolve!: () => void;
+    const firstLoaded = new Promise<void>((resolve) => {
+      firstLoadedResolve = resolve;
+    });
+    const pausedLoad = new Promise<void>((resolve) => {
+      releasePausedLoad = resolve;
+    });
+
+    deps.recapService.getRecap.mockImplementation(
+      async (_chapId: string, userId: string) => {
+        if (userId === 'u-0') {
+          firstLoadedResolve();
+          return recap({ events_attended: 3 });
+        }
+        if (userId === 'u-1') {
+          await pausedLoad;
+          return recap({ events_attended: 2 });
+        }
+        return recap({ events_attended: 1 });
+      },
+    );
+
+    const sweepPromise = deps.service.sweep(NOW);
+    // Wait until u-0 has finished loading (and is sitting in `ready` with its
+    // claim held) while u-1 is still paused in `getRecap`.
+    await firstLoaded;
+    await Promise.resolve();
+
+    // Shutdown arrives between load and send.
+    await deps.service.onApplicationShutdown();
+    releasePausedLoad();
+
+    await expect(sweepPromise).resolves.toBe(0);
+
+    // Nothing was sent after shutdown began.
+    expect(deps.notificationService.notifyMembers).not.toHaveBeenCalled();
+
+    // Every member that was claimed had its claim released exactly once, so
+    // the next replica/tick can deliver their recap.
+    const claimedUsers = deps.claims.claim.mock.calls.map(
+      (call) => call[1] as string,
+    );
+    const releasedUsers = deps.claims.release.mock.calls.map(
+      (call) => call[1] as string,
+    );
+    expect(claimedUsers.length).toBeGreaterThanOrEqual(2);
+    expect(releasedUsers.sort()).toEqual([...claimedUsers].sort());
   });
 });

@@ -680,10 +680,12 @@ describe('ScheduledJobsService', () => {
         { user_id: 'user-2', role_ids: [] },
         { user_id: 'user-3', role_ids: [] },
       ]);
+      const chunkCause = new Error('settings chunk timeout');
       notifyMembers.mockResolvedValueOnce({
         insertedUserIds: ['user-1'],
         preferenceSkippedUserIds: [],
         failedUserIds: ['user-2', 'user-3'],
+        failedChunks: [{ count: 2, cause: chunkCause }],
       });
       const errorSpy = jest
         .spyOn(Logger.prototype, 'error')
@@ -708,11 +710,15 @@ describe('ScheduledJobsService', () => {
             ],
           }),
         );
-        // Each failed recipient is a warning, and the per-site throttle keeps
-        // a fan-out from becoming one event per member.
+        // One failed chunk is reported once with its count and cause, not once
+        // per recipient.
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy.mock.calls[0]?.[0]).toContain(
+          'delivery to 2 recipient(s) failed',
+        );
         expect(captureException).toHaveBeenCalledTimes(1);
         expect(captureException).toHaveBeenCalledWith(
-          expect.anything(),
+          expect.objectContaining({ message: 'settings chunk timeout' }),
           expect.objectContaining({ level: 'warning' }),
         );
         expect(JSON.stringify(captureMessage.mock.calls)).not.toContain(

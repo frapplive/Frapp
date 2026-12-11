@@ -314,7 +314,7 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
  * Per message: resolves the channel (cached), loads recipients, narrows them to
  * those who may read the channel AND have not blocked the sender, asks the
  * Realtime Presence map who's currently in the channel, evaluates the push rule
- * chain per recipient, and fans out through `NotificationService.notifyUser`.
+ * chain per recipient, and fans out through `NotificationService.notifyMembers`.
  *
  * **Both audience filters are disclosure boundaries, and they answer different
  * questions.** `filterCanReadChannel` asks "may this member read this channel";
@@ -864,13 +864,19 @@ export class ChatPushWorkerService
         overridesByUser.size > 0 ? { overridesByUser } : undefined,
       );
       outcome.sent = result.insertedUserIds.length;
-      for (const recipientId of result.failedUserIds) {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'chat-push-notify-recipient',
-          message: `chat-push: notify failed for recipient ${recipientId}`,
-          error: new Error('chat-push: notifyMembers failed for recipient'),
-        });
+      if (result.failedUserIds.length > 0) {
+        const failedChunks =
+          result.failedChunks && result.failedChunks.length > 0
+            ? result.failedChunks
+            : [{ count: result.failedUserIds.length, cause: undefined }];
+        for (const chunk of failedChunks) {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'chat-push-notify-recipient',
+            message: `chat-push: notify failed for ${chunk.count} recipient(s)`,
+            ...(chunk.cause !== undefined ? { error: chunk.cause } : {}),
+          });
+        }
       }
     } catch (err) {
       reportCaughtFailure(this.logger, {
