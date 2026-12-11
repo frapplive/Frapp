@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   compareRolesByRank,
   highestRankedRole,
-  roleTitle,
+  isOfficeRole,
   listStillReads,
   nextRoleDisplayOrder,
   roleListKey,
   roleOrderWrites,
   rolesInList,
   sortRolesByRank,
-  topRoleTitle,
+  officeTitle,
   tierPositionsOf,
 } from "./role-rank";
 
@@ -142,18 +142,102 @@ describe("the Everyone floor (#5802)", () => {
     expect(highestRankedRole([floor], positions)?.id).toBe("floor-everyone");
   });
 
-  it("is nobody's title: a member is called by their highest-ranked other role, or nothing", () => {
-    expect(roleTitle(floor)).toBeNull();
-    expect(roleTitle(guest)).toBe("Rush Guest");
-    expect(roleTitle(null)).toBeNull();
-    const roles = [floor, firstFloor, guest];
-    expect(topRoleTitle(roles, ["floor-everyone"], positions)).toBeNull();
-    expect(topRoleTitle(roles, [], positions)).toBeNull();
-    expect(topRoleTitle(roles, ["gone"], positions)).toBeNull();
-    // `role_ids` may hold an uppercase id.
-    expect(topRoleTitle(roles, ["floor-everyone", "GUEST"], positions)).toBe(
-      "Rush Guest",
+  it("is nobody's title, even placed in a tier", () => {
+    const tieredFloor = { ...floor, tier_id: "brothers" };
+    expect(isOfficeRole(tieredFloor, positions)).toBe(false);
+    const roles = [tieredFloor, firstFloor, guest];
+    expect(officeTitle(roles, ["floor-everyone"], positions)).toBeNull();
+    expect(officeTitle(roles, [], positions)).toBeNull();
+    expect(officeTitle(roles, ["gone"], positions)).toBeNull();
+  });
+});
+
+describe("officeTitle: a title names an office only (#7635)", () => {
+  const actives = {
+    id: "actives",
+    name: "Actives",
+    display_order: 1,
+    tier_id: "brothers",
+    is_system: true,
+    system_key: "MEMBER",
+  };
+  const newMember = {
+    id: "nm",
+    name: "New Member",
+    display_order: 2,
+    tier_id: "new",
+    is_system: true,
+    system_key: "NEW_MEMBER",
+  };
+  const tag = { id: "tag", name: "21+", display_order: 0, tier_id: null };
+  const gym = {
+    id: "gym",
+    name: "Gym",
+    display_order: 3,
+    tier_id: null,
+    self_assignable: true,
+  };
+  const withNew = tierPositionsOf([
+    { id: "cabinet", position: 1 },
+    { id: "chairs", position: 2 },
+    { id: "brothers", position: 4 },
+    { id: "new", position: 5 },
+  ]);
+  const roles = [
+    president,
+    treasurer,
+    recruitment,
+    actives,
+    newMember,
+    tag,
+    gym,
+  ];
+
+  it("gives no title for a tag outside the tiers", () => {
+    expect(isOfficeRole(tag, withNew)).toBe(false);
+    expect(officeTitle(roles, ["actives", "tag"], withNew)).toBeNull();
+  });
+
+  it("gives no title for a role members pick themselves, even one in a tier", () => {
+    expect(officeTitle(roles, ["actives", "gym"], withNew)).toBeNull();
+    const tieredGym = { ...gym, tier_id: "chairs" };
+    expect(isOfficeRole(tieredGym, withNew)).toBe(false);
+    expect(officeTitle([tieredGym], ["gym"], withNew)).toBeNull();
+  });
+
+  it("gives no title for the Actives base role alone", () => {
+    expect(officeTitle(roles, ["actives"], withNew)).toBeNull();
+  });
+
+  it("names the office over a tag, however the tag is ordered", () => {
+    expect(officeTitle(roles, ["tag", "actives", "rec", "gym"], withNew)).toBe(
+      "Recruitment Chair",
     );
+  });
+
+  it("keeps New Member, in its tier, as a title (R8Dir)", () => {
+    expect(officeTitle(roles, ["nm", "tag"], withNew)).toBe("New Member");
+  });
+
+  it("names the wildcard role wherever it sits", () => {
+    const loosePresident = { ...president, tier_id: null };
+    expect(
+      officeTitle([loosePresident, treasurer], ["pres", "tres"], withNew),
+    ).toBe("President");
+  });
+
+  it("names nothing but the wildcard role without the tiers", () => {
+    expect(officeTitle(roles, ["tres", "nm"], new Map())).toBeNull();
+    expect(officeTitle(roles, ["pres", "tres"], new Map())).toBe("President");
+  });
+
+  it("treats a tier the chapter no longer has as a tag", () => {
+    const stale = { ...treasurer, tier_id: "gone" };
+    expect(officeTitle([stale], ["tres"], withNew)).toBeNull();
+  });
+
+  it("matches an uppercase role id", () => {
+    expect(officeTitle(roles, ["TRES"], withNew)).toBe("Treasurer");
   });
 });
 

@@ -32,7 +32,7 @@ export type ChapterRole = {
    */
   everyone: boolean;
   /** Members add and remove it themselves (#4958). */
-  selfAssignable: boolean;
+  self_assignable: boolean;
   /** Its order inside its tier, for the rank (`compareRolesByRank`). */
   display_order: number;
   /** Its tier, or `null` outside the tiers. */
@@ -80,7 +80,7 @@ export function parseChapterRoles(data: unknown): ChapterRole[] {
           typeof role.system_key === "string" ? role.system_key : null,
         locked: isLockedRole(permissions),
         everyone: isEveryoneRole(role),
-        selfAssignable: role.self_assignable === true,
+        self_assignable: role.self_assignable === true,
         display_order:
           typeof role.display_order === "number" ? role.display_order : 0,
         tier_id: typeof role.tier_id === "string" ? role.tier_id : null,

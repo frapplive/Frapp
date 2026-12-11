@@ -10064,7 +10064,7 @@ export interface components {
             role_id: string | null;
             /** @description That role's name, "Members" for the chapter's Everyone role, or null when they hold no role. Older app builds group by it; current ones group by tier. */
             role_name: string | null;
-            /** @description The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role. */
+            /** @description The member's title: their highest-ranked office's name (a role in one of the chapter's tiers, or the President's role; never a role outside the tiers, a role members pick themselves, Everyone or Actives), or null when they hold no office. */
             title: string | null;
             /**
              * Format: uuid
@@ -11297,7 +11297,7 @@ export interface components {
             avatar_url: string | null;
             /** @description Color (palette or readable custom, `isPaintableRoleColor`) of the member’s highest-ranked colored role (lowest `display_order`), or null when none of their roles has one. Chat paints the author’s name in it. */
             role_color: string | null;
-            /** @description The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role. The same rule as `GET /v1/channels/{id}/members`. */
+            /** @description The member's title: their highest-ranked office's name (a role in one of the chapter's tiers, or the President's role; never a role outside the tiers, a role members pick themselves, Everyone or Actives), or null when they hold no office. The same rule as `GET /v1/channels/{id}/members`. */
             title: string | null;
         };
         MemberBirthdayDto: {

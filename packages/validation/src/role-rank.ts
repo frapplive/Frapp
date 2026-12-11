@@ -1,4 +1,4 @@
-import { isEveryoneRole } from "./everyone-role";
+import { isActiveRole, isEveryoneRole } from "./everyone-role";
 
 /**
  * Which of a member's roles ranks highest, shared by the API and both apps so
@@ -35,6 +35,8 @@ export interface RankableRole {
   permissions?: readonly string[] | null;
   is_system?: boolean;
   system_key?: string | null;
+  /** A role members pick themselves (Gym, Video Games): never an office. */
+  self_assignable?: boolean | null;
 }
 
 /** A tier's position by id, from the chapter's tiers. */
@@ -98,14 +100,6 @@ export function highestRankedRole<T extends RankableRole>(
 }
 
 /**
- * A role as a member's title: its name, or `null` for the Everyone role,
- * which every member holds and no surface names, and for no role at all.
- */
-export function roleTitle(role: RankableRole | null): string | null {
-  return role && !isEveryoneRole(role) ? role.name : null;
-}
-
-/**
  * The chapter's roles a member holds: `roles` narrowed to the member's
  * `role_ids`. `role_ids` is not foreign-keyed and may hold an uppercase id,
  * so ids are matched case-insensitively, as the API's per-member reads do
@@ -122,18 +116,44 @@ export function heldRoles<T extends { id: string }>(
 }
 
 /**
- * The title a member wears: the name of the highest-ranked role they hold
- * ({@link highestRankedRole} of {@link heldRoles}), or `null` when that is
- * the Everyone role or they hold none. `roles` is the chapter's roles and
- * `roleIds` the member's `role_ids`. Without `positions` every role counts
- * as outside the tiers.
+ * Whether a role is an office, the only kind of role that names a member's
+ * title (#7635): one the chapter placed in one of its tiers, or the
+ * President's wildcard role wherever it sits. Never the Everyone role, the
+ * Actives base role (every active holds it, R8Dir), or a role members pick
+ * themselves (`self_assignable`), even one placed in a tier. A role outside
+ * the tiers, or naming a tier the chapter no longer has, is a tag ("21+",
+ * "Second Floor"): it still shows in a profile's Roles list, never as a
+ * title. Without `positions` nothing but the wildcard counts, so a failed
+ * tier read shows no title rather than a tag.
  */
-export function topRoleTitle(
+export function isOfficeRole(
+  role: RankableRole,
+  positions: TierPositions,
+): boolean {
+  if (isEveryoneRole(role) || isActiveRole(role) || role.self_assignable) {
+    return false;
+  }
+  if (role.permissions?.includes("*")) return true;
+  return !!role.tier_id && positions.has(role.tier_id);
+}
+
+/**
+ * The title a member wears: the name of the highest-ranked office they hold
+ * ({@link isOfficeRole} of {@link heldRoles}, ranked by
+ * {@link highestRankedRole}), or `null` when they hold none. `roles` is the
+ * chapter's roles and `roleIds` the member's `role_ids`. The one rule every
+ * surface draws a member's title by: the Directory row and member page on
+ * both apps, the API's roster and a channel's member list.
+ */
+export function officeTitle(
   roles: readonly RankableRole[],
   roleIds: readonly string[],
-  positions: TierPositions = new Map(),
+  positions: TierPositions,
 ): string | null {
-  return roleTitle(highestRankedRole(heldRoles(roles, roleIds), positions));
+  const offices = heldRoles(roles, roleIds).filter((role) =>
+    isOfficeRole(role, positions),
+  );
+  return highestRankedRole(offices, positions)?.name ?? null;
 }
 
 /** The fields that decide which list a role is ordered in. */

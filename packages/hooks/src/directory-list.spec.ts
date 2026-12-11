@@ -307,6 +307,57 @@ describe("directoryRowLine", () => {
     ).toBe("New Member · Fall 2026");
   });
 
+  test("never names a tag or a pickable role as the office (#7635)", () => {
+    const withTags = [
+      ...roles,
+      {
+        id: "actives",
+        name: "Actives",
+        display_order: 2,
+        system_key: "MEMBER",
+        tier_id: "floor",
+      },
+      { id: "tag", name: "21+", display_order: 0, tier_id: null },
+      {
+        id: "gym",
+        name: "Gym",
+        display_order: 4,
+        tier_id: null,
+        self_assignable: true,
+      },
+      {
+        id: "chair",
+        name: "Stewardship Chair",
+        display_order: 5,
+        tier_id: "exec",
+      },
+    ];
+    expect(
+      directoryRowLine({
+        roles: withTags,
+        roleIds: ["actives", "tag", "gym"],
+        positions,
+        className: "Fall 2023",
+      }),
+    ).toBe("Fall 2023");
+    expect(
+      directoryRowLine({
+        roles: withTags,
+        roleIds: ["actives", "tag", "chair"],
+        positions,
+        className: "Spring 2024",
+      }),
+    ).toBe("Stewardship Chair · Spring 2024");
+    // Without the tiers nothing counts as an office.
+    expect(
+      directoryRowLine({
+        roles: withTags,
+        roleIds: ["tag", "chair"],
+        className: "Spring 2024",
+      }),
+    ).toBe("Spring 2024");
+  });
+
   test("leaves a missing fact out, and is null with neither", () => {
     expect(
       directoryRowLine({

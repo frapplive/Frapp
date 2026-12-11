@@ -25,7 +25,7 @@ import {
   rolesAfterSave,
   tierPositionsOf,
   topRoleColor,
-  topRoleTitle,
+  officeTitle,
 } from '@repo/validation';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -217,8 +217,8 @@ export interface MemberRosterEntry {
    */
   role_color: string | null;
   /**
-   * The member's title: their highest-ranked role's name, or `null` for the
-   * Everyone role or no role (`topRoleTitle`), the same rule as a channel's
+   * The member's title: their highest-ranked office's name, or `null` when
+   * they hold no office (`officeTitle`, #7635), the same rule as a channel's
    * member list (`ChannelAccessService.listChannelMembers`). New message
    * draws it under each person (#6449).
    */
@@ -360,9 +360,10 @@ export class MemberService {
         );
         return [];
       }),
-      // The tiers rank the roles (a role's tier before its own order), so the
-      // color and the title are the highest-ranked role's; without them both
-      // fall back to `display_order` rather than failing the roster.
+      // The tiers rank the roles (a role's tier before its own order) and say
+      // which are offices (`officeTitle`, #7635); without them the color falls
+      // back to `display_order` and only the President's role is a title,
+      // rather than failing the roster.
       this.tierRepo.findByChapter(chapterId).catch((error: unknown) => {
         logThrowable(
           this.logger,
@@ -397,7 +398,7 @@ export class MemberService {
           roleIdsByUser.get(userId) ?? [],
           positions,
         ),
-        title: topRoleTitle(roles, roleIdsByUser.get(userId) ?? [], positions),
+        title: officeTitle(roles, roleIdsByUser.get(userId) ?? [], positions),
       });
     }
     return this.photoUrls.signRows(roster, (entry) => entry.user_id);
