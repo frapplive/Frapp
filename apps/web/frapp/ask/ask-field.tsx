@@ -17,6 +17,9 @@ import { SendButton } from "../ui/send-button";
  *
  * Send is greyed with its reason while it can't send (`unmet`): a question
  * still being answered, or an allowance used (R15Ask: "Send is greyed").
+ *
+ * Under the box, one muted line says answers can be wrong (#7739), in both
+ * layouts. Its owner's field block spaces the two.
  */
 export function AskField({
   field,
@@ -89,32 +92,39 @@ export function AskField({
     />
   );
   return (
-    <div
-      className={cn(
-        "fr:border fr:border-field-edge fr:bg-fill-field fr:focus-within:border-control-mark",
-        tall
-          ? "fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:px-4 fr:pt-2.5 fr:pb-2"
-          : "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-composer fr:py-1.5 fr:pr-1.5 fr:pl-5",
-      )}
-    >
-      {tall ? (
-        <>
-          {words}
-          <div className="fr:flex fr:items-center fr:justify-between">
-            {spark}
+    <>
+      <div
+        className={cn(
+          "fr:border fr:border-field-edge fr:bg-fill-field fr:focus-within:border-control-mark",
+          tall
+            ? "fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:px-4 fr:pt-2.5 fr:pb-2"
+            : "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-composer fr:py-1.5 fr:pr-1.5 fr:pl-5",
+        )}
+      >
+        {tall ? (
+          <>
+            {words}
+            <div className="fr:flex fr:items-center fr:justify-between">
+              {spark}
+              {send}
+            </div>
+          </>
+        ) : (
+          <>
+            <span className="fr:flex fr:h-control fr:items-center">
+              {spark}
+            </span>
+            {words}
             {send}
-          </div>
-        </>
-      ) : (
-        <>
-          <span className="fr:flex fr:h-control fr:items-center">{spark}</span>
-          {words}
-          {send}
-        </>
-      )}
-      <span id={reasonId} hidden>
-        {unmet}
-      </span>
-    </div>
+          </>
+        )}
+        <span id={reasonId} hidden>
+          {unmet}
+        </span>
+      </div>
+      <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
+        {ASK_COPY.disclaimer}
+      </p>
+    </>
   );
 }
