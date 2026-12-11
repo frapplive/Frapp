@@ -43,9 +43,9 @@ export function installDialogShim() {
       this.dispatchEvent(new Event("close"));
     };
   }
-  if (!dialogEscapeListening && typeof document !== "undefined") {
+  if (!dialogEscapeListening && typeof window !== "undefined") {
     dialogEscapeListening = true;
-    document.addEventListener("keydown", (event) => {
+    window.addEventListener("keydown", (event) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       while (modalDialogs.length > 0) {
         const top = modalDialogs[modalDialogs.length - 1]!;

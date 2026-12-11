@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { Icon } from "./icon.js";
 
@@ -10,19 +10,20 @@ import { Icon } from "./icon.js";
 export function Dialog({ title, onClose, unsaved = null, children }: { title: string; onClose: () => void; unsaved?: string | null; children: ReactNode }) {
   const id = useId();
   const box = useRef<HTMLDialogElement>(null);
+  const backdropDown = useRef(false);
   const [ready, setReady] = useState(false);
   // Capture the trigger before child autoFocus runs during commit so focus returns to it on close.
   const [prior] = useState<HTMLElement | null>(() => (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null));
   // Something typed that is kept nowhere (a token Claude shows once) asks before the dialog closes, and the browser asks before the page is left.
-  const leave = () => {
-    if (!unsaved || window.confirm(unsaved)) onClose();
+  const leave = (): boolean => {
+    if (unsaved && !window.confirm(unsaved)) return false;
+    onClose();
+    return true;
   };
-  // Esc and native close use the newest callbacks without reopening the modal on every render.
+  // Esc, cancel, and native close use the newest `leave` without reopening the modal on every render.
   const closeRef = useRef(leave);
-  const onCloseRef = useRef(onClose);
   useEffect(() => {
     closeRef.current = leave;
-    onCloseRef.current = onClose;
   });
   useEffect(() => {
     if (!unsaved) return;
@@ -37,17 +38,29 @@ export function Dialog({ title, onClose, unsaved = null, children }: { title: st
     dialog.focus();
     setReady(true);
     let unmounting = false;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      closeRef.current();
+    };
     const onCancel = (event: Event) => {
+      if (!event.cancelable) return;
       event.preventDefault();
       closeRef.current();
     };
     const onNativeClose = () => {
-      if (!unmounting) onCloseRef.current();
+      if (unmounting) return;
+      if (!closeRef.current() && dialog.isConnected && !dialog.open) {
+        dialog.showModal();
+        if (!dialog.contains(document.activeElement)) dialog.focus();
+      }
     };
+    document.addEventListener("keydown", onKeyDown);
     dialog.addEventListener("cancel", onCancel);
     dialog.addEventListener("close", onNativeClose);
     return () => {
       unmounting = true;
+      document.removeEventListener("keydown", onKeyDown);
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onNativeClose);
       if (dialog.open) dialog.close();
@@ -62,15 +75,22 @@ export function Dialog({ title, onClose, unsaved = null, children }: { title: st
       }
     };
   }, [prior]);
-  const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
+  const isBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
     const dialog = box.current;
-    if (!dialog || event.target !== dialog) return;
+    if (!dialog || event.target !== dialog) return false;
     const rect = dialog.getBoundingClientRect();
-    const outside = (rect.width === 0 && rect.height === 0) || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
-    if (outside) leave();
+    return (rect.width === 0 && rect.height === 0) || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  };
+  const onBackdropPointerDown = (event: PointerEvent<HTMLDialogElement>) => {
+    backdropDown.current = isBackdrop(event);
+  };
+  const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
+    const fromBackdrop = backdropDown.current;
+    backdropDown.current = false;
+    if (fromBackdrop && isBackdrop(event)) leave();
   };
   return (
-    <dialog className="dlg" aria-labelledby={id} ref={box} tabIndex={-1} onClick={onBackdropClick}>
+    <dialog className="dlg" aria-labelledby={id} ref={box} tabIndex={-1} onPointerDown={onBackdropPointerDown} onClick={onBackdropClick}>
       <div className="dlh">
         <h2 id={id}>{title}</h2>
         <button type="button" className="ib" aria-label="Close" title="Close" onClick={leave}>

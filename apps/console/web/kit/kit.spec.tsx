@@ -233,7 +233,7 @@ describe("Menu", () => {
     expect(document.activeElement).toBe(more);
   });
 
-  it("closes without refocusing the trigger on Tab or Shift+Tab, and closes when focus leaves the menu", () => {
+  it("closes without refocusing the trigger on Tab or Shift+Tab", () => {
     draw(
       <>
         <Menu
@@ -247,7 +247,6 @@ describe("Menu", () => {
       </>,
     );
     const more = screen.getByRole("button", { name: "More for #7" });
-    const next = screen.getByRole("button", { name: "Next control" });
 
     // Tab closes without pulling focus back to the ⋮ trigger.
     fireEvent.click(more);
@@ -264,15 +263,6 @@ describe("Menu", () => {
     expect(fireEvent.keyDown(again, { key: "Tab", shiftKey: true })).toBe(true);
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).not.toBe(more);
-
-    // Moving focus between items inside the menu keeps it open; moving focus outside closes it.
-    fireEvent.click(more);
-    const itemA = screen.getByRole("menuitem", { name: "Start now" });
-    const itemB = screen.getByRole("menuitem", { name: "Edit" });
-    fireEvent.blur(itemA, { relatedTarget: itemB });
-    expect(screen.getByRole("menu")).toBeTruthy();
-    fireEvent.focusOut(itemB, { relatedTarget: next });
-    expect(screen.queryByRole("menu")).toBeNull();
   });
 });
 
@@ -349,8 +339,8 @@ describe("Dialog", () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("respects unsaved confirmation on Escape and backdrop click, and synchronizes state on native close", () => {
-    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+  it("respects unsaved confirmation on repeated Escape, non-cancelable native close, and backdrop clicks without closing on drag-out", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
     const onClose = vi.fn();
     draw(
       <Dialog title="Paste token" onClose={onClose} unsaved="Leave without keeping it?">
@@ -361,24 +351,37 @@ describe("Dialog", () => {
     );
     const dialog = screen.getByRole("dialog", { name: "Paste token" }) as HTMLDialogElement;
 
-    // Escape rejected by confirm keeps the dialog open.
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(confirm).toHaveBeenCalledTimes(1);
+    // Repeated Escape is prevented at keydown and keeps asking without bypassing confirm.
+    expect(fireEvent.keyDown(document, { key: "Escape" })).toBe(false);
+    expect(fireEvent.keyDown(document, { key: "Escape" })).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(2);
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog.open).toBe(true);
 
-    // Clicking inside the dialog body does not close it.
-    fireEvent.click(screen.getByText("Secret"));
-    expect(confirm).toHaveBeenCalledTimes(1);
-
-    // Clicking the backdrop triggers leave() and closes once confirmed.
-    fireEvent.click(dialog);
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(onClose).toHaveBeenCalledTimes(1);
-
-    // Native close (e.g. close-watcher bypass) synchronizes state with onClose.
+    // Non-cancelable cancel followed by native close() must not bypass unsaved confirm, and reopens the dialog.
+    dialog.dispatchEvent(new Event("cancel", { cancelable: false }));
     dialog.close();
-    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+
+    // Dragging from inside the dialog and releasing on the backdrop does not close it.
+    fireEvent.pointerDown(screen.getByText("Secret"));
+    fireEvent.click(dialog);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking inside the dialog body does not close it.
+    fireEvent.pointerDown(screen.getByText("Secret"));
+    fireEvent.click(screen.getByText("Secret"));
+    expect(confirm).toHaveBeenCalledTimes(3);
+
+    // Pressing down and releasing on the backdrop triggers leave() and closes once confirmed.
+    confirm.mockReturnValueOnce(true);
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(dialog);
+    expect(confirm).toHaveBeenCalledTimes(4);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("restores focus to the page heading fallback when the prior trigger unmounted", () => {

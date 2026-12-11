@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { Icon } from "./icon.js";
 
@@ -80,13 +80,9 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
     all[next]?.focus({ preventScroll: true });
   };
 
-  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!box.current?.contains(event.relatedTarget as Node | null)) setOpen(false);
-  };
-
   if (!items.length) return null;
   return (
-    <div className="rmenu" ref={box} onKeyDown={open ? keys : undefined} onBlur={open ? onBlur : undefined}>
+    <div className="rmenu" ref={box} onKeyDown={open ? keys : undefined}>
       <button
         ref={button}
         type="button"
