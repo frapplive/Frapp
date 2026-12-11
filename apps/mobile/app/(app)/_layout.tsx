@@ -277,16 +277,8 @@ export default function AppLayout() {
         options={{ title: SCREEN_TITLES["role-tier"] }}
       />
       <Stack.Screen name="role" options={{ title: SCREEN_TITLES.role }} />
-      {/* Chapter settings' Pledge class and Member fields (#6029), each a
-          list, and one class's or one field's page pushed from it. */}
-      <Stack.Screen
-        name="pledge-classes"
-        options={{ title: SCREEN_TITLES["pledge-classes"] }}
-      />
-      <Stack.Screen
-        name="pledge-class"
-        options={{ title: SCREEN_TITLES["pledge-class"] }}
-      />
+      {/* Chapter settings' Member fields (#6029), a list, and one field's
+          page pushed from it. */}
       <Stack.Screen
         name="member-fields"
         options={{ title: SCREEN_TITLES["member-fields"] }}

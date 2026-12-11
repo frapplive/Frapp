@@ -24,18 +24,16 @@ import { assertMayChangeGroupAccess } from './chapter-group.service';
 import { RbacService } from './rbac.service';
 
 /**
- * A chapter's pledge classes, and each member's class and order number
- * (#3939).
+ * A chapter's pledge classes, and each member's class (#3939).
  *
  * Nothing here assumes how a chapter uses them. A class is a name and a place
- * in a list; the order number is one integer that works inside a class or
- * chapter-wide; either can be used without the other, and a chapter that uses
- * neither has no rows.
+ * in a list, and a chapter that keeps none has no rows.
  *
  * Every write needs `members:order` (the controller; `roles:manage` until
  * #6529). Since #6529 the fraternal order is a stored order inside each
- * class (`members.fraternal_position`), set by {@link setOrder}; the order
- * number no longer decides it. Assigning members, ordering them, and
+ * class (`members.fraternal_position`), set by {@link setOrder}. A typed
+ * order number (`members.order_number`) decides nothing, and no write here
+ * changes it (Paul, 2026-12-10). Assigning members, ordering them, and
  * deleting a class (which takes it off every member in it), also keep two
  * rules: an officer who ranks in the tiers changes the class of any member,
  * the President included (#5903), and one outside the tiers only their own;
@@ -143,32 +141,47 @@ export class PledgeClassService {
   }
 
   /**
-   * Sets class and order number on each listed member, all or none. Whether
+   * Sets the class of each listed member, all or none. Whether
    * every member and class belongs to the chapter is decided by the write
    * itself (`assign_member_pledge_classes`), so a class deleted or a member
    * removed while an officer is saving refuses the save instead of slipping
    * between a check and the write.
    *
-   * Only the members whose class or number would change are judged by
+   * Only the members whose class would change are judged by
    * {@link assertMayAssign}, so an editor that re-sends a member as they are
    * is never refused for them.
+   *
+   * An `order_number` sent changes nothing (Paul, 2026-12-10, #6529): each
+   * member keeps the number they have. Shipped phone builds still send one
+   * from the legacy editors, so the field stays in the contract, but the
+   * fraternal order is set only by drag (`setFraternalOrder`). A member who
+   * changes class is landed at their last-name spot by the trigger.
    */
   async assign(
     chapterId: string,
     actorUserId: string,
     assignments: PledgeClassAssignment[],
   ): Promise<PledgeClassAssignment[]> {
-    // Rebuilt field by field: the payload becomes the RPC's JSON, and a DTO
-    // instance must not carry anything else into it.
-    const wanted = assignments.map((a) => ({
-      member_id: a.member_id.toLowerCase(),
-      pledge_class_id: a.pledge_class_id,
-      order_number: a.order_number,
-    }));
-    if (new Set(wanted.map((a) => a.member_id)).size !== wanted.length) {
+    const ids = assignments.map((a) => a.member_id.toLowerCase());
+    if (new Set(ids).size !== ids.length) {
       throw new BadRequestException('A member is listed more than once');
     }
-    const before = await this.assertMayAssign(chapterId, actorUserId, wanted);
+    const before = await this.assertMayAssign(
+      chapterId,
+      actorUserId,
+      assignments.map((a, i) => ({
+        member_id: ids[i],
+        pledge_class_id: a.pledge_class_id,
+      })),
+    );
+    // Rebuilt field by field: the payload becomes the RPC's JSON, and a DTO
+    // instance must not carry anything else into it. The number written is
+    // the member's own, so a sent one changes nothing.
+    const wanted = assignments.map((a, i) => ({
+      member_id: ids[i],
+      pledge_class_id: a.pledge_class_id,
+      order_number: before.get(ids[i])?.order_number ?? null,
+    }));
     const updated = await this.pledgeClassRepo.assignMembers(chapterId, wanted);
     if (updated === 'member_not_found') {
       throw new NotFoundException('Member not found');
@@ -176,7 +189,6 @@ export class PledgeClassService {
     if (updated === 'class_not_found') {
       throw new BadRequestException('Class not found');
     }
-    await this.rankRenumberedClasses(chapterId, before, updated);
     return updated.map((m) => ({
       member_id: m.id,
       pledge_class_id: m.pledge_class_id,
@@ -192,7 +204,7 @@ export class PledgeClassService {
   private async assertMayAssign(
     chapterId: string,
     actorUserId: string,
-    wanted: readonly PledgeClassAssignment[],
+    wanted: readonly { member_id: string; pledge_class_id: string | null }[],
   ): Promise<Map<string, Member>> {
     const members = await this.memberRepo.findByChapter(chapterId);
     const byId = new Map(members.map((m) => [m.id.toLowerCase(), m]));
@@ -202,9 +214,7 @@ export class PledgeClassService {
       if (!member) return [];
       const from = lower(member.pledge_class_id);
       const to = lower(a.pledge_class_id);
-      return from !== to || member.order_number !== a.order_number
-        ? [{ member, from, to }]
-        : [];
+      return from !== to ? [{ member, from, to }] : [];
     });
     if (changes.length === 0) return byId;
 
@@ -221,44 +231,6 @@ export class PledgeClassService {
     );
     await this.assertMayChangeClassAccess(chapterId, actorUserId, [...moved]);
     return byId;
-  }
-
-  /**
-   * Today's (legacy) editors still send order numbers: the Settings class
-   * page's drag, a number typed on the web profile, the phone's class sheet.
-   * Since #6529 a number no longer decides the order, so a class in which a
-   * member who stayed got a new number is re-ordered by its numbers, then
-   * last name. A legacy drag still moves people inside the class, and a typed
-   * number puts that member at that place in the class, everyone else keeping
-   * the stored order (so one typed number never undoes a drag), never as a
-   * chapter-wide place. A member who only changed class is landed at their
-   * last-name spot by the trigger.
-   */
-  private async rankRenumberedClasses(
-    chapterId: string,
-    before: ReadonlyMap<string, Member>,
-    updated: readonly Member[],
-  ): Promise<void> {
-    const classIds = new Set<string>();
-    const memberIds: string[] = [];
-    for (const member of updated) {
-      const was = before.get(member.id.toLowerCase());
-      if (!was || !member.pledge_class_id) continue;
-      const sameClass =
-        was.pledge_class_id?.toLowerCase() ===
-        member.pledge_class_id.toLowerCase();
-      if (sameClass && was.order_number !== member.order_number) {
-        classIds.add(member.pledge_class_id.toLowerCase());
-        memberIds.push(member.id.toLowerCase());
-      }
-    }
-    if (classIds.size > 0) {
-      await this.pledgeClassRepo.rankClassesByOrderNumber(
-        chapterId,
-        [...classIds],
-        memberIds,
-      );
-    }
   }
 
   /**

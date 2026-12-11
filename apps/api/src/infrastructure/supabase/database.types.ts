@@ -1542,19 +1542,6 @@ export interface Database {
        * conversation first; one row with a null `message_id` when it holds
        * none, no row when it is gone or its channel is a DM.
        */
-      /**
-       * `20261210234930` (#6529). Orders listed pledge classes by typed order
-       * number: whole classes (seeding), or only `p_member_ids`, placed at
-       * their number among the stored order. Service role only.
-       */
-      rank_pledge_classes_by_order_number: {
-        Args: {
-          p_chapter_id: string;
-          p_class_ids: string[];
-          p_member_ids?: string[] | null;
-        };
-        Returns: Member[];
-      };
       read_chat_corpus_window: {
         Args: { p_chapter_id: string; p_window_id: string };
         Returns: {

@@ -186,7 +186,6 @@ afterEach(() => {
 });
 import { ScreenShell } from "@/components/screen-shell";
 import { MemberProfile, MemberProfileScreen } from "./member-profile-screen";
-import { MemberClassSheet } from "./member-class-sheet";
 import { MemberCorrectionSheet } from "./member-correction-sheet";
 import { MemberRolesSheet } from "./member-roles-sheet";
 import {
@@ -1019,8 +1018,8 @@ describe("MemberProfile fact rows", () => {
     act(() => tree.unmount());
   });
 
-  // #3939, read-only on mobile: each row only when an officer has set it.
-  it("draws the member's pledge class and order number after the contact rows", () => {
+  // #3939, read-only; since #6529 the typed number is never shown.
+  it("draws the member's pledge class after the contact rows, and no number", () => {
     PROFILES[CARA] = {
       ...profile(CARA, "Cara"),
       pledge_class_id: "pc-1",
@@ -1033,17 +1032,16 @@ describe("MemberProfile fact rows", () => {
       tree.root
         .findAllByType(ListRow)
         .map((row) => [row.props.label, row.props.value])
-        .slice(0, 4),
+        .slice(0, 3),
     ).toEqual([
       ["Email", "cara@example.edu"],
       ["Member since", "August 21, 2026"],
       ["Pledge class", "Alpha"],
-      ["Fraternal order", "9"],
     ]);
     act(() => tree.unmount());
   });
 
-  it("labels both rows with the chapter's own words, as typed", () => {
+  it("labels the row with the chapter's own word, as typed", () => {
     PROFILES[CARA] = {
       ...profile(CARA, "Cara"),
       pledge_class_id: "pc-1",
@@ -1057,10 +1055,8 @@ describe("MemberProfile fact rows", () => {
       .map((row) => [row.props.label, row.props.value]);
     state.vocabulary = undefined;
 
-    expect(rows.slice(2, 4)).toEqual([
-      ["Line", "Alpha"],
-      ["line number", "9"],
-    ]);
+    expect(rows.slice(2, 3)).toEqual([["Line", "Alpha"]]);
+    expect(rows.map(([label]) => label)).not.toContain("line number");
     act(() => tree.unmount());
   });
 
@@ -1080,7 +1076,7 @@ describe("MemberProfile fact rows", () => {
     act(() => tree.unmount());
   });
 
-  it("draws neither row, and reads no class list, for a member with none set", () => {
+  it("draws no row, and reads no class list, for a member with no class", () => {
     state.classReads = [];
     const tree = render(CARA);
     const labels = tree.root
@@ -1096,8 +1092,8 @@ describe("MemberProfile fact rows", () => {
   });
 });
 
-// #3991: an officer holding `members:order` (#6529) sets the class and number here.
-describe("MemberProfile pledge class editing (#3991)", () => {
+// #6529: nobody sets a class or a number from a profile any more.
+describe("MemberProfile pledge class, read-only (#6529)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.viewer = VIEWER;
@@ -1107,35 +1103,7 @@ describe("MemberProfile pledge class editing (#3991)", () => {
     state.vocabulary = undefined;
   });
 
-  function classRows(tree: ReactTestRenderer) {
-    return tree.root
-      .findAllByType(ListRow)
-      .filter(
-        (row) =>
-          row.props.label === "Pledge class" ||
-          row.props.label === "Fraternal order",
-      );
-  }
-
-  it("shows an officer both rows, unset ones as Not set, and reads the list", () => {
-    state.permissions = ["members:view", "roles:manage", "members:order"];
-    state.classReads = [];
-    const tree = render(ADA);
-    const rows = classRows(tree);
-
-    expect(rows.map((row) => [row.props.label, row.props.value])).toEqual([
-      ["Pledge class", "Not set"],
-      ["Fraternal order", "Not set"],
-    ]);
-    expect(rows.every((row) => typeof row.props.onPress === "function")).toBe(
-      true,
-    );
-    expect(state.classReads.some((read) => read?.enabled === true)).toBe(true);
-    act(() => tree.unmount());
-    state.permissions = [];
-  });
-
-  it("opens the class editor on this member's saved values", () => {
+  it("gives even a members:order holder only the read-only class row", () => {
     state.permissions = ["members:view", "roles:manage", "members:order"];
     PROFILES[ADA] = {
       ...profile(ADA, "Ada"),
@@ -1143,72 +1111,21 @@ describe("MemberProfile pledge class editing (#3991)", () => {
       order_number: 9,
     } as never;
     const tree = render(ADA);
-    act(() => classRows(tree)[1]!.props.onPress());
+    const rows = tree.root
+      .findAllByType(ListRow)
+      .filter(
+        (row) =>
+          row.props.label === "Pledge class" ||
+          row.props.label === "Fraternal order",
+      );
 
-    expect(present).toHaveBeenCalled();
-    expect(tree.root.findByType(MemberClassSheet).props.session).toEqual({
-      memberId: `m-${ADA}`,
-      name: "Ada",
-      pledgeClassId: "pc-1",
-      orderNumber: 9,
-    });
-    act(() => tree.unmount());
-    PROFILES[ADA] = profile(ADA, "Ada");
-    state.permissions = [];
-  });
-
-  // As the roles Edit is (#3790): the editor stacks over the profile, so a DM
-  // landing under it would leave the editor drawn over the thread.
-  it("holds the class rows while a DM with this member opens", async () => {
-    state.permissions = ["members:view", "roles:manage", "members:order"];
-    const pending = deferred<unknown>();
-    state.mutateAsync.mockReturnValueOnce(pending.promise);
-    const tree = render(ADA);
-    expect(classRows(tree).map((row) => row.props.disabled)).toEqual([
-      false,
-      false,
+    expect(rows.map((row) => [row.props.label, row.props.value])).toEqual([
+      ["Pledge class", "Alpha"],
     ]);
-
-    await act(async () => {
-      messageRows(tree)[0].props.onPress();
-    });
-    expect(classRows(tree).map((row) => row.props.disabled)).toEqual([
-      true,
-      true,
-    ]);
-
-    await act(async () => {
-      pending.resolve({ id: "dm-ada" });
-    });
-    expect(classRows(tree)[0]!.props.disabled).toBe(false);
-    act(() => tree.unmount());
-    state.permissions = [];
-  });
-
-  it("offers no editor for a profile read without a membership id", () => {
-    state.permissions = ["members:view", "roles:manage", "members:order"];
-    PROFILES[ADA] = { ...profile(ADA, "Ada"), id: undefined } as never;
-    const tree = render(ADA);
-
-    expect(classRows(tree)).toEqual([]);
-    act(() => tree.unmount());
-    PROFILES[ADA] = profile(ADA, "Ada");
-    state.permissions = [];
-  });
-
-  it("leaves the rows read-only, and unset ones hidden, without roles:manage", () => {
-    state.permissions = ["members:view"];
-    PROFILES[ADA] = {
-      ...profile(ADA, "Ada"),
-      pledge_class_id: "pc-1",
-    } as never;
-    const tree = render(ADA);
-    const rows = classRows(tree);
-
-    expect(rows.map((row) => row.props.label)).toEqual(["Pledge class"]);
     expect(rows[0]!.props.onPress).toBeUndefined();
     act(() => tree.unmount());
     PROFILES[ADA] = profile(ADA, "Ada");
+    state.permissions = [];
   });
 });
 

@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CLASS_MENTION_COPY } from "@repo/validation";
 import { usePledgeClassMentions } from "./members-classes-model";
-import type { ClassMember } from "./pledge-class-editor";
+import type { ClassMember } from "./pledge-class-roster";
 
 /**
  * The Pledge class page's rows: each class's count once the roster is read,

@@ -234,7 +234,6 @@ export function ownFacts(input: {
     email?: string | null;
     currentCity?: string | null;
     currentCompany?: string | null;
-    orderNumber?: number | null;
   };
   /** The phone as people read it (`formatPhone`), or blank. */
   phoneShown: string;
@@ -259,14 +258,10 @@ export function ownFacts(input: {
       value: text(profile.currentCity),
     });
   }
+  // The class alone: a typed order number decides nothing since #6529, so
+  // it isn't shown (Paul, 2026-12-10).
   if (className) {
-    const number =
-      typeof profile.orderNumber === "number" ? profile.orderNumber : null;
-    facts.push({
-      key: "class",
-      label: classWord,
-      value: number !== null ? `${className}, number ${number}` : className,
-    });
+    facts.push({ key: "class", label: classWord, value: className });
   }
   facts.push({
     key: "year",

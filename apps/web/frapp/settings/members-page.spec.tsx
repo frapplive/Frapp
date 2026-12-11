@@ -104,6 +104,7 @@ const OFFICER = MEMBERS_OFFICER_PERMISSIONS;
 const context = (permissions: string[] = OFFICER): SettingsPagesContext => ({
   permissions,
   platform: "web",
+  newSettings: true,
 });
 
 const member = classMemberFixture;

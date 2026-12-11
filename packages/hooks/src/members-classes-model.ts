@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { CLASS_MENTION_COPY, memberCountLabel } from "@repo/validation";
-import { classMemberCounts, type ClassMember } from "./pledge-class-editor";
+import { classMemberCounts, type ClassMember } from "./pledge-class-roster";
 import type { Mutation, Say } from "./screen-model-deps";
 import { pledgeClassGroup } from "./use-groups";
 

@@ -142,7 +142,6 @@ import { SettingsLogsTab } from "@/components/settings/settings-logs-tab";
 import { SettingsPrivacyTab } from "@/components/settings/settings-privacy-tab";
 import { SettingsAiTab } from "@/components/settings/settings-ai-tab";
 import { SettingsFieldsTab } from "@/components/settings/settings-fields-tab";
-import { SettingsClassesTab } from "@/components/settings/settings-classes-tab";
 import {
   SettingsBodySkeleton,
   SettingsTabSkeleton,
@@ -456,10 +455,6 @@ function SettingsPageContent() {
     vocabulary,
   });
   const pledgeTerm = titleCase(vocab("pledge", chapterWords));
-  // The chapter's words for a pledge class and a member's order number, which
-  // name the pledge class tab and everything in it (#3939).
-  const classTerm = vocab("class", chapterWords);
-  const orderTerm = vocab("order", chapterWords);
   // Key by key, so one malformed key doesn't empty the rest (#2844).
   const branding = readChapterBranding(config?.branding);
   const enabledModules = config?.enabled_modules;
@@ -759,7 +754,6 @@ function SettingsPageContent() {
       // The AI row waits for the server to say it has AI (#4308).
       (tab.value !== "ai" || aiAvailable === true),
   ).map((tab) => {
-    if (tab.value === "classes") return { ...tab, label: classTerm };
     if (isModuleSettingsTab(tab.value)) {
       return { ...tab, off: !moduleOn(tab.value) };
     }
@@ -985,19 +979,6 @@ function SettingsPageContent() {
                   "Default invite role saved",
                 );
               }}
-            />
-          </TabsContent>
-
-          {/*
-            No config gate: the tab reads the pledge class list and the
-            roster, neither of which is chapter config, and its words fall
-            back to the member view's vocabulary.
-          */}
-          <TabsContent value="classes" className="mt-0">
-            <SettingsClassesTab
-              canManage={can("members:order", permissions)}
-              classTerm={classTerm}
-              orderTerm={orderTerm}
             />
           </TabsContent>
 

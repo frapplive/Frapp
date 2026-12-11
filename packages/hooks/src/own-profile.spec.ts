@@ -69,10 +69,9 @@ describe("ownFacts (R9bBeside, R9bPhones)", () => {
       ["phone", null],
     ]);
   });
-  it("draws class with its number, and a birthday only you see", () => {
+  it("draws the class without a typed number (#6529), and a birthday only you see", () => {
     const facts = ownFacts({
       profile: {
-        orderNumber: 4,
         birthdayMonth: 3,
         birthdayDay: 4,
         birthdayVisibility: "nobody",
@@ -82,9 +81,7 @@ describe("ownFacts (R9bBeside, R9bPhones)", () => {
       className: "Fall 2025",
       ...words,
     });
-    expect(facts.find((fact) => fact.key === "class")?.value).toBe(
-      "Fall 2025, number 4",
-    );
+    expect(facts.find((fact) => fact.key === "class")?.value).toBe("Fall 2025");
     expect(facts.find((fact) => fact.key === "birthday")).toMatchObject({
       value: "March 4",
       note: "Only you",

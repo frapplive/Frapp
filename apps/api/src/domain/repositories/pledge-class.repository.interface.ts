@@ -34,7 +34,8 @@ export interface IPledgeClassRepository {
   delete(id: string, chapterId: string): Promise<void>;
   /**
    * Sets class and order number on each listed member of the chapter, all or
-   * none (`assign_member_pledge_classes`). Resolves to the rows it changed,
+   * none (`assign_member_pledge_classes`). The service passes each member's
+   * own number since #6529, so only the class changes. Resolves to the rows it changed,
    * or to which side was wrong when nothing was written: a listed member who
    * is not in the chapter, or a class that is not one of the chapter's.
    */
@@ -53,15 +54,4 @@ export interface IPledgeClassRepository {
     chapterId: string,
     classes: ClassMemberOrder[],
   ): Promise<Member[] | 'stale' | 'class_not_found'>;
-  /**
-   * Puts `memberIds` at the places their typed order numbers name inside
-   * their classes, everyone else keeping the stored order
-   * (`rank_pledge_classes_by_order_number`): what a legacy editor's number
-   * change means since #6529.
-   */
-  rankClassesByOrderNumber(
-    chapterId: string,
-    classIds: string[],
-    memberIds: string[],
-  ): Promise<void>;
 }

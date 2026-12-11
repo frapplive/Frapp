@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   liveChapterLinks,
-  membersPageRows,
+  membersPageRows as pageRows,
   movedList,
   newestPledgeClass,
 } from "./members-settings";
 import type { InviteListItem } from "./use-invites";
 
 const CONFIG = ["chapter-config:view", "chapter-config:manage"];
+
+// As `useSettingsPages` builds it: the new Settings, where the classes row
+// lives since today's Pledge class pages went (#6529).
+const membersPageRows = (ctx: Parameters<typeof pageRows>[0]) =>
+  pageRows({ ...ctx, newSettings: true });
 
 describe("membersPageRows", () => {
   it("gives an officer with every grant every row", () => {

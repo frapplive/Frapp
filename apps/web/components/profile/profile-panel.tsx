@@ -386,15 +386,7 @@ export function ProfilePanel() {
         */}
         <MemberPledgeClassSection
           open
-          memberId={membership?.id ?? null}
-          displayName={displayName}
           pledgeClassId={membership?.pledge_class_id ?? null}
-          orderNumber={
-            typeof membership?.order_number === "number"
-              ? membership.order_number
-              : null
-          }
-          canEdit={false}
         />
 
         {/*

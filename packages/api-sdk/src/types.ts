@@ -4771,7 +4771,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set members' pledge class and order number, all or none */
+        /** Set members' pledge class, all or none; a sent order_number is ignored (#6529) */
         put: operations["PledgeClassController_assign_v1"];
         post?: never;
         delete?: never;
@@ -14306,7 +14306,7 @@ export interface components {
              * @description One of the chapter's pledge classes, or null for none.
              */
             pledge_class_id: string | null;
-            /** @description The member's order within their class, or chapter-wide (a roll or bond number), or null for none. Not required to be unique. */
+            /** @description Ignored since #6529: the member keeps the order number they have, and the fraternal order is set by PUT /v1/pledge-classes/members-order. Still validated, because shipped phone builds send it. */
             order_number: number | null;
         };
         AssignPledgeClassesDto: {

@@ -99,7 +99,7 @@ export class PledgeClassAssignmentDto {
     minimum: 1,
     maximum: MEMBER_ORDER_NUMBER_MAX,
     description:
-      "The member's order within their class, or chapter-wide (a roll or bond number), or null for none. Not required to be unique.",
+      'Ignored since #6529: the member keeps the order number they have, and the fraternal order is set by PUT /v1/pledge-classes/members-order. Still validated, because shipped phone builds send it.',
   })
   @ValidateIf((_object, value) => value !== null)
   @IsInt()

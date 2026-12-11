@@ -170,7 +170,7 @@ describe("your Profile tab", () => {
     expect(shown).toContain("Role a");
     expect(shown).not.toContain("Role b");
     expect(shown).toContain("2 more");
-    expect(shown).toContain("Fall 2025, number 4");
+    expect(shown).not.toContain("number 4");
     expect(shown).toContain("· Only you");
     expect(shown).toContain("(518) 555-0117");
   });

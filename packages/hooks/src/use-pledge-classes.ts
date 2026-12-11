@@ -151,9 +151,10 @@ export function useDeletePledgeClass() {
 }
 
 /**
- * Set the class and order number of one member or many. Each listed member
- * gets both values, members not listed are untouched, and the API writes all
- * of them or none.
+ * Set the class of one member or many. Members not listed are untouched, and
+ * the API writes all of them or none. The `order_number` sent is ignored
+ * since #6529: each member keeps theirs, and the order is set by drag
+ * (`useSetFraternalOrder`).
  */
 export function useAssignPledgeClasses() {
   const client = useFrappClient();

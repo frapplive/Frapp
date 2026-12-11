@@ -86,7 +86,6 @@ import { MemberAssignments } from "@/components/members/member-assignments";
 import { ContactDetailRow } from "@/components/members/contact-row";
 import { MemberExtensionBlock } from "@/components/members/member-extension-block";
 import { MemberPledgeClassSection } from "@/components/members/member-pledge-class-section";
-import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { MemberCorrectionDialog } from "@/components/members/member-correction-dialog";
 
 type CustomFieldValue = {
@@ -226,8 +225,9 @@ type MemberDetailSheetProps = {
  * member ranks below them), so it is never on your own profile, and a chair
  * never sees it on an officer's. It still asks before removing.
  *
- * **Pledge class and order number** (#3939) sit under the roles, in the
- * chapter's own words; `MemberPledgeClassSection` owns them.
+ * **Pledge class** (#3939) sits under the roles, read-only, in the
+ * chapter's own word; `MemberPledgeClassSection` owns it. The Directory's
+ * order view is where it changes (#6529).
  *
  * **Edit name and graduation year** (#4367) is in the same `⋯`, for an officer
  * the API says may fix them (`viewer_can_edit_profile`: `roles:manage`, the
@@ -258,7 +258,6 @@ export function MemberDetailSheet({
   const { avatarTintFor } = useMemberDisplayNames();
   const myPermissionsQuery = useMyPermissions();
   const myPermissions = myPermissionsQuery.data?.permissions;
-  const isCouncil = useIsCouncil();
   const removeMemberMutation = useRemoveMember();
   const { toast } = useToast();
   const { confirm, confirmDialog } = useConfirmDialog();
@@ -772,31 +771,8 @@ export function MemberDetailSheet({
               </dl>
 
               <MemberPledgeClassSection
-                // Keyed by member, so an open editor never carries over to
-                // the next member the sheet shows.
-                key={memberId ?? "none"}
                 open={open}
-                memberId={memberId}
-                displayName={displayName}
                 pledgeClassId={stringField(member, "pledge_class_id")}
-                orderNumber={
-                  typeof member.order_number === "number"
-                    ? member.order_number
-                    : null
-                }
-                // Waits for the profile read: the write sets both fields, so
-                // an edit seeded from the directory row that opened the sheet
-                // could save a class or number that row no longer has.
-                canEdit={
-                  !!memberId &&
-                  fetched !== null &&
-                  !memberQuery.isError &&
-                  // `members:order` (#6529): the key the class write takes.
-                  can("members:order", myPermissions) &&
-                  // Pledge classes are a chapter's (#5933): their routes
-                  // refuse a council.
-                  !isCouncil
-                }
               />
 
               {customFields.length > 0 ? (

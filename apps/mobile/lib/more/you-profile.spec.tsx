@@ -400,7 +400,7 @@ describe("Profile head and Details", () => {
  * #3939. Canvas draws a Pledge class row on s15; its source is the viewer's
  * member profile. Read-only, and drawn only when an officer has set it.
  */
-describe("Profile pledge class and order number (#3939)", () => {
+describe("Profile pledge class (#3939)", () => {
   beforeEach(() => {
     // An earlier suite leaves the viewer unknown.
     viewerUserId = "user-1";
@@ -422,7 +422,7 @@ describe("Profile pledge class and order number (#3939)", () => {
     ]);
   }
 
-  it("draws the class and the number after Graduation, in the chapter's words", () => {
+  it("draws the class after Graduation, and never the typed number (#6529)", () => {
     membership = {
       user_id: "user-1",
       pledge_class_id: "pc-1",
@@ -431,15 +431,17 @@ describe("Profile pledge class and order number (#3939)", () => {
     pledgeClasses = [{ id: "pc-1", name: "Alpha" }];
     const tree = render();
 
-    expect(detailRows(tree).slice(5, 8)).toEqual([
+    expect(detailRows(tree).slice(5, 7)).toEqual([
       ["Graduation", "Not set"],
       ["Pledge class", "Alpha"],
-      ["Fraternal order", "14"],
     ]);
+    expect(detailRows(tree).map(([label]) => label)).not.toContain(
+      "Fraternal order",
+    );
     tree.unmount();
   });
 
-  it("labels both rows with the chapter's own words, as typed", () => {
+  it("labels the row with the chapter's own word, as typed", () => {
     membership = {
       user_id: "user-1",
       pledge_class_id: "pc-1",
@@ -449,10 +451,7 @@ describe("Profile pledge class and order number (#3939)", () => {
     vocabulary = { class: "Line", order: "line number" };
     const tree = render();
 
-    expect(detailRows(tree).slice(6, 8)).toEqual([
-      ["Line", "Alpha"],
-      ["line number", "14"],
-    ]);
+    expect(detailRows(tree)[6]).toEqual(["Line", "Alpha"]);
     tree.unmount();
   });
 

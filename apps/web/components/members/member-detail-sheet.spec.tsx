@@ -6,7 +6,7 @@ import {
   act,
   within,
 } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 
 // Shared spy so tests can assert the exact mutation payload the sheet sends.
@@ -56,7 +56,6 @@ const {
 }));
 
 // The sheet's council check (#5933): these members are a chapter's.
-vi.mock("@/lib/hooks/use-tenant-kind", () => ({ useIsCouncil: () => false }));
 
 const unmuteMutateAsync = vi.fn();
 const liftMutateAsync = vi.fn();
@@ -125,7 +124,6 @@ vi.mock("@repo/hooks", async () => ({
     isSuccess: true,
     isError: false,
   }),
-  useAssignPledgeClasses: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 // Points is off unless a test turns it on, so the ⋯ tests below are about
@@ -443,56 +441,23 @@ describe("MemberDetailSheet layout follows mobile's order", () => {
 });
 
 describe("MemberDetailSheet pledge class (#3939)", () => {
-  beforeEach(() => {
-    mockPermissions.current = ["members:view"];
-  });
-  afterEach(() => {
-    mockPermissions.current = ["*"];
-  });
-
-  it("shows the member's class and order number under the roles", () => {
+  it("shows the member's class read-only, and never the typed number (#6529)", () => {
+    mockPermissions.current = ["members:view", "members:order"];
     renderProfile({
       ...baseMember,
       pledge_class_id: "alpha",
       order_number: 12,
     });
-    const section = screen.getByRole("region", {
-      name: "Pledge class · Fraternal order",
-    });
+    const section = screen.getByRole("region", { name: "Pledge class" });
     expect(within(section).getByText("Alpha")).toBeInTheDocument();
-    expect(within(section).getByText("12")).toBeInTheDocument();
+    expect(within(section).queryByText("12")).toBeNull();
+    expect(within(section).queryByRole("button")).toBeNull();
+    mockPermissions.current = ["*"];
   });
 
-  it("draws no section for a member with neither", () => {
+  it("draws no section for a member with no class", () => {
     renderProfile();
-    expect(
-      screen.queryByRole("region", { name: "Pledge class · Fraternal order" }),
-    ).toBeNull();
-  });
-
-  it("gives Edit to a members:order holder, and to nobody else", () => {
-    mockPermissions.current = ["members:view", "members:order"];
-    renderProfile();
-    expect(
-      screen.getByRole("button", { name: "Edit Jane Smith's Pledge class" }),
-    ).toBeInTheDocument();
-  });
-
-  it("holds Edit back until the profile read answers, so a stale row can't seed it", () => {
-    mockPermissions.current = ["members:view", "members:order"];
-    memberQueryState.data = undefined;
-    render(
-      <MemberDetailSheet
-        open
-        onOpenChange={() => {}}
-        userId="u1"
-        initialMember={{ ...baseMember, pledge_class_id: "alpha" }}
-      />,
-    );
-    expect(screen.getByText("Alpha")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Edit Jane Smith's Pledge class" }),
-    ).toBeNull();
+    expect(screen.queryByRole("region", { name: "Pledge class" })).toBeNull();
   });
 });
 

@@ -5,12 +5,7 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
-import {
-  createFieldBody,
-  MEMBER_FIELDS_COPY,
-  CLASS_MENTION_COPY,
-  PLEDGE_CLASS_SETTINGS_COPY,
-} from "@repo/validation";
+import { createFieldBody, MEMBER_FIELDS_COPY } from "@repo/validation";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 
@@ -163,13 +158,10 @@ vi.mock("@/lib/chapter-branding", () => ({
 import ChapterSettingsScreen from "@/app/(app)/chapter-settings";
 import MemberFieldScreen from "@/app/(app)/member-field";
 import MemberFieldsScreen from "@/app/(app)/member-fields";
-import PledgeClassScreen from "@/app/(app)/pledge-class";
-import PledgeClassesScreen from "@/app/(app)/pledge-classes";
 import { SavedTextField } from "@/components/settings/saved-text-field";
 import {
   currentItemMenu,
   dismissItemMenu,
-  ItemActionsMenu,
   pickItemMenuAction,
 } from "@/components/item-actions-menu";
 
@@ -190,10 +182,6 @@ function render(element: React.ReactElement): ReactTestRenderer {
   });
   mounted.push(tree);
   return tree;
-}
-function unmount(tree: ReactTestRenderer) {
-  act(() => tree.unmount());
-  mounted.splice(mounted.indexOf(tree), 1);
 }
 
 const byLabel = (tree: ReactTestRenderer, kind: string, label: string) =>
@@ -275,21 +263,17 @@ afterEach(() => {
 });
 
 describe("Chapter settings → People rows (#6029)", () => {
-  it("shows Pledge class and Member fields to an officer of a chapter", () => {
+  it("shows Member fields to an officer of a chapter, and no Pledge class (#6529)", () => {
     const text = screenText(render(<ChapterSettingsScreen />));
     expect(text).toContain("Member fields");
-    expect(text).toContain("Pledge class");
+    expect(text).not.toContain("Pledge class");
   });
 
-  // Both routes refuse a council (ChapterGuard).
-  it("doesn't show either to a council viewer", () => {
-    expect(
-      byLabel(render(<ChapterSettingsScreen />), "Pressable", "Pledge class"),
-    ).toHaveLength(1);
+  // The route refuses a council (ChapterGuard).
+  it("doesn't show Member fields to a council viewer", () => {
     h.council = true;
     const tree = render(<ChapterSettingsScreen />);
     expect(byLabel(tree, "Pressable", "Member fields")).toHaveLength(0);
-    expect(byLabel(tree, "Pressable", "Pledge class")).toHaveLength(0);
   });
 });
 
@@ -430,121 +414,6 @@ describe("Member fields' list (#6029)", () => {
       pathname: "/member-field",
       params: { id: "f-major" },
     });
-  });
-});
-
-describe("the pledge class list (#6029)", () => {
-  it("moves a class up from its long press", async () => {
-    const tree = render(<PledgeClassesScreen />);
-    act(() => pressable(tree, "Beta").props.onLongPress());
-    // A row's long press opens the screen's own menu (`useItemMenu`).
-    const menu = tree.root.findByType(ItemActionsMenu).props.target as {
-      actions: { label: string; run: () => void }[];
-    };
-    expect(menu.actions.map((action) => action.label)).toEqual([
-      "Move up",
-      "Delete Beta",
-    ]);
-    await act(async () => menu.actions[0]!.run());
-    expect(h.reorderClasses).toHaveBeenCalledWith(["c-beta", "c-alpha"]);
-  });
-
-  // #6317: class years and majors keep their @mention switch, in web's words.
-  it("lists class years and majors with their @mention switches, never called a group", async () => {
-    h.groups = [
-      {
-        id: "g-2027",
-        name: "Class of 2027",
-        kind: "class_year",
-        mentionable: true,
-        member_ids: ["u-ann"],
-      },
-      {
-        id: "g-econ",
-        name: "Economics",
-        kind: "major",
-        mentionable: false,
-        member_ids: ["u-bo"],
-      },
-    ];
-    const tree = render(<PledgeClassesScreen />);
-    const text = screenText(tree);
-    expect(text).toContain(CLASS_MENTION_COPY.classYearsHeading);
-    expect(text).toContain(CLASS_MENTION_COPY.majorsHeading);
-    expect(text).not.toMatch(/group/i);
-    const econ = toggle(tree, CLASS_MENTION_COPY.switchLabel("Economics"));
-    expect(econ.props.value).toBe(false);
-    await act(async () => econ.props.onValueChange(true));
-    expect(h.setMentionable).toHaveBeenCalledWith({
-      id: "g-econ",
-      mentionable: true,
-    });
-  });
-});
-
-describe("a pledge class's page (#6029)", () => {
-  beforeEach(() => {
-    vi.mocked(useLocalSearchParams).mockReturnValue({ id: "c-alpha" });
-  });
-
-  it("keeps the draft on leaving, then Save sends it and drops it", async () => {
-    let tree = render(<PledgeClassScreen />);
-    act(() => pressable(tree, "Remove Bo Diaz from Alpha").props.onPress());
-    unmount(tree);
-
-    // Kept: the page opens on the edit, with Save offered.
-    tree = render(<PledgeClassScreen />);
-    expect(
-      byLabel(tree, "Pressable", "Remove Bo Diaz from Alpha"),
-    ).toHaveLength(0);
-    await act(async () => pressable(tree, "Save").props.onPress());
-    expect(h.assignClasses).toHaveBeenCalledWith([
-      expect.objectContaining({ member_id: "m-bo", pledge_class_id: null }),
-    ]);
-    unmount(tree);
-
-    // Dropped: the page opens on the roster as read.
-    tree = render(<PledgeClassScreen />);
-    expect(
-      byLabel(tree, "Pressable", "Remove Bo Diaz from Alpha"),
-    ).toHaveLength(1);
-  });
-
-  it("says a failed rename under the name and a failed move once, below", async () => {
-    h.reorderClasses.mockRejectedValue(new Error("nope"));
-    const tree = render(<PledgeClassScreen />);
-    act(() => pressable(tree, "More for Alpha").props.onPress());
-    await act(async () => pickItemMenuAction("Move down"));
-    const text = screenText(tree);
-    expect(text.split("Couldn't change Alpha").length - 1).toBe(1);
-    expect(field(tree, "Name").props.error).toBeFalsy();
-  });
-
-  it("switches who can @mention the class, saved on the flip (#6317)", async () => {
-    h.groups = [
-      {
-        id: "g-alpha",
-        name: "Alpha",
-        kind: "pledge_class",
-        pledge_class_id: "c-alpha",
-        mentionable: true,
-        member_ids: ["u-ann"],
-      },
-    ];
-    const tree = render(<PledgeClassScreen />);
-    const pin = toggle(tree, CLASS_MENTION_COPY.pledgeClass);
-    expect(pin.props.value).toBe(true);
-    await act(async () => pin.props.onValueChange(false));
-    expect(h.setMentionable).toHaveBeenCalledWith({
-      id: "g-alpha",
-      mentionable: false,
-    });
-  });
-
-  it("says web's words when the class is gone", () => {
-    vi.mocked(useLocalSearchParams).mockReturnValue({ id: "c-gone" });
-    const text = screenText(render(<PledgeClassScreen />));
-    expect(text).toContain(PLEDGE_CLASS_SETTINGS_COPY.gone);
   });
 });
 

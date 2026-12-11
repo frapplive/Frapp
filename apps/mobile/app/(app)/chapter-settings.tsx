@@ -6,7 +6,6 @@ import {
   rushPipelineAccess,
   useAiChapterSettings,
   useCustomFields,
-  usePledgeClasses,
   useRoles,
   useAiConsent,
   useCategories,
@@ -42,7 +41,6 @@ import { BACK_TO_CHAT } from "@/components/back-row";
 import { ListRow, ListSection, SectionHeader } from "@/components/list-section";
 import {
   BuildingGlyph,
-  GraduationCapGlyph,
   IdCardGlyph,
   ImageGlyph,
   LandmarkGlyph,
@@ -73,7 +71,6 @@ import {
 import { accessOptionsStateOf } from "@/lib/chat/create-channel";
 import { useCreateChannelAndOpen } from "@/lib/chat/use-create-channel-and-open";
 import { selectCategories } from "@/lib/chat/channel-list";
-import { usePledgeClassTerms } from "@/lib/directory/pledge-class";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { useChapterTab } from "@/lib/settings/chapter-tab";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -112,9 +109,9 @@ import { withSettingsHandoff } from "@/lib/links/settings-handoff";
  *
  * - **Chat**: New channel.
  * - **People**: Roles, the chapter's tiers and their roles
- *   (`app/(app)/chapter-roles.tsx`); Pledge class
- *   (`pledge-classes.tsx`) and Member fields (`member-fields.tsx`), each
- *   with web's page's rows (#6029). Adding a role sits in its tier on Roles,
+ *   (`app/(app)/chapter-roles.tsx`) and Member fields (`member-fields.tsx`),
+ *   each with web's page's rows (#6029). Pledge classes live in the
+ *   Directory's order view (#6529). Adding a role sits in its tier on Roles,
  *   as on web, so New role is no longer a row here.
  *
  * - **Modules** (#6030): a row per module, in web's rail order, each pushing
@@ -445,9 +442,8 @@ function ChapterSettingsScreen() {
               ["roles:manage", "chapter-config:view"],
               tab.permissions,
             )}
-            // Both routes refuse a council (ChapterGuard, no `@TenantKinds`),
-            // so their rows draw only where the tenant serves chapter features.
-            pledgeClasses={tab.chapterFeatures && access.pledgeClasses}
+            // The route refuses a council (ChapterGuard, no `@TenantKinds`),
+            // so its row draws only where the tenant serves chapter features.
             memberFields={tab.chapterFeatures && access.memberFields}
           />
         ) : null}
@@ -603,18 +599,15 @@ function fieldCountLabel(count: number): string {
 }
 
 /**
- * People (#6029), in web's rail order: Roles, Pledge class (titled
- * with the chapter's own word) and Member fields, each a pushed page with
- * its count, each shown only to whoever web's tab shows to.
+ * People (#6029), in web's rail order: Roles and Member fields, each a
+ * pushed page with its count, each shown only to whoever web's tab shows to.
  */
 function PeopleSection({
   canSeeRoles,
-  pledgeClasses,
   memberFields,
 }: {
   /** Roles are read for a roles manager or config viewer. */
   canSeeRoles: boolean;
-  pledgeClasses: boolean;
   memberFields: boolean;
 }) {
   const router = useRouter();
@@ -636,29 +629,9 @@ function PeopleSection({
           accessibilityHint="Opens the chapter's tiers and roles."
           onPress={() => router.push("/chapter-roles")}
         />
-        {pledgeClasses ? <PledgeClassRow glyphColor={glyphColor} /> : null}
         {memberFields ? <MemberFieldsRow glyphColor={glyphColor} /> : null}
       </ListSection>
     </>
-  );
-}
-
-/** People → Pledge class, in the chapter's own word, with how many it has. */
-function PledgeClassRow({ glyphColor }: { glyphColor: string }) {
-  const router = useRouter();
-  const { classTerm } = usePledgeClassTerms();
-  const classesQuery = usePledgeClasses();
-  const count = classesQuery.data?.length;
-  return (
-    <SettingAnchor id="pledge-class">
-      <ListRow
-        leading={<GraduationCapGlyph color={glyphColor} />}
-        label={classTerm}
-        value={count === undefined ? null : String(count)}
-        accessibilityHint="Opens the chapter's list, oldest first, and who is in each."
-        onPress={() => router.push("/pledge-classes")}
-      />
-    </SettingAnchor>
   );
 }
 

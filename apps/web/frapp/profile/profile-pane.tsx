@@ -186,10 +186,7 @@ export function ProfilePane({
     <About
       bio={profile.bio}
       facts={ownFacts({
-        profile: {
-          ...profile,
-          orderNumber: member?.order_number ?? null,
-        },
+        profile,
         phoneShown: formatPhone(profile.phone),
         className: dir.classNameOf(member?.pledge_class_id ?? null),
         classWord: dir.classWord,

@@ -90,7 +90,8 @@ export class PledgeClassController {
 
   @Put('assignments')
   @ApiOperation({
-    summary: "Set members' pledge class and order number, all or none",
+    summary:
+      "Set members' pledge class, all or none; a sent order_number is ignored (#6529)",
   })
   @ApiOkResponse({ type: MemberPledgeClassDto, isArray: true })
   @RequirePermissions(SystemPermissions.MEMBERS_ORDER)

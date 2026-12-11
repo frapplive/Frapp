@@ -214,10 +214,7 @@ export function ProfileScreen() {
   const roles = dir.heldRolesOf(member?.role_ids ?? []);
   const cut = cutChips(roles, rolesOpen);
   const facts = ownFacts({
-    profile: {
-      ...profile,
-      orderNumber: member?.order_number ?? null,
-    },
+    profile,
     phoneShown: formatPhone(profile.phone),
     className,
     classWord: dir.classWord,

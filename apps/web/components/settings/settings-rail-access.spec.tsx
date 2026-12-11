@@ -143,19 +143,6 @@ vi.mock("@/components/settings/settings-roles-tab", () => ({
   SettingsRolesTab: () => <p>Roles matrix</p>,
 }));
 
-// The pledge class tab has its own spec; here it shows what the page hands it.
-vi.mock("@/components/settings/settings-classes-tab", () => ({
-  SettingsClassesTab: (props: {
-    canManage: boolean;
-    classTerm: string;
-    orderTerm: string;
-  }) => (
-    <p>
-      {`classes tab: ${props.canManage ? "can manage" : "read only"}, ${props.classTerm}, ${props.orderTerm}`}
-    </p>
-  ),
-}));
-
 const { SettingsPage } = await import("./settings-page");
 
 function tabNames() {
@@ -217,7 +204,6 @@ describe("Settings shows each viewer what they can use", () => {
       "Plan and billing",
       "Logs",
       "Roles",
-      "Pledge class",
       "Member fields",
       ...MODULE_ROWS,
     ]);
@@ -414,36 +400,15 @@ describe("Settings shows each viewer what they can use", () => {
   });
 
   it("lands a deep link to a tab the viewer lacks on the first tab they have", () => {
-    // `members:order` comes with `roles:manage` (#6529's migration).
     permissions.current = ["roles:manage", "members:order"];
     search.current = "tab=events";
     render(<SettingsPage />);
-    expect(tabNames()).toEqual(["Roles", "Pledge class"]);
+    // #6529: the pledge class tab went; the Directory holds the classes.
+    expect(tabNames()).toEqual(["Roles"]);
     expect(screen.getByRole("tab", { name: "Roles" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-  });
-
-  it("names the pledge class tab in the chapter's own word", () => {
-    permissions.current = ["roles:manage", "members:order"];
-    currentChapter.current = {
-      ...currentChapter.current,
-      vocabulary: { class: "Line" },
-    } as typeof currentChapter.current;
-    render(<SettingsPage />);
-    expect(tabNames()).toEqual(["Roles", "Line"]);
-  });
-
-  it("opens the pledge class tab writable for a members:order holder, in the chapter's words", () => {
-    permissions.current = ["roles:manage", "members:order"];
-    search.current = "tab=classes";
-    render(<SettingsPage />);
-    expect(
-      screen.getByText(
-        "classes tab: can manage, Pledge class, Fraternal order",
-      ),
-    ).toBeInTheDocument();
   });
 
   it("hides a tool whose module the chapter switched off", () => {

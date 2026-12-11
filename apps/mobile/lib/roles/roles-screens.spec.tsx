@@ -461,9 +461,10 @@ describe("Chapter settings (#4074)", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  // #6029: People holds web's three pages, each with its count; a role is
-  // added in its tier on Roles, so New role is no longer a row.
-  it("lists Roles, Pledge class and Member fields under People", () => {
+  // #6029: People holds web's pages, each with its count; a role is added in
+  // its tier on Roles, so New role is no longer a row. The pledge classes
+  // left for the Directory's order view (#6529).
+  it("lists Roles and Member fields under People, and no Pledge class", () => {
     h.permissions = [
       "roles:manage",
       "members:order",
@@ -478,15 +479,14 @@ describe("Chapter settings (#4074)", () => {
     );
     expect(pressable(tree, "Roles")).toBeDefined();
     expect(text).not.toContain("Roles and groups");
-    expect(text).toContain(classTerm);
+    expect(text).not.toContain(classTerm);
     expect(text).toContain("Member fields");
     expect(text).toContain("No fields");
     expect(text).not.toContain("New role");
     const push = vi.mocked(useRouter().push);
     push.mockClear();
-    act(() => pressable(tree, classTerm).props.onPress());
     act(() => pressable(tree, "Member fields").props.onPress());
-    expect(push.mock.calls).toEqual([["/pledge-classes"], ["/member-fields"]]);
+    expect(push.mock.calls).toEqual([["/member-fields"]]);
   });
 
   it("offers no New channel without both channel permissions", () => {
@@ -495,7 +495,7 @@ describe("Chapter settings (#4074)", () => {
     expect(text).not.toContain("New channel");
   });
 
-  it("shows Pledge class only to a roles manager, and Member fields only to a config viewer", () => {
+  it("shows Member fields only to a config viewer", () => {
     h.permissions = ["roles:manage", "members:view"];
     expect(screenText(render(<ChapterSettingsScreen />))).not.toContain(
       "Member fields",
