@@ -53,10 +53,30 @@ describe("the composer model", () => {
   });
 
   it("says the need only once it was pressed for, and the hold over it", () => {
-    expect(at({ needs: "n" }).status).toBeNull();
-    expect(at({ needs: "n", needsSaid: true }).status).toBe("n");
-    expect(at({ needs: "n", needsSaid: true, hold: "h" }).status).toBe("h");
-    expect(at({ held: "why" }).status).toBe("why");
+    expect(at({ needs: "n" }).status).toEqual([]);
+    expect(at({ needs: "n", needsSaid: true }).status).toEqual(["n"]);
+    expect(at({ needs: "n", needsSaid: true, hold: "h" }).status).toEqual([
+      "h",
+      "n",
+    ]);
+    expect(at({ held: "why" }).status).toEqual(["why"]);
+    // A refused forward stays said while a hold comes and goes.
+    expect(
+      at({ target: "forward", held: "refused", hold: "h" }).status,
+    ).toEqual(["h", "refused"]);
+  });
+
+  it("says a grey Send's reason only while it is still the reason", () => {
+    const uploading = COMPOSER_WORDS.stillUploading;
+    expect(
+      at({ text: "hi", files: 1, uploading: true, said: uploading }).status,
+    ).toEqual([uploading]);
+    // The photo landed: Send is ready and the line goes.
+    expect(at({ text: "hi", files: 1, said: uploading }).status).toEqual([]);
+    // Nothing written, then a photo picked.
+    expect(at({ files: 1, said: COMPOSER_WORDS.nothingToSend }).status).toEqual(
+      [],
+    );
   });
 
   it("makes the plus a menu, the GIF picker itself, or nothing", () => {

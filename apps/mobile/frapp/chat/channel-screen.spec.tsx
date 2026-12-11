@@ -776,7 +776,7 @@ describe("a channel on the phone", () => {
 
     state.chat = { ...state.chat, draft: "On my way" };
     await draw();
-    expect(send().props.disabled).toBe(false);
+    expect(send().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith("On my way", {
       replyToId: null,
@@ -1042,7 +1042,7 @@ describe("a channel on the phone", () => {
         node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
     )!;
     // The tap is held still; the long-press and the spoken action aren't.
-    expect(chip.props.disabled).toBe(false);
+    expect(chip.props.disabled).toBeFalsy();
     expect(chip.props.onPress).toBeUndefined();
     expect(chip.props.accessibilityState).toMatchObject({ disabled: true });
     await act(async () =>

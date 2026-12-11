@@ -15,7 +15,8 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
   COMPOSER_STATES,
-  COMPOSER_STATE_WORDS,
+  composerStateSends,
+  composerStateTarget,
   type ComposerState,
 } from "@repo/chat-core/composer-states";
 import { composerAnatomy } from "@repo/theme/tokens";
@@ -682,34 +683,13 @@ describe("emoji in people's names (#6796)", () => {
  * here, in the required test job.
  */
 describe("web's composer against the shared composer states", () => {
-  const W = COMPOSER_STATE_WORDS;
-  const targetOf = (
-    kind: ComposerState["input"]["target"],
-  ): ComposerTarget | null =>
-    kind === "edit"
-      ? { kind: "edit", messageId: "m1", text: W.edited }
-      : kind === "forward"
-        ? {
-            kind: "forward",
-            messageId: "m2",
-            name: W.forwardName,
-            text: W.forwardLine,
-          }
-        : kind === "reply"
-          ? {
-              kind: "reply",
-              messageId: "m3",
-              name: W.replyName,
-              text: W.forwardLine,
-            }
-          : null;
-
   const drawState = async (s: ComposerState) => {
     const { input } = s;
     const handlers = {
       onSend: vi.fn(),
       onSaveEdit: vi.fn(async () => undefined),
       onForward: vi.fn(async () => undefined),
+      onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
     };
     hooks.gifs = { available: input.adds.gif, provider: "KLIPY" };
@@ -719,7 +699,7 @@ describe("web's composer against the shared composer states", () => {
         placeholder="Message # general"
         draft={input.target === "edit" ? "" : input.text}
         onDraftChange={() => undefined}
-        target={targetOf(input.target)}
+        target={composerStateTarget(input.target)}
         onTyping={() => undefined}
         hold={input.hold}
         needs={input.needs}
@@ -729,6 +709,13 @@ describe("web's composer against the shared composer states", () => {
         {...handlers}
       />,
     );
+    // An edit opens on the message's words; the state's are typed over them.
+    if (input.target === "edit") {
+      fireEvent.change(
+        screen.getByRole("textbox", { name: "Message # general" }),
+        { target: { value: input.text } },
+      );
+    }
     if (input.files > 0) {
       fireEvent.change(fileInput(), {
         target: {
@@ -789,14 +776,22 @@ describe("web's composer against the shared composer states", () => {
       );
 
       await userEvent.setup().click(button);
-      const went =
-        handlers.onSend.mock.calls.length +
-        handlers.onSaveEdit.mock.calls.length +
-        handlers.onForward.mock.calls.length +
-        handlers.onCancelTarget.mock.calls.length;
+      const calls = {
+        send: handlers.onSend,
+        save: handlers.onSaveEdit,
+        forward: handlers.onForward,
+        minutes: handlers.onSendMinutes,
+      };
+      const went = Object.values(calls).reduce(
+        (sum, handler) => sum + handler.mock.calls.length,
+        0,
+      );
       switch (s.expect.press) {
         case "send":
-          expect(went).toBeGreaterThan(0);
+          expect(
+            calls[composerStateSends(s.input.target)],
+          ).toHaveBeenCalledOnce();
+          expect(went).toBe(1);
           break;
         case "needs":
           expect(went).toBe(0);

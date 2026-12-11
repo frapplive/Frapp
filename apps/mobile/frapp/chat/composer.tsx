@@ -233,11 +233,10 @@ export function Composer({
   const targetKey = target
     ? `${target.kind}:${target.kind === "minutes" ? target.meetingId : target.messageId}`
     : null;
-  const [held, setHeld] = useState<{
-    of: string | null;
-    line: string;
-  } | null>(null);
+  const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
   const heldLine = held && held.of === targetKey ? held.line : null;
+  // What a press on a grey Send said; drawn only while it is still why.
+  const [said, setSaid] = useState<string | null>(null);
   // A forward or an edit on its way. While a forward is out the field and
   // its remove wait for the answer, so a remove pressed then never looks
   // like a cancel the request didn't hear, and words written meanwhile
@@ -285,6 +284,7 @@ export function Composer({
     text,
     write: (body) => {
       setHeld(null);
+      setSaid(null);
       if (editing) {
         setEdit((was) => (was ? { ...was, text: body } : was));
       } else {
@@ -327,6 +327,7 @@ export function Composer({
     busy,
     sending,
     held: heldLine,
+    said,
     error,
     dragging: false,
     adds: {
@@ -351,7 +352,7 @@ export function Composer({
         setNeedsSaid(true);
         return;
       case "say":
-        setHeld({ of: targetKey, line: model.send.why ?? "" });
+        setSaid(model.send.why);
         return;
       case "send":
         break;
@@ -431,6 +432,7 @@ export function Composer({
         .finally(() => setSending(null));
       return;
     }
+    setSaid(null);
     onSend({
       body: list.bodyFor(shown),
       mentionPicks: list.picksFor(shown),
@@ -591,7 +593,7 @@ export function Composer({
         accessibilityRole="alert"
         style={styles.hold}
       >
-        {model.status}
+        {model.status.join("\n")}
       </Text>
     ),
     box: (
@@ -625,7 +627,7 @@ export function Composer({
                     styles.plusHeld,
                 ]}
               >
-                <Symbol name="plus" tint={color.textMuted} />
+                <Symbol name={anatomy.glyph.plus} tint={color.textMuted} />
               </Pressable>
             </View>
           ) : null}
@@ -673,7 +675,10 @@ export function Composer({
           open={pickingGif}
           onClose={() => setPickingGif(false)}
           provider={gif.provider}
-          onPick={gif.send}
+          onPick={(picked) => {
+            setSaid(null);
+            gif.send(picked);
+          }}
         />
       ) : null}
     </View>

@@ -42,6 +42,13 @@ export type ComposerInput = {
   sending: "forward" | "edit" | null;
   /** Why the last press didn't go (a held slash command, a refused forward). */
   held: string | null;
+  /**
+   * What a press on a grey Send said (`send.why` at the time). Shown only
+   * while it is still why Send is grey, so "Still uploading" goes when the
+   * photo lands and "Nothing to send" when a photo is picked. The shell
+   * forgets it once a send goes.
+   */
+  said: string | null;
   /** A send the outbox refused, in plain words (the phone's channel). */
   error: string | null;
   /** Files dragged over the conversation (web). */
@@ -67,7 +74,7 @@ export type ComposerBoxPart = "plus" | "field" | "send";
 /**
  * What a press on Send does: `send` sends (or saves, or forwards); `needs`
  * says what the send still needs until it is met; `say` says `send.why`
- * under the box (nothing written, a photo still going up); `wait` does
+ * over the box (nothing written, a photo still going up); `wait` does
  * nothing, because the reason is already showing or something is on its way.
  */
 export type SendPress = "send" | "needs" | "say" | "wait";
@@ -91,8 +98,12 @@ export type ComposerModel = {
     glyph: "send" | "save";
     label: string;
   };
-  /** The one line over the box: a hold, what a send needs, or why the last press didn't go. */
-  status: string | null;
+  /**
+   * The lines over the box, each once: a hold, what a send needs, why a
+   * press on a grey Send didn't go, and why the last send didn't (a refused
+   * forward stays said while a hold comes and goes).
+   */
+  status: readonly string[];
   parts: readonly ComposerPart[];
   box: readonly ComposerBoxPart[];
 };
@@ -136,17 +147,23 @@ export function composerModel(input: ComposerInput): ComposerModel {
         ? "gif"
         : null;
 
-  const status =
-    input.hold ??
-    (input.needs && input.needsSaid ? input.needs : null) ??
-    input.held;
+  const status = [
+    ...new Set(
+      [
+        input.hold,
+        input.needs && input.needsSaid ? input.needs : null,
+        input.said !== null && input.said === why ? input.said : null,
+        input.held,
+      ].filter((line): line is string => Boolean(line)),
+    ),
+  ];
 
   const parts: ComposerPart[] = [];
   if (input.dragging && adds && input.adds.photos) parts.push("drop");
   if (input.error) parts.push("error");
   if (files > 0) parts.push("staged");
   if (input.target) parts.push("target");
-  if (status) parts.push("status");
+  if (status.length > 0) parts.push("status");
   parts.push("box");
 
   return {
@@ -181,6 +198,7 @@ export const COMPOSER_AT_REST: ComposerInput = {
   busy: false,
   sending: null,
   held: null,
+  said: null,
   error: null,
   dragging: false,
   adds: { photos: false, gif: false, forms: 0 },

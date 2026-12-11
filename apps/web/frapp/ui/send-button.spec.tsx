@@ -38,6 +38,12 @@ describe("Send on web", () => {
     expect(button.className).toContain(
       `fr:text-${kebab(composerAnatomy.send.on)}`,
     );
+    expect(button.className).toContain(
+      `fr:hover:bg-${kebab(composerAnatomy.send.fillHover)}`,
+    );
+    expect(button.className).toContain(
+      `fr:rounded-${composerAnatomy.sendCorner}`,
+    );
     expect(button).toHaveAttribute("data-glyph", composerAnatomy.glyph.send);
   });
 

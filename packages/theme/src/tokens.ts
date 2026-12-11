@@ -895,7 +895,9 @@ export const composerAnatomy = {
   /** Send's fill and glyph colour, ready and grey (Paul, 2026-11-28), by colour name. */
   send: {
     fill: "mainButton",
+    /** Under a pointer (web) and under a finger (the phone). */
     fillHover: "mainButtonHover",
+    fillPressed: "mainButtonPressed",
     on: "onMainButton",
     fillOff: "fillActive",
     onOff: "textOff",

@@ -291,7 +291,9 @@ export function Composer({
   const staged = useStagedFiles(uploadTo);
   const gifs = useGifAvailability();
   const [held, setHeld] = useState<string | null>(null);
-  // Said under the box once Send was pressed without it, until it is met.
+  // What a press on a grey Send said; drawn only while it is still why.
+  const [said, setSaid] = useState<string | null>(null);
+  // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
   const editing = target?.kind === "edit" ? target : null;
@@ -367,6 +369,7 @@ export function Composer({
     busy,
     sending: saving ? (carrying ? "forward" : "edit") : null,
     held,
+    said,
     error: null,
     dragging,
     adds: {
@@ -406,6 +409,7 @@ export function Composer({
 
   const write = (next: string) => {
     setHeld(null);
+    setSaid(null);
     if (editing) setEditText(next);
     else {
       onDraftChange(next);
@@ -435,7 +439,7 @@ export function Composer({
         setNeedsSaid(true);
         return;
       case "say":
-        setHeld(model.send.why);
+        setSaid(model.send.why);
         return;
       case "send":
         break;
@@ -510,6 +514,8 @@ export function Composer({
       return;
     }
     if (onSend(sent, staged.ready, mention.picksFor(shown)) !== false) {
+      setHeld(null);
+      setSaid(null);
       refreshTaskMentions(sent);
       onDraftChange("");
       staged.clear();
@@ -519,6 +525,7 @@ export function Composer({
 
   const addFiles = (picked: readonly File[]) => {
     setHeld(null);
+    setSaid(null);
     staged.add(picked);
     field.current?.focus();
   };
@@ -535,6 +542,7 @@ export function Composer({
 
   const sendGif = (gif: Parameters<typeof gifToSend>[0]) => {
     onSendGif?.(gifToSend(gif, gifs.provider));
+    setSaid(null);
     requestAnimationFrame(() => field.current?.focus());
   };
 
@@ -865,14 +873,18 @@ export function Composer({
       </div>
     ) : null,
     status: (
-      <p
+      <div
         key="status"
         data-part="status"
         role="status"
-        className="fr:m-0 fr:mb-composer-lines fr:pl-5 fr:text-meta fr:text-text-muted"
+        className="fr:mb-composer-lines fr:pl-5"
       >
-        {model.status}
-      </p>
+        {model.status.map((line) => (
+          <p key={line} className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {line}
+          </p>
+        ))}
+      </div>
     ),
     // Always the same wrapper, so the field never remounts (losing its
     // focus and cursor) when GIFs become available or a thread goes

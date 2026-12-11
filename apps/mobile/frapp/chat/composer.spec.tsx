@@ -1,3 +1,4 @@
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
@@ -12,6 +13,14 @@ const state = vi.hoisted(() => ({
   permissions: ["polls:create"] as string[] | undefined,
   permissionsFailed: false,
   modules: "ready" as "ready" | "loading" | "offline" | "error",
+  // The home bar's inset (#7626: the composer owns its bottom edge).
+  inset: 0,
+}));
+
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaProvider: "SafeAreaProvider",
+  SafeAreaView: "SafeAreaView",
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: state.inset, left: 0 }),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -122,10 +131,10 @@ import {
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
 import { Symbol } from "@/frapp/ui/symbol";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   COMPOSER_STATES,
-  COMPOSER_STATE_WORDS,
+  composerStateSends,
+  composerStateTarget,
   type ComposerState,
 } from "@repo/chat-core/composer-states";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
@@ -476,7 +485,7 @@ describe("the composer's plus on the phone", () => {
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe("Add someone first");
     // Grey, but still takes the press that says why.
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     expect(said()).toHaveLength(0);
     await press(COMPOSER_WORDS.send);
     expect(onSend).not.toHaveBeenCalled();
@@ -484,7 +493,7 @@ describe("the composer's plus on the phone", () => {
     // Met: the line goes and Send sends.
     await draw({ draft: "Rides at six?", needs: null, onSend });
     expect(said()).toHaveLength(0);
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(onSend).toHaveBeenCalledTimes(1);
   });
@@ -516,7 +525,7 @@ describe("the composer's plus on the phone", () => {
 
   it("sends photos with no words, and waits while one is still going up", async () => {
     await draw({ attach: attachOf({ photos: [photo("p1")] }) });
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
 
     await draw({ attach: attachOf({ photos: [photo("p1", "uploading")] }) });
     const [going] = byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)));
@@ -524,7 +533,7 @@ describe("the composer's plus on the phone", () => {
     expect(going!.props.style).toEqual(
       expect.arrayContaining([{ opacity: opacity.away }]),
     );
-    // Grey, and a press says why under the box (#7626, as web's).
+    // Grey, and a press says why over the box (#7626, as web's).
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe(
       COMPOSER_WORDS.stillUploading,
@@ -857,7 +866,7 @@ describe("a message waiting to be forwarded on the phone", () => {
     const onSend = vi.fn();
     const onCancelTarget = vi.fn();
     await draw({ onForward, onSend, onCancelTarget });
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(onForward).toHaveBeenCalledWith("m1", "", []);
     // Never as a message of its own.
@@ -882,7 +891,7 @@ describe("a message waiting to be forwarded on the phone", () => {
       0,
     );
     // A photo still going up doesn't hold a forward, which carries none.
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     // Drawn again once nothing waits.
     await draw({ attach, target: null });
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
@@ -1065,7 +1074,7 @@ describe("minutes waiting to be sent on the phone", () => {
     const onSend = vi.fn();
     const onCancelTarget = vi.fn();
     await draw({ onSendMinutes, onForward, onSend, onCancelTarget });
-    expect(sendButton().props.disabled).toBe(false);
+    expect(sendButton().props.disabled).toBeFalsy();
     await press(COMPOSER_WORDS.send);
     expect(onSendMinutes).toHaveBeenCalledWith("meeting-1", "", []);
     expect(onForward).not.toHaveBeenCalled();
@@ -1381,34 +1390,13 @@ describe("the phone's composer against the shared composer states", () => {
     tree = undefined;
   });
 
-  const W = COMPOSER_STATE_WORDS;
-  const targetOf = (
-    kind: ComposerState["input"]["target"],
-  ): ComposerTarget | null =>
-    kind === "edit"
-      ? { kind: "edit", messageId: "m1", text: W.edited }
-      : kind === "forward"
-        ? {
-            kind: "forward",
-            messageId: "m2",
-            name: W.forwardName,
-            text: W.forwardLine,
-          }
-        : kind === "reply"
-          ? {
-              kind: "reply",
-              messageId: "m3",
-              name: W.replyName,
-              text: W.forwardLine,
-            }
-          : null;
-
   const drawState = async (s: ComposerState) => {
     const { input } = s;
     const handlers = {
       onSend: vi.fn(),
       onSaveEdit: vi.fn(async () => undefined),
       onForward: vi.fn(async () => undefined),
+      onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
     };
     const attach = attachOf({
@@ -1433,7 +1421,7 @@ describe("the phone's composer against the shared composer states", () => {
           needs={input.needs}
           busy={input.busy}
           attach={attach}
-          target={targetOf(input.target)}
+          target={composerStateTarget(input.target)}
           {...handlers}
         />
       </FrappUi>
@@ -1441,6 +1429,15 @@ describe("the phone's composer against the shared composer states", () => {
     await act(async () => {
       tree = create(ui);
     });
+    // An edit opens on the message's words; the state's are typed over them.
+    if (input.target === "edit") {
+      const field = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === "composer-field",
+      );
+      await act(async () => field.props.onChangeText(input.text));
+    }
     return handlers;
   };
   const inOrder = (ids: readonly string[]) =>
@@ -1479,18 +1476,30 @@ describe("the phone's composer against the shared composer states", () => {
       expect(send().findByType(Symbol).props.name).toBe(
         composerAnatomy.glyph[s.expect.glyph],
       );
-      expect(send().props.disabled).toBe(s.expect.press === "wait");
+      // Only an inert Send sets `disabled`, which React Native would read
+      // over `accessibilityState` (#7626 review).
+      expect(send().props.disabled).toBe(
+        s.expect.press === "wait" ? true : undefined,
+      );
 
       await act(async () => send().props.onPress());
       const said = screenText(tree!);
-      const went =
-        handlers.onSend.mock.calls.length +
-        handlers.onSaveEdit.mock.calls.length +
-        handlers.onForward.mock.calls.length +
-        handlers.onCancelTarget.mock.calls.length;
+      const calls = {
+        send: handlers.onSend,
+        save: handlers.onSaveEdit,
+        forward: handlers.onForward,
+        minutes: handlers.onSendMinutes,
+      };
+      const went = Object.values(calls).reduce(
+        (sum, handler) => sum + handler.mock.calls.length,
+        0,
+      );
       switch (s.expect.press) {
         case "send":
-          expect(went).toBeGreaterThan(0);
+          expect(
+            calls[composerStateSends(s.input.target)],
+          ).toHaveBeenCalledOnce();
+          expect(went).toBe(1);
           break;
         case "needs":
           expect(went).toBe(0);
@@ -1506,4 +1515,58 @@ describe("the phone's composer against the shared composer states", () => {
       }
     },
   );
+});
+
+/**
+ * The composer's own edges on the phone (#7626): the anatomy's gap over its
+ * first part, and under the box the home bar's inset with the keyboard down
+ * or one gap over the keyboard with it up (an iPhone here). The screens it
+ * sits in add nothing.
+ */
+describe("the phone composer's edges", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    state.inset = 0;
+    vi.mocked(Keyboard.isVisible).mockReturnValue(false);
+  });
+  const wrap = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Composer
+            placeholder="Message # Brothers"
+            draft=""
+            onDraft={vi.fn()}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={null}
+          />
+        </FrappUi>,
+      );
+    });
+    const node = tree!.root.find(
+      (n) => typeof n.type === "string" && n.props.testID === "composer",
+    );
+    return Object.assign({}, ...[node.props.style].flat(2)) as Record<
+      string,
+      unknown
+    >;
+  };
+
+  it("sits clear of the home bar with the keyboard down", async () => {
+    state.inset = 34;
+    const style = await wrap();
+    expect(style.paddingBottom).toBe(34);
+    expect(style.paddingTop).toBe(composerAnatomy.above);
+  });
+
+  it("rests one gap over an iPhone's keyboard, the home bar's inset dropped", async () => {
+    state.inset = 34;
+    vi.mocked(Keyboard.isVisible).mockReturnValue(true);
+    const style = await wrap();
+    expect(style.paddingBottom).toBe(composerAnatomy.edge);
+  });
 });

@@ -383,7 +383,7 @@ describe("a new message on the phone", () => {
       await write("Rides at six?");
       expect(sendButton().props.accessibilityState.disabled).toBe(true);
       // Grey, but it still takes the press that says why.
-      expect(sendButton().props.disabled).toBe(false);
+      expect(sendButton().props.disabled).toBeFalsy();
       expect(screenText(tree!)).not.toContain(NEW_MESSAGE_WORDS.needsSomeone);
       await press(COMPOSER_WORDS.send);
       expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.needsSomeone);

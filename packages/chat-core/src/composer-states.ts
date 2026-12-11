@@ -5,13 +5,16 @@ import {
   type ComposerPart,
   type SendPress,
 } from "./composer-model";
+import type { ComposerTarget } from "./composer-target";
 
 /**
  * The composer's state contract (#7626, layer 1 of the drift check; Paul
  * picked "Block the merge", 2026-12-10). One list of states, each with what
  * any composer must draw in it. `composer-model.spec.ts` checks the model
- * against it, and each app's `chat/composer-states.spec.tsx` draws its own
- * shell in every state and checks the same parts, order, Send state, press
+ * against it, and each app's composer spec (web's
+ * `apps/web/frapp/chat/composer-files.spec.tsx`, the phone's
+ * `apps/mobile/frapp/chat/composer.spec.tsx`) draws its own shell in every
+ * state and checks the same parts, order, Send state, press
  * and glyph, read from here. They run in the required test jobs, so a shell
  * that drifts from the other can't merge.
  *
@@ -41,11 +44,65 @@ export const COMPOSER_STATE_WORDS = {
   replyName: "Alex",
   forwardName: "Sam",
   forwardLine: "The house meeting moved to Sunday.",
+  minutesName: "Chapter meeting",
   hold: "You're offline. This reply sends when you're back.",
   needs: "Add someone to send this to.",
 } as const;
 
 const W = COMPOSER_STATE_WORDS;
+
+/**
+ * What waits above the field in a state, built once for both apps' specs.
+ * An edit opens on words other than the state's, so its Send is a real
+ * save, not an unchanged one that only closes.
+ */
+export function composerStateTarget(
+  kind: ComposerInput["target"],
+): ComposerTarget | null {
+  switch (kind) {
+    case "edit":
+      return { kind: "edit", messageId: "m1", text: W.typed };
+    case "forward":
+      return {
+        kind: "forward",
+        messageId: "m2",
+        name: W.forwardName,
+        text: W.forwardLine,
+      };
+    case "reply":
+      return {
+        kind: "reply",
+        messageId: "m3",
+        name: W.replyName,
+        text: W.forwardLine,
+      };
+    case "minutes":
+      return {
+        kind: "minutes",
+        meetingId: "e1",
+        name: W.minutesName,
+        text: W.forwardLine,
+      };
+    case null:
+      return null;
+  }
+}
+
+/**
+ * Which handler a ready Send calls in a state: Save for an edit, Forward
+ * (or Send to a channel) for what is carried, Send otherwise.
+ */
+export function composerStateSends(
+  kind: ComposerInput["target"],
+): "save" | "forward" | "minutes" | "send" {
+  return kind === "edit"
+    ? "save"
+    : kind === "forward"
+      ? "forward"
+      : kind === "minutes"
+        ? "minutes"
+        : "send";
+}
 
 function state(
   name: string,

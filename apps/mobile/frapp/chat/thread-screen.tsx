@@ -472,7 +472,8 @@ function ReplyLine({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  list: { paddingTop: space[1.5], paddingBottom: space[2] },
+  // No foot: the composer owns the gap over it (`composerAnatomy.above`, #7626).
+  list: { paddingTop: space[1.5] },
   center: {
     flex: 1,
     justifyContent: "center",

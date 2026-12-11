@@ -566,7 +566,7 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(onForward).not.toHaveBeenCalled();
   });
 
-  it("stays waiting with its note when it couldn't be forwarded, and says why under the field", async () => {
+  it("stays waiting with its note when it couldn't be forwarded, and says why over the field", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
       throw Object.assign(new Error("gone"), { status: 404 });

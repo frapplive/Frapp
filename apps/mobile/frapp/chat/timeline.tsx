@@ -497,7 +497,10 @@ function NewPill({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  content: { paddingVertical: space[2] },
+  // The inverted list's content is flipped: its top padding is the foot,
+  // which the composer owns (`composerAnatomy.above`, #7626), so only the
+  // head keeps room.
+  content: { paddingBottom: space[2] },
   top: { gap: space[2], paddingTop: space[2] },
   olderFailed: {
     flexDirection: "row",

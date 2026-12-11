@@ -44,7 +44,10 @@ export function SendButton({
       accessibilityLabel={label}
       accessibilityHint={why ?? undefined}
       accessibilityState={{ disabled: !ready }}
-      disabled={inert}
+      // Only an inert Send sets `disabled`: React Native's Pressable writes
+      // it over `accessibilityState.disabled`, so a grey Send that still
+      // takes a press would otherwise be read as enabled.
+      disabled={inert || undefined}
       hitSlop={SEND_REACH}
       onPress={onPress}
       testID="send-button"
@@ -54,7 +57,7 @@ export function SendButton({
           backgroundColor: !ready
             ? color[FILL.fillOff]
             : pressed
-              ? color.mainButtonPressed
+              ? color[FILL.fillPressed]
               : color[FILL.fill],
         },
       ]}

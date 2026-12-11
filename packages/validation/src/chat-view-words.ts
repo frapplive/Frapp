@@ -310,7 +310,7 @@ export const COMPOSER_WORDS = {
   forwarding: "Forwarding a message",
   forwardingFrom: "Forwarding a message from",
   stopForwarding: "Don't forward",
-  /** Under the field while a forward waits offline: it has no outbox. */
+  /** Over the field while a forward waits offline: it has no outbox. */
   forwardOffline:
     "You're offline. You can forward this once you're back online.",
   /** Said in place of the field where the member can't post (R15Messages). */

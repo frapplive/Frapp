@@ -1184,7 +1184,7 @@ describe("a message on the phone, in the new look", () => {
         expect(addOf(drawn)).toHaveLength(0);
         const [chip] = chipsOf(drawn);
         // Lesson 100: a disabled Pressable drops its long-press too.
-        expect(chip!.props.disabled).toBe(false);
+        expect(chip!.props.disabled).toBeFalsy();
         act(() => chip!.props.onLongPress());
         expect(seeReactions).toHaveBeenCalledWith("m1", "reaction:👍");
       });
