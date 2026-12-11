@@ -48,6 +48,27 @@ function askCardStatesKey(chapterId: string | null | undefined, ids: string) {
   return ["ai", "ask-card-states", chapterId, ids] as const;
 }
 
+/**
+ * `now` with what one states answer for `openKey` says ended; `now` itself
+ * when it says nothing new. A card it leaves out is no longer the asker's.
+ */
+function endsWith(
+  now: ReadonlyMap<string, AskCardEnding>,
+  openKey: string,
+  items: readonly { id: string; state: AskCardState }[],
+): ReadonlyMap<string, AskCardEnding> {
+  const told = new Map(items.map((item) => [item.id, item.state]));
+  let next: Map<string, AskCardEnding> | null = null;
+  for (const id of openKey.split(",")) {
+    if (now.has(id)) continue;
+    const state = told.get(id);
+    if (state === "pending") continue;
+    next ??= new Map(now);
+    next.set(id, state ?? "gone");
+  }
+  return next ?? now;
+}
+
 export function useAskCards(ids: readonly string[]): {
   byId: ReadonlyMap<string, AiSuggestion>;
   ends: ReadonlyMap<string, AskCardEnding>;
@@ -75,7 +96,6 @@ export function useAskCards(ids: readonly string[]): {
     () => ids.filter((id) => !listed.has(id)).sort(),
     [ids, listed],
   );
-  const missingKey = missing.join(",");
 
   // Ends are kept once known, so a fold doesn't flicker back to a card
   // while the next read of the list or the states is under way, and a card
@@ -96,11 +116,13 @@ export function useAskCards(ids: readonly string[]): {
   const { refetch: refetchList } = list;
   const listReady = list.isSuccess && !list.isFetching;
   const listedOnce = useRef<string | null>(null);
+  const [listedFor, setListedFor] = useState<string | null>(null);
   useEffect(() => {
     if (!openKey || !listReady) return;
     if (listedOnce.current === openKey) return;
     listedOnce.current = openKey;
-    void refetchList();
+    // Settled either way: a read cut short still lets the states be asked.
+    void refetchList().finally(() => setListedFor(openKey));
   }, [openKey, listReady, refetchList]);
 
   // Where each card still missing after that stands now. Kept apart from
@@ -128,8 +150,7 @@ export function useAskCards(ids: readonly string[]): {
       )
         ? STATES_REREAD_MS
         : false,
-    enabled:
-      !!openKey && !!chapterId && listReady && listedOnce.current === openKey,
+    enabled: !!openKey && !!chapterId && listReady && listedFor === openKey,
   });
 
   // A card the server says still waits comes back whole when the asker can
@@ -170,23 +191,14 @@ export function useAskCards(ids: readonly string[]): {
   }, [waitingKey, listReady, list.dataUpdatedAt, statesAt, refetchList]);
   const stuck = !!waitingKey && listReady && list.dataUpdatedAt > statesAt;
 
-  const statesData = states.data;
-  const statesFresh = states.isSuccess && !states.isFetching;
-  useEffect(() => {
-    if (!statesData || !statesFresh || !openKey) return;
-    const told = new Map(statesData.items.map((item) => [item.id, item.state]));
-    setEnds((now) => {
-      let next: Map<string, AskCardEnding> | null = null;
-      for (const id of openKey.split(",")) {
-        if (now.has(id)) continue;
-        const state = told.get(id);
-        if (state === "pending") continue;
-        next ??= new Map(now);
-        next.set(id, state ?? "gone");
-      }
-      return next ?? now;
-    });
-  }, [statesData, statesFresh, openKey]);
+  // Each states answer, once: what it says ended is kept (adjusted while
+  // rendering, as React's "storing information from previous renders" does).
+  const [readStatesAt, setReadStatesAt] = useState(0);
+  if (states.data && openKey && statesAt !== readStatesAt) {
+    setReadStatesAt(statesAt);
+    const next = endsWith(ends, openKey, states.data.items);
+    if (next !== ends) setEnds(next);
+  }
 
   const { refetch: refetchStates } = states;
   const retry = useCallback(() => {
