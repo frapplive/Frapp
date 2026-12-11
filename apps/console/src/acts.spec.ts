@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { RoadmapData } from "../web/routes.js";
+import type { CommentsData, ItemData, ItemPress, NewIssueData, RoadmapData } from "../web/routes.js";
 
 import type { Db } from "./db.js";
 import { GithubRefused, type Granted } from "./github-app.js";
@@ -44,36 +44,57 @@ async function signedIn(items: Stored[], granted?: Granted | null, connected = t
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
+  /** A write as the React pages send it (web/api.ts `postForm`): asked in JSON, told in place. */
+  const origin = running.origin;
+  const postJson = async (path: string, form: Record<string, string>) => {
+    const response = await browser.post(path, { csrf, ...form }, { Origin: origin, Accept: "application/json" });
+    return { status: response.status, body: (await response.json()) as Record<string, unknown>, location: response.headers.get("location") };
+  };
+  /** What an item's React page reads (#7400): every word it shows. */
+  const item = async (number: number) => (await (await browser.get(`/issues/${number}.json`)).json()) as ItemData;
+  const commentsOf = async (number: number) => (await (await browser.get(`/issues/${number}/comments.json`)).json()) as CommentsData;
+  const newIssue = async () => (await (await browser.get("/issues/new.json")).json()) as NewIssueData;
   const audited = async () =>
     (await db.query<{ action: string; detail: Record<string, unknown> }>("select action, detail from console.audit_log where action not in ('sign_in') order by id")).rows;
-  return { db, page, post, audited, logs: running.logs, origin: running.origin, ...github };
+  return { db, page, post, postJson, item, commentsOf, newIssue, audited, logs: running.logs, origin, ...github };
 }
+
+/** Every press an item's page offers, wherever it sits. */
+const pressesOf = (data: ItemData): ItemPress[] => [
+  ...(data.now?.presses ?? []),
+  ...[...data.state, ...(data.pulls?.rows ?? []), ...(data.merge?.rows ?? []), ...(data.agents?.rows ?? [])].flatMap((row) => row.presses),
+];
+/** The words of an item's State block. */
+const stateText = (data: ItemData) => data.state.map((row) => `${row.mark?.word ?? ""} ${row.title}`).join(" · ");
 
 const NEW = { title: "Long channel names push the header buttons off screen", text: "On a narrow phone the buttons leave the screen.", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" };
 
 describe("whether the console may write", () => {
   it("offers New issue when GitHub granted the App write on issues", async () => {
-    const { page } = await signedIn([issue(1)]);
+    const { page, newIssue } = await signedIn([issue(1)]);
     // All issues (#7181) offers it: the Roadmap's tab says where it is and that it can be pressed.
     expect(JSON.parse((await page("/roadmap/issues.json")).html).file).toEqual({ href: "/issues/new", can: true, why: "" });
+    // New issue is a React page (#7400): its address answers the app, and its read says it can be filed.
     const form = await page("/issues/new");
     expect(form.status).toBe(200);
-    expect(form.html).toContain('role="dialog"');
-    // What is behind the dialog takes no click and no key. It is drawn over the Roadmap, whose All issues tab Close and Cancel go back to (#7181).
-    expect(form.html).toContain('<main class="pane" inert>');
-    expect(form.html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
-    expect(form.html).toContain('<a class="ib" href="/roadmap?tab=issues" aria-label="Close"');
-    expect(form.html).toContain('<a class="btn gh" href="/roadmap?tab=issues">Cancel</a>');
+    expect(form.html).toContain('<div id="app">');
+    const offered = await newIssue();
+    expect([offered.can, offered.why]).toEqual([true, ""]);
+    // Close and Cancel go back to the Roadmap's All issues tab (#7181).
+    expect(offered.home).toBe("/roadmap?tab=issues");
   });
 
   it("greys New issue and says why when the App only reads, and has no form to post", async () => {
-    const { page, sent } = await signedIn([issue(1, { labelled: ["triage"] })], { issues: "read" });
+    const { page, sent, item, newIssue } = await signedIn([issue(1, { labelled: ["triage"] })], { issues: "read" });
     const work = JSON.parse((await page("/roadmap/issues.json")).html);
     expect(work.file).toEqual({ href: "/issues/new", can: false, why: "The console's GitHub App can read issues but not write them" });
-    expect((await page("/issues/new")).location).toBe("/roadmap?tab=issues");
-    const one = await page("/issues/1");
-    expect(one.html).not.toContain("<textarea");
-    expect(one.html).not.toContain("Move to Backlog");
+    // New issue's read says it cannot be filed, and why: the React page draws no form to post (web/pages/new-issue.tsx).
+    expect(await newIssue()).toMatchObject({ can: false, why: "The console's GitHub App can read issues but not write them" });
+    // An issue's page offers no comment box, no priority menu, no Close and no Move to Backlog.
+    const one = await item(1);
+    expect(one.write).toEqual({ can: false, why: "The console's GitHub App can read issues but not write them" });
+    expect([one.priority, one.ending]).toEqual([null, { close: false, reopen: false }]);
+    expect(pressesOf(one).filter((press) => press.kind === "backlog")).toEqual([]);
     expect(sent).toHaveLength(0);
   });
 
@@ -93,7 +114,7 @@ describe("whether the console may write", () => {
     const started = Date.now();
     const work = JSON.parse((await page("/roadmap/issues.json")).html);
     expect(work.file.why).toBe("GitHub has not said what the console may do");
-    expect((await page("/issues/1")).status).toBe(200);
+    expect((await page("/issues/1.json")).status).toBe(200);
     expect((await page("/health.json")).status).toBe(200);
     // The first view waited its second and a half; these three did not wait at all.
     expect(Date.now() - started).toBeLessThan(1_000);
@@ -110,7 +131,7 @@ describe("whether the console may write", () => {
 
 describe("a new issue", () => {
   it("is filed with its labels and its asker, put under its epic, and is in the copy at once", async () => {
-    const { post, page, sent, issues, audited } = await signedIn([issue(5, { title: "[Epic] Chat" }), issue(6, { parent: 5, labelled: ["area:chat"] })]);
+    const { post, item, sent, issues, audited } = await signedIn([issue(5, { title: "[Epic] Chat" }), issue(6, { parent: 5, labelled: ["area:chat"] })]);
     const filed = await post("/issues/new", { ...NEW, area: "area:chat", epic: "5" });
     expect(filed.status).toBe(303);
     expect(filed.location).toBe("/issues/7?done=filed&n=7");
@@ -125,11 +146,10 @@ describe("a new issue", () => {
     });
     expect(sent[1]).toEqual({ method: "POST", path: "/issues/5/sub_issues", body: { sub_issue_id: issues.get(7)?.id } });
     // No delivery and no catch-up read has happened: the page reads the copy, and the copy already has it.
-    const made = await page("/issues/7");
-    expect(made.status).toBe(200);
-    expect(made.text).toContain(NEW.title);
-    expect(made.text).toContain("Epic Chat");
-    expect(made.text).toContain("Backlog");
+    const made = await item(7);
+    expect(made.title).toBe(NEW.title);
+    expect(made.details.find((detail) => detail.label === "Epic")).toMatchObject({ kind: "link", value: "Chat", href: "/issues/5" });
+    expect(stateText(made)).toContain("Backlog");
     // The audit row names the number and never what was written.
     expect(await audited()).toEqual([{ action: "issue_created", detail: { number: 7, epic: 5 } }]);
   });
@@ -141,16 +161,17 @@ describe("a new issue", () => {
   });
 
   it("comes back with what was typed when it cannot be sent, and sends nothing", async () => {
-    const { post, sent, audited } = await signedIn([
+    const { post, postJson, sent, audited } = await signedIn([
       issue(1),
       issue(2, { state: "closed", state_reason: "completed", closed_at: "2026-12-01T12:00:00Z" }),
       issue(3, { pull_request: {}, title: "Pull 3" }),
     ]);
+    // A form sent without JSON is told why on a page of its own.
     const empty = await post("/issues/new", { ...NEW, title: "   " });
     expect(empty.status).toBe(422);
     expect(empty.text).toContain("The title is empty.");
-    expect(empty.html).toContain("On a narrow phone the buttons leave the screen.</textarea>");
-    expect(empty.html).toContain('<option value="P2" selected>');
+    // New issue asks in JSON and is told why in place; the page keeps what was typed itself (web/pages/new-issue.tsx).
+    expect(await postJson("/issues/new", { ...NEW, title: "   " })).toMatchObject({ status: 422, body: { problem: "The title is empty." } });
     for (const [change, says] of [
       [{ priority: "P9" }, "That priority is not one the tracker has."],
       // The backlog expects a priority; triage is where an issue waits for one.
@@ -166,9 +187,8 @@ describe("a new issue", () => {
       [{ epic: "3" }, "That epic is not an open issue."],
       [{ title: "x".repeat(257) }, "The title is too long"],
     ] as const) {
-      const refused = await post("/issues/new", { ...NEW, ...change });
-      expect(refused.status).toBe(422);
-      expect(refused.text).toContain(says);
+      const refused = await postJson("/issues/new", { ...NEW, ...change });
+      expect([refused.status, refused.body], says).toEqual([422, { problem: expect.stringContaining(says) }]);
     }
     expect(sent).toHaveLength(0);
     expect(await audited()).toEqual([]);
@@ -213,8 +233,8 @@ describe("a new issue", () => {
   });
 
   it("is asked by the name the allowlist gives the account", async () => {
-    const { post, page, sent } = await signedIn([issue(1)], undefined, true, "Pat");
-    expect((await page("/issues/new")).text).toContain("Asked by P Pat");
+    const { post, newIssue, sent } = await signedIn([issue(1)], undefined, true, "Pat");
+    expect((await newIssue()).asker).toBe("Pat");
     await post("/issues/new", NEW);
     expect((sent[0]?.body as { body: string }).body).toMatch(/^Asked by: Pat \(from the Frapp console\), 2026-12-04\n/);
     await post("/issues/1/comment", { text: "Seen." });
@@ -222,14 +242,15 @@ describe("a new issue", () => {
   });
 
   it("says GitHub refused, keeps what was typed and records nothing as done", async () => {
-    const { post, state, audited, logs } = await signedIn([issue(1)]);
+    const { post, postJson, state, audited, logs } = await signedIn([issue(1)]);
     state.refuse = 403;
     const refused = await post("/issues/new", NEW);
     expect(refused.status).toBe(502);
     expect(refused.text).toContain("GitHub refused: the console's App is not allowed to do that. Nothing was changed.");
     state.refuse = 404;
     expect((await post("/issues/new", NEW)).text).toContain("GitHub found nothing there to change");
-    expect(refused.html).toContain(`value="${NEW.title}"`);
+    // Asked in JSON, as New issue asks, it is told why in place, and the page keeps what was typed (web/pages/new-issue.tsx).
+    expect(await postJson("/issues/new", NEW)).toMatchObject({ status: 502, body: { problem: expect.stringContaining("GitHub found nothing there to change") } });
     expect(await audited()).toEqual([]);
     expect(logs.some((line) => line.includes('"event":"write_failed"'))).toBe(true);
   });
@@ -254,34 +275,39 @@ describe("a new issue", () => {
 
 describe("what can be done to an issue", () => {
   it("takes a comment, signs it, and shows it as the person's", async () => {
-    const { post, page, sent, audited } = await signedIn([issue(3)]);
+    const { post, item, commentsOf, sent, audited } = await signedIn([issue(3)]);
     const said = await post("/issues/3/comment", { text: "Also in the member list.\r\nSecond line." });
     expect(said.location).toBe("/issues/3?done=commented&n=3#comments");
     expect(sent).toEqual([{ method: "POST", path: "/issues/3/comments", body: { body: "Also in the member list.\nSecond line.\n\n_octo-owner, from the Frapp console_" } }]);
-    const shown = await page("/issues/3");
-    expect(shown.text).toContain("Comments 1");
-    expect(shown.text).toContain("octo-owner Just now Also in the member list.");
-    expect(shown.text).not.toContain("frapp-console[bot]");
-    expect(shown.text).not.toContain("from the Frapp console");
+    expect((await item(3)).comments).toBe(1);
+    const shown = await commentsOf(3);
+    expect(shown.rows.map((row) => [row.author, row.when, textOf(row.html).trim()])).toEqual([["octo-owner", "Just now", "Also in the member list. Second line."]]);
+    expect(JSON.stringify(shown)).not.toContain("frapp-console[bot]");
+    expect(JSON.stringify(shown)).not.toContain("from the Frapp console");
     expect(await audited()).toEqual([{ action: "comment_added", detail: { number: 3 } }]);
   });
 
   it("leaves another bot's comment as that bot's, whatever it ends with", async () => {
-    const { page, comments } = await signedIn([issue(3, { comments: 1 })]);
+    const { commentsOf, comments } = await signedIn([issue(3, { comments: 1 })]);
     comments.set(3, [{ user: { login: "other-app[bot]" }, body: "Deployed.\n\n_Paul, from the Frapp console_", created_at: "2026-12-04T16:00:00Z" }]);
-    const shown = await page("/issues/3");
-    expect(shown.text).toContain("other-app[bot]");
-    expect(shown.text).toContain("from the Frapp console");
+    const shown = await commentsOf(3);
+    expect(shown.rows.map((row) => row.author)).toEqual(["other-app[bot]"]);
+    expect(textOf(shown.rows[0]?.html ?? "")).toContain("from the Frapp console");
   });
 
   it("keeps a comment that could not be posted in the box", async () => {
-    const { post, state } = await signedIn([issue(3)]);
+    const { post, postJson, state } = await signedIn([issue(3)]);
     expect((await post("/issues/3/comment", { text: "  " })).text).toContain("The comment is empty.");
+    // The page asks in JSON (#7400): told why, with the words to put back in the box.
+    expect(await postJson("/issues/3/comment", { text: "  " })).toMatchObject({ status: 422, body: { problem: "The comment is empty.", draft: "  " } });
     state.refuse = 500;
     const failed = await post("/issues/3/comment", { text: "Half written" });
     expect(failed.status).toBe(502);
     expect(failed.text).toContain("GitHub answered HTTP 500. It may not have made the change.");
-    expect(failed.html).toContain(">Half written</textarea>");
+    expect(await postJson("/issues/3/comment", { text: "Half written" })).toMatchObject({
+      status: 502,
+      body: { problem: expect.stringContaining("GitHub answered HTTP 500. It may not have made the change."), draft: "Half written" },
+    });
   });
 
   it("takes a comment on a pull request, and nothing else there", async () => {
@@ -293,7 +319,7 @@ describe("what can be done to an issue", () => {
   });
 
   it("sets the one priority an issue has and leaves its other labels alone", async () => {
-    const { post, page, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat", "bug"] })]);
+    const { post, item, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat", "bug"] })]);
     await post("/issues/4/priority", { priority: "P1" });
     // The old one off and the new one on, each by itself: the whole set is never written back.
     expect(sent).toEqual([
@@ -301,21 +327,21 @@ describe("what can be done to an issue", () => {
       { method: "POST", path: "/issues/4/labels", body: { labels: ["P1"] } },
     ]);
     expect(labelsOf(issues.get(4))).toEqual(["P1", "area:chat", "bug"]);
-    const shown = await page("/issues/4");
-    expect(shown.html).toContain('aria-label="Priority: Urgent. Change it"');
+    expect((await item(4)).priority?.label).toBe("Priority: Urgent. Change it");
     expect((await post("/issues/4/priority", { priority: "P0" })).status).toBe(422);
     expect(await audited()).toEqual([{ action: "priority_set", detail: { number: 4, priority: "P1" } }]);
   });
 
   it("takes a priority away only from an issue still in triage", async () => {
-    const { post, page, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat"] }), issue(5, { labelled: ["triage", "P2"] })]);
+    const { post, item, issues, sent, audited } = await signedIn([issue(4, { labelled: ["P3", "area:chat"] }), issue(5, { labelled: ["triage", "P2"] })]);
+    const offers = async (number: number) => (await item(number)).priority?.choices.map((choice) => choice.value);
     // In the backlog the menu does not offer it, and the server refuses it.
-    expect((await page("/issues/4")).html).not.toContain('name="priority" value="none"');
+    expect(await offers(4)).not.toContain("none");
     const refused = await post("/issues/4/priority", { priority: "none" });
     expect(refused.status).toBe(422);
     expect(refused.text).toContain("Only an issue in triage can go without a priority.");
     expect(sent).toHaveLength(0);
-    expect((await page("/issues/5")).html).toContain('name="priority" value="none"');
+    expect(await offers(5)).toContain("none");
     await post("/issues/5/priority", { priority: "none" });
     expect(labelsOf(issues.get(5))).toEqual(["triage"]);
     expect(await audited()).toEqual([{ action: "priority_set", detail: { number: 5, priority: null } }]);
@@ -339,18 +365,16 @@ describe("what can be done to an issue", () => {
   });
 
   it("moves an issue out of triage once it has a priority", async () => {
-    const { post, page, issues, audited } = await signedIn([issue(9, { labelled: ["triage", "area:web"] })]);
-    const waiting = await page("/issues/9");
-    expect(waiting.html).toContain('aria-disabled="true" title="Give it a priority first">Move to Backlog');
+    const { post, item, issues, audited } = await signedIn([issue(9, { labelled: ["triage", "area:web"] })]);
+    const backlogPresses = async () => pressesOf(await item(9)).filter((press) => press.kind === "backlog");
+    // Greyed, with why, until it has a priority.
+    expect(await backlogPresses()).toContainEqual({ kind: "backlog", can: false, why: "Give it a priority first" });
     await post("/issues/9/priority", { priority: "P3" });
-    expect((await page("/issues/9")).html).toContain('action="/issues/9/backlog"');
-    // A row's action: on a phone it drops under the words (#6945).
-    expect((await page("/issues/9")).html).toMatch(/<div class="r ac">[\s\S]*?<div class="ra"><form method="post" action="\/issues\/9\/backlog"/);
+    expect(await backlogPresses()).toContainEqual({ kind: "backlog", can: true, why: "" });
     await post("/issues/9/backlog", {});
     expect(labelsOf(issues.get(9))).toEqual(["P3", "area:web"]);
-    const moved = await page("/issues/9");
-    expect(moved.text).toContain("Backlog");
-    expect(moved.html).not.toContain("Move to Backlog");
+    expect(stateText(await item(9))).toContain("Backlog");
+    expect(await backlogPresses()).toEqual([]);
     expect((await audited()).at(-1)).toEqual({ action: "moved_to_backlog", detail: { number: 9 } });
   });
 
@@ -384,20 +408,20 @@ describe("what can be done to an issue", () => {
   });
 
   it("closes an issue as done or as not planned, and opens it again", async () => {
-    const { post, page, issues, sent, audited } = await signedIn([issue(10), issue(11)]);
-    expect((await page("/issues/10")).html).toContain('name="reason" value="not_planned">Close as not planned');
+    const { post, item, issues, sent, audited } = await signedIn([issue(10), issue(11)]);
+    // The ⋮ menu offers Close (as done or as not planned: web/pages/item.tsx) on an open issue.
+    expect((await item(10)).ending).toEqual({ close: true, reopen: false });
     await post("/issues/10/close", { reason: "completed" });
     await post("/issues/11/close", { reason: "not_planned" });
     expect(sent[0]).toEqual({ method: "PATCH", path: "/issues/10", body: { state: "closed", state_reason: "completed" } });
     expect((await post("/issues/10/close", { reason: "because" })).status).toBe(422);
-    const done = await page("/issues/10");
-    expect(done.text).toContain("Done");
-    expect(done.html).toContain('action="/issues/10/reopen"');
-    expect(done.html).not.toContain("Close as done");
-    expect((await page("/issues/11")).text).toContain("Not planned");
+    const done = await item(10);
+    expect(stateText(done)).toContain("Done");
+    expect(done.ending).toEqual({ close: false, reopen: true });
+    expect(stateText(await item(11))).toContain("Not planned");
     await post("/issues/10/reopen", {});
     expect(issues.get(10)?.state).toBe("open");
-    expect((await page("/issues/10")).text).toContain("Backlog");
+    expect(stateText(await item(10))).toContain("Backlog");
     expect((await audited()).map((row) => row.action)).toEqual(["issue_closed", "issue_closed", "issue_reopened"]);
   });
 
