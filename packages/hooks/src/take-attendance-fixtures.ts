@@ -7,9 +7,9 @@ import type { TakeAttendancePage } from "./take-attendance-page";
  */
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-type Person = Ready["groups"]["marked"][number];
+type Person = Ready["list"]["people"][number];
 
-/** One person on the list, named by their id, invited and with no line. */
+/** One person on the list, named by their id, invited, unnumbered and with no line. */
 export function attendancePersonFixture(
   userId: string,
   mark: Person["mark"] = null,
@@ -19,6 +19,7 @@ export function attendancePersonFixture(
     userId,
     name: userId,
     fullName: userId,
+    place: null,
     avatarUrl: null,
     mark,
     line: null,
@@ -28,26 +29,30 @@ export function attendancePersonFixture(
 }
 
 /**
- * A ready page for "Chapter" with these two groups: Mark all N here offers
- * everyone not marked, and the tally reads one here, one late and five not
- * marked. `rest` holds the spec's own title, when, taps and overrides.
+ * A ready, numbered page for "Chapter" holding these people in this order,
+ * under Everyone: Mark all N here offers everyone not marked, and the tally
+ * reads one here, one late and five not marked. `rest` holds the spec's own
+ * title, when, taps and overrides.
  */
 export function takeAttendanceReadyFixture(
-  groups: { notMarked: Person[]; marked: Person[] },
-  rest: Pick<Ready, "title" | "when" | "tap" | "markAllHere"> & Partial<Ready>,
+  people: Person[],
+  rest: Pick<Ready, "title" | "when" | "tap" | "markAllHere" | "setFilter"> &
+    Partial<Ready>,
 ): Ready {
-  const { notMarked, marked } = groups;
+  const unmarked = people.filter((entry) => entry.mark === null);
   return {
     status: "ready",
     event: { id: "e1", name: "Chapter" } as Ready["event"],
-    groups: {
-      notMarked,
-      marked,
-      markAllIds: notMarked.map((entry) => entry.userId),
+    list: {
+      people,
+      numbered: true,
+      notMarked: unmarked.length,
+      markAllIds: unmarked.map((entry) => entry.userId),
       tally: "1 here · 1 late · 5 not marked",
-      total: notMarked.length + marked.length,
-      order: [...notMarked, ...marked].map((entry) => entry.userId),
+      total: people.length,
     },
+    filter: "everyone",
+    shown: people,
     markingAll: false,
     ...rest,
   };

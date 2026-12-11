@@ -49,7 +49,12 @@ import {
   useMinutesEditorOver,
   type MinutesEditor,
 } from "./minutes-editor";
-import { useMemberDisplayNames } from "./use-members";
+import {
+  rollCallComparator,
+  type RollCallPerson,
+} from "./fraternal-order";
+import { useMemberDisplayNames, useMembers } from "./use-members";
+import { usePledgeClasses } from "./use-pledge-classes";
 import {
   useMeeting,
   useMeetingActionItemTasks,
@@ -469,6 +474,11 @@ export function minutesPeopleOf(parts: {
   attendees: MeetingMinutes["attendees"];
   nameOf: (userId: string) => string;
   avatarOf: (userId: string) => string | null;
+  /**
+   * The roll call's order (`rollCallComparator`, #6529) for the readers'
+   * lists; by name when left out. The roster's rows already come in it.
+   */
+  order?: (a: RollCallPerson, b: RollCallPerson) => number;
 }): MinutesPeople | null {
   const { page, attendees, nameOf, avatarOf } = parts;
   // `attendanceAction` is the roster's own gate: whoever takes attendance,
@@ -513,13 +523,21 @@ export function minutesPeopleOf(parts: {
     avatarUrl: avatarOf(userId),
     status,
   });
+  const asPerson = (entry: MinutesPerson): RollCallPerson => ({
+    user_id: entry.userId,
+    display_name: entry.name,
+  });
+  const order = parts.order
+    ? (a: MinutesPerson, b: MinutesPerson) =>
+        parts.order!(asPerson(a), asPerson(b))
+    : (a: MinutesPerson, b: MinutesPerson) => a.name.localeCompare(b.name);
   return {
     status: "ready",
-    missed: attendees.excused.map((id) => person(id, "excused")),
+    missed: attendees.excused.map((id) => person(id, "excused")).sort(order),
     came: [
       ...attendees.present.map((id) => person(id, "here")),
       ...attendees.late.map((id) => person(id, "late")),
-    ].sort((a, b) => a.name.localeCompare(b.name)),
+    ].sort(order),
     edit: null,
   };
 }
@@ -534,6 +552,8 @@ export function useMinutesPeople(
   meeting: MeetingMinutes | null,
 ): MinutesPeople | null {
   const { nameFor, avatarFor } = useMemberDisplayNames();
+  const membersRead = useMembers({ enabled: !!meeting });
+  const classesRead = usePledgeClasses({ enabled: !!meeting });
   // The page is a new answer each render, so there is nothing to keep.
   if (page.status !== "ready" || !meeting) return null;
   return minutesPeopleOf({
@@ -541,6 +561,10 @@ export function useMinutesPeople(
     attendees: meeting.attendees,
     nameOf: (userId) => memberLabel(nameFor(userId), userId),
     avatarOf: (userId) => avatarFor(userId) ?? null,
+    order: rollCallComparator(
+      membersRead.data ?? null,
+      classesRead.data ?? null,
+    ),
   });
 }
 

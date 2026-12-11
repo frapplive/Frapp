@@ -25,6 +25,7 @@ import {
   saveMembersCanChangeName,
   type MembersConfigRead,
 } from "@repo/hooks/members-page-model";
+import { can } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { directoryPath, settingsPageRoute } from "../shell/places";
@@ -80,7 +81,13 @@ export function MembersPageScreen({
     return <MemberFieldsScreen allowed={rows.fields} item={item} />;
   }
   if (view === "classes") {
-    return <PledgeClassesScreen allowed={rows.classes} item={item} />;
+    return (
+      <PledgeClassesScreen
+        allowed={rows.classes}
+        mayMention={can("roles:manage", context.permissions)}
+        item={item}
+      />
+    );
   }
   return <MembersScreen rows={rows} straight={straight} />;
 }

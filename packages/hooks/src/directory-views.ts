@@ -59,17 +59,17 @@ export function directoryViews(
 
 /**
  * How a row of a list marks itself: in a ranking, whether it draws its
- * place (a tie draws it once), its place said aloud and the tie's words;
- * in the give-a-role mode, what happened to the member.
+ * place (a tie draws it once, so the row above's place is passed in), its
+ * place said aloud and the tie's words; in the give-a-role mode, what
+ * happened to the member.
  */
 export function directoryRowMarks<R>(
-  rows: readonly DirectoryRow[],
-  index: number,
+  row: DirectoryRow,
+  previousRank: number | null,
   ranked: boolean,
   mode?: { resultOf: (memberId: string) => R | null },
 ) {
-  const row = rows[index]!;
-  const draws = ranked && drawsRank(row.rank, rows[index - 1]?.rank ?? null);
+  const draws = ranked && drawsRank(row.rank, previousRank);
   return {
     userId: row.member.user_id,
     draws,

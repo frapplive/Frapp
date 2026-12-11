@@ -414,7 +414,8 @@ describe("Settings shows each viewer what they can use", () => {
   });
 
   it("lands a deep link to a tab the viewer lacks on the first tab they have", () => {
-    permissions.current = ["roles:manage"];
+    // `members:order` comes with `roles:manage` (#6529's migration).
+    permissions.current = ["roles:manage", "members:order"];
     search.current = "tab=events";
     render(<SettingsPage />);
     expect(tabNames()).toEqual(["Roles", "Pledge class"]);
@@ -425,7 +426,7 @@ describe("Settings shows each viewer what they can use", () => {
   });
 
   it("names the pledge class tab in the chapter's own word", () => {
-    permissions.current = ["roles:manage"];
+    permissions.current = ["roles:manage", "members:order"];
     currentChapter.current = {
       ...currentChapter.current,
       vocabulary: { class: "Line" },
@@ -434,8 +435,8 @@ describe("Settings shows each viewer what they can use", () => {
     expect(tabNames()).toEqual(["Roles", "Line"]);
   });
 
-  it("opens the pledge class tab writable for a roles:manage holder, in the chapter's words", () => {
-    permissions.current = ["roles:manage"];
+  it("opens the pledge class tab writable for a members:order holder, in the chapter's words", () => {
+    permissions.current = ["roles:manage", "members:order"];
     search.current = "tab=classes";
     render(<SettingsPage />);
     expect(

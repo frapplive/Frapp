@@ -147,11 +147,11 @@ const TAB_EXTRA_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
 /**
  * Tabs that read no chapter config at all, so `chapter-config:view` is not a
  * way in. The pledge class tab reads `GET /v1/pledge-classes` and writes with
- * `roles:manage` (`spec/behavior/members.md` § Pledge class and order number);
- * a config viewer without it could change nothing there.
+ * `members:order` (#6529; `spec/behavior/members.md` § Pledge class and order
+ * number); a config viewer without it could change nothing there.
  */
 const TAB_ONLY_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
-  classes: ["roles:manage"],
+  classes: ["members:order"],
   /*
    * Plan and billing (#3827) reads `GET /v1/billing/status` and the invoice
    * list, both `billing:view`, and no chapter config. It is the gate the

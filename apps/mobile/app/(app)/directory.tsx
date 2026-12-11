@@ -423,10 +423,9 @@ export default function DirectoryScreen() {
       : alumniQuery.data === undefined
         ? undefined
         : alumniView.alumni;
-  // Asked of the actives, the list the chip sorts: a chapter whose only
-  // numbered members are alumni would otherwise get a chip that does nothing.
+  // Offered once the chapter keeps classes (#6529).
   const orderOffered =
-    pledgeClasses !== null && usesFraternalOrder(pledgeClasses, actives);
+    pledgeClasses !== null && usesFraternalOrder(pledgeClasses);
 
   // The orders on offer, in the order web's sort menu lists them.
   const sortOptions = useMemo(

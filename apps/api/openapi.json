@@ -15684,6 +15684,56 @@
         ]
       }
     },
+    "/v1/pledge-classes/members-order": {
+      "put": {
+        "operationId": "PledgeClassController_setMembersOrder_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetFraternalOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberFraternalPlaceDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set the fraternal order of one class's members, or two classes' when a member moved between them",
+        "tags": [
+          "Pledge classes"
+        ]
+      }
+    },
     "/v1/pledge-classes/{id}": {
       "patch": {
         "operationId": "PledgeClassController_rename_v1",
@@ -35739,7 +35789,12 @@
           "order_number": {
             "type": "number",
             "nullable": true,
-            "description": "The member's order within their pledge class, or chapter-wide (a roll or bond number), set by officers; or null."
+            "description": "The number an officer once typed for the member (#3939), or null. It no longer decides the fraternal order (#6529); `fraternal_position` does."
+          },
+          "fraternal_position": {
+            "type": "number",
+            "nullable": true,
+            "description": "The member's place inside their pledge class, lowest first (#6529), or null: unplaced members follow the placed ones by last name. The chapter-wide number (1 to N across actives) is derived from class order, this and the last name; it is never stored."
           },
           "is_alumni": {
             "type": "boolean",
@@ -44203,6 +44258,69 @@
           "member_id",
           "pledge_class_id",
           "order_number"
+        ]
+      },
+      "ClassMemberOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The pledge class."
+          },
+          "member_ids": {
+            "maxItems": 500,
+            "description": "Every member of the class after the drop (membership ids, members.id), first place first, alumni included. A member listed here who is in another listed class moves into this one.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "member_ids"
+        ]
+      },
+      "SetFraternalOrderDto": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "maxItems": 2,
+            "description": "The classes a drop touched: one, or two when a member moved from one class into another. The members listed must be exactly the members of the listed classes, or the write is refused with 409 (the order changed since it was read). All or none.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClassMemberOrderDto"
+            }
+          }
+        },
+        "required": [
+          "classes"
+        ]
+      },
+      "MemberFraternalPlaceDto": {
+        "type": "object",
+        "properties": {
+          "member_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The membership id (members.id)."
+          },
+          "pledge_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "fraternal_position": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "member_id",
+          "pledge_class_id",
+          "fraternal_position"
         ]
       },
       "ChapterGroupDto": {

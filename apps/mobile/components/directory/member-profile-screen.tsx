@@ -289,8 +289,8 @@ export function MemberProfile({
   const canOpenAssignments =
     !!detail?.memberId && rolesQuery.isSuccess && canEditRoles;
   // The member's pledge class and order number (#3939): each drawn only when
-  // set, except to an officer who sets them here (the same `roles:manage`).
-  const canEditClass = canEditRoles && !!detail?.memberId;
+  // set, except to an officer who sets them here (`members:order`, #6529).
+  const canEditClass = can("members:order", permissions) && !!detail?.memberId;
   const noBaseRole =
     canEditRoles && !!detail && needsBaseRole(rolesData.roles, detail.roleIds);
   const classRows = usePledgeClassRows(detail, { canEdit: canEditClass });

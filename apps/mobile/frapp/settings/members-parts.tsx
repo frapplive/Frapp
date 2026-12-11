@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
-import { color, size, space, text } from "../theme";
+import { color, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
@@ -47,11 +47,6 @@ export function useRefuseOffline(): () => boolean {
   };
 }
 
-/** A class member's number, before their name; it follows the row's place. */
-export function OrderNumber({ children }: { children: string }) {
-  return <Text style={styles.number}>{children}</Text>;
-}
-
 /** A screen's muted line under its group. */
 export function Footnote({ children }: { children: ReactNode }) {
   return <Text style={styles.footnote}>{children}</Text>;
@@ -64,13 +59,6 @@ export const membersStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   name: { ...text("body"), color: color.text },
-  number: {
-    ...text("label"),
-    color: color.textMuted,
-    minWidth: size.iconLarge,
-    textAlign: "right",
-    fontVariant: ["tabular-nums"],
-  },
   footnote: {
     ...text("meta"),
     color: color.textMuted,

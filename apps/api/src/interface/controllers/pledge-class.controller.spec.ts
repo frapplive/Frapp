@@ -10,7 +10,13 @@ describe('PledgeClassController', () => {
   let service: jest.Mocked<
     Pick<
       PledgeClassService,
-      'list' | 'create' | 'rename' | 'reorder' | 'remove' | 'assign'
+      | 'list'
+      | 'create'
+      | 'rename'
+      | 'reorder'
+      | 'remove'
+      | 'assign'
+      | 'setOrder'
     >
   >;
 
@@ -22,6 +28,7 @@ describe('PledgeClassController', () => {
       reorder: jest.fn(),
       remove: jest.fn(),
       assign: jest.fn(),
+      setOrder: jest.fn(),
     };
     const module: TestingModule = await createUnguardedTestingModule({
       controllers: [PledgeClassController],
@@ -42,17 +49,22 @@ describe('PledgeClassController', () => {
     ).toBeUndefined();
   });
 
-  it.each(['create', 'rename', 'reorder', 'remove', 'assign'] as const)(
-    '%s also needs roles:manage',
-    (handler) => {
-      expect(
-        Reflect.getMetadata(
-          PERMISSIONS_KEY,
-          PledgeClassController.prototype[handler],
-        ),
-      ).toEqual([SystemPermissions.ROLES_MANAGE]);
-    },
-  );
+  // #6529: Manage fraternal order, no longer roles:manage.
+  it.each([
+    'create',
+    'rename',
+    'reorder',
+    'remove',
+    'assign',
+    'setMembersOrder',
+  ] as const)('%s also needs members:order', (handler) => {
+    expect(
+      Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        PledgeClassController.prototype[handler],
+      ),
+    ).toEqual([SystemPermissions.MEMBERS_ORDER]);
+  });
 
   it('scopes every call to the guard-resolved chapter', async () => {
     await controller.list('ch-1');
@@ -63,12 +75,18 @@ describe('PledgeClassController', () => {
       { member_id: 'm1', pledge_class_id: 'class-1', order_number: 1 },
     ];
     await controller.assign('ch-1', 'user-1', { assignments });
+    await controller.setMembersOrder('ch-1', 'user-1', {
+      classes: [{ id: 'class-1', member_ids: ['m2', 'm1'] }],
+    });
 
     expect(service.list).toHaveBeenCalledWith('ch-1');
     expect(service.create).toHaveBeenCalledWith('ch-1', 'Alpha');
     expect(service.rename).toHaveBeenCalledWith('class-1', 'ch-1', 'Beta');
     expect(service.reorder).toHaveBeenCalledWith('ch-1', ['class-1']);
     expect(service.assign).toHaveBeenCalledWith('ch-1', 'user-1', assignments);
+    expect(service.setOrder).toHaveBeenCalledWith('ch-1', 'user-1', [
+      { class_id: 'class-1', member_ids: ['m2', 'm1'] },
+    ]);
   });
 
   it('remove answers success', async () => {

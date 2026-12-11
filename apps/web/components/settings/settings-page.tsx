@@ -995,7 +995,7 @@ function SettingsPageContent() {
           */}
           <TabsContent value="classes" className="mt-0">
             <SettingsClassesTab
-              canManage={can("roles:manage", permissions)}
+              canManage={can("members:order", permissions)}
               classTerm={classTerm}
               orderTerm={orderTerm}
             />

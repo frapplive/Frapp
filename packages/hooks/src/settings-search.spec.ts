@@ -221,16 +221,19 @@ describe("the phone's People pages (#6029)", () => {
     }
   });
 
-  it("lists Pledge class only with roles:manage and members:view", () => {
+  it("lists Pledge class only with members:order and members:view (#6529)", () => {
     const entry = settingEntryById("pledge-class")!;
     const phone = (permissions: string[]): SettingsSearchContext => ({
       permissions,
       platform: "phone",
     });
-    expect(isSettingListed(entry, phone(["roles:manage"]))).toBe(false);
+    expect(isSettingListed(entry, phone(["members:order"]))).toBe(false);
     expect(isSettingListed(entry, phone(["members:view"]))).toBe(false);
     expect(
       isSettingListed(entry, phone(["roles:manage", "members:view"])),
+    ).toBe(false);
+    expect(
+      isSettingListed(entry, phone(["members:order", "members:view"])),
     ).toBe(true);
   });
 });

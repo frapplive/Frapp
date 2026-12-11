@@ -25,7 +25,7 @@ import {
   saveMembersCanChangeName,
   type MembersConfigRead,
 } from "@repo/hooks/members-page-model";
-import { WEB_ADDRESS_PARAMS, mintJoinUrl } from "@repo/validation";
+import { WEB_ADDRESS_PARAMS, can, mintJoinUrl } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PLACE_PATHS } from "../shell/pages";
 import { Button } from "../ui/button";
@@ -96,6 +96,7 @@ export function MembersPage({
     return (
       <PledgeClassesView
         allowed={rows.classes}
+        mayMention={can("roles:manage", context.permissions)}
         item={opened === "classes" ? addressItem : undefined}
         onBack={back}
       />

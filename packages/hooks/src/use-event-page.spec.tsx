@@ -186,15 +186,39 @@ describe("useEventPage", () => {
     expect(page.cameLine).toBe("1 of 2 came");
   });
 
+  it("lists Who's coming in the chapter's fraternal order, no class last (#6529)", () => {
+    state.classes = [{ id: "c1" }];
+    state.invitees = [
+      { user_id: "a", display_name: "Ann" },
+      { user_id: "b", display_name: "Ben" },
+      { user_id: "c", display_name: "Cal" },
+    ];
+    state.members = {
+      data: [
+        { user_id: "a", pledge_class_id: null },
+        { user_id: "b", pledge_class_id: "c1", fraternal_position: 2 },
+        { user_id: "c", pledge_class_id: "c1", fraternal_position: 1 },
+      ],
+      isError: false,
+    };
+    const page = ready();
+    expect(page.people?.kind).toBe("invitees");
+    expect(page.people?.rows.map((person) => person.userId)).toEqual([
+      "c",
+      "b",
+      "a",
+    ]);
+  });
+
   it("lists the organizer's People in the chapter's fraternal order (#6526)", () => {
     state.now = DURING;
     state.event = event({ can_take_attendance: true });
     state.classes = [{ id: "c1" }];
     state.members = {
       data: [
-        { user_id: "a", pledge_class_id: "c1", order_number: 3 },
-        { user_id: "b", pledge_class_id: "c1", order_number: 1 },
-        { user_id: "c", pledge_class_id: "c1", order_number: 2 },
+        { user_id: "a", pledge_class_id: "c1", fraternal_position: 3 },
+        { user_id: "b", pledge_class_id: "c1", fraternal_position: 1 },
+        { user_id: "c", pledge_class_id: "c1", fraternal_position: 2 },
       ],
       isError: false,
     };

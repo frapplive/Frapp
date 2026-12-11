@@ -470,8 +470,8 @@ describe("MemberDetailSheet pledge class (#3939)", () => {
     ).toBeNull();
   });
 
-  it("gives Edit to a roles:manage holder, and to nobody else", () => {
-    mockPermissions.current = ["members:view", "roles:manage"];
+  it("gives Edit to a members:order holder, and to nobody else", () => {
+    mockPermissions.current = ["members:view", "members:order"];
     renderProfile();
     expect(
       screen.getByRole("button", { name: "Edit Jane Smith's Pledge class" }),
@@ -479,7 +479,7 @@ describe("MemberDetailSheet pledge class (#3939)", () => {
   });
 
   it("holds Edit back until the profile read answers, so a stale row can't seed it", () => {
-    mockPermissions.current = ["members:view", "roles:manage"];
+    mockPermissions.current = ["members:view", "members:order"];
     memberQueryState.data = undefined;
     render(
       <MemberDetailSheet
