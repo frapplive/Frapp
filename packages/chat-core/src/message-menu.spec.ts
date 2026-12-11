@@ -131,3 +131,59 @@ describe("messageMenuRows", () => {
     );
   });
 });
+
+describe("today's rows the new look keeps (#7590)", () => {
+  it("places Flag, Mention, the GIF star, Remove preview and the moderation rows", () => {
+    expect(
+      messageMenuRows({
+        ...everything(false),
+        canFlag: true,
+        canMention: true,
+        gifFavorite: "add",
+        canRemovePreview: false,
+        canTimeOut: true,
+        canMute: true,
+        canBlock: true,
+      }),
+    ).toEqual({
+      main: ["reply", "replyInThread", "copyText", "save"],
+      rare: [
+        "closePoll",
+        "flag",
+        "mention",
+        "pin",
+        "remindMe",
+        "markUnread",
+        "favoriteGif",
+        "forward",
+        "copyLink",
+      ],
+      last: ["report", "timeOut", "mute", "block", "delete"],
+    });
+  });
+
+  it("offers Remove preview and Remove GIF from favorites on your own", () => {
+    const rows = messageMenuRows({
+      ...everything(true),
+      gifFavorite: "remove",
+      canRemovePreview: true,
+    });
+    expect(rows.rare.slice(-4)).toEqual([
+      "unfavoriteGif",
+      "forward",
+      "copyLink",
+      "removePreview",
+    ]);
+  });
+
+  it("draws none of them where nothing allows it", () => {
+    const rows = messageMenuRows(NONE);
+    expect([...rows.main, ...rows.rare, ...rows.last]).toEqual(["save"]);
+  });
+
+  it("words each row once for both apps", () => {
+    expect(MESSAGE_MENU_ROW_LABELS.flag).toBe(MESSAGE_MENU_WORDS.flag);
+    expect(MESSAGE_MENU_ROW_LABELS.block).toBe("Block this member");
+    expect(MESSAGE_MENU_ROW_LABELS.timeOut).toBe("Time out");
+  });
+});

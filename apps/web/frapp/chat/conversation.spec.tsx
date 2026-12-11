@@ -114,6 +114,10 @@ const page = vi.hoisted(() => ({
   mentions: { members: [], roles: [] } as unknown,
   act: vi.fn(async () => undefined),
   closePoll: vi.fn(async () => undefined),
+  flag: vi.fn(async () => undefined),
+  removePreview: vi.fn(async () => undefined),
+  setDraft: vi.fn(),
+  toggleGif: vi.fn(),
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
   timeline: null as null | {
@@ -199,6 +203,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetChannelPinned: () => ({ mutate: page.pinToTop }),
   useLeaveChannel: () => ({ mutate: page.leave }),
   useViewerUserId: () => "u1",
+  // Today's rows the new menu gained (#7590): the GIF star's reads and the
+  // three moderation forms' hooks, which a closed form still calls.
+  useGifAvailability: () => ({ available: true, provider: "Klipy" }),
+  useGifFavorites: () => ({ isStarred: (id: string) => id === "starred" }),
+  useToggleMessageGifFavorite: () => ({ mutate: page.toggleGif }),
+  useMemberByUserId: () => ({ data: undefined }),
+  useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
 }));
 vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
   ...(await importOriginal<
@@ -275,8 +290,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     loadOlder: page.loadOlder,
     loadNewer: vi.fn(async () => 0),
     connection: "connected",
-    draft: "",
-    setDraft: vi.fn(),
+    draft: "hi",
+    setDraft: page.setDraft,
     draftPicks: page.draftPicks,
     setDraftPicks: page.setDraftPicks,
     typingUsers: page.typingUsers,
@@ -292,6 +307,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     setPinned: vi.fn(async () => undefined),
     act: page.act,
     closePoll: page.closePoll,
+    flag: page.flag,
+    removePreview: page.removePreview,
     sendPoll: page.sendPoll,
     postEvent: vi.fn(async () => ({ ok: true })),
     postTask: vi.fn(async () => ({ ok: true })),
@@ -446,6 +463,10 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.flag.mockClear();
+  page.removePreview.mockClear();
+  page.setDraft.mockClear();
+  page.toggleGif.mockClear();
   page.typingUsers = [];
   page.album = undefined;
   page.albumAsked = [];
@@ -957,6 +978,108 @@ describe("pins are a channel's", () => {
     expect(menu()).not.toContain(MESSAGE_MENU_WORDS.pin);
     // Anyone may still be reminded of a message there.
     expect(menu()).toContain(MESSAGE_MENU_WORDS.remindMe);
+  });
+});
+
+describe("today's rows on a message (#7590)", () => {
+  const labels = (entries: readonly MenuEntry[]): string[] =>
+    entries.flatMap((entry) =>
+      entry === "separator"
+        ? []
+        : [entry.label, ...labels(entry.submenu ?? [])],
+    );
+  const find = (entries: readonly MenuEntry[], label: string): MenuEntry | null => {
+    for (const entry of entries) {
+      if (entry === "separator") continue;
+      if (entry.label === label) return entry;
+      const inner = find(entry.submenu ?? [], label);
+      if (inner) return inner;
+    }
+    return null;
+  };
+  const pick = (entries: readonly MenuEntry[], label: string) => {
+    const entry = find(entries, label);
+    if (!entry || entry === "separator") throw new Error(`no ${label}`);
+    act(() => entry.onSelect());
+  };
+
+  it("offers a moderator Flag, Mention, Time out, Mute and Block on someone else's message", () => {
+    page.permissions = ["channels:manage", "members:timeout", "members:mute"];
+    render(<Conversation channel={CHANNEL} />);
+    const menu = (page.kit as RowKit).menuOf(message("m1"));
+    expect(labels(menu)).toEqual(
+      expect.arrayContaining([
+        MESSAGE_MENU_WORDS.flag,
+        "Important",
+        MESSAGE_MENU_WORDS.mention,
+        "Time out",
+        "Mute…",
+        "Block Person u2",
+      ]),
+    );
+    pick(menu, "Important");
+    expect(page.flag).toHaveBeenCalledWith("m1", "important", null);
+  });
+
+  it("offers none of the moderation rows to a member without the permissions", () => {
+    page.permissions = [];
+    render(<Conversation channel={CHANNEL} />);
+    const rows = labels((page.kit as RowKit).menuOf(message("m1")));
+    expect(rows).not.toContain("Time out");
+    expect(rows).not.toContain("Mute…");
+    // Block is every member's, on someone else's message.
+    expect(rows).toContain("Block Person u2");
+  });
+
+  it("puts @Name at the end of the draft, with the member as its pick", () => {
+    render(<Conversation channel={CHANNEL} />);
+    pick((page.kit as RowKit).menuOf(message("m1")), MESSAGE_MENU_WORDS.mention);
+    expect(page.setDraft).toHaveBeenCalledWith("hi @Person u2 ");
+  });
+
+  it("offers the GIF star on a GIF message, and Remove preview on your own card", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const gifMessage = {
+      ...message("m1"),
+      gif: {
+        provider: "klipy",
+        id: "g1",
+        title: "",
+        url: "https://static.klipy.com/g.webp",
+        width: 1,
+        height: 1,
+      },
+    };
+    pick((page.kit as RowKit).menuOf(gifMessage), "Add GIF to favorites");
+    expect(page.toggleGif).toHaveBeenCalledWith({
+      messageId: "m1",
+      gif: gifMessage.gif,
+      starred: true,
+    });
+    const own = {
+      ...message("m2"),
+      sender_id: "u1",
+      link_preview: {
+        url: "https://example.com",
+        title: "Example",
+        description: null,
+        site_name: null,
+        has_image: false,
+        embed: null,
+      },
+    } as ChatMessage;
+    pick((page.kit as RowKit).menuOf(own), MESSAGE_MENU_WORDS.removePreview);
+    expect(page.removePreview).toHaveBeenCalledWith("m2", null);
+  });
+
+  it("draws a message's flag after its words", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const flagged = { ...message("m1"), flag: "important", flagged_by: "u3" };
+    expect((page.kit as RowKit).flagOf?.(flagged as ChatMessage)).toMatchObject({
+      label: "Important",
+      important: true,
+      flaggedBy: "Person u3",
+    });
   });
 });
 

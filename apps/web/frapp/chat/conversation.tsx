@@ -89,10 +89,13 @@ import {
   COMPOSER_WORDS,
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
+  draftWithMention,
   MESSAGE_MENU_WORDS,
+  mentionPickLabel,
   MINUTES_CARD_WORDS,
   photosFailure,
   SIDE_PANE_WORDS,
+  withMentionPick,
 } from "@repo/validation";
 import {
   PLUS_MENU_CREATE_ROWS,
@@ -144,6 +147,7 @@ import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
+import { useMessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
 import { PinnedPane } from "./pinned-pane";
@@ -494,6 +498,41 @@ export function Conversation({
     [names.nameFor],
   );
 
+  // Mention (#7590): `@Name ` at the end of the draft, with the member as
+  // its pick, the body the `@` list would have written (today's Mention).
+  const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const mentionSender = useCallback(
+    (message: ChatMessage) => {
+      const name = authorName(message);
+      const next = name ? draftWithMention(draft, name) : null;
+      if (!name || next === null || !message.sender_id) return;
+      setDraft(next);
+      setDraftPicks({
+        ...draftPicks,
+        people: withMentionPick(draftPicks.people, {
+          user_id: message.sender_id,
+          label: mentionPickLabel(name),
+        }),
+      });
+    },
+    [authorName, draft, setDraft, draftPicks, setDraftPicks],
+  );
+  // Today's other rows on a message: Flag, the GIF star, Remove preview,
+  // and Time out, Mute and Block on someone else's (#7590).
+  const extras = useMessageExtras({
+    channel,
+    viewerId,
+    blockState,
+    permissions,
+    canManage,
+    nameFor,
+    authorName,
+    flag: chat.flag,
+    removePreview: chat.removePreview,
+    mention: canPost ? mentionSender : undefined,
+  });
+  const { extrasFor, flagOf } = extras;
+
   // Forward (#6524): the picker asks only where, and the message then waits
   // above that conversation's composer. Picked for another conversation, it
   // is held for the moment it takes to open (`staged-forward`); the
@@ -599,7 +638,9 @@ export function Conversation({
       if (!actions.canOpen) return [];
       const own = !!viewerId && message.sender_id === viewerId;
       const copyText = copyableText(message);
+      const more = extrasFor(message, actions);
       return messageMenu({
+        ...more,
         own,
         actions,
         copyText,
@@ -623,6 +664,7 @@ export function Conversation({
           }),
         canForward: actions.canForward,
         on: {
+          ...more.on,
           reply: () => startReply(message),
           thread: () => openThread(message),
           edit: () =>
@@ -649,6 +691,7 @@ export function Conversation({
       });
     },
     [
+      extrasFor,
       startForward,
       pollsGate,
       remind,
@@ -806,8 +849,10 @@ export function Conversation({
       memberCount: readers,
       albumOfferOf: (message) =>
         message.id === albumOffer?.anchorId ? albumOffer.kit : null,
+      flagOf,
     }),
     [
+      flagOf,
       albumOffer,
       viewerId,
       blockState,
@@ -864,8 +909,12 @@ export function Conversation({
       closePoll: (id, root) => closePoll(id, root),
       forward: startForward,
       mentions,
+      extrasFor,
+      flagOf,
     }),
     [
+      extrasFor,
+      flagOf,
       startForward,
       viewerId,
       kit.authorOf,
@@ -1018,6 +1067,7 @@ export function Conversation({
         }
       />
       <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
+      {extras.node}
       <ForwardPicker
         open={forwarding !== null}
         viewerId={viewerId}

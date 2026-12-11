@@ -6,6 +6,7 @@ import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
+import { messageFlagCaption } from "@repo/chat-core/flags";
 import {
   isDrawnCard,
   opensThread,
@@ -191,6 +192,7 @@ function SentMessageBody({
   const quote = message.reply_to_id ? kit.quoteOf(message) : null;
   const failed = message._status === "failed";
   const receipt = kit.receiptOf(message);
+  const flag = kit.flagOf?.(message) ?? null;
   const albumOffer = kit.albumOfferOf(message);
   const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
@@ -334,6 +336,21 @@ function SentMessageBody({
             {message.is_pinned && !message.is_deleted ? (
               <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
                 {MESSAGE_WORDS.pinned}
+              </span>
+            ) : null}
+            {flag ? (
+              <span
+                data-slot="message-flag"
+                className={cn(
+                  "fr:ml-1.5 fr:text-small",
+                  // Important reads in red, as today's row does; a lighter
+                  // flag is only a caption.
+                  flag.important
+                    ? "fr:font-semibold fr:text-bad"
+                    : "fr:text-text-faint",
+                )}
+              >
+                {messageFlagCaption(flag)}
               </span>
             ) : null}
             {message._status === "pending" ? (

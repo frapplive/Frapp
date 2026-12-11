@@ -1,5 +1,6 @@
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
+import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { MenuEntry } from "../ui/menu";
 import type { AlbumOfferKit } from "./album-offer";
@@ -78,6 +79,11 @@ export type RowKit = {
    * read (R6DMs); `null` on every other message.
    */
   receiptOf: (message: ChatMessage) => ConversationReadStatus | null;
+  /**
+   * The flag a member put on the message (#3921, `messageFlagView`), drawn
+   * after its words: "Important · flagged by Sam". Absent: none drawn.
+   */
+  flagOf?: (message: ChatMessage) => MessageFlagView | null;
   /**
    * Answers a card: a poll's vote (`useChatChannel().act`, ADR-11). `null`
    * where no card may be answered: the audit log.

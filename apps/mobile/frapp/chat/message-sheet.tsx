@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
+  isDangerRow,
   MESSAGE_MENU_ROW_LABELS,
   type MessageMenuRowId,
   messageMenuRows,
@@ -22,13 +23,21 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
   save: "save",
   unsave: "save",
   closePoll: "poll",
+  flag: "flags",
+  mention: "person",
   pin: "pin",
   unpin: "pin",
   remindMe: "remind",
   markUnread: "markUnread",
+  favoriteGif: "gif",
+  unfavoriteGif: "gif",
   forward: "forward",
   copyLink: "link",
+  removePreview: "close",
   report: "report",
+  timeOut: "waiting",
+  mute: "hide",
+  block: "unavailable",
   delete: "delete",
 };
 
@@ -51,7 +60,10 @@ export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>
 export function messageSheetEntries(
   rows: ReturnType<typeof messageMenuRows>,
   on: MessageSheetHandlers,
-  /** A row whose words depend on the message: Save to Photos' count (#7567). */
+  /**
+   * A row whose words depend on the message: Save to Photos' count (#7567),
+   * Block's name.
+   */
   labels: Partial<Record<MessageMenuRowId, string>> = {},
 ): MenuEntry[] {
   const entry = (id: MessageMenuRowId): MenuEntry[] => {
@@ -62,7 +74,7 @@ export function messageSheetEntries(
             label: labels[id] ?? MESSAGE_MENU_ROW_LABELS[id],
             icon: ROW_SYMBOL[id],
             onSelect,
-            danger: id === "delete",
+            danger: isDangerRow(id),
           },
         ]
       : [];

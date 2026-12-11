@@ -27,6 +27,7 @@ import {
   channelAllowsReplies,
   channelAllowsThreads,
   replyTargetId,
+  rosterMembership,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -49,7 +50,10 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   can,
+  draftWithMention,
   isDirectChannel,
+  mentionPickLabel,
+  withMentionPick,
   MESSAGES_PAGE_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
@@ -405,7 +409,42 @@ function Conversation({
     setForwardSeen(forwardWaiting);
     if (forwardWaiting) setStaged(null);
   }
-  const { nameFor } = useMemberDisplayNames();
+  const names = useMemberDisplayNames();
+  const { nameFor } = names;
+  const isMember = useMemo(
+    () =>
+      rosterMembership({
+        byId: names.byId,
+        isPending: names.isPending,
+        isError: names.isError,
+      }),
+    [names.byId, names.isPending, names.isError],
+  );
+  const authorName = useCallback(
+    (message: ChatMessage) => resolveAuthorLabel(message, nameFor, null),
+    [nameFor],
+  );
+  // Mention (#7590): `@Name ` at the end of the draft, with the member as
+  // its pick, the body the `@` list would have written.
+  const { draft: mentionDraft, setDraft: setMentionDraft } = chat;
+  const { setDraftPicks } = chat;
+  const mention = useCallback(
+    (message: ChatMessage) => {
+      const name = authorName(message);
+      const next = name ? draftWithMention(mentionDraft, name) : null;
+      if (!name || next === null || !message.sender_id) return;
+      setMentionDraft(next);
+      const pick = {
+        user_id: message.sender_id,
+        label: mentionPickLabel(name),
+      };
+      setDraftPicks((held) => ({
+        ...held,
+        people: withMentionPick(held.people, pick),
+      }));
+    },
+    [authorName, mentionDraft, setMentionDraft, setDraftPicks],
+  );
   const { cancel: cancelForward } = forward;
   const startReply = useCallback(
     (message: ChatMessage) => {
@@ -515,6 +554,13 @@ function Conversation({
     forwardTo: out > 0 ? null : forward.forwardTo,
     startReply: out > 0 ? null : startReply,
     startEdit: out > 0 ? null : startEdit,
+    channel,
+    permissions,
+    isMember,
+    authorName,
+    flag: chat.flag,
+    removePreview: chat.removePreview,
+    mention: canPost && out === 0 ? mention : null,
   });
   const { openActions, heldId } = messageActions;
 

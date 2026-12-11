@@ -1,4 +1,6 @@
 import {
+  AtSign,
+  Ban,
   Bookmark,
   BookmarkMinus,
   CalendarClock,
@@ -11,16 +13,25 @@ import {
   Lock,
   Mail,
   MessageSquare,
+  MessageSquareOff,
   Pencil,
   Pin,
   PinOff,
   Reply,
+  Star,
+  StarOff,
+  Tag,
+  Timer,
   Trash2,
+  Unlink,
+  X,
 } from "lucide-react";
+import { blockActionLabel } from "@repo/chat-core/block-copy";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import {
   MESSAGE_MENU_ROW_LABELS,
+  isDangerRow,
   messageMenuRows,
   savePhotosLabel,
   type MessageMenuRowId,
@@ -33,6 +44,7 @@ import {
   captureDateToDate,
   jpegExif,
   MESSAGE_MENU_WORDS,
+  type ChatMessageFlag,
 } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
 import { desktopBridge, type DesktopBridge } from "@/lib/desktop/bridge";
@@ -71,6 +83,25 @@ export type MessageMenuInput = {
   canClosePoll: boolean;
   /** A message that can be passed on (`MessageActions.canForward`, #6524). */
   canForward: boolean;
+  /**
+   * Flag (#3921): the message's flag now, and the flags it may take
+   * (`messageFlagOptions`; none in the audit log, where Flag only takes one
+   * off). Absent where the viewer may not flag it (`canFlagMessage`).
+   */
+  flag?: {
+    current: ChatMessageFlag | null;
+    options: readonly { flag: ChatMessageFlag; label: string }[];
+  };
+  /** Mention puts `@Name` in the draft: someone else's, where you can post. */
+  canMention?: boolean;
+  /** The GIF star (`messageGifToFavorite`): `add`, `remove`, or none. */
+  gifFavorite?: "add" | "remove" | null;
+  /** Time out the sender (#6006). */
+  canTimeOut?: boolean;
+  /** Mute the sender (#6334). */
+  canMute?: boolean;
+  /** The sender's name for Block's row ("Block Sam"), or `null` for none. */
+  blockName?: string | null;
   on: {
     reply: () => void;
     thread: () => void;
@@ -90,6 +121,17 @@ export type MessageMenuInput = {
     closePoll: () => void;
     /** Asks where to forward it. */
     forward: () => void;
+    /** Puts a flag on, changes it, or (`null`) takes it off. */
+    flag?: (flag: ChatMessageFlag | null) => void;
+    mention?: () => void;
+    toggleGifFavorite?: () => void;
+    removePreview?: () => void;
+    /** Opens the timeout's form. */
+    timeOut?: () => void;
+    /** Opens the mute's form. */
+    mute?: () => void;
+    /** Asks, then blocks the sender. */
+    block?: () => void;
   };
 };
 
@@ -116,6 +158,11 @@ export type MessageMenuInput = {
  *
  * A message with photos offers Download right after Copy text (#7567), so
  * a member needn't open the photo viewer to keep one.
+ *
+ * Today's other rows come too (#7590): Flag opens the flags beside it with
+ * the current one ticked and Remove flag under a line; Mention, the GIF
+ * star and Remove preview sit in More; Time out, Mute and Block sit with
+ * Report, each only where its handler is given and the rule allows.
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { on } = input;
@@ -124,6 +171,13 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
     ...input,
     canCopyText: !!input.copyText,
     canSavePhotos: photos.length > 0,
+    canFlag: !!input.flag && !!on.flag,
+    canMention: !!input.canMention && !!on.mention,
+    gifFavorite: on.toggleGifFavorite ? input.gifFavorite : null,
+    canRemovePreview: input.actions.canRemovePreview && !!on.removePreview,
+    canTimeOut: !!input.canTimeOut && !!on.timeOut,
+    canMute: !!input.canMute && !!on.mute,
+    canBlock: input.actions.canBlock && !!on.block,
     // Web keeps Forward leading More's sharing rows (the phone's sheet has
     // it in the main group, #7028).
     forwardIn: "rare",
@@ -153,6 +207,35 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       // the rest in More (R6Menu), first, as the one thing done to the card.
       case "closePoll":
         return { label, icon: <Lock />, onSelect: on.closePoll };
+      case "flag":
+        return flagEntry(input);
+      case "mention":
+        return { label, icon: <AtSign />, onSelect: on.mention ?? noop };
+      case "favoriteGif":
+        return { label, icon: <Star />, onSelect: on.toggleGifFavorite ?? noop };
+      case "unfavoriteGif":
+        return {
+          label,
+          icon: <StarOff />,
+          onSelect: on.toggleGifFavorite ?? noop,
+        };
+      case "removePreview":
+        return { label, icon: <Unlink />, onSelect: on.removePreview ?? noop };
+      case "timeOut":
+        return { label, icon: <Timer />, onSelect: on.timeOut ?? noop };
+      case "mute":
+        return {
+          label,
+          icon: <MessageSquareOff />,
+          onSelect: on.mute ?? noop,
+        };
+      case "block":
+        return {
+          label: blockActionLabel(input.blockName ?? null),
+          icon: <Ban />,
+          onSelect: on.block ?? noop,
+          danger: isDangerRow(id),
+        };
       case "pin":
         return { label, icon: <Pin />, onSelect: on.togglePinned };
       case "unpin":
@@ -185,7 +268,12 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       case "report":
         return { label, icon: <Flag />, onSelect: on.report };
       case "delete":
-        return { label, icon: <Trash2 />, onSelect: on.delete, danger: true };
+        return {
+          label,
+          icon: <Trash2 />,
+          onSelect: on.delete,
+          danger: isDangerRow(id),
+        };
     }
   };
   const main = rows.main.map(entry);
@@ -194,6 +282,42 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   rare.push(...rows.last.map(entry));
   if (rare.length > 0) main.push("separator", moreEntry(rare));
   return main;
+}
+
+const noop = () => undefined;
+
+/**
+ * Flag's row (#3921): the flags beside it, Important first, the one the
+ * message has ticked (choosing it again takes it off, as today), then
+ * Remove flag under a line while it has one. In the audit log only Remove
+ * flag is offered (`messageFlagOptions`).
+ */
+function flagEntry(input: MessageMenuInput): MenuEntry {
+  const current = input.flag?.current ?? null;
+  const pick = input.on.flag ?? noop;
+  const choices: MenuEntry[] = (input.flag?.options ?? []).map(
+    ({ flag, label }) => ({
+      label,
+      icon: <Tag />,
+      checked: current === flag,
+      onSelect: () => pick(current === flag ? null : flag),
+    }),
+  );
+  if (current) {
+    if (choices.length > 0) choices.push("separator");
+    choices.push({
+      label: MESSAGE_MENU_WORDS.removeFlag,
+      icon: <X />,
+      onSelect: () => pick(null),
+    });
+  }
+  return {
+    label: MESSAGE_MENU_WORDS.flag,
+    // Report has the flag glyph, as today's menus give it.
+    icon: <Tag />,
+    onSelect: noop,
+    submenu: choices,
+  };
 }
 
 /**

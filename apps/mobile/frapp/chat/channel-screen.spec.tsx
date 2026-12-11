@@ -158,6 +158,17 @@ vi.mock("@repo/hooks", async () => {
     // The composer's plus (#6995): its own spec covers it.
     useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
+    // Today's rows the sheet gained (#7590): the GIF star's reads and the
+    // moderation forms' hooks, which a closed form still calls.
+    useGifFavorites: () => ({ isStarred: () => false }),
+    useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),
+    useMemberByUserId: () => ({ data: undefined }),
+    useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
+    useNowDate: () => new Date("2026-12-10T12:00:00Z"),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     // The plus's Poll row (4g2) reads the chapter's modules.
     useChapterModulesRead: () => ({
@@ -1106,10 +1117,26 @@ describe("a channel on the phone", () => {
         MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
         MESSAGE_MENU_WORDS.save,
+        // Today's Mention, which puts @Name in the draft (#7590).
+        MESSAGE_MENU_WORDS.mention,
         MESSAGE_MENU_WORDS.remindMe,
         MESSAGE_MENU_WORDS.markUnread,
         MESSAGE_MENU_WORDS.copyLink,
         MESSAGE_MENU_WORDS.report,
+        // Today's Block, in red under the line (#7590).
+        "Block Jordan Ellis",
+      ]);
+    });
+
+    it("gives someone who can time out and mute those rows beside Report (#7590)", async () => {
+      state.permissions = ["members:timeout", "members:mute"];
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows().slice(-4)).toEqual([
+        MESSAGE_MENU_WORDS.report,
+        "Time out",
+        "Mute…",
+        "Block Jordan Ellis",
       ]);
     });
 
