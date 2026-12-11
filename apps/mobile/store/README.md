@@ -840,7 +840,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 
 ## Android-specific
 
-- Track for the first upload: **internal** (`eas.json` `submit.production.android.track`), then closed testing → production. A new personal developer account must run a closed test with at least 12 testers for 14 days before production is unlocked.
+- Track for the first upload: **internal** (`eas.json` `submit.production.android.track`), then closed testing → production. Production stays locked until a closed test has run; the rule, the steps and the install links are in [`mobile.md` § 6.9](../../../docs/ops/deployment/mobile.md#69-production-testers-play-closed-test-and-testflight-beta) (#7335).
 - Target audience: 18 and over (college students); not designed for children.
 
 > **Read this next to § Identity, which declares iOS 13+ and an Android content rating
