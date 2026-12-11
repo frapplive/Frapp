@@ -1491,8 +1491,201 @@ export function connectRead(search: URLSearchParams): Read {
 /** What a connect write tells the dialog: where to go next with its line, what a test found, or why it was not done. */
 export type ConnectAnswer = { href: string; notice: string } | { notice: string; found?: string } | { problem: string };
 
+/** An issue's or a pull request's own page (#7400): `/issues/7`, `/pulls/7`. Its read is the same address with `.json`. */
+export const itemHref = (item: { pull: boolean; number: number }): string => `/${item.pull ? "pulls" : "issues"}/${item.number}`;
+/** New issue's address, and its form's choices at the same address with `.json`. */
+export const NEW_ISSUE_PATH = "/issues/new";
+/** The number in an item page's address, or null: `/issues/7` and `/pulls/7`, never `/issues/new`. */
+export function itemIn(path: string): { pull: boolean; number: number } | null {
+  const found = /^\/(issues|pulls)\/(\d{1,9})$/.exec(path);
+  return found ? { pull: found[1] === "pulls", number: Number(found[2]) } : null;
+}
+
+/** An item page's read: the item, and every list its words come from (a start, a plan, a stall, an agent, a note). */
+export function itemRead(path: string): Read {
+  const item = itemIn(path) ?? { pull: false, number: 0 };
+  return { key: ["item", String(item.number)], url: `${itemHref(item)}.json`, facts: [`issue:${item.number}`, "issues", "pulls", "agents", "plans", "stalls", "talk"] };
+}
+/** An item's comments, read on their own so the page draws before GitHub answers. Only the item's own change names them. */
+export function commentsRead(number: number): Read {
+  return { key: ["item", String(number), "comments"], url: `/issues/${number}/comments.json`, facts: [`issue:${number}`] };
+}
+/** New issue's read: the epics and areas it offers, and whether this reader may file. */
+export const NEW_ISSUE_READ: Read = { key: ["issue-new"], url: `${NEW_ISSUE_PATH}.json`, facts: ["issues"] };
+
+/** A status symbol and its word. */
+export interface ItemMark {
+  symbol: StatusSymbol;
+  word: string;
+}
+
+/** A Fix button on a pull request (#7052): its label and the job a press asks for. */
+export interface ItemFix {
+  pull: number;
+  label: string;
+  job: string;
+}
+
+/**
+ * What can be pressed or followed at the end of a row on an item's page, or beside its Now line. Each says where it
+ * leads: a press acts here and says so in place, a link opens its page.
+ */
+export type ItemPress =
+  /** "Fix conflicts" / "Fix checks": `POST /pulls/:pull/fix`. */
+  | { kind: "fix"; fix: ItemFix }
+  /** What came of a Fix press, in the button's place, with the button beside it again once it ended. */
+  | { kind: "chip"; chip: PressChip; again: ItemFix | null }
+  /** Close a merged pull request's issue as done. */
+  | { kind: "close"; label: string }
+  /** Out of triage: greyed with its reason until it has a priority. */
+  | { kind: "backlog"; can: boolean; why: string }
+  /** Release a stuck claim: `POST /stalls/:issue/release`. */
+  | { kind: "release"; issue: number }
+  /** Investigate an open incident: `POST /issues/:issue/investigate`. */
+  | { kind: "investigate"; issue: number }
+  /** Opens a page: the plan's card, a finding, the Agents section on this page (`#agents`). */
+  | { kind: "link"; label: string; href: string }
+  /** Said, with nothing to press: "Investigating". */
+  | { kind: "words"; words: string }
+  /** Cancel on a start waiting in line: `POST /queue/:row/cancel`. */
+  | { kind: "cancel"; row: number }
+  /** A session's own page in Claude, for the account it runs in. */
+  | { kind: "session"; href: string };
+
+/** One row of an item's page. */
+export interface ItemRow {
+  key: string;
+  /** Null on a quiet line that only adds a fact under the row above it. */
+  mark: ItemMark | null;
+  /** When a running mark stops being true if nothing else happens (ISO 8601): the page reads again then. */
+  until: string | null;
+  title: string;
+  /** The quieter line under it; null for a one-line row. */
+  detail: string | null;
+  /** The number said after the title, in a row that names another issue or pull request. */
+  number: number | null;
+  /** Where the whole row leads: in the console, or on GitHub. Null when it leads nowhere. */
+  href: string | null;
+  /** Its anchor, so a link can land on it (`queue-12`). */
+  id: string | null;
+  presses: readonly ItemPress[];
+}
+
+/** One fact in the Details block. */
+export type ItemDetail =
+  | { label: string; kind: "text"; value: string; faint: boolean }
+  | { label: string; kind: "link"; value: string; href: string }
+  | { label: string; kind: "priority" }
+  | { label: string; kind: "people"; people: readonly { name: string; agent: boolean }[]; none: string }
+  | { label: string; kind: "mono"; value: string }
+  | { label: string; kind: "changes"; added: string; removed: string; files: string }
+  | { label: string; kind: "chips"; values: readonly string[] };
+
+/** A note an agent left, as the page draws it. */
+export interface ItemNote {
+  key: string;
+  by: string;
+  agent: boolean;
+  chip: string;
+  /** The issue under an epic it is on, when the page is the epic's. */
+  issue: { number: number; href: string } | null;
+  when: string;
+  at: string;
+  /** The console's own safe HTML (src/http/markdown.ts). */
+  html: string;
+}
+
+/** One way to start an agent, from the Agents section's menu: its words, the form it sends, and whether it can be pressed now. */
+export interface StartChoice {
+  label: string;
+  fields: Readonly<Record<string, string>>;
+  disabled: boolean;
+}
+
+/** The Agents section's own control, in its header. */
+export type StartControl =
+  | { kind: "menu"; label: string; choices: readonly StartChoice[] }
+  /** No Claude account can be started yet: Starting agents, where one is set up. */
+  | { kind: "setup"; label: string; href: string; why: string }
+  /** "Blocked by #6451 and 8 more": the first blocker linked, every one named in `all`. */
+  | { kind: "blocked"; lead: string; first: { number: number; href: string }; rest: string; all: string }
+  | null;
+
+/** `GET /issues/:n.json` and `/pulls/:n.json` (#7400): one issue or pull request, with every word its page shows. */
+export interface ItemData {
+  number: number;
+  pull: boolean;
+  title: string;
+  /** The kind mark before the title: "Issue", "Epic" or "Pull request". */
+  kind: string;
+  /** Its own address in the console, which a link of the other kind is put right to. */
+  href: string;
+  githubHref: string;
+  /** Where Back goes when nothing of the app is before it. */
+  home: string;
+  byline: { author: string; words: string };
+  /** What is happening on it now, and who acts next (#6950): first under the title. Null on a pull request. */
+  now: { mark: ItemMark; until: string | null; words: string; who: string | null; presses: readonly ItemPress[] } | null;
+  /** An issue's pull requests, at the top (#6875 item 2). */
+  pulls: { title: string; count: number | null; rows: readonly ItemRow[] } | null;
+  /** An epic's issues. */
+  children: { title: string; count: string; open: readonly ItemRow[]; empty: string; finished: { words: string; rows: readonly ItemRow[] } | null } | null;
+  description: { title: string; html: string | null; empty: string };
+  notes: readonly ItemNote[];
+  /** How many comments the copy says it has. They are read on their own (`commentsRead`). */
+  comments: number;
+  state: readonly ItemRow[];
+  /** An open pull request's way to a merge. */
+  merge: { title: string; rows: readonly ItemRow[]; read: string | null } | null;
+  /** An issue's one Agents section (#6875 item 3). Null when nothing can be started and nothing was. */
+  agents: { count: number; control: StartControl; warnings: readonly { words: string; href: string }[]; rows: readonly ItemRow[]; empty: string } | null;
+  linked: { title: string; count: number | null; rows: readonly ItemRow[]; empty: string };
+  details: readonly ItemDetail[];
+  /** The priority chip's menu: the priorities it can be given, with the one it has. Null when it cannot be changed here. */
+  priority: { word: string; label: string; choices: readonly { value: string; word: string; on: boolean }[] } | null;
+  /** What the ⋮ menu offers besides Open on GitHub. */
+  ending: { close: boolean; reopen: boolean };
+  /** Whether this reader can change it from the console, and why not. */
+  write: { can: boolean; why: string };
+  /** The longest comment the tracker takes. */
+  textMost: number;
+}
+
+/** `GET /issues/:n/comments.json`: the item's comments, or why there are none to show. */
+export interface CommentsData {
+  rows: readonly { key: string; author: string; when: string; at: string; html: string }[];
+  /** "Later comments are not shown here." when some are left out. */
+  more: string | null;
+  /** Said in place of the rows: not connected, or not read just now. */
+  problem: string | null;
+}
+
+/** What a write on an item's page tells it: where it went with its line, the line alone, a start it asks about first, or why it was not done. */
+export type ItemAnswer =
+  | { href: string; notice: string }
+  | { notice: string }
+  | { confirm: { words: string; fields: Readonly<Record<string, string>> } }
+  | { problem: string; draft?: string }
+  | { again: true; href: string };
+
+/** `GET /issues/new.json`: what New issue offers, and whether this reader may file. */
+export interface NewIssueData {
+  can: boolean;
+  why: string;
+  asker: string;
+  where: readonly { value: string; word: string }[];
+  priorities: readonly { value: string; word: string }[];
+  epics: readonly { value: string; word: string }[];
+  areas: readonly { value: string; word: string }[];
+  kinds: readonly { value: string; word: string }[];
+  titleMost: number;
+  textMost: number;
+  /** All issues, where Cancel and a filed issue's Back go. */
+  home: string;
+}
+
 export interface MovedRoute {
-  id: "find" | "work" | "metrics" | "health" | "health-access" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
+  id: "find" | "work" | "metrics" | "health" | "health-access" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "issue-new" | "issue" | "pull" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
@@ -1629,6 +1822,10 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()) },
   { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path) },
   { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path) },
+  // New issue before an issue's page, whose number "new" is not.
+  { id: "issue-new", path: NEW_ISSUE_PATH, read: () => NEW_ISSUE_READ },
+  { id: "issue", path: "/issues/:number", read: (_search, path) => itemRead(path) },
+  { id: "pull", path: "/pulls/:number", read: (_search, path) => itemRead(path) },
   { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ },
   // Starting agents, and its dialogs over it: each reads the page's one read.
   { id: "accounts", path: ACCOUNTS_PATH, read: () => ACCOUNTS_READ },
@@ -1644,8 +1841,9 @@ export const ROUTES: readonly MovedRoute[] = [
 const matches = (pattern: string, path: string) => {
   const want = pattern.split("/");
   const got = path.split("/");
-  // A named part never ends in `.json`: `/agents/<id>.json` is the page's read, not the page.
-  return want.length === got.length && want.every((part, index) => (part.startsWith(":") ? Boolean(got[index]) && !got[index]?.endsWith(".json") : part === got[index]));
+  // A named part never ends in `.json`: `/agents/<id>.json` is the page's read, not the page. A `:number` is one to nine digits.
+  const named = (part: string, value: string | undefined) => (part === ":number" ? /^\d{1,9}$/.test(value ?? "") : Boolean(value) && !value?.endsWith(".json"));
+  return want.length === got.length && want.every((part, index) => (part.startsWith(":") ? named(part, got[index]) : part === got[index]));
 };
 
 /** The moved page at a path, or null when the path is still the server's. */

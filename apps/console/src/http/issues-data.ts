@@ -7,7 +7,7 @@
 import { START_WORD, STATE_SYMBOL, STATE_WORD } from "../facts.js";
 import { REPOSITORY } from "../github.js";
 import { ROWS_ALONE, type IssueBoard, type IssueFilter, type IssueRow, type Section } from "../work.js";
-import { issuesHref, type IssueFilterKey, type IssueQuery, type IssueRowData, type IssuesData, type IssueSectionData } from "../../web/routes.js";
+import { issuesHref, NEW_ISSUE_PATH, type IssueFilterKey, type IssueQuery, type IssueRowData, type IssuesData, type IssueSectionData } from "../../web/routes.js";
 import { ago, agoInline, count } from "./pages.js";
 
 export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
@@ -18,8 +18,6 @@ export interface Filing {
   why: string;
 }
 
-/** Where New issue is: a page of its own, so it works without script and keeps what was typed on a refusal. */
-export const NEW_ISSUE_PATH = "/issues/new";
 
 const EMPTY: Record<Section, string> = {
   in_review: "Nothing is in review.",

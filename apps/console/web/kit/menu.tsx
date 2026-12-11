@@ -14,9 +14,10 @@ export interface MenuItem {
 /**
  * A ⋮ button that opens a short list of what can be done to one row (#7353). The list is a menu: the arrow keys move
  * between its items, Escape or a press anywhere else closes it, and the focus goes back to the ⋮ when it closes.
- * `label` names the row, so a screen reader hears which row's menu it is.
+ * `label` names the row, so a screen reader hears which row's menu it is. With `text`, the button is a quiet button that
+ * says it (an issue's "Start an agent", #7400) in place of the ⋮.
  */
-export function Menu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+export function Menu({ label, items, text }: { label: string; items: readonly MenuItem[]; text?: string }) {
   const [open, setOpen] = useState(false);
   // Where the ⋮ is: the list is drawn fixed beside it, so a row's rounded group (overflow hidden) never cuts it off.
   const [at, setAt] = useState<{ top: number; bottom: number; right: number } | null>(null);
@@ -82,7 +83,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
       <button
         ref={button}
         type="button"
-        className="mn"
+        className={text ? "btn gh" : "mn"}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -93,7 +94,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
           setOpen((was) => !was);
         }}
       >
-        <Icon name="kebab" />
+        {text ?? <Icon name="kebab" />}
       </button>
       {open ? (
         <div className="mnl" role="menu" id={id} aria-label={label} ref={list}>

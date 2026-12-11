@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ago, messagePage, notAvailablePage, signInPage, TAB_ICON } from "./http/pages.js";
-import { releaseWords } from "./http/work-pages.js";
+import { releaseWords } from "./issue-now.js";
 import { STYLES } from "./http/styles.js";
 import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";

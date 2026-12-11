@@ -22,7 +22,7 @@ import { agentHref, gatewayHref, type AgentData, type AgentsAtWorkData, type Age
 import { cardHref, cardView } from "./card-data.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, startLead, writtenDate } from "./pages.js";
-import { symbolOf, wordOf } from "./work-pages.js";
+import { symbolOf, wordOf } from "../facts.js";
 
 export const NOTE_WORD: Record<NoteKind, string> = {
   progress: "Progress",

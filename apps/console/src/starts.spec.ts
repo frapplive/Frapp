@@ -8,7 +8,7 @@ import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { returnedWords } from "./http/card-data.js";
-import { startState } from "./http/start-pages.js";
+import { startState } from "./http/start-words.js";
 import { accountsData } from "./http/accounts-data.js";
 import { accountMarks } from "./http/marks.js";
 import { accountNames, checkIn } from "./agent-door.js";

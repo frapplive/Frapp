@@ -1,0 +1,26 @@
+/* An issue's or a pull request's own page and New issue (web/pages/item.tsx, new-issue.tsx, #7400): the kind mark before
+   the title, buttons at the end of a row, a quiet fact line, the byline, the folded finished issues, a padded description,
+   the priority chip's list and New issue's row of choices. */
+.ikm{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:13px;font-weight:600;color:var(--mut);margin-right:10px}
+.ikm svg{width:16px;height:16px}
+.itm .sec .n{margin-left:6px;font-weight:400;color:var(--mut2);font-variant-numeric:tabular-nums}
+.itm .sec .tail{margin-left:auto;display:inline-flex;align-items:center;gap:8px}
+.itm .note.bad,.pbk .note.bad{color:var(--bad)}
+.ira{display:inline-flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;flex:none;max-width:60%}
+.itm .r .btn,.itm .sec .btn{height:30px;padding:0 12px;font-size:13px}
+.itm .r .bx{color:inherit;font-weight:400}
+.itm a.bx:hover .tt{color:#f3dc92}
+.itm .r.d{min-height:40px}
+.fa{color:var(--mut2)}
+.igap{gap:8px}
+.iby{font-size:13.5px;padding:0 4px;min-width:0}
+.ipad{padding:14px 16px}
+.ifin>summary.r{border-top:1px solid var(--line)}
+.ifin>summary svg{transition:transform .15s}
+.ifin[open]>summary svg{transform:rotate(90deg)}
+.ipk select{background:none;border:0;outline:0;color:inherit;font:inherit;font-weight:600;cursor:pointer;padding:0}
+.ipk select option{background:var(--float);color:#f5f5f5}
+.nis{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.nis .fld select{flex:1;min-width:0;background:none;border:0;outline:0;color:#f5f5f5;font:inherit}
+.nis .fld select option{background:var(--float);color:#f5f5f5}
+@media (max-width:620px){.ira{max-width:100%}.itm .r{flex-wrap:wrap}}

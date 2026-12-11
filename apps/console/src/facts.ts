@@ -142,6 +142,10 @@ export type PullState = "open" | "draft" | "merged" | "closed";
 
 export const PULL_SYMBOL: Record<PullState, Symbol> = { open: "wt", draft: "dr", merged: "mg", closed: "off" };
 
+/** An issue's or a pull request's state as its one symbol, and as its word: on its page, in Find and on an agent's page. */
+export const symbolOf = (item: { isPull: boolean; state: string }): Symbol => (item.isPull ? PULL_SYMBOL[item.state as PullState] : STATE_SYMBOL[item.state as WorkState]);
+export const wordOf = (item: { isPull: boolean; state: string }): string => (item.isPull ? PULL_WORD[item.state as PullState] : STATE_WORD[item.state as WorkState]);
+
 export const PULL_WORD: Record<PullState, string> = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed, not merged" };
 
 export const pullStateOf = (row: { state: string; draft: boolean; merged_at: unknown }): PullState => (row.merged_at ? "merged" : row.state !== "open" ? "closed" : row.draft ? "draft" : "open");

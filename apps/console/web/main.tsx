@@ -25,6 +25,7 @@ import "./styles/accounts.css";
 import "./styles/dialog.css";
 import "./styles/agents.css";
 import "./styles/playbook.css";
+import "./styles/item.css";
 
 const root = document.getElementById(APP_ROOT_ID);
 if (root) {

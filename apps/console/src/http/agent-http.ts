@@ -57,7 +57,7 @@ import { createCallLog } from "./call-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { setAccountMarks } from "./marks.js";
 import { messagePage, signInPage } from "./pages.js";
-import type { Comments, Writing } from "./work-pages.js";
+import type { Comments, Writing } from "./item-data.js";
 import { GATEWAY_PATH, type GatewayAnswer, type Read } from "../../web/routes.js";
 
 /** Where a person lands once a connection is made. */

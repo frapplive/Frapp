@@ -1,13 +1,13 @@
 /**
  * The HTTP behind the React Agents pages (#7402, web/pages/agents.tsx): the
  * Agents read, one agent's read, the message a person writes to an agent,
- * and what an issue's server page is told about the agents and notes on it.
+ * and the agents and notes on an issue, for its page (#7400, item-data.ts).
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
-import { agentById, agentsAtWork, agentsOn, conversation, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
+import { agentById, agentsAtWork, agentsOn, conversation, notes, sameWork, sendMessage, type Note, type WorkingAgent } from "../agent-talk.js";
 import { audit } from "../audit.js";
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
@@ -18,7 +18,6 @@ import type { Session } from "../sessions.js";
 import { underEpic, type Item } from "../work.js";
 import { agentRead, agentsRead, agentsView, type MessageAnswer, type Read } from "../../web/routes.js";
 import { agentData, agentsAtWorkData } from "./agents-data.js";
-import { notesSection } from "./issue-agents.js";
 import { NOTICES } from "./notice.js";
 
 /** What these reads need of the server they sit in. */
@@ -42,16 +41,16 @@ const AGENT_JSON = /^\/agents\/([A-Za-z0-9_-]{43})\.json$/;
 const AGENT_MESSAGE = /^\/agents\/([A-Za-z0-9_-]{43})\/message$/;
 
 /**
- * The agents and the notes on an issue, for its server page: for an epic, on
- * everything under it. The agents are handed over as they are, for the
- * issue's one Agents section (start-pages.ts `issueAgents`), which also
- * holds what was started on it; the notes are drawn.
+ * The agents and the notes on an issue, for its page: for an epic, on
+ * everything under it. The agents are for the issue's one Agents section
+ * (item-data.ts `agentsSection`), which also holds what was started on it.
+ * `withIssue` is true when the notes are on more than the one issue, so each says which.
  */
-export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents: WorkingAgent[]; notes: string }> {
-  if (found.isPull) return { agents: [], notes: "" };
+export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents: WorkingAgent[]; notes: Note[]; withIssue: boolean }> {
+  if (found.isPull) return { agents: [], notes: [], withIssue: false };
   const numbers = found.children.length > 0 ? await underEpic(db, found.number) : [found.number];
   const [agents, written] = await Promise.all([agentsOn(db, numbers, now), notes(db, { issues: numbers }, NOTES_SHOWN)]);
-  return { agents, notes: notesSection(written, now, numbers.length > 1) };
+  return { agents, notes: written, withIssue: numbers.length > 1 };
 }
 
 /** What no read finds: the page says "No such agent". */

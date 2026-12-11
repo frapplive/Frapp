@@ -5,12 +5,12 @@ import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { message, postMessage, readChannel, readThread } from "./hub.js";
-import { issueAgents } from "./http/start-pages.js";
+import { agentsSection, type IssueAgents } from "./http/item-data.js";
 import { agentsData } from "./health.js";
 import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, reserveWith, sealKey, START_STEPS, startText, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { STARTS_AN_HOUR } from "./settings.js";
 import { createQueue } from "./queue.js";
-import { OWNER, STRANGER, testDatabase, textOf } from "./testing/harness.js";
+import { OWNER, STRANGER, testDatabase } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -321,16 +321,17 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
   });
 
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
-    const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
+    const facts = (accounts: Account[]): IssueAgents => ({ reader: { githubId: OWNER.id, login: OWNER.login, owner: true }, refusal: null, blockedBy: [], accounts, starts: [], plan: null, agents: [], warnings: [], live: null, answered: new Map(), queued: [] });
     const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null, lastTestAt: null, testOut: false, buildUntakenAt: null, signedIn: true, refusedFor: null });
-    const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
-    expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
-    expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);
+    const choice = (accounts: Account[]) => {
+      const control = agentsSection(facts(accounts), NOON)?.control;
+      return control?.kind === "menu" ? control.choices.find((one) => one.fields.account === `${OWNER.id}:Account A`) : undefined;
+    };
+    expect(choice([account(0)])?.disabled).toBe(true);
+    expect(choice([account(1)])?.disabled).toBe(false);
     // Not picking up starts (#7087): greyed out and said so, and Health › Agents says it (#7183).
     const silent = { ...account(5), silentSince: NOON };
-    const greyed = issueAgents(session as never, 6948, { refusal: null, accounts: [silent], starts: [], plan: null, agents: [] }, NOON);
-    expect(greyed).toMatch(/value="\d+:Account A" disabled>/);
-    expect(textOf(greyed)).toContain("Plan it in Account A (not picking up)");
+    expect(choice([silent])).toMatchObject({ disabled: true, label: "Plan it in Account A (not picking up)" });
     const rows = agentsData([silent, account(5)], [], { limits: new Map(), lost: new Map() }, NOON).accounts;
     expect(rows.map((row) => row.state)).toEqual(["not_picking_up", "ready"]);
     expect(rows[0]?.word).toMatch(/no start taken since /);

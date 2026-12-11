@@ -13,9 +13,9 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import { stuckNow, type Stall } from "../stalls.js";
-import type { Confirm } from "./work-pages.js";
 import { again as doneAgain, done, noticeOf, type NoticeCode, type NoticeIds } from "./notice.js";
 import { messagePage } from "./pages.js";
+import type { IssueAgents } from "./item-data.js";
 
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
@@ -47,6 +47,7 @@ import {
   type AccountsAnswer,
   type AccountsData,
   type FixAnswer,
+  type ItemAnswer,
   type Read,
   type WorkData,
 } from "../../web/routes.js";
@@ -63,7 +64,6 @@ import { dayStart } from "../day.js";
 import type { PullRow } from "../work.js";
 import { incidentFacts, investigateView, startInvestigation } from "../investigations.js";
 import { accountsData, LIMIT_HOURS } from "./accounts-data.js";
-import { issueAgents } from "./start-pages.js";
 
 /** Starting agents' setup at its address from before #7405 (`/settings/accounts/setup?label=&step=`), which agents and old pages still hand out. */
 const OLD_SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
@@ -87,8 +87,6 @@ export interface StartHost {
   wantsJson(request: IncomingMessage): boolean;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
-  /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
-  showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; confirm?: Confirm }): Promise<void>;
   /** The open pull requests with what each one's Fix draws (server.ts `fixesWithPresses`), and when GitHub was last copied. */
   openPulls(at: Date): Promise<{ pulls: readonly PullRow[]; fixes: ReadonlyMap<number, NonNullable<FixView>>; readAt: Date | null }>;
   /** Whether this GitHub account is the owner (home.ts `personFor`): a gap's row links to Work or Health › Access only for whoever it waits on. */
@@ -243,11 +241,10 @@ export function createStartRoutes(host: StartHost) {
 
   return {
     /**
-     * The part of an issue's page about agents, and the line at its top that
-     * says what is happening now (issue-now.ts), read together so the starts
-     * and the plan are read once.
+     * What an issue's Agents section is drawn from (item-data.ts `agentsSection`), and the line at the top of its page that
+     * says what is happening now (issue-now.ts), read together so the starts and the plan are read once.
      */
-    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = [], stall: Stall | null = null, keep = false): Promise<{ html: string; now: NowLine }> {
+    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = [], stall: Stall | null = null, keep = false): Promise<{ agents: IssueAgents; now: NowLine }> {
       const read = () => Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number), queue.forIssue(found.number)]);
       // Kept with the rest of the issue's page when it is a load (server.ts `showItem`): a start, a plan or a queue row on it announces it.
       const [accounts, made, plan, inLine] = keep && host.keptForIssue ? await host.keptForIssue(`issue-starts:${found.number}`, found.number, read) : await read();
@@ -273,7 +270,19 @@ export function createStartRoutes(host: StartHost) {
           : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
               .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
               .catch(() => []);
-      const html = issueAgents(session, found.number, { owner, refusal, blockedBy, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
+      const section: IssueAgents = {
+        reader: { githubId: session.githubId, login: session.login, owner },
+        refusal,
+        blockedBy,
+        accounts,
+        starts: made,
+        plan,
+        agents,
+        warnings,
+        answered,
+        queued,
+        live: live.length ? liveWords(live, at) : null,
+      };
       const line = nowLine(
         {
           number: found.number,
@@ -291,7 +300,7 @@ export function createStartRoutes(host: StartHost) {
       );
       // Where the card is for this reader (#7385): a plan on its issue's row of Work, a finding on a row of its own there (#7600),
       // for a reader who may answer it; for anyone else the planning agent's page, which draws it read-only, else this page's agents.
-      if (line.action?.kind !== "card") return { html, now: line };
+      if (line.action?.kind !== "card") return { agents: section, now: line };
       const cardId = line.action.card;
       const card = cardId !== null ? await host.cards.get(cardId) : null;
       const planner = agents.find((agent) => agent.planWaiting?.card === cardId);
@@ -302,7 +311,7 @@ export function createStartRoutes(host: StartHost) {
         : owner
           ? workIssueHref(found.number)
           : elsewhere;
-      return { html, now: { ...line, action: { ...line.action, href } } };
+      return { agents: section, now: { ...line, action: { ...line.action, href } } };
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
@@ -421,7 +430,8 @@ export function createStartRoutes(host: StartHost) {
               .catch(() => undefined);
             // `href` is its row on the Work page, where the Roadmap's Stuck list (#7181) can point.
             const answer: FixAnswer = { press: said ? chipOf(said) : null, already: placed.already === true, href: workRowHref(placed.row) };
-            host.json(response, 200, answer);
+            // 201 with where it went keeps the press's one-time value (once.ts): the same press received again is told it was done.
+            host.json(response, 201, answer, { Location: workRowHref(placed.row) });
             return true;
           }
           // Back to the page it was pressed on, where the button is now its status (#7182). A press handed the fix already under way
@@ -436,9 +446,7 @@ export function createStartRoutes(host: StartHost) {
             host.json(response, error.failed ? 502 : 409, { problem: error.message } satisfies FixAnswer);
             return true;
           }
-          const found = await readItem(db, number);
-          if (!found) return false;
-          await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
+          send(response, error.failed ? 502 : 409, messagePage("Not done", error.message));
         }
         return true;
       }
@@ -459,7 +467,7 @@ export function createStartRoutes(host: StartHost) {
           // A press handed the investigation already under way (#7182) says so, and started nothing.
           if (host.wantsJson(request)) {
             const words = placed.already ? `An investigation of #${number} is already under way.` : placed.state === "started" ? `Investigation of #${number} started.` : `Investigation of #${number} is waiting in the queue.`;
-            host.json(response, 200, { notice: words });
+            host.json(response, 201, { notice: words }, { Location: back });
           } else redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
@@ -467,9 +475,7 @@ export function createStartRoutes(host: StartHost) {
             host.json(response, error.failed ? 502 : 409, { problem: error.message });
             return true;
           }
-          const found = await readItem(db, number);
-          if (!found) return false;
-          await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
+          send(response, error.failed ? 502 : 409, messagePage("Not done", error.message));
         }
         return true;
       }
@@ -563,8 +569,10 @@ export function createStartRoutes(host: StartHost) {
       const kind = form.get("kind") ?? "";
       const named = /^(\d{1,12}):(.{1,40})$/.exec(form.get("account") ?? "");
       const plan = /^\d{1,12}$/.test(form.get("plan") ?? "") ? Number(form.get("plan")) : null;
-      // Pressed on the Roadmap (#7181), which asks for JSON: told where its start landed, or why it was refused, in place.
+      // Pressed on the Roadmap (#7181) or an issue's own page (#7400), which ask for JSON: told where its start landed, or why
+      // it was refused, in place. Only the issue's page, which says so (`ask`), can ask first before a second start.
       const asJson = host.wantsJson(request);
+      const canAsk = form.get("ask") === "1";
       try {
         if (!isKind(kind)) throw new NotStarted("That is not a kind of start.");
         const refusal = notStartable(found, kind);
@@ -577,9 +585,9 @@ export function createStartRoutes(host: StartHost) {
           // A start of the same kind still on its way would be refused as a second press anyway: that refusal says why, not a confirm it would follow.
           if (live.length && !sameKindOnItsWay(live, kind)) {
             // The Roadmap offers no start on an issue an agent is on; one that arrived meanwhile is said, and its page asks.
-            if (asJson) throw new NotStarted(`${liveWords(live, at)} Open #${found.number} to start another.`);
+            if (!asJson || !canAsk) throw new NotStarted(`${liveWords(live, at)} Open #${found.number} to start another.`);
             const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
-            await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
+            host.json(response, 409, { confirm: { words: liveWords(live, at), fields } } satisfies ItemAnswer);
             return true;
           }
         }
@@ -588,12 +596,12 @@ export function createStartRoutes(host: StartHost) {
         // It lands on its own row on Work, running or waiting (#7179), from an issue's page and from the Roadmap alike.
         // A build asked for again on the plan whose build is already in line is not refused (#7187): it lands on that row.
         // The Roadmap stays where it is and says where the start went (#7420); an issue's page lands on its row of Work.
-        if (asJson) host.json(response, 200, { notice: placedWords(found.number, placed), href: workRowHref(placed.row) });
+        if (asJson) host.json(response, 201, { notice: placedWords(found.number, placed), href: workRowHref(placed.row) }, { Location: workRowHref(placed.row) });
         else redirect(response, workRowHref(placed.row));
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
         if (asJson) host.json(response, error.failed ? 502 : 409, { problem: error.message });
-        else await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
+        else send(response, error.failed ? 502 : 409, messagePage("Not done", error.message));
       }
       return true;
     },

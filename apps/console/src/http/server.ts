@@ -48,6 +48,7 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
+import { itemIn, itemRead as itemReadOf, NEW_ISSUE_READ, type ItemAnswer, type ItemData } from "../../web/routes.js";
 import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
@@ -66,18 +67,8 @@ const speedConnect = (owner: boolean) => (source: "api" | "web") => (source === 
 const METRICS_FRESH_MS = 30_000;
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
-import {
-  EMPTY_FORM,
-  itemPage,
-  newIssuePage,
-  symbolOf,
-  wordOf,
-  type Comment,
-  type Comments,
-  type Confirm,
-  type IssueForm,
-  type Writing,
-} from "./work-pages.js";
+import { commentsData, itemData, newIssueData, type Comment, type Comments, type Writing } from "./item-data.js";
+import { symbolOf, wordOf } from "../facts.js";
 import { createStartRoutes } from "./start-http.js";
 import { createMeterConnectRoutes } from "./meter-connect-http.js";
 import { cliFromEnv, type Cli } from "../claude-cli.js";
@@ -92,7 +83,7 @@ import { connectAction, connectionLines } from "./connect-data.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
-import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
+import { again, done, NOTICES, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
@@ -176,8 +167,11 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-/** The addresses `work()` answers: Issues, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
-const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/**
+ * The addresses `work()` answers: Issues' old address, the reads of one issue or pull request, its comments and New issue
+ * (their pages are React's: web/pages/item.tsx, new-issue.tsx, #7400), and Find's read (web/pages/find.tsx).
+ */
+const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related)\.json$|^\/(?:issues|pulls)\/\d{1,9}\.json$|^\/issues\/\d{1,9}\/comments\.json$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -252,8 +246,11 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
 /** How many comments one page shows, and how long an item's comments are kept before GitHub is asked again. */
 const COMMENT_ROWS = 100;
 const COMMENTS_FRESH_MS = 60_000;
-/** The longest an item's page waits for its comments when none are kept, before it says they are loading. */
-const COMMENTS_WAIT_MS = 600;
+/**
+ * The longest an item's read is kept, however little is announced (#7400): it says how long ago things were and whether
+ * an agent is live, which the clock alone changes, as the sidebar's does.
+ */
+const ITEM_KEPT_MS = 15_000;
 /** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's, Health's or the call log's drops it. */
 const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health" && area !== "calls");
 /**
@@ -751,6 +748,12 @@ export function createApp(options: AppOptions) {
     // An error's address from before Health had tabs (#7183): `list_errors` handed out `/health?errors=all#error-…`.
     // The browser keeps the fragment across the redirect, so the link still lands on its row.
     if (reading && path === HEALTH_PATH && url.searchParams.get("errors") === "all") return redirect(response, `${ERRORS_PATH}${url.search}`);
+    // "#6506" in a body is a link to an issue's address; a pull request answers at its own, and the other way round.
+    const itemAsked = reading ? itemIn(path) : null;
+    if (itemAsked) {
+      const found = await cache.kept(`item:${itemAsked.number}`, { areas: ITEM_DROPS, issue: itemAsked.number }, () => readItem(db, itemAsked.number));
+      if (found && found.isPull !== itemAsked.pull) return redirect(response, hrefOf(found) + url.search);
+    }
     if (reading && movedRoute(path)) {
       if (!web) return send(response, 503, messagePage("Unavailable", "This build of the console has no pages bundle. Build it with: npm run build -w frapp-console"));
       return send(response, 200, appShell(found.session.csrfToken, web));
@@ -809,7 +812,7 @@ export function createApp(options: AppOptions) {
     }
     // The console opens on Work, where what waits on a person is (#7600). The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? WORK_PATH);
-    if (ITEM_PATHS.test(path)) return work(response, session, url);
+    if (ITEM_PATHS.test(path)) return work(request, response, session, url);
     if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path === SETTINGS_READ.url) {
       // The session's own end, and whether the reader is the owner, are in it: kept per session.
@@ -998,10 +1001,6 @@ export function createApp(options: AppOptions) {
   const commentsKey = (number: number) => `comments:${number}`;
   /** Kept a minute whatever is announced: a comment's own landing announces its issue, which must not drop it again. Writing one drops it (`commented`). */
   const COMMENTS_KEPT_BY = { areas: [], maxMs: COMMENTS_FRESH_MS } as const;
-  const commentsKept = (number: number) => {
-    const kept = cache.peek<Comments>(commentsKey(number));
-    return kept ? { at: kept.at, comments: kept.value } : undefined;
-  };
   async function commentsOf(number: number, total: number): Promise<Comments | null> {
     const connected = options.copy?.() ?? null;
     if (!connected) return null;
@@ -1030,48 +1029,6 @@ export function createApp(options: AppOptions) {
       comments = { problem: "GitHub did not answer." };
     }
     return comments;
-  }
-
-  /**
-   * An item's comments for its page, which never waits long on GitHub (#6947):
-   * comments kept within the minute are shown at once; older ones are shown at
-   * once too and read again behind the page; with none kept, the page waits at
-   * most `COMMENTS_WAIT_MS`, then says they are loading. A read that lands
-   * after its page was sent tells the page to fetch itself again. An agent's
-   * get_issue still waits for them (`commentsOf`).
-   */
-  const commentsReading = new Map<number, Promise<Comments | null>>();
-  /** Items whose page was sent without their newest comments, and is told to fetch itself again once they land. */
-  const commentsOwed = new Set<number>();
-  function commentsSoon(number: number, total: number, isPull: boolean): Promise<Comments | null> {
-    const kept = commentsKept(number);
-    if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return Promise.resolve(kept.comments);
-    let reading = commentsReading.get(number);
-    if (!reading) {
-      // Outside the page's meter: the page counts only what it waited (below), and the read may outlive it.
-      reading = detached(() => commentsOf(number, total)).finally(() => {
-        commentsReading.delete(number);
-        // A pull request's page listens to "pulls", not "talk" (changes.ts). Comments are on no list: the item's own fact alone.
-        if (commentsOwed.delete(number)) announce(live, isPull ? ["pulls"] : ["talk"], number, []);
-      });
-      commentsReading.set(number, reading);
-    }
-    // Older ones are shown as they are, and the newer ones are there for the next look; announcing them would wake every
-    // open page that listens to talk, each of which could find its own comments old and announce again.
-    if (kept) return Promise.resolve(kept.comments);
-    let timer: NodeJS.Timeout | undefined;
-    // What the page waited is GitHub time, whether or not the read came back in it.
-    return onGithub(
-      Promise.race([
-        reading,
-        new Promise<Comments>((resolve) => {
-          timer = setTimeout(() => {
-            commentsOwed.add(number);
-            resolve({ loading: true });
-          }, COMMENTS_WAIT_MS);
-        }),
-      ]).finally(() => clearTimeout(timer)),
-    );
   }
 
   /**
@@ -1246,21 +1203,17 @@ export function createApp(options: AppOptions) {
 
   const playbook = createPlaybook({ db, now, json, send, keptJson, requireCsrf });
 
-  const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
-    const [choices, asker] = await Promise.all([issueChoices(db), askerName(session)]);
-    return send(response, status, newIssuePage(session, choices, asker, form, problem));
-  };
-
   /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
   const fixesWithPresses = async (pulls: Parameters<typeof fixViews>[1], at: Date) => {
     // Every open one: a fix's chip stays after its push has cleared what needed it, saying Pushed until its start ends.
     const open = pulls.filter((pull) => pull.state === "open");
     return fixViews(db, pulls, at, open.length ? await pressesOn(db, open.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
   };
-  /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
-  const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
-    const session: Viewer = refusedFor(viewer, problem);
-    const reading = response.req.method === "GET";
+  /**
+   * `GET /issues/:n.json` and `/pulls/:n.json` (#7400): the item with every word its page shows. Its talk, stall and fixes
+   * are kept until the item or what it shows changes; the starts and the Now line are read with them (start-http.ts).
+   */
+  async function readItemPage(session: Session, found: Item): Promise<ItemData> {
     const facts = async () => {
       const [talk, stall, fixes] = await Promise.all([
         itemTalk(db, found, now()),
@@ -1272,30 +1225,11 @@ export function createApp(options: AppOptions) {
       ]);
       return { talk, stall, fixes };
     };
-    // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws. Its talk, stall
-    // and fixes are kept until the item or what it shows changes; a page that answers a form reads them fresh.
-    const [{ talk, stall, fixes }, comments, write] = await Promise.all([
-      reading ? cache.kept(`item-facts:${found.number}`, { areas: ITEM_DROPS, issue: found.number }, facts) : facts(),
-      // A page that answers a form does not fetch itself again (`send`), so it waits for its comments as before.
-      found.comments > 0 ? (reading ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
-      writing(),
-    ]);
-    // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts),
-    // and the line at the top that says what is happening now (issue-now.ts), read with it.
-    const agents = found.isPull ? null : await startRoutes.forIssue(session, found, talk.agents, stall, reading);
-    send(
-      response,
-      status,
-      itemPage(session, found, comments, now(), write, {
-        ...said,
-        notes: talk.notes,
-        agents: agents?.html ?? "",
-        now: agents?.now ?? null,
-        stall,
-        fixes,
-      }),
-    );
-  };
+    const [{ talk, stall, fixes }, write] = await Promise.all([cache.kept(`item-facts:${found.number}`, { areas: ITEM_DROPS, issue: found.number }, facts), writing()]);
+    // One Agents section and the line at the top that says what is happening now (issue-now.ts), read together.
+    const agents = found.isPull ? null : await startRoutes.forIssue(session, found, talk.agents, stall, true);
+    return itemData(found, { write, stall, fixes, now: agents?.now ?? null, agents: agents?.agents ?? null, notes: talk.notes, notesWithIssue: talk.withIssue }, now());
+  }
 
   const providerKeys = createConnections({ db, key: options.connectionKey ?? (() => null), fetchImpl, now });
   const connectRoutes = createConnectRoutes({
@@ -1346,7 +1280,6 @@ export function createApp(options: AppOptions) {
     wantsJson,
     redirect,
     requireCsrf,
-    showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
     // The Work page's pull requests (#7420): drafts too, and which open ones draw Fix, are being fixed, or show what came of a press (#7182).
     openPulls: async (at) => {
       const board = await pullBoard(db, at);
@@ -1368,7 +1301,6 @@ export function createApp(options: AppOptions) {
     send,
     redirect,
     requireCsrf,
-    showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
     json,
     keptJson,
     wantsJson,
@@ -1394,10 +1326,10 @@ export function createApp(options: AppOptions) {
   });
 
   /**
-   * Every change a person makes from the console. The form's token and
-   * origin are checked before anything else is read from it; GitHub makes
-   * the change; and the person lands on the page that shows it. A refusal
-   * comes back on the same page, with what was typed still there.
+   * Every change a person makes to an issue from the console, and New issue. The form's token and origin are checked
+   * before anything else is read from it, and GitHub makes the change. The React pages (#7400) ask in JSON and are told
+   * in place: 201 with where it is (so the same press received again is told it was done, once.ts), or why not, with a
+   * comment's words to put back. A form sent without it lands on the item with its line, or is told why on a page.
    */
   async function act(request: IncomingMessage, response: ServerResponse, session: Session, path: string) {
     // A page opened before the addresses moved (#6861) still sends to the old ones, so both are taken.
@@ -1410,35 +1342,36 @@ export function createApp(options: AppOptions) {
     const acts = actsOf(connected.app);
     const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
     const field = (name: string) => form.get(name) ?? "";
+    const asJson = wantsJson(request);
+    /** Done: told where it is with its line, or sent there. */
+    const ended = async (location: string, said: string, twice = false) => {
+      if (!asJson) return redirect(response, twice ? again(said) : said);
+      const notice = await noticeOf(db, new URL(twice ? again(said) : said, config.publicUrl).searchParams);
+      json(response, 201, { href: location, notice: notice?.words ?? "" } satisfies ItemAnswer, { Location: location });
+    };
+    /** Not done: why, with what was typed for the page to keep. */
+    const refused = (status: number, problem: string, draft?: string) =>
+      asJson ? json(response, status, { problem, ...(draft !== undefined ? { draft } : {}) } satisfies ItemAnswer) : send(response, status, messagePage("Not done", problem));
 
     if (!one) {
-      const typed: IssueForm = {
-        title: field("title"),
-        text: field("text"),
-        where: field("where") === "backlog" ? "backlog" : "triage",
-        priority: field("priority"),
-        area: field("area"),
-        kind: field("kind"),
-        epic: field("epic"),
-      };
       try {
         // Everything typed is checked where the issue is made, so the console's buttons and anything else that files one answer to the same rules.
         const { number, already } = await acts.createIssue(asker, {
-          title: typed.title,
-          text: typed.text,
-          priority: typed.priority || null,
-          triage: typed.where === "triage",
-          area: typed.area || null,
-          kind: typed.kind || null,
+          title: field("title"),
+          text: field("text"),
+          priority: field("priority") || null,
+          triage: field("where") !== "backlog",
+          area: field("area") || null,
+          kind: field("kind") || null,
           // Not a number reads as no such epic.
-          epic: typed.epic ? Number(typed.epic) : null,
+          epic: field("epic") ? Number(field("epic")) : null,
         });
-        const to = done(hrefOf({ isPull: false, number }), "filed", { n: number });
-        return redirect(response, already ? again(to) : to);
+        const location = hrefOf({ isPull: false, number });
+        return await ended(location, done(location, "filed", { n: number }), already);
       } catch (error) {
-        if (error instanceof NotValid) return newIssue(response, session, 422, typed, error.message);
+        if (error instanceof NotValid) return refused(422, error.message);
         log(JSON.stringify({ event: "write_failed", what: "issue_created", reason: (error as Error).message }));
-        return newIssue(response, session, 502, typed, refusalWords(error));
+        return refused(502, refusalWords(error));
       }
     }
 
@@ -1465,17 +1398,18 @@ export function createApp(options: AppOptions) {
         await acts.reopen(asker, number);
       }
       const code = ({ comment: "commented", priority: "priority_set", backlog: "to_backlog", close: "closed", reopen: "reopened" } as const)[what];
-      return redirect(response, done(hrefOf(found) + (what === "comment" ? "#comments" : ""), code, { n: number }));
+      const location = hrefOf(found) + (what === "comment" ? "#comments" : "");
+      return await ended(location, done(location, code, { n: number }));
     } catch (error) {
-      const draft = what === "comment" ? { draft: field("text") } : {};
-      if (error instanceof NotValid) return showItem(response, session, 422, found, { problem: error.message, ...draft });
+      const draft = what === "comment" ? field("text") : undefined;
+      if (error instanceof NotValid) return refused(422, error.message, draft);
       log(JSON.stringify({ event: "write_failed", what, number, reason: (error as Error).message }));
-      return showItem(response, session, 502, found, { problem: refusalWords(error), ...draft });
+      return refused(502, refusalWords(error), draft);
     }
   }
 
-  /** Issues, one pull request and Find, all read from the console's own copy of GitHub. */
-  async function work(response: ServerResponse, session: Session, url: URL) {
+  /** Issues' old address, the reads of one issue or pull request, its comments, New issue's, and Find, all from the console's own copy of GitHub. */
+  async function work(request: IncomingMessage, response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
     // The issues list is the Roadmap's All issues tab (#7181): an old link lands there with its filters.
     if (path === "/issues") return redirect(response, issuesHref(issueQuery(url.searchParams)));
@@ -1483,17 +1417,16 @@ export function createApp(options: AppOptions) {
       const results = (await related(db, (url.searchParams.get("title") ?? "").slice(0, 300))).map((one) => ({ number: one.number, title: one.title, href: hrefOf(one) }));
       return send(response, 200, JSON.stringify({ results }), {}, "application/json");
     }
-    if (path === "/issues/new") {
-      // Without the means to file one, the board says why on its greyed button.
-      if (!(await writing()).can) return redirect(response, issuesHref({}));
-      return newIssue(response, session, 200);
+    if (path === NEW_ISSUE_READ.url) {
+      const [choices, asker, write] = await Promise.all([issueChoices(db), askerName(session), writing()]);
+      return json(response, 200, newIssueData(choices, asker, write));
     }
     if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
       // The kinds are the table's (web/routes.ts), so the page's chips and this read cannot disagree.
       const kind: FindKind = findKind(url.searchParams.get("kind"));
       // The same for everyone who asks the same question, so it is kept once for them all.
-      return keptJson(response.req, response, findRead(new URLSearchParams({ q: text, kind })), "anyone", async (): Promise<FindData> => {
+      return keptJson(request, response, findRead(new URLSearchParams({ q: text, kind })), "anyone", async (): Promise<FindData> => {
         const found = await find(db, text, kind);
         return {
           results: found.map((result) => ({
@@ -1507,14 +1440,17 @@ export function createApp(options: AppOptions) {
         };
       });
     }
-    const one = /^\/(issues|pulls)\/(\d{1,9})$/.exec(path);
-    if (!one) throw new HttpError(404, "There is no such page.");
-    const number = Number(one[2]);
+    const commenting = /^\/issues\/(\d{1,9})\/comments\.json$/.exec(path);
+    const reading = /^\/(issues|pulls)\/(\d{1,9})\.json$/.exec(path);
+    const number = Number(commenting?.[1] ?? reading?.[2]);
     const found = await cache.kept(`item:${number}`, { areas: ITEM_DROPS, issue: number }, () => readItem(db, number));
-    if (!found) throw new HttpError(404, "The console's copy of GitHub has no such issue or pull request.");
-    // "#6506" in a body is a link to an issue's address; a pull request answers at its own.
-    if (found.isPull !== (one[1] === "pulls")) return redirect(response, hrefOf(found));
-    return showItem(response, session, 200, found);
+    if (!found) return json(response, 404, { problem: "The console's copy of GitHub has no such issue or pull request." });
+    // An item's comments are read when its page is opened, and kept a minute (`commentsOf`): a page draws before GitHub answers.
+    if (commenting) return json(response, 200, commentsData(found.comments > 0 ? await commentsOf(found.number, found.comments) : { comments: [], more: false }, now()));
+    // What this reader may press, and where a plan's card leads for them, are theirs: kept per person, and briefly.
+    const person = personFor(config, session);
+    const read = itemReadOf(`/${reading?.[1] ?? "issues"}/${number}`);
+    return keptJson(request, response, read, `${person.githubId}:${person.owner}`, () => readItemPage(session, found), { ...keptByFacts(parseFacts(read.facts)), maxMs: Math.min(ITEM_KEPT_MS, options.keptMs ?? KEPT_MS) });
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse, meter: Meter) {
@@ -1532,7 +1468,9 @@ export function createApp(options: AppOptions) {
         if (wantsJson(request)) json(response, 409, { problem: error.message });
         else send(response, 409, messagePage(error instanceof StillWorking ? "Already sent" : "Sent before", error.message));
       } else if (error instanceof HttpError) {
-        send(response, error.status, messagePage(error.status === 404 ? "Not found" : "Not allowed", error.message));
+        // A React page's write is told why in JSON, which it says in place.
+        if (wantsJson(request) && request.method === "POST") json(response, error.status, { problem: error.message });
+        else send(response, error.status, messagePage(error.status === 404 ? "Not found" : "Not allowed", error.message));
       } else {
         // A database outage lands here: say so plainly and keep the detail in the log.
         log(JSON.stringify({ event: "request_failed", reason: (error as Error).message }));

@@ -31,7 +31,7 @@ import { hrefOf } from "../work.js";
 import { ACCESS_PATH, WORK_PATH, accountAnchor, type AccountPress, type AccountRow, type AccountsData, type StartLine } from "../../web/routes.js";
 import { dayWord, daysFact } from "./charts.js";
 import { agoInline, startLead } from "./pages.js";
-import { START_KIND_WORD, startState } from "./start-pages.js";
+import { START_KIND_WORD, startState } from "./start-words.js";
 import { count, plural } from "./text.js";
 
 /** What a person can mark their account at its limit for: an hour up to the week a weekly limit lasts. */
