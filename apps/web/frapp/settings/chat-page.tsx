@@ -2,21 +2,14 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
-  BLOCK_FAILURE_BODY,
   BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
   BLOCKED_MEMBERS_OFFLINE_BODY,
   BLOCKED_MEMBERS_SCOPE,
   BLOCKED_MEMBERS_STALE,
   BLOCKED_MEMBERS_TITLE,
-  UNBLOCK_CONFIRM_BODY,
-  UNNAMED_MEMBER,
-  unblockConfirmTitle,
-  unblockFailedTitle,
 } from "@repo/chat-core/block-copy";
-import { refreshMaskedCopies } from "@repo/chat-core/blocks";
 import {
   CHAT_DENSITY_OPTIONS,
   type ChatDensity,
@@ -29,19 +22,16 @@ import {
   useAutoplayGifsSetting,
   useBlockedUserIds,
   memberFallbackLabel,
-  useFrappClient,
   useMemberDisplayNames,
   useReadReceiptsSetting,
-  useUnblockMember,
   useUserSettings,
   type SettingsPageView,
   type useUserSettingSwitch,
 } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { UnblockDialog } from "../chat/moderation-dialogs";
 import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -187,33 +177,14 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
 function BlockedMembers({ onBack }: { onBack: () => void }) {
   const blocked = useBlockedUserIds();
   const { nameFor } = useMemberDisplayNames();
-  const unblock = useUnblockMember();
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  // Who is being asked about stays after the dialog closes, so its title
-  // doesn't change while it fades out.
-  const [asking, setAsking] = useState<{ id: string; name: string } | null>(
+  const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
     null,
   );
-  const [open, setOpen] = useState(false);
-
   // A member the roster can't name (one who left) reads as today's list
   // reads them, "Member 1a2b3c4d", so two such rows can be told apart.
   const rows = [...blocked.ids]
     .map((id) => ({ id, name: nameFor(id) ?? memberFallbackLabel(id) }))
     .sort((a, b) => a.name.localeCompare(b.name));
-
-  const confirm = () => {
-    if (!asking) return;
-    const { id, name } = asking;
-    setOpen(false);
-    unblock
-      .mutateAsync(id)
-      .then(() => void refreshMaskedCopies(queryClient, client, id))
-      .catch(() =>
-        toast({ line: `${unblockFailedTitle(name)}. ${BLOCK_FAILURE_BODY}` }),
-      );
-  };
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
@@ -251,11 +222,8 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
               trailing={
                 <Button
                   size="small"
-                  disabled={unblock.isPending}
-                  onClick={() => {
-                    setAsking(row);
-                    setOpen(true);
-                  }}
+                  disabled={asking !== null}
+                  onClick={() => setAsking({ userId: row.id, name: row.name })}
                 >
                   {CHAT_PAGE_WORDS.unblock}
                 </Button>
@@ -269,22 +237,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           ? BLOCKED_MEMBERS_STALE
           : BLOCKED_MEMBERS_SCOPE}
       </p>
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        title={unblockConfirmTitle(asking?.name ?? UNNAMED_MEMBER)}
-        line={UNBLOCK_CONFIRM_BODY}
-        actions={
-          <>
-            <Button variant="quiet" onClick={() => setOpen(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="main" onClick={confirm}>
-              {CHAT_PAGE_WORDS.unblock}
-            </Button>
-          </>
-        }
-      />
+      <UnblockDialog target={asking} onClose={() => setAsking(null)} />
     </section>
   );
 }

@@ -245,6 +245,21 @@ export function memberPath(userId: string): string {
 }
 
 /**
+ * Where a person opens (#7546): your own row opens your Profile tab, as web
+ * opens your Profile beside the list, and anyone else's their member page.
+ * A tab path, so `useShellNav` goes down to it rather than pushing a second
+ * copy of the tabs (`isTabPath`).
+ */
+export function personPath(
+  userId: string,
+  viewerId: string | null | undefined,
+): string {
+  return viewerId && userId === viewerId
+    ? TABS.profile.path
+    : memberPath(userId);
+}
+
+/**
  * Your Profile on a tab, `/x/profile?open=points|service|study` (3D7,
  * #7439), as web's `/profile?open=`; with `logHours`, New's Log hours too
  * (`&new=1`). A tab path: opened by going down to the tabs (`isTabPath`).

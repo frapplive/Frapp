@@ -216,12 +216,16 @@ export function SearchScreen() {
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
     } else if (target.type === "member") {
-      // The member's page (3D3, #7435).
-      router.replace(
-        target.userId
-          ? asRoute(memberPath(target.userId))
-          : PLACE_PATHS.directory,
-      );
+      // The member's page (3D3, #7435); yours is your Profile tab (#7546),
+      // gone down to rather than put in Search's place.
+      if (target.userId && target.userId === userId) open(TABS.profile.path);
+      else {
+        router.replace(
+          target.userId
+            ? asRoute(memberPath(target.userId))
+            : PLACE_PATHS.directory,
+        );
+      }
     } else if (target.type === "event") open(PLACE_PATHS.calendar);
     else if (target.type === "document") {
       router.replace(asRoute(resourcesPath(target.placeKey)));

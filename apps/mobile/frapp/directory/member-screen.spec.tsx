@@ -13,6 +13,14 @@ const state = vi.hoisted(() => ({
   profile: undefined as Record<string, unknown> | undefined,
   remove: vi.fn(),
   dm: vi.fn(),
+  blockIds: new Set<string>(),
+  timeOut: vi.fn(),
+  lift: vi.fn(),
+  mute: vi.fn(),
+  unmute: vi.fn(),
+  block: vi.fn(),
+  unblock: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -46,13 +54,26 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  // The moderation forms' reads and writes (#7529), as chat's forms use them.
+  useFrappClient: () => ({}),
+  useMemberByUserId: () => ({ data: state.profile, isError: false }),
+  useTimeOutMember: () => ({ mutateAsync: state.timeOut, isPending: false }),
+  useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
+  useMuteMember: () => ({ mutateAsync: state.mute, isPending: false }),
+  useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
+  useBlockMember: () => ({ mutate: state.block, isPending: false }),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
+}));
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
+  toast: state.toast,
 }));
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useBlockedUserIds: () => ({
     status: "ready",
-    ids: new Set(),
+    ids: state.blockIds,
     isPaused: false,
     isRetrying: false,
     retry: vi.fn(),
@@ -61,6 +82,7 @@ vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useGetOrCreateDm: () => ({ mutate: state.dm, isPending: false }),
+  useChannels: () => ({ data: [{ id: "ch-gen", name: "general" }] }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -85,6 +107,7 @@ vi.mock("@repo/hooks/standings", async (importOriginal) => ({
 }));
 
 import { Linking } from "react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
@@ -144,9 +167,11 @@ let tree: ReactTestRenderer | undefined;
 const draw = async () => {
   await act(async () => {
     tree = create(
-      <FrappUi>
-        <MemberScreen userId="u1" />
-      </FrappUi>,
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappUi>
+          <MemberScreen userId="u1" />
+        </FrappUi>
+      </QueryClientProvider>,
     );
   });
 };
@@ -177,6 +202,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.dir = directory();
   state.profile = { ...COLE };
+  state.blockIds = new Set();
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -249,9 +275,23 @@ describe("a member's page on the phone", () => {
     expect(text()).not.toContain(WORDS.points);
   });
 
-  it("has no ... for a member who may do nothing rare", async () => {
+  it("gives a member who may do nothing rare only Block behind ...", async () => {
     await draw();
+    await press(/^More for/);
+    expect(labels()).toContain("Block Cole Hartman");
+    expect(labels()).not.toContain(WORDS.editNameAndYear);
+    expect(labels()).not.toContain("Time out");
+  });
+
+  it("goes down to your Profile tab when the page is yours (#7546)", async () => {
+    state.dir = directory({ viewerId: "u1" });
+    await draw();
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
+      "/x/profile",
+    );
+    // Nothing about you is drawn as someone else's page meanwhile.
     expect(labels().some((label) => label.startsWith("More for"))).toBe(false);
+    expect(labels()).not.toContain(WORDS.call);
   });
 
   it("lists an officer's rare actions with Remove last, and asks before removing", async () => {
@@ -288,5 +328,118 @@ describe("a member's page on the phone", () => {
     await draw();
     expect(text()).toContain(WORDS.noBaseRoleYet);
     expect(labels()).toContain(WORDS.addRole);
+  });
+
+  describe("moderation (#7529), as web's pane", () => {
+    const moderator = (extra: Record<string, unknown> = {}) => {
+      state.profile = {
+        ...COLE,
+        viewer_can_timeout: true,
+        viewer_can_mute: true,
+        viewer_can_remove: true,
+        ...extra,
+      };
+    };
+    const menuRows = () =>
+      tree!.root
+        .findAll((node) => node.props.accessibilityRole === "menuitem")
+        .filter((node) => typeof node.props.onPress === "function")
+        .map((node) => node.props.accessibilityLabel as string);
+
+    it("offers Time out, Mute in all channels and Block before Remove", async () => {
+      moderator();
+      await draw();
+      await press(/^More for/);
+      expect(menuRows()).toEqual([
+        "Time out",
+        "Mute in all channels",
+        "Block Cole Hartman",
+        WORDS.removeFrom("Northfield"),
+      ]);
+    });
+
+    it("shows a running timeout and each mute, with Lift, Unmute and Unblock", async () => {
+      moderator({
+        chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
+        chat_timeout_reason: "Spam",
+        chat_mutes: [
+          { channel_id: "ch-gen", reason: "Off topic" },
+          { channel_id: null, reason: null },
+        ],
+      });
+      state.blockIds = new Set(["u1"]);
+      await draw();
+      expect(text()).toMatch(/Timed out until .* · Spam/);
+      expect(text()).toContain("Muted in all channels");
+      expect(text()).toContain("Muted in #general · Off topic");
+      await press(/^More for/);
+      expect(menuRows()).toEqual([
+        "Lift timeout",
+        "Unmute in all channels",
+        "Unmute in #general",
+        "Unblock Cole Hartman",
+        WORDS.removeFrom("Northfield"),
+      ]);
+    });
+
+    it("asks before lifting a timeout, then says it's lifted", async () => {
+      moderator({
+        chat_timeout_until: new Date(Date.now() + 3_600_000).toISOString(),
+      });
+      state.lift.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Lift timeout");
+      expect(text()).toContain("Lift Cole Hartman's timeout?");
+      expect(state.lift).not.toHaveBeenCalled();
+      await press("Lift timeout");
+      expect(state.lift).toHaveBeenCalledWith({ memberId: "m-u1" });
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman's timeout is lifted",
+      });
+    });
+
+    it("mutes in all channels with no channel to pick", async () => {
+      moderator();
+      state.mute.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Mute in all channels");
+      expect(text()).toContain("Mute Cole Hartman in all channels");
+      expect(text()).not.toContain("Where");
+      await press("Mute");
+      expect(state.mute).toHaveBeenCalledWith({
+        memberId: "m-u1",
+        channelId: null,
+        reason: "",
+      });
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman is muted in all channels",
+      });
+    });
+
+    it("asks before blocking and unblocking", async () => {
+      state.block.mockImplementation(
+        (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+      );
+      await draw();
+      await press(/^More for/);
+      await press("Block Cole Hartman");
+      expect(text()).toContain("Block Cole Hartman?");
+      await press("Block");
+      expect(state.block).toHaveBeenCalledWith("u1", expect.anything());
+      expect(state.toast).toHaveBeenCalledWith({
+        line: "Cole Hartman is blocked",
+      });
+      act(() => tree!.unmount());
+      state.blockIds = new Set(["u1"]);
+      state.unblock.mockResolvedValue({});
+      await draw();
+      await press(/^More for/);
+      await press("Unblock Cole Hartman");
+      expect(text()).toContain("Unblock Cole Hartman?");
+      await press("Unblock");
+      expect(state.unblock).toHaveBeenCalledWith("u1");
+    });
   });
 });

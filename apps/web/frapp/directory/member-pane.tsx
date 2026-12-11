@@ -2,7 +2,14 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Trash2, UserPlus } from "lucide-react";
+import {
+  Ban,
+  MessageSquareOff,
+  Pencil,
+  Timer,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
@@ -19,12 +26,20 @@ import {
   useMemberMessage,
   useMemberPage,
   useRemoveMemberAsk,
-  type MemberAsk,
+  type MemberMenuIcon,
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
+import {
+  BlockDialog,
+  LiftTimeoutDialog,
+  MuteDialog,
+  TimeOutDialog,
+  UnblockDialog,
+  UnmuteDialog,
+} from "../chat/moderation-dialogs";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -53,8 +68,12 @@ import { toast } from "../ui/toast";
  *
  * The rare actions are behind "...", each only for someone who may use it,
  * as the member read says (`viewer_can_edit_profile`, `viewer_can_remove`,
- * and `roles:manage` for Give a role): Edit name and year, Give a role, and
- * Remove from the chapter last and red, after asking.
+ * and `roles:manage` for Give a role): Edit name and year, Give a role,
+ * then Time out or Lift timeout, Mute in all channels and Unmute, Block or
+ * Unblock (#7529; `memberMenuActions`), and Remove from the chapter last and
+ * red, after asking. A running timeout and each mute show under their name,
+ * as today's profile shows them. The forms are chat's own
+ * (`chat/moderation-dialogs.tsx`).
  */
 export function MemberPane({
   userId,
@@ -73,6 +92,9 @@ export function MemberPane({
 }) {
   const page = useMemberPage(userId, dir, MENU_ICONS);
   const { read, profile, name, member, givable, asking, setAsking } = page;
+  const target = { userId, name };
+  const askedFor = (what: typeof asking) => (asking === what ? target : null);
+  const closeAsk = () => setAsking(null);
 
   const header = (more?: readonly MenuEntry[]) => (
     <PaneHeader
@@ -113,6 +135,7 @@ export function MemberPane({
           member={member}
           name={name}
           dir={dir}
+          moderationLines={page.moderationLines}
           onAddRole={givable.length > 0 ? () => setAsking("role") : undefined}
         />
       </PaneBody>
@@ -142,16 +165,56 @@ export function MemberPane({
             chapterName={dir.chapterName ?? WORDS.title}
             onRemoved={onClose}
           />
+          <TimeOutDialog target={askedFor("timeOut")} onClose={closeAsk} />
+          <LiftTimeoutDialog
+            target={askedFor("liftTimeout")}
+            memberId={profile.id}
+            onClose={closeAsk}
+          />
+          <MuteDialog
+            target={
+              asking === "muteEverywhere" ? { ...target, channel: null } : null
+            }
+            onClose={closeAsk}
+          />
+          <UnmuteDialog
+            target={
+              page.unmuting
+                ? {
+                    ...target,
+                    channel: {
+                      id: page.unmuting.channelId,
+                      name: page.unmuting.channelName,
+                    },
+                  }
+                : null
+            }
+            memberId={profile.id}
+            onClose={() => page.setUnmuting(null)}
+          />
         </>
       ) : null}
+      <BlockDialog
+        target={
+          asking === "block"
+            ? { ...target, inDirectory: dir.rowFor(userId) !== null }
+            : null
+        }
+        onClose={closeAsk}
+        onNotAMember={closeAsk}
+      />
+      <UnblockDialog target={askedFor("unblock")} onClose={closeAsk} />
     </Pane>
   );
 }
 
-const MENU_ICONS: Record<MemberAsk, ReactNode> = {
+const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
   edit: <Pencil />,
   role: <UserPlus />,
   remove: <Trash2 />,
+  timeOut: <Timer />,
+  mute: <MessageSquareOff />,
+  block: <Ban />,
 };
 
 /** Web's toasts: the title, then why. */
@@ -164,11 +227,14 @@ function MemberBody({
   member,
   name,
   dir,
+  moderationLines,
   onAddRole,
 }: {
   member: MemberPageMember;
   name: string;
   dir: Directory;
+  /** A running timeout and each mute (`useMemberPage`). */
+  moderationLines: readonly string[];
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
 }) {
@@ -204,6 +270,11 @@ function MemberBody({
           {line ? (
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">{line}</p>
           ) : null}
+          {moderationLines.map((each) => (
+            <p key={each} className="fr:m-0 fr:text-meta fr:text-warn">
+              {each}
+            </p>
+          ))}
         </div>
         <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
           {messageState.kind !== "hidden" ? (

@@ -209,6 +209,16 @@ describe("the Directory on the phone", () => {
     );
   });
 
+  it("opens your own row on your Profile tab, as web does (#7546)", async () => {
+    state.dir = directory({ viewerId: "u1" });
+    await draw();
+    await press(/^Aaron Blake/);
+    expect(vi.mocked(useRouter)().dismissTo).toHaveBeenCalledWith(
+      "/x/profile",
+    );
+    expect(vi.mocked(useRouter)().push).not.toHaveBeenCalled();
+  });
+
   it("says the sort on its pill, and lists the filters with how many are shown", async () => {
     await draw();
     expect(text()).toContain("Sorted by name");
