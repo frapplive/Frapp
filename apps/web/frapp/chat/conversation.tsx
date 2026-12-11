@@ -317,14 +317,26 @@ export function Conversation({
     setAsked(null);
     setMembers(true);
   };
+  // Members a Block proved have left (the API's "not a member"), so Block
+  // stops being offered for them, as today's chat does.
+  const [departed, setDeparted] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const markDeparted = useCallback(
+    (userId: string) => setDeparted((held) => new Set(held).add(userId)),
+    [],
+  );
   const isMember = useMemo(
     () =>
-      rosterMembership({
-        byId: names.byId,
-        isPending: names.isPending,
-        isError: names.isError,
-      }),
-    [names.byId, names.isPending, names.isError],
+      rosterMembership(
+        {
+          byId: names.byId,
+          isPending: names.isPending,
+          isError: names.isError,
+        },
+        departed,
+      ),
+    [names.byId, names.isPending, names.isError, departed],
   );
 
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
@@ -500,25 +512,32 @@ export function Conversation({
 
   // Mention (#7590): `@Name ` at the end of the draft, with the member as
   // its pick, the body the `@` list would have written (today's Mention).
+  // The draft is read when Mention is picked, not as the menu is built, so
+  // typing doesn't rebuild every row's menu.
   const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const draftNow = useRef({ draft, draftPicks });
+  useEffect(() => {
+    draftNow.current = { draft, draftPicks };
+  }, [draft, draftPicks]);
   const mentionSender = useCallback(
-    (message: ChatMessage) => {
-      const name = authorName(message);
-      const next = name ? draftWithMention(draft, name) : null;
-      if (!name || next === null || !message.sender_id) return;
+    (message: ChatMessage, name: string) => {
+      const held = draftNow.current;
+      const next = draftWithMention(held.draft, name);
+      if (next === null || !message.sender_id) return;
       setDraft(next);
       setDraftPicks({
-        ...draftPicks,
-        people: withMentionPick(draftPicks.people, {
+        ...held.draftPicks,
+        people: withMentionPick(held.draftPicks.people, {
           user_id: message.sender_id,
           label: mentionPickLabel(name),
         }),
       });
     },
-    [authorName, draft, setDraft, draftPicks, setDraftPicks],
+    [setDraft, setDraftPicks],
   );
   // Today's other rows on a message: Flag, the GIF star, Remove preview,
-  // and Time out, Mute and Block on someone else's (#7590).
+  // and Time out, Mute and Block on someone else's (#7590). An edit open in
+  // the composer holds its field, so Mention waits until it closes.
   const extras = useMessageExtras({
     channel,
     viewerId,
@@ -526,10 +545,11 @@ export function Conversation({
     permissions,
     canManage,
     nameFor,
-    authorName,
+    isMember,
+    onNotAMember: markDeparted,
     flag: chat.flag,
     removePreview: chat.removePreview,
-    mention: canPost ? mentionSender : undefined,
+    mention: canPost && target?.kind !== "edit" ? mentionSender : undefined,
   });
   const { extrasFor, flagOf } = extras;
 

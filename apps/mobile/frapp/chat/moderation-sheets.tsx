@@ -322,9 +322,15 @@ export type BlockTarget = ModerationTarget & { inDirectory: boolean };
 export function BlockDialog({
   target,
   onClose,
+  onNotAMember,
 }: {
   target: BlockTarget | null;
   onClose: () => void;
+  /**
+   * The API answered "not a member" (`isMemberNotFound`), the one sure sign
+   * they left: the caller stops offering Block for them, as today's does.
+   */
+  onNotAMember?: (userId: string) => void;
 }) {
   const block = useBlockMember();
   const name = target?.name ?? "";
@@ -353,12 +359,12 @@ export function BlockDialog({
                 onSuccess: onClose,
                 onError: (error) => {
                   onClose();
+                  const gone = isMemberNotFound(error);
+                  if (gone) onNotAMember?.(target.userId);
                   toast({
                     line: toastLine(
                       blockFailedTitle(name),
-                      isMemberNotFound(error)
-                        ? BLOCK_NOT_A_MEMBER_BODY
-                        : BLOCK_FAILURE_BODY,
+                      gone ? BLOCK_NOT_A_MEMBER_BODY : BLOCK_FAILURE_BODY,
                     ),
                   });
                 },

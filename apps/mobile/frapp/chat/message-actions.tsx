@@ -6,10 +6,15 @@ import {
   canTimeOutSender,
   timeOutOfferedIn,
 } from "@repo/chat-core/chat-timeout";
+import { canFlagMessage } from "@repo/chat-core/flags";
 import {
-  canFlagMessage,
-  messageFlagOptions,
-} from "@repo/chat-core/flags";
+  canMentionSender,
+  flagChoices,
+  flagPicked,
+  GIF_FAVORITE_FAILED,
+  senderTarget,
+  starrableGif,
+} from "@repo/chat-core/message-extras";
 import { forwardTargetOf, type ForwardTarget } from "@repo/chat-core/forward";
 import {
   DELETE_MESSAGE_CONFIRM_BODY,
@@ -19,7 +24,6 @@ import {
   copyableText,
   isOwnMessage,
   messageActionsFor,
-  messageGifToFavorite,
   opensThread,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
@@ -32,6 +36,7 @@ import {
   useBookmarkedMessageIds,
   useGifAvailability,
   useGifFavorites,
+  resolveAuthorName,
   useMessageAttachments,
   useToggleMessageGifFavorite,
   useUnbookmarkMessage,
@@ -134,14 +139,19 @@ export type MessageActionsInput = {
   permissions?: readonly string[];
   /** Who is still in the chapter, for Block (`rosterMembership`). */
   isMember?: MemberLookup;
-  /** The sender's name, for Block's row and the forms' titles. */
-  authorName?: (message: ChatMessage) => string | null;
+  /**
+   * A member's name from the roster, for Mention, Block's row and the
+   * forms' titles; a sender it can't name is "this member".
+   */
+  nameFor?: (userId: string) => string | null;
+  /** A Block the API refused as "not a member": stop offering it for them. */
+  onNotAMember?: (userId: string) => void;
   /** `useChatChannel().flag`: Flag's write (#3921). */
   flag?: (messageId: string, flag: ChatMessageFlag | null) => Promise<void>;
   /** `useChatChannel().removePreview` (#4806). */
   removePreview?: (messageId: string) => Promise<void>;
   /** Puts `@Name` in the draft; `null` where there is none to add to. */
-  mention?: ((message: ChatMessage) => void) | null;
+  mention?: ((message: ChatMessage, name: string) => void) | null;
 };
 
 /**
@@ -161,9 +171,9 @@ export type MessageActionsInput = {
  * message and the conversation picked to the screen. Save to Photos (#7567)
  * saves a photo message's photos to the camera roll after Copy text, as
  * today's long-press does, and says how it went in a toast. Close poll waits for
- * the poll card and its plus (4f, 4g). The thread screen has no sheet yet
- * (#7033), so a reply gets Remind me and Forward when it does, through this
- * hook.
+ * the poll card and its plus (4f, 4g). The thread screen opens this sheet too
+ * (#7590), without Reply, pins or Mark unread; its Edit, Forward and Flag
+ * wait for the thread's own writes (#7667).
  *
  * Today's other rows came over in #7590, each where its input is given:
  * Flag opens its choices in a sheet of their own, Mention puts `@Name` in
@@ -200,7 +210,8 @@ export function useMessageActions(input: MessageActionsInput): {
     channel,
     permissions,
     isMember,
-    authorName,
+    nameFor,
+    onNotAMember,
     flag,
     removePreview,
     mention,
@@ -215,14 +226,16 @@ export function useMessageActions(input: MessageActionsInput): {
   const [muting, setMuting] = useState<MuteTarget | null>(null);
   const [blocking, setBlocking] = useState<BlockTarget | null>(null);
   // The GIF star, where GIFs are set up (#5772).
-  const gifs = useGifAvailability();
-  const favorites = useGifFavorites(gifs.available);
+  const { available: gifsOn, provider: gifProvider } = useGifAvailability();
+  const gifs = useMemo(
+    () => ({ available: gifsOn, provider: gifProvider }),
+    [gifsOn, gifProvider],
+  );
+  const { isStarred } = useGifFavorites(gifsOn);
   const toggleGif = useToggleMessageGifFavorite((error, { starred }) =>
     toast({
       line: toastLine(
-        starred
-          ? "Couldn't add to favorites"
-          : "Couldn't remove from favorites",
+        starred ? GIF_FAVORITE_FAILED.add : GIF_FAVORITE_FAILED.remove,
         error.message,
       ),
     }),
@@ -295,17 +308,11 @@ export function useMessageActions(input: MessageActionsInput): {
       withForwardedMasked(acting, blockState, viewerId),
     );
     const own = isOwnMessage(acting, viewerId);
-    const name = authorName?.(acting) ?? null;
-    const senderId = acting.sender_id;
-    const target = senderId
-      ? { userId: senderId, name: name ?? "this member" }
-      : null;
-    const gif = gifs.available
-      ? messageGifToFavorite(withForwardedMasked(acting, blockState, viewerId))
-      : null;
-    const starrable =
-      gif && gif.provider === gifs.provider.toLowerCase() ? gif : null;
-    const starred = starrable ? favorites.isStarred(starrable.id) : false;
+    // The rules web's menu reads too (`@repo/chat-core/message-extras`).
+    const name = nameFor ? resolveAuthorName(acting, nameFor) : null;
+    const target = senderTarget(acting, name, isMember ?? (() => null));
+    const starrable = starrableGif(acting, blockState, viewerId, gifs);
+    const starred = starrable ? isStarred(starrable.id) : false;
     const rows = messageMenuRows({
       own,
       actions,
@@ -333,7 +340,8 @@ export function useMessageActions(input: MessageActionsInput): {
       forwardIn: "main",
       canFlag:
         !!flag && canFlagMessage(acting, viewerId, canManage, isAuditLog),
-      canMention: !own && !!mention && !!senderId && actions.canReply,
+      canMention:
+        !!mention && canMentionSender(acting, viewerId, name, actions.canReply),
       gifFavorite: starrable ? (starred ? "remove" : "add") : null,
       canRemovePreview: !!removePreview && actions.canRemovePreview,
       canTimeOut: !!target && canTimeOutSender(acting, viewerId, timeOutHere),
@@ -377,7 +385,7 @@ export function useMessageActions(input: MessageActionsInput): {
       report: () => setReportingId(id),
       delete: () => setDeleting(id),
       flag: () => setFlagging(id),
-      mention: mention ? () => mention(acting) : undefined,
+      mention: mention && name ? () => mention(acting, name) : undefined,
       favoriteGif: starrable
         ? () => toggleGif({ messageId: id, gif: starrable, starred: true })
         : undefined,
@@ -399,9 +407,7 @@ export function useMessageActions(input: MessageActionsInput): {
                 channel: { id: channelId, name: channel.name },
               })
           : undefined,
-      block: target
-        ? () => setBlocking({ ...target, inDirectory: name !== null })
-        : undefined,
+      block: target ? () => setBlocking(target) : undefined,
     };
     return messageSheetEntries(rows, on, {
       savePhotos: savePhotosLabel(
@@ -431,13 +437,12 @@ export function useMessageActions(input: MessageActionsInput): {
     channelId,
     channel,
     isMember,
-    authorName,
+    nameFor,
     flag,
     removePreview,
     mention,
-    gifs.available,
-    gifs.provider,
-    favorites,
+    gifs,
+    isStarred,
     toggleGif,
     timeOutHere,
     muteHere,
@@ -455,23 +460,20 @@ export function useMessageActions(input: MessageActionsInput): {
           line: toastLine(MESSAGE_ACTION_FAILED.flag, errorCopy(error)),
         }),
       );
-    const choices: MenuEntry[] = messageFlagOptions(isAuditLog).map(
-      ({ flag: option, label }) => ({
-        label,
-        icon: "flags",
-        checked: current === option,
-        onSelect: () => pick(current === option ? null : option),
-      }),
+    return flagChoices(current, isAuditLog).map(
+      (choice): MenuEntry =>
+        choice === "separator"
+          ? choice
+          : {
+              label:
+                choice.kind === "remove"
+                  ? MESSAGE_MENU_WORDS.removeFlag
+                  : choice.label,
+              icon: choice.kind === "remove" ? "close" : "flags",
+              checked: choice.kind === "flag" ? choice.checked : undefined,
+              onSelect: () => pick(flagPicked(current, choice)),
+            },
     );
-    if (current) {
-      if (choices.length > 0) choices.push("separator");
-      choices.push({
-        label: MESSAGE_MENU_WORDS.removeFlag,
-        icon: "close",
-        onSelect: () => pick(null),
-      });
-    }
-    return choices;
   }, [flagged, flag, isAuditLog]);
 
   const closeSheet = useCallback(() => setActingId(null), []);
@@ -503,7 +505,11 @@ export function useMessageActions(input: MessageActionsInput): {
       />
       <TimeOutSheet target={timingOut} onClose={() => setTimingOut(null)} />
       <MuteSheet target={muting} onClose={() => setMuting(null)} />
-      <BlockDialog target={blocking} onClose={() => setBlocking(null)} />
+      <BlockDialog
+        target={blocking}
+        onClose={() => setBlocking(null)}
+        onNotAMember={onNotAMember}
+      />
       <RemindTimesSheet
         open={reminding?.step === "times"}
         onClose={() => setReminding(null)}

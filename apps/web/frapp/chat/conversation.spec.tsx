@@ -37,6 +37,7 @@ import {
   HIDE_CONVERSATION_LABEL,
 } from "@repo/hooks/hide-conversation";
 import {
+  SYSTEM_SENDER_ID,
   ALBUM_OFFER_WORDS,
   albumMadeLine,
   CHANNEL_VIEW_WORDS,
@@ -1032,9 +1033,23 @@ describe("today's rows on a message (#7590)", () => {
   });
 
   it("puts @Name at the end of the draft, with the member as its pick", () => {
+    const picks = vi.fn();
+    page.setDraftPicks = picks;
     render(<Conversation channel={CHANNEL} />);
     pick((page.kit as RowKit).menuOf(message("m1")), MESSAGE_MENU_WORDS.mention);
     expect(page.setDraft).toHaveBeenCalledWith("hi @Person u2 ");
+    expect(picks).toHaveBeenCalledWith({
+      people: [{ user_id: "u2", label: "Person u2" }],
+      links: [],
+    });
+  });
+
+  it("offers no Mention on Frapp's own posts", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const system = { ...message("m1"), sender_id: SYSTEM_SENDER_ID };
+    expect(labels((page.kit as RowKit).menuOf(system))).not.toContain(
+      MESSAGE_MENU_WORDS.mention,
+    );
   });
 
   it("offers the GIF star on a GIF message, and Remove preview on your own card", () => {

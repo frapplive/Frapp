@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
+import { flagChoices, flagPicked } from "@repo/chat-core/message-extras";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import {
@@ -84,14 +85,11 @@ export type MessageMenuInput = {
   /** A message that can be passed on (`MessageActions.canForward`, #6524). */
   canForward: boolean;
   /**
-   * Flag (#3921): the message's flag now, and the flags it may take
-   * (`messageFlagOptions`; none in the audit log, where Flag only takes one
-   * off). Absent where the viewer may not flag it (`canFlagMessage`).
+   * Flag (#3921): the message's flag now, and whether it is in the audit
+   * log, where Flag only takes one off (`flagChoices`). Absent where the
+   * viewer may not flag it (`canFlagMessage`).
    */
-  flag?: {
-    current: ChatMessageFlag | null;
-    options: readonly { flag: ChatMessageFlag; label: string }[];
-  };
+  flag?: { current: ChatMessageFlag | null; inAuditLog: boolean };
   /** Mention puts `@Name` in the draft: someone else's, where you can post. */
   canMention?: boolean;
   /** The GIF star (`messageGifToFavorite`): `add`, `remove`, or none. */
@@ -287,30 +285,26 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
 const noop = () => undefined;
 
 /**
- * Flag's row (#3921): the flags beside it, Important first, the one the
- * message has ticked (choosing it again takes it off, as today), then
- * Remove flag under a line while it has one. In the audit log only Remove
- * flag is offered (`messageFlagOptions`).
+ * Flag's row (#3921): its choices beside it, in the order and with the
+ * ticks `flagChoices` gives both apps.
  */
 function flagEntry(input: MessageMenuInput): MenuEntry {
   const current = input.flag?.current ?? null;
   const pick = input.on.flag ?? noop;
-  const choices: MenuEntry[] = (input.flag?.options ?? []).map(
-    ({ flag, label }) => ({
-      label,
-      icon: <Tag />,
-      checked: current === flag,
-      onSelect: () => pick(current === flag ? null : flag),
-    }),
+  const choices = flagChoices(current, input.flag?.inAuditLog ?? false).map(
+    (choice): MenuEntry =>
+      choice === "separator"
+        ? choice
+        : {
+            label:
+              choice.kind === "remove"
+                ? MESSAGE_MENU_WORDS.removeFlag
+                : choice.label,
+            icon: choice.kind === "remove" ? <X /> : <Tag />,
+            checked: choice.kind === "flag" ? choice.checked : undefined,
+            onSelect: () => pick(flagPicked(current, choice)),
+          },
   );
-  if (current) {
-    if (choices.length > 0) choices.push("separator");
-    choices.push({
-      label: MESSAGE_MENU_WORDS.removeFlag,
-      icon: <X />,
-      onSelect: () => pick(null),
-    });
-  }
   return {
     label: MESSAGE_MENU_WORDS.flag,
     // Report has the flag glyph, as today's menus give it.

@@ -27,11 +27,8 @@ import {
   channelAllowsReplies,
   channelAllowsThreads,
   replyTargetId,
-  rosterMembership,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
-import { visibleTypingUsers } from "@repo/chat-core/blocks";
-import { typingLabel } from "@repo/chat-core/typing-label";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
@@ -91,6 +88,8 @@ import { useForward } from "./use-forward";
 import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
+import { useRosterLookups } from "./roster-lookups";
+import { TypingLine } from "./typing-line";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
@@ -354,11 +353,6 @@ function Conversation({
   const mark = useConversationOpenMark(channel.id, stamped);
 
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
-  // Who is typing here, less anyone the viewer blocked.
-  const typing = typingLabel(
-    visibleTypingUsers(chat.typingUsers, blockState, viewerId),
-    (id) => people.nameOf?.(id) ?? "",
-  );
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
@@ -416,30 +410,15 @@ function Conversation({
     setForwardSeen(forwardWaiting);
     if (forwardWaiting) setStaged(null);
   }
-  const names = useMemberDisplayNames();
-  const { nameFor } = names;
-  const isMember = useMemo(
-    () =>
-      rosterMembership({
-        byId: names.byId,
-        isPending: names.isPending,
-        isError: names.isError,
-      }),
-    [names.byId, names.isPending, names.isError],
-  );
-  const authorName = useCallback(
-    (message: ChatMessage) => resolveAuthorLabel(message, nameFor, null),
-    [nameFor],
-  );
+  const { nameFor, isMember, markDeparted } = useRosterLookups();
   // Mention (#7590): `@Name ` at the end of the draft, with the member as
   // its pick, the body the `@` list would have written.
   const { draft: mentionDraft, setDraft: setMentionDraft } = chat;
   const { setDraftPicks } = chat;
   const mention = useCallback(
-    (message: ChatMessage) => {
-      const name = authorName(message);
-      const next = name ? draftWithMention(mentionDraft, name) : null;
-      if (!name || next === null || !message.sender_id) return;
+    (message: ChatMessage, name: string) => {
+      const next = draftWithMention(mentionDraft, name);
+      if (next === null || !message.sender_id) return;
       setMentionDraft(next);
       const pick = {
         user_id: message.sender_id,
@@ -450,7 +429,7 @@ function Conversation({
         people: withMentionPick(held.people, pick),
       }));
     },
-    [authorName, mentionDraft, setMentionDraft, setDraftPicks],
+    [mentionDraft, setMentionDraft, setDraftPicks],
   );
   const { cancel: cancelForward } = forward;
   const startReply = useCallback(
@@ -564,10 +543,14 @@ function Conversation({
     channel,
     permissions,
     isMember,
-    authorName,
+    onNotAMember: markDeparted,
+    nameFor,
     flag: chat.flag,
     removePreview: chat.removePreview,
-    mention: canPost && out === 0 ? mention : null,
+    // An edit open in the composer holds its field, so Mention would land
+    // in the draft hidden under it: it waits until the edit closes.
+    mention:
+      canPost && out === 0 && staged?.kind !== "edit" ? mention : null,
   });
   const { openActions, heldId } = messageActions;
 
@@ -826,16 +809,13 @@ function Conversation({
       {reactors.sheet}
       <View style={{ paddingBottom: insets.bottom }}>
         {/* Who is typing, over the composer, as the thread says it and
-            today's channel did (#7590). Its room is kept while empty, so
-            the list doesn't jump as someone starts and stops. */}
-        <Text
-          accessibilityLiveRegion="polite"
-          numberOfLines={1}
-          style={styles.typing}
-          testID="typing-line"
-        >
-          {typing ?? ""}
-        </Text>
+            today's channel did (#7590). */}
+        <TypingLine
+          typingUsers={chat.typingUsers}
+          blockState={blockState}
+          viewerId={viewerId}
+          nameOf={(id) => people.nameOf?.(id) ?? ""}
+        />
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>
         ) : (
@@ -869,12 +849,6 @@ function Conversation({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  typing: {
-    ...text("small"),
-    color: color.textFaint,
-    paddingHorizontal: size.screenInset,
-    minHeight: space[5],
-  },
   inset: { paddingHorizontal: size.screenInset },
   unavailable: {
     flex: 1,

@@ -201,7 +201,7 @@ export const MessageRow = memo(function MessageRow({
   const reactionsOn = kit.canReact && message._status === "confirmed";
   // The chips end in a + where the member can react and the screen hosts
   // the picker (#6967). A message with no reactions has no chips; its
-  // press-and-hold sheet adds the first (not yet in a thread, #7033).
+  // press-and-hold sheet adds the first, in a thread too (#7590).
   const pickHere = reactionsOn && reactions.length > 0 ? pickReaction : null;
   const { openActions } = kit;
   const opens =

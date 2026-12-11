@@ -1128,6 +1128,33 @@ describe("a channel on the phone", () => {
       ]);
     });
 
+    it("flags from its own sheet, and takes the flag off when picked again (#7590)", async () => {
+      const flag = vi.fn(async () => undefined);
+      state.chat = { ...state.chat, flag };
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.flag);
+      await press("Important");
+      expect(flag).toHaveBeenLastCalledWith(expect.any(String), "important");
+    });
+
+    it("puts @Name and its pick in the draft from Mention (#7590)", async () => {
+      const setDraft = vi.fn();
+      const setDraftPicks = vi.fn();
+      state.chat = { ...state.chat, draft: "hey", setDraft, setDraftPicks };
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.mention);
+      expect(setDraft).toHaveBeenCalledWith("hey @Jordan Ellis ");
+      const change = setDraftPicks.mock.calls[0]?.[0] as (held: {
+        people: unknown[];
+        links: unknown[];
+      }) => { people: unknown[] };
+      expect(change({ people: [], links: [] }).people).toEqual([
+        { user_id: "u1", label: "Jordan Ellis" },
+      ]);
+    });
+
     it("says who is typing over the composer, as the thread does (#7590)", async () => {
       state.chat = { ...state.chat, typingUsers: ["u1"] };
       await draw();
