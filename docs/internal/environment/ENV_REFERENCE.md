@@ -338,7 +338,9 @@ internal-testing join link (Play Console → the app → Test and release → Te
 → Testers → "Join on the web", `https://play.google.com/apps/internaltest/…`), which opens only for
 accounts on the tester list. Unset, Frapp Staging's Get button is hidden and its update screen has
 no button, so its automatic minimum blocks nobody. In `prod`, leave both empty unless a link must
-change before a deploy. A value that isn't an `https://` URL (the API's own boot check) counts as
+change before a deploy, or while the store app is in beta and its listings aren't public yet
+([`mobile.md` § 6.9](../../ops/deployment/mobile.md#69-production-testers-play-closed-test-and-testflight-beta)
+says which to set, #7335). A value that isn't an `https://` URL (the API's own boot check) counts as
 unset. Until 2026-12-01 neither environment held a value, which sent Frapp Staging's update screen
 to the store app's App Store listing. Neither is a secret. The web
 inlines them at build, so a changed value reaches the page on the next web deploy.

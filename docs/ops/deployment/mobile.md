@@ -965,9 +965,11 @@ before the production application.
    for review**. Google reviews a closed release before testers can install it (third-party guides
    say a few days). Worked when: Publishing overview shows the change as published.
 5. **The opt-in link.** Back on the track's **Testers** tab, **Copy link** (it appears only once the
-   release is published). Share it with the group's join page, in this order for each tester: join
-   the group, open the opt-in link and accept, then install Frapp from the Play listing it shows. The
-   opt-in page refuses an account that isn't in the group yet.
+   release is published). Put it on the group itself, in the group's description (groups.google.com
+   → the group → **Group settings**), with the order a tester follows: join the group, open the
+   opt-in link and accept, then install Frapp from the Play listing it shows. Someone who reaches
+   the group from the web's Get the app button (below) finds the next step there; the opt-in page
+   refuses an account that isn't in the group yet.
 6. **The count.** On move day ([#7334](https://github.com/frapplive/Frapp/issues/7334)) Android
    members and grads join. What counts is testers *opted in*, continuously: one who leaves the group
    or opts out drops off, and the 14 days are the 14 before the day Paul applies with 12 or more
@@ -990,10 +992,8 @@ Testers come in through an **external** group with a public link, as Frapp Stagi
    submission ([`store/README.md` § Seed the reviewer's chapter](../../../apps/mobile/store/README.md#seed-the-reviewers-chapter),
    #2309): the seed goes stale.
 3. The group → **Add Builds**: pick the newest production build, fill in **What to Test**, then
-   **Submit Review**. Apple's TestFlight App Review checks the first build of each version; later
-   builds of that version usually go straight out, and OTA updates never need it. A new binary
-   reaches the group only once it is added there by hand, because `eas submit --groups` takes
-   internal groups only.
+   **Submit Review**. What Apple reviews, and why each new binary is added to the group by hand,
+   are in § 6.8's *Getting testers in*.
 4. The group → **Testers** → **Create Public Link** → **Open to Anyone** → **Confirm**. Optionally
    **Set Limit** (1 to 10,000). Copy the `https://testflight.apple.com/join/…` link.
 
@@ -1004,16 +1004,25 @@ today's build.
 
 #### Install links
 
-Production's Get the app buttons and update screen fall back to the store listings in
-`packages/validation/src/native-app.ts`, which only work for someone who can install from them.
-Until a listing is public, override it in Infisical `prod`
+Production's Get the app buttons (the web) and update screen (the API) fall back to the store
+listings in `packages/validation/src/native-app.ts`, which only work for someone who can install
+from them. Until a listing is public, override them in Infisical `prod`
 ([`ENV_REFERENCE.md` § References](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names)):
 
-- `MOBILE_UPDATE_URL_ANDROID`: the Google Group's join page, not the opt-in link, because the
-  opt-in page refuses anyone not yet in the group.
-- `MOBILE_UPDATE_URL_IOS`: the TestFlight public link.
+- **iPhone:** set `MOBILE_UPDATE_URL_IOS` to the TestFlight public link. Both the web
+  (`NEXT_PUBLIC_IOS_INSTALL_URL` references it) and the update screen then open TestFlight, which
+  is where a beta tester updates too.
+- **Android:** leave `MOBILE_UPDATE_URL_ANDROID` empty, so the update screen keeps the Play listing:
+  everyone who sees it is already an opted-in tester, and the listing is where their update is.
+  Only newcomers need the group, so set `NEXT_PUBLIC_ANDROID_INSTALL_URL` in `prod` to the Google
+  Group's join page in place of its `${MOBILE_UPDATE_URL_ANDROID}` reference. Not the opt-in link:
+  it refuses anyone not yet in the group. Until
+  [#7699](https://github.com/frapplive/Frapp/issues/7699) the web's hint under the button still
+  reads as if it opened a store.
 
-Both reach the web on its next deploy. Delete each override once its public listing is live, so the
-buttons go back to the store.
+The web inlines its values at build, and the API reads its own at start, so a change reaches each
+on its next deploy (a `full` Deploy production redeploys both). Once a listing is public, undo its
+override: empty `MOBILE_UPDATE_URL_IOS`, or put `NEXT_PUBLIC_ANDROID_INSTALL_URL` back to
+`${MOBILE_UPDATE_URL_ANDROID}`, and deploy.
 
 ---
