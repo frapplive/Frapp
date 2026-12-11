@@ -1,23 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { refreshMaskedCopies } from "@repo/chat-core/blocks";
 import {
   BLOCK_CONFIRM_LABEL,
   BLOCK_FAILURE_BODY,
   BLOCK_NOT_A_MEMBER_BODY,
-  UNBLOCK_CONFIRM_BODY,
-  UNBLOCK_LABEL,
-  UNNAMED_MEMBER,
   blockConfirmBody,
   blockConfirmTitle,
   blockedLine,
   blockFailedTitle,
   isMemberNotFound,
-  unblockConfirmTitle,
-  unblockedLine,
-  unblockFailedTitle,
 } from "@repo/chat-core/block-copy";
 import { CHAT_MUTE_COPY, muteIn } from "@repo/chat-core/chat-mute";
 import {
@@ -26,17 +18,18 @@ import {
 } from "@repo/chat-core/chat-timeout";
 import {
   useBlockMember,
-  useFrappClient,
   useLiftChatTimeout,
   useMemberByUserId,
   useMuteMember,
   useNowDate,
   useTimeOutMember,
-  useUnblockMember,
   useUnmuteMember,
 } from "@repo/hooks";
-import { useAskFirst, useHeld } from "@repo/hooks/ask-first";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  formWrite,
+  useAskFirst,
+  type AskFirstWords,
+} from "@repo/hooks/ask-first";
 import {
   CHAT_MUTE_REASON_MAX,
   CHAT_TIMEOUT_DURATIONS,
@@ -103,17 +96,7 @@ export function TimeOutDialog({
   const close = () => {
     if (!pending) onClose();
   };
-  const run = (work: Promise<unknown>, fallback: string, done: string) =>
-    work.then(
-      () => {
-        onClose();
-        toast({ line: done });
-      },
-      (error: unknown) =>
-        setFailure(
-          errorCopy(error, fallback, { serverWritesForMembers: true }),
-        ),
-    );
+  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
   const name = target?.name ?? "";
 
   return (
@@ -255,17 +238,7 @@ export function MuteDialog({
     if (!pending) onClose();
   };
   const name = target?.name ?? "";
-  const run = (work: Promise<unknown>, fallback: string, done: string) =>
-    work.then(
-      () => {
-        onClose();
-        toast({ line: done });
-      },
-      (error: unknown) =>
-        setFailure(
-          errorCopy(error, fallback, { serverWritesForMembers: true }),
-        ),
-    );
+  const run = formWrite(onClose, setFailure, (line) => toast({ line }));
   const scopes = target?.channel
     ? [
         { value: "channel" as const, label: `#${target.channel.name}` },
@@ -433,28 +406,23 @@ export function BlockDialog({
 }
 
 /**
- * Asks before one quick undo from a member's page (#7529), as today's
+ * Asks before one quick undo from a member's page (#7529), with the words
+ * and write `@repo/hooks/ask-first` gives it (`useLiftTimeoutAsk`,
+ * `useUnmuteAsk`, `useUnblockAsk`), as today's
  * profile asks with its confirm: Lift timeout, Unmute in a channel, and
  * Unblock. `run` does the write; the dialog closes, then a toast says what
  * happened or why it didn't.
  */
-function AskFirst({
+export function AskFirst({
   open,
   onClose,
   title,
   line,
   commit,
   ...write
-}: {
+}: AskFirstWords & {
   open: boolean;
   onClose: () => void;
-  title: string;
-  line: string;
-  commit: string;
-  done: string;
-  failed: string;
-  failedBody?: string;
-  run: () => Promise<unknown>;
 }) {
   const ask = useAskFirst({
     ...write,
@@ -478,105 +446,6 @@ function AskFirst({
           </Button>
         </>
       }
-    />
-  );
-}
-
-/** Lift a member's running timeout, asked first (#7529). */
-export function LiftTimeoutDialog({
-  target,
-  memberId,
-  onClose,
-}: {
-  target: ModerationTarget | null;
-  /** Their `members.id`, which the lift is written against. */
-  memberId: string | null;
-  onClose: () => void;
-}) {
-  const lift = useLiftChatTimeout();
-  const name = useHeld(target)?.name ?? "";
-  return (
-    <AskFirst
-      open={target !== null}
-      onClose={onClose}
-      title={CHAT_TIMEOUT_COPY.liftConfirmTitle(name)}
-      line={CHAT_TIMEOUT_COPY.liftConfirmBody}
-      commit={CHAT_TIMEOUT_COPY.lift}
-      done={CHAT_TIMEOUT_COPY.lifted(name)}
-      failed={CHAT_TIMEOUT_COPY.liftFailed}
-      run={() =>
-        memberId ? lift.mutateAsync({ memberId }) : Promise.resolve()
-      }
-    />
-  );
-}
-
-/** Unmute a member in one channel, or all (`null`), asked first (#7529). */
-export function UnmuteDialog({
-  target,
-  memberId,
-  onClose,
-}: {
-  target: (ModerationTarget & { channel: { id: string | null; name: string | null } }) | null;
-  memberId: string | null;
-  onClose: () => void;
-}) {
-  const unmute = useUnmuteMember();
-  const shown = useHeld(target);
-  const name = shown?.name ?? "";
-  const channelName = shown?.channel.name ?? null;
-  return (
-    <AskFirst
-      open={target !== null}
-      onClose={onClose}
-      title={CHAT_MUTE_COPY.unmuteConfirmTitle(name, channelName)}
-      line={CHAT_MUTE_COPY.unmuteConfirmBody}
-      commit={CHAT_MUTE_COPY.unmute(channelName)}
-      done={CHAT_MUTE_COPY.undone(name, channelName)}
-      failed={CHAT_MUTE_COPY.unmuteFailed}
-      run={() =>
-        memberId
-          ? unmute.mutateAsync({
-              memberId,
-              channelId: target?.channel.id ?? null,
-            })
-          : Promise.resolve()
-      }
-    />
-  );
-}
-
-/**
- * Unblock a member, asked first in today's words (`use-unblock-flow`); the
- * messages a block hid come back (`refreshMaskedCopies`), as Settings'
- * Blocked members does.
- */
-export function UnblockDialog({
-  target,
-  onClose,
-}: {
-  target: ModerationTarget | null;
-  onClose: () => void;
-}) {
-  const unblock = useUnblockMember();
-  const client = useFrappClient();
-  const queryClient = useQueryClient();
-  const name = useHeld(target)?.name || UNNAMED_MEMBER;
-  return (
-    <AskFirst
-      open={target !== null}
-      onClose={onClose}
-      title={unblockConfirmTitle(name)}
-      line={UNBLOCK_CONFIRM_BODY}
-      commit={UNBLOCK_LABEL}
-      done={unblockedLine(name)}
-      failed={unblockFailedTitle(name)}
-      failedBody={BLOCK_FAILURE_BODY}
-      run={async () => {
-        if (!target) return;
-        await unblock.mutateAsync(target.userId);
-        void refreshMaskedCopies(queryClient, client, target.userId);
-      }}
     />
   );
 }

@@ -32,6 +32,11 @@ import {
   type MemberPageSay,
 } from "@repo/hooks/member-page";
 import { messageRowDescription } from "@repo/chat-core/message-member";
+import {
+  useLiftTimeoutAsk,
+  useUnblockAsk,
+  useUnmuteAsk,
+} from "@repo/hooks/ask-first";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
   ADJUST_WORDS,
@@ -40,12 +45,10 @@ import {
 } from "@repo/hooks/points-tools";
 import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import {
+  AskFirst,
   BlockDialog,
-  LiftTimeoutDialog,
   MuteDialog,
   TimeOutDialog,
-  UnblockDialog,
-  UnmuteDialog,
 } from "../chat/moderation-dialogs";
 import { AdjustForm } from "../settings/points-tools";
 import { chatAddress } from "../shell/open-channel";
@@ -103,6 +106,18 @@ export function MemberPane({
   const target = { userId, name };
   const askedFor = (what: typeof asking) => (asking === what ? target : null);
   const closeAsk = () => setAsking(null);
+  // Lift timeout, Unmute and Unblock ask first (#7529): their words and
+  // writes are `@repo/hooks/ask-first`'s, shown in chat's `AskFirst`.
+  const memberId = profile?.id ?? null;
+  const unmuteTarget = page.unmuting
+    ? {
+        ...target,
+        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+      }
+    : null;
+  const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
+  const unmute = useUnmuteAsk(unmuteTarget, memberId);
+  const unblock = useUnblockAsk(askedFor("unblock"));
 
   const header = (more?: readonly MenuEntry[]) => (
     <PaneHeader
@@ -174,10 +189,10 @@ export function MemberPane({
             onRemoved={onClose}
           />
           <TimeOutDialog target={askedFor("timeOut")} onClose={closeAsk} />
-          <LiftTimeoutDialog
-            target={askedFor("liftTimeout")}
-            memberId={profile.id}
+          <AskFirst
+            open={asking === "liftTimeout"}
             onClose={closeAsk}
+            {...lift}
           />
           <MuteDialog
             target={
@@ -185,20 +200,10 @@ export function MemberPane({
             }
             onClose={closeAsk}
           />
-          <UnmuteDialog
-            target={
-              page.unmuting
-                ? {
-                    ...target,
-                    channel: {
-                      id: page.unmuting.channelId,
-                      name: page.unmuting.channelName,
-                    },
-                  }
-                : null
-            }
-            memberId={profile.id}
+          <AskFirst
+            open={page.unmuting !== null}
             onClose={() => page.setUnmuting(null)}
+            {...unmute}
           />
         </>
       ) : null}
@@ -211,7 +216,11 @@ export function MemberPane({
         onClose={closeAsk}
         onNotAMember={closeAsk}
       />
-      <UnblockDialog target={askedFor("unblock")} onClose={closeAsk} />
+      <AskFirst
+        open={asking === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </Pane>
   );
 }

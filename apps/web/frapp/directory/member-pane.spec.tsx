@@ -53,6 +53,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
 }));
 vi.mock("../ui/toast", () => ({ toast: state.toast }));
+// The ask-first forms read these at their own paths (`@repo/hooks/ask-first`).
+vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-timeout")>()),
+  useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
+  useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
+}));
 // Another member's points (3D7): who may read the ledger, and their lines.
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
@@ -75,6 +81,7 @@ vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
   useBlockedUserIds: () => ({
     ids: state.blockIds,
     status: "ready",

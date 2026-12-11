@@ -62,14 +62,21 @@ vi.mock("@repo/hooks", async () => {
       nameFor: (id: string) =>
         ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
     }),
-    useFrappClient: () => ({}),
-    useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
   };
 });
 // Unblock asks in the dialog a member's page uses (`UnblockDialog`).
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useQueryClient: () => ({}),
+}));
+// `use-frapp-client` is a .tsx module the package's `./*` export doesn't map.
+vi.mock("../../../../packages/hooks/src/use-frapp-client", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useFrappClient: () => ({}),
+}));
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
 }));
 vi.mock("@repo/chat-core/blocks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/chat-core/blocks")>()),

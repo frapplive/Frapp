@@ -30,7 +30,8 @@ import {
 } from "@repo/hooks";
 import { setChatDensity, useChatDensity } from "@/lib/chat/chat-density";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { UnblockDialog } from "../chat/moderation-dialogs";
+import { AskFirst } from "../chat/moderation-dialogs";
+import { useUnblockAsk } from "@repo/hooks/ask-first";
 import { Button } from "../ui/button";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -180,6 +181,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   const [asking, setAsking] = useState<{ userId: string; name: string } | null>(
     null,
   );
+  const unblock = useUnblockAsk(asking);
   // A member the roster can't name (one who left) reads as today's list
   // reads them, "Member 1a2b3c4d", so two such rows can be told apart.
   const rows = [...blocked.ids]
@@ -237,7 +239,11 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           ? BLOCKED_MEMBERS_STALE
           : BLOCKED_MEMBERS_SCOPE}
       </p>
-      <UnblockDialog target={asking} onClose={() => setAsking(null)} />
+      <AskFirst
+        open={asking !== null}
+        onClose={() => setAsking(null)}
+        {...unblock}
+      />
     </section>
   );
 }

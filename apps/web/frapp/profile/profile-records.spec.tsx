@@ -117,23 +117,19 @@ describe("tabs", () => {
 describe("a tab from the address (3D7, #7439)", () => {
   const tabNamed = (name: string) =>
     screen.getByRole("tab", { name }).getAttribute("aria-selected");
+  const pane = (
+    opening: ReturnType<typeof profileOpening>,
+    more: Partial<Parameters<typeof ProfilePane>[0]> = {},
+  ) => <ProfilePane dir={dir()} onClose={vi.fn()} opening={opening} {...more} />;
 
   it("opens the tab `?open=` names, Hours on the view it names", () => {
     const { unmount } = render(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening("points")}
-      />,
+      pane(profileOpening("points")),
     );
     expect(tabNamed("Points")).toBe("true");
     unmount();
     render(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening("study")}
-      />,
+      pane(profileOpening("study")),
     );
     expect(tabNamed("Hours")).toBe("true");
     expect(
@@ -144,11 +140,7 @@ describe("a tab from the address (3D7, #7439)", () => {
   it("falls back to About when the chapter turned the tab off", () => {
     state.modules = new Set(["hours"]);
     render(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening("points")}
-      />,
+      pane(profileOpening("points")),
     );
     expect(tabNamed("About")).toBe("true");
   });
@@ -157,21 +149,11 @@ describe("a tab from the address (3D7, #7439)", () => {
     const user = userEvent.setup();
     const onDoor = vi.fn();
     const { rerender } = render(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening(null)}
-        onDoor={onDoor}
-      />,
+      pane(profileOpening(null), { onDoor: onDoor }),
     );
     expect(tabNamed("About")).toBe("true");
     rerender(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening("points")}
-        onDoor={onDoor}
-      />,
+      pane(profileOpening("points"), { onDoor: onDoor }),
     );
     expect(tabNamed("Points")).toBe("true");
     await user.click(screen.getByRole("tab", { name: "Hours" }));
@@ -183,12 +165,7 @@ describe("a tab from the address (3D7, #7439)", () => {
   it("opens Log hours once for New's mark, and drops the mark", () => {
     const onLogOpened = vi.fn();
     render(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening("service", "1")}
-        onLogOpened={onLogOpened}
-      />,
+      pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }),
     );
     expect(
       screen.getByRole("dialog", { name: "Log service hours" }),
@@ -200,12 +177,7 @@ describe("a tab from the address (3D7, #7439)", () => {
     state.permissions = [];
     const onLogOpened = vi.fn();
     render(
-      <ProfilePane
-        dir={dir()}
-        onClose={vi.fn()}
-        opening={profileOpening("service", "1")}
-        onLogOpened={onLogOpened}
-      />,
+      pane(profileOpening("service", "1"), { onLogOpened: onLogOpened }),
     );
     expect(screen.queryByRole("dialog", { name: "Log service hours" })).toBeNull();
     expect(onLogOpened).not.toHaveBeenCalled();

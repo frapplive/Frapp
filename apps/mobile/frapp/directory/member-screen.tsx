@@ -25,6 +25,11 @@ import {
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
+import {
+  useLiftTimeoutAsk,
+  useUnblockAsk,
+  useUnmuteAsk,
+} from "@repo/hooks/ask-first";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
   ADJUST_WORDS,
@@ -35,12 +40,10 @@ import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { useChapterModules } from "../chat/chapter-modules";
 import {
+  AskFirst,
   BlockDialog,
-  LiftTimeoutDialog,
   MuteSheet,
   TimeOutSheet,
-  UnblockDialog,
-  UnmuteDialog,
 } from "../chat/moderation-sheets";
 import { AdjustForm } from "../settings/points-tools";
 import { TABS, channelPath } from "../shell/places";
@@ -93,6 +96,18 @@ export function MemberScreen({ userId }: { userId: string }) {
   const target = { userId, name };
   const askedFor = (what: typeof asking) => (asking === what ? target : null);
   const closeAsk = () => setAsking(null);
+  // Lift timeout, Unmute and Unblock ask first (#7529): their words and
+  // writes are `@repo/hooks/ask-first`'s, shown in chat's `AskFirst`.
+  const memberId = profile?.id ?? null;
+  const unmuteTarget = page.unmuting
+    ? {
+        ...target,
+        channel: { id: page.unmuting.channelId, name: page.unmuting.channelName },
+      }
+    : null;
+  const lift = useLiftTimeoutAsk(askedFor("liftTimeout"), memberId);
+  const unmute = useUnmuteAsk(unmuteTarget, memberId);
+  const unblock = useUnblockAsk(askedFor("unblock"));
   // An address the list doesn't hold is read again once before it is
   // called gone (#4084's rule), as web's pane does.
   const gone = useGoneAfterRecheck(userId, dir.read, (rows, id) =>
@@ -165,10 +180,10 @@ export function MemberScreen({ userId }: { userId: string }) {
             }}
           />
           <TimeOutSheet target={askedFor("timeOut")} onClose={closeAsk} />
-          <LiftTimeoutDialog
-            target={askedFor("liftTimeout")}
-            memberId={profile.id}
+          <AskFirst
+            open={asking === "liftTimeout"}
             onClose={closeAsk}
+            {...lift}
           />
           <MuteSheet
             target={
@@ -176,20 +191,10 @@ export function MemberScreen({ userId }: { userId: string }) {
             }
             onClose={closeAsk}
           />
-          <UnmuteDialog
-            target={
-              page.unmuting
-                ? {
-                    ...target,
-                    channel: {
-                      id: page.unmuting.channelId,
-                      name: page.unmuting.channelName,
-                    },
-                  }
-                : null
-            }
-            memberId={profile.id}
+          <AskFirst
+            open={page.unmuting !== null}
             onClose={() => page.setUnmuting(null)}
+            {...unmute}
           />
         </>
       ) : null}
@@ -201,7 +206,11 @@ export function MemberScreen({ userId }: { userId: string }) {
         }
         onClose={closeAsk}
       />
-      <UnblockDialog target={askedFor("unblock")} onClose={closeAsk} />
+      <AskFirst
+        open={asking === "unblock"}
+        onClose={closeAsk}
+        {...unblock}
+      />
     </Screen>
   );
 }

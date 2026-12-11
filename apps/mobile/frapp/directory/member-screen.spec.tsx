@@ -83,6 +83,12 @@ vi.mock("@repo/hooks/use-points", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
 }));
+// The ask-first forms read these at their own paths (`@repo/hooks/ask-first`).
+vi.mock("@repo/hooks/use-chat-timeout", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-timeout")>()),
+  useLiftChatTimeout: () => ({ mutateAsync: state.lift, isPending: false }),
+  useUnmuteMember: () => ({ mutateAsync: state.unmute, isPending: false }),
+}));
 vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/frapp/ui/toast")>()),
   toast: state.toast,
@@ -90,6 +96,7 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
 // The page's Message reads these at their own paths (`useMemberMessage`).
 vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
+  useUnblockMember: () => ({ mutateAsync: state.unblock, isPending: false }),
   useBlockedUserIds: () => ({
     status: "ready",
     ids: state.blockIds,
