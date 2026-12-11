@@ -20,6 +20,7 @@ import { MemberModule } from './modules/member/member.module';
 import { MemberNudgeModule } from './modules/member-nudge/member-nudge.module';
 import { RbacModule } from './modules/rbac/rbac.module';
 import { InviteModule } from './modules/invite/invite.module';
+import { InviteCardModule } from './modules/invite-card/invite-card.module';
 import { EventModule } from './modules/event/event.module';
 import { MeetingModule } from './modules/meeting/meeting.module';
 import { FrappLinkModule } from './modules/frapp-link/frapp-link.module';
@@ -119,6 +120,7 @@ import { validateEnv } from './config/env.validation';
     MemberModule,
     RbacModule,
     InviteModule,
+    InviteCardModule,
     EventModule,
     MeetingModule,
     AttendanceModule,

@@ -25,6 +25,7 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
 import { Invite } from '#domain/entities/invite.entity';
+import { resolveInviteToken, type ResolvedInviteToken } from './invite-token';
 import type { Role } from '#domain/entities/role.entity';
 import {
   SystemPermissions,
@@ -978,13 +979,16 @@ export class InviteService {
    * token that never existed, was used, or expired: the join screens treat
    * all three as a dead link (`joinErrorCopy`).
    */
-  private async findLiveInvite(token: string): Promise<Invite> {
-    const invite = await this.inviteRepo.findByToken(token);
-    if (!invite) throw new GoneException('Invite not found');
+  private async findLiveInvite(token: string): Promise<ResolvedInviteToken> {
+    // Either kind of token (#6560): a member's copy of a chapter link opens
+    // its parent, so the parent's used, revoked and expired states decide.
+    const resolved = await resolveInviteToken(this.inviteRepo, token);
+    if (!resolved) throw new GoneException('Invite not found');
+    const { invite } = resolved;
     if (invite.used_at) throw new GoneException('Invite already used');
     if (new Date(invite.expires_at) < new Date())
       throw new GoneException('Invite expired');
-    return invite;
+    return resolved;
   }
 
   /**
@@ -1047,7 +1051,7 @@ export class InviteService {
    * so the token rides in the body, not in a URL that access logs keep.
    */
   async preview(token: string): Promise<InvitePreview> {
-    const invite = await this.findLiveInvite(token);
+    const { invite } = await this.findLiveInvite(token);
     const described = await this.describe(invite);
     // A chapter deleted under a live invite: as dead as the link gets.
     if (!described) throw new GoneException('Invite not found');
@@ -1073,8 +1077,30 @@ export class InviteService {
    * failing the card.
    */
   async details(token: string, now = new Date()): Promise<InviteDetails> {
-    const invite = await this.inviteRepo.findByToken(token);
-    if (!invite) throw new NotFoundException('Invite not found');
+    return (await this.cardFacts(token, now)).details;
+  }
+
+  /**
+   * {@link details}, plus what the invite card draws beside it (#6560):
+   * whose seat-saving it is (`sharerUserId`) and whether the link is live,
+   * which is what earns the house its faces (`InviteCardService`).
+   *
+   * The sharer is the member whose copy of a chapter link the token is, or
+   * the sender of a personal invite, and only while they are still in the
+   * chapter. A chapter link nobody shared, and a copy whose member has left,
+   * have none: the chapter's mark stands in.
+   */
+  async cardFacts(
+    token: string,
+    now = new Date(),
+  ): Promise<{
+    details: InviteDetails;
+    live: boolean;
+    sharerUserId: string | null;
+  }> {
+    const resolved = await resolveInviteToken(this.inviteRepo, token);
+    if (!resolved) throw new NotFoundException('Invite not found');
+    const { invite } = resolved;
     const described = await this.describe(invite);
     if (!described) throw new NotFoundException('Invite not found');
     const state = linkState(invite, described, now);
@@ -1097,13 +1123,107 @@ export class InviteService {
         // Cosmetic: the card reads without a count rather than not at all.
       }
     }
+    // Cosmetic too: a failed read loses the sharer, and the mark stands in.
+    const sharerUserId = await this.sharerOf(resolved).catch(
+      (error: unknown) => {
+        logThrowable(
+          this.logger,
+          'warn',
+          `Could not read who shared an invite (chapter ${invite.chapter_id})`,
+          error,
+        );
+        return null;
+      },
+    );
     return {
-      ...described.preview,
-      role: live ? described.preview.role : null,
-      state,
-      chapter_id: invite.chapter_id,
-      member_count: memberCount,
-      sent_at: invite.created_at,
+      details: {
+        ...described.preview,
+        role: live ? described.preview.role : null,
+        state,
+        chapter_id: invite.chapter_id,
+        member_count: memberCount,
+        sent_at: invite.created_at,
+      },
+      live,
+      sharerUserId,
+    };
+  }
+
+  /**
+   * Whose link this is, as the card names them (#6560), by `users.id`: the
+   * member whose copy of a chapter link it is, or a personal invite's
+   * sender, and only while they are in the invite's chapter. Null for a
+   * chapter link nobody shared.
+   */
+  private async sharerOf({
+    invite,
+    share,
+  }: ResolvedInviteToken): Promise<string | null> {
+    if (share) {
+      if (!share.shared_by) return null;
+      const member = await this.memberRepo.findById(share.shared_by);
+      return member && member.chapter_id === invite.chapter_id
+        ? member.user_id
+        : null;
+    }
+    if (invite.reusable) return null;
+    const sender = await this.memberRepo.findByUserAndChapter(
+      invite.created_by,
+      invite.chapter_id,
+    );
+    return sender ? invite.created_by : null;
+  }
+
+  /**
+   * The caller's own copy of the chapter link (#6560,
+   * `GET /v1/invites/chapter-link/mine`): any member can pass the chapter's
+   * link on, and the person who opens their copy sees who saved them a seat.
+   * The copy is of the live link for the chapter's default invite role
+   * (`resolveInviteRoleName`), made the first time it is asked for and the
+   * same one after. Null when there is no such link to copy: none was made,
+   * it expired or was turned off, or its sender can no longer grant its role
+   * (the redeem would refuse it). Only an officer makes the link itself.
+   */
+  async findMyChapterLinkShare(
+    chapterId: string,
+    memberId: string,
+    now = new Date(),
+  ): Promise<{ token: string; role: string; expires_at: string } | null> {
+    const [links, defaultRoleName] = await Promise.all([
+      this.inviteRepo.findChapterLinks(chapterId),
+      this.resolveInviteRoleName(chapterId).catch(() => null),
+    ]);
+    if (!defaultRoleName) return null;
+    const live = links.filter(
+      (link) =>
+        link.chapter_id === chapterId &&
+        !link.used_at &&
+        !link.revoked_at &&
+        new Date(link.expires_at) > now,
+    );
+    if (live.length === 0) return null;
+    const roles = await this.roleRepo.findByChapter(chapterId);
+    const defaultRole = roles.find((role) => role.name === defaultRoleName);
+    // By the role it grants, as `createChapterLink` finds a role's link: the
+    // id when the link carries one, its stored name otherwise (#7613).
+    const parent = live.find((link) =>
+      link.role_id
+        ? link.role_id === defaultRole?.id
+        : link.role === defaultRoleName,
+    );
+    if (!parent) return null;
+    const { role, refusal } = await this.resolveRedeemRoles(parent);
+    if (refusal || !role) return null;
+    const share = await this.inviteRepo.findOrCreateShare(
+      chapterId,
+      parent.id,
+      memberId,
+      randomUUID(),
+    );
+    return {
+      token: share.token,
+      role: role.name,
+      expires_at: parent.expires_at,
     };
   }
 
@@ -1119,8 +1239,11 @@ export class InviteService {
    * person who never asked to hear from the caller.
    */
   async askForNewLink(token: string, userId: string): Promise<void> {
-    const invite = await this.inviteRepo.findByToken(token);
-    if (!invite) throw new NotFoundException('Invite not found');
+    // A member's copy asks its parent's sender (#6560): the officer who can
+    // make a new link.
+    const resolved = await resolveInviteToken(this.inviteRepo, token);
+    if (!resolved) throw new NotFoundException('Invite not found');
+    const { invite } = resolved;
     const [described, membership, asker, senderMembership] = await Promise.all([
       this.describe(invite),
       this.memberRepo.findByUserAndChapter(userId, invite.chapter_id),
@@ -1265,7 +1388,7 @@ export class InviteService {
     acceptTerms = false,
     existingMemberCheck: { verifiedEmail: string | null } | null = null,
   ): Promise<{ chapterId: string; memberId: string }> {
-    const invite = await this.findLiveInvite(token);
+    const { invite, share } = await this.findLiveInvite(token);
 
     const existingMember = await this.memberRepo.findByUserAndChapter(
       userId,
@@ -1343,6 +1466,8 @@ export class InviteService {
         chapter_id: invite.chapter_id,
         role_ids: roleIds,
         joined_via_invite_id: invite.id,
+        // Who shared the copy it came by (#6560), so they are told who joined.
+        ...(share ? { joined_via_share_id: share.id } : {}),
       });
     } catch (error) {
       // The claim is not redemption yet: spec/behavior/onboarding.md sets
@@ -1465,6 +1590,8 @@ export class InviteService {
     user_id: string;
     chapter_id: string;
     joined_via_invite_id: string | null;
+    /** The member's copy of a chapter link it came by (#6560), if any. */
+    joined_via_share_id?: string | null;
     /** Their roles at the finish, to say when they hold no base role. */
     role_ids: readonly string[];
   }): Promise<void> {
@@ -1518,13 +1645,20 @@ export class InviteService {
     // inviter's own choice, from the member's profile.
     // Only while they're still in the chapter: removing a member leaves the
     // invites they sent working, and the notice names the new member.
+    // A join by a member's copy of the chapter link (#6560) is that member's
+    // to hear about, not the officer's who made the link; a copy whose member
+    // has left tells no one in their place.
+    const sender = member.joined_via_share_id
+      ? await this.shareSenderOf(chapterId, member.joined_via_share_id)
+      : invite.created_by;
     const inviterStillIn =
-      invite.created_by !== userId &&
+      sender !== null &&
+      sender !== userId &&
       (await this.memberRepo
-        .findByUserAndChapter(invite.created_by, chapterId)
+        .findByUserAndChapter(sender, chapterId)
         .then(Boolean)
         .catch(() => false));
-    const inviterId = inviterStillIn ? invite.created_by : null;
+    const inviterId = inviterStillIn ? sender : null;
     const sends: Promise<void>[] = [];
     if (inviterId) {
       sends.push(
@@ -1577,6 +1711,31 @@ export class InviteService {
           error: result.reason,
         });
       }
+    }
+  }
+
+  /**
+   * The `users.id` of the member who shared copy `shareId` (#6560), or null
+   * when the copy, or its member, is gone. A failed read is null too: it
+   * costs the sharer's notice, never the officers'.
+   */
+  private async shareSenderOf(
+    chapterId: string,
+    shareId: string,
+  ): Promise<string | null> {
+    try {
+      const share = await this.inviteRepo.findShareById(chapterId, shareId);
+      if (!share?.shared_by) return null;
+      const member = await this.memberRepo.findById(share.shared_by);
+      return member && member.chapter_id === chapterId ? member.user_id : null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'invite-member-joined-sharer-read',
+        message: `Could not read who shared the link a member joined with (chapter ${chapterId})`,
+        error,
+      });
+      return null;
     }
   }
 

@@ -86,6 +86,7 @@ describe('AccountDeletionService', () => {
       create: jest.fn(),
       update: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      markFrontDoorSeen: jest.fn(),
       correctSingleChapterProfile: jest.fn(),
       anonymize: jest.fn(async (_id: string, _rescanCards?: boolean) => {
         callOrder.push('anonymize');

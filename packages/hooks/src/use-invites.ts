@@ -413,6 +413,39 @@ export function useInviteDetails(token: string | null) {
   });
 }
 
+/** The caller's own copy of the chapter link (#6560), or null when there is none to copy. */
+export type ChapterLinkShare =
+  components["schemas"]["ChapterLinkShareDto"];
+
+/** Under the chapter's invites, so making or turning off a link reads it again. */
+export const myChapterLinkShareQueryKey = (chapterId: string | null) =>
+  ["invites", chapterId, "chapter-link", "mine"] as const;
+
+/**
+ * The caller's own copy of the chapter link (#6560), for passing the link on
+ * from the house: whoever opens it sees the caller as who saved them a seat.
+ * Any member may read it; the first read makes the copy. `data` is null when
+ * the chapter has no live link to copy (an officer makes it). Build the join
+ * link from `token`, as from any invite token.
+ */
+export function useMyChapterLinkShare(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: myChapterLinkShareQueryKey(chapterId),
+    queryFn: async ({ signal }): Promise<ChapterLinkShare | null> => {
+      const { data, error } = await client.GET(
+        "/v1/invites/chapter-link/mine",
+        { signal },
+      );
+      if (error) throw error;
+      return data.link;
+    },
+    enabled: (options?.enabled ?? true) && !!chapterId,
+    staleTime: 60_000,
+  });
+}
+
 /**
  * "Ask Paul for a new link" on a dead invite's card (#5625): tells whoever
  * sent it, by name, that the signed-in caller wants a new one. A 409 means

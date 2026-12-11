@@ -113,6 +113,13 @@ export interface User {
    * Optional so fixtures that predate it still type-check.
    */
   whats_new_seen_version?: string | null;
+  /**
+   * When this person first walked through the front door after joining
+   * (#6560), or null: the door opens once per person, across devices and
+   * chapters. Set once by `UserService.markFrontDoorSeen`, never cleared.
+   * Optional so fixtures that predate it still type-check.
+   */
+  front_door_seen_at?: string | null;
   created_at: string;
   updated_at: string;
 }

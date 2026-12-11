@@ -44,3 +44,26 @@ export interface Invite {
    */
   reusable: boolean;
 }
+
+/**
+ * A member's own copy of a chapter link (#6560): a second token that resolves
+ * to its parent invite ({@link Invite.reusable}), so the joiner's card can
+ * say who shared it. The parent decides everything else: its role, its
+ * lifetime, and whether it is turned off, so revoking or replacing the
+ * parent kills every copy.
+ */
+export interface InviteShare {
+  id: string;
+  /** The parent chapter link. */
+  invite_id: string;
+  /** The parent's chapter. */
+  chapter_id: string;
+  /**
+   * The membership that shared it, or null once that member has left (the
+   * row is deleted, `on delete set null`): the copy keeps working with no
+   * sharer on its card.
+   */
+  shared_by: string | null;
+  token: string;
+  created_at: string;
+}

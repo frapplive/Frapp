@@ -37,11 +37,17 @@ import type {
   InviteStatus,
 } from '../../application/services/invite.service';
 import type {
-  InviteDetails,
   InviteLinkState,
   InvitePreview,
   PendingInvite,
 } from '../../application/services/invite.service';
+import type {
+  InviteCard,
+  InviteHouse,
+  InviteHouseRoom,
+  InviteSharer,
+} from '../../application/services/invite-card.service';
+import { HouseClassDto } from './house.dto';
 
 /**
  * #422: `role` is optional on all three create routes. Omitting it falls back
@@ -248,11 +254,124 @@ export class InvitePreviewResponseDto implements InvitePreview {
   expires_at: string;
 }
 
-/** `InviteDetails` in `invite.service.ts`: the invite screen's card (#5625). */
+/** `InviteSharer` (#6560): who saved the visitor a seat, without a full name. */
+export class InviteSharerDto implements InviteSharer {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Their first name, or null when they have set none.',
+  })
+  first_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Their last name's first letter, capitalised, or null for a one-word name. The full name is never sent before sign-in.",
+  })
+  last_initial: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Their highest office in the chapter ("Treasurer"), or null when they hold none.',
+  })
+  role_title: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'A short-lived signed address for their photo; null when they have none, and always null on a link that does not work.',
+  })
+  avatar_url: string | null;
+}
+
+/** `InviteHouseRoom` (#6560): one lit room, a face and initials only. */
+export class InviteHouseRoomDto implements InviteHouseRoom {
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'The membership id, so a signed-in member can find their own room.',
+  })
+  id: string;
+
+  @ApiProperty({
+    description:
+      'The letters the face shows without a photo ("EB"). No names before sign-in.',
+  })
+  initials: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'A short-lived signed address for their photo, or null for initials.',
+  })
+  avatar_url: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'Their class, one of `classes`, or null: they sit on the unlabelled floor.',
+  })
+  pledge_class_id: string | null;
+
+  @ApiProperty({ format: 'date-time', description: 'When they joined.' })
+  joined_at: string;
+}
+
+/** `InviteHouse` (#6560): `GET /v1/house` with the names taken off. */
+export class InviteHouseDto implements InviteHouse {
+  @ApiProperty({
+    type: HouseClassDto,
+    isArray: true,
+    description: "The chapter's classes, oldest first.",
+  })
+  classes: HouseClassDto[];
+
+  @ApiProperty({
+    type: InviteHouseRoomDto,
+    isArray: true,
+    description:
+      "The chapter's active members in the Directory's fraternal order (the card has no last names to sort by). Alumni have moved out.",
+  })
+  members: InviteHouseRoomDto[];
+
+  @ApiProperty({
+    description:
+      'How many personal invites wait: one dark room each. Only a count.',
+  })
+  invited_pending: number;
+}
+
+/**
+ * The invite screen's card (#5625): `InviteDetails` in `invite.service.ts`,
+ * plus its sharer and house (`InviteCard`, #6560).
+ */
 export class InviteDetailsResponseDto
   extends InvitePreviewResponseDto
-  implements InviteDetails
+  implements InviteCard
 {
+  @ApiProperty({
+    type: InviteSharerDto,
+    nullable: true,
+    description:
+      "Who saved the visitor a seat (#6560): the member whose copy of the chapter link this is, or a personal invite's sender, while they are still in the chapter. Null for a chapter link nobody shared, or one whose sharer has left: the chapter's mark stands in.",
+  })
+  sharer: InviteSharerDto | null;
+
+  @ApiProperty({
+    type: InviteHouseDto,
+    nullable: true,
+    description:
+      "The chapter's house with its members' faces (#6560), for a live link only. Null for a link that does not work, which draws a greyed outline with no counts and no faces.",
+  })
+  house: InviteHouseDto | null;
+
   @ApiProperty({
     enum: ['live', 'expired', 'used', 'off', 'locked'],
     description:
@@ -470,6 +589,36 @@ export class ChapterLinkResponseDto {
       "The chapter's links that no officer has turned off, expired or not (status says which), at most one per role, newest first. Only those granting a role the caller could invite someone into.",
   })
   links: InviteListItemDto[];
+}
+
+/** One member's own copy of the chapter link (#6560). */
+export class ChapterLinkShareDto {
+  @ApiProperty({
+    description:
+      "The copy's token. Clients build the join link from it, as from any invite token; whoever opens it sees who shared it.",
+  })
+  token: string;
+
+  @ApiProperty({ description: 'The role joining with it grants.' })
+  role: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      "When it stops working: the chapter link's own expiry. Turning that link off, or making a new one, stops every copy.",
+  })
+  expires_at: string;
+}
+
+/** `GET /v1/invites/chapter-link/mine` (#6560). */
+export class MyChapterLinkShareResponseDto {
+  @ApiProperty({
+    type: ChapterLinkShareDto,
+    nullable: true,
+    description:
+      "The caller's copy of the chapter's live link for its default invite role, or null when there is none to copy (an officer makes the link).",
+  })
+  link: ChapterLinkShareDto | null;
 }
 
 /** `POST /v1/invites/chapter-link`'s body (#5633). */

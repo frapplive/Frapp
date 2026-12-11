@@ -44,6 +44,13 @@ export interface Member {
    */
   joined_via_invite_id: string | null;
   /**
+   * The member's copy of a chapter link this membership was redeemed from
+   * (#6560, `invite_shares`), so the sharer is the one told who joined.
+   * Null for any other way in, and once the copy is gone. Optional only so
+   * fixtures written before the column needn't name it.
+   */
+  joined_via_share_id?: string | null;
+  /**
    * Until when this member can't post or react in the chapter's channels
    * (#6006, `spec/behavior/chat/README.md` § Timeouts). Null, or a time
    * already past, is no timeout. DMs and group DMs are unaffected. Optional

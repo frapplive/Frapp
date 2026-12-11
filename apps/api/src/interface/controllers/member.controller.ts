@@ -42,6 +42,7 @@ import {
   GiveRoleResponseDto,
   UpdateMemberRolesDto,
   UpdateOnboardingDto,
+  FrontDoorSeenDto,
 } from '../dtos/member.dto';
 import {
   MemberBirthdayDto,
@@ -314,6 +315,30 @@ export class MemberController {
     // chapter hears who joined now rather than at redeem (#5627).
     if (firstFinish) await this.inviteService.announceJoin(updated);
     return updated;
+  }
+
+  /**
+   * The front door opens once per person (#6560, Cutover 4.2): the joining
+   * flow records it here as the door opens, on the account rather than the
+   * membership, so it holds across devices and chapters. `GET /v1/users/me`
+   * returns it as `front_door_seen_at`. On the onboarding route because the
+   * door is a step of joining; like `me/onboarding` it writes only the
+   * caller's own row and rides the class-level `members:view`. Doesn't touch
+   * `has_completed_onboarding`, which only leaving the last step sets.
+   */
+  @Patch('me/onboarding/front-door')
+  @ApiOperation({
+    summary: 'Record that the caller has walked through the front door',
+    description:
+      'Sets front_door_seen_at on the account the first time and never moves it. Idempotent: answers the stored time.',
+  })
+  @ApiOkResponse({ type: FrontDoorSeenDto })
+  async markFrontDoorSeen(
+    @CurrentUser('id') userId: string,
+  ): Promise<FrontDoorSeenDto> {
+    return {
+      front_door_seen_at: await this.memberService.markFrontDoorSeen(userId),
+    };
   }
 
   /**
