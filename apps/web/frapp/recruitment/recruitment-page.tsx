@@ -290,7 +290,9 @@ export function RecruitmentPage() {
           back={single ? { to: term, onBack: closeProspect } : undefined}
         />
       ) : (
-        <Pane width={single ? "fill" : "side"}>
+        // Fills like the prospect it stands in for, so nothing jumps when
+        // the prospect arrives.
+        <Pane width="fill">
           <PaneHeader
             title={term}
             compact
@@ -355,7 +357,15 @@ export function RecruitmentPage() {
 
   return (
     <>
-      <Pane width={prospect || codePane ? "narrow" : "fill"}>
+      <Pane
+        // The list fills, so the row reaches the window's right edge beside
+        // the code card, a fixed side pane (#7636). Beside the prospect, which
+        // fills too, the two share the room until the list reaches the narrow
+        // width, and the prospect takes the rest: a narrow window never
+        // squeezes the prospect behind a fixed list.
+        width="fill"
+        className={prospect ? "fr:max-w-pane-narrow" : undefined}
+      >
         <PaneHeader
           title={term}
           meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}

@@ -186,6 +186,15 @@ describe("DirectoryPage", () => {
     expect(state.replaceAddress).toHaveBeenCalledWith({ member: "u3" });
   });
 
+  it("lets the list fill the room beside an open member, so no band is left on the right", () => {
+    state.params = new URLSearchParams("member=u1");
+    const { container } = render(<DirectoryPage />);
+    // The list pane comes first; the member pane is the stand-in after it.
+    const list = container.querySelector("section");
+    expect(list).toHaveClass("fr:flex-1");
+    expect(list).not.toHaveClass("fr:w-pane-narrow");
+  });
+
   it("gives a narrow window's whole column to the member, with a way back", () => {
     state.windowForm = "narrow";
     state.params = new URLSearchParams("member=u1");

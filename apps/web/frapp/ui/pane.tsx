@@ -12,11 +12,20 @@ const PANE_WIDTH_CLASSES = {
  * A solid floating pane: anything that is read. It floats by the gap around
  * it, its faint edge and its luminance, and casts no shadow.
  *
- * A pane takes the room the window leaves it. `narrow` holds it at the
- * narrowest a pane beside chat gets (576), which is the width every screen
- * must also work at. `list` is the list beside a conversation: Messages'
- * direct conversations (R6DMs). `side` is the one pane a conversation opens
- * beside it: its members or a thread (R6Chat, R6Thread).
+ * The pane being read takes the room the window leaves it (`fill`). Only
+ * `list` and `side` hold a fixed width: `list` is the list beside a
+ * conversation, Messages' direct conversations (R6DMs); `side` is the one
+ * pane a page opens beside its main pane: a conversation's members or a
+ * thread (R6Chat, R6Thread), a member, a sign-up code.
+ *
+ * `narrow` (576, the narrowest a pane beside chat gets, which every screen
+ * must also work at) is never the main pane's width beside a `side` pane:
+ * every pane in the row would then be fixed, nothing would take the leftover
+ * room, and it would show as an empty band on the right (#7636). Nor is it
+ * the width of a pane beside one that fills, which would leave the other
+ * only what's over in a narrow window: that pane fills too and stops at
+ * `fr:max-w-pane-narrow` (Recruitment's list beside its prospect). It is for
+ * a centred sheet and the gallery's beside-chat check.
  */
 export function Pane({
   width = "fill",
