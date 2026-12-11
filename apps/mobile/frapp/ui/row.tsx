@@ -86,6 +86,11 @@ type RowProps = {
   emphasis?: RowEmphasis;
   /** Opens the row's thing. The whole row takes the press. */
   onOpen?: () => void;
+  /**
+   * A finger has landed on the row, before it lifts: what the row opens can
+   * start loading (Settings' lists, #7605).
+   */
+  onPressIn?: () => void;
   /** This row's thing is the one that is open or picked. */
   current?: boolean;
   /** The thing's menu: a long press opens it, the same rows as its More button (P7.4). */
@@ -143,6 +148,7 @@ function RowView({
   size: step = "large",
   emphasis = "normal",
   onOpen,
+  onPressIn,
   current = false,
   menu,
   menuAs = "menu",
@@ -197,7 +203,10 @@ function RowView({
   const open = useGuardedBySwipe(onOpen) ?? undefined;
   const press = {
     onPress: open,
-    onPressIn: () => setPressed(true),
+    onPressIn: () => {
+      setPressed(true);
+      onPressIn?.();
+    },
     onPressOut: () => setPressed(false),
     onLongPress: thing.onLongPress,
   };

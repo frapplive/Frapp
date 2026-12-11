@@ -7,9 +7,14 @@ import {
   useMutationState,
   useQuery,
   useQueryClient,
+  queryOptions,
 } from "@tanstack/react-query";
 import { throwUnlessOk, type components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { notificationSourceKey } from "./notification-rows";
 import { INBOX_FIRST_PAGE_SIZE } from "@repo/validation";
 
@@ -291,9 +296,12 @@ export function useNotifications(limit?: number) {
   });
 }
 
-export function useNotificationPreferences(chapterId: string) {
-  const client = useFrappClient();
-  return useQuery({
+/** The read useNotificationPreferences makes, for a screen that loads it ahead (#7605). */
+export function notificationPreferencesQuery(
+  client: FrappClient,
+  chapterId: string,
+) {
+  return queryOptions({
     queryKey: notificationKeys.preferences(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
@@ -304,6 +312,13 @@ export function useNotificationPreferences(chapterId: string) {
       return data;
     },
     staleTime: 300_000,
+  });
+}
+
+export function useNotificationPreferences(chapterId: string) {
+  const client = useFrappClient();
+  return useQuery({
+    ...notificationPreferencesQuery(client, chapterId),
     enabled: !!chapterId,
   });
 }

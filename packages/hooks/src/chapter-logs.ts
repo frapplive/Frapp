@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { formatDayHeading, formatTimeOfDay } from "@repo/formatting";
 import {
@@ -17,7 +17,11 @@ import {
 } from "@repo/validation";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { actorLabel, type NameResolver } from "./display-names";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * The chapter's Logs (Paul, 2026-11-21), web and phone: `GET /v1/audit-log`
@@ -49,27 +53,18 @@ export const CHAPTER_LOG_NO_FILTERS: ChapterLogFilters = {
 const PAGE_SIZE = 50;
 
 /**
- * The chapter's log, newest first, a page of 50 at a time. Only for a viewer
- * who holds `chapter-config:view` and `members:view`, which the route
- * requires; pass `enabled: false` otherwise.
+ * The log's read for `filters`, from `startDate` (counted back from
+ * `filters.when` once, by the caller), for a screen that loads it ahead
+ * (#7605) and for `useChapterLogs`.
  */
-export function useChapterLogs(
-  filters: ChapterLogFilters,
-  options?: { enabled?: boolean },
+export function chapterLogsQuery(
+  client: FrappClient,
+  chapterId: string,
+  filters: ChapterLogFilters = CHAPTER_LOG_NO_FILTERS,
+  startDate?: string,
 ) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  // Counted back once, when the window is picked, and kept in the key, so
-  // "Show older" pages and refetches share the first page's start.
-  const startDate = useMemo(
-    () =>
-      filters.when === CHAPTER_LOG_ANY
-        ? undefined
-        : chapterLogWindowStart(filters.when),
-    [filters.when],
-  );
-  return useInfiniteQuery({
-    queryKey: chapterLogKeys.list(chapterId ?? "", { ...filters, startDate }),
+  return infiniteQueryOptions({
+    queryKey: chapterLogKeys.list(chapterId, { ...filters, startDate }),
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) => {
       const { data, error } = await client.GET("/v1/audit-log", {
@@ -94,6 +89,31 @@ export function useChapterLogs(
     getNextPageParam: (last) =>
       last.length < PAGE_SIZE ? undefined : last[last.length - 1]?.created_at,
     staleTime: 30_000,
+  });
+}
+
+/**
+ * The chapter's log, newest first, a page of 50 at a time. Only for a viewer
+ * who holds `chapter-config:view` and `members:view`, which the route
+ * requires; pass `enabled: false` otherwise.
+ */
+export function useChapterLogs(
+  filters: ChapterLogFilters,
+  options?: { enabled?: boolean },
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  // Counted back once, when the window is picked, and kept in the key, so
+  // "Show older" pages and refetches share the first page's start.
+  const startDate = useMemo(
+    () =>
+      filters.when === CHAPTER_LOG_ANY
+        ? undefined
+        : chapterLogWindowStart(filters.when),
+    [filters.when],
+  );
+  return useInfiniteQuery({
+    ...chapterLogsQuery(client, chapterId ?? "", filters, startDate),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
