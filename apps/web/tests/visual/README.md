@@ -1,6 +1,6 @@
 # Dashboard browser suite
 
-Playwright tests that drive the app's routes against a real `next dev`. Seven
+Playwright tests that drive the app's routes against a real `next dev`. Eight
 suites, all in the **required** `web-responsive-floor` job:
 
 | Suite | Covers |
@@ -12,6 +12,7 @@ suites, all in the **required** `web-responsive-floor` job:
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document at 1280×420 (#4000) |
 | `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, from a chat rail row and a Documents row, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `beside-chat-floor.spec.ts` | every tool page (the dashboard routes but `/chat` and `/messages`, which are chat's own, and `/settings`, which takes the whole width and hides chat, plus Chat admin and the Alumni tab) holds 375px beside chat in a 1440px window (#4033); its header says how to run it signed in against the demo seed |
+| `settings-switch.spec.ts` | a switch between Settings pages in the new look makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 
 The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen
 there and those specs pick it up. `nav-fit.spec.ts` measures one route, because the sidebar is the
@@ -129,7 +130,7 @@ config widens the inferred type past what the package exports. It is not in
 
 ## What the harness does and does not exercise
 
-Every spec here runs in CI with **no session and no active chapter**, with three exceptions. `beside-chat-floor.spec.ts` and `menu-floor.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1` and `MENU_FLOOR_SIGN_IN=1`, that CI doesn't run; both sign in through `demo-sign-in.ts`. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
+Every spec here runs in CI with **no session and no active chapter**, with four exceptions. `beside-chat-floor.spec.ts`, `menu-floor.spec.ts` and `settings-switch.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1`, `MENU_FLOOR_SIGN_IN=1` and `SETTINGS_SWITCH_SIGN_IN=1`, that CI doesn't run; all three sign in through `demo-sign-in.ts`, and `settings-switch.spec.ts` skips entirely without its flag. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
 a fresh context with empty `localStorage`, so the persisted
 `frapp-active-chapter` key is missing and `useChapterStore.activeChapterId` is
 `null` (`apps/web/lib/stores/chapter-store.ts`). Several routes therefore render

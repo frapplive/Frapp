@@ -5,6 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[],
   council: false,
+  prefetch: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ prefetch: state.prefetch }),
 }));
 
 vi.mock("@/lib/auth/select-chapter", () => ({
@@ -64,6 +69,10 @@ describe("the chapter's name", () => {
       await screen.findByRole("menuitem", { name: /Chapter settings/ }),
     );
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    // Fetched as the menu opened, so the row doesn't wait on the server (#7605).
+    expect(state.prefetch).toHaveBeenCalledWith("/settings/chapter", {
+      kind: "full",
+    });
   });
 
   it("is a plain name for a council, whatever its grants (#5933)", () => {

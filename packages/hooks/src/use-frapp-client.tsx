@@ -3,7 +3,7 @@
 import React, { createContext, useContext } from "react";
 import { createFrappClient } from "@repo/api-sdk";
 
-type FrappClient = ReturnType<typeof createFrappClient>;
+export type FrappClient = ReturnType<typeof createFrappClient>;
 
 type FrappClientContextValue = {
   client: FrappClient;

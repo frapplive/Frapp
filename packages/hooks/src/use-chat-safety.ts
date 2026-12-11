@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -16,7 +17,11 @@ import {
   CHANNEL_LATEST_MESSAGES_KEY,
   CHANNEL_UNREAD_COUNTS_KEY,
 } from "./use-chat";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { notificationKeys } from "./use-notifications";
 
 // ── Report and block (#2257) ────────────────────────────────────────────────
@@ -173,6 +178,21 @@ function effectiveBlockList(
   return { ids, unblocked };
 }
 
+/** The block list read useBlockedUserIds makes, for a screen that loads it ahead (#7605). */
+export function blockListQuery(client: FrappClient, chapterId: string) {
+  return queryOptions({
+    queryKey: chatBlockKeys.list(chapterId),
+    queryFn: async ({ signal }): Promise<BlockListRead> => {
+      // Taken before the request leaves: a change confirmed after this point
+      // may or may not be in the answer, so the overlay keeps applying it.
+      const readSeq = blockChangeSeq;
+      const result = await client.GET("/v1/chat/blocks", { signal });
+      throwUnlessOk(result);
+      return { ids: readBlockedUserIds(result.data), readSeq };
+    },
+  });
+}
+
 /**
  * The viewer's own blocked members in the active chapter, with an honest
  * status.
@@ -206,15 +226,7 @@ export function useBlockedUserIds(): BlockedUserIds {
   const query = useQuery({
     // `chapterId!` is safe under `enabled`: the factory refuses a null chapter
     // by design, and the query never runs without one.
-    queryKey: chatBlockKeys.list(chapterId!),
-    queryFn: async ({ signal }): Promise<BlockListRead> => {
-      // Taken before the request leaves: a change confirmed after this point
-      // may or may not be in the answer, so the overlay keeps applying it.
-      const readSeq = blockChangeSeq;
-      const result = await client.GET("/v1/chat/blocks", { signal });
-      throwUnlessOk(result);
-      return { ids: readBlockedUserIds(result.data), readSeq };
-    },
+    ...blockListQuery(client, chapterId!),
     enabled: !!chapterId,
   });
 

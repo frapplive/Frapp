@@ -1,13 +1,15 @@
 "use client";
 
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { useFrappClient } from "./use-frapp-client";
+import { useQuery, useMutation, queryOptions } from "@tanstack/react-query";
+import { useFrappClient, type FrappClient } from "./use-frapp-client";
 import { useActiveChapterId } from "./use-frapp-client";
 
-export function useBillingStatus() {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useBillingStatus makes, for a screen that loads it ahead (#7605). */
+export function billingStatusQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: ["billing", "status", chapterId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/billing/status", {
@@ -17,6 +19,14 @@ export function useBillingStatus() {
       return data;
     },
     staleTime: 300_000,
+  });
+}
+
+export function useBillingStatus() {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...billingStatusQuery(client, chapterId),
   });
 }
 

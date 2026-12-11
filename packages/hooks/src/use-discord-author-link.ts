@@ -1,7 +1,16 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * A member linking their own Discord account in the active chapter, so the
@@ -82,12 +91,12 @@ const discordAuthorLinkKeys = {
     ["discord-author-link", chapterId, "mine"] as const,
 };
 
-/** The caller's link in the active chapter, plus whether linking is offered. */
-export function useDiscordAuthorLink(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-
-  return useQuery({
+/** The read useDiscordAuthorLink makes, for a screen that loads it ahead (#7605). */
+export function discordAuthorLinkQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: discordAuthorLinkKeys.mine(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/discord/author-link", {
@@ -96,8 +105,18 @@ export function useDiscordAuthorLink(options?: { enabled?: boolean }) {
       if (error) throw error;
       return data;
     },
-    enabled: !!chapterId && (options?.enabled ?? true),
     staleTime: 60_000,
+  });
+}
+
+/** The caller's link in the active chapter, plus whether linking is offered. */
+export function useDiscordAuthorLink(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+
+  return useQuery({
+    ...discordAuthorLinkQuery(client, chapterId),
+    enabled: !!chapterId && (options?.enabled ?? true),
   });
 }
 

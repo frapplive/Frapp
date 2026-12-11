@@ -31,6 +31,7 @@ import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
 import { OWN_STATUSES, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
+import { usePrefetchPages } from "./use-prefetch-pages";
 import { useLeavePreview } from "./use-leave-preview";
 
 export const ACCOUNT_MENU_WORDS = {
@@ -77,6 +78,7 @@ export function AccountMenu({
   const { status, away, line: statusLine, setStatus } = useOwnStatus();
   const paint = useMemberAvatarPaint();
   const preview = useLeavePreview();
+  const prefetch = usePrefetchPages();
 
   const name = user?.display_name ?? "";
 
@@ -181,6 +183,11 @@ export function AccountMenu({
         align="start"
         side="top"
         entries={entries}
+        // Settings and Appearance are fetched as the menu opens, so the row
+        // opens them without waiting on the web server (#7605).
+        onOpenChange={(opened) => {
+          if (opened) prefetch([PAGE_PATHS.settings, PAGE_PATHS.appearance]);
+        }}
         head={
           <div className="fr:min-w-0">
             <p className="fr:truncate fr:text-label fr:font-semibold">{name}</p>
