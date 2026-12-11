@@ -41,7 +41,13 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import type { CreateKind } from "@repo/hooks/create-drafts";
+import {
+  CHANNEL_MEETING_WORDS,
+  channelMeetingTitleLine,
+  useChannelMeeting,
+} from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useNowDate } from "@repo/hooks/use-now";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -49,7 +55,10 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   can,
+  draftWithMention,
   isDirectChannel,
+  mentionPickLabel,
+  withMentionPick,
   MESSAGES_PAGE_WORDS,
   SIDE_PANE_WORDS,
   type MentionPick,
@@ -67,6 +76,7 @@ import {
   channelPinnedPath,
   channelSearchPath,
   createPath,
+  eventPath,
   membersPath,
   threadPath,
   type TabKey,
@@ -74,6 +84,7 @@ import {
 import { color, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
+import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
@@ -85,6 +96,8 @@ import { useForward } from "./use-forward";
 import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
+import { useRosterLookups } from "./roster-lookups";
+import { TypingLine } from "./typing-line";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
@@ -199,6 +212,14 @@ export function ChannelScreen({
     () => router.push(channelPinnedPath(channelId)),
   );
   const hasMembers = channel !== null && !direct;
+  // The channel's next meeting, as one line under its name (#7689, Paul's
+  // pick 2026-12-11: no strip under the header). A press opens the meeting.
+  const modules = useChapterModules();
+  const meeting = useChannelMeeting(channelId, {
+    enabled: hasMembers && modules.isEnabled("events"),
+  });
+  const clock = useNowDate();
+  const meetingLine = meeting ? channelMeetingTitleLine(meeting, clock) : null;
   return (
     <ConversationFrame
       header={
@@ -224,6 +245,13 @@ export function ChannelScreen({
           // Web's name for the same door, its three dots (#7038).
           titleLabel={SIDE_PANE_WORDS.detailsOf(`# ${name}`)}
           titleCue="open"
+          titleLine={meetingLine ?? undefined}
+          onTitleLine={
+            meeting ? () => router.push(eventPath(meeting.id)) : undefined
+          }
+          titleLineLabel={
+            meeting ? CHANNEL_MEETING_WORDS.opens(meeting.name) : undefined
+          }
         />
       }
     >
@@ -405,7 +433,27 @@ function Conversation({
     setForwardSeen(forwardWaiting);
     if (forwardWaiting) setStaged(null);
   }
-  const { nameFor } = useMemberDisplayNames();
+  const { nameFor, isMember, markDeparted } = useRosterLookups();
+  // Mention (#7590): `@Name ` at the end of the draft, with the member as
+  // its pick, the body the `@` list would have written.
+  const { draft: mentionDraft, setDraft: setMentionDraft } = chat;
+  const { setDraftPicks } = chat;
+  const mention = useCallback(
+    (message: ChatMessage, name: string) => {
+      const next = draftWithMention(mentionDraft, name);
+      if (next === null || !message.sender_id) return;
+      setMentionDraft(next);
+      const pick = {
+        user_id: message.sender_id,
+        label: mentionPickLabel(name),
+      };
+      setDraftPicks((held) => ({
+        ...held,
+        people: withMentionPick(held.people, pick),
+      }));
+    },
+    [mentionDraft, setMentionDraft, setDraftPicks],
+  );
   const { cancel: cancelForward } = forward;
   const startReply = useCallback(
     (message: ChatMessage) => {
@@ -494,6 +542,11 @@ function Conversation({
       whileOut(minutesSend(meetingId, note, mentionPicks)),
     [whileOut, minutesSend],
   );
+  // The same read the header's line makes (#7689), from the cache.
+  const eventsOn = useChapterModules().isEnabled("events");
+  const meeting = useChannelMeeting(channel.id, {
+    enabled: !direct && !capability.isAuditLog && eventsOn,
+  });
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -515,6 +568,17 @@ function Conversation({
     forwardTo: out > 0 ? null : forward.forwardTo,
     startReply: out > 0 ? null : startReply,
     startEdit: out > 0 ? null : startEdit,
+    channel,
+    permissions,
+    isMember,
+    onNotAMember: markDeparted,
+    nameFor,
+    flag: chat.flag,
+    removePreview: chat.removePreview,
+    // An edit open in the composer holds its field, so Mention would land
+    // in the draft hidden under it: it waits until the edit closes.
+    mention: canPost && out === 0 && staged?.kind !== "edit" ? mention : null,
+    meeting,
   });
   const { openActions, heldId } = messageActions;
 
@@ -771,6 +835,14 @@ function Conversation({
       </View>
       {messageActions.node}
       {reactors.sheet}
+      {/* Who is typing, over the composer, as the thread says it and
+          today's channel did (#7590). */}
+      <TypingLine
+        typingUsers={chat.typingUsers}
+        blockState={blockState}
+        viewerId={viewerId}
+        nameOf={(id) => people.nameOf?.(id) ?? ""}
+      />
       {refusal ? (
         // The composer keeps itself clear of the home bar (#7626); the
         // line in its place does the same.

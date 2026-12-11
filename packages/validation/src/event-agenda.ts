@@ -29,6 +29,26 @@ export interface EventAgendaTabledFrom {
   times: number;
 }
 
+/** The chat message an agenda item was added from (#7689). */
+export interface EventAgendaFromMessage {
+  channel_id: string;
+  message_id: string;
+}
+
+/** A stored `from_message`, or `null` when it isn't one. */
+export function readAgendaFromMessage(
+  value: unknown,
+): EventAgendaFromMessage | null {
+  if (!isRecord(value)) return null;
+  const { channel_id, message_id } = value;
+  return typeof channel_id === "string" &&
+    channel_id &&
+    typeof message_id === "string" &&
+    message_id
+    ? { channel_id, message_id }
+    : null;
+}
+
 /**
  * The two parts of a meeting's agenda (#6478): its own items, then **New
  * business**, the items raised at the meeting, which stays open once the
@@ -63,6 +83,14 @@ export interface EventAgendaItem {
    * no line.
    */
   added_by?: string | null;
+  /**
+   * The chat message the item was added from (#7689): the agenda's link
+   * back to it. Only the API sets it, on an item added with
+   * `POST /v1/events/:id/agenda-items`, after checking the member adding it
+   * can read that message; a save keeps it by the item's id, as `added_by`
+   * is kept.
+   */
+  from_message?: EventAgendaFromMessage | null;
   indented?: boolean;
   tabled?: boolean;
   section?: EventAgendaSection;
@@ -152,6 +180,8 @@ export function readEventAgenda(value: unknown): EventAgendaItem[] {
     if (typeof entry.added_by === "string" && entry.added_by) {
       item.added_by = entry.added_by;
     }
+    const fromMessage = readAgendaFromMessage(entry.from_message);
+    if (fromMessage) item.from_message = fromMessage;
     return [
       withAgendaOutline(item, {
         indented: entry.indented === true,
@@ -690,6 +720,7 @@ const AGENDA_ITEM_FIELD_MAP = {
   done: true,
   tabled_from: true,
   added_by: true,
+  from_message: true,
   indented: true,
   tabled: true,
   section: true,

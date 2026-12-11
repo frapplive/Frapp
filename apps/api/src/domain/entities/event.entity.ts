@@ -129,5 +129,12 @@ export interface Event {
    * the same way as `agenda`.
    */
   attachments: EventAttachment[];
+  /**
+   * The chat channel whose header shows this event (#7689): an officer's
+   * pick, or the channel the event was made from. `null` (and absent on a
+   * row read before the column) means the same people rule decides, live
+   * (`event-channel.ts`).
+   */
+  shows_in_channel_id?: string | null;
   created_at: string;
 }

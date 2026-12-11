@@ -9,6 +9,7 @@ import {
   AskHistoryService,
   type AskHistoryOutcome,
 } from './ask-history.service';
+import type { AskSourcesRead } from './ask-history-reads';
 import { AskService, type AskInput, type AskTurnEvent } from './ask.service';
 
 export interface AskConversationInput extends AskInput {
@@ -144,13 +145,13 @@ export class AskConversationService {
       yield* this.turn(input, now);
       return;
     }
-    let chatAuthorIds: readonly string[] = [];
+    let read: AskSourcesRead = { authorIds: [], reads: [] };
     const turn = this.turn(
       {
         ...input,
-        onChatAuthors: (authorIds) => {
-          chatAuthorIds = authorIds;
-          input.onChatAuthors?.(authorIds);
+        onSourcesRead: (heard) => {
+          read = heard;
+          input.onSourcesRead?.(heard);
         },
       },
       now,
@@ -163,7 +164,8 @@ export class AskConversationService {
           conversationId: keep.conversationId,
           question: input.question,
           outcome,
-          chatAuthorIds,
+          chatAuthorIds: read.authorIds,
+          reads: read.reads,
           now,
         });
         if (saved) {

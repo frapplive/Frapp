@@ -11,12 +11,17 @@
  * - `recordRuns` comments each finished run's record on the heartbeat issue, in the routines' format
  *   (docs/ci-cd/routines.md § Run record), so scripts/ci/routine-heartbeat.mjs watches console jobs as it watches the
  *   routines. The console writes it, not the agent: a session that dies writes nothing.
+ * - The heartbeat judges a job by the schedule the owner saved (#7591), which it reads from the same issue.
+ *   `recordSchedules` comments a schedule record there (`scheduleComment`) after each save, and again after a due time
+ *   skipped while a run is stuck, so a job that is on keeps one in reach though no run ends. It works from the audit
+ *   log, so a comment GitHub refused is tried again on the next pass. Each run record repeats the schedule line too.
  */
 
 import { audit, type Actor } from "./audit.js";
+import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid } from "./github-act.js";
-import { JOBS, scheduledJobOf, latestDue, nextDue, type JobDefinition } from "./job-list.js";
+import { clockOf, EVERY_DAY, JOBS, scheduledJobOf, latestDue, nextDue, type JobDefinition } from "./job-list.js";
 import type { Queue } from "./queue.js";
 import { RUNNING_STARTS, runningCutoffs, SESSION_OF } from "./session-ties.js";
 import { NotStarted, type Placed } from "./starts.js";
@@ -162,9 +167,26 @@ export function parseClock(text: string): number {
   return hours * 60 + minutes;
 }
 
+/** The ending the heartbeat trusts a console comment by (routine-heartbeat.mjs `CONSOLE_RECORD_END`). */
+const RECORDED_BY = "Recorded by the Frapp console (#7584).";
+
+/**
+ * A job's schedule as one line, in the format routine-heartbeat.mjs `SCHEDULE_PATTERN` reads (routines.md § Console
+ * jobs): `routine-schedule: v1 job=board-sweep on=yes days=0 at=21:07 zone=America/New_York`. Every day is all seven.
+ */
+export function scheduleLine(slug: string, value: { enabled: boolean; weekdays: readonly number[]; atMinute: number }): string {
+  const days = [...new Set(value.weekdays.length ? value.weekdays : EVERY_DAY)].sort((a, b) => a - b).join(",");
+  return `routine-schedule: v1 job=${slug} on=${value.enabled ? "yes" : "no"} days=${days} at=${clockOf(value.atMinute)} zone=${ZONE}`;
+}
+
+/** The schedule record on the heartbeat issue: the schedule line first, why it was posted, and the console's ending last. */
+export const scheduleComment = (slug: string, value: { enabled: boolean; weekdays: readonly number[]; atMinute: number }, why: string) =>
+  [scheduleLine(slug, value), why, "", RECORDED_BY].join("\n");
+
 /**
  * Turns a job on or off and sets its days and time. Only the owner may, and the write is audited. Turned on, the
  * newest due time already passed counts as dealt with, so switching a job on never starts it at once: Run now does.
+ * The audit row is what `recordSchedules` comments the new schedule on the heartbeat issue from.
  */
 export async function setJob(db: Db, by: Actor & { owner: boolean }, slug: string, value: { enabled: boolean; weekdays: number[]; atMinute: number }, now: Date): Promise<void> {
   if (!by.owner) throw new NotAllowed("Only the owner changes the console's settings.");
@@ -181,6 +203,42 @@ export async function setJob(db: Db, by: Actor & { owner: boolean }, slug: strin
     [slug, value.enabled, value.weekdays, value.atMinute, passed, by.login, now],
   );
   await audit(db, "job_set", by, { job: slug, enabled: value.enabled, weekdays: value.weekdays.join(",") || "every", at_minute: value.atMinute });
+}
+
+/** What leads to a schedule record: the owner's save, or a due time skipped while the run before is stuck. */
+const SCHEDULE_TRIGGERS = ["job_set", "job_skipped"];
+
+/**
+ * Comments each job's schedule on the heartbeat issue when a save or a skipped due time in the audit log is newer than
+ * the job's last schedule record (#7591), so the heartbeat judges the schedule the owner set: switched off, it stops
+ * judging; moved, it judges the new slot. A job skipped while its run waits for room keeps a record in reach, so a job
+ * that stopped running is still judged missing. A comment GitHub refuses is tried again on the next pass. Answers the
+ * jobs recorded.
+ */
+export async function recordSchedules({ db, post, log = () => {} }: { db: Db; post: (issue: number, body: string) => Promise<void>; log?: (line: string) => void }): Promise<string[]> {
+  const { rows } = await db.query<{ job: string; action: string; actor_login: string | null; id: string | number }>(
+    "select distinct on (detail->>'job') detail->>'job' as job, action, actor_login, id from console.audit_log " +
+      "where action = any($1::text[]) and detail ? 'job' order by detail->>'job', id desc",
+    [[...SCHEDULE_TRIGGERS, "job_schedule_recorded"]],
+  );
+  const due = rows.filter((row) => SCHEDULE_TRIGGERS.includes(row.action) && scheduledJobOf(row.job));
+  if (!due.length) return [];
+  const stored = await storedRows(db);
+  const recorded: string[] = [];
+  for (const row of due) {
+    const job = scheduledJobOf(row.job) as JobDefinition;
+    const kept = stored.get(job.slug);
+    const value = { enabled: kept?.enabled === true, ...scheduleOf(job, kept) };
+    const why = row.action === "job_set" ? `Saved by ${row.actor_login ?? "the owner"} in the console's Settings › Jobs.` : "Repeated: a due time was skipped while the run before is still in line or running.";
+    try {
+      await post(HEARTBEAT_ISSUE, scheduleComment(job.slug, value, why));
+      await audit(db, "job_schedule_recorded", null, { job: job.slug, after: Number(row.id) });
+      recorded.push(job.slug);
+    } catch (error) {
+      log(JSON.stringify({ event: "job_schedule_record_failed", job: job.slug, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
+    }
+  }
+  return recorded;
 }
 
 /** The owner's Run now: one run of the job joins the start queue at once, whether or not the job is on. The press is audited before it is tried. */
@@ -250,10 +308,21 @@ export async function tickJobs({
 /** The record line, in the format routines.md § Run record states and routine-heartbeat.mjs `RECORD_PATTERN` reads. */
 const recordLine = (slug: string, outcome: "done" | "stopped") => `routine-run: v1 routine=${slug} outcome=${outcome}`;
 
-/** A run record's comment: the line, the reason on the next line, and where the run was. */
-export function recordComment(run: { slug: string; outcome: "done" | "stopped"; reason: string; start: number; account: string; sessionUrl: string | null }): string {
+/**
+ * A run record's comment: the line, the reason on the next line, the job's schedule line when the code still knows the
+ * job (so the heartbeat always has its newest schedule in reach), and where the run was.
+ */
+export function recordComment(run: {
+  slug: string;
+  outcome: "done" | "stopped";
+  reason: string;
+  start: number;
+  account: string;
+  sessionUrl: string | null;
+  schedule?: { enabled: boolean; weekdays: readonly number[]; atMinute: number } | null;
+}): string {
   const where = run.sessionUrl ? `[its session](${run.sessionUrl})` : "no session link";
-  return [recordLine(run.slug, run.outcome), run.reason, "", `Start ${run.start} in ${run.account}, ${where}. Recorded by the Frapp console (#7584).`].join("\n");
+  return [recordLine(run.slug, run.outcome), run.reason, "", ...(run.schedule ? [scheduleLine(run.slug, run.schedule)] : []), `Start ${run.start} in ${run.account}, ${where}. ${RECORDED_BY}`].join("\n");
 }
 
 /**
@@ -266,6 +335,14 @@ export async function recordRuns({ db, post, now, log = () => {} }: { db: Db; po
   const { rows } = await db.query<RunRecord>(`${RUN_SELECT}and s.run_recorded_at is null and s.outcome <> 'asked' and s.created_at >= $1 order by s.id`, [new Date(now.getTime() - RECORD_DAYS * 86_400_000)]);
   if (!rows.length) return [];
   const live = await liveStarts(db, now);
+  const stored = await storedRows(db);
+  /** The schedule in force for the run's job, as its record repeats it; none for a job the code no longer knows. */
+  const scheduleFor = (slug: string) => {
+    const job = scheduledJobOf(slug);
+    if (!job) return null;
+    const row = stored.get(slug);
+    return { enabled: row?.enabled === true, ...scheduleOf(job, row) };
+  };
   const recorded: number[] = [];
   for (const row of rows) {
     const id = Number(row.id);
@@ -274,7 +351,7 @@ export async function recordRuns({ db, post, now, log = () => {} }: { db: Db; po
     const { rows: mine } = await db.query("update console.agent_starts set run_recorded_at = $2 where id = $1 and run_recorded_at is null returning id", [id, now]);
     if (!mine.length || run.state === "retried") continue;
     try {
-      await post(HEARTBEAT_ISSUE, recordComment({ slug: row.scheduled_job, outcome: run.state, reason: run.reason, start: id, account: row.account_label, sessionUrl: row.session_url }));
+      await post(HEARTBEAT_ISSUE, recordComment({ slug: row.scheduled_job, outcome: run.state, reason: run.reason, start: id, account: row.account_label, sessionUrl: row.session_url, schedule: scheduleFor(row.scheduled_job) }));
       await audit(db, "job_recorded", null, { start: id, job: row.scheduled_job, outcome: run.state });
       recorded.push(id);
     } catch (error) {

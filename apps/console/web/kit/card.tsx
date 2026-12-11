@@ -41,6 +41,34 @@ function Side({ side }: { side: DecisionCard["changes"][number]["now"] }) {
   );
 }
 
+/** How each claim's verdict is drawn: a refuted claim is the one a person must see, so it is the only one in red. */
+const VERDICT_MARK = {
+  CONFIRMED: { symbol: "ok", word: "Confirmed" },
+  REFUTED: { symbol: "bad", word: "Refuted" },
+  UNCHECKED: { symbol: "off", word: "Unchecked" },
+} as const;
+
+/** A plan's claims from its brief (#7617): each row's number, its verdict as a symbol, the claim and its evidence. */
+function Claims({ claims }: { claims: DecisionCard["claims"] }) {
+  return (
+    <ol className="ccl" aria-label="Claims from the brief">
+      {claims.map((row) => (
+        <li className={row.verdict === "REFUTED" ? "cclr bad" : "cclr"} key={row.n}>
+          <span className="ccln">{row.n}</span>
+          <StatusMark symbol={VERDICT_MARK[row.verdict].symbol} word={VERDICT_MARK[row.verdict].word} />
+          <span className="cclt">
+            <span className="cclc">
+              {row.verdict === "REFUTED" ? <strong>Refuted: </strong> : null}
+              {row.claim}
+            </span>
+            <span className="ccle">{row.evidence}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export interface CardProps {
   card: DecisionCard;
   /** This card's answer on its way: an option's value, or "text" for the person's own words. Other cards stay live. */
@@ -50,7 +78,8 @@ export interface CardProps {
 }
 
 /**
- * One card waiting on the reader. A plan leads with what is true after it, then its issue and pull request, its
+ * One card waiting on the reader. A plan leads with what is true after it, then what it found of its brief's claims
+ * (#7617, a refuted one marked), then its issue and pull request, its
  * before → after rows, what a person will see and its size; a decision leads with its question. Then the answers, the
  * recommended one first, each saying where a press on it leads, and the plan's words and the reader's own answer,
  * each opening in place. While its answer is on its way, the answer it sent is a status and this card's other answers
@@ -98,6 +127,12 @@ export function CardView({ card, pending, refused, onAnswer }: CardProps) {
       {card.carryOn ? (
         <p className="note" role="note">
           {card.carryOn}
+        </p>
+      ) : null}
+      {card.claims.length ? <Claims claims={card.claims} /> : null}
+      {card.claimsMissing ? (
+        <p className="note" role="note">
+          {card.claimsMissing}
         </p>
       ) : null}
       <dl className="cf">

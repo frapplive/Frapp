@@ -21,6 +21,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { AskHistoryService } from '../../application/services/ask/ask-history.service';
 import {
   CurrentChapterId,
+  CurrentEnabledModules,
   CurrentUser,
 } from '../decorators/current-user.decorator';
 import { RequirePermissions } from '../decorators/permissions.decorator';
@@ -78,16 +79,22 @@ export class AskHistoryController {
   @ApiOperation({
     summary: 'One kept chat, with its turns',
     description:
-      'Opening a chat restarts its 90 days. Turns come in the order they were asked.',
+      'Opening a chat restarts its 90 days. Turns come in the order they were asked. Each answer is checked again first, as the caller now: one that read something they can no longer open (a channel, a message, a document, minutes, backwork or a live read their role no longer allows, or a member they have blocked) comes back taken out, with `removed` true, no text and no sources.',
   })
   @ApiOkResponse({ type: AskConversationDto })
   @ApiNotFoundResponse(NOT_FOUND)
   read(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AskConversationDto> {
-    return this.history.read(id, { userId, chapterId }, new Date());
+    return this.history.read(
+      id,
+      { userId, chapterId },
+      new Date(),
+      enabledModules,
+    );
   }
 
   @Patch(':id')

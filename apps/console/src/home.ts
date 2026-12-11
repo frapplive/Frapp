@@ -1,7 +1,9 @@
 /**
  * What waits on one person: Work's Needs you rows and the sidebar's count of
- * them (#7600: agents, gaps and by-hand issues, beside the cards and pull
- * requests), and the `waiting_on` tool, which keeps every kind, all read it here.
+ * them (#7600: agents and gaps, beside the cards and pull requests; and the
+ * stuck claims, #7646), and the `waiting_on` tool, which keeps every kind, all
+ * read it here. Issues done by hand and in triage are the Roadmap's To triage
+ * on the page (#7646); `waiting_on` still answers with them.
  *
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:
@@ -113,7 +115,7 @@ export interface Waiting {
   gaps: Group<Gap>;
   /** The missing things any account's agent was stopped by (gaps.ts `stoppedKeys`): where this person's own are drawn follows it. */
   stoppedGaps: ReadonlySet<string>;
-  /** The stuck claims that wait on this person (stalls.ts `stallWaitsOn`). The whole Stuck list, pull requests included, is `stuckNow`. */
+  /** The stuck claims that wait on this person (stalls.ts `stallWaitsOn`). Everything stuck, pull requests included, is `stuckNow`, which Work's Needs you draws (#7646). */
   stuck: Group<Stall>;
   /** The person's own accounts that need them, each with what (starts.ts `accountNeeds`). */
   accounts: Group<FlaggedAccount>;

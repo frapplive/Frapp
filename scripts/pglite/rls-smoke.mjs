@@ -20,6 +20,16 @@ export const RLS_EXEMPT_TABLES = new Set([]);
 // default-deny tier's catalog check (`tiers/chat-black-box.mjs`).
 export const AUTH_ADMIN_ONLY = "{supabase_auth_admin}";
 
+// The other role lists that bind no client (#7606, PROOF ONLY until Paul picks
+// a way there): `resources_reader` is the read-only role the API's direct
+// Postgres connection logs in under. No PostgREST request can assume it, since
+// `authenticator` is not a member of it, so its `using (true)` SELECT policies
+// reach no client. Deleted with the policies if Way B loses.
+export const SERVER_ONLY_ROLES = new Set([
+  AUTH_ADMIN_ONLY,
+  "{resources_reader}",
+]);
+
 export const RLS_SMOKE = [
   {
     name: "RLS enabled on chat_channels + default-deny (no policies)",
@@ -136,7 +146,9 @@ export const RLS_SMOKE = [
       return (
         /\bnot\b/i.test(e) &&
         /starts_with\s*\(\s*(?:\w+\.)?action_type\s*,\s*'reaction:'/i.test(e) &&
-        /chat_viewer_has_blocked\s*\(\s*(?:\w+\.)?user_id\s*,\s*(?:\w+\.)?message_id\s*\)/i.test(e)
+        /chat_viewer_has_blocked\s*\(\s*(?:\w+\.)?user_id\s*,\s*(?:\w+\.)?message_id\s*\)/i.test(
+          e,
+        )
       );
     },
   },
@@ -151,7 +163,9 @@ export const RLS_SMOKE = [
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname = 'chat_viewer_has_blocked'`,
     ok: (rows) =>
-      rows.length === 1 && rows[0].public_exec === false && rows[0].anon_exec === false,
+      rows.length === 1 &&
+      rows[0].public_exec === false &&
+      rows[0].anon_exec === false,
   },
   {
     name: "users stays default-deny to client roles",
@@ -194,7 +208,9 @@ export const RLS_SMOKE = [
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public' and p.proname = 'can_read_chat_message'`,
     ok: (rows) =>
-      rows.length === 1 && rows[0].public_exec === false && rows[0].anon_exec === false,
+      rows.length === 1 &&
+      rows[0].public_exec === false &&
+      rows[0].anon_exec === false,
   },
   {
     name: "can_read_chat_message() is SECURITY DEFINER with search_path pinned to exactly `public, pg_temp`",
@@ -228,9 +244,11 @@ export const RLS_SMOKE = [
       // function. Match quoted elements whole, unquoted ones up to the next comma.
       const items = Array.isArray(cfg)
         ? cfg
-        : ((String(cfg ?? "").replace(/^\{|\}$/g, "").match(/"(?:[^"\\]|\\.)*"|[^,]+/g) ?? []).map(
-            (it) => it.trim().replace(/^"|"$/g, "").replace(/\\"/g, '"'),
-          ));
+        : (
+            String(cfg ?? "")
+              .replace(/^\{|\}$/g, "")
+              .match(/"(?:[^"\\]|\\.)*"|[^,]+/g) ?? []
+          ).map((it) => it.trim().replace(/^"|"$/g, "").replace(/\\"/g, '"'));
       const sp = items
         .map((it) => String(it).trim())
         .find((it) => /^search_path\s*=/i.test(it));
@@ -278,7 +296,8 @@ export const RLS_SMOKE = [
                  has_table_privilege(r.oid, 'public.chat_message_actions', 'update') as can_update
             from pg_roles r
            where r.rolname in ('anon', 'authenticated')`,
-    ok: (rows) => rows.length === 2 && rows.every((r) => !r.can_insert && !r.can_update),
+    ok: (rows) =>
+      rows.length === 2 && rows.every((r) => !r.can_insert && !r.can_update),
   },
   {
     name: "chat_message_actions DELETE scoped to the caller's own reaction rows via chat_action_is_callers (#724)",
@@ -291,7 +310,9 @@ export const RLS_SMOKE = [
     ok: (rows) =>
       rows.length === 1 &&
       /chat_action_is_callers\(user_id\)/i.test(String(rows[0].using_expr)) &&
-      /starts_with\(action_type, 'reaction:'/i.test(String(rows[0].using_expr)) &&
+      /starts_with\(action_type, 'reaction:'/i.test(
+        String(rows[0].using_expr),
+      ) &&
       !/from users/i.test(String(rows[0].using_expr)),
   },
   {

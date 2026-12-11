@@ -32,7 +32,7 @@ it waits on. Earlier decisions: ADR-16 amendments 4–10.
 | # | Routine | Skill (behavior contract) | When (ET) | What it does |
 | --- | --- | --- | --- | --- |
 | 1 | **Beta Watch** | [`beta-watch`](../../.claude/skills/beta-watch/SKILL.md) | daily 08:07 | Reads production and staging Sentry, TestFlight feedback and crashes, Play crashes, store reviews, the team's Development channel in Frapp (on staging since #5193), the production database's slow statements and big-table scans, and repeated per-item API requests (N+1) from Sentry traces; files one issue per real problem or team idea; posts to the owner only when something new needs him. No repo writes |
-| 2 | **Board Sweep** | [`board-sweep`](../../.claude/skills/board-sweep/SKILL.md) | weekly Sun 21:07 | Four phases in one session: [`pr-followups`](../../.claude/skills/pr-followups/SKILL.md) files what last week's PRs left for a human, [`issue-curator`](../../.claude/skills/issue-curator/SKILL.md) maintains the `suggestion` issues and files a few, [`ai-edits-review`](../../.claude/skills/ai-edits-review/SKILL.md) files what Frapp Intelligence's suggestions keep getting wrong, read from people's edits (2026-12-01), [`issue-triage`](../../.claude/skills/issue-triage/SKILL.md) prioritizes the inbox and grooms a Backlog batch (what [`/next`](../../.claude/commands/next.md) ranks by). Posts only decisions waiting on the owner |
+| 2 | **Board Sweep** | [`board-sweep`](../../.claude/skills/board-sweep/SKILL.md) | weekly Sun 21:07 | Four phases in one session: [`pr-followups`](../../.claude/skills/pr-followups/SKILL.md) files what last week's PRs left for a human, [`issue-curator`](../../.claude/skills/issue-curator/SKILL.md) maintains the `suggestion` issues and files a few, [`ai-edits-review`](../../.claude/skills/ai-edits-review/SKILL.md) files what Frapp Intelligence's suggestions keep getting wrong, read from people's edits (2026-12-01), [`issue-triage`](../../.claude/skills/issue-triage/SKILL.md) prioritizes the inbox (what [`/next`](../../.claude/commands/next.md) ranks by); its Backlog batch is the console's grooming job's while that job is on ([§ Console jobs](#console-jobs-moving-the-routines-over)). Posts only decisions waiting on the owner. Also a console job, and both run until the job's first `done` run |
 | 3 | **Weekly Upkeep** | [`weekly-upkeep`](../../.claude/skills/weekly-upkeep/SKILL.md) | weekly Wed 23:07 | Hygiene weeks, all but the month's first Wednesday: [`hygiene-scan`](../../.claude/skills/hygiene-scan/SKILL.md) fixes one bounded hygiene theme in one product-code PR. Docs weeks, the first Wednesday of the month: [`docs-upkeep`](../../.claude/skills/docs-upkeep/SKILL.md) fixes a rotating fifth of the docs corpus in one docs-only PR. Never two upkeep PRs open. Until 2026-11-11 the two alternated ([ADR-16](../../spec/architecture/adr/adr-16.md) amendment 11) |
 
 Don't bring back the hourly "Next steps" Routine (`/next`), disabled since 2026-09-05: it would
@@ -62,13 +62,21 @@ hand. A run shows on the console's Work page and in its call log, writes its sum
 
 | Job | Skill | Default (ET) | Takes over |
 | --- | --- | --- | --- |
-| **Backlog grooming** | [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) | Sun 21:07 | Board Sweep's Backlog grooming ([`issue-triage`](../../.claude/skills/issue-triage/SKILL.md) Pass B) only |
+| **Board Sweep** | [`board-sweep`](../../.claude/skills/board-sweep/SKILL.md) | Sun 21:07 | The Board Sweep routine whole, less issue-triage Pass B, which grooming has |
+| **Backlog grooming** | [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) | Sun 22:37 | Board Sweep's Backlog grooming ([`issue-triage`](../../.claude/skills/issue-triage/SKILL.md) Pass B) only |
 
-The heartbeat's row for a job (`CONSOLE_JOBS` in `routine-heartbeat.mjs`) judges nothing until it carries the
-day the job was switched on, and holds the job's days and time in code: a schedule the owner moves in
-Settings › Jobs needs that row moved too, or the heartbeat judges the old slot. A job that takes over only
-part of a routine moves that part alone: the phase leaves the routine's skill once the job has run once with
-a `done` record and a ledger comment, and the routine itself keeps running. Only a routine that has moved
+The heartbeat judges a job by the schedule the owner saved, so moving one in Settings › Jobs needs no code
+edit (#7591). After each save the console comments a schedule record on #2966 (retried until GitHub takes it), `routine-schedule: v1 job=<slug> on=<yes|no>
+days=<0-6,…> at=<HH:MM> zone=America/New_York`, and each run record the console posts repeats that line,
+and the console repeats the line after each due time it skips while a run is stuck, so a job that is on
+has one within the five weeks the heartbeat reads whenever the console is up. `routine-heartbeat.mjs` keeps only each
+job's slug and name (`CONSOLE_JOBS`); a job that is off, or has no record in reach, is not judged, and a fire
+before the owner's newest change to the schedule isn't either. It trusts only the console's own comments
+(its App's login and the `Recorded by the Frapp console (#7584).` ending), and keeps a job's records apart
+from a routine of the same slug while both run. A job that takes over only
+part of a routine moves that part alone, and the routine itself keeps running. For grooming, the
+[`board-sweep`](../../.claude/skills/board-sweep/SKILL.md) skill's Phase 4 owns when the sweep skips Pass B:
+while the grooming job is on. Only a routine that has moved
 over whole loses its heartbeat row and has its Claude scheduled task switched off, after its job's first
 `done` run. Switching the task off is the owner's step (or an agent's he is attending, with
 `update_trigger`). Until then both run.

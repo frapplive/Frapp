@@ -72,7 +72,7 @@ export function settingsData({ session, config, connections, startable, stalls, 
         title: START_WORD.stuck,
         path: STALL_SETTINGS_PATH,
         fields: [
-          hours("flag_hours", "Flag after, in hours", stalls.flagHours, "An issue in progress or in review with no activity this long is stuck: it is listed on the Roadmap's Stuck list. The Agents page calls a session stuck after the same time."),
+          hours("flag_hours", "Flag after, in hours", stalls.flagHours, "An issue in progress or in review with no activity this long is stuck: it is a row of Work's Needs you, with its fix. The Agents page calls a session stuck after the same time."),
           hours("release_hours", "Release after, in hours", stalls.releaseHours, "Still stuck this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted."),
         ],
         readOnly: "Only the owner changes these.",

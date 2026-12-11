@@ -16,9 +16,8 @@ const page = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", async () => {
-  const { reactNativeStub, RenderingFlatList } = await import(
-    "@/test/react-native-stub"
-  );
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -65,7 +64,13 @@ describe("Forward to on the phone (#7028)", () => {
       { id: "c3", name: "announcements", type: "PUBLIC", can_post: false },
       { id: "c4", name: "chapter-audit", type: "PUBLIC", is_audit_log: true },
       { id: "d1", name: "", type: "DM", member_ids: ["u1", "u2"] },
-      { id: "d2", name: "", type: "DM", member_ids: ["u1", "u3"], hidden: true },
+      {
+        id: "d2",
+        name: "",
+        type: "DM",
+        member_ids: ["u1", "u3"],
+        hidden: true,
+      },
     ];
   });
   afterEach(() => {
@@ -104,7 +109,8 @@ describe("Forward to on the phone (#7028)", () => {
         (String(props.accessibilityLabel).startsWith("#") ||
           props.accessibilityLabel === "Maya Kim"),
     ).map((node) => node.props.accessibilityLabel as string);
-  const fields = () => hosts((props) => typeof props.onChangeText === "function");
+  const fields = () =>
+    hosts((props) => typeof props.onChangeText === "function");
   const type = async (words: string) =>
     act(async () => fields()[0]!.props.onChangeText(words));
 

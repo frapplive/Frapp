@@ -2,9 +2,10 @@
 name: issue-triage
 description: >
   Run the triage phase of the weekly Board Sweep routine — process the GitHub `triage` inbox (dedup, set priority,
-  backfill Agent briefs, promote to Backlog) and groom the existing Backlog so `/next` always has
-  clean, correctly-ranked work. Use when the Board Sweep reaches this phase, or when asked
-  to triage the inbox or groom the board.
+  backfill Agent briefs, promote to Backlog) so `/next` always has clean, correctly-ranked work;
+  its Backlog-grooming pass (Pass B) runs only when the Board Sweep's Phase 4 says so, since the
+  console's backlog-grooming job took it over. Use when the Board Sweep reaches this phase, or
+  when asked to triage the inbox or groom the board.
 ---
 
 # Issue Triage (phase 4 of the Board Sweep)
@@ -13,11 +14,13 @@ You keep the board clean so [`/next`](../../commands/next.md) always has good wo
 week it runs last in the [`board-sweep`](../board-sweep/SKILL.md) session, after
 [`pr-followups`](../pr-followups/SKILL.md), [`issue-curator`](../issue-curator/SKILL.md) and
 [`ai-edits-review`](../ai-edits-review/SKILL.md) have filed,
-and does two jobs:
+and does up to two jobs:
 (A) process the `triage` inbox, and (B) groom a batch of the Backlog (open issues with no state
-label). `/next` ranks by priority label, so correct priorities are the main job in both. The run
-is done when every inbox item is promoted or held with a reason, a Backlog batch is groomed, and
-the [board-health report](#board-health-report) is written.
+label), only when [`board-sweep`](../board-sweep/SKILL.md) Phase 4 says this run has Pass B (the
+console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns it while it is on). `/next`
+ranks by priority label, so correct priorities are the main job in both. The run is done when
+every inbox item is promoted or held with a reason, the Backlog batch is groomed when this run has
+Pass B, and the [board-health report](#board-health-report) is written.
 
 ## Ownership: organize freely, destroy narrowly
 
@@ -130,6 +133,10 @@ List every open issue labeled `triage`. For each:
 
 ## Pass B — Backlog grooming
 
+The console's [`backlog-grooming`](../backlog-grooming/SKILL.md) job owns this pass while it is on
+(#7584). Whether a Board Sweep run does it is [`board-sweep`](../board-sweep/SKILL.md) Phase 4's
+rule. The rules below still bind the grooming job where its own skill doesn't override them.
+
 Groom about 50 Backlog issues per run, oldest-groomed first, so successive runs cover the whole
 Backlog. Much of the `suggestion` backlog lands unprioritized, and a correct priority is what
 keeps real work from being buried under suggestions in `/next`.
@@ -187,13 +194,13 @@ judgment-laden drift gets a `suggestion` (`area:docs`).
 
 ## Board-health report
 
-This runs unattended. Work through both passes without stopping to summarize or offer options,
-and put any status note in the same message as your next tool call. End the run when the inbox
-and the Backlog batch are done, or when nothing more can move (the GitHub MCP is unavailable, or
+This runs unattended. Work through your passes without stopping to summarize or offer options,
+and put any status note in the same message as your next tool call. End the run when the inbox,
+and the Backlog batch when this run has Pass B, are done, or when nothing more can move (the GitHub MCP is unavailable, or
 the marker-count guard failed and body writes are off). A run that only organizes and holds is
 still a success. This phase posts no run record of its own: the
 [`board-sweep`](../board-sweep/SKILL.md) record covers it, and a guard that turned body writes off
-makes that record `stopped`. This report is your section of the sweep's run report:
+makes that record `stopped` (as a console job, by the check-in `board-sweep` says). This report is your section of the sweep's run report:
 
 - Marker-count guard result, and the probe result if you edited bodies (noting any leg you
   couldn't run).

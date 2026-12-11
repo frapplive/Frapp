@@ -105,6 +105,11 @@ export interface EventFormDraft extends Omit<
   description: string;
   /** More options: the event might not happen. */
   tentative: boolean;
+  /**
+   * More options, Shows in (#7689): the channel an officer picked for the
+   * event's header card, or `null` while the same people rule decides.
+   */
+  showsIn: string | null;
   /** Whether More options is open, kept with the draft. */
   moreOpen: boolean;
 }
@@ -140,6 +145,7 @@ export function eventFormDraftFrom(
     pointsInput: String(quick.pointValue ?? EVENT_FORM_DEFAULT_POINTS),
     description: prefill.description ?? "",
     tentative: false,
+    showsIn: null,
     moreOpen: false,
   };
 }
@@ -195,6 +201,7 @@ export function eventFormDraftOf(
     pointsInput: String(event.point_value ?? 0),
     description: event.description ?? "",
     tentative: event.is_tentative === true,
+    showsIn: event.shows_in_channel_id ?? null,
     moreOpen: false,
   };
 }
@@ -567,6 +574,7 @@ export interface EventFormBody {
   excluded_user_ids?: string[];
   recurrence_rule?: string;
   event_type_id?: string;
+  shows_in_channel_id?: string;
 }
 
 /** Which row a problem belongs under. */
@@ -741,6 +749,7 @@ export function checkEventForm(
   if (description) body.description = description;
   if (rule) body.recurrence_rule = rule;
   if (draft.eventTypeId) body.event_type_id = draft.eventTypeId;
+  if (draft.showsIn) body.shows_in_channel_id = draft.showsIn;
   return { ok: true, value: body };
 }
 
@@ -772,6 +781,7 @@ export function eventFormEditValues(
     description: draft.description,
     attendance: attendanceToWire(draft.attendance),
     event_type_id: draft.eventTypeId,
+    shows_in_channel_id: draft.showsIn,
   };
   if (draft.allDay) {
     values.start_date = draft.date;
@@ -909,6 +919,8 @@ export const EVENT_FORM_LABELS = {
   moreOptions: "More options",
   fewerOptions: "Fewer options",
   tentative: "Might not happen",
+  showsIn: "Shows in",
+  showsInAuto: "The channel for who's invited",
   calendarOnly: "Show on the calendar only",
   findTime: "Find a time instead",
   /** Said once an edit lands. */

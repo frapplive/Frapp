@@ -154,7 +154,9 @@ describe("the reminder sheet", () => {
   it("holds Set until there is both a day and a time, and says why", async () => {
     const onPick = vi.fn();
     await draw(<RemindSheet open onClose={vi.fn()} onPick={onPick} />);
-    expect(pressable(REMINDER_WORDS.set).props.accessibilityHint).toBeUndefined();
+    expect(
+      pressable(REMINDER_WORDS.set).props.accessibilityHint,
+    ).toBeUndefined();
     act(() => tree!.root.findByType(TimeField).props.onChange(""));
     expect(pressable(REMINDER_WORDS.set).props.accessibilityHint).toBe(
       REMINDER_WORDS.needsBoth,

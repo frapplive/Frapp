@@ -449,7 +449,7 @@ export function MentionList({
       className={cn(
         FLOAT_SURFACE_CLASS,
         FLOAT_ENTER_CLASS,
-        "fr:absolute fr:inset-x-0 fr:bottom-full fr:m-0 fr:mb-2 fr:list-none fr:p-1.5",
+        "fr:z-float fr:absolute fr:inset-x-0 fr:bottom-full fr:m-0 fr:mb-2 fr:list-none fr:p-1.5",
       )}
     >
       {rows.map((row, index) => {

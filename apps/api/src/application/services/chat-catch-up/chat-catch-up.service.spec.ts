@@ -143,6 +143,8 @@ function build(options: {
       async (_input: { chapterId: string; messageId: string }) =>
         options.place === undefined ? null : options.place,
     ),
+    // Not read by Catch me up: Ask History's check (#7425).
+    locateMessages: jest.fn(async () => new Map()),
   };
   const blocks = {
     findBlockedUserIds: jest.fn(async () => options.blocked ?? []),

@@ -6,6 +6,7 @@ import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
+import { messageFlagCaption } from "@repo/chat-core/flags";
 import {
   isDrawnCard,
   opensThread,
@@ -37,6 +38,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import { AgendaOfferLine } from "./agenda-offer";
 import { AlbumOfferLine } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
@@ -191,7 +193,9 @@ function SentMessageBody({
   const quote = message.reply_to_id ? kit.quoteOf(message) : null;
   const failed = message._status === "failed";
   const receipt = kit.receiptOf(message);
+  const flag = kit.flagOf?.(message) ?? null;
   const albumOffer = kit.albumOfferOf(message);
+  const agendaOffer = kit.agendaOfferOf?.(message) ?? null;
   const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
   const time = formatClockShort(message.created_at);
@@ -336,6 +340,21 @@ function SentMessageBody({
                 {MESSAGE_WORDS.pinned}
               </span>
             ) : null}
+            {flag ? (
+              <span
+                data-slot="message-flag"
+                className={cn(
+                  "fr:ml-1.5 fr:text-small",
+                  // Important reads in red, as today's row does; a lighter
+                  // flag is only a caption.
+                  flag.important
+                    ? "fr:font-semibold fr:text-bad"
+                    : "fr:text-text-faint",
+                )}
+              >
+                {messageFlagCaption(flag)}
+              </span>
+            ) : null}
             {message._status === "pending" ? (
               <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
             ) : null}
@@ -362,6 +381,7 @@ function SentMessageBody({
           />
         ) : null}
         {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
+        {agendaOffer ? <AgendaOfferLine offer={agendaOffer} /> : null}
         {message.gif ? <Gif gif={message.gif} /> : null}
         <Reactions
           message={message}

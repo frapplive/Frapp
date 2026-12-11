@@ -51,6 +51,9 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
     ? `Build ${card.returned.start} never ran${card.returned.account ? ` in ${card.returned.account}` : ""} (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.`
     : null;
 
+/** On a plan whose issue's brief has a claims table it sent none for (#7617). */
+export const CLAIMS_MISSING_WORDS = "The brief has claims to check, and this plan sent none: read the plan for what it found.";
+
 /** On an `ask` card whose agent did not stop to wait (#6887). */
 export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
 
@@ -95,6 +98,8 @@ export function cardView(card: Card, reader: Pick<Person, "githubId" | "owner"> 
     returned: returnedWords(card),
     carryOn: card.planId === null && card.carryOn ? CARRY_ON_WORDS : null,
     pull: pull ? { number: pull.number, href: hrefOf({ isPull: true, number: pull.number }), added: pull.additions, removed: pull.deletions } : null,
+    claims: card.claims.map((row) => ({ n: row.n, claim: row.claim, verdict: row.verdict, evidence: row.evidence })),
+    claimsMissing: card.claimsMissing && !card.claims.length ? CLAIMS_MISSING_WORDS : null,
     changes: card.facts.changes.map((change) => ({ what: change.what, now: changeSide(change.now, change.nowState), after: changeSide(change.after, change.afterState) })),
     youWillSee: card.facts.youWillSee,
     size: sizeTiles(card),

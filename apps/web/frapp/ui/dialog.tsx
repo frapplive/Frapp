@@ -3,7 +3,7 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { useRef, type ReactNode } from "react";
 import { cn } from "./cn";
-import { useLayerHost } from "./layer-host";
+import { FloatsOverDialog, useLayerHost } from "./layer-host";
 
 /** The dimmed, softly blurred window under a dialog or a viewer. */
 export const SCRIM_CLASS =
@@ -82,20 +82,22 @@ export function Dialog({
             className,
           )}
         >
-          <RadixDialog.Title className="fr:m-0 fr:text-heading">
-            {title}
-          </RadixDialog.Title>
-          {line ? (
-            <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-label fr:text-text-muted">
-              {line}
-            </p>
-          ) : null}
-          {children ? <div className="fr:mt-3.5">{children}</div> : null}
-          {actions ? (
-            <div className="fr:mt-4.5 fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-              {actions}
-            </div>
-          ) : null}
+          <FloatsOverDialog>
+            <RadixDialog.Title className="fr:m-0 fr:text-heading">
+              {title}
+            </RadixDialog.Title>
+            {line ? (
+              <p className="fr:mx-0 fr:mt-1.5 fr:mb-0 fr:text-label fr:text-text-muted">
+                {line}
+              </p>
+            ) : null}
+            {children ? <div className="fr:mt-3.5">{children}</div> : null}
+            {actions ? (
+              <div className="fr:mt-4.5 fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
+                {actions}
+              </div>
+            ) : null}
+          </FloatsOverDialog>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

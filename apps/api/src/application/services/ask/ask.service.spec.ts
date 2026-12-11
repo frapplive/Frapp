@@ -27,6 +27,7 @@ import type {
 import type { AskFromPart } from './agent/ask-from.service';
 import { ASK_AGENT_PROMPT_VERSION } from './agent/ask-agent-prompt';
 import { AskService, type AskInput, type AskTurnEvent } from './ask.service';
+import type { AskSourcesRead } from './ask-history-reads';
 import { ASK_ANSWER_NOT_CARRIED } from './ask-prompt';
 import type { AskTool } from './ask-tool';
 
@@ -1224,8 +1225,10 @@ describe('AskService', () => {
       expect(diagnostics.keep).not.toHaveBeenCalled();
     });
 
-    it('tells History whose channel messages the answer read, cited or not (#7364)', async () => {
+    it('tells History what the answer read, cited or not: whose messages, each record and each live read (#7364, #7425)', async () => {
       const { service } = build({
+        tools: [tool()],
+        plan: { status: 'ok', value: { tools: ['roster'] }, usage: USAGE },
         passages: [
           passage(),
           passage({
@@ -1233,14 +1236,42 @@ describe('AskService', () => {
             sourceType: 'chat_message',
             title: '#general',
             authorIds: ['author-1'],
+            channelId: 'ch-1',
+            messageId: 'm-1',
+          }),
+          // A stretch of chat whose channel was not known keeps a read no
+          // check passes.
+          passage({
+            id: 'chat-2',
+            sourceType: 'chat_message',
+            sourceId: 'window-2',
+            title: '#random',
+            authorIds: ['author-2'],
+          }),
+          passage({
+            id: 'p2',
+            sourceType: 'meeting_minutes',
+            sourceId: 'mtg-1',
+            title: 'Chapter meeting',
           }),
         ],
       });
-      const heard: string[][] = [];
+      const heard: AskSourcesRead[] = [];
       await run(service, {
-        onChatAuthors: (ids: readonly string[]) => heard.push([...ids]),
+        onSourcesRead: (read: AskSourcesRead) => heard.push(read),
       });
-      expect(heard).toEqual([['author-1']]);
+      expect(heard).toEqual([
+        {
+          authorIds: ['author-1', 'author-2'],
+          reads: [
+            { type: 'document', document_id: 'doc-1' },
+            { type: 'message', channel_id: 'ch-1', message_id: 'm-1' },
+            { type: 'message', channel_id: null, message_id: null },
+            { type: 'meeting', meeting_id: 'mtg-1' },
+            { type: 'tool', name: 'roster' },
+          ],
+        },
+      ]);
     });
 
     it('never keeps an ask that was not attempted', async () => {
@@ -1578,6 +1609,121 @@ describe('AskService', () => {
       events.map((event) =>
         event.type === 'status' ? event.step : event.type,
       );
+
+    it('tells History every source the loop read, cited or not, and each read tool that ran (#7425)', async () => {
+      const { service } = build({
+        agentTools: [
+          agentTool(),
+          agentTool({ name: 'my_dues' }),
+          agentTool({ name: 'search_messages' }),
+        ],
+        loop: [
+          {
+            type: 'end',
+            outcome: outcome({
+              sources: [
+                source(),
+                source({
+                  id: 'message:m-1',
+                  kind: 'chat',
+                  title: '#exec',
+                  target: {
+                    type: 'message',
+                    channel_id: 'ch-exec',
+                    message_id: 'm-1',
+                  },
+                  text: 'Budget is tight',
+                  chat: true,
+                  authorIds: ['author-1'],
+                }),
+                // A chat source with no message to point at: kept with a
+                // read no check passes.
+                source({
+                  id: 'message:m-2',
+                  kind: 'chat',
+                  title: '#exec',
+                  target: null,
+                  text: 'Retreat is in March',
+                  chat: true,
+                  authorIds: ['author-2'],
+                }),
+                source({
+                  id: 'document:doc-1:0',
+                  kind: 'document',
+                  title: 'Bylaws',
+                  target: {
+                    type: 'document',
+                    document_id: 'doc-1',
+                    page: 2,
+                  },
+                  text: 'Quorum is two thirds.',
+                }),
+                source({
+                  id: 'backwork:bw-1',
+                  kind: 'backwork',
+                  title: 'CSCI 1200 midterm',
+                  target: { type: 'backwork', backwork_id: 'bw-1' },
+                  text: 'CSCI 1200 midterm, fall 2025',
+                }),
+              ],
+              rounds: [
+                ...outcome().rounds,
+                {
+                  outcome: 'ok',
+                  inputTokens: 1,
+                  outputTokens: 1,
+                  cachedInputTokens: 0,
+                  ms: 1,
+                  calls: [
+                    {
+                      tool: 'search_messages',
+                      outcome: 'ok',
+                      argBytes: 2,
+                      sources: 2,
+                      chars: 30,
+                      cut: false,
+                      ms: 1,
+                    },
+                    // A card the loop proposed is not a read: its name is
+                    // no tool History knows, and would erase the answer.
+                    {
+                      tool: 'propose_task',
+                      outcome: 'ok',
+                      argBytes: 2,
+                      sources: 0,
+                      chars: 0,
+                      cut: false,
+                      ms: 1,
+                    },
+                  ],
+                },
+              ],
+              // A channel a result named, as a list of channels does.
+              entities: [{ type: 'channel', id: 'ch-named', name: 'exec' }],
+            }),
+          },
+        ],
+      });
+      const heard: AskSourcesRead[] = [];
+      await run(service, {
+        onSourcesRead: (read: AskSourcesRead) => heard.push(read),
+      });
+      expect(heard).toEqual([
+        {
+          authorIds: ['author-1', 'author-2'],
+          reads: [
+            { type: 'message', channel_id: 'ch-exec', message_id: 'm-1' },
+            { type: 'message', channel_id: null, message_id: null },
+            { type: 'document', document_id: 'doc-1' },
+            { type: 'backwork', backwork_id: 'bw-1' },
+            { type: 'message', channel_id: 'ch-named', message_id: null },
+            // The call that failed read nothing, so it is not kept.
+            { type: 'tool', name: 'roster' },
+            { type: 'tool', name: 'search_messages' },
+          ],
+        },
+      ]);
+    });
 
     describe('the trace of the turn (#4902)', () => {
       const traceOf = (trace: { record: jest.Mock }) =>
@@ -2971,8 +3117,26 @@ describe('AskService', () => {
           },
           ref: { type: 'channel', id: CHANNEL },
           label: 'The channel you asked from',
+          read: { type: 'message', channel_id: CHANNEL, message_id: null },
         },
       ];
+
+      it('tells History what the member had open, so a kept answer is checked against it (#7425)', async () => {
+        const { service } = build({
+          openAt,
+          loop: [{ type: 'end', outcome: outcome() }],
+        });
+        const heard: AskSourcesRead[] = [];
+        await run(service, {
+          from: { channel_id: CHANNEL },
+          onSourcesRead: (read: AskSourcesRead) => heard.push(read),
+        });
+        expect(heard[0].reads).toContainEqual({
+          type: 'message',
+          channel_id: CHANNEL,
+          message_id: null,
+        });
+      });
 
       it('looks it up as the asker and hands it to the loop beside who is asking', async () => {
         const { service, from, loop } = build({

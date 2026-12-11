@@ -65,8 +65,11 @@ export const workRowHref = (row: number): string => `${WORK_PATH}#row-${row}`;
 /** An issue's row on the Work page: where its plan is reviewed (#7420). */
 export const workIssueHref = (issue: number): string => `${WORK_PATH}#issue-${issue}`;
 
-/** The Work page's sections, in order. Done today is folded. */
-export const WORK_SECTIONS = ["needs_you", "running", "up_next", "done"] as const;
+/**
+ * The Work page's sections, in order: what moves on its own first, then what needs the reader, then Done today, folded
+ * (Paul, 2026-12-11, #7646: "Running and Up Next should live at the top now, and Needs You should live below that").
+ */
+export const WORK_SECTIONS = ["running", "up_next", "needs_you", "done"] as const;
 export type WorkSection = (typeof WORK_SECTIONS)[number];
 
 /**
@@ -100,7 +103,8 @@ export interface WorkMenu {
  * plan's card with its building option (`/queue/:row/build`), Fix starts a fix at once, and Merge opens the pull request on
  * GitHub in a new tab. Since the Inbox folded into Work (#7600): Answer opens an agent's question inside the row, Granted
  * marks a missing thing put right (`GRANTED_PATH`, every gap of the group the reader may grant), Restart gives a stuck
- * claim back and lines up a fresh plan (`stallRestartPath`), and Open leads where its label says (an agent's page, an issue).
+ * claim back and lines up a fresh plan (`stallRestartPath`), Give back gives a stuck claim back to the board
+ * (`stallReleasePath`, #7646), and Open leads where its label says (an agent's page).
  */
 export type WorkButton =
   | { kind: "review"; card: DecisionCard }
@@ -110,6 +114,7 @@ export type WorkButton =
   | { kind: "grant"; gaps: readonly number[] }
   | { kind: "merge"; href: string }
   | { kind: "restart"; issue: number }
+  | { kind: "give_back"; issue: number }
   | { kind: "open"; label: string; href: string }
   | null;
 
@@ -155,9 +160,9 @@ export interface WorkRow {
   href: string | null;
   symbol: WorkSymbol;
   /**
-   * On a row that is no piece of work (#7600: an agent's question, an agent waiting, a missing thing, a by-hand issue, an
-   * answer given today): the status symbol and its word it is drawn with in place of `symbol`, and it has no track. Null on
-   * a piece of work.
+   * On a row that is no piece of work (#7600: an agent's question, an agent waiting, a missing thing, a stuck claim, an
+   * answer given today): the status symbol and its word it is drawn with in place of `symbol`, and it has no track. On a
+   * piece of work that is stuck (#7646): the red Stuck mark in place of `symbol`, its track still drawn. Null otherwise.
    */
   mark: { symbol: StatusSymbol; word: string } | null;
   /** The symbol's word: the row's state in a few words. */
@@ -578,9 +583,9 @@ export const ACCESS_READ: Read = { key: ["health", "access"], url: `${ACCESS_PAT
  */
 export const cardAnswerPath = (card: number): string => `/cards/${card}/answer`;
 export const GRANTED_PATH = "/gaps/granted";
-/** Restart on a stuck claim (#7181), from the Roadmap's Stuck list or an agent's row on Work. */
+/** Restart on a stuck claim (#7181), from its row of Work's Needs you (#7646). */
 export const stallRestartPath = (issue: number): string => `/stalls/${issue}/restart`;
-/** Give back on a stuck claim, from the Roadmap's Stuck list or the issue's own page. */
+/** Give back on a stuck claim, from its row of Work's Needs you (#7646) or the issue's own page. */
 export const stallReleasePath = (issue: number): string => `/stalls/${issue}/release`;
 /** A card's own place on Work, where its row draws it: what every link to a card leads to (#7385). */
 export const workCardHref = (card: number): string => `${WORK_PATH}#card-${card}`;
@@ -610,6 +615,10 @@ export interface DecisionCard {
   /** Said on an `ask` card whose agent carries on with the recommended answer until a person picks (#6887); null otherwise. */
   carryOn: string | null;
   pull: { number: number; href: string; added: number | null; removed: number | null } | null;
+  /** What a plan found of its brief's claims (#7617), drawn first; a refuted one is marked. Empty on any other card. */
+  claims: readonly { n: number; claim: string; verdict: "CONFIRMED" | "REFUTED" | "UNCHECKED"; evidence: string }[];
+  /** Said when its issue's brief has a claims table and its plan sent none (#7617); null otherwise. */
+  claimsMissing: string | null;
   changes: readonly { what: string; now: ChangeSide; after: ChangeSide }[];
   youWillSee: readonly string[];
   /** The size, as tiles: a number or a short word over what it counts. */
@@ -776,22 +785,23 @@ export type FixAnswer = { press: PressChip | null; already: boolean; href: strin
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
 
-/** The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`; All issues is the list that was Issues' page (#7181). */
-export const ROADMAP_TABS = ["active", "quiet", "finished", "issues"] as const;
+/**
+ * The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`; To triage lists the issues in triage and
+ * the ones done by hand, which left Work's Needs you (#7646); All issues is the list that was Issues' page (#7181).
+ */
+export const ROADMAP_TABS = ["active", "quiet", "finished", "triage", "issues"] as const;
 export type RoadmapTab = (typeof ROADMAP_TABS)[number];
 export const roadmapTab = (asked: string | null): RoadmapTab => ROADMAP_TABS.find((tab) => tab === asked) ?? "active";
 
-/** An epic's number as `?epic=` carries it; anything else is no epic. */
-export const epicIn = (asked: string | null): number | null => (asked !== null && /^[1-9]\d{0,8}$/.test(asked) ? Number(asked) : null);
+/** Where everything stuck is (#7646): Work's Needs you, where each stuck thing is a row with its one fix. */
+export const STUCK_HREF = `${WORK_PATH}#needs_you`;
 
-/** The Roadmap's address for a tab, "Show all", and the Stuck list (cut to an epic), without the parts that are the default. */
-export function roadmapHref({ tab = "active", all = false, stuck = false, epic = null }: { tab?: RoadmapTab; all?: boolean; stuck?: boolean; epic?: number | null }): string {
+/** The Roadmap's address for a tab and "Show all", without the parts that are the default. */
+export function roadmapHref({ tab = "active", all = false }: { tab?: RoadmapTab; all?: boolean }): string {
   if (tab === "issues") return issuesHref({});
   const query = new URLSearchParams();
   if (tab !== "active") query.set("tab", tab);
-  if (all && tab !== "finished") query.set("all", "1");
-  if (stuck) query.set("show", "stuck");
-  if (stuck && epic !== null) query.set("epic", String(epic));
+  if (all && tab !== "finished" && tab !== "triage") query.set("all", "1");
   const search = query.toString();
   return search ? `${ROADMAP_PATH}?${search}` : ROADMAP_PATH;
 }
@@ -834,25 +844,23 @@ export function issuesRead(search: URLSearchParams): Read {
   };
 }
 
-/** The Roadmap's read for an address: All issues' list on that tab, else the epics. */
-export const roadmapRead = (search: URLSearchParams): Read => (roadmapTab(search.get("tab")) === "issues" ? issuesRead(search) : epicsRead(search));
+/** To triage's read (#7646): the issues in triage and the ones done by hand. A row changes with the copy's issues and a plan started on one. */
+export const TRIAGE_READ: Read = { key: ["roadmap", "triage"], url: `${ROADMAP_PATH}/triage.json`, facts: ["issues", "plans"] };
+
+/** The Roadmap's read for an address: All issues' list on that tab, To triage's on its own, else the epics. */
+export const roadmapRead = (search: URLSearchParams): Read => {
+  const tab = roadmapTab(search.get("tab"));
+  if (tab === "issues") return issuesRead(search);
+  return tab === "triage" ? TRIAGE_READ : epicsRead(search);
+};
 
 /**
- * The epics' read for an address: every epic or the first of each tab, and the epic the Stuck list is cut to. The tab
- * and whether the Stuck list is open are drawn from the same answer, so they are not in it. What it shows changes with
- * the copy's issues and pull requests, a stall, an agent and a plan.
+ * The epics' read for an address: every epic or the first of each tab. The tab is drawn from the same answer, so it is
+ * not in it. What it shows changes with the copy's issues and pull requests, a stall, an agent and a plan.
  */
 export function epicsRead(search: URLSearchParams): Read {
   const all = search.get("all") === "1";
-  // The Stuck list is worked out only while it is open: the tiles and chips count what is stuck from the saved rows.
-  const stuck = search.get("show") === "stuck";
-  const epic = stuck ? epicIn(search.get("epic")) : null;
-  const query = new URLSearchParams();
-  if (all) query.set("all", "1");
-  if (stuck) query.set("stuck", "1");
-  if (epic !== null) query.set("epic", String(epic));
-  const text = query.toString();
-  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, facts: ["issues", "pulls", "agents", "plans", "stalls"] };
+  return { key: ["roadmap", all ? "all" : ""], url: `${ROADMAP_PATH}.json${all ? "?all=1" : ""}`, facts: ["issues", "pulls", "agents", "plans", "stalls"] };
 }
 
 /** What an epic's Next row offers: the one thing to do next on it, with every word it says. */
@@ -890,8 +898,8 @@ export interface RoadmapEpic {
   /** The chip's own words ("2 agents"), and everything a hover says. */
   agents: { count: number; label: string; names: readonly string[]; words: string } | null;
   pulls: string | null;
-  /** How much under it is stuck, and the words of its chip; null when nothing is. */
-  stuck: { count: number; words: string } | null;
+  /** How much under it is stuck, the words of its chip, and where the stuck rows are (Work's Needs you); null when nothing is. */
+  stuck: { count: number; words: string; href: string } | null;
   /** On Idle: "Idle 9 days". */
   idle: string;
   next: RoadmapNext;
@@ -902,33 +910,7 @@ export interface RoadmapEpic {
   go: { words: string; revoke: boolean } | null;
 }
 
-/** What unsticks one stuck row, as a press: its words, and where it posts. */
-export interface StuckPress {
-  fix: "fix_conflicts" | "fix_checks" | "restart" | "give_back";
-  words: string;
-  path: string;
-}
-
-/** One stuck row (src/stalls.ts `stuckNow`): a claim whose agent went silent, or a pull request nobody is fixing. */
-export interface StuckRowData {
-  key: string;
-  number: number;
-  title: string;
-  href: string;
-  symbol: StatusSymbol;
-  word: string;
-  /** "#7181 · Account A · No activity for 3 hours · Next: Restart". */
-  detail: string;
-  /** What its agent last said, and when the hourly pass gives it back. */
-  lines: readonly string[];
-  /** Its pull request or branch, to pick up from. */
-  left: { words: string; href: string | null } | null;
-  press: StuckPress;
-  /** A stuck claim's Give back, beside a fix that is not one: its fix can be refused (a pull request nobody here can fix, a fix already under way), and the claim can always be given back. */
-  giveBack: StuckPress | null;
-}
-
-/** `GET /roadmap.json`: the tabs, the tiles, the epics and the Stuck list. Every word a tile, a row or a button says comes from the server. */
+/** `GET /roadmap.json`: the tabs, the tiles and the epics. Every word a tile, a row or a button says comes from the server. */
 export interface RoadmapData {
   /** False until the console has read GitHub once: the page says so in place of the epics. */
   copied: boolean;
@@ -942,7 +924,8 @@ export interface RoadmapData {
     moving: { value: number; word: string; trend: readonly { label: string; value: number }[] };
     agents: { value: number; word: string; names: readonly string[] };
     ready: { value: number; word: string; href: string; button: string };
-    stuck: { value: number; word: string; button: string };
+    /** Everything stuck, and where it is: Work's Needs you, each with its fix (#7646). */
+    stuck: { value: number; word: string; button: string; href: string };
   };
   active: readonly RoadmapEpic[];
   activeTotal: number;
@@ -952,18 +935,6 @@ export interface RoadmapData {
   finishedTotal: number;
   /** The words of each tab's heading and of its empty state. */
   words: { quietNote: string; noActive: string; noQuiet: string; noFinished: string; finishedNewest: string | null; finishedWord: string; idleWord: string };
-  /**
-   * The Stuck list, read only while it is open (`?show=stuck`; empty otherwise): every row `stuckNow` counts (cut to
-   * `epic` when the address names one), then the claims out of usage, which carry no press.
-   */
-  stuck: {
-    title: string;
-    epic: { number: number; title: string | null; href: string } | null;
-    rows: readonly StuckRowData[];
-    empty: string;
-    usageWord: string;
-    usage: readonly { number: number; title: string; href: string; detail: string }[];
-  };
 }
 
 /** One issue in All issues, with every word its row shows. */
@@ -1029,6 +1000,35 @@ export interface IssuesData {
 
 /** What a press on the Roadmap tells it: where to go, what came of it, or why nothing was done. */
 export type RoadmapAnswer = { href: string; notice?: string } | { notice: string } | { problem: string } | { again: true; href: string };
+
+/** One issue on To triage (#7646): in triage, or done by hand, with every word its row says. */
+export interface TriageRow {
+  number: number;
+  title: string;
+  href: string;
+  /** "By hand" for one done by hand, else its triage state's mark. */
+  mark: { symbol: StatusSymbol; word: string };
+  /** "#7646 · Asked by Paul · Changed 3h ago". */
+  detail: string;
+  /** Its priority as the picker says it ("Urgent", "No priority"), the one it has, and whether "No priority" is offered (only while in triage). */
+  priority: { words: string; value: string | null; clearable: boolean };
+  /** Start plan: only on an issue in triage that a plan can start on. One done by hand, or a blocked one, is refused a start (starts.ts `notStartable`). */
+  start: boolean;
+  /** "Blocked by #12, #13": said in place of Start plan on one an open issue blocks; null otherwise. */
+  blockedBy: string | null;
+}
+
+/** `GET /roadmap/triage.json`: To triage's rows, newest change first by priority, and the picker's choices. Every word is the server's. */
+export interface TriageData {
+  copied: boolean;
+  /** Said in place of rows before the console has read GitHub once. */
+  notCopied: string;
+  rows: readonly TriageRow[];
+  /** Said in place of rows when there are none. */
+  empty: string;
+  /** The priorities an issue can be given, in order, each with its word; "none" is offered only on a row whose priority is `clearable`. */
+  priorities: readonly { value: string; words: string }[];
+}
 
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
@@ -1674,8 +1674,9 @@ export const ROUTES: readonly MovedRoute[] = [
     read: findRead,
     budget: { queries: 2, waves: 2, github: 0 },
   },
-  // One more for the epics with a go (#7634, goes.ts `goStarts`), read beside the rest.
-  { id: "work", path: WORK_PATH, read: () => WORK_READ, budget: { queries: 31, waves: 3, github: 0 } },
+  // One more for the epics with a go (#7634, goes.ts `goStarts`), read beside the rest. One more for everything stuck, which
+  // Work now always reads beside the rest (#7646, stalls.ts `stuckNow` and `outOfUsageNow`).
+  { id: "work", path: WORK_PATH, read: () => WORK_READ, budget: { queries: 32, waves: 3, github: 0 } },
   {
     id: "metrics",
     path: METRICS_PATH,
@@ -1693,7 +1694,8 @@ export const ROUTES: readonly MovedRoute[] = [
     id: "roadmap",
     path: ROADMAP_PATH,
     read: roadmapRead,
-    budget: { queries: 13, waves: 2, github: 0 },
+    // Three more for the open issues To triage counts (#7646, work.ts `openIssues`), read beside the map.
+    budget: { queries: 16, waves: 2, github: 0 },
   },
   { id: "agents", path: AGENTS_AT_WORK_PATH, read: agentsRead, budget: { queries: 7, waves: 3, github: 0 } },
   { id: "agent", path: `${AGENTS_AT_WORK_PATH}/:id`, read: agentRead, budget: { queries: 13, waves: 5, github: 0 } },

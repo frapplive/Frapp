@@ -9,7 +9,7 @@ import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
-import { useLayerHost } from "./layer-host";
+import { useFloatLayerClass, useLayerHost } from "./layer-host";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "./popover";
 
 /**
@@ -136,6 +136,7 @@ function MenuRows({
   kind?: MenuKind;
 }) {
   const host = useLayerHost();
+  const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   // Both families' parts take the same props; one set of names keeps the
   // rows below written once.
   const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
@@ -167,7 +168,7 @@ function MenuRows({
           <Parts.SubContent
             sideOffset={float.submenuOffset}
             collisionPadding={float.edge}
-            className={MENU_CLASS}
+            className={menuClass}
           >
             <MenuRows entries={entry.submenu} kind={kind} />
           </Parts.SubContent>
@@ -225,6 +226,7 @@ export function Menu({
   onCloseAutoFocus?: (event: Event) => void;
 }) {
   const host = useLayerHost();
+  const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   return (
     <RadixDropdown.Root open={open} onOpenChange={onOpenChange}>
       <RadixDropdown.Trigger asChild>{trigger}</RadixDropdown.Trigger>
@@ -235,7 +237,7 @@ export function Menu({
           sideOffset={float.offset}
           collisionPadding={float.edge}
           aria-label={label}
-          className={MENU_CLASS}
+          className={menuClass}
           onCloseAutoFocus={onCloseAutoFocus}
         >
           {head ? (
@@ -265,6 +267,7 @@ export function ContextMenu({
   children: ReactNode;
 }) {
   const host = useLayerHost();
+  const menuClass = cn(MENU_CLASS, useFloatLayerClass());
   return (
     <RadixContext.Root>
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
@@ -272,7 +275,7 @@ export function ContextMenu({
         <RadixContext.Content
           collisionPadding={float.edge}
           aria-label={label}
-          className={MENU_CLASS}
+          className={menuClass}
         >
           <MenuRows entries={entries} kind="context" />
         </RadixContext.Content>

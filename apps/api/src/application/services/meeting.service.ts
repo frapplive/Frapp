@@ -706,25 +706,7 @@ export class MeetingService {
       userId,
       found.filter((row) => row.status === 'posted'),
     );
-    return new Map(
-      rows.map((row) => {
-        const content = readMeetingContent(row.content);
-        return [
-          row.id,
-          {
-            meeting_id: row.id,
-            event_name: row.event_name,
-            event_start_time: row.event_start_time,
-            meeting_type: row.meeting_type,
-            other_label: row.other_label,
-            decision_count: content.decisions.length,
-            action_item_count: content.action_items.length,
-            recorded: row.has_transcript,
-            gist: minutesGist(content.tldr),
-          },
-        ];
-      }),
-    );
+    return new Map(rows.map((row) => [row.id, postedMinutesFacts(row)]));
   }
 
   /**
@@ -1958,4 +1940,35 @@ function pickContent(patch: MeetingContentPatch): MeetingContentPatch {
     out.discussion_log = patch.discussion_log;
   }
   return out;
+}
+
+/**
+ * What a Documents row shows of posted minutes (#5949), from the row as read.
+ * One builder for `readablePosted` and the one-trip Documents reads (#7606),
+ * which read the same columns in their own query.
+ */
+export function postedMinutesFacts(
+  row: Pick<
+    PostedMeetingSummary,
+    | 'id'
+    | 'event_name'
+    | 'event_start_time'
+    | 'meeting_type'
+    | 'other_label'
+    | 'content'
+    | 'has_transcript'
+  >,
+): PostedMinutesFacts {
+  const content = readMeetingContent(row.content);
+  return {
+    meeting_id: row.id,
+    event_name: row.event_name,
+    event_start_time: row.event_start_time,
+    meeting_type: row.meeting_type,
+    other_label: row.other_label,
+    decision_count: content.decisions.length,
+    action_item_count: content.action_items.length,
+    recorded: row.has_transcript,
+    gist: minutesGist(content.tldr),
+  };
 }

@@ -88,7 +88,7 @@ export function EventAgenda({ page }: { page: Ready }) {
               onPress={() => setUnfolded((was) => !was)}
             />
           ) : null}
-          {agenda.reshape && !agenda.full ? (
+          {agenda.adds && !agenda.full ? (
             <AddLine
               label={AGENDA_WORDS.addLabel}
               placeholder={AGENDA_WORDS.add}

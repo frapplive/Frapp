@@ -43,12 +43,12 @@ import { accessData } from "./access-data.js";
 import { openGaps } from "../gaps.js";
 import { messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
 import { settingsData } from "./settings-data.js";
-import { parseClock, parseWeekdays, readJobs, recordRuns, runJobNow, setJob, tickJobs } from "../jobs.js";
+import { parseClock, parseWeekdays, readJobs, recordRuns, recordSchedules, runJobNow, setJob, tickJobs } from "../jobs.js";
 import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
@@ -191,10 +191,11 @@ const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|
  * `/inbox` and its Answered page land there. A fragment stays with the
  * browser, so `/inbox#card-12` lands on `/work#card-12`. A write under
  * `/inbox/` is not a read and is still taken where it was (card-http.ts).
+ * The old Stuck page's addresses land on Work's Needs you, where
+ * everything stuck lives now (#7646).
  */
 export function movedFrom(path: string): string | null {
-  // The old Stuck page under it keeps landing on the Roadmap's Stuck list, through its address under the Inbox's.
-  if (path === "/needs-you/stalls") return "/inbox/stalls";
+  if (path === "/needs-you/stalls" || path === "/inbox/stalls" || path === "/stalls") return STUCK_HREF;
   if (path === "/needs-you" || path.startsWith("/needs-you/") || path === "/inbox") return WORK_PATH;
   if (path === "/inbox/answered") return `${WORK_PATH}#done`;
   if (path === "/work/roadmap") return "/roadmap";
@@ -207,10 +208,12 @@ export function movedFrom(path: string): string | null {
 
 /**
  * Where an address of Queue or Pull requests lands on the Work page (#7420): `/queue?row=12` on that row,
- * `/pulls?tab=needs_fix` on the section that holds those rows. Only these exact paths: `/pulls/123` stays the pull
- * request's own page.
+ * `/pulls?tab=needs_fix` on the section that holds those rows, and the Roadmap's old Stuck list (`?show=stuck`) on
+ * Needs you (#7646). Only these exact paths: `/pulls/123` stays the pull request's own page.
  */
 export function workFrom(path: string, search: URLSearchParams): string | null {
+  // The Roadmap's Stuck list is gone (#7646): a link to it lands where everything stuck is.
+  if (path === ROADMAP_PATH && search.get("show") === "stuck") return STUCK_HREF;
   if (path === "/queue") {
     const row = search.get("row") ?? "";
     return /^\d{1,12}$/.test(row) ? workRowHref(Number(row)) : WORK_PATH;
@@ -287,8 +290,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   // What was the Inbox's is Work's Needs you (#7600).
   agents: `${WORK_PATH}#needs_you`,
   gaps: `${WORK_PATH}#needs_you`,
-  // Everything stuck is a row of the Roadmap's Stuck list, with its fix (#7181).
-  stuck: roadmapHref({ stuck: true }),
+  // Everything stuck is a row of Work's Needs you, with its fix (#7646).
+  stuck: STUCK_HREF,
   // Health › Agents is the accounts' one home (#7183).
   accounts: AGENTS_PATH,
   errors: ERRORS_PATH,
@@ -998,6 +1001,7 @@ export function createApp(options: AppOptions) {
     saveSettings(request, response, session, "jobs", async (form, by) => {
       const enabled = form.get("enabled");
       if (enabled !== "1" && enabled !== "0") throw new NotValid("A job is On or Off.");
+      // The jobs tick comments the saved schedule on the heartbeat issue, which judges the job by it (#7591).
       await setJob(db, by, form.get("job") ?? "", { enabled: enabled === "1", weekdays: parseWeekdays(form.getAll("weekdays").flatMap((value) => value.split(",")).filter(Boolean)), atMinute: parseClock(form.get("at") ?? "") }, now());
       announce(live, ["agents"]);
     });
@@ -1213,8 +1217,12 @@ export function createApp(options: AppOptions) {
             if (ticked.queued.length || ticked.skipped.length) announce(live, ["agents"]);
           })
           .catch(failed("jobs_tick_failed"));
-      // Without GitHub the records wait: each run is recorded once the console can comment.
-      if (app) void recordRuns({ db, now: at, log, post: async (issue, body) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) }).catch(failed("jobs_record_failed"));
+      // Without GitHub the records wait: each run, and each saved or skipped schedule, is recorded once the console can comment.
+      if (app) {
+        const post = async (issue: number, body: string) => void (await app.send("POST", `/issues/${issue}/comments`, { body }));
+        void recordRuns({ db, now: at, log, post }).catch(failed("jobs_record_failed"));
+        void recordSchedules({ db, log, post }).catch(failed("jobs_schedule_failed"));
+      }
     }, JOBS_TICK_MS).unref();
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
@@ -1486,9 +1494,15 @@ export function createApp(options: AppOptions) {
         await acts.reopen(asker, number);
       }
       const code = ({ comment: "commented", priority: "priority_set", backlog: "to_backlog", close: "closed", reopen: "reopened" } as const)[what];
+      // A priority set from the Roadmap's To triage (#7646) is said there, on its row: the page asks for JSON.
+      if (what === "priority" && wantsJson(request)) return json(response, 200, { notice: NOTICES.priority_set.done.replace("#N", `#${number}`) } satisfies RoadmapAnswer);
       return redirect(response, done(hrefOf(found) + (what === "comment" ? "#comments" : ""), code, { n: number }));
     } catch (error) {
       const draft = what === "comment" ? { draft: field("text") } : {};
+      if (what === "priority" && wantsJson(request)) {
+        if (!(error instanceof NotValid)) log(JSON.stringify({ event: "write_failed", what, number, reason: (error as Error).message }));
+        return json(response, error instanceof NotValid ? 422 : 502, { problem: error instanceof NotValid ? error.message : refusalWords(error) } satisfies RoadmapAnswer);
+      }
       if (error instanceof NotValid) return showItem(response, session, 422, found, { problem: error.message, ...draft });
       log(JSON.stringify({ event: "write_failed", what, number, reason: (error as Error).message }));
       return showItem(response, session, 502, found, { problem: refusalWords(error), ...draft });

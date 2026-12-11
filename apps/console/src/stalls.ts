@@ -2,8 +2,8 @@
  * Stuck (#7174's glossary, facts.ts `stuckOf`), read from the console's own
  * tables: the claims whose agent has had no activity for the flag time, the
  * hourly pass that flags and later releases them (#6884), and `stuckNow`, the
- * one list the Roadmap's Stuck tile, its epics' chips and the Stuck list all
- * read. The rule itself is facts.ts's; this file reads what the rule is
+ * one list the Roadmap's Stuck tile, its epics' chips and Work's Needs you
+ * (#7646) all read. The rule itself is facts.ts's; this file reads what the rule is
  * asked about, and keeps `console.stalls`.
  *
  * - **Claimed:** open, in progress or in review, with an agent on it (a
@@ -33,8 +33,8 @@
  *   a limit the account reaches later on other work, or a stale mark that
  *   is cleared, never revives a claim that was already abandoned.
  * - **Flagged:** claimed, not waiting, and no activity for the flag time
- *   (`stall_flag_hours`, settings.ts). It shows on the Roadmap's Stuck list
- *   (`/roadmap?show=stuck`), on the issue, and in `list_board` and `get_issue`.
+ *   (`stall_flag_hours`, settings.ts). It shows in Work's Needs you
+ *   (#7646), on the issue, and in `list_board` and `get_issue`.
  * - **Released:** still stuck at the release time (`stall_release_hours`).
  *   The act (github-act.ts `release`) takes its state and `claimed:` labels
  *   off and leaves one comment naming the branch and pull request to pick
@@ -292,17 +292,7 @@ export async function stalledNow(db: Db, settings?: StallSettings): Promise<Stal
   return rows.map((row) => toStall(row, read));
 }
 
-/** Every issue under an epic at any depth, by number. `union` drops a row met twice, so a loop in a copy read mid-move ends. */
-export async function underEpic(db: Db, epic: number): Promise<Set<number>> {
-  const { rows } = await db.query<{ number: number }>(
-    "with recursive under as (select number from console.github_items where parent_number = $1 and not is_pull " +
-      "union select i.number from console.github_items i join under u on i.parent_number = u.number where not i.is_pull) select number from under",
-    [epic],
-  );
-  return new Set(rows.map((row) => row.number));
-}
-
-/** A stalled claim as the Stuck list lists it: the stall, and the last thing its agent said. */
+/** A stalled claim, with the last thing its agent said: what its row on Work's Needs you says (#7646). */
 export interface StuckRow extends Stall {
   /** The newest session's check-in note; null when it gave none. */
   said: string | null;
@@ -311,14 +301,12 @@ export interface StuckRow extends Stall {
 }
 
 /**
- * The Stuck list's claims (#7173, #7181): `stalledNow`, each with what its newest
- * session last said, cut to the issues in `under` (`underEpic`) when a set
- * is given: the claims of `stuckNow`.
+ * The stuck claims (#7173, #7181): `stalledNow`, each with what its newest
+ * session last said: the claims of `stuckNow`.
  */
-export async function stuckRows(db: Db, under: ReadonlySet<number> | null = null): Promise<StuckRow[]> {
+export async function stuckRows(db: Db): Promise<StuckRow[]> {
   // The sidebar reads the same stalls in the same request (timing.ts).
-  const stalls = await once("stalledNow", () => stalledNow(db));
-  const shown = under ? stalls.filter((stall) => under.has(stall.number)) : stalls;
+  const shown = await once("stalledNow", () => stalledNow(db));
   if (shown.length === 0) return [];
   const { rows } = await db.query<{ working_on: number; note: string | null; state: string | null }>(
     "select distinct on (working_on) working_on, note, state from console.agent_sessions where working_on = any($1::int[]) order by working_on, last_seen_at desc",
@@ -328,31 +316,26 @@ export async function stuckRows(db: Db, under: ReadonlySet<number> | null = null
   return shown.map((stall) => ({ ...stall, said: last.get(stall.number)?.note ?? null, state: last.get(stall.number)?.state ?? null }));
 }
 
-/** One row of the Stuck list: a claim whose agent went silent, or a pull request nobody is fixing. Each carries its fix. */
+/** One stuck thing: a claim whose agent went silent, or a pull request nobody is fixing. Each carries its fix. */
 export type StuckItem =
   | (StuckRow & { kind: "claim"; fix: StuckFix; /** Its own open pull request (the one its flag names, or one closing it): where its fix is pressed. Null when it has none open. */ fixPull: number | null })
   | { kind: "pull"; number: number; title: string; closes: readonly number[]; why: string; changedAt: Date; fix: StuckFix };
 
 /**
  * Everything stuck now (facts.ts `stuckOf`), the one read behind the
- * Roadmap's Stuck tile, each epic's chip and the Stuck list, so a count and
- * its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
+ * Roadmap's Stuck tile, each epic's chip and Work's Needs you (#7646), so a
+ * count and its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
  * first, then the open pull requests with a conflict or failed checks that
  * nobody is on, oldest change first. A stuck claim's own pull request is not
  * listed again: it is the claim's fix. "Nobody is on it" is the fix rule's
  * answer (fixes.ts `fixView`): the pull request would be offered its Fix
  * button, so one an agent is fixing, one someone is live on, an outside
- * author's and one closing a parked issue are not listed. `under` cuts it to
- * the claims in the set and the pull requests closing one of them.
+ * author's and one closing a parked issue are not listed.
  */
-export async function stuckNow(db: Db, now: Date, under: ReadonlySet<number> | null = null, board?: PullBoard): Promise<StuckItem[]> {
-  const all = await once("stuckNow", () => readStuckNow(db, now, board));
-  if (!under) return all;
-  return all.filter((item) => (item.kind === "claim" ? under.has(item.number) : item.closes.some((issue) => under.has(issue))));
-}
+export const stuckNow = (db: Db, now: Date, board?: PullBoard): Promise<StuckItem[]> => once("stuckNow", () => readStuckNow(db, now, board));
 
 /** The fix of everything stuck now, by number: the word a tool gives beside a stuck issue or pull request, the same one its Stuck row says. */
-export const stuckFixes = async (db: Db, now: Date, board?: PullBoard): Promise<Map<number, StuckFix>> => new Map((await stuckNow(db, now, null, board)).map((item) => [item.number, item.fix]));
+export const stuckFixes = async (db: Db, now: Date, board?: PullBoard): Promise<Map<number, StuckFix>> => new Map((await stuckNow(db, now, board)).map((item) => [item.number, item.fix]));
 
 async function readStuckNow(db: Db, now: Date, read?: PullBoard): Promise<StuckItem[]> {
   const [claims, board] = await Promise.all([stuckRows(db), read ?? pullBoard(db, now)]);
@@ -401,11 +384,11 @@ export interface OutOfUsage {
   pull: number | null;
 }
 
-/** The claims that wait only on their account's usage coming back, soonest back first, cut to the issues in `under` when a set is given. */
-export async function outOfUsageNow(db: Db, now: Date, under: ReadonlySet<number> | null = null): Promise<OutOfUsage[]> {
+/** The claims that wait only on their account's usage coming back, soonest back first: quiet rows of Work's Running (#7646). */
+export async function outOfUsageNow(db: Db, now: Date): Promise<OutOfUsage[]> {
   const candidates = await stallCandidates(db, now);
   return candidates
-    .flatMap((one) => (one.claimed && !one.excluded && one.usageUntil && (!under || under.has(one.number)) ? [{ number: one.number, title: one.title, account: one.lastBy ?? "", until: one.usageUntil, pull: one.pull }] : []))
+    .flatMap((one) => (one.claimed && !one.excluded && one.usageUntil ? [{ number: one.number, title: one.title, account: one.lastBy ?? "", until: one.usageUntil, pull: one.pull }] : []))
     .sort((a, b) => a.until.getTime() - b.until.getTime() || a.number - b.number);
 }
 

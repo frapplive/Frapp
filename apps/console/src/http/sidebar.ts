@@ -14,9 +14,11 @@ import { isWorkPlan, type Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
 import { waitingLater, type Person } from "../home.js";
+import { stalledNow } from "../stalls.js";
+import { once } from "../timing.js";
 import { pullBoard } from "../work.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
-import { WAITS_READ, waitsCount, waitsOf } from "./work-data.js";
+import { stuckRowsOf, WAITS_READ, waitsCount, waitsOf } from "./work-data.js";
 
 export interface SidebarSource {
   db: Db;
@@ -63,11 +65,21 @@ async function pullsNeedingYou(db: Db, now: Date, saved: SidebarSource["saved"])
 export async function readSidebar({ db, cards, saved }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
   // Everyone, the owner too, is told what waits to be merged (#7180); it needs nothing else here, so it is read alongside.
   // What waits is read beside the rest and cut once the cards are known (#7665): one round trip, not two in a row.
-  const [open, seen, pulls, waitingCut] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), pullsNeedingYou(db, now, saved), waitingLater(db, person, now, WAITS_READ)]);
+  // The owner's stuck claims (#7646, every one, read once a request) are read alongside too; anyone else's come with what waits.
+  const [open, seen, pulls, waitingCut, allStuck] = await Promise.all([
+    cards.open(CARDS_MOST, person),
+    agentsAtWork(db, now),
+    pullsNeedingYou(db, now, saved),
+    waitingLater(db, person, now, WAITS_READ),
+    person.owner ? once("stalledNow", () => stalledNow(db)) : null,
+  ]);
   // A plan's card is its issue's row on Work (#7420), counted once per issue; any other card is a row of its own (#7600).
   const plans = new Set(open.filter(isWorkPlan).map((card) => card.issue));
   // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once; read at the length Work reads it.
   const waiting = waitingCut(new Set(open.map((card) => card.issue)));
+  // The stuck claims Work shows this person (#7646): every one for the owner, anyone else's own (home.ts `stuck`).
+  const claims = allStuck ?? waiting.stuck.rows;
+  const counted = pulls.filter((pull) => !pull.closes.some((issue) => plans.has(issue)));
   const rows = rowsOf(seen);
   const running: SidebarAgent[] = [...rows.filter((row) => row.summary.now === "waiting_on_you"), ...rows.filter((row) => row.summary.now === "working")].map((agent) => ({
     id: agent.id,
@@ -83,8 +95,9 @@ export async function readSidebar({ db, cards, saved }: SidebarSource, person: P
     // Work's Needs you (#7420): a plan waiting for this person's yes (one row per issue), a pull request ready to merge, and
     // one that needs a fix nobody is on. Ready pull requests are told to everyone, as before (Paul, 12-07).
     // A pull request closing a plan's issue is that plan's row, so it is not counted again (work-data.ts).
-    // Then what was the Inbox's (#7600), by the rule Needs you draws its rows with (work-data.ts `waitsOf`). No badge at zero.
-    work: plans.size + pulls.filter((pull) => !pull.closes.some((issue) => plans.has(issue))).length + waitsCount(waitsOf(open, waiting)),
+    // Then what was the Inbox's (#7600), by the rule Needs you draws its rows with (work-data.ts `waitsOf`), and what is stuck
+    // that is not one of those rows already (#7646, `stuckRowsOf`). No badge at zero.
+    work: plans.size + counted.length + waitsCount(waitsOf(open, waiting, new Set(claims.map((claim) => claim.number)))) + stuckRowsOf(claims, { plans, pulls }),
     incident: waiting.anyIncident,
     agents: running.slice(0, SIDEBAR_AGENTS),
     moreAgents: Math.max(0, running.length - SIDEBAR_AGENTS),

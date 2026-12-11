@@ -24,6 +24,13 @@ const chapter = vi.hoisted(() => ({
   data: { enabled_modules: {} } as Record<string, unknown>,
 }));
 
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useShowsInOptions: () => [
+    { value: "auto", label: "The channel for who's invited" },
+    { value: "c-studio", label: "# studio" },
+  ],
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentChapter: () => ({

@@ -200,7 +200,7 @@ describe("saved state", () => {
     expect(sidebar.work).toBe(3);
   });
 
-  it("works the Roadmap's Stuck list out on read while the saved rows cannot be trusted, though they say otherwise", async () => {
+  it("works what is stuck out on read for the Roadmap while the saved rows cannot be trusted, though they say otherwise", async () => {
     const db = await seeded();
     const now = after(4);
     await refreshItems(db, now);

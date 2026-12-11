@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   thread: {} as Record<string, unknown>,
   held: null as unknown,
   offline: false,
+  permissions: [] as string[],
   reported: [] as unknown[],
   toasts: [] as string[],
   writes: {} as Record<string, unknown>,
@@ -30,6 +31,16 @@ const state = vi.hoisted(() => ({
   ],
 }));
 
+/** The channel's next meeting (#7689), and its "Add to agenda". */
+const meetingState = vi.hoisted(() => ({
+  meeting: null as null | Record<string, unknown>,
+  add: vi.fn(),
+}));
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useChannelMeeting: () => meetingState.meeting,
+  useMessageToAgenda: () => ({ add: meetingState.add, addingFrom: null }),
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingSectionList } =
     await import("@/test/react-native-stub");
@@ -40,6 +51,15 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// The press-and-hold sheet a thread gained (#7590): its writes, and the
+// pickers it hosts, which a spec never opens unless it holds a row.
+vi.mock("@repo/hooks/use-message-reminders", async () => ({
+  ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
+    "@repo/hooks/use-message-reminders",
+  )),
+  useSetMessageReminder: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("./forward-picker", () => ({ ForwardPicker: () => null }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -48,6 +68,21 @@ vi.mock("@repo/hooks", async () => {
     ...names,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
+    // The press-and-hold sheet a thread gained (#7590), and the reads its
+    // rows and closed forms make.
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useBookmarkedMessageIds: () => new Set<string>(),
+    useBookmarkMessage: () => ({ mutateAsync: vi.fn() }),
+    useUnbookmarkMessage: () => ({ mutateAsync: vi.fn() }),
+    useReportMessage: () => ({ mutate: vi.fn(), isPending: false }),
+    CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
+    useToggleMessageGifFavorite: () => ({ mutate: vi.fn() }),
+    useMemberByUserId: () => ({ data: undefined }),
+    useTimeOutMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useLiftChatTimeout: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useMuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useUnmuteMember: () => ({ isPending: false, mutateAsync: vi.fn() }),
+    useBlockMember: () => ({ isPending: false, mutate: vi.fn() }),
     // The reply's plus opens the GIF picker itself (4g2).
     useGifAvailability: () => ({
       available: state.gifsAvailable,
@@ -92,6 +127,9 @@ vi.mock("@repo/hooks", async () => {
     }),
     useViewerUserId: () => state.viewerId,
     useMemberDisplayNames: () => ({
+      byId: { u1: "Jordan Ellis", u2: "Sam Rivera" },
+      isPending: false,
+      isError: false,
       nameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
@@ -312,6 +350,26 @@ describe("a thread on the phone", () => {
     expect(
       tree!.root.findAll((node) => node.props.testID === "thread-summary"),
     ).toHaveLength(0);
+  });
+
+  it("opens the channel's sheet on a held reply, with no Reply, pin or Mark unread (#7590)", async () => {
+    await draw();
+    const row = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onLongPress === "function" &&
+        String(node.props.accessibilityLabel).includes("I can take four"),
+    )[0];
+    if (!row) throw new Error("No reply to hold");
+    await act(async () => row.props.onLongPress());
+    const rows = tree!.root
+      .findAll((node) => node.props.accessibilityRole === "menuitem")
+      .map((node) => node.props.accessibilityLabel as string);
+    expect(rows).toContain(MESSAGE_MENU_WORDS.copyText);
+    // The viewer's own reply: Delete in Report's place.
+    expect(rows).toContain(MESSAGE_MENU_WORDS.delete);
+    expect(rows).not.toContain(MESSAGE_MENU_WORDS.reply);
+    expect(rows).not.toContain(MESSAGE_MENU_WORDS.pin);
+    expect(rows).not.toContain(MESSAGE_MENU_WORDS.markUnread);
   });
 
   it("draws a reply's photo, as a channel row does (#7570)", async () => {

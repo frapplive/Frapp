@@ -8,7 +8,7 @@
  */
 
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
-import { answerOf, aroundCardWords, askedIt, CHANGE_STATES, mayAnswer, OPTIONS_MOST, recommendedBuild, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
+import { answerOf, aroundCardWords, askedIt, briefHasClaims, newestBrief, CHANGE_STATES, CLAIM_MOST, CLAIM_VERDICTS, CLAIMS_MOST, claimsTable, describePlanClaims, EVIDENCE_MOST, planClaims, mayAnswer, OPTIONS_MOST, recommendedBuild, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { goAbove, NEW_DECISION_RULE, type Go } from "./goes.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
@@ -27,6 +27,9 @@ import { standingWords } from "./plan-standing.js";
 import type { Placed, Queue } from "./queue.js";
 import { pressesOn, type PressTarget } from "./presses.js";
 import { atATime, STARTS_AN_HOUR } from "./settings.js";
+import { writerOf } from "./agent-talk.js";
+import { githubUrl } from "./github.js";
+import { CHECK_MOST, CHECKS_MOST, DETAILS_MOST, LINE_MOST, readReport, REPORT_KINDS, reportComment, sendOnward, STATUS_MOST } from "./report.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
 interface Kit {
@@ -244,6 +247,16 @@ const pickedNothing = (card: Card, issue: number) => ({
   started: false,
   next: 'The person\'s pick starts nothing, so no build was put in line. It is kept on the card, and the plan reads "Closed, no build".',
 });
+
+/**
+ * Whether an issue's newest brief holds a claims table (#7617): the newest comment headed as an agent brief, else the
+ * issue's body, read through the console's GitHub App. False when they cannot be read: the card then says nothing,
+ * which is how every card read before this.
+ */
+async function briefHolds(context: ToolContext, found: Item): Promise<boolean> {
+  const read = found.comments ? await context.comments(found.number, found.comments).catch(() => null) : null;
+  return briefHasClaims([newestBrief(found.body, read?.comments.map((comment) => comment.body) ?? [])]);
+}
 
 /** The inputs a build takes to pass a person's go on to the plan's card (#7019). */
 const GO_INPUTS = {
@@ -513,7 +526,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Post your plan for an issue",
     description:
-      `For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Give "depth": "deep" to recommend the build run on the account's stronger task, for ${DEEP_WHEN}; everything else is standard. Set "files_steps" when the plan's work is its issue's sub-issues (it files them or works through them): a yes on its card is then a go for their plans. On a step of an issue that has a go, "new_decision" is required: ${NEW_DECISION_RULE} Then check in as waiting_for_review and stop: a build is started separately, by a person, the session they speak to, or a go.`,
+      `For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. So a person sees what a yes changes without reading the plan, give "outcome" (the headline), "changes" (before → after rows) and "you_will_see"; and "pull" or "size". Give "depth": "deep" to recommend the build run on the account's stronger task, for ${DEEP_WHEN}; everything else is standard. Set "files_steps" when the plan's work is its issue's sub-issues (it files them or works through them): a yes on its card is then a go for their plans. On a step of an issue that has a go, "new_decision" is required: ${NEW_DECISION_RULE} Send the brief's "Already known" table as "claims". Then call report with kind "plan", check in as waiting_for_review and stop: a build is started separately, by a person, the session they speak to, or a go.`,
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -562,6 +575,18 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         },
       },
       depth: depthInput("The depth you recommend for the build:"),
+      claims: {
+        type: "list",
+        description: `What you found of the brief's "Already known: verify, don't redo" table, one row per claim, in its order (at most ${CLAIMS_MOST}): the row's number, the claim in one line, CONFIRMED, REFUTED or UNCHECKED, and one line of evidence. The card and get_plan show them first, a REFUTED one marked, and the comment opens with them as a table, so do not repeat the table in "plan". Left out on an issue whose brief has that table, the card says the plan sent none.`,
+        most: CLAIMS_MOST,
+        optional: true,
+        of: {
+          n: { type: "integer", description: "The row's number in the brief's table.", min: 1, max: 99 },
+          claim: { type: "string", description: "The claim, in one line.", max: CLAIM_MOST },
+          verdict: { type: "string", description: "CONFIRMED, REFUTED or UNCHECKED.", enum: CLAIM_VERDICTS },
+          evidence: { type: "string", description: "One line of evidence: the file and line, or the command and what it showed.", max: EVIDENCE_MOST },
+        },
+      },
     },
     about: "issue",
     async run(context, args) {
@@ -578,16 +603,23 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
       const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because }, { mayBuildNothing: investigating });
       const facts = planFacts({ outcome: args.outcome, changes: args.changes, you_will_see: args.you_will_see, pull: args.pull, size: args.size });
+      const claims = planClaims(args.claims);
       // A step of an issue with a go (#7017) says whether it raises a decision that go did not settle: asked before anything is posted.
       const go = investigating ? null : await goAbove(context.db, found.number);
       if (go && args.new_decision === undefined) throw new NotValid(`#${go.issue} above this issue has a go from ${go.byLogin}, so say whether this plan raises a new decision. ${NEW_DECISION_RULE}`);
-      await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
+      // With no claims sent, whether the brief had a table to check: read before posting, and never a reason to refuse.
+      const missing = claims.length ? false : await briefHolds(context, found);
+      await acts.comment(context.asker, found.number, claims.length ? `${PLAN_HEADING}\n\n${claimsTable(claims)}\n\n${words}` : `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
       const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card, args.depth ?? "standard");
       // The plan, its comment and its card are made; a failure here leaves the card in the layout without them, so the
       // post is not reported as failed (a second post would make a second plan).
       const factsKept = await describePlanCard(context.db, plan, facts).then(
+        () => true,
+        () => false,
+      );
+      const claimsKept = await describePlanClaims(context.db, plan, claims, missing).then(
         () => true,
         () => false,
       );
@@ -607,12 +639,15 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         depth: args.depth ?? "standard",
         card: { question: card.question, options: card.options.map((option) => option.label) },
         ...(factsKept ? {} : { facts_kept: false, facts_note: "The card was posted without its outcome, changes and size: they could not be stored. Its question and options show." }),
+        ...(claims.length ? { claims: claims.length, refuted: claims.filter((row) => row.verdict === "REFUTED").map((row) => row.n) } : {}),
+        ...(missing ? { claims_missing: true, claims_note: 'The issue\'s brief has a claims table and this plan sent no "claims", so its card says so. Nothing else changes.' } : {}),
+        ...(claimsKept ? {} : { claims_kept: false, claims_kept_note: "The claims are in the comment, but could not be stored on the card or for get_plan." }),
         ...(onGo ? { go: onGo } : {}),
         ...(saidKept ? {} : { steps_kept: false, steps_note: '"files_steps" and "new_decision" could not be stored, so a yes to this plan gives no go. The plan and its card were posted.' }),
         next:
           onGo?.used === true
             ? `Its build was started on ${go?.byLogin ?? "the"}'s go of #${go?.issue ?? ""}, with no card. Check in as waiting_for_review and stop. Do not start the build yourself.`
-            : "Check in as waiting_for_review and stop. Do not start the build yourself.",
+            : 'Call report with kind "plan" so whoever briefed you is told, then check in as waiting_for_review and stop. Do not start the build yourself.',
       };
     },
   }),
@@ -620,7 +655,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "get_plan",
     title: "Read a plan",
     description:
-      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not. `card` is the question the plan was posted with and how a person answered it, and its `note` says what of that is part of the yes.",
+      "One plan by its number, with its words as the console keeps them: who posted it, on which issue, and whether it waits for a yes, was built or was replaced. For an agent started to build, this text is the plan a person said yes to, and the only one. A comment on the issue is not. `claims` is what the plan found of its brief's claims, ahead of its words (`claims_missing` when the brief had a claims table and the plan sent none). `card` is the question the plan was posted with and how a person answered it, and its `note` says what of that is part of the yes.",
     writes: false,
     input: { plan: { type: "integer", description: "The plan's number, from the start's payload or list_accounts.", min: 1 } },
     async run(context, args) {
@@ -637,6 +672,9 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         state: plan.state,
         // The depth it recommends for its build (#7010).
         depth: plan.depth,
+        // What the plan found of its brief's claims (#7617), ahead of its words; claims_missing when its brief had a table it sent none for.
+        ...(card?.claims.length ? { claims: card.claims } : {}),
+        ...(card?.claimsMissing && !card.claims.length ? { claims_missing: true } : {}),
         text: plan.body,
         ...(card ? { card: { card: card.id, question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, ...relayOf(card), started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
         // What became of it since (journeys.ts); null for a plan posted moments ago, before its journey was worked out.
@@ -662,6 +700,67 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       if (since && Number.isNaN(since.getTime())) throw new NotValid(`"since" is not a time: ${args.since}. Give it as ISO 8601, such as 2026-12-01T00:00:00Z.`);
       const journeys = await listJourneys(context.db, { stage: args.stage, end: args.end, since });
       return { journeys: journeys.map(journeyAnswer), most: JOURNEYS_MOST };
+    },
+  }),
+  tool({
+    name: "report",
+    keyed: true,
+    title: "Report back on an issue",
+    description:
+      'Report back on an issue in one call, in the shape docs/guides/agent-handoff.md § Reporting back gives (#7617): kind plan, question, pr, done or stopped, a one-sentence status, the claims whose verdict changed, what changed (a pull request link, or left out for "nothing yet"), the checks run with their results, what needs a person (the exact ask, and whether only the owner can answer), what the brief left unclear, and "details" for what was tried and the options. ' +
+      "It writes the issue comment (the full report; for kind plan, post_plan's comment already is the report, so none is written), sends one line to the connection that started this session (the one that briefed you; when a person started it the answer says nobody was told, and you send_message whoever briefed you yourself), and posts one line to the Hub channel the issue's epic maps to, the general developer channel when it has none, while the Hub is on (it is off for now, #7172, and the answer says so). " +
+      "Use it instead of add_comment and send_message when your state changes: a plan (after post_plan), a question for a person, a pull request open and green, or done or stopped. Never to narrate progress. Every line passes the secret check: a token-shaped value is refused and nothing is written.",
+    writes: true,
+    input: {
+      issue: { type: "integer", description: "The issue the report is on.", min: 1 },
+      kind: { type: "string", description: "plan: a plan was posted with post_plan (no second comment is written). question: you are blocked or asking. pr: your pull request is open and green. done: the work is done. stopped: you stopped short of it, and status says why.", enum: REPORT_KINDS },
+      status: { type: "string", description: "One sentence: where it stands.", max: STATUS_MOST },
+      claims: {
+        type: "list",
+        description: "The brief's claims whose verdict changed since the plan, by their number in the brief: CONFIRMED, REFUTED or UNCHECKED, with one line of evidence.",
+        most: CLAIMS_MOST,
+        optional: true,
+        of: {
+          n: { type: "integer", description: "The row's number in the brief's table.", min: 1, max: 99 },
+          verdict: { type: "string", description: "CONFIRMED, REFUTED or UNCHECKED.", enum: CLAIM_VERDICTS },
+          evidence: { type: "string", description: "One line of evidence.", max: EVIDENCE_MOST },
+        },
+      },
+      changed: { type: "string", description: 'The pull request link, or what changed. Left out, the report says "nothing yet".', max: LINE_MOST, optional: true },
+      checks_run: { type: "strings", description: 'Each check run and its result, one line each: "npm run test -w apps/console → 1,204 passed".', most: CHECKS_MOST, max: CHECK_MOST, optional: true },
+      needs_a_person: { type: "string", description: "The exact ask, and whether only the owner can answer. Left out, the report says none.", max: LINE_MOST, optional: true },
+      brief_gaps: { type: "string", description: "What the brief left unclear or missing. Left out, the report says none.", max: LINE_MOST, optional: true },
+      details: { type: "string", description: "Markdown under the report's lines, on several lines: for a question, what was tried and the options; for done or stopped, what the next agent needs.", max: DETAILS_MOST, optional: true },
+    },
+    about: "issue",
+    async run(context, args) {
+      // Every part is checked before the comment: a refused report leaves nothing behind.
+      const report = readReport({ kind: args.kind, status: args.status, claims: args.claims, changed: args.changed, checks_run: args.checks_run, needs_a_person: args.needs_a_person, brief_gaps: args.brief_gaps, details: args.details });
+      const found = await target(context, args.issue);
+      if (found.isPull) throw new NotValid(`#${found.number} is a pull request. Report on the issue it closes.`);
+      // A plan's comment is post_plan's, opening with its claims: a second one would only repeat it (agent-handoff.md § Reporting back).
+      const comment = args.kind !== "plan";
+      if (comment) {
+        const acts = await writer(context);
+        await acts.comment(context.asker, found.number, reportComment(found.number, report));
+        context.commented(found.number);
+      } else notWhileStarting(await context.writing());
+      // The comment is the record: from here nothing is thrown, since a second report would make a second comment.
+      const url = githubUrl(found.number, false);
+      const writerNow = { ...writerOf(context.caller, context.session?.id ?? null), connectionId: context.caller.connectionId, label: context.caller.label };
+      const sent = await sendOnward(context.db, writerNow, { issue: found.number, epic: found.epic?.number ?? null, url, report }, context.now).catch(() => ({
+        inbox: { sent: false as const, why: "Not sent: the console failed after the comment was written." },
+        hub: { posted: false as const, why: "Not posted: the console failed after the comment was written." },
+      }));
+      return {
+        issue: found.number,
+        kind: args.kind,
+        comment,
+        url,
+        inbox: sent.inbox,
+        hub: sent.hub.posted ? sent.hub : sent.hub.why,
+        next: args.kind === "done" || args.kind === "stopped" ? 'Check in with state "done" and stop.' : args.kind === "pr" ? 'Check in as "waiting_for_review".' : args.kind === "plan" ? 'Check in as "waiting_for_review" and stop.' : 'Check in as "blocked" with a note naming what you wait for.',
+      };
     },
   }),
   tool({

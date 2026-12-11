@@ -54,6 +54,14 @@ type HeaderProps = {
    */
   titleCue?: "expand" | "open";
   /**
+   * One quiet line under a title that is a door, and what a press on it
+   * opens: a channel's next meeting, "Meets tomorrow at 6:30 PM" (#7689).
+   * It adds no row of its own to the screen.
+   */
+  titleLine?: string;
+  onTitleLine?: () => void;
+  titleLineLabel?: string;
+  /**
    * In the title's place, on a screen that is a search: its `SearchField`,
    * beside the way back (R10Phones, "Search"). `thing` still names the
    * screen for its buttons.
@@ -98,6 +106,9 @@ export function Header({
   onTitle,
   titleLabel,
   titleCue = "expand",
+  titleLine,
+  onTitleLine,
+  titleLineLabel,
   field,
   views,
   search,
@@ -110,6 +121,7 @@ export function Header({
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
   // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
   const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
+  const titleLinePress = useGuardedBySwipe(onTitleLine) ?? undefined;
   const name = title ?? thing;
   const leadLabel =
     lead === "close"
@@ -181,6 +193,22 @@ export function Header({
                 <Symbol name={titleCue} size="small" tint={color.textMuted} />
               </Pressable>
             </Pressable>
+            {titleLine ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={titleLineLabel ?? titleLine}
+                onPress={titleLinePress}
+                hitSlop={SMALL_SYMBOL_REACH}
+                style={({ pressed }) => [
+                  styles.titleLine,
+                  pressed && styles.doorPressed,
+                ]}
+              >
+                <Text numberOfLines={1} style={styles.titleLineText}>
+                  {titleLine}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         ) : title ? (
           <Text
@@ -238,6 +266,13 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
   },
   doorPressed: { opacity: opacity.pressed },
+  // Tucked under the title, so the header grows by one small line only.
+  titleLine: {
+    alignSelf: "flex-start",
+    maxWidth: "100%",
+    marginTop: -space[1],
+  },
+  titleLineText: { ...text("meta"), color: color.textMuted },
   doorTitle: { flexShrink: 1, color: color.text },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   views: { paddingHorizontal: size.screenInset, paddingTop: space[3] },

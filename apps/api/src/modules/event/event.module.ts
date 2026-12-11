@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { EventService } from '../../application/services/event.service';
 import { EventSeriesService } from '../../application/services/event-series.service';
+import { EventChannelService } from '../../application/services/event-channel.service';
 import { EventAnnouncementService } from '../../application/services/event-announcement.service';
 import { EventController } from '../../interface/controllers/event.controller';
 import { EventTypeService } from '../../application/services/event-type.service';
@@ -33,6 +34,8 @@ import { RbacModule } from '../rbac/rbac.module';
     EventService,
     EventSeriesService,
     EventAnnouncementService,
+    // A channel's next meeting, and adding to its agenda from chat (#7689).
+    EventChannelService,
     EventTypeService,
     { provide: EVENT_TYPE_REPOSITORY, useClass: SupabaseEventTypeRepository },
     { provide: EVENT_REPOSITORY, useClass: SupabaseEventRepository },

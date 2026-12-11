@@ -63,7 +63,16 @@ import {
   conversationTitle,
   useNotificationLevel,
 } from "@repo/hooks";
+import {
+  agendaOfferFor,
+  canAddMessageToAgenda,
+  dismissAgendaOffer,
+  useChannelMeeting,
+  useDismissedAgendaOffers,
+  useMessageToAgenda,
+} from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useNowDate } from "@repo/hooks/use-now";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
@@ -89,10 +98,13 @@ import {
   COMPOSER_WORDS,
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
+  draftWithMention,
   MESSAGE_MENU_WORDS,
+  mentionPickLabel,
   MINUTES_CARD_WORDS,
   photosFailure,
   SIDE_PANE_WORDS,
+  withMentionPick,
 } from "@repo/validation";
 import {
   PLUS_MENU_CREATE_ROWS,
@@ -129,6 +141,7 @@ import { ConversationSkeleton } from "./conversation-skeleton";
 import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
+import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
@@ -144,6 +157,7 @@ import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
+import { useMessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
 import { PinnedPane } from "./pinned-pane";
@@ -313,14 +327,26 @@ export function Conversation({
     setAsked(null);
     setMembers(true);
   };
+  // Members a Block proved have left (the API's "not a member"), so Block
+  // stops being offered for them, as today's chat does.
+  const [departed, setDeparted] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const markDeparted = useCallback(
+    (userId: string) => setDeparted((held) => new Set(held).add(userId)),
+    [],
+  );
   const isMember = useMemo(
     () =>
-      rosterMembership({
-        byId: names.byId,
-        isPending: names.isPending,
-        isError: names.isError,
-      }),
-    [names.byId, names.isPending, names.isError],
+      rosterMembership(
+        {
+          byId: names.byId,
+          isPending: names.isPending,
+          isError: names.isError,
+        },
+        departed,
+      ),
+    [names.byId, names.isPending, names.isError, departed],
   );
 
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
@@ -382,6 +408,28 @@ export function Conversation({
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
   const modules = useChapterModules();
   const { pollsGate } = modules;
+
+  // The channel's next meeting (#7689): its card in the header, its pane
+  // beside the chat, and a message onto its agenda. A channel's own
+  // conversation only, where Calendar is on.
+  const meeting = useChannelMeeting(channelId, {
+    enabled: !direct && !isAuditLog && modules.isEnabled("events"),
+  });
+  const { add: addMessageToAgenda, addingFrom } = useMessageToAgenda({
+    channelId,
+    meeting,
+    toast,
+  });
+  const offerDismissed = useDismissedAgendaOffers();
+  const clock = useNowDate();
+  // Only a channel with a meeting follows the clock, so the rest of the
+  // conversations don't redraw their rows as it ticks.
+  const meetingNow = meeting ? clock : null;
+  const addToAgenda = useCallback(
+    (message: ChatMessage) =>
+      addMessageToAgenda(message, copyableText(message)),
+    [addMessageToAgenda],
+  );
   const [reporting, setReporting] = useState<string | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
 
@@ -494,6 +542,49 @@ export function Conversation({
     [names.nameFor],
   );
 
+  // Mention (#7590): `@Name ` at the end of the draft, with the member as
+  // its pick, the body the `@` list would have written (today's Mention).
+  // The draft is read when Mention is picked, not as the menu is built, so
+  // typing doesn't rebuild every row's menu.
+  const { draft, setDraft, draftPicks, setDraftPicks } = chat;
+  const draftNow = useRef({ draft, draftPicks });
+  useEffect(() => {
+    draftNow.current = { draft, draftPicks };
+  }, [draft, draftPicks]);
+  const mentionSender = useCallback(
+    (message: ChatMessage, name: string) => {
+      const held = draftNow.current;
+      const next = draftWithMention(held.draft, name);
+      if (next === null || !message.sender_id) return;
+      setDraft(next);
+      setDraftPicks({
+        ...held.draftPicks,
+        people: withMentionPick(held.draftPicks.people, {
+          user_id: message.sender_id,
+          label: mentionPickLabel(name),
+        }),
+      });
+    },
+    [setDraft, setDraftPicks],
+  );
+  // Today's other rows on a message: Flag, the GIF star, Remove preview,
+  // and Time out, Mute and Block on someone else's (#7590). An edit open in
+  // the composer holds its field, so Mention waits until it closes.
+  const extras = useMessageExtras({
+    channel,
+    viewerId,
+    blockState,
+    permissions,
+    canManage,
+    nameFor,
+    isMember,
+    onNotAMember: markDeparted,
+    flag: chat.flag,
+    removePreview: chat.removePreview,
+    mention: canPost && target?.kind !== "edit" ? mentionSender : undefined,
+  });
+  const { extrasFor, flagOf } = extras;
+
   // Forward (#6524): the picker asks only where, and the message then waits
   // above that conversation's composer. Picked for another conversation, it
   // is held for the moment it takes to open (`staged-forward`); the
@@ -599,7 +690,9 @@ export function Conversation({
       if (!actions.canOpen) return [];
       const own = !!viewerId && message.sender_id === viewerId;
       const copyText = copyableText(message);
+      const more = extrasFor(message, actions);
       return messageMenu({
+        ...more,
         own,
         actions,
         copyText,
@@ -622,7 +715,14 @@ export function Conversation({
             canManageChannels: canManage,
           }),
         canForward: actions.canForward,
+        // The channel's next meeting takes any message that has words and
+        // isn't on its agenda yet, until the meeting is over (#7689).
+        canAddToAgenda:
+          !!meetingNow &&
+          canAddMessageToAgenda(meeting, meetingNow, message, copyText),
         on: {
+          ...more.on,
+          addToAgenda: () => addToAgenda(message),
           reply: () => startReply(message),
           thread: () => openThread(message),
           edit: () =>
@@ -649,6 +749,10 @@ export function Conversation({
       });
     },
     [
+      meeting,
+      meetingNow,
+      addToAgenda,
+      extrasFor,
       startForward,
       pollsGate,
       remind,
@@ -806,8 +910,34 @@ export function Conversation({
       memberCount: readers,
       albumOfferOf: (message) =>
         message.id === albumOffer?.anchorId ? albumOffer.kit : null,
+      agendaOfferOf: (message) => {
+        if (!meeting || !meetingNow) return null;
+        const offer = agendaOfferFor(message, {
+          meeting,
+          viewerId,
+          now: meetingNow,
+          dismissed: offerDismissed,
+        });
+        return offer
+          ? {
+              ...offer,
+              pending: addingFrom === message.id,
+              onAdd: () => addToAgenda(message),
+              onDismiss: () => dismissAgendaOffer(message.id),
+              onOpen: () => setAsked("meeting"),
+            }
+          : null;
+      },
+      flagOf,
     }),
     [
+      meeting,
+      meetingNow,
+      offerDismissed,
+      addingFrom,
+      addToAgenda,
+      setAsked,
+      flagOf,
       albumOffer,
       viewerId,
       blockState,
@@ -864,8 +994,12 @@ export function Conversation({
       closePoll: (id, root) => closePoll(id, root),
       forward: startForward,
       mentions,
+      extrasFor,
+      flagOf,
     }),
     [
+      extrasFor,
+      flagOf,
       startForward,
       viewerId,
       kit.authorOf,
@@ -989,6 +1123,16 @@ export function Conversation({
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
+    ) : side?.kind === "meeting" ? (
+      // A meeting that ended while its pane was open leaves with it.
+      meeting ? (
+        <MeetingPane
+          key={meeting.id}
+          eventId={meeting.id}
+          onClose={() => setAsked(null)}
+          back={backToConversation}
+        />
+      ) : null
     ) : side?.kind === "details" ? (
       <DetailsPane
         channel={channel}
@@ -1018,6 +1162,7 @@ export function Conversation({
         }
       />
       <ReportDialog messageId={reporting} onClose={() => setReporting(null)} />
+      {extras.node}
       <ForwardPicker
         open={forwarding !== null}
         viewerId={viewerId}
@@ -1137,6 +1282,13 @@ export function Conversation({
           // which hold its people and its pinned list.
           panes={
             <>
+              {meeting ? (
+                <MeetingHeaderCard
+                  meeting={meeting}
+                  pressed={side?.kind === "meeting"}
+                  onPress={() => ask("meeting")}
+                />
+              ) : null}
               <IconButton
                 label={SIDE_PANE_WORDS.search}
                 aria-pressed={side?.kind === "search"}

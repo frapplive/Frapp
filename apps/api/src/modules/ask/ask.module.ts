@@ -8,6 +8,7 @@ import { CHAPTER_AGENT_TOOLS } from '../../application/services/ask/agent/tools-
 import { CONVERSATION_AGENT_TOOLS } from '../../application/services/ask/agent/tools-conversations';
 import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
 import { AskHistoryService } from '../../application/services/ask/ask-history.service';
+import { AskHistoryAccessService } from '../../application/services/ask/ask-history-access.service';
 import {
   ASK_TOOLS,
   type AskTool,
@@ -32,12 +33,18 @@ import {
 import { AiEnabledGuard } from '../../interface/guards/ai-enabled.guard';
 import { SupabaseAskDiagnosticsRepository } from '../../infrastructure/supabase/repositories/supabase-ask-diagnostics.repository';
 import { SupabaseAskHistoryRepository } from '../../infrastructure/supabase/repositories/supabase-ask-history.repository';
+import { SupabaseBackworkResourceRepository } from '../../infrastructure/supabase/repositories/supabase-backwork-resource.repository';
+import { SupabaseChatMemberBlockRepository } from '../../infrastructure/supabase/repositories/supabase-chat-member-block.repository';
+import { SupabaseChatCatchUpRepository } from '../../infrastructure/supabase/repositories/supabase-chat-catch-up.repository';
 import { SupabaseChapterAuditLogRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-audit-log.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { SupabaseRoleRepository } from '../../infrastructure/supabase/repositories/supabase-role.repository';
 import { SupabaseUserRepository } from '../../infrastructure/supabase/repositories/supabase-user.repository';
 import { ASK_DIAGNOSTICS_REPOSITORY } from '#domain/repositories/ask-diagnostics.repository.interface';
 import { ASK_HISTORY_REPOSITORY } from '#domain/repositories/ask-history.repository.interface';
+import { BACKWORK_RESOURCE_REPOSITORY } from '#domain/repositories/backwork.repository.interface';
+import { CHAT_MEMBER_BLOCK_REPOSITORY } from '#domain/repositories/chat-moderation.repository.interface';
+import { CHAT_CATCH_UP_REPOSITORY } from '#domain/repositories/chat-catch-up.repository.interface';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -49,6 +56,7 @@ import { AiConsentModule } from '../ai-consent/ai-consent.module';
 import { AiModule } from '../ai/ai.module';
 import { AskConversationToolsModule } from '../ask-conversation-tools/ask-conversation-tools.module';
 import { AskObserveModule } from '../ask-observe/ask-observe.module';
+import { ChannelAccessModule } from '../channel-access/channel-access.module';
 import { ChapterAgentToolsModule } from './chapter-agent-tools.module';
 import { CorpusModule } from '../corpus/corpus.module';
 import { EventModule } from '../event/event.module';
@@ -98,6 +106,8 @@ import { TaskModule } from '../task/task.module';
     AskConversationToolsModule,
     ChapterAgentToolsModule,
     AskObserveModule,
+    // Ask History's check on each open (#7425): the channel read check.
+    ChannelAccessModule,
   ],
   controllers: [
     AskController,
@@ -114,6 +124,20 @@ import { TaskModule } from '../task/task.module';
     AskDiagnosticsService,
     AskDiagnosticsSweepService,
     AskHistoryService,
+    // What a kept answer read, asked again as its owner on each open (#7425).
+    AskHistoryAccessService,
+    {
+      provide: CHAT_CATCH_UP_REPOSITORY,
+      useClass: SupabaseChatCatchUpRepository,
+    },
+    {
+      provide: CHAT_MEMBER_BLOCK_REPOSITORY,
+      useClass: SupabaseChatMemberBlockRepository,
+    },
+    {
+      provide: BACKWORK_RESOURCE_REPOSITORY,
+      useClass: SupabaseBackworkResourceRepository,
+    },
     AskHistorySweepService,
     // Dictation's cleanup (#5276): the gateway alone, nothing stored.
     AskDictationService,

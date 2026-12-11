@@ -591,6 +591,11 @@ export class EventService {
         check_in_opens_minutes:
           input.check_in_opens_minutes ?? DEFAULT_CHECK_IN_OPENS_MINUTES,
         event_type_id: input.event_type_id ?? null,
+        // Only when the create names one, so a create never depends on
+        // the column being there (#7689).
+        ...(input.shows_in_channel_id
+          ? { shows_in_channel_id: input.shows_in_channel_id }
+          : {}),
         created_by: input.created_by ?? null,
         // The series head only: its occurrences are written with none.
         ...(input.client_message_id
@@ -1071,7 +1076,10 @@ export class EventService {
     return this.rewriteAgenda(id, chapterId, (event) => {
       const agenda = event.agenda ?? [];
       if (agenda.some((entry) => entry.id === item.id)) return null;
-      assertAgendaOpen(event.start_time, now);
+      // New business stays open once the meeting has started (#6478).
+      if (item.section !== 'new_business') {
+        assertAgendaOpen(event.start_time, now);
+      }
       if (agenda.length >= EVENT_AGENDA_MAX) {
         throw new ConflictException(
           `An agenda holds at most ${EVENT_AGENDA_MAX} items.`,
@@ -1225,7 +1233,7 @@ function assertAgendaCurrent(sent: number, stored: number): void {
  * moving or rewording an item is a 409. `start` is the meeting's start as
  * this write leaves it, so a meeting moved later is open again.
  */
-function assertAgendaOpen(start: string, now: Date = new Date()): void {
+export function assertAgendaOpen(start: string, now: Date = new Date()): void {
   if (!agendaCheckOffOpen(start, now)) return;
   throw new ConflictException({
     code: 'event.agenda_locked',

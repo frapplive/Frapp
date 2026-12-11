@@ -78,6 +78,11 @@ chapter context is auto-resolved only when they hold exactly one membership (`re
 
 Below the guards, the API talks to Postgres with the **service-role key, which bypasses RLS**. So for
 almost every table the _API is the enforcing layer_ and RLS is a default-deny backstop. See §4.
+_(2026-12-11, #7606, PROOF ONLY: an API run with `RESOURCES_READ_PATH=b` also reads the documents and
+folder lists over a direct Postgres connection as `resources_reader`, a read-only role whose
+`using (true)` SELECT policies admit every row of the columns it is granted, so its reads are scoped by
+the statement's `chapter_id` matching, as the service role's are. Removed, or written up here, once
+Paul picks a way on #7606.)_
 
 ### The four tenancy-proof idioms
 
@@ -282,7 +287,7 @@ does, so publishing these three would have opened them to direct browser reads a
 enforcing layer out of the API. Topics are authorised by `realtime_messages_scoped_select` on
 `realtime.messages` (§ "The policies that do exist").
 
-### The policies that do exist (11 statements)
+### The policies that do exist (20 statements)
 
 **Counting convention.** `11` counts individual policy _statements_ — rows in `pg_policies` — not
 rows in the table below, several of which name two policies each. That ambiguity is what let the
@@ -296,9 +301,16 @@ adds a second `realtime` policy, so the expected hosted figure was **10 + 2 = 12
 `20261117174649` (#4839) drops `chat_notification_preferences_select_own`, so it was **8 + 2 = 10**.
 The promotion log records that migration as applied; the hosted catalog has not been re-read since
 2026-08-27 (unverified). `20261124203152` (#5933, not yet promoted) adds `auth_admin_can_read_chapters`,
-making it **9 + 2 = 11**, the count the heading and the PGlite check carry now.
+making it **9 + 2 = 11**. `20261211033614` (#7606, PROOF ONLY, not promoted) adds nine
+`resources_reader_select` policies, one each on `members`, `users`, `chapters`, `roles`,
+`chapter_groups`, `chapter_documents`, `chapter_document_folders`, `meetings` and `events`, making it
+**18 + 2 = 20**, the count the heading and the PGlite check carry now. They are `using (true)` for
+`resources_reader` alone, a server-side role no PostgREST request can assume (`authenticator` is not a
+member), so they widen nothing for a client; the PGlite checks exempt them as they do
+`supabase_auth_admin`'s (`SERVER_ONLY_ROLES` in `scripts/pglite/rls-smoke.mjs`). If Way B loses the
+pick they are dropped and these counts go back to 11.
 
-The PGlite CI substrate sees **9**, every `public` one. The two absences are schema-gated rather
+The PGlite CI substrate sees **18**, every `public` one. The two absences are schema-gated rather
 than drift: `realtime.messages` needs a `realtime` schema PGlite does not have.
 `auth_admin_can_read_users`, `auth_admin_can_read_members` and (since #5933) `auth_admin_can_read_chapters`, created only inside
 `if exists (select 1 from pg_roles where rolname = 'supabase_auth_admin')`

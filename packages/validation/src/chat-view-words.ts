@@ -42,11 +42,21 @@ export const MESSAGE_MENU_WORDS = {
   copyLink: "Copy link",
   /** Asks where, then opens that conversation with the message waiting (#6524). */
   forward: "Forward",
+  /** Puts the message's words on the channel's next meeting's agenda (#7689). */
+  addToAgenda: "Add to agenda",
   /** Opens when to be reminded of the message; only you see it (R6Menu). */
   remindMe: "Remind me",
   /** The last row under Remind me: your own day and time. */
   remindPick: "Pick a day and time",
   report: "Report",
+  /** Opens the flags (#3921): Important first, then the lighter ones. */
+  flag: "Flag",
+  /** Takes a flag off, at the foot of Flag's choices. */
+  removeFlag: "Remove flag",
+  /** Puts `@Name` for the sender in the composer's draft. */
+  mention: "Mention",
+  /** The sender takes the link card off their message (#4806). */
+  removePreview: "Remove preview",
   edit: "Edit",
   delete: "Delete",
   /** The menu's name, for a screen reader. */

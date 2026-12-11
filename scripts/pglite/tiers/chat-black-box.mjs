@@ -9,7 +9,7 @@ import {
   setAuth,
   signedIn,
 } from "../probe.mjs";
-import { AUTH_ADMIN_ONLY } from "../rls-smoke.mjs";
+import { SERVER_ONLY_ROLES } from "../rls-smoke.mjs";
 import { readSeeded } from "../chat-read-enforcement.mjs";
 
 // ─── BLACK-BOX policy enforcement (FRA-38) ──────────────────────────────────
@@ -27,7 +27,9 @@ import { readSeeded } from "../chat-read-enforcement.mjs";
 // A permissive `using (true)` policy of ANY command shape (FOR SELECT or FOR
 // ALL), a neutered predicate, or a dropped policy all change these counts, and
 // none of them can be papered over by how the expression is spelled.
-console.log("\n=== chat_message_actions policy enforcement (black-box, SET ROLE) ===");
+console.log(
+  "\n=== chat_message_actions policy enforcement (black-box, SET ROLE) ===",
+);
 if (readSeeded) {
   try {
     await db.exec(`
@@ -109,14 +111,37 @@ if (readSeeded) {
     // would still total 5 here and stay green, which is the whole failure this
     // tier exists to catch.
     const BLACKBOX = [
-      { name: "member sees every action row in channels they can read (all but the empty-gated one)", as: signedIn(F.userAAuth),
-        visible: [F.msgPublic, F.msgPrivate, F.msgDM, F.msgRoleGated, F.msgGroupDM] },
-      { name: "cross-chapter reader sees only their own chapter's row (tenant boundary holds at the table)", as: signedIn(F.userBAuth),
-        visible: [F.msgPublicB] },
-      { name: "chapter member sees only PUBLIC, not PRIVATE/DM/gated (incl. empty-gated)", as: signedIn(F.userCAuth),
-        visible: [F.msgPublic] },
-      { name: "no JWT (null auth.uid()) sees nothing", as: NULL_SUB, visible: [] },
-      { name: "the anon key (role anon, no JWT) sees nothing", as: ANON_KEY, visible: [] },
+      {
+        name: "member sees every action row in channels they can read (all but the empty-gated one)",
+        as: signedIn(F.userAAuth),
+        visible: [
+          F.msgPublic,
+          F.msgPrivate,
+          F.msgDM,
+          F.msgRoleGated,
+          F.msgGroupDM,
+        ],
+      },
+      {
+        name: "cross-chapter reader sees only their own chapter's row (tenant boundary holds at the table)",
+        as: signedIn(F.userBAuth),
+        visible: [F.msgPublicB],
+      },
+      {
+        name: "chapter member sees only PUBLIC, not PRIVATE/DM/gated (incl. empty-gated)",
+        as: signedIn(F.userCAuth),
+        visible: [F.msgPublic],
+      },
+      {
+        name: "no JWT (null auth.uid()) sees nothing",
+        as: NULL_SUB,
+        visible: [],
+      },
+      {
+        name: "the anon key (role anon, no JWT) sees nothing",
+        as: ANON_KEY,
+        visible: [],
+      },
     ];
 
     for (const s of BLACKBOX) {
@@ -126,7 +151,6 @@ if (readSeeded) {
       );
       expectSet(s.name, probe, s.visible, label);
     }
-
 
     // ─── chat_message_actions: a block hides the blocked member's reactions (#2494)
     //
@@ -153,7 +177,9 @@ if (readSeeded) {
     // Scenario names are cited by `chat-read-surface-ledger.spec.ts` as the
     // proof for `chat_message_actions_select`, which that spec checks is still
     // a `name:` here. Rename one there too.
-    console.log("\n=== chat_message_actions block enforcement (black-box, SET ROLE) — #2494 ===");
+    console.log(
+      "\n=== chat_message_actions block enforcement (black-box, SET ROLE) — #2494 ===",
+    );
     await db.exec("savepoint block_tier;");
     try {
       const K = {
@@ -228,7 +254,12 @@ if (readSeeded) {
         {
           name: "a blocker reads none of a blocked member's reaction rows in that chapter, and keeps everything else",
           probe: blockerAfter,
-          visible: [K.blockedVote, K.blockedInChapB, K.otherReaction, K.blockerReaction],
+          visible: [
+            K.blockedVote,
+            K.blockedInChapB,
+            K.otherReaction,
+            K.blockerReaction,
+          ],
         },
         {
           name: "the blocked member still reads every row after being blocked (no oracle)",
@@ -236,7 +267,8 @@ if (readSeeded) {
           visible: ROW_IDS,
         },
       ];
-      for (const s of BLOCK_SCENARIOS) expectSet(s.name, s.probe, s.visible, rowLabel);
+      for (const s of BLOCK_SCENARIOS)
+        expectSet(s.name, s.probe, s.visible, rowLabel);
 
       // The helper takes no blocker parameter. Called over RPC it must answer
       // only about the caller's own list: userA learns nothing about userC's
@@ -244,21 +276,33 @@ if (readSeeded) {
       const HELPER_SCENARIOS = [
         {
           name: "chat_viewer_has_blocked answers true for the caller's own block in the message's chapter",
-          uid: F.userCAuth, actor: F.userAId, msg: F.msgPublic, expect: true,
+          uid: F.userCAuth,
+          actor: F.userAId,
+          msg: F.msgPublic,
+          expect: true,
         },
         {
           name: "chat_viewer_has_blocked answers false in another chapter (blocks are per chapter)",
-          uid: F.userCAuth, actor: F.userAId, msg: F.msgPublicB, expect: false,
+          uid: F.userCAuth,
+          actor: F.userAId,
+          msg: F.msgPublicB,
+          expect: false,
         },
         {
           name: "chat_viewer_has_blocked answers false to the blocked member asking about their blocker",
-          uid: F.userAAuth, actor: F.userCId, msg: F.msgPublic, expect: false,
+          uid: F.userAAuth,
+          actor: F.userCId,
+          msg: F.msgPublic,
+          expect: false,
         },
         {
           // userC holds the block in chapter A but is not in the DM. A true
           // here would tell them the message exists.
           name: "chat_viewer_has_blocked answers false for a message the caller cannot read (no existence oracle)",
-          uid: F.userCAuth, actor: F.userAId, msg: F.msgDM, expect: false,
+          uid: F.userCAuth,
+          actor: F.userAId,
+          msg: F.msgDM,
+          expect: false,
         },
       ];
       for (const s of HELPER_SCENARIOS) {
@@ -271,7 +315,9 @@ if (readSeeded) {
           console.log(`OK    ${s.name}`);
         } else {
           miss();
-          console.log(`MISS  ${s.name}\n        ↳ expected ${s.expect}, got ${got}`);
+          console.log(
+            `MISS  ${s.name}\n        ↳ expected ${s.expect}, got ${got}`,
+          );
         }
       }
     } catch (e) {
@@ -280,9 +326,10 @@ if (readSeeded) {
         `ERR   chat_message_actions block enforcement\n        ↳ ${String(e?.message ?? e).split("\n")[0]}`,
       );
     } finally {
-      await db.exec("rollback to savepoint block_tier; release savepoint block_tier;");
+      await db.exec(
+        "rollback to savepoint block_tier; release savepoint block_tier;",
+      );
     }
-
 
     // ─── chat_message_actions client writes (black-box, SET ROLE) ───────────
     //
@@ -299,7 +346,9 @@ if (readSeeded) {
     //   - a delete of your own reaction removes it, and of someone else's
     //     removes nothing.
     // Rolled back, so the tiers below see the seeded rows unchanged.
-    console.log("\n=== chat_message_actions client writes (black-box, SET ROLE) ===");
+    console.log(
+      "\n=== chat_message_actions client writes (black-box, SET ROLE) ===",
+    );
     await db.exec("savepoint write_tier;");
     try {
       const W = {
@@ -328,14 +377,38 @@ if (readSeeded) {
       // RETURNING makes Postgres apply the SELECT policy too, which would
       // refuse the DM and cross-chapter inserts in the write policy's place.
       const ownerCount = async (where) =>
-        (await db.query(`select count(*)::int as n from public.chat_message_actions where ${where}`)).rows[0].n;
+        (
+          await db.query(
+            `select count(*)::int as n from public.chat_message_actions where ${where}`,
+          )
+        ).rows[0].n;
 
       const refusedInserts = [
-        { name: "a member cannot insert their own reaction directly (the API writes it)", msg: F.msgPublic, type: "reaction:🔥" },
-        { name: "a member cannot insert a vote directly", msg: F.msgPublic, type: "vote" },
-        { name: "a member cannot insert a sign-up claim directly", msg: F.msgPublic, type: "signup" },
-        { name: "a member cannot insert a reaction on a DM they are not in", msg: F.msgDM, type: "reaction:🔥" },
-        { name: "a member cannot insert a reaction in another chapter", msg: F.msgPublicB, type: "reaction:🔥" },
+        {
+          name: "a member cannot insert their own reaction directly (the API writes it)",
+          msg: F.msgPublic,
+          type: "reaction:🔥",
+        },
+        {
+          name: "a member cannot insert a vote directly",
+          msg: F.msgPublic,
+          type: "vote",
+        },
+        {
+          name: "a member cannot insert a sign-up claim directly",
+          msg: F.msgPublic,
+          type: "signup",
+        },
+        {
+          name: "a member cannot insert a reaction on a DM they are not in",
+          msg: F.msgDM,
+          type: "reaction:🔥",
+        },
+        {
+          name: "a member cannot insert a reaction in another chapter",
+          msg: F.msgPublicB,
+          type: "reaction:🔥",
+        },
       ];
       for (const s of refusedInserts) {
         const probe = await probeAs(
@@ -350,7 +423,9 @@ if (readSeeded) {
           console.log(`OK    ${s.name}`);
         } else {
           miss();
-          console.log(`MISS  ${s.name}\n        ↳ the insert went through (${probe.failure ?? "no error"})`);
+          console.log(
+            `MISS  ${s.name}\n        ↳ the insert went through (${probe.failure ?? "no error"})`,
+          );
         }
       }
 
@@ -404,9 +479,10 @@ if (readSeeded) {
         `ERR   chat_message_actions client writes\n        ↳ ${String(e?.message ?? e).split("\n")[0]}`,
       );
     } finally {
-      await db.exec("rollback to savepoint write_tier; release savepoint write_tier;");
+      await db.exec(
+        "rollback to savepoint write_tier; release savepoint write_tier;",
+      );
     }
-
 
     // ─── chat_messages read enforcement (black-box, SET ROLE) — #977 ─────────
     //
@@ -436,7 +512,13 @@ if (readSeeded) {
       {
         who: "chapter member in member_ids holding chat:secret",
         as: signedIn(F.userAAuth),
-        visible: [F.msgPublic, F.msgPrivate, F.msgDM, F.msgRoleGated, F.msgGroupDM],
+        visible: [
+          F.msgPublic,
+          F.msgPrivate,
+          F.msgDM,
+          F.msgRoleGated,
+          F.msgGroupDM,
+        ],
       },
       {
         // The positive control is what makes this assertion mean anything. userB
@@ -475,7 +557,8 @@ if (readSeeded) {
       const total = await db.query(
         `select count(*)::int as n from public.chat_messages`,
       );
-      const name = "the message fixtures are the whole table (set assertions below are table-wide)";
+      const name =
+        "the message fixtures are the whole table (set assertions below are table-wide)";
       if (total.rows[0].n === ALL_MSG_IDS.length) {
         console.log(`OK    ${name}`);
       } else {
@@ -500,7 +583,6 @@ if (readSeeded) {
         label,
       );
     }
-
 
     // ─── chat_messages: the imported-archive exclusion (Discord import) ──────
     //
@@ -586,7 +668,10 @@ if (readSeeded) {
     ];
     const postLabel = (id) => (id === IMPORTED_MSG ? "IMPORTED" : label(id));
     for (const s of POST_ARCHIVE) {
-      const probe = await probeAs(s.as, `select id::text as id from public.chat_messages`);
+      const probe = await probeAs(
+        s.as,
+        `select id::text as id from public.chat_messages`,
+      );
       expectSet(
         `${s.who} still reads exactly ${s.visible.length} row(s) once an imported archive row exists`,
         probe,
@@ -609,7 +694,8 @@ if (readSeeded) {
     // excluded only as a side effect of `NULL <> uuid` being NULL — invisible,
     // and undone by the obvious null-safety "fix".
     {
-      const name = "unread counts skip imported rows but still count a live null-sender row";
+      const name =
+        "unread counts skip imported rows but still count a live null-sender row";
       await db.exec(`
         insert into chat_messages (id, channel_id, sender_id, author_name, kind, content)
         values ('a5a5a5a5-0000-4000-8000-00000000bbbb', '${F.chPublic}', null, 'Webhook Bot', 'text', 'live, no sender');
@@ -645,7 +731,9 @@ if (readSeeded) {
         console.log(`OK    ${name}`);
       } else {
         miss();
-        console.log(`MISS  ${name}\n        ↳ the kind rule leaked into the shared predicate`);
+        console.log(
+          `MISS  ${name}\n        ↳ the kind rule leaked into the shared predicate`,
+        );
       }
     }
 
@@ -689,7 +777,9 @@ if (readSeeded) {
     // is held, the rows exist when read as owner, the catalog carries no
     // client-reachable policy of any command shape, and only then that the
     // probe sees none of the rows.
-    console.log("\n=== members / financial_invoices / chat_notification_preferences default-deny (black-box, SET ROLE) ===");
+    console.log(
+      "\n=== members / financial_invoices / chat_notification_preferences default-deny (black-box, SET ROLE) ===",
+    );
     // Seeded in its own savepoint. A future NOT NULL column on
     // financial_invoices would otherwise raise straight past the header just
     // printed, into the tier-wide catch, and the log would show this heading
@@ -711,7 +801,9 @@ if (readSeeded) {
     } catch (e) {
       denySeeded = false;
       miss();
-      await db.exec("rollback to savepoint deny_seed; release savepoint deny_seed;");
+      await db.exec(
+        "rollback to savepoint deny_seed; release savepoint deny_seed;",
+      );
       console.log(
         `SKIP  default-deny tables — fixture seed failed, 0 of its assertions ran` +
           `\n        ↳ ${String(e?.message ?? e).split("\n")[0]}`,
@@ -726,16 +818,29 @@ if (readSeeded) {
     // uppercased one). A third addition would fail here, in a tier its author
     // never touched, with a message naming neither the seed block nor the
     // literal to bump.
-    const DENY_TABLES = ["members", "financial_invoices", "chat_notification_preferences"];
+    const DENY_TABLES = [
+      "members",
+      "financial_invoices",
+      "chat_notification_preferences",
+    ];
 
     const DENY_READERS = [
-      { who: "a chapter-A member reading their own chapter", as: signedIn(F.userAAuth) },
+      {
+        who: "a chapter-A member reading their own chapter",
+        as: signedIn(F.userAAuth),
+      },
       { who: "a chapter-B member (cross-tenant)", as: signedIn(F.userBAuth) },
-      { who: "a chapter-A member holding the '*' wildcard", as: signedIn(F.userDAuth) },
+      {
+        who: "a chapter-A member holding the '*' wildcard",
+        as: signedIn(F.userDAuth),
+      },
       // Null uid AND auth.role() = 'anon'. Stubbing only the uid would leave
       // this indistinguishable from a signed-in reader, which is how an
       // `auth.role() = 'anon'` policy stays invisible.
-      { who: "an anonymous reader (no JWT, auth.role() = 'anon')", as: ANON_CLAIM },
+      {
+        who: "an anonymous reader (no JWT, auth.role() = 'anon')",
+        as: ANON_CLAIM,
+      },
       { who: "the anon key (role anon, no JWT)", as: ANON_KEY },
     ];
 
@@ -765,7 +870,9 @@ if (readSeeded) {
         console.log(`OK    ${name}`);
       } else {
         miss();
-        console.log(`MISS  ${name}\n        ↳ every deny assertion below is vacuous for such a policy`);
+        console.log(
+          `MISS  ${name}\n        ↳ every deny assertion below is vacuous for such a policy`,
+        );
       }
     }
 
@@ -782,7 +889,9 @@ if (readSeeded) {
       const privName = `both probe roles hold SELECT on ${table} (so a zero-row read means RLS, not a missing grant)`;
       if (privileged.rows[0].ok !== true) {
         miss();
-        console.log(`MISS  ${privName}\n        ↳ skipping ${table}: its deny assertions would pass vacuously`);
+        console.log(
+          `MISS  ${privName}\n        ↳ skipping ${table}: its deny assertions would pass vacuously`,
+        );
         continue;
       }
       console.log(`OK    ${privName}`);
@@ -793,7 +902,9 @@ if (readSeeded) {
       const seedName = `${table} holds fixture rows as owner (the deny below has something to deny)`;
       if (seeded.rows[0].n < 1) {
         miss();
-        console.log(`MISS  ${seedName}\n        ↳ skipping ${table}: 0 rows, so denying them proves nothing`);
+        console.log(
+          `MISS  ${seedName}\n        ↳ skipping ${table}: 0 rows, so denying them proves nothing`,
+        );
         continue;
       }
       console.log(`OK    ${seedName} — ${seeded.rows[0].n} row(s)`);
@@ -811,9 +922,10 @@ if (readSeeded) {
       // These tables are supposed to carry NO policy a client role can reach,
       // in any command shape, so assert exactly that from the catalog — it
       // covers INSERT/UPDATE/DELETE/ALL without needing a write probe per
-      // command. A policy bound to `supabase_auth_admin` alone is excluded
-      // (AUTH_ADMIN_ONLY): that is a Supabase-internal role, not a client, and
-      // `members` legitimately carries one such policy.
+      // command. A policy bound to a server-only role is excluded
+      // (SERVER_ONLY_ROLES): `supabase_auth_admin` is a Supabase-internal role,
+      // not a client, and `members` legitimately carries one such policy, as it
+      // does one for `resources_reader` (#7606, PROOF ONLY).
       // `permissive = 'PERMISSIVE'` is not optional, and every sibling policy
       // check in this gate filters it for the same reason: a RESTRICTIVE policy
       // can only ever NARROW access, so flagging one would fail CI on a
@@ -825,7 +937,7 @@ if (readSeeded) {
            from pg_policies
           where schemaname = 'public' and tablename = '${table}'
             and permissive = 'PERMISSIVE'
-            and roles::text <> '${AUTH_ADMIN_ONLY}'`,
+            and roles::text not in (${[...SERVER_ONLY_ROLES].map((r) => `'${r}'`).join(", ")})`,
       );
       const anyCmdName = `${table} carries no client-reachable policy of ANY command (covers the write path)`;
       if (clientPolicies.rows.length === 0) {
@@ -841,7 +953,10 @@ if (readSeeded) {
       }
 
       for (const s of DENY_READERS) {
-        const probe = await probeAs(s.as, `select count(*)::int as n from public.${table}`);
+        const probe = await probeAs(
+          s.as,
+          `select count(*)::int as n from public.${table}`,
+        );
         const failure = probe.failure;
         const seen = probe.rows?.[0]?.n;
 
@@ -850,7 +965,9 @@ if (readSeeded) {
           miss();
           // Still a failure, not an excuse: the table is supposed to be
           // default-deny, and a policy that errors is a policy that exists.
-          console.log(`MISS  ${name}\n        ↳ the read raised instead: ${failure}`);
+          console.log(
+            `MISS  ${name}\n        ↳ the read raised instead: ${failure}`,
+          );
         } else if (seen === 0) {
           console.log(`OK    ${name}`);
         } else {

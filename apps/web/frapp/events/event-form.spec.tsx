@@ -1,4 +1,10 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -31,6 +37,13 @@ const state = vi.hoisted(() => ({
   target: null as unknown,
 }));
 
+vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
+  useShowsInOptions: () => [
+    { value: "auto", label: "The channel for who's invited" },
+    { value: "c-studio", label: "# studio" },
+  ],
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
@@ -123,11 +136,15 @@ describe("New event", () => {
       screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Alumni dinner",
     );
-    expect(main(EVENT_FORM_LABELS.create).getAttribute("aria-disabled")).toBeNull();
+    expect(
+      main(EVENT_FORM_LABELS.create).getAttribute("aria-disabled"),
+    ).toBeNull();
     // The type chip fills its points and stays pressed.
     await user.click(screen.getByRole("button", { name: /Social/ }));
     expect(
-      screen.getByRole("button", { name: /Social/ }).getAttribute("aria-pressed"),
+      screen
+        .getByRole("button", { name: /Social/ })
+        .getAttribute("aria-pressed"),
     ).toBe("true");
     // Who: Executive Board from the finder narrows it from Everyone.
     expect(screen.getByText("Everyone 47")).toBeTruthy();
@@ -155,12 +172,16 @@ describe("New event", () => {
       screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter",
     );
-    await user.click(screen.getByRole("button", { name: /Repeats, Does not repeat/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Repeats, Does not repeat/ }),
+    );
     await user.click(screen.getByRole("button", { name: /Repeats every/ }));
     await user.click(screen.getByRole("option", { name: "week" }));
     const days = screen.getByRole("group", { name: REPEAT_PANEL_WORDS.on });
     expect(within(days).getAllByRole("button")).toHaveLength(7);
-    expect(within(days).getByRole("button", { name: "Wednesday" })).toBeTruthy();
+    expect(
+      within(days).getByRole("button", { name: "Wednesday" }),
+    ).toBeTruthy();
     await user.keyboard("{Escape}");
     await user.click(main(EVENT_FORM_LABELS.create));
     await waitFor(() => expect(state.createEvent).toHaveBeenCalled());
@@ -211,16 +232,22 @@ describe("Edit", () => {
     state.target = repeating();
     const onSaved = vi.fn();
     render(<EditEventPane eventId="e1" onClose={vi.fn()} onSaved={onSaved} />);
-    const where = screen.getByRole("textbox", { name: EVENT_FORM_LABELS.where });
+    const where = screen.getByRole("textbox", {
+      name: EVENT_FORM_LABELS.where,
+    });
     await user.clear(where);
     await user.type(where, "Room 204");
     await user.click(main(EVENT_FORM_LABELS.save));
     const dialog = await screen.findByRole("dialog", {
       name: EVENT_FORM_WORDS.seriesTitle,
     });
-    expect(within(dialog).getByText("Chapter repeats every week.")).toBeTruthy();
+    expect(
+      within(dialog).getByText("Chapter repeats every week."),
+    ).toBeTruthy();
     await user.click(
-      within(dialog).getByRole("radio", { name: EVENT_FORM_WORDS.seriesUpcoming }),
+      within(dialog).getByRole("radio", {
+        name: EVENT_FORM_WORDS.seriesUpcoming,
+      }),
     );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -245,7 +272,9 @@ describe("New task", () => {
   it("is grey until it has a name and someone, and won't repeat for several", async () => {
     const user = userEvent.setup();
     render(<NewTaskPane onClose={vi.fn()} />);
-    expect(main(TASK_FORM_LABELS.give).getAttribute("aria-disabled")).toBe("true");
+    expect(main(TASK_FORM_LABELS.give).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     await user.type(
       screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
       "Take out the recycling",
@@ -254,12 +283,16 @@ describe("New task", () => {
     await user.click(screen.getByRole("checkbox", { name: /Devin Okafor/ }));
     await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
     await user.click(main("Done"));
-    await user.click(screen.getByRole("button", { name: /Repeats, Does not repeat/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Repeats, Does not repeat/ }),
+    );
     await user.click(screen.getByRole("button", { name: /Repeats every/ }));
     await user.click(screen.getByRole("option", { name: "week" }));
     await user.keyboard("{Escape}");
     await user.click(main(TASK_FORM_LABELS.give));
-    expect(await screen.findByText(TASK_FORM_WORDS.noRepeatForMany)).toBeTruthy();
+    expect(
+      await screen.findByText(TASK_FORM_WORDS.noRepeatForMany),
+    ).toBeTruthy();
     expect(state.createTask).not.toHaveBeenCalled();
   });
 });
@@ -291,7 +324,9 @@ describe("Edit's This event", () => {
     const onSaved = vi.fn();
     const onClose = vi.fn();
     render(<EditEventPane eventId="e1" onClose={onClose} onSaved={onSaved} />);
-    const where = screen.getByRole("textbox", { name: EVENT_FORM_LABELS.where });
+    const where = screen.getByRole("textbox", {
+      name: EVENT_FORM_LABELS.where,
+    });
     await user.clear(where);
     await user.type(where, "Room 204");
     await user.click(main(EVENT_FORM_LABELS.save));
