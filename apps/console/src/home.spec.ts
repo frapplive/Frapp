@@ -422,8 +422,8 @@ describe("the old Hub landing (#6948), and what waits on the reader on Work (#71
     // Starting agents shows every account, with the row's one state from the same rule (facts.ts `accountState`).
     const settings = await json<AccountsData>("/settings/accounts.json");
     const said = (label: string) => settings.accounts.find((row) => row.label === `Account ${label}`)?.lines.map((line) => line.text).join(" ") ?? "";
-    expect(said("B")).toContain("Saved prompt has not reported a version");
-    expect(said("A")).toContain("Runs the current prompt");
+    expect(said("B")).toContain("prompt has not reported a version");
+    expect(said("A")).toContain("current prompt");
     expect(said("F")).toContain("Anthropic did not take the token. Make a new one in this account.");
     expect(said("E")).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
     expect(settings.accounts.filter((row) => row.word === "Needs setup").map((row) => row.label)).toEqual(expect.arrayContaining(["Account B", "Account C", "Account E", "Account F"]));

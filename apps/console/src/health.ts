@@ -154,7 +154,12 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
         needs?.words,
         sourceWords(state, facts.limits.get(key) ?? null),
         meter.readAt ? `Usage read ${agoWords(new Date(meter.readAt), now)}` : null,
-        model ? `Its agents run on ${model}` : null,
+        // An account with a deep task (#7010) says what each of its two tasks runs on.
+        account.deep
+          ? `Standard agents run on ${facts.tasks?.get(taskKey(account.githubId, account.label, "standard")) ?? "a model not reported yet"}; deep ones on ${facts.tasks?.get(taskKey(account.githubId, account.label, "deep")) ?? "a model not reported yet"}`
+          : model
+            ? `Its agents run on ${model}`
+            : null,
         state.state === "out_of_usage" ? null : next || null,
         lost ? `${plural(lost, "start", "starts")} lost to it in the last ${LOST_DAYS} days: never picked up` : null,
       ]
@@ -234,6 +239,8 @@ export interface AccountFacts {
   paused?: ReadonlyMap<string, number>;
   /** The model its newest agent said it runs on, as people say it (#7129), by `githubId\nlabel`. */
   models?: ReadonlyMap<string, string>;
+  /** The same per task (#7010), by `taskKey`: read so an account with a deep task says what each runs on. */
+  tasks?: ReadonlyMap<string, string>;
   /** Agents running in it now, paused ones too (queue.ts `runningStarts`), by `githubId\nlabel`. */
   running?: ReadonlyMap<string, number>;
   /** Each account's 5-hour pace (pacing.ts `readPacing`); absent where the caller read none. */
@@ -244,11 +251,27 @@ export interface AccountFacts {
 export const MODEL_DAYS = 3;
 
 /**
+ * What each of an account's tasks runs on (#7010), as its agents said it on check_in: the newest model a session a
+ * start of that task became (the session that read its steps) reported, within MODEL_DAYS, as people say it. By
+ * `githubId\nlabel\ndepth`; a task none of whose agents said is absent.
+ */
+const TASK_MODELS =
+  "select distinct on (s.account_github_id, s.account_label, s.depth) s.depth, s.account_github_id as github_id, s.account_label as label, g.model " +
+  "from console.agent_starts s join console.agent_sessions g on g.id = s.bound_session where g.model is not null and g.checked_in_at > $1 " +
+  "order by s.account_github_id, s.account_label, s.depth, g.checked_in_at desc";
+export async function taskModels(db: Db, now: Date): Promise<Map<string, string>> {
+  const { rows } = await db.query<{ github_id: string | number; label: string; depth: string; model: string }>(TASK_MODELS, [new Date(now.getTime() - MODEL_DAYS * 86_400_000)]);
+  return new Map(rows.map((row) => [taskKey(Number(row.github_id), row.label, row.depth), modelWords(row.model)]));
+}
+/** The key `taskModels` reads by. */
+export const taskKey = (githubId: number, label: string, depth: string) => `${githubId}\n${label}\n${depth}`;
+
+/**
  * The facts the tab adds to starting's own read, in two queries read side by side: each account's limit report, its
  * lost starts this week, its last meter reading and the meter's stop lines in one; the model its agents said in the other.
  */
 export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
-  const [{ rows }, { rows: said }] = await Promise.all([
+  const [{ rows }, { rows: models_ }] = await Promise.all([
     db.query<{ kind: "l" | "s" | "m" | "c"; github_id: string | number; label: string; hit_at: Date | null; by: string | null; by_agent: boolean | null; lost: string | number | null; limits: unknown }>(
     "select 'l' as kind, github_id, label, hit_at, set_by_login as by, by_agent, null::bigint as lost, null::jsonb as limits from console.account_limits " +
       "union all " +
@@ -259,13 +282,16 @@ export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
       "select 'c', 0, key, null, null, null, null, value from console.settings where key = $3",
     [NEVER_PICKED_UP, new Date(now.getTime() - LOST_DAYS * 86_400_000), METER_STOPS_KEY],
     ),
-    // The newest model an agent of each account said, within MODEL_DAYS (#7129).
-    db.query<{ github_id: string | number; label: string; model: string }>(
-      "select distinct on (k.github_id, k.label) k.github_id, k.label, g.model from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
-        "where g.model is not null and g.checked_in_at > $1 order by k.github_id, k.label, g.checked_in_at desc",
+    // The newest model an agent of each account said, within MODEL_DAYS (#7129), and of each of its tasks (#7010), in one read.
+    db.query<{ depth: string | null; github_id: string | number; label: string; model: string }>(
+      "(select distinct on (k.github_id, k.label) null::text as depth, k.github_id, k.label, g.model from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
+        "where g.model is not null and g.checked_in_at > $1 order by k.github_id, k.label, g.checked_in_at desc) " +
+        `union all (${TASK_MODELS})`,
       [new Date(now.getTime() - MODEL_DAYS * 86_400_000)],
     ),
   ]);
+  const said = models_.filter((row) => row.depth === null);
+  const tasks = new Map(models_.flatMap((row) => (row.depth === null ? [] : [[taskKey(Number(row.github_id), row.label, row.depth), modelWords(row.model)] as const])));
   const limits = new Map<string, LimitSaid>();
   const lost = new Map<string, number>();
   const meters = new Map<string, MeterSaid>();
@@ -278,5 +304,5 @@ export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
     if (row.kind === "m" && row.hit_at) meters.set(key, { readAt: new Date(row.hit_at), limits: Array.isArray(row.limits) ? (row.limits as MeterLimit[]) : [] });
   }
   const models = new Map(said.map((row) => [`${Number(row.github_id)}\n${row.label}`, modelWords(row.model)]));
-  return { limits, lost, meters, stops, models };
+  return { limits, lost, meters, stops, models, tasks };
 }

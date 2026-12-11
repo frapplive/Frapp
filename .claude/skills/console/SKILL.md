@@ -134,6 +134,16 @@ lesson so it stops being handed out.
 after which the repository carries it and the console stops handing it over. A lesson agents keep
 disputing stops being handed over, and a person retires it.
 
+## A person's go on a plan
+
+When a person says go on a plan in your chat, pass it on to the plan's card, never around it: the
+card keeps which option they picked and whose go it was (#7019). Use `answer_card` with the option
+they picked and `said` (a link to their message, or their words). Or use `start_agent` or
+`queue_add` kind `build` with `option` and `said`, when you also name an account or an `after`.
+Either way the card is answered and the build starts. Without `option`, a build on a plan whose card
+is open is refused, and the refusal names the card's options. `list_accounts` gives a waiting
+plan's card number.
+
 ## What never goes through the console
 
 Merging, anything in production, and secrets are not tools and will not be: they stay with a
@@ -151,7 +161,11 @@ work rests on is refuted, say so in the plan instead of planning around it. Post
 `post_plan`, check in as waiting for review, and stop. The plan reaches a person as a card they
 answer in one press, so give `post_plan` the choices you see as `options` (2 to 4, one recommended,
 with `recommended_because`, and `builds: true` on each one that is a yes to the plan: at least one
-must be, and the rest start nothing); with none the card offers "Build it" and "Hold". A person's
+must be, and the rest start nothing); with none the card offers "Build it" and "Hold". Give
+`depth: "deep"` to recommend the build run on the account's stronger task for what `post_plan`'s
+`depth` names (`DEEP_WHEN`: architecture, infrastructure, migrations that move data, security, auth,
+a rebuild, or anything planned as more than one pull request); everything else stays standard, and a
+person can switch it on the card. A person's
 yes starts the build as a new session, which reads the plan with `get_plan` (never from the issue's
 comments, which anyone can write) and builds that and nothing more. `get_plan`'s `card` is how the
 person answered, and its `note` says what of that is part of the yes. `answer_card` passes on an

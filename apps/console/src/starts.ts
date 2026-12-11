@@ -116,7 +116,46 @@ export function sealKey(secret: string): Buffer {
   return deriveKey(secret, "agent-start-token/v1");
 }
 
-const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n${label}\n${url}`;
+/**
+ * What a token is sealed to: its account, its address and, for a deep task (#7010), its depth. A standard token is bound
+ * as it was before depths, so every token stored then still opens; a deep one moved into the standard row, or back,
+ * does not.
+ */
+const boundTo = (githubId: number, label: string, url: string, depth: Depth = "standard") => `${githubId}\n${label}\n${url}${depth === "deep" ? "\ndeep" : ""}`;
+
+// ── Depth ────────────────────────────────────────────────────────────────────
+
+/**
+ * How hard a start thinks (#7010). Anthropic's start takes only words, and the model and effort belong to the saved
+ * task, so a deep start fires a second saved task in the same Claude account, one its person set up on a stronger
+ * model. Everything else about the account (its hour, its usage, whether it picks up starts) is the account's.
+ */
+export const DEPTHS = ["standard", "deep"] as const;
+export type Depth = (typeof DEPTHS)[number];
+export const isDepth = (value: unknown): value is Depth => value === "standard" || value === "deep";
+
+/** The kinds that may run deep: a plan, a build, a resume of either (which keeps its start's depth), and a test of the deep task. Every other kind is standard. */
+const MAY_BE_DEEP: ReadonlySet<AnyKind> = new Set<AnyKind>(["plan", "build", "resume", "test"]);
+
+/** When a plan should recommend deep, as post_plan and the console skill say it: the one rule. */
+export const DEEP_WHEN = "architecture, infrastructure, migrations that move data, security, auth, a rebuild, or anything planned as more than one pull request";
+
+/** Why a deep start is refused in an account without a deep task, or when no account has one. It never falls back to standard. */
+export const noDeepWords = (label: string | null) =>
+  label ? `${label} has no deep task. Add one in Settings, Starting agents.` : "No Claude account has a deep task yet. Add one in Settings, Starting agents.";
+
+/** The deep task of an account, when its person stored one: what `Account` says of the standard task, said of it. */
+export interface DeepTask {
+  setAt: Date;
+  promptSeenAt: Date | null;
+  promptVersion: number | null;
+  refusedFor: string | null;
+}
+
+/** The facts of one of an account's tasks; null for a deep task never stored. */
+export type TaskFacts = Pick<Account, "setAt" | "promptSeenAt" | "promptVersion" | "refusedFor">;
+export const taskOf = (account: Account, depth: Depth): TaskFacts | null =>
+  depth === "deep" ? (account.deep ?? null) : account.ready ? { setAt: account.setAt, promptSeenAt: account.promptSeenAt, promptVersion: account.promptVersion, refusedFor: account.refusedFor } : null;
 
 // ── What is stored ───────────────────────────────────────────────────────────
 
@@ -493,6 +532,8 @@ export interface Account {
   signedIn: boolean;
   /** Why the newest start made since its address was stored failed, when only storing the address or its token again puts it right (a 401, no task at the address, a token that can no longer be read); else null. */
   refusedFor: string | null;
+  /** Its deep task (#7010), when its person stored one; every field above it is the standard task's or the account's. Absent is none. */
+  deep?: DeepTask | null;
 }
 
 export interface StartRow {
@@ -512,6 +553,8 @@ export interface StartRow {
   reason: string | null;
   sessionUrl: string | null;
   at: Date;
+  /** Which of the account's tasks it fired (#7010). */
+  depth: Depth;
 }
 
 export interface Plan {
@@ -527,6 +570,8 @@ export interface Plan {
   card: number | null;
   /** Where it stands while it waits to be built (plan-standing.ts): only `waits` is on a person. */
   standing: PlanStanding;
+  /** The depth it recommends for its build (#7010); its build runs at it unless the yes picks another. */
+  depth: Depth;
 }
 
 /**
@@ -648,6 +693,12 @@ export interface StartAsk {
    * even if its 5-hour window may fill before its agents finish (pacing.ts). Absent, pacing holds.
    */
   pace?: false;
+  /**
+   * Which of the account's tasks to fire (#7010). Left out: a build runs at the depth its plan recommended, a resume at
+   * the depth of the start it picks up, a test of the standard task, and everything else standard. Only a plan, a build,
+   * a resume and a test may be deep; a deep start goes only to an account with a deep task, and never falls back.
+   */
+  depth?: Depth | null;
 }
 
 /** The kinds the start queue takes (queue.ts): every kind but a test. */
@@ -680,12 +731,15 @@ export interface Started {
   kind: AnyKind;
   issue: number | null;
   sessionUrl: string | null;
+  depth: Depth;
 }
 
 /** A start as its own agent reads it with get_start: its kind, the fixed steps for it, and the ids it carries. */
 export interface StartSteps {
   start: number;
   kind: AnyKind;
+  /** Which of the account's tasks it fired (#7010). */
+  depth: Depth;
   /** The console's fixed steps for that kind (START_STEPS). */
   steps: string;
   issue: number | null;
@@ -750,19 +804,20 @@ export interface Starts {
   /** How many accounts can be started, for a page that shows only the number. */
   readyCount(): Promise<number>;
   /** Stores, or replaces, the start address of one of this person's own connections. */
-  setAddress(who: Actor, label: string, url: string, token: string): Promise<void>;
-  removeAddress(who: Actor, label: string): Promise<boolean>;
+  setAddress(who: Actor, label: string, url: string, token: string, depth?: Depth): Promise<void>;
+  /** Removes one task's address; removing the standard one removes the deep one too, since a deep start goes only where the account can be started. */
+  removeAddress(who: Actor, label: string, depth?: Depth): Promise<boolean>;
   start(ask: StartAsk): Promise<Started>;
   recent(limit?: number): Promise<StartRow[]>;
   /** The newest test start of the start address an account has now, for the setup's last step. */
-  lastTest(who: Pick<Actor, "githubId">, label: string): Promise<StartRow | null>;
+  lastTest(who: Pick<Actor, "githubId">, label: string, depth?: Depth): Promise<StartRow | null>;
   /** The starts made for one issue, newest first. */
   forIssue(issue: number, limit?: number): Promise<StartRow[]>;
   /**
    * Records a plan an agent posted on an issue, with its words; an earlier one still waiting there is replaced,
    * and its card withdrawn. With `card`, the plan's card is written in the same step. Answers the plan's number.
    */
-  planPosted(issue: number, body: string, by: { githubId: number; login: string; label: string; session: string | null }, card?: PlanCard): Promise<number>;
+  planPosted(issue: number, body: string, by: { githubId: number; login: string; label: string; session: string | null }, card?: PlanCard, depth?: Depth): Promise<number>;
   plansWaiting(limit?: number): Promise<Plan[]>;
   planFor(issue: number): Promise<Plan | null>;
   /** The plan waiting on each of these issues, by issue: one query (a Hub answer's next steps). */
@@ -802,10 +857,11 @@ interface StartRecord {
   reason: string | null;
   session_url: string | null;
   created_at: Stamp;
+  depth: Depth;
 }
 
 const START_SELECT =
-  "select s.id, s.account_label, s.account_login, s.kind, s.issue, s.message, i.title, s.by_login, c.label as by_label, s.outcome, s.reason, s.session_url, s.created_at " +
+  "select s.id, s.account_label, s.account_login, s.kind, s.issue, s.message, i.title, s.by_login, c.label as by_label, s.outcome, s.reason, s.session_url, s.created_at, s.depth " +
   "from console.agent_starts s " +
   "left join console.agent_connections c on c.id = s.by_connection_id " +
   "left join console.github_items i on i.number = s.issue ";
@@ -824,6 +880,7 @@ const toStartRow = (row: StartRecord): StartRow => ({
   reason: row.reason,
   sessionUrl: row.session_url,
   at: date(row.created_at),
+  depth: row.depth === "deep" ? "deep" : "standard",
 });
 
 interface PlanRecord extends StandingRecord {
@@ -836,9 +893,10 @@ interface PlanRecord extends StandingRecord {
   posted_at: Stamp;
   state: Plan["state"];
   card: string | number | null;
+  depth: Depth | null;
 }
 const PLAN_COLUMNS =
-  "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state, " +
+  "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state, p.depth, " +
   `(select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card, ${STANDING_COLUMNS}`;
 const PLAN_FROM = `from console.agent_plans p left join console.github_items i on i.number = p.issue ${STANDING_JOIN}`;
 const PLAN_SELECT = `select ${PLAN_COLUMNS} ${PLAN_FROM}`;
@@ -853,6 +911,7 @@ const toPlan = (row: PlanRecord): Plan => ({
   state: row.state,
   card: row.card === null || row.card === undefined ? null : Number(row.card),
   standing: standingOf(row),
+  depth: row.depth === "deep" ? "deep" : "standard",
 });
 
 /**
@@ -899,7 +958,8 @@ const METER_OUT = (now: string) =>
   `and (e->>'resetsAt' is null or (e->>'resetsAt')::timestamptz > ${now}))`;
 const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string) => {
   const untaken =
-    "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
+    // The standard task's starts (#7010): a deep task that never picks up does not make the account look silent to standard starts.
+    "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.depth = 'standard' and s.taken_at is null " +
     `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
     `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)`;
   return (
@@ -910,23 +970,27 @@ const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string)
 };
 /** The newest test start in the account since `oldest` (SILENT_HOURS ago: an older one cannot change `nextTest`), whatever came of it. */
 const LAST_TEST = (oldest: string) =>
-  `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.created_at > ${oldest}) as last_test`;
+  `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.depth = 'standard' and s.created_at > ${oldest}) as last_test`;
 /** The newest build Anthropic took that no session has, made after `oldest` (BUILD_HOLD_MINUTES ago) with nothing from the account checked in since (`nextTest`). */
 const BUILD_UNTAKEN = (oldest: string) =>
-  "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'build' " +
+  "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'build' and s.depth = 'standard' " +
   `and s.outcome = 'started' and s.taken_at is null and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as build_untaken`;
 /** A test that may still check in (`nextTest`): one that reached Anthropic, or may have, made after `oldest`, untaken, with nothing from the account checked in since. */
 const TEST_OUT = (oldest: string) =>
-  "exists (select 1 from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' " +
+  "exists (select 1 from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.depth = 'standard' " +
   `and ${COUNTED} and s.taken_at is null and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as test_out`;
 /** Signed in (#6879): an open connection still holds a live access token, or a refresh token not yet spent (agent-door.ts sweeps the expired). */
 const SIGNED_IN = (now: string) =>
   "exists (select 1 from console.agent_tokens t join console.agent_connections k on k.id = t.connection_id where k.github_id = c.github_id and k.label = c.label " +
   `and k.revoked_at is null and t.expires_at > ${now} and (t.kind = 'access' or (t.kind = 'refresh' and t.used_at is null))) as signed_in`;
-/** Why the newest start since the address was stored failed, or null when it did not (or none was made): `refusedFor` reads it. */
-const LAST_REASON =
+/** Why the newest start of a task (its address `a`, or `d` for the deep one) since it was stored failed, or null when it did not (or none was made): `refusedFor` reads it. */
+const LAST_REASON = (address = "a", depth: Depth = "standard", as = "last_reason") =>
   "(select case when s.outcome = 'failed' then s.reason end from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label " +
-  "and s.created_at >= a.set_at order by s.created_at desc, s.id desc limit 1) as last_reason";
+  `and s.depth = '${depth}' and s.created_at >= ${address}.set_at order by s.created_at desc, s.id desc limit 1) as ${as}`;
+/** The address joins: `a` the standard task's, `d` the deep one's (#7010). */
+const ADDRESS_JOINS =
+  "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label and a.depth = 'standard' " +
+  "left join console.agent_start_addresses d on d.github_id = c.github_id and d.label = c.label and d.depth = 'deep' ";
 /** The account's newest check-in, over every connection it has had: a session of a connection ended since still checked in. */
 const LAST_CHECK_IN =
   "left join lateral (select max(g.checked_in_at) as at from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id where k.github_id = c.github_id and k.label = c.label) ci on true";
@@ -961,18 +1025,22 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
     build_untaken: Stamp | null;
     signed_in: boolean;
     last_reason: string | null;
+    deep_set_at: Stamp | null;
+    deep_prompt_seen_at: Stamp | null;
+    deep_prompt_version: number | null;
+    deep_last_reason: string | null;
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
-    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, coalesce(m.read_at > $8, false) as meter_read, ci.at as last_check_in, " +
+    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, d.set_at as deep_set_at, d.prompt_seen_at as deep_prompt_seen_at, d.prompt_version as deep_prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, coalesce(m.read_at > $8, false) as meter_read, ci.at as last_check_in, " +
       `${SILENT_SINCE("$3", "$4", "$8", "$5")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
       "where k.github_id = c.github_id and k.label = c.label and k.revoked_at is null and g.checked_in_at >= $2 and g.state in ('starting', 'working') and g.working_on is not null " +
       // Work that is over is not work (facts.ts `isFinished`): its issue closed, or a pull request made from its branch or closing it merged or closed.
-      `and ${WORK_NOT_OVER}) as working, ${SIGNED_IN("$5")}, ${LAST_REASON} ` +
+      `and ${WORK_NOT_OVER}) as working, ${SIGNED_IN("$5")}, ${LAST_REASON()}, ${LAST_REASON("d", "deep", "deep_last_reason")} ` +
       "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
-      "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
+      ADDRESS_JOINS +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
       "left join console.account_meters m on m.github_id = c.github_id and m.label = c.label " +
       `${LAST_CHECK_IN} ` +
@@ -1004,6 +1072,14 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
       buildUntakenAt: row.build_untaken ? date(row.build_untaken) : null,
       signedIn: row.signed_in,
       refusedFor: refusedFor(row.last_reason),
+      deep: row.deep_set_at
+        ? {
+            setAt: date(row.deep_set_at),
+            promptSeenAt: row.deep_prompt_seen_at ? date(row.deep_prompt_seen_at) : null,
+            promptVersion: row.deep_prompt_version ?? null,
+            refusedFor: refusedFor(row.deep_last_reason),
+          }
+        : null,
     };
   });
 }
@@ -1033,9 +1109,9 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
     signed_in: boolean;
     last_reason: string | null;
   }>(
-    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3", "$7", "$4")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
+    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3", "$7", "$4")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON()} ` +
       "from (select distinct github_id, label from console.agent_connections where revoked_at is null and github_id = $1) c " +
-      "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
+      "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label and a.depth = 'standard' " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
       "left join console.account_meters m on m.github_id = c.github_id and m.label = c.label " +
       `${LAST_CHECK_IN} order by c.label`,
@@ -1082,6 +1158,19 @@ export function byOrder(a: Pick<Account, "label" | "lastCheckInAt">, b: Pick<Acc
   return 0;
 }
 
+/**
+ * The depth a start fires at (#7010): what was asked, for a kind that may be deep; else a build's plan's recommendation,
+ * a resume's earlier start's depth, and standard for the rest. A kind that is never deep (an answer, a fix, an
+ * investigation, a job) is refused deep rather than quietly run standard.
+ */
+export function depthOf(ask: Pick<StartAsk, "kind" | "depth">, plan: Pick<Plan, "depth"> | null, resumed: Depth | null): Depth {
+  if (ask.depth === "deep" && !MAY_BE_DEEP.has(ask.kind)) throw new NotStarted(`A ${kindWord(ask.kind)} always runs on the standard task.`);
+  if (ask.depth) return ask.depth;
+  if (ask.kind === "build") return plan?.depth ?? "standard";
+  if (ask.kind === "resume") return resumed ?? "standard";
+  return "standard";
+}
+
 /** The few words a started session is handed. It names the work; it carries no instruction and nothing secret. */
 export const startText = (start: { id: number; kind: string; issue: number | null; plan: number | null; account: string; by: string }) =>
   JSON.stringify({ from: "frapp-console", start: start.id, kind: start.kind, issue: start.issue, plan: start.plan, account: start.account, started_by: start.by });
@@ -1120,12 +1209,14 @@ export function createStarts({
    * starts (#7087), is passed over, and refused when named; a test still goes to a silent one, which is how its person
    * proves its task runs again.
    */
-  async function choose(ask: StartAsk, from: Db, resumes: AnyKind | null = null): Promise<Account> {
+  async function choose(ask: StartAsk, from: Db, resumes: AnyKind | null = null, depth: Depth = "standard"): Promise<Account> {
     const all = await accounts(from);
     // Pacing the 5-hour window (pacing.ts): a test is one short session, and a waived start goes where there is the most room.
     const pacing = ask.kind === "test" ? null : await readPacing(from, now(), METER_FRESH_MINUTES, db);
-    // A resume is paced as what it picks up: a resumed build needs a build's room (claim() reads which).
-    const kind = paceKind(ask.kind, resumes);
+    // A resume is paced as what it picks up: a resumed build needs a build's room (claim() reads which). A deep one is learned apart (#7010).
+    const kind = paceKind(ask.kind, resumes, depth);
+    // The task a start fires: a deep start only where the account has a deep task, and never the standard one instead (#7010).
+    const task = (account: Account) => (account.ready ? taskOf(account, depth) : null);
     const paceOf = (account: Account): Pace | null => pacing?.paces.get(paceKey(account.githubId, account.label)) ?? null;
     const fits = (account: Account) => {
       const pace = paceOf(account);
@@ -1141,6 +1232,7 @@ export function createStarts({
       const named = all.find((account) => account.githubId === githubId && account.label === label);
       if (!named) throw new NotStarted("No connected Claude account has that name.");
       if (!named.ready) throw new NotStarted(`${named.label} has no start address yet. Its person stores one in Settings.`);
+      if (!task(named)) throw new NotStarted(noDeepWords(named.label));
       if (!named.room) throw noRoom(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
       if (!roomFor(named, ask.kind)) throw noRoom(reserveWords(named.label, reserve));
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
@@ -1157,9 +1249,17 @@ export function createStarts({
       return named;
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
-    const startable = all.filter((account) => account.ready && (!STEPS_ONLY(ask.kind) || promptCurrent(account).current));
+    const startable = all.filter((account) => {
+      const facts = task(account);
+      return facts !== null && (!STEPS_ONLY(ask.kind) || promptCurrent(facts).current);
+    });
     if (!startable.length) {
-      const words = STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.";
+      const words =
+        depth === "deep" && !all.some((account) => task(account))
+          ? noDeepWords(null)
+          : STEPS_ONLY(ask.kind)
+            ? `No Claude account whose ${depth === "deep" ? "deep " : ""}task runs the current prompt can be started. ${NOT_SEEN} from Settings.`
+            : "No Claude account can be started yet. A start address is stored in Settings.";
       // A resume hands over a person's answer (#6887): it waits in line until an account runs the current prompt, rather than being lost.
       throw ask.kind === "resume" ? noRoom(words) : new NotStarted(words);
     }
@@ -1245,11 +1345,13 @@ export function createStarts({
       if (ask.kind === "investigate" && ask.issue === null) throw new NotStarted("An investigation is started for one incident.");
       if (ask.kind === "job" && (ask.issue !== null || !scheduledJobOf(ask.scheduledJob))) throw new NotStarted("A job is started for one of the console's scheduled jobs, and no issue.");
       let resumes: AnyKind | null = null;
+      let resumedDepth: Depth | null = null;
       if (ask.kind === "resume") {
         if (ask.issue === null || ask.card == null || ask.resumesStart == null) throw new NotStarted("A resume is started for one answered card on one issue, with the start it picks up.");
         // A resume of a resume quotes the steps of the work it all began as: a plan's or a build's, on the same issue.
-        const { rows } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null; issue: number | null }>("select kind, resumes, issue from console.agent_starts where id = $1", [ask.resumesStart]);
+        const { rows } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null; issue: number | null; depth: Depth }>("select kind, resumes, issue, depth from console.agent_starts where id = $1", [ask.resumesStart]);
         const earlier = rows[0];
+        resumedDepth = earlier?.depth ?? null;
         resumes = earlier ? (earlier.kind === "resume" ? earlier.resumes : earlier.kind) : null;
         if (!earlier || (resumes !== "plan" && resumes !== "build")) throw new NotStarted(`Start ${ask.resumesStart} is not a plan or a build to resume.`);
         if (earlier.issue !== ask.issue) throw new NotStarted(`Start ${ask.resumesStart} worked on #${earlier.issue}, not #${ask.issue}.`);
@@ -1272,20 +1374,28 @@ export function createStarts({
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
-      const account = await choose(ask, tx, resumes);
+      let depth = depthOf(ask, waiting, resumedDepth);
+      // Deep only by a plan's recommendation or the start a resume picks up, not by the ask (#7010): with no deep task stored
+      // anywhere it runs standard, as the card and the issue page show beforehand, rather than being refused every time (a
+      // build could never be built, a person's answer never handed over). The start row says which it fired.
+      if (depth === "deep" && !ask.depth && !(await accounts(tx)).some((one) => one.ready && one.deep)) depth = "standard";
+      const account = await choose(ask, tx, resumes, depth);
+      const task = taskOf(account, depth);
+      if (!task) throw new NotStarted(depth === "deep" ? noDeepWords(account.label) : `${account.label} has no start address yet.`);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
-      if ((ask.kind === "answer" && !account.promptSeenAt) || (STEPS_ONLY(ask.kind) && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
+      if ((ask.kind === "answer" && !task.promptSeenAt) || (STEPS_ONLY(ask.kind) && !promptCurrent(task).current))
+        throw new NotStarted(`${account.label}'s ${depth === "deep" ? "deep " : ""}task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(
-        "select url, token_sealed from console.agent_start_addresses where github_id = $1 and label = $2",
-        [account.githubId, account.label],
+        "select url, token_sealed from console.agent_start_addresses where github_id = $1 and label = $2 and depth = $3",
+        [account.githubId, account.label, depth],
       );
       const address = stored[0];
-      if (!address) throw new NotStarted(`${account.label} has no start address yet.`);
-      const token = unseal(sealing, boundTo(account.githubId, account.label, address.url), Buffer.from(address.token_sealed));
+      if (!address) throw new NotStarted(depth === "deep" ? noDeepWords(account.label) : `${account.label} has no start address yet.`);
+      const token = unseal(sealing, boundTo(account.githubId, account.label, address.url, depth), Buffer.from(address.token_sealed));
       // Written before the call, so the session can be told its own number, and a start that never answers still leaves a trace.
       const { rows: made } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue, card, resumes_start, resumes, scheduled_job, due_at) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id",
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue, card, resumes_start, resumes, scheduled_job, due_at, depth) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) returning id",
         [
           account.githubId,
           account.login,
@@ -1307,6 +1417,7 @@ export function createStarts({
           resumes,
           ask.kind === "job" ? (ask.scheduledJob ?? null) : null,
           ask.kind === "job" ? (ask.dueAt ?? null) : null,
+          depth,
         ],
       );
       const id = Number(made[0]?.id);
@@ -1315,14 +1426,14 @@ export function createStarts({
         const { rows: took } = await tx.query(`update console.agent_cards c set resume_start = $2 where c.id = $1 and not ${RESUME_HELD} returning c.id`, [ask.card, id]);
         if (!took.length) throw new NotStarted(`Card ${ask.card} was already resumed.`);
       }
-      return { id, account, url: address.url, token, waiting };
+      return { id, account, url: address.url, token, waiting, depth };
     });
   }
 
   async function start(ask: StartAsk): Promise<Started> {
     const sealing = key();
     if (!sealing) throw new NotStarted("The console cannot read a stored token until it is connected to GitHub.");
-    const { id, account, url, token, waiting } = await claim(ask, sealing);
+    const { id, account, url, token, waiting, depth } = await claim(ask, sealing);
     if (!token) throw new NotStarted(failureWords("token_unreadable"), "token_unreadable", true);
     const fired = await fire(url, token, startText({ id, kind: ask.kind, issue: ask.issue, plan: waiting?.id ?? null, account: account.label, by: ask.by.login }));
     if (!fired.ok) {
@@ -1334,9 +1445,9 @@ export function createStarts({
     if (waiting) {
       await db.query("update console.agent_plans set state = 'built', build_start_id = $2, decided_by_login = $3, decided_at = $4 where id = $1 and state = 'waiting'", [waiting.id, id, ask.by.login, now()]);
       // A yes given from the issue's page or by a tool answers the plan's card too. One answered on the card itself is already closed, with its answer.
-      await db.query("update console.agent_cards set state = 'answered', answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open'", [waiting.id, ask.by.githubId, ask.by.login, now()]);
+      await db.query("update console.agent_cards set state = 'answered', answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open'", [waiting.id, ask.by.githubId, ask.by.login, now()]);
     }
-    return { id, account: account.label, accountGithubId: account.githubId, accountLogin: account.login, kind: ask.kind, issue: ask.issue, sessionUrl: fired.sessionUrl };
+    return { id, account: account.label, accountGithubId: account.githubId, accountLogin: account.login, kind: ask.kind, issue: ask.issue, sessionUrl: fired.sessionUrl, depth };
   }
 
   return {
@@ -1344,25 +1455,42 @@ export function createStarts({
     accounts: () => accounts(),
     async readyCount() {
       const { rows } = await db.query<{ ready: string | number }>(
-        "select count(*) as ready from console.agent_start_addresses a where exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null)",
+        "select count(*) as ready from console.agent_start_addresses a where a.depth = 'standard' and exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null)",
       );
       return Number(rows[0]?.ready ?? 0);
     },
-    async setAddress(who, label, url, token) {
+    async setAddress(who, label, url, token, depth = "standard") {
       const sealing = key();
       if (!sealing) throw new NotStarted("The console cannot keep a token until it is connected to GitHub.");
       if (!isStartUrl(url)) throw new NotStarted("That is not a task's start address. It begins https://api.anthropic.com/v1/claude_code/routines/ and ends /fire.");
       if (!isStartToken(token)) throw new NotStarted("That is not a task's token. It begins sk-ant-oat01-.");
       const { rows } = await db.query("select 1 from console.agent_connections where github_id = $1 and label = $2 and revoked_at is null limit 1", [who.githubId, label]);
       if (!rows.length) throw new NotStarted("That is not one of your connected Claude accounts.");
+      if (depth === "deep") {
+        // A deep start goes only where the account can be started, so the standard task comes first (#7010).
+        const { rows: standard } = await db.query("select 1 from console.agent_start_addresses where github_id = $1 and label = $2 and depth = 'standard'", [who.githubId, label]);
+        if (!standard.length) throw new NotStarted("Store the account's standard task first, then add a deep one.");
+      }
+      // The same task in both rows would run every start of one depth on the other's model, unseen.
+      const { rows: same } = await db.query("select 1 from console.agent_start_addresses where github_id = $1 and label = $2 and depth <> $3 and url = $4", [who.githubId, label, depth, url]);
+      if (same.length)
+        throw new NotStarted(
+          depth === "deep"
+            ? "That is the standard task's address. A deep task is a second scheduled task, on a stronger model."
+            : "That is the deep task's address. The standard task is its own scheduled task.",
+        );
       await db.query(
-        "insert into console.agent_start_addresses (github_id, github_login, label, url, token_sealed, set_at) values ($1, $2, $3, $4, $5, $6) " +
-          "on conflict (github_id, label) do update set github_login = excluded.github_login, url = excluded.url, token_sealed = excluded.token_sealed, set_at = excluded.set_at, prompt_seen_at = null, prompt_version = null",
-        [who.githubId, who.login, label, url, seal(sealing, boundTo(who.githubId, label, url), token), now()],
+        "insert into console.agent_start_addresses (github_id, github_login, label, depth, url, token_sealed, set_at) values ($1, $2, $3, $4, $5, $6, $7) " +
+          "on conflict (github_id, label, depth) do update set github_login = excluded.github_login, url = excluded.url, token_sealed = excluded.token_sealed, set_at = excluded.set_at, prompt_seen_at = null, prompt_version = null",
+        [who.githubId, who.login, label, depth, url, seal(sealing, boundTo(who.githubId, label, url, depth), token), now()],
       );
     },
-    async removeAddress(who, label) {
-      const { rows } = await db.query("delete from console.agent_start_addresses where github_id = $1 and label = $2 returning 1", [who.githubId, label]);
+    async removeAddress(who, label, depth = "standard") {
+      // The standard task goes with the deep one: a deep start goes only where the account can be started.
+      const { rows } = await db.query(
+        `delete from console.agent_start_addresses where github_id = $1 and label = $2${depth === "deep" ? " and depth = 'deep'" : ""} returning 1`,
+        [who.githubId, label],
+      );
       return rows.length > 0;
     },
     start,
@@ -1370,12 +1498,12 @@ export function createStarts({
       const { rows } = await db.query<StartRecord>(`${START_SELECT}order by s.created_at desc, s.id desc limit $1`, [limit]);
       return rows.map(toStartRow);
     },
-    async lastTest(who, label) {
+    async lastTest(who, label, depth = "standard") {
       // A test made before the address was stored again says nothing about the token kept now, so it is not this one's.
       const { rows } = await db.query<StartRecord>(
-        `${START_SELECT}where s.kind = 'test' and s.account_github_id = $1 and s.account_label = $2 ` +
-          "and s.created_at >= (select a.set_at from console.agent_start_addresses a where a.github_id = $1 and a.label = $2) order by s.created_at desc, s.id desc limit 1",
-        [who.githubId, label],
+        `${START_SELECT}where s.kind = 'test' and s.account_github_id = $1 and s.account_label = $2 and s.depth = $3 ` +
+          "and s.created_at >= (select a.set_at from console.agent_start_addresses a where a.github_id = $1 and a.label = $2 and a.depth = $3) order by s.created_at desc, s.id desc limit 1",
+        [who.githubId, label, depth],
       );
       return rows[0] ? toStartRow(rows[0]) : null;
     },
@@ -1383,14 +1511,14 @@ export function createStarts({
       const { rows } = await db.query<StartRecord>(`${START_SELECT}where s.issue = $1 order by s.created_at desc, s.id desc limit $2`, [issue, limit]);
       return rows.map(toStartRow);
     },
-    async planPosted(issue, body, by, card) {
+    async planPosted(issue, body, by, card, depth = "standard") {
       return db.transaction(async (tx) => {
         await tx.query("update console.agent_plans set state = 'replaced', decided_at = $2 where issue = $1 and state = 'waiting'", [issue, now()]);
         // A card asks about one plan's words: the plan replaced, its question is no longer the one to answer.
         await tx.query("update console.agent_cards set state = 'withdrawn' where issue = $1 and plan_id is not null and state = 'open'", [issue]);
         const { rows } = await tx.query<{ id: string | number }>(
-          "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session, posted_at) values ($1, $2, $3, $4, $5, $6, $7) returning id",
-          [issue, body, by.githubId, by.login, by.label, by.session, now()],
+          "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session, posted_at, depth) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
+          [issue, body, by.githubId, by.login, by.label, by.session, now(), depth === "deep" ? "deep" : null],
         );
         const plan = Number(rows[0]?.id);
         // Its build waits in the start queue for a yes, right under the plan's own start (#7018).
@@ -1443,8 +1571,9 @@ export function createStarts({
           resumes: AnyKind | null;
           resumes_start: string | number | null;
           scheduled_job: string | null;
+          depth: Depth;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, scheduled_job, " +
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, scheduled_job, depth, " +
             "(released_by_login = 'console' and exists (select 1 from console.agent_queue q where q.requeued_from = s.id)) as requeued from console.agent_starts s where id = $1 for update",
           [id],
         );
@@ -1493,7 +1622,8 @@ export function createStarts({
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
         // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
         // records nothing. No other reader of bound_session looks at these kinds.
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume" || row.kind === "job") && session && session !== row.by_session && row.bound_session !== session) {
+        // A test records it too (#7010): its session's model is the first word on what a task runs on (health.ts `taskModels`).
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume" || row.kind === "job" || row.kind === "test") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
@@ -1501,8 +1631,9 @@ export function createStarts({
         // and the version kept is the newest report, not the highest: a test from a prompt that reports none leaves it unknown.
         if (row.kind === "test" || promptVersion !== null) {
           await tx.query(
-            "update console.agent_start_addresses set prompt_seen_at = $3, prompt_version = $5 where github_id = $1 and label = $2 and set_at <= $4",
-            [caller.githubId, caller.label, now(), date(row.created_at), promptVersion],
+            // The task the start fired: a deep start reports its own task's prompt (#7010).
+            "update console.agent_start_addresses set prompt_seen_at = $3, prompt_version = $5 where github_id = $1 and label = $2 and depth = $6 and set_at <= $4",
+            [caller.githubId, caller.label, now(), date(row.created_at), promptVersion, row.depth],
           );
         }
         const messageId = row.message === null ? null : Number(row.message);
@@ -1518,6 +1649,7 @@ export function createStarts({
         return {
           start: id,
           kind: row.kind,
+          depth: row.depth === "deep" ? "deep" : "standard",
           steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : job ? jobSteps(job) : START_STEPS[row.kind],
           issue: row.issue,
           channel,
@@ -1562,7 +1694,7 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
         "where s.kind = 'build' and s.outcome = 'started' and s.taken_at is null and s.created_at <= $3 and s.created_at > $4 " +
         // Only where the task runs the current prompt: an older one builds from get_plan without calling get_start, so a session that woke late
         // would not be refused, and the plan would be built twice.
-        "and exists (select 1 from console.agent_start_addresses a where a.github_id = s.account_github_id and a.label = s.account_label and a.prompt_version >= $5) " +
+        "and exists (select 1 from console.agent_start_addresses a where a.github_id = s.account_github_id and a.label = s.account_label and a.depth = s.depth and a.prompt_version >= $5) " +
         "and not exists (select 1 from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
         "where k.github_id = s.account_github_id and k.label = s.account_label and g.checked_in_at >= s.created_at) returning s.id, s.issue",
       [NEVER_PICKED_UP, now, new Date(now.getTime() - GIVE_BACK_MINUTES * 60_000), new Date(now.getTime() - GIVE_BACK_HOURS * 3_600_000), PROMPT_VERSION],
@@ -1580,7 +1712,8 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
         // Its row in the start queue waits for a yes again, as the plan does (#7018).
         await lineUpGivenBack(tx, start, now);
         await tx.query(
-          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, returned_start = $2 " +
+          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, " +
+            "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, returned_start = $2 " +
             "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
             // Only a card whose answer was this yes: an option that builds, or none (the yes given from the issue's page or a tool). A "Hold", or words typed, stays.
             "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",

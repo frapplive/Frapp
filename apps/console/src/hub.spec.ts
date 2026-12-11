@@ -151,7 +151,7 @@ describe("an answer start", () => {
     expect(JSON.stringify(handed)).not.toContain("console this week");
 
     const steps = await run("get_start", "answerer", { start: made.id });
-    expect(steps).toEqual({ start: made.id, kind: "answer", steps: START_STEPS.answer, issue: null, channel: "dev", message: asked.id, model: MODEL_ASK });
+    expect(steps).toEqual({ start: made.id, kind: "answer", depth: "standard", steps: START_STEPS.answer, issue: null, channel: "dev", message: asked.id, model: MODEL_ASK });
 
     expect(await refusal(starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner }))).toMatch(/last 10 minutes/);
     tick(11 * 60);

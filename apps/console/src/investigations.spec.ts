@@ -310,7 +310,7 @@ describe("the tools, and the exception for an incident", () => {
     // Before its session reads get_start, nobody may post a plan on the incident.
     expect(await refused("post_plan", SESSION_I, FINDING)).toBe("#20 is a live alert, which stays with its owner. Investigate it instead.");
     const steps = await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 });
-    expect(steps).toEqual({ start: answer.start, kind: "investigate", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
+    expect(steps).toEqual({ start: answer.start, kind: "investigate", depth: "standard", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
     const { rows } = await db.query<{ bound_session: string }>("select bound_session from console.agent_starts where id = $1", [answer.start]);
     expect(rows[0]?.bound_session).toBe(SESSION_I);
     // Another session cannot take the start, or post on the incident.
@@ -397,7 +397,11 @@ describe("the tools, and the exception for an incident", () => {
     const { db, fired, run, refused, cards } = await desk([incidentItem(20), incidentItem(21)]);
     // #21: a plan from a session no investigation was bound to (written straight into the tables) is never built.
     const stray = await plan(db, 21, "o".repeat(43), minutesAgo(5));
-    expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "build", plan: stray.plan })).toBe("#21 is a live alert: only a fix an investigation found is built on it.");
+    // Its card is open, so start_agent points at answer_card (#7019); the go passed on there is refused as the alert it is.
+    expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "build", plan: stray.plan })).toMatch(/waits on card \d+\. Pass on the person's pick with answer_card/);
+    const strayCard = await cards.forPlan(Number(stray.plan));
+    expect(await refused("answer_card", "p".repeat(43), { card: strayCard?.id, option: 1, said: "Go." })).toBe("#21 is a live alert: only a fix an investigation found is built on it.");
+    expect(await cards.forPlan(Number(stray.plan))).toMatchObject({ state: "open", said: null, relayedBy: null });
     expect(await refused("start_agent", "p".repeat(43), { issue: 21, kind: "plan" })).toMatch(/live alert/);
 
     // #20: investigated, its finding posted, then the recommended option picked on its card.

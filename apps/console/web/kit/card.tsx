@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
 import { Link } from "../link.js";
-import { cardAnswerPath, WORK_READ, type CardReply, type DecisionCard } from "../routes.js";
+import { cardAnswerPath, WORK_READ, type CardReply, type DecisionCard, type TaskDepth } from "../routes.js";
 import { Button } from "./button.js";
 import { Chip } from "./chip.js";
 import { Icon } from "./icon.js";
@@ -54,6 +54,8 @@ export interface CardProps {
  */
 export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
   const [text, setText] = useState("");
+  // The depth a build starts at (#7010): its plan's recommendation, which the reader may switch before pressing.
+  const [depth, setDepth] = useState<TaskDepth>(card.depth?.deepOff ? "standard" : (card.depth?.recommended ?? "standard"));
   const sending = pressing !== null;
   const mine = pressing?.card === card.id ? pressing.answer : null;
   const send = (event: FormEvent) => {
@@ -155,6 +157,23 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
         </>
       ) : (
         <div className="cop" role="group" aria-label="Answers">
+          {card.depth ? (
+            <div className="seg cdp" role="group" aria-label="Build depth">
+              {(["standard", "deep"] as const).map((one) => (
+                <button
+                  key={one}
+                  type="button"
+                  aria-pressed={depth === one}
+                  disabled={sending || (one === "deep" && card.depth?.deepOff !== null)}
+                  title={one === "deep" ? (card.depth?.deepOff ?? undefined) : undefined}
+                  onClick={() => setDepth(one)}
+                >
+                  {one === "deep" ? "Deep" : "Standard"}
+                  {one === card.depth?.recommended && card.depth.recommended === "deep" ? <Chip on>Recommended</Chip> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
           {card.options.map((option) =>
             mine === option.value ? (
               <div key={option.value} className={`opt sent${option.recommended ? " rec" : ""}`} role="status">
@@ -167,11 +186,11 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
                 type="button"
                 className={`opt${option.recommended ? " rec" : ""}`}
                 disabled={sending}
-                onClick={() => onAnswer(card, option.value, { option: String(option.value) })}
+                onClick={() => onAnswer(card, option.value, { option: String(option.value), ...(option.builds && card.depth ? { depth } : {}) })}
                 title={option.recommended ? card.reason : undefined}
               >
                 <span className="ol">
-                  {option.label}
+                  {option.builds && card.depth && depth === "deep" ? `${option.label} (deep)` : option.label}
                   {option.recommended ? <Chip on>Recommended</Chip> : null}
                 </span>
                 <span className="mt">{option.effect}</span>
