@@ -2532,7 +2532,7 @@ describe('RbacService', () => {
           top_role: {
             id: 'role-officer',
             name: 'role-role-officer',
-            title: 'role-role-officer',
+            title: null,
           },
           channel_access: {
             entries: new Set(['role:role-member', 'role:role-officer']),
@@ -2586,6 +2586,11 @@ describe('RbacService', () => {
           user_id: 'user-plain',
           role_ids: ['role-floor', 'role-everyone'],
         }),
+        memberFixture({
+          id: 'm-3',
+          user_id: 'user-tag',
+          role_ids: ['role-floor'],
+        }),
       ]);
 
       const result = await service.getChapterMemberAccess(
@@ -2602,9 +2607,15 @@ describe('RbacService', () => {
         top_tier: { id: 'cabinet', name: 'tier-cabinet', position: 1 },
       });
       expect(byUser.get('user-plain')).toMatchObject({
-        top_role: { id: 'role-everyone' },
+        top_role: { id: 'role-everyone', title: 'role-role-everyone' },
         top_role_rank: 1,
         top_tier: { id: 'brothers', name: 'tier-brothers', position: 4 },
+      });
+      // #7635: a tag outside the tiers still ranks and files them, but is no
+      // title.
+      expect(byUser.get('user-tag')).toMatchObject({
+        top_role: { id: 'role-floor', title: null },
+        top_tier: null,
       });
     });
 
@@ -2730,7 +2741,7 @@ describe('RbacService', () => {
       expect(entry?.top_role).toEqual({
         id: 'role-officer',
         name: 'role-role-officer',
-        title: 'role-role-officer',
+        title: null,
       });
       expect([...(entry?.channel_access.entries ?? [])]).toEqual([
         'role:role-officer',
@@ -2786,7 +2797,7 @@ describe('RbacService', () => {
           top_role: {
             id: 'role-b',
             name: 'role-role-b',
-            title: 'role-role-b',
+            title: null,
           },
           channel_access: {
             entries: new Set(['role:role-a', 'role:role-b']),
@@ -2822,7 +2833,7 @@ describe('RbacService', () => {
       expect(entry?.top_role).toEqual({
         id: 'r-a',
         name: 'Alpha',
-        title: 'Alpha',
+        title: null,
       });
     });
 

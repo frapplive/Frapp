@@ -109,8 +109,7 @@ import {
 } from "@repo/hooks/presence-status";
 import {
   can,
-  heldRoles,
-  highestRankedRole,
+  officeTitle,
   isBaseRole,
   tierPositionsOf,
   directoryNoSearchMatches,
@@ -675,11 +674,10 @@ export function MembersDirectory() {
   // `null`, not an em dash, for the same reason `formatJoined` returns one: an
   // absent role drops out of the `·`-joined meta line rather than rendering a
   // placeholder glyph.
-  // The member's title: their highest-ranked role (tier first, then the
-  // role's order in its tier), the same pick chat's member list makes. A
-  // member whose highest role is the Everyone role (#4191), which no list
-  // names, has none, so a floor or class role outside the tiers never stands
-  // in as a title. While the roles or tiers load, the first id stands in.
+  // The member's title: their highest-ranked office (`officeTitle`, #7635),
+  // the same pick chat's member list makes. A tag outside the tiers ("21+"),
+  // a role members pick themselves, Everyone and Actives are never a title.
+  // While the roles or tiers load, the first id stands in.
   // Ranking waits for the tiers too, so a title never flips from a floor role
   // to the office once they arrive; a failed tier read ranks without them.
   const rankReady =
@@ -687,12 +685,7 @@ export function MembersDirectory() {
     (tiersQuery.data !== undefined || tiersQuery.isError);
   const primaryRoleName = (member: MemberProfile): string | null => {
     if (!rankReady) return member.role_ids[0] ?? null;
-    const top = highestRankedRole(
-      heldRoles(allRoles, member.role_ids),
-      tierPositions,
-    );
-    if (!top || top.everyone) return null;
-    return top.name;
+    return officeTitle(allRoles, member.role_ids, tierPositions);
   };
 
   const filteredMembers = useMemo(

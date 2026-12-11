@@ -243,6 +243,20 @@ describe("the files", () => {
     );
   });
 
+  it("lets the list fill the room beside the one in hand, so no band is left on the right", () => {
+    state.items = [
+      { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
+    ];
+    state.currentId = "q1";
+    render(<BackworkUploadPage />);
+    const side = screen.getByRole("region", { name: "A.pdf" });
+    expect(side).toHaveClass("fr:w-side-pane");
+    const main = side.previousElementSibling;
+    expect(main?.tagName).toBe("SECTION");
+    expect(main).toHaveClass("fr:flex-1");
+    expect(main).not.toHaveClass("fr:w-pane-narrow");
+  });
+
   it("keeps the list and the pages on screen in a narrow window", () => {
     state.narrow = true;
     state.items = [

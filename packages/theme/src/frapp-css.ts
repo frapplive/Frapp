@@ -1,6 +1,7 @@
 import {
   accent,
   color,
+  composerAnatomy,
   container,
   curve,
   emoji,
@@ -144,6 +145,24 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
         ),
         ["--spacing-emoji", `${emoji.inText}em`] as const,
       ],
+    ],
+    [
+      "The composer's anatomy (#7626): the phone reads the same values",
+      (
+        [
+          "inset",
+          "fieldStart",
+          "gap",
+          "fieldPad",
+          "lines",
+        ] as const
+      ).map(
+        (key) =>
+          [
+            `--spacing-composer-${tokenName(key)}`,
+            px(composerAnatomy[key]),
+          ] as const,
+      ),
     ],
     [
       "Radius",

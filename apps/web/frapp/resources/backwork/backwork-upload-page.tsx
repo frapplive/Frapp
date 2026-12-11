@@ -224,9 +224,11 @@ function UploadWorkspace({
 
   const main = (
     <Pane
-      // In a narrow window the side's content joins this pane under the
-      // list, so the list, the pages and Publish never leave the screen.
-      width={side && !single ? "narrow" : "fill"}
+      // It fills beside the side pane too, so the row reaches the window's
+      // right edge (#7636). In a narrow window the side's content joins this
+      // pane under the list, so the list, the pages and Publish never leave
+      // the screen.
+      width="fill"
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
