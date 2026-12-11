@@ -368,7 +368,7 @@ export class MemberService {
         logThrowable(
           this.logger,
           'warn',
-          `Roster role tiers unavailable for chapter ${chapterId}; colors and titles rank by display_order`,
+          `Roster role tiers unavailable for chapter ${chapterId}; colors rank by display_order and only the President's role is a title`,
           error,
         );
         return [];

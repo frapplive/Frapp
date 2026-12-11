@@ -244,7 +244,8 @@ export function directorySortComparator<M extends FraternalOrderMember>(
  * Everyone role or the Actives base role. R8Dir's actives with no office read
  * only their class ("Spring 2025"), since every active holds Actives, while
  * New Member, in its tier, stays ("New Member · Fall 2026"), because it tells
- * a new member apart. Without `positions` no role counts as an office.
+ * a new member apart. Without `positions` only the President's wildcard
+ * role counts as an office.
  */
 export function directoryRowLine(input: {
   roles: readonly RankableRole[];

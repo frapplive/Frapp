@@ -215,6 +215,14 @@ describe("officeTitle: a title names an office only (#7635)", () => {
     );
   });
 
+  it("names the highest office even when a non-office ranks above it", () => {
+    // A pickable role left in the top tier by older data outranks the office.
+    const tieredGym = { ...gym, tier_id: "cabinet", display_order: 0 };
+    expect(officeTitle([tieredGym, recruitment], ["gym", "rec"], withNew)).toBe(
+      "Recruitment Chair",
+    );
+  });
+
   it("keeps New Member, in its tier, as a title (R8Dir)", () => {
     expect(officeTitle(roles, ["nm", "tag"], withNew)).toBe("New Member");
   });

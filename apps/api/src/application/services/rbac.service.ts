@@ -215,7 +215,8 @@ export interface ChapterMemberAccess {
    * marks the chapter's Everyone role (#4191), which no list names, and
    * `title` is what the member is called: their highest-ranked office
    * (`officeTitle`, #7635), which may not be the top role, and `null` when
-   * they hold none or without `withTiers`.
+   * they hold none. Without `withTiers` only the President's wildcard role
+   * counts as an office.
    */
   top_role: {
     id: string;

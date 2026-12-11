@@ -348,7 +348,7 @@ describe("directoryRowLine", () => {
         className: "Spring 2024",
       }),
     ).toBe("Stewardship Chair · Spring 2024");
-    // Without the tiers nothing counts as an office.
+    // Without the tiers only the wildcard role counts as an office.
     expect(
       directoryRowLine({
         roles: withTags,
