@@ -54,6 +54,20 @@
   --color-on-bad: #0b0a0d;
   --color-house-gold: #e7c86b;
   --color-house-gold-wash: rgba(231, 200, 107, 0.14);
+  --color-house-lit-core: #5a4a36;
+  --color-house-lit: #2a241d;
+  --color-house-lit-edge: rgba(255, 226, 180, 0.28);
+  --color-house-glow: rgba(255, 196, 120, 0.16);
+  --color-house-dark: #0c0b10;
+  --color-house-dark-edge: rgba(255, 255, 255, 0.05);
+  --color-house-edge: rgba(255, 255, 255, 0.12);
+  --color-house-roof-edge: rgba(255, 255, 255, 0.14);
+  --color-house-door-top: #4a3d2c;
+  --color-house-door-bottom: #2c241b;
+  --color-house-door-edge: rgba(255, 226, 180, 0.22);
+  --color-house-grey: #232227;
+  --color-house-grey-edge: rgba(255, 255, 255, 0.1);
+  --color-house-blueprint: rgba(255, 255, 255, 0.3);
   --color-focus: rgba(255, 255, 255, 0.7);
 
   /* Event types */
@@ -283,6 +297,8 @@
   --shadow-bar: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.55);
   --shadow-dialog: 0 30px 90px rgba(0, 0, 0, 0.6);
+  --shadow-room-glow: 0 0px 16px rgba(255, 196, 120, 0.16);
+  --shadow-door-glow: 0 0px 22px rgba(255, 200, 130, 0.14);
 
   /* Layers */
   --z-index-wash: -1;

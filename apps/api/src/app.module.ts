@@ -43,6 +43,7 @@ import { TaskModule } from './modules/task/task.module';
 import { TenantModule } from './modules/tenant/tenant.module';
 import { AiSuggestionModule } from './modules/ai-suggestion/ai-suggestion.module';
 import { PledgeClassModule } from './modules/pledge-class/pledge-class.module';
+import { HouseModule } from './modules/house/house.module';
 import { ChapterGroupModule } from './modules/chapter-group/chapter-group.module';
 import { PhotoAlbumModule } from './modules/photo-album/photo-album.module';
 import { InterestFormModule } from './modules/interest-form/interest-form.module';
@@ -132,6 +133,8 @@ import { validateEnv } from './config/env.validation';
     TenantModule,
     AiSuggestionModule,
     PledgeClassModule,
+    // The house of rooms' read (#6559).
+    HouseModule,
     ChapterGroupModule,
     // Photos (#6263).
     PhotoAlbumModule,
