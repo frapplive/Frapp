@@ -385,15 +385,23 @@ export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
       (entry) => entry.home.page,
     ),
   );
-  const pages = SETTINGS_PAGES.filter((page) => listed.has(page.id));
-  // A council's profile is the council's, by name (today's Council settings).
-  return ctx.council
-    ? pages.map((page) =>
-        page.id === "chapter-profile"
-          ? { ...page, title: COUNCIL_SETTINGS_COPY.profile }
-          : page,
-      )
-    : pages;
+  return SETTINGS_PAGES.filter((page) => listed.has(page.id)).map((page) =>
+    ctx.council ? { ...page, title: settingsPageTitle(page, ctx) } : page,
+  );
+}
+
+/**
+ * A page's name for this viewer: a council's profile is the council's, by
+ * name, as today's Council settings has it (#7695). The list, the window's
+ * title and search's hints all read it here.
+ */
+export function settingsPageTitle(
+  page: SettingsPage,
+  ctx?: Pick<SettingsPagesContext, "council">,
+): string {
+  return ctx?.council && page.id === "chapter-profile"
+    ? COUNCIL_SETTINGS_COPY.profile
+    : page.title;
 }
 
 /** The Chapter group's pages of a viewer's list. */
@@ -404,10 +412,14 @@ export function chapterSettingsPages(
 }
 
 /** "Points and hours · Service hours": where a setting lives, as the list names it. */
-export function settingHomeHint(entry: SettingEntry): string {
+export function settingHomeHint(
+  entry: SettingEntry,
+  ctx?: Pick<SettingsPagesContext, "council">,
+): string {
   const page = settingsPageById(entry.home.page);
+  const title = settingsPageTitle(page, ctx);
   const tab = page.tabs?.find((candidate) => candidate.id === entry.home.tab);
-  return tab ? `${page.title} · ${tab.title}` : page.title;
+  return tab ? `${title} · ${tab.title}` : title;
 }
 
 /**
@@ -417,12 +429,16 @@ export function settingHomeHint(entry: SettingEntry): string {
  */
 export function withHomeHints(
   matches: readonly SettingMatch[],
+  ctx?: Pick<SettingsPagesContext, "council">,
 ): SettingMatch[] {
   return matches.map((match) => ({
     ...match,
-    hint: settingHomeHint(match.entry),
+    hint: settingHomeHint(match.entry, ctx),
   }));
 }
+
+/** How many matches Search settings shows, as `searchSettings` cuts them. */
+const SETTINGS_SEARCH_LIMIT = 12;
 
 /** A search's matches under the two groups' names, an empty group left out. */
 export type SettingsMatchGroup = {
@@ -438,8 +454,13 @@ export function searchSettingsPages(
   query: string,
   ctx: SettingsPagesContext,
 ): SettingsMatchGroup[] {
+  // Filtered before the cut, so a council's leftover chapter matches never
+  // take the places its own would have had.
   const matches = withHomeHints(
-    searchSettings(query, ctx).filter((match) => listedHere(match.entry, ctx)),
+    searchSettings(query, ctx, Number.POSITIVE_INFINITY)
+      .filter((match) => listedHere(match.entry, ctx))
+      .slice(0, SETTINGS_SEARCH_LIMIT),
+    ctx,
   );
   return (["personal", "chapter"] as const)
     .map((area) => ({

@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import {
   affiliationErrorCopy,
   chapterListingLine,
+  chapterSettingsPages,
   groupCouncilChapters,
   useCouncil,
   useCouncilChapters,
@@ -14,6 +15,7 @@ import {
   useCurrentChapter,
   useDecideCouncilChapter,
   useInviteChapter,
+  useSettingsPages,
   type CouncilChapterRow,
   type InviteCandidate,
 } from "@repo/hooks";
@@ -21,16 +23,15 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
   COUNCIL_CHAPTERS_COPY as COPY,
   COUNCIL_HOME_COPY,
-  COUNCIL_PROFILES,
   CONTROL_WORDS,
   can,
   councilLinkLabel,
-  isCouncilType,
   moreLabel,
   nothingMatchesLine,
   type CouncilLinkDecision,
 } from "@repo/validation";
 import { InviteDialog } from "../directory/invite-dialog";
+import { councilIdentity } from "./council-identity";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
@@ -84,7 +85,9 @@ export function ChaptersPage() {
   const isCouncil = access.kind === "council";
   const canManage = can("council:chapters_manage", permissions);
   const canInviteDelegates = can("members:invite", permissions);
-  const canOpenSettings = can("chapter-config:view", permissions);
+  // The Settings window's own rule, as the chapter's menu reads it.
+  const canOpenSettings =
+    chapterSettingsPages(useSettingsPages("web").pages).length > 0;
   // Held until the space is known to be a council, so a chapter's typed
   // visit never sends a read the API refuses before the gate moves it on.
   const chaptersQuery = useCouncilChapters({
@@ -133,9 +136,7 @@ export function ChaptersPage() {
     );
 
   const name = council?.name ?? chapter?.name ?? "";
-  const type = council?.council_type ?? chapter?.council_type;
-  const typeName = isCouncilType(type) ? COUNCIL_PROFILES[type].label : null;
-  const school = council?.school?.name ?? chapter?.university ?? null;
+  const { typeName, school } = councilIdentity(council, chapter);
   const meta = [name, typeName, school]
     .filter((part, index, all) => !!part && all.indexOf(part) === index)
     .join(" · ");

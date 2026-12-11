@@ -182,7 +182,9 @@ export const SETTINGS_PAGE_READS: Readonly<
   // Its sign-in methods come from the auth service, not the API: web's own.
   account: () => [],
   "chapter-profile": (ctx) => [
-    ...(can("chapter-config:view", grants(ctx))
+    // A council's profile never reads the config: its route refuses a
+    // council (#7695, `useChapterProfileSettings({ council: true })`).
+    ...(can("chapter-config:view", grants(ctx)) && !ctx.council
       ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
       : []),
     one(chapterChatBackgroundQuery(ctx.client, ctx.chapterId)),

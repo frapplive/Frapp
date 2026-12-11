@@ -15,6 +15,8 @@ export const START_COUNCIL_COPY = {
   title: "Start a council",
   schoolLabel: "School",
   noSchool: "Starting a council takes a verified school email.",
+  /** A founder verified at several schools who hasn't picked one yet (#7695). */
+  pickSchool: "Pick the council's school.",
   verifySchool: "Verify your school email",
   typeLabel: "Council type",
   typePlaceholder: "Pick a council type",

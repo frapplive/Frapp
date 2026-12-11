@@ -16,7 +16,6 @@ import {
   START_COUNCIL_ENTRY,
   SWITCH_CHAPTER_FAILED,
 } from "@repo/validation";
-import { START_COUNCIL_PATH } from "../council/start-council-page";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -24,6 +23,7 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
+import { START_COUNCIL_PATH } from "../routes";
 import { CHAT_PATH, PLACE_PATHS } from "./pages";
 import { usePrefetchPages } from "./use-prefetch-pages";
 

@@ -201,10 +201,21 @@ describe("the new Settings' pages", () => {
       searchSettingsPages("points", council).map((group) => group.area),
     ).toEqual(["personal"]);
     expect(
-      searchSettingsPages("logo", council).find(
-        (group) => group.area === "chapter",
-      )?.matches.map((match) => match.entry.id),
+      searchSettingsPages("logo", council)
+        .find((group) => group.area === "chapter")
+        ?.matches.map((match) => match.entry.id),
     ).toEqual(["logo"]);
+    // Named by the council's page, wherever search says where it lives.
+    expect(
+      searchSettingsPages("accent", council)
+        .find((group) => group.area === "chapter")
+        ?.matches.map((match) => match.hint),
+    ).toEqual(["Council profile"]);
+    // Chapter matches a council can't change never take its places.
+    const all = searchSettingsPages("a", council).flatMap((group) =>
+      group.matches.map((match) => match.entry.id),
+    );
+    expect(all).toEqual(expect.arrayContaining(["accent", "logs"]));
     // A delegate with no settings grants has no Chapter page at all.
     expect(
       chapterSettingsPages(

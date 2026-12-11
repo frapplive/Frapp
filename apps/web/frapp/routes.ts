@@ -49,6 +49,8 @@ export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
 
 /** The current app's pages a gate hands an account to (onboarding, Stage 4). */
 export const JOIN_PATH = "/join";
+/** Start a council (#7695): the new tree's page outside the shell, at today's address. */
+export const START_COUNCIL_PATH = "/start-council";
 export const WELCOME_PATH = "/welcome";
 export const NO_ACCESS_PATH = "/no-access";
 export const SIGN_IN_PATH = "/sign-in";

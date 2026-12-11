@@ -26,7 +26,7 @@ import {
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { AcceptanceLabel } from "../gate/terms-page";
 import { currentAppAddress } from "../preview.js";
-import { HOME_PATH, JOIN_PATH } from "../routes";
+import { HOME_PATH, JOIN_PATH, START_COUNCIL_PATH } from "../routes";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -40,9 +40,6 @@ import { Window } from "../ui/window";
 
 /** Where the founder lands once the council is open: the app's first page. */
 export const COUNCIL_LANDING_PATH = HOME_PATH;
-
-/** Where Start a council lives (today's address). */
-export const START_COUNCIL_PATH = "/start-council";
 
 const TYPE_OPTIONS: readonly PickerOption<CouncilType>[] = COUNCIL_TYPES.map(
   (type) => ({
@@ -155,7 +152,10 @@ export function StartCouncilPage() {
   const school = mine.find((row) => row.school.id === schoolId)?.school;
   const effective: CouncilDraft = { ...draft, schoolId };
   const name = councilNameValue(effective, school);
-  const problem = councilDraftProblem(effective, name);
+  const found = councilDraftProblem(effective, name);
+  // With a verified school or several, a missing school is one to pick.
+  const problem =
+    found?.field === "school" ? { ...found, message: COPY.pickSchool } : found;
   const titleOptions: PickerOption<string>[] = [
     ...(effective.type ? pickableCouncilTitles(effective.type) : []).map(
       (title) => ({ value: title.key, label: title.name }),

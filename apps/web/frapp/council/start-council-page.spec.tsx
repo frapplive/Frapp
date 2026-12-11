@@ -68,8 +68,12 @@ beforeEach(() => {
 });
 
 async function pick(label: string, option: string) {
-  await userEvent.click(screen.getByRole("button", { name: new RegExp(label) }));
-  await userEvent.click(await screen.findByRole("option", { name: new RegExp(option) }));
+  await userEvent.click(
+    screen.getByRole("button", { name: new RegExp(label) }),
+  );
+  await userEvent.click(
+    await screen.findByRole("option", { name: new RegExp(option) }),
+  );
 }
 
 const startButton = () => screen.getByRole("button", { name: "Start council" });
@@ -125,6 +129,31 @@ describe("Start a council", () => {
     expect(state.assign).toHaveBeenCalledWith("/messages");
   });
 
+  it("starts nothing from Enter while something is missing", async () => {
+    render(<StartCouncilPage />);
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Council name" }),
+      "Our IFC{Enter}",
+    );
+    expect(state.create).not.toHaveBeenCalled();
+    // Said under the Type row once Start was asked for.
+    expect(
+      screen
+        .getAllByText("Pick a council type.")
+        .some((node) => !node.closest("[hidden]")),
+    ).toBe(true);
+  });
+
+  it("clears a title the new type doesn't have", async () => {
+    render(<StartCouncilPage />);
+    await pick("Council type", "Interfraternity Council");
+    await pick("Your title", "President");
+    await pick("Council type", "Panhellenic");
+    await userEvent.click(screen.getByRole("checkbox"));
+    expect(startButton()).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getAllByText("Pick your title.").length).toBeGreaterThan(0);
+  });
+
   it("sends a title of the founder's own words", async () => {
     render(<StartCouncilPage />);
     await pick("Council type", "Interfraternity Council");
@@ -136,7 +165,10 @@ describe("Start a council", () => {
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(startButton());
     expect(state.create).toHaveBeenCalledWith(
-      expect.objectContaining({ title_key: "custom", custom_title: "Rush Chair" }),
+      expect.objectContaining({
+        title_key: "custom",
+        custom_title: "Rush Chair",
+      }),
     );
   });
 
@@ -148,7 +180,9 @@ describe("Start a council", () => {
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(startButton());
     expect(
-      await screen.findByText("RPI IFC is set up, but it didn't open. Try again."),
+      await screen.findByText(
+        "RPI IFC is set up, but it didn't open. Try again.",
+      ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Open RPI IFC" }));
     expect(state.create).toHaveBeenCalledTimes(1);
@@ -162,6 +196,8 @@ describe("Start a council", () => {
       mine({ id: "school-suny", name: "SUNY Albany", short_name: "UAlbany" }),
     ];
     render(<StartCouncilPage />);
+    // Asked to pick one, never told to verify an address they have.
+    expect(screen.getByText("Pick the council's school.")).toBeInTheDocument();
     await pick("School", "SUNY Albany");
     await pick("Council type", "Interfraternity Council");
     expect(screen.getByRole("textbox", { name: "Council name" })).toHaveValue(

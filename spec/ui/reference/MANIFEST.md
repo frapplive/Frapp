@@ -49,6 +49,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 
 - Web sidebar: Messages, Calendar, Resources, More. More holds Directory and Recruitment (Paul, 2026-11-30, 1:54 PM: "I think directory should also move into more on web"). Some web boards drawn before then show Directory in the sidebar; the ruling wins.
 - Web: Chapter settings and Switch chapter open from the chapter's name atop the sidebar; your own menu at the foot keeps Status, Profile, Settings, What's new, Sign out (Paul, 2026-11-30, 11:36 AM).
+  - Changed in #7695 by Shawn's session, 2026-12-11: the chapter's name also ends in Start a council for everyone (today's account menu has it beside Join another chapter), and names Chapter settings Council settings in a council's space; with Start a council always there, the name is always a menu, never a plain label.
 - Phone: Directory, Resources and Recruitment live on the chapter's page, opened from the chapter's name; the fourth tab is named Profile (Paul, 2026-11-30, 11:50 AM).
 
 **Calendar, events and tasks**

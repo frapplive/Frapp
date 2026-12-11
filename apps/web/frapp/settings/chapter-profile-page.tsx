@@ -29,11 +29,10 @@ import {
   CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_UNIVERSITY_MAX_LENGTH,
   COUNCIL_NAME_MAX,
-  COUNCIL_PROFILES,
   COUNCIL_SETTINGS_COPY,
-  isCouncilType,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { councilIdentity } from "../council/council-identity";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -156,9 +155,7 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
       </Skeleton>
     );
   }
-  const type = council?.council_type ?? chapter?.council_type;
-  const typeName = isCouncilType(type) ? COUNCIL_PROFILES[type].label : null;
-  const school = council?.school?.name ?? chapter?.university ?? null;
+  const { typeName, school } = councilIdentity(council, chapter);
   const save = chapterProfileFieldSave(profile, update, savedOrSaid);
   const facts = [
     typeName ? { title: COUNCIL_SETTINGS_COPY.type, value: typeName } : null,
@@ -198,25 +195,7 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
         <SectionHeader title={WORDS.look} />
         <LogoRow settings={settings} branding={settings.branding} />
         <Group>
-          <Row
-            size="compact"
-            title={WORDS.accent}
-            onOpen={() => setAccentOpen(true)}
-            trailing={
-              <>
-                <span
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:shrink-0 fr:rounded-mark"
-                  // Shows the color the row names, as stored.
-                  style={{ backgroundColor: settings.accent }}
-                />
-                <RowValue>
-                  {accentColorName(settings.accent, settings.orgName)}
-                </RowValue>
-                <Opens />
-              </>
-            }
-          />
+          <AccentRow settings={settings} onOpen={() => setAccentOpen(true)} />
         </Group>
       </section>
     </div>
@@ -399,26 +378,7 @@ function LookRows({
           </>
         }
       />
-      <Row
-        size="compact"
-        title={WORDS.accent}
-        onOpen={() => onOpen("accent")}
-        trailing={
-          <>
-            <span
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:rounded-mark"
-              // The one place a chapter's own color paints as stored: it
-              // shows the color the row names.
-              style={{ backgroundColor: settings.accent }}
-            />
-            <RowValue>
-              {accentColorName(settings.accent, settings.orgName)}
-            </RowValue>
-            <Opens />
-          </>
-        }
-      />
+      <AccentRow settings={settings} onOpen={() => onOpen("accent")} />
       <Row
         size="compact"
         title={WORDS.background}
@@ -431,6 +391,38 @@ function LookRows({
         }
       />
     </Group>
+  );
+}
+
+/** Accent color's row: the color as stored, its name, and the page it opens. */
+function AccentRow({
+  settings,
+  onOpen,
+}: {
+  settings: ChapterProfileSettings;
+  onOpen: () => void;
+}) {
+  return (
+    <Row
+      size="compact"
+      title={WORDS.accent}
+      onOpen={onOpen}
+      trailing={
+        <>
+          <span
+            aria-hidden="true"
+            className="fr:size-icon-small fr:shrink-0 fr:rounded-mark"
+            // The one place a chapter's own color paints as stored: it
+            // shows the color the row names.
+            style={{ backgroundColor: settings.accent }}
+          />
+          <RowValue>
+            {accentColorName(settings.accent, settings.orgName)}
+          </RowValue>
+          <Opens />
+        </>
+      }
+    />
   );
 }
 

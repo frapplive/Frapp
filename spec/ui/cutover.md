@@ -95,7 +95,7 @@ answers, which is a page of member data on screen first. What the gate does with
 | Roles grant nothing in an only chapter         | Hands the account to today's `/no-access`                                         | Its own page, in place of the app: "No access yet", Check again, Sign out |
 | Joined, but the welcome was never finished     | Hands the account to today's `/welcome`, except on Settings                       | Hands the account to today's `/welcome`                                   |
 | A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
-| A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (a council is web only, 2026-12-11)   |
+| A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (web only: Paul, 2026-12-11, #6458)   |
 
 Joining, the welcome and the no-access page are onboarding's screens (Stage 4), so the gate hands
 the account to the ones that exist and draws none of its own. The one it has to draw is the
@@ -528,6 +528,16 @@ ungated by `tests/proxy.spec.ts` and kept out of the shell's table and the membe
 (`NEW_TREE_PUBLIC` in the address walk, `NEW_TREE_OWES` in the way-back walk). Until the flip only a
 previewing browser sees them in the new look; signing out clears the cookie, so a tester checks
 them signed in. Every prospect keeps today's `(public)` pages until the flip.
+
+Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has a page that is
+signed in but **outside the shell**: Start a council at `/start-council`, which a founder may open
+with no chapter yet. It lives in its own route group, `app/(frapp)/(standalone)/x/<route>/page.tsx`,
+under a layout with the new tree's root and the preview gate but not the app gate (which sends an
+account with no space to `/join`) and no shell; the page draws its own window. It joins through
+`NEW_FRAPP_ROUTES`, but has no line in `SHELL_PAGES`: the way-back walk names it in `NEW_TREE_OWES`,
+and the address walk in `NEW_TREE_OUTSIDE_DASHBOARD`, since today's page is an `(auth)` page the
+address table doesn't walk. The flip deletes today's `app/(auth)/start-council/` with the rest of
+today's council pages, or its address collides with this one once the `/x` prefix goes.
 
 **On the phone, since the shell's phone half ([#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell there too, and no tab opens today's app. The new routes are one
