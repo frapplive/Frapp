@@ -110,6 +110,10 @@ export function requestReadsActive(): boolean {
  * share one in-flight read. A failed read is forgotten, so a later caller in
  * the same request tries again.
  *
+ * When the request store is absent or sealed (for example, inside a `POST`
+ * handler's read-only fan-out wrapped in {@link runWithSharedReads}), falls
+ * back to the active shared-read scope before reading straight through.
+ *
  * Each caller gets its own copy (`structuredClone`), so one consumer mutating
  * a row cannot change what another sees.
  */
@@ -118,8 +122,10 @@ export async function readOncePerRequest<T>(
   read: () => Promise<T>,
 ): Promise<T> {
   const store = storage.getStore();
-  if (!store || store.sealed) return read();
-  return readOnceIn(store.reads, key, read);
+  if (store && !store.sealed) return readOnceIn(store.reads, key, read);
+  const shared = sharedScope.getStore();
+  if (shared) return readOnceIn(shared, key, read);
+  return read();
 }
 
 /**

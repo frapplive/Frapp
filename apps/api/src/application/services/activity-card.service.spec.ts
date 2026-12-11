@@ -1,10 +1,15 @@
 import { ActivityCardService } from './activity-card.service';
 import type { ActivityService } from './activity.service';
-import type { ActivityStandingService } from './activity-standing.service';
+import { ActivityStandingService } from './activity-standing.service';
 import type { ChatService } from './chat.service';
 import type { MeetingService } from './meeting.service';
 import type { MemberNudgeService } from './member-nudge/member-nudge.service';
 import type { RbacService } from './rbac.service';
+import {
+  readOncePerRequest,
+  runWithRequestReads,
+  sealRequestReadsForWrites,
+} from '../../infrastructure/supabase/request-reads';
 
 // Wednesday 18 November 2026, 2:00 PM in New York.
 const NOW = new Date('2026-11-18T19:00:00.000Z');
@@ -60,8 +65,11 @@ function setup(
     ),
   };
   const standing = {
-    getStanding: jest.fn().mockResolvedValue({
-      study: { minutes: 0, week_start: at(-4 * 24 * HOUR), goal_minutes: 600 },
+    getStanding: jest.fn(),
+    getStudyStanding: jest.fn().mockResolvedValue({
+      minutes: 0,
+      week_start: at(-4 * 24 * HOUR),
+      goal_minutes: 600,
     }),
   };
   const chat = {
@@ -153,6 +161,7 @@ describe('ActivityCardService', () => {
     });
     await run();
     expect(meetings.listPostedSince).not.toHaveBeenCalled();
+    expect(standing.getStudyStanding).not.toHaveBeenCalled();
     expect(standing.getStanding).not.toHaveBeenCalled();
     const [input] = nudges.card.mock.calls[0] as [{ tasksOn: boolean }];
     expect(input.tasksOn).toBe(false);
@@ -182,5 +191,154 @@ describe('ActivityCardService', () => {
     expect(nudges.card.mock.calls[0][0]).toEqual(
       expect.objectContaining({ aiUse: false }),
     );
+  });
+
+  it('calls getStudyStanding instead of getStanding when study is enabled', async () => {
+    const { run, standing } = setup();
+    await run();
+    expect(standing.getStudyStanding).toHaveBeenCalledWith(
+      'chapter-1',
+      'user-1',
+      null,
+      { now: NOW },
+    );
+    expect(standing.getStanding).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates readOncePerRequest across card fan-out in a sealed POST and resumes direct reads in nudges.card', async () => {
+    const memberDbRead = jest.fn().mockResolvedValue({
+      user_id: 'user-1',
+      chapter_id: 'chapter-1',
+      role_ids: ['role-1'],
+    });
+    const roleDbRead = jest
+      .fn<Promise<{ id: string; permissions: string[] }[]>, []>()
+      .mockResolvedValue([{ id: 'role-1', permissions: ['ai:use'] }]);
+    const readMember = () =>
+      readOncePerRequest('members:user-1:chapter-1', memberDbRead);
+    const readRoles = () =>
+      readOncePerRequest('roles:chapter-1:role-1', roleDbRead);
+
+    const pointsService = {
+      getActiveSemesterSince: jest.fn(),
+      getLeaderboard: jest.fn(),
+    };
+    const serviceEntryService = {
+      findByChapterFiltered: jest.fn(),
+    };
+    const studyService = {
+      listSessionsStartedSince: jest.fn().mockResolvedValue([]),
+    };
+    const eventService = {
+      findByChapter: jest.fn(),
+    };
+    const rbacForStanding = {
+      getAlumniRoleId: jest.fn(),
+    };
+    const goalService = {
+      goalsForMember: jest
+        .fn()
+        .mockResolvedValue({ points: null, service: null, study: 600 }),
+    };
+    const memberRepo = {
+      findByUserAndChapter: jest.fn(() => readMember()),
+    };
+    const attendanceRepo = {
+      findByUserForEvents: jest.fn(),
+    };
+    const excuseRepo = {
+      findPendingEventIdsByUser: jest.fn(),
+    };
+    const realStanding = new ActivityStandingService(
+      pointsService as never,
+      serviceEntryService as never,
+      studyService as never,
+      eventService as never,
+      rbacForStanding as never,
+      goalService as never,
+      memberRepo as never,
+      attendanceRepo as never,
+      excuseRepo as never,
+    );
+
+    const rbac = {
+      getEffectivePermissions: jest.fn(async () => {
+        await readMember();
+        const roles = await readRoles();
+        return roles[0].permissions;
+      }),
+    };
+    const activity = {
+      cardSources: jest.fn(async () => {
+        await readMember();
+        await readRoles();
+        return {
+          coming_up: [],
+          cards: [],
+          task_confirmations: [],
+          hours_approvals: [],
+        };
+      }),
+    };
+    const chat = {
+      getChannels: jest.fn(async () => {
+        await readMember();
+        await readRoles();
+        return [];
+      }),
+      getUnreadCounts: jest.fn().mockResolvedValue([]),
+      getLatestMessages: jest.fn().mockResolvedValue([]),
+    };
+    const meetings = {
+      listPostedSince: jest.fn(async () => {
+        await readMember();
+        return [];
+      }),
+    };
+    const nudges = {
+      card: jest.fn(async (_input: { items: { kind: string }[] }) => {
+        // Post-fan-out writes and reads must bypass the shared scope.
+        await readMember();
+        await readMember();
+        return { card: null, tray: [] };
+      }),
+    };
+
+    const service = new ActivityCardService(
+      activity as unknown as ActivityService,
+      realStanding,
+      chat as unknown as ChatService,
+      meetings as unknown as MeetingService,
+      nudges as unknown as MemberNudgeService,
+      rbac as unknown as RbacService,
+    );
+
+    await runWithRequestReads('POST', async () => {
+      // Simulate RequestReadsInterceptor sealing the POST request store.
+      sealRequestReadsForWrites();
+      await service.card({
+        chapterId: 'chapter-1',
+        userId: 'user-1',
+        enabledModules: null,
+        timeZone: 'America/New_York',
+        now: NOW,
+      });
+    });
+
+    // 1 member read during the 5-way fan-out + 2 direct reads inside nudges.card.
+    expect(memberDbRead).toHaveBeenCalledTimes(3);
+    // 1 role read shared across rbac, activity.cardSources, and chat.getChannels.
+    expect(roleDbRead).toHaveBeenCalledTimes(1);
+    // Discarded standing queries are never executed.
+    expect(pointsService.getActiveSemesterSince).not.toHaveBeenCalled();
+    expect(pointsService.getLeaderboard).not.toHaveBeenCalled();
+    expect(eventService.findByChapter).not.toHaveBeenCalled();
+    expect(attendanceRepo.findByUserForEvents).not.toHaveBeenCalled();
+    expect(excuseRepo.findPendingEventIdsByUser).not.toHaveBeenCalled();
+    expect(rbacForStanding.getAlumniRoleId).not.toHaveBeenCalled();
+    expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+    // Study standing still emits the study_behind item.
+    const [nudgeInput] = nudges.card.mock.calls[0];
+    expect(nudgeInput.items.map((item) => item.kind)).toContain('study_behind');
   });
 });
