@@ -132,26 +132,6 @@ test("waiting for the deploy reads this run's jobs by name, a called job's inclu
   });
   assert.equal(failed.status, "failure");
   assert.match(failed.message, /ended failure/);
-  // The staging backup job is skipped on a production run (#7639); it is not the deploy.
-  const skippedBackup = await waitForJob({
-    token: "t",
-    repo: "o/r",
-    runId: 1,
-    attempt: 1,
-    jobName: ENV.DEPLOY_JOB,
-    fetchImpl: async () =>
-      new Response(
-        JSON.stringify({
-          jobs: [
-            { name: `${ENV.DEPLOY_JOB} / Back up before a migration that removes data (staging)`, status: "completed", conclusion: "skipped" },
-            { name: `${ENV.DEPLOY_JOB} / deploy`, status: "completed", conclusion: "success" },
-          ],
-        }),
-      ),
-    clock,
-    logger: {},
-  });
-  assert.equal(skippedBackup.status, "success");
 });
 
 // Production's latest offers 0.1.2900 of another wrapper on every OS.

@@ -18,12 +18,17 @@
 //
 // ── Conservative on purpose ─────────────────────────────────────────────────
 // A false "yes" costs one backup, a few minutes. A false "no" costs data. So
-// the patterns below match more than they need to (a `drop … cascade` of
-// anything, a string literal that happens to read `delete from`), and anything
-// this can't read (a file it can't open) counts as removing data. What it
-// leaves out on purpose: a function body (`as $$ … $$`), which runs when the
-// function is called, not when the migration applies. A `do $$ … $$` block
-// runs at apply time and is read like any other statement.
+// this lists what keeps data (`KEEPS_DATA`: defining things, grants, comments,
+// plain inserts, ALTER without a dropped column or a type change, dropping a
+// definition without cascade) and counts every other statement as removing
+// it: an UPDATE of any shape, a DELETE, a MERGE, an upsert, a `select` or
+// `call` that runs a function, dynamic SQL. A `do` block is judged statement
+// by statement. A function body is not read: it runs when the function is
+// called, and a call is not on the list. A file this can't read counts too.
+// Statements are split by the lexer `executableSql` uses (lib/executable-sql.mjs),
+// so a quoted semicolon or a function body never merges or hides one. Over the
+// repo's last 60 migrations on 2026-12-11, 19 would have taken a backup, every
+// one of them for an update, a delete, a drop or code that runs.
 //
 // ── Outputs ─────────────────────────────────────────────────────────────────
 // To GITHUB_OUTPUT: `count` (pending files), `files` (their names, space
@@ -32,8 +37,8 @@
 //
 // ── Where the migrations come from ───────────────────────────────────────────
 // `supabase/migrations/` in the working directory, or, with MIGRATIONS_REF set,
-// that commit's tree read from git's object store: the deploy's backup job
-// checks out the trusted ref and must not run anything from the deployed one.
+// that commit's tree read from git's object store: the deploy job lists them
+// before it checks the deployed commit out, from its trusted window.
 //
 // Env inputs:
 //   SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF — required; from Infisical
@@ -48,116 +53,116 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { fetchAppliedMigrations, parseMigrationFilename, readLocalMigrations } from "./check-migration-drift.mjs";
+import { fetchAppliedMigrations, readLocalMigrations, readMigrationVersionsAtRef } from "./check-migration-drift.mjs";
+import { partitionMigrations } from "./check-migration-replay.mjs";
 import { requireEnv } from "./lib/env.mjs";
-import { executableSql } from "./lib/executable-sql.mjs";
+import { dollarTagAt, sqlStatements } from "./lib/executable-sql.mjs";
 import { resilientFetch } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 const MIGRATIONS_PATH = "supabase/migrations";
 
 /**
- * The statement shapes that remove or rewrite data, each with the words the
- * log uses for it. Matched against one statement at a time, lowercased, after
- * comments and function bodies are gone.
+ * The statements known to keep every row and value, matched against one
+ * lowercased statement. Anything else counts as removing data: the list says
+ * what is safe, never what is dangerous, so a statement nobody thought of (an
+ * UPDATE behind an alias or a subquery, a MERGE, a `select` that runs a
+ * function, a `do` block) gets a backup rather than a pass (#7639 review).
  */
-export const REMOVING_PATTERNS = Object.freeze([
-  { what: "drops a table", pattern: /^drop\s+table\b/ },
-  { what: "drops a schema", pattern: /^drop\s+schema\b/ },
-  { what: "drops with cascade, which takes dependent columns and rows with it", pattern: /^drop\b.*\bcascade\b/ },
-  // `alter table t drop c` drops column c; COLUMN is optional in Postgres.
-  // What else can follow `drop` in ALTER TABLE removes no rows.
-  {
-    what: "drops a column",
-    pattern: /^alter\s+table\b.*\bdrop\s+(?!constraint\b|default\b|not\s+null\b|identity\b|expression\b)/,
-  },
-  {
-    what: "changes a column's type, which rewrites every value in it",
-    pattern: /^alter\s+table\b.*\balter\s+(?:column\s+)?(?:"[^"]+"|[a-z_][a-z0-9_$]*)\s+(?:set\s+data\s+)?type\b/,
-  },
-  { what: "truncates a table", pattern: /^truncate\b/ },
-  { what: "deletes rows", pattern: /\bdelete\s+from\b/ },
-  // An UPDATE with no WHERE rewrites the whole column. `with … update` and an
-  // update inside a `do` block are statements too, so this isn't anchored.
-  { what: "updates every row (an UPDATE with no WHERE)", pattern: /\bupdate\s+(?!.*\bwhere\b)\S+\s+set\b/ },
+export const KEEPS_DATA = Object.freeze([
+  // Defines something. A function body runs when the function is called, and
+  // a call (`select f()`, `call p()`, `perform`) is not on this list.
+  /^create\b/,
+  /^comment on\b/,
+  /^(?:grant|revoke)\b/,
+  /^security label\b/,
+  /^(?:begin|commit|end|start transaction)\b/,
+  /^(?:set|reset)\b/,
+  /^(?:notify|analyze|vacuum)\b/,
+  /^lock\b/,
+  /^refresh materialized view\b/,
+  // pg_notify (PostgREST's schema reload) and set_config change no row.
+  /^select (?:pg_catalog\.)?(?:pg_notify|set_config)\s*\([^;]*\)$/,
+  // An insert adds rows; one that updates on conflict rewrites them.
+  /^insert into\b(?!.*\bon conflict\b.*\bdo update\b)/,
+  // Removes a definition, not rows, unless it cascades.
+  /^drop (?:policy|trigger|index|view|materialized view|function|procedure|type|domain|publication|rule|aggregate|operator|cast|event trigger)\b(?!.*\bcascade\b)/,
 ]);
 
-/** The same patterns matched anywhere in a statement, for the body of a `do` block. */
-const UNANCHORED_PATTERNS = REMOVING_PATTERNS.map(({ what, pattern }) => ({
-  what,
-  pattern: new RegExp(pattern.source.replace(/^\^/, "\\b")),
-}));
+/**
+ * ALTER keeps data unless it drops a column (COLUMN is optional in Postgres)
+ * or changes a column's type, which rewrites every value in it.
+ */
+const ALTER_REMOVES = [
+  /\bdrop\s+(?!constraint\b|default\b|not\s+null\b|identity\b|expression\b)/,
+  /\balter\s+(?:column\s+)?(?:"[^"]+"|[a-z_][a-z0-9_$]*)\s+(?:set\s+data\s+)?type\b/,
+];
 
-/** `as $tag$ … $tag$` (a function body) replaced by `as $body$`; a `do` block is kept. */
-export function withoutFunctionBodies(sql) {
-  return sql.replace(/\bas\s+(\$[A-Za-z_]*\$)[\s\S]*?\1/gi, "as $body$");
+/** Why a statement counts as removing data, in a few words. */
+export function whyRemoves(statement) {
+  const lower = statement.toLowerCase();
+  if (/^alter\b/.test(lower)) return ALTER_REMOVES[0].test(lower) ? "drops a column" : "changes a column's type, which rewrites every value in it";
+  const first = lower.match(/^(?:with\b.*?\)\s*)?([a-z]+(?: [a-z]+)?)/)?.[1] ?? lower.slice(0, 20);
+  if (/^drop table|^drop schema/.test(lower)) return "drops a table or schema";
+  if (/^drop\b/.test(lower)) return "drops something with what depends on it";
+  if (/^truncate\b/.test(lower)) return "truncates a table";
+  if (/^delete\b/.test(lower) || (/^with\b/.test(lower) && /\bdelete\b/.test(lower))) return "deletes rows";
+  if (/^update\b/.test(lower) || (/^with\b/.test(lower) && /\bupdate\b/.test(lower))) return "updates rows";
+  if (/^insert\b/.test(lower)) return "updates rows on conflict";
+  if (/^merge\b/.test(lower)) return "merges into a table";
+  if (/^do\b/.test(lower)) return "runs a do block, which can change anything";
+  if (/^(?:select|call|perform)\b/.test(lower)) return "runs code that can change anything";
+  return `is a \`${first}\` statement, not one known to keep data`;
 }
 
 /**
- * Statements split on `;`, ignoring one inside a quoted literal or a
- * dollar-quoted block. A `do` block stays whole; what it runs is read inside it
- * by the unanchored patterns.
+ * PL/pgSQL that only steers (`begin`, `if … then`, `else`, a loop's head),
+ * stripped from the front of a statement in a `do` body so the SQL it guards
+ * is what gets judged. Stripping too much can only leave text no rule calls
+ * safe, which counts as removing data.
  */
-export function splitStatements(sql) {
-  const statements = [];
-  let current = "";
-  let i = 0;
-  while (i < sql.length) {
-    const c = sql[i];
-    if (c === "'" || c === '"') {
-      let j = i + 1;
-      while (j < sql.length && !(sql[j] === c && sql[j + 1] !== c)) j += sql[j] === c ? 2 : 1;
-      current += sql.slice(i, j + 1);
-      i = j + 1;
-      continue;
-    }
-    if (c === "$") {
-      const tag = /^\$[A-Za-z_]*\$/.exec(sql.slice(i))?.[0];
-      const close = tag ? sql.indexOf(tag, i + tag.length) : -1;
-      if (tag && close !== -1) {
-        current += sql.slice(i, close + tag.length);
-        i = close + tag.length;
-        continue;
-      }
-    }
-    if (c === ";") {
-      if (current.trim()) statements.push(current.trim());
-      current = "";
-    } else {
-      current += c;
-    }
-    i += 1;
-  }
-  if (current.trim()) statements.push(current.trim());
-  return statements;
+const CONTROL_PREFIX = /^(?:declare\b.*?\bbegin\b|begin\b|if\b.*?\bthen\b|elsif\b.*?\bthen\b|else\b|loop\b|(?:for|foreach|while)\b.*?\bloop\b|exception\s+when\b.*?\bthen\b)\s*/;
+/** What a `do` body may hold beside SQL without changing a row. */
+const CONTROL_ONLY = /^(?:$|end\b|raise\b|return\b|null$|continue\b|exit\b|[a-z_][a-z0-9_]*\s*:=)/;
+
+/** A `do` block's statements are each judged; the block keeps data only if all of them do. */
+function doBlockKeepsData(lower) {
+  const head = /^do\s+(?:language\s+[a-z_]+\s+)?/.exec(lower);
+  const tag = head && dollarTagAt(lower, head[0].length);
+  if (!tag) return false;
+  const bodyStart = head[0].length + tag.length;
+  const bodyEnd = lower.indexOf(tag, bodyStart);
+  if (bodyEnd === -1 || !/^(?:\s+language\s+[a-z_]+)?$/.test(lower.slice(bodyEnd + tag.length))) return false;
+  return sqlStatements(lower.slice(bodyStart, bodyEnd)).every((statement) => {
+    let rest = statement;
+    for (let stripped = CONTROL_PREFIX.exec(rest); stripped; stripped = CONTROL_PREFIX.exec(rest)) rest = rest.slice(stripped[0].length);
+    // `perform f()` and `execute '…'` run code nobody read here.
+    if (/^(?:perform|execute)\b/.test(rest)) return false;
+    return CONTROL_ONLY.test(rest) || keepsData(rest);
+  });
 }
 
-/** Every statement in `text` (a migration file) that removes data, with why. */
+/** Whether one statement is known to keep every row and value. */
+export function keepsData(statement) {
+  const lower = statement.toLowerCase();
+  if (/^alter\b/.test(lower)) return !ALTER_REMOVES.some((pattern) => pattern.test(lower));
+  if (/^do\b/.test(lower)) return doBlockKeepsData(lower);
+  return KEEPS_DATA.some((pattern) => pattern.test(lower));
+}
+
+/** Every statement in `text` (a migration file) not known to keep data, with why. */
 export function removingStatements(text) {
-  const found = [];
-  for (const statement of splitStatements(withoutFunctionBodies(executableSql(text)))) {
-    const lower = statement.toLowerCase();
-    // A `do` block's body is read as statements of its own. Control flow
-    // (`begin`, `if … then`, `loop`) can stand before any of them, so there
-    // the patterns are matched anywhere in a statement, not only at its start.
-    const inner = /^do\s+(\$[A-Za-z_]*\$)([\s\S]*)\1/i.exec(statement);
-    const candidates = inner ? splitStatements(inner[2]).map((s) => s.toLowerCase()) : [lower];
-    const patterns = inner ? UNANCHORED_PATTERNS : REMOVING_PATTERNS;
-    for (const candidate of candidates) {
-      const hit = patterns.find(({ pattern }) => pattern.test(candidate));
-      if (hit) {
-        found.push({ what: hit.what, statement: statement.length > 160 ? `${statement.slice(0, 160)}…` : statement });
-        break;
-      }
-    }
-  }
-  return found;
+  return sqlStatements(text)
+    .filter((statement) => !keepsData(statement))
+    .map((statement) => ({
+      what: whyRemoves(statement),
+      statement: statement.length > 160 ? `${statement.slice(0, 160)}…` : statement,
+    }));
 }
 
-/** The repo's migrations a database hasn't applied, by version. */
+/** The repo's migrations a database hasn't applied: the replay's own `pending` (check-migration-replay.mjs). */
 export function pendingMigrations(local, applied) {
-  const done = new Set(applied.map((m) => m.version));
-  return local.filter((m) => !done.has(m.version));
+  return partitionMigrations({ local, applied }).pending;
 }
 
 /**
@@ -196,15 +201,11 @@ export function describeVerdict({ files, removesData, findings }, environment) {
 /** The repo's migrations at `ref`, from git's object store, and a reader for their text. */
 export function migrationsAtRef(ref, { exec = execFileSync } = {}) {
   if (!/^[0-9a-f]{40}$/.test(ref)) throw new Error(`MIGRATIONS_REF must be a full commit SHA; got ${ref.slice(0, 60)}.`);
-  const names = exec("git", ["ls-tree", "--name-only", `${ref}:${MIGRATIONS_PATH}`], { encoding: "utf8" })
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const local = names
-    .map(parseMigrationFilename)
-    .filter(Boolean)
-    .sort((a, b) => a.version.localeCompare(b.version));
-  const readSql = (file) => exec("git", ["cat-file", "blob", `${ref}:${MIGRATIONS_PATH}/${file}`], { encoding: "utf8" });
+  const local = readMigrationVersionsAtRef({ ref, runGit: (args) => exec("git", args, { encoding: "utf8" }) });
+  // Seed migrations run to megabytes (20261107043100 is 2.7 MB); the default
+  // 1 MB buffer would fail the read, which counts as removing data.
+  const readSql = (file) =>
+    exec("git", ["cat-file", "blob", `${ref}:${MIGRATIONS_PATH}/${file}`], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
   return { local, readSql };
 }
 

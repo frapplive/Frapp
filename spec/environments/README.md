@@ -416,6 +416,16 @@ Migrations run automatically as part of the deploy pipeline, after CI passes and
    rebuilding it on a disposable stack and running the pending tail through the same CLI
    path. A rehearsal that finds nothing pending verified nothing, and the run's summary
    says which it was.
+7. **Both builds on the migrated schema, and a backup before data goes** (#7639, both
+   environments; staging rehearses only when something is pending). Before anything is
+   applied, the API build the deploy ships and the build serving today are each booted
+   on the rehearsed database and must become ready and answer their clients. The
+   serving build failing means the migration is not rollback-safe, and the deploy
+   stops. A migration that removes or rewrites data is preceded, right before the
+   apply, by a fresh offsite dump, and a failed dump stops the deploy. With these,
+   migrations apply with no click of their own (Paul, 2026-12-10, #7333); production's
+   one gate above still gates the run as a whole. Mechanics:
+   [`ci-cd.md` § Deploy verification](../../docs/ops/deployment/ci-cd.md#deploy-verification).
 
 ### Safety Rules
 

@@ -82,9 +82,27 @@ export function parseStatusEnv(text) {
 }
 
 /**
- * The container's variables. Only the disposable stack's, placeholders, and
- * the commit: see the header. The commit goes under its old name too, the only
- * one an image from before #5378 reads (deploy-cloud-run.mjs does the same).
+ * The commit an image bakes in (`DEPLOYED_GIT_COMMIT`, apps/api/Dockerfile,
+ * since #5203), from `docker image inspect`'s `.Config.Env`, or null.
+ */
+export function bakedCommit(inspectJson) {
+  let env;
+  try {
+    env = JSON.parse(inspectJson);
+  } catch {
+    return null;
+  }
+  const line = (Array.isArray(env) ? env : []).find((v) => typeof v === "string" && v.startsWith("DEPLOYED_GIT_COMMIT="));
+  const value = line?.slice("DEPLOYED_GIT_COMMIT=".length).trim().toLowerCase();
+  return value || null;
+}
+
+/**
+ * The container's variables. Only the disposable stack's, placeholders, and,
+ * for an image that bakes no commit (from before #5203), the commit: see the
+ * header. Under its old name too, the only one an image from before #5378
+ * reads (deploy-cloud-run.mjs does the same). An image that bakes its commit
+ * is given none, so its readiness answer says which build it is.
  */
 export function containerEnv({ status, environment, commit, port }) {
   const url = status.get("API_URL");
@@ -107,8 +125,7 @@ export function containerEnv({ status, environment, commit, port }) {
     STRIPE_SECRET_KEY: "sk_test_ci_not_real",
     STRIPE_WEBHOOK_SECRET: "whsec_ci_not_real",
     STRIPE_PRICE_ID: "price_ci_not_real",
-    DEPLOYED_GIT_COMMIT: commit,
-    RENDER_GIT_COMMIT: commit,
+    ...(commit ? { DEPLOYED_GIT_COMMIT: commit, RENDER_GIT_COMMIT: commit } : {}),
   };
 }
 
@@ -229,9 +246,16 @@ export async function bootOnRehearsal({
 
   const status = run(supabaseCli, ["status", "-o", "env"]);
   if (status.status !== 0) return done(false, `\`supabase status\` failed, so the disposable stack isn't up: ${status.stderr.trim().slice(0, 300)}`);
+  const inspected = run("docker", ["image", "inspect", "-f", "{{json .Config.Env}}", image]);
+  if (inspected.status !== 0) return done(false, `docker can't inspect ${image}: ${inspected.stderr.trim().slice(0, 300)}`);
+  const baked = bakedCommit(inspected.stdout);
+  if (baked && baked !== commit) {
+    return done(false, `the image bakes commit ${baked}, not ${commit}, so it isn't this build.`);
+  }
+  if (!baked) lines.push(`::notice::${image} bakes no commit (built before #5203); it is given ${commit} to report.`);
   let env;
   try {
-    env = containerEnv({ status: parseStatusEnv(status.stdout), environment, commit, port });
+    env = containerEnv({ status: parseStatusEnv(status.stdout), environment, commit: baked ? null : commit, port });
   } catch (error) {
     return done(false, error.message);
   }
@@ -295,7 +319,8 @@ async function main() {
     supabaseCli: process.env.SUPABASE_CLI || "supabase",
   });
   for (const line of result.lines) console.log(line);
-  const heading = `### Rehearsal boot, ${label} build: ${result.ok ? "PASS" : "FAIL"} in ${result.seconds}s`;
+  // The copy-function check never runs here (no edge runtime), so a pass says so.
+  const heading = `### Rehearsal boot, ${label} build: ${result.ok ? "PASS, with the copy-function check not run" : "FAIL"} in ${result.seconds}s`;
   writeSummary(
     `${heading}\n\n${result.message}\n\nPending: ${pending.map((f) => `\`${f}\``).join(", ")}\n\n` +
       "Checks `/health/ready` (one read of `chapters`, a Storage listing) and the client checks. " +

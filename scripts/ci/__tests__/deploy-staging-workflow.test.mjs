@@ -529,13 +529,9 @@ describe("deploy-staging.yml: the deploy-outcome alert", () => {
     assert.equal(workflowKeys(SHARED).get("permissions").get("contents"), "read");
     assert.deepEqual(
       workflowJobs(SHARED).map((j) => j.jobId),
-      ["backup-staging", "backup-production", "deploy"],
-      "another job in _deploy.yml needs its own permissions check here",
+      ["deploy"],
+      "a second job in _deploy.yml needs its own permissions check here",
     );
-    // The backup jobs (#7639) read the repo and write nothing on GitHub.
-    for (const id of ["backup-staging", "backup-production"]) {
-      assert.deepEqual(Object.fromEntries(jobIn(SHARED, id).keys.get("permissions")), { contents: "read" }, id);
-    }
     // Parsed, so a flow-style map or a quoted key reads differently and fails.
     assert.deepEqual(
       Object.fromEntries(sharedJob().keys.get("permissions")),

@@ -1924,11 +1924,6 @@ test("deployNeverStarted reads this attempt's deploy job, and says when it can't
   assert.equal(await read(null), null, "an unreadable list is not a verdict");
   assert.equal(await read([], { runAttempt: "" }), null, "no attempt, no read");
   assert.equal(await read([], { runId: "" }), null, "no run id, no read");
-  // The backup job beside it (#7639) runs before the approval and the lock, so
-  // it has steps on a run whose deploy never started. It isn't the deploy job.
-  const backup = deployJob({ name: `${DEPLOY_JOB} / Back up before a migration that removes data (production)`, steps: ranSteps });
-  assert.equal(await read([validate, backup, deployJob({ conclusion: "failure" })]), true);
-  assert.equal(await read([validate, backup]), null, "the backup job alone is no deploy job");
 });
 
 const productionFailure = (jobs) => {

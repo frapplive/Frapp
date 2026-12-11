@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   BOOT_PORTS,
+  bakedCommit,
   bootOnRehearsal,
   containerEnv,
   dockerRunArgs,
@@ -52,7 +53,7 @@ const READS = { [`img:${NEW_SHA}`]: [["chapters", "id"]], [`img:${OLD_SHA}`]: [[
  * A fake `run` (docker and supabase) and `fetch` over one schema. `exitAtBoot`
  * makes a container die at start. Records every docker call.
  */
-function fakeWorld({ pending = [], exitAtBoot = false, statusFails = false } = {}) {
+function fakeWorld({ pending = [], exitAtBoot = false, statusFails = false, baked = {}, answerCommit = null } = {}) {
   const schema = migrate(pending);
   const containers = new Map();
   const calls = [];
@@ -60,11 +61,18 @@ function fakeWorld({ pending = [], exitAtBoot = false, statusFails = false } = {
     calls.push({ command, args, env: opts.env });
     if (command === "supabase") return statusFails ? { status: 1, stdout: "", stderr: "not running" } : { status: 0, stdout: STATUS, stderr: "" };
     const [verb] = args;
+    if (verb === "image") {
+      const image = args.at(-1);
+      // Every image bakes its own commit unless the test says otherwise.
+      const commit = image in baked ? baked[image] : image.replace(/^img:/, "");
+      return { status: 0, stdout: JSON.stringify(commit ? ["PATH=/x", `DEPLOYED_GIT_COMMIT=${commit}`] : ["PATH=/x"]), stderr: "" };
+    }
     if (verb === "run") {
       const name = args[args.indexOf("--name") + 1];
       const image = args.at(-1);
       const port = Number(opts.env.PORT);
-      containers.set(name, { image, port, running: !exitAtBoot, commit: opts.env.DEPLOYED_GIT_COMMIT });
+      const own = image in baked ? baked[image] : image.replace(/^img:/, "");
+      containers.set(name, { image, port, running: !exitAtBoot, commit: opts.env.DEPLOYED_GIT_COMMIT ?? own });
       return { status: 0, stdout: "id\n", stderr: "" };
     }
     if (verb === "inspect") {
@@ -84,7 +92,7 @@ function fakeWorld({ pending = [], exitAtBoot = false, statusFails = false } = {
     if (!c) throw new TypeError("fetch failed");
     const ok = (READS[c.image] ?? []).every(([table, column]) => schema.get(table)?.has(column));
     if (!ok) return Response.json({ code: "DEGRADED", message: "database: error, storage: connected" }, { status: 503 });
-    return Response.json({ status: "ok", commit: c.commit });
+    return Response.json({ status: "ok", commit: answerCommit ?? c.commit });
   };
   return { run, fetchImpl, calls, containers };
 }
@@ -114,6 +122,39 @@ function boot(world, { label, image, commit, pending, smoke = passingSmoke }) {
     intervalMs: 3_000,
   });
 }
+
+describe("the commit the build reports", () => {
+  it("fails an image that bakes another commit, before it starts anything", async () => {
+    const world = fakeWorld({ baked: { [`img:${NEW_SHA}`]: OLD_SHA } });
+    const result = await boot(world, { label: "new", image: `img:${NEW_SHA}`, commit: NEW_SHA, pending: ["a.sql"] });
+    assert.equal(result.ok, false);
+    assert.match(result.message, /bakes commit 2222222222222222222222222222222222222222, not 1111111111111111111111111111111111111111/);
+    assert.equal(world.calls.filter((c) => c.args?.[0] === "run").length, 0);
+  });
+
+  it("never calls ready an answer for another commit, from whatever is on the port", async () => {
+    const world = fakeWorld({ answerCommit: OLD_SHA });
+    const result = await boot(world, { label: "new", image: `img:${NEW_SHA}`, commit: NEW_SHA, pending: ["a.sql"] });
+    assert.equal(result.ok, false);
+    assert.match(result.message, /was not ready for 1{40} within 30s; last answer: HTTP 200, commit 2{40}/);
+  });
+
+  it("gives an image that bakes no commit the expected one, and says so", async () => {
+    const world = fakeWorld({ baked: { [`img:${OLD_SHA}`]: null } });
+    const result = await boot(world, { label: "previous", image: `img:${OLD_SHA}`, commit: OLD_SHA, pending: ["a.sql"] });
+    assert.equal(result.ok, true, result.message);
+    assert.ok(result.lines.some((l) => /bakes no commit/.test(l)));
+    const started = world.calls.find((c) => c.args?.[0] === "run");
+    assert.equal(started.env.DEPLOYED_GIT_COMMIT, OLD_SHA);
+  });
+
+  it("gives an image that bakes its commit none, so readiness reads the image's own", async () => {
+    const world = fakeWorld();
+    await boot(world, { label: "new", image: `img:${NEW_SHA}`, commit: NEW_SHA, pending: ["a.sql"] });
+    const started = world.calls.find((c) => c.args?.[0] === "run");
+    assert.equal("DEPLOYED_GIT_COMMIT" in started.env, false);
+  });
+});
 
 describe("each check fires on a fixture migration that breaks its side", () => {
   it("passes both builds on a migration that removes nothing", async () => {
@@ -215,6 +256,15 @@ describe("what the container gets", () => {
       DEPLOYED_GIT_COMMIT: OLD_SHA,
       RENDER_GIT_COMMIT: OLD_SHA,
     });
+  });
+
+  it("leaves the commit out when the image bakes one", () => {
+    const env = containerEnv({ status: parseStatusEnv(STATUS), environment: "staging", commit: null, port: 3911 });
+    assert.equal("DEPLOYED_GIT_COMMIT" in env, false);
+    assert.equal("RENDER_GIT_COMMIT" in env, false);
+    assert.equal(bakedCommit('["PATH=/x","DEPLOYED_GIT_COMMIT=ABC"]'), "abc");
+    assert.equal(bakedCommit('["PATH=/x"]'), null);
+    assert.equal(bakedCommit("not json"), null);
   });
 
   it("passes every variable by name, so no value is on the command line", () => {

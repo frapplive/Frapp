@@ -910,9 +910,6 @@ function defaultWriteSummary(summary) {
   if (path) appendFileSync(path, `${summary}\n`);
 }
 
-/** The job id in `_deploy.yml` that migrates and ships; the jobs API lists it as `<caller> / deploy`. */
-export const CALLED_DEPLOY_JOB = "deploy";
-
 /**
  * Whether this attempt's deploy job never ran a step (#2805): true, false, or
  * null when that can't be read.
@@ -937,10 +934,7 @@ export async function deployNeverStarted({ token, repo, runId, runAttempt, jobNa
     path: `/repos/${repo}/actions/runs/${runId}/attempts/${runAttempt}/jobs?per_page=100`,
   });
   if (!res.ok || !Array.isArray(res.data?.jobs)) return null;
-  // `_deploy.yml`'s own `deploy` job, never the backup job beside it (#7639):
-  // that one runs before the deploy job's lock and approval, so it has steps
-  // on a run whose deploy never started.
-  const jobs = res.data.jobs.filter((job) => job?.name === jobName || job?.name === `${jobName} / ${CALLED_DEPLOY_JOB}`);
+  const jobs = res.data.jobs.filter((job) => job?.name === jobName || String(job?.name ?? "").startsWith(`${jobName} / `));
   // A job carried over from an earlier attempt (when only a later job was
   // re-run) says nothing about this one, so it isn't a verdict either.
   if (jobs.length === 0 || jobs.some((job) => String(job.run_attempt) !== String(runAttempt))) return null;

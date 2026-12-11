@@ -42,7 +42,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { CALLED_DEPLOY_JOB } from "./deploy-alert.mjs";
 import { fingerprint as fingerprintOf } from "./desktop-fingerprint.mjs";
 import { OS_FEED, gcloudFor, heldWrapper, offeredWrapper, release } from "./desktop-publish.mjs";
 import { requireEnv } from "./lib/env.mjs";
@@ -54,11 +53,9 @@ import { OSES, commitCount, signedName } from "./plan-desktop-release.mjs";
 import { trustedArtifact } from "./plan-staging-app.mjs";
 
 /**
- * Waits until the job named `jobName` (or, as a called workflow's job is
- * named, `jobName / deploy`) in this run attempt has finished. Resolves
- * `{ status: "success" | "failure", message }`. Only `_deploy.yml`'s own
- * `deploy` job: the backup jobs beside it are skipped for the other
- * environment, and a failed backup already stops `deploy` (#7639).
+ * Waits until every job named `jobName` (or, as a called workflow's jobs are
+ * named, `jobName / ...`) in this run attempt has finished. Resolves
+ * `{ status: "success" | "failure", message }`.
  */
 export async function waitForJob({
   token,
@@ -69,7 +66,7 @@ export async function waitForJob({
   fetchImpl = fetch,
   clock = createClock(),
   pollIntervalMs = 30_000,
-  overallTimeoutMs = 130 * 60_000,
+  overallTimeoutMs = 165 * 60_000,
   logger = console,
 }) {
   return pollUntilTerminal({
@@ -85,7 +82,7 @@ export async function waitForJob({
         retry: true,
       });
       if (!ok || !Array.isArray(data?.jobs)) return null;
-      return data.jobs.filter((job) => job?.name === jobName || job?.name === `${jobName} / ${CALLED_DEPLOY_JOB}`);
+      return data.jobs.filter((job) => job?.name === jobName || String(job?.name ?? "").startsWith(`${jobName} / `));
     },
     classify: (jobs) => {
       if (!jobs || jobs.length === 0 || jobs.some((job) => job.status !== "completed")) return null;

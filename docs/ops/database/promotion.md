@@ -169,9 +169,10 @@ re-run.
 >
 > _Changed 2026-12-11 (#7639): migrations no longer wait on a person reading
 > them. Paul, 2026-12-10 (#7333): they apply with no click from him once the
-> automated checks pass. Before anything is applied, every deploy now boots
-> the new API build and the build serving today on the rehearsed database and
-> takes a backup before a migration that removes data
+> automated checks pass. Before anything is applied, every deploy that carries
+> a migration now boots the new API build (when it ships one) and the build
+> serving today on the rehearsed database, and takes a backup just before a
+> migration that removes data
 > ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).
 > The Required reviewers click above still gates a production run as a whole;
 > removing it is #7341's._
@@ -196,8 +197,9 @@ The hand reads taken from 2026-08-29 to 2026-09-07 are a dated entry in the
       requires. Older migrations are ledgered in the [promotion log](promotion-log.md)
       and the rollback playbook instead
 - [ ] Query/index/policy changes reviewed by at least one backend reviewer
-- [ ] A migration that removes data (drops a table or column, truncates,
-      deletes rows, changes a column's type) is backed up by the deploy itself,
+- [ ] A migration that removes or rewrites data (drops a table or column,
+      truncates, deletes or updates rows, changes a column's type, runs a
+      function) is backed up by the deploy itself,
       in both environments: a fresh offsite dump before the apply, which the
       run's summary names, and the deploy stops if the dump fails
       ([`ci-cd.md` § Deploy verification](../deployment/ci-cd.md#deploy-verification)).

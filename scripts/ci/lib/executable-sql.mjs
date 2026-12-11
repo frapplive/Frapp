@@ -101,3 +101,67 @@ export function executableSql(text) {
   }
   return out;
 }
+
+/**
+ * `text`'s top-level statements, comments gone and whitespace collapsed as
+ * `executableSql` leaves them, split on the semicolons Postgres would split on:
+ * never one inside a string literal (`''` and, in `E'…'`, backslash escapes),
+ * a quoted identifier, or a dollar-quoted body (`$$`, `$tag$`, `$tag1$`).
+ * Empty statements are dropped. The lexer is the one `executableSql` uses, so
+ * the two never disagree about where a literal ends (#7639).
+ */
+export function sqlStatements(text) {
+  const sql = executableSql(text);
+  const statements = [];
+  let start = 0;
+  let word = "";
+  let wordEnd = -1;
+  let i = 0;
+  const n = sql.length;
+  const cut = (end) => {
+    const statement = sql.slice(start, end).trim();
+    if (statement) statements.push(statement);
+  };
+  while (i < n) {
+    const c = sql[i];
+    if (c === "'" || c === '"') {
+      const backslashes = c === "'" && word === "e" && wordEnd === i;
+      let j = i + 1;
+      while (j < n) {
+        if (backslashes && sql[j] === "\\") j += 2;
+        else if (sql[j] === c && sql[j + 1] === c) j += 2;
+        else if (sql[j] === c) break;
+        else j += 1;
+      }
+      i = j + 1;
+      word = "";
+    } else if (/[A-Za-z0-9_]/.test(c)) {
+      let j = i + 1;
+      while (j < n && WORD_CHAR.test(sql[j])) j += 1;
+      word = sql.slice(i, j).toLowerCase();
+      wordEnd = j;
+      i = j;
+    } else if (c === "$") {
+      DOLLAR_TAG.lastIndex = i;
+      const tag = DOLLAR_TAG.exec(sql)?.[0];
+      const close = tag ? sql.indexOf(tag, i + tag.length) : -1;
+      i = tag && close !== -1 ? close + tag.length : i + 1;
+      word = "";
+    } else {
+      if (c === ";") {
+        cut(i);
+        start = i + 1;
+      }
+      i += 1;
+      word = "";
+    }
+  }
+  cut(n);
+  return statements;
+}
+
+/** A dollar-quote tag at the start of `text` (`$$`, `$tag$`, `$tag1$`), or null. */
+export function dollarTagAt(text, at = 0) {
+  DOLLAR_TAG.lastIndex = at;
+  return DOLLAR_TAG.exec(text)?.[0] ?? null;
+}

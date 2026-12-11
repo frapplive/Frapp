@@ -16,8 +16,8 @@ import {
   pendingMigrations,
   removingStatements,
   runClassify,
-  splitStatements,
 } from "../classify-migration-risk.mjs";
+import { sqlStatements } from "../lib/executable-sql.mjs";
 import { parseMigrationFilename } from "../check-migration-drift.mjs";
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "migration-risk");
@@ -35,14 +35,25 @@ const quiet = { log: () => {} };
 
 describe("removingStatements", () => {
   const verdicts = {
-    "20991231000001_drop_chapters.sql": ["drops a table"],
+    "20991231000001_drop_chapters.sql": ["drops a table or schema"],
     "20991231000002_drop_column.sql": ["drops a column"],
     "20991231000003_delete_rows.sql": ["deletes rows"],
     "20991231000004_create_index.sql": [],
     "20991231000005_function_body.sql": [],
-    "20991231000006_do_block.sql": ["truncates a table"],
+    "20991231000006_do_block.sql": ["runs a do block, which can change anything"],
     "20991231000007_column_type.sql": ["changes a column's type, which rewrites every value in it"],
-    "20991231000008_update_all.sql": ["updates every row (an UPDATE with no WHERE)"],
+    "20991231000008_update_all.sql": ["updates rows", "updates rows"],
+    "20991231000009_two_functions.sql": ["drops a column", "drops a table or schema"],
+    "20991231000010_hidden_rewrites.sql": [
+      "updates rows",
+      "updates rows",
+      "updates rows",
+      "merges into a table",
+      "runs code that can change anything",
+      "updates rows on conflict",
+    ],
+    "20991231000011_quoting.sql": ["runs a do block, which can change anything", "runs a do block, which can change anything"],
+    "20991231000012_guarded_ddl.sql": [],
   };
 
   it("has a verdict for every fixture", () => {
@@ -50,7 +61,7 @@ describe("removingStatements", () => {
   });
 
   for (const [file, expected] of Object.entries(verdicts)) {
-    it(`${file}: ${expected.length ? expected.join(", ") : "removes nothing"}`, () => {
+    it(`${file}: ${expected.length ? expected.join(", ") : "keeps every row"}`, () => {
       assert.deepEqual(
         removingStatements(fixture(file)).map((hit) => hit.what),
         expected,
@@ -71,15 +82,30 @@ describe("removingStatements", () => {
   });
 
   it("counts any drop with cascade, and no foreign key's `on delete cascade`", () => {
-    assert.equal(removingStatements("drop function f() cascade;")[0]?.what, "drops with cascade, which takes dependent columns and rows with it");
+    assert.equal(removingStatements("drop function f() cascade;")[0]?.what, "drops something with what depends on it");
     assert.deepEqual(removingStatements("create table t (id uuid references c (id) on delete cascade);"), []);
     assert.deepEqual(removingStatements("drop policy p on t;"), []);
   });
 
-  it("never splits a statement on a semicolon inside a literal or a dollar-quoted body", () => {
-    assert.deepEqual(splitStatements("select 'a;b'; select $x$ c; d $x$; select 1"), [
+  it("judges each statement in a do block, and counts dynamic SQL and calls", () => {
+    assert.deepEqual(removingStatements("do $$ begin if true then create index i on t (c); end if; end $$;"), []);
+    assert.equal(removingStatements("do $$ begin if true then delete from t; end if; end $$;").length, 1);
+    assert.equal(removingStatements("do $$ begin execute 'create index i on t (c)'; end $$;").length, 1);
+    assert.equal(removingStatements("do $$ begin perform public.f(); end $$;").length, 1);
+    assert.equal(removingStatements("do $$ declare x int; begin foreach x in array a loop delete from t; end loop; end $$;").length, 1);
+  });
+
+  it("counts a statement it has no rule for", () => {
+    assert.match(removingStatements("cluster public.chapters;")[0].what, /not one known to keep data/);
+  });
+});
+
+describe("sqlStatements", () => {
+  it("never splits a statement on a semicolon inside a literal, an E-string or a dollar-quoted body", () => {
+    assert.deepEqual(sqlStatements("select 'a;b'; select E'c\\';d'; select $x1$ e; f $x1$; select 1"), [
       "select 'a;b'",
-      "select $x$ c; d $x$",
+      "select E'c\\';d'",
+      "select $x1$ e; f $x1$",
       "select 1",
     ]);
   });
@@ -149,14 +175,14 @@ describe("migrationsAtRef", () => {
     const calls = [];
     const exec = (cmd, args) => {
       calls.push([cmd, ...args].join(" "));
-      if (args[0] === "ls-tree") return "README.md\n20991231000004_create_index.sql\n00000000000000_initial.sql\n";
+      if (args[0] === "ls-tree") return "supabase/migrations/README.md\nsupabase/migrations/20991231000004_create_index.sql\nsupabase/migrations/00000000000000_initial.sql\n";
       return "select 1;";
     };
     const { local: listed, readSql } = migrationsAtRef(SHA, { exec });
     assert.deepEqual(listed.map((m) => m.file), ["00000000000000_initial.sql", "20991231000004_create_index.sql"]);
     assert.equal(readSql("20991231000004_create_index.sql"), "select 1;");
     assert.deepEqual(calls, [
-      `git ls-tree --name-only ${SHA}:supabase/migrations`,
+      `git ls-tree -r --name-only ${SHA} -- supabase/migrations`,
       `git cat-file blob ${SHA}:supabase/migrations/20991231000004_create_index.sql`,
     ]);
   });

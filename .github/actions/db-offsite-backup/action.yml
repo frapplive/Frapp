@@ -26,76 +26,23 @@ inputs:
       production job injects TWO Infisical environments (see db-backup.yml), and
       this is what proves the project actually linked is the one the job claims.
     required: true
-  summary-title:
-    description: >
-      The heading of the step summary this writes. The deploy's pre-migration
-      backup (_deploy.yml, #7639) names itself; the nightly job keeps the default.
-    required: false
-    default: "Nightly DB backup"
 
 runs:
   using: composite
   steps:
     # Checked BEFORE the dump so an unconfigured destination fails in seconds
-    # rather than after several minutes of pg_dump. The failure is deliberate:
-    # a backup job that goes green without writing a backup anywhere is the
-    # precise illusion #852 exists to destroy.
-    - name: Check the offsite destination is configured
+    # rather than after several minutes of pg_dump, and the project ref is
+    # asserted against `.github/environments.json` BEFORE anything links: a
+    # production job injects TWO Infisical environments (see db-backup.yml), and
+    # this is what proves the project linked is the one the job claims. A
+    # backup job that goes green without writing a backup anywhere is the
+    # precise illusion #852 exists to destroy. scripts/ci/db-offsite-backup.sh
+    # holds the sequence, which the deploy's pre-migration backup runs too (#7639).
+    - name: Check the offsite destination and the project ref
       shell: bash
       env:
         BACKUP_ENVIRONMENT: ${{ inputs.environment }}
-      run: |
-        MISSING=""
-        [ -n "${BACKUP_S3_ENDPOINT:-}" ]          || MISSING="$MISSING BACKUP_S3_ENDPOINT"
-        [ -n "${BACKUP_S3_BUCKET:-}" ]            || MISSING="$MISSING BACKUP_S3_BUCKET"
-        [ -n "${BACKUP_S3_ACCESS_KEY_ID:-}" ]     || MISSING="$MISSING BACKUP_S3_ACCESS_KEY_ID"
-        [ -n "${BACKUP_S3_SECRET_ACCESS_KEY:-}" ] || MISSING="$MISSING BACKUP_S3_SECRET_ACCESS_KEY"
-        if [ -n "$MISSING" ]; then
-          {
-            echo "## Nightly DB backup (${BACKUP_ENVIRONMENT}) did not run"
-            echo
-            echo "The offsite destination secrets did not reach this job. Missing:"
-            echo
-            for s in $MISSING; do echo "- \`$s\`"; done
-            echo
-            echo "These were provisioned on 2026-08-27 (#1287: Cloudflare R2 bucket +"
-            echo "bucket-scoped token) and live in Infisical \`staging\` at \`/\` — so this is"
-            echo "a **regression**, not first-time setup. Do not re-provision the bucket."
-            echo "Check that the four secrets still exist in Infisical and that the"
-            echo "injection step(s) above authenticated; see"
-            echo "docs/internal/environment/SECRETS_MANAGEMENT.md and"
-            echo "docs/ops/db-rollback-playbook.md § Backups: what exists."
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "::error::Offsite backup secrets missing from the job env (missing:$MISSING). Provisioned 2026-08-27 (#1287) — check Infisical, do not re-provision."
-          exit 1
-        fi
-
-    # The guard that makes a two-environment injection safe. `.github/environments.json`
-    # is the one place each environment's project ref is named; if the ref the job
-    # is about to `link` is not that environment's, this dump would be labelled as
-    # one database while containing another — and a mislabelled backup is worse
-    # than none, because someone will restore it. Fails closed on any mismatch,
-    # including an empty ref.
-    - name: Assert the injected project ref is this environment's
-      shell: bash
-      env:
-        BACKUP_ENVIRONMENT: ${{ inputs.environment }}
-      run: |
-        set -euo pipefail
-        EXPECTED="$(node -e '
-          import("./scripts/ci/lib/environments.mjs").then((m) => {
-            process.stdout.write(m.getEnvironment(process.env.BACKUP_ENVIRONMENT).supabaseProjectRef);
-          });
-        ')"
-        if [ -z "${SUPABASE_PROJECT_REF:-}" ]; then
-          echo "::error::SUPABASE_PROJECT_REF is empty after secret injection; refusing to link anything."
-          exit 1
-        fi
-        if [ "$SUPABASE_PROJECT_REF" != "$EXPECTED" ]; then
-          echo "::error::SUPABASE_PROJECT_REF in the job env (${SUPABASE_PROJECT_REF:0:8}…) is not the ${BACKUP_ENVIRONMENT} project (${EXPECTED:0:8}…) named in .github/environments.json. A dump taken now would be mislabelled; refusing."
-          exit 1
-        fi
-        echo "Project ref matches .github/environments.json for ${BACKUP_ENVIRONMENT}."
+      run: bash scripts/ci/db-offsite-backup.sh preflight "$BACKUP_ENVIRONMENT"
 
     - name: Setup Supabase CLI
       uses: ./.github/actions/supabase-cli
@@ -110,46 +57,16 @@ runs:
       shell: bash
       run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
 
-    - name: Dump
+    - name: Dump, upload and read back
       id: dump
       shell: bash
+      env:
+        BACKUP_ENVIRONMENT: ${{ inputs.environment }}
       run: |
         set -euo pipefail
         LABEL="$(date -u +%Y-%m-%dT%H-%M-%SZ)"
         echo "label=$LABEL" >> "$GITHUB_OUTPUT"
-        scripts/db-backup.sh --linked --out-dir "$RUNNER_TEMP/backups" --label "$LABEL"
-
-    - name: Upload offsite
-      shell: bash
-      env:
-        BACKUP_ENVIRONMENT: ${{ inputs.environment }}
-        LABEL: ${{ steps.dump.outputs.label }}
-      run: |
-        set -euo pipefail
-        # Mapped in the shell, from the process environment, not through
-        # `${{ env.* }}`: the BACKUP_S3_* values arrive via $GITHUB_ENV from the
-        # calling job, and inside a composite action the expression context is
-        # not guaranteed to see them — an empty AWS_ACCESS_KEY_ID here would
-        # fail the upload after a several-minute dump. `auto` is correct for
-        # Cloudflare R2 and harmless elsewhere; BACKUP_S3_REGION overrides it.
-        export AWS_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID"
-        export AWS_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY"
-        export AWS_DEFAULT_REGION="${BACKUP_S3_REGION:-auto}"
-        DEST="s3://$BACKUP_S3_BUCKET/$BACKUP_ENVIRONMENT/$LABEL/"
-        aws s3 cp "$RUNNER_TEMP/backups/$LABEL/" "$DEST" \
-          --endpoint-url "$BACKUP_S3_ENDPOINT" --recursive --only-show-errors
-        echo "Uploaded to $DEST"
-
-        # Read it straight back. `aws s3 cp` exiting 0 proves the request was
-        # accepted, not that four objects are retrievable from the bucket you
-        # think you configured — and an unverified backup is the thing this
-        # whole issue is about.
-        COUNT="$(aws s3 ls "$DEST" --endpoint-url "$BACKUP_S3_ENDPOINT" | wc -l)"
-        if [ "$COUNT" -lt 4 ]; then
-          echo "::error::Read-back found $COUNT objects at $DEST, expected 4 (roles, schema, data, manifest)."
-          exit 1
-        fi
-        echo "Read-back verified: $COUNT objects."
+        bash scripts/ci/db-offsite-backup.sh dump "$BACKUP_ENVIRONMENT" "$LABEL"
 
     - name: Prune backups past the retention window
       shell: bash
@@ -187,10 +104,9 @@ runs:
       env:
         BACKUP_ENVIRONMENT: ${{ inputs.environment }}
         LABEL: ${{ steps.dump.outputs.label }}
-        SUMMARY_TITLE: ${{ inputs.summary-title }}
       run: |
         {
-          echo "## ${SUMMARY_TITLE} — ${BACKUP_ENVIRONMENT}"
+          echo "## Nightly DB backup — ${BACKUP_ENVIRONMENT}"
           echo
           echo "- Source: Supabase project \`${SUPABASE_PROJECT_REF:0:8}…\` (${BACKUP_ENVIRONMENT}, per .github/environments.json)"
           echo "- Label: \`${LABEL}\`"
@@ -201,12 +117,3 @@ runs:
           echo "storage job for the same environment in this workflow (#1290); a full"
           echo "recovery needs both halves. See db-rollback-playbook.md."
         } >> "$GITHUB_STEP_SUMMARY"
-
-# Below `runs:`, not with the inputs: the manifest above `runs:` is evaluated
-# with no step context (infisical-secrets-action.test.mjs).
-outputs:
-  label:
-    description: >
-      The dump's label, the UTC timestamp it lands under in the bucket
-      (`<environment>/<label>/`). The deploy links it from its summary.
-    value: ${{ steps.dump.outputs.label }}

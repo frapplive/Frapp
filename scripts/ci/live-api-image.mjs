@@ -31,13 +31,12 @@
 
 import { writeFileSync } from "node:fs";
 
-import { assertDigestRef, servingTargets } from "./deploy-cloud-run.mjs";
+import { RUN_API, assertDigestRef, authed, getService, servingTargets } from "./deploy-cloud-run.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { deployerAccessToken, readGoogleJson } from "./lib/gcp.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
-const RUN_API = "https://run.googleapis.com/v2";
 const COMMIT = /^[0-9a-f]{40}$/;
 
 /**
@@ -66,13 +65,11 @@ export function revisionBuild(revision, { imageName }) {
 }
 
 export async function liveApiImages({ project, region, service, imageName, token, fetchImpl = fetch }) {
-  const base = `${RUN_API}/projects/${project}/locations/${region}/services/${service}`;
-  const authed = { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } };
-  const response = await fetchWithRetry(base, authed, { fetchImpl });
-  if (response.status === 404) {
+  const name = `projects/${project}/locations/${region}/services/${service}`;
+  const existing = await getService({ name, token, fetchImpl });
+  if (!existing) {
     throw new Error(`Cloud Run has no ${service} service in ${project}, so there is no build serving today to boot.`);
   }
-  const existing = await readGoogleJson(response, `Cloud Run, reading ${service}`);
   const serving = servingTargets(existing);
   if (serving.length === 0) {
     throw new Error(`No revision of ${service} takes traffic, so there is no build serving today to boot.`);
@@ -80,7 +77,7 @@ export async function liveApiImages({ project, region, service, imageName, token
   const builds = [];
   for (const { revision, percent } of serving) {
     const body = await readGoogleJson(
-      await fetchWithRetry(`${base}/revisions/${revision}`, authed, { fetchImpl }),
+      await fetchWithRetry(`${RUN_API}/${name}/revisions/${revision}`, authed(token), { fetchImpl }),
       `Cloud Run, reading revision ${revision}`,
     );
     builds.push({ ...revisionBuild(body, { imageName }), percent });

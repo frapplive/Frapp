@@ -544,8 +544,8 @@ describe("production's steps run in the order that fails before it writes", () =
   const ORDER = [
     "Provider guardrail preflight",
     "Inject production secrets from Infisical",
-    "Check out the commit being deployed",
     "List the pending migrations",
+    "Check out the commit being deployed",
     "Start disposable Supabase stack",
     "Rehearse the migration against the environment's applied state",
     STEP_NAME,
@@ -557,7 +557,7 @@ describe("production's steps run in the order that fails before it writes", () =
     "Assert supabase config was not rewritten by link (before the apply)",
     "Build the Vercel production bundles (web + landing)",
     "Stop here (dry run only)",
-    "Check a backup precedes a migration that removes data",
+    "Back up before a migration that removes data",
     "Run migrations (apply)",
     "Assert supabase config was not rewritten by link",
     "Deploy the API to Cloud Run",
@@ -945,7 +945,15 @@ describe("the Vercel steps run on the pre-injection env baseline", () => {
     assert.match(production.body, USES_INFISICAL);
     assert.match(production.body, /env-slug:\s*"prod"/);
     assert.equal(production.if, "inputs.environment == 'production'");
-    assert.equal(steps().filter((s) => USES_INFISICAL.test(s.body)).length, 2);
+    // Two injections into the job env. The third call reads production's
+    // backup destination into a file (`export-file`, #7639), adding nothing to
+    // the env the baseline is measured against.
+    const calls = steps().filter((s) => USES_INFISICAL.test(s.body));
+    assert.equal(calls.filter((s) => !/export-file:/.test(s.body)).length, 2);
+    assert.deepEqual(
+      calls.filter((s) => /export-file:/.test(s.body)).map((s) => s.name),
+      ["Read the offsite backup destination from Infisical staging (production)"],
+    );
   });
 
   it("hands every Vercel step the file the record step wrote", () => {
@@ -1104,13 +1112,11 @@ describe("SHA validation runs before the production environment (run 34234768094
     const step = workflowSteps(CALLER).find((s) => s.jobId === "desktop" && s.env.has("DEPLOY_JOB"));
     assert.equal(step.env.get("DEPLOY_JOB"), deploy.keys.get("name"));
     const shared = workflowJobs(SHARED);
-    // The two backup jobs (#7639) name no `production` environment: no second Approve click.
-    assert.deepEqual(shared.map((j) => j.jobId), ["backup-staging", "backup-production", "deploy"]);
-    const sharedDeploy = shared.find((j) => j.jobId === "deploy");
-    assert.equal(sharedDeploy.keys.get("environment"), "${{ inputs.environment }}");
-    assert.equal(sharedDeploy.keys.get("concurrency").get("group"), "db-migrate-${{ inputs.environment }}");
-    assert.equal(shared.find((j) => j.jobId === "backup-production").keys.get("environment"), "production-backup");
-    assert.equal(shared.find((j) => j.jobId === "backup-staging").keys.get("environment"), "staging");
+    // One job, so it reaches the gate when desktop does: a job before it (the
+    // backup, #7639, tried and moved inside) would delay it and ask again.
+    assert.deepEqual(shared.map((j) => j.jobId), ["deploy"]);
+    assert.equal(shared[0].keys.get("environment"), "${{ inputs.environment }}");
+    assert.equal(shared[0].keys.get("concurrency").get("group"), "db-migrate-${{ inputs.environment }}");
   });
 });
 
