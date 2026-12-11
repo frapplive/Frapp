@@ -44,12 +44,8 @@ import {
 } from "@/frapp/theme";
 import { Button, IconButton, NewButton } from "@/frapp/ui/button";
 import { Chip } from "@/frapp/ui/chip";
-import {
-  besidePosition,
-  DateField,
-  formatTimeLabel,
-  TimeField,
-} from "@/frapp/ui/date-field";
+import { besidePosition } from "@/frapp/ui/beside";
+import { DateField, formatTimeLabel, TimeField } from "@/frapp/ui/date-field";
 import { Dialog } from "@/frapp/ui/dialog";
 import { Face } from "@/frapp/ui/face";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
@@ -697,20 +693,25 @@ describe("a picker", () => {
     );
     expect(texts()).toEqual(["Pledge class"]);
     act(() => pressable("Sort by, Pledge class").props.onPress());
-    // The sheet is headed by what is being picked, with Done beside it.
+    // Three choices open beside the pill, not in a sheet (Paul,
+    // 2026-12-11): no title row, no Done.
+    expect(tree!.root.findAllByType(Sheet).map((s) => s.props.open)).toEqual([
+      false,
+    ]);
     expect(texts()).toEqual(
-      expect.arrayContaining(["Sort by", PHONE_WORDS.done, "Name"]),
+      expect.arrayContaining(["Name", "Pledge class", "Most points"]),
     );
+    expect(texts()).not.toContain(PHONE_WORDS.done);
     expect(pressable("Pledge class").props.accessibilityState).toEqual({
       checked: true,
     });
     act(() => pressable("Most points").props.onPress());
     expect(onChange).toHaveBeenCalledWith("points");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
-    expect(texts()).not.toContain("Sort by");
+    expect(texts()).not.toContain("Name");
   });
 
-  it("picking the value it already has changes nothing, and Done closes", async () => {
+  it("picking the value it already has changes nothing, and a tap outside closes", async () => {
     const onChange = vi.fn();
     await draw(
       <Picker
@@ -724,8 +725,21 @@ describe("a picker", () => {
     act(() => pressable("Pledge class").props.onPress());
     expect(onChange).not.toHaveBeenCalled();
     act(() => pressable("Sort by, Pledge class").props.onPress());
-    act(() => pressable(PHONE_WORDS.done).props.onPress());
-    expect(texts()).not.toContain("Sort by");
+    act(() => pressable(CONTROL_WORDS.close).props.onPress());
+    expect(texts()).not.toContain("Name");
+  });
+
+  it("past eight choices it opens a sheet, with its search line", async () => {
+    const many = Array.from({ length: 9 }, (_, index) => ({
+      value: `role-${index}`,
+      label: `Role ${index}`,
+    }));
+    await draw(
+      <Picker label="Role" value="role-0" onChange={vi.fn()} options={many} />,
+    );
+    act(() => pressable("Role, Role 0").props.onPress());
+    expect(tree!.root.findByType(Sheet).props.open).toBe(true);
+    expect(texts()).toEqual(expect.arrayContaining(["Role", PHONE_WORDS.done]));
   });
 
   it("with nothing picked it is a dashed pill showing its placeholder", async () => {

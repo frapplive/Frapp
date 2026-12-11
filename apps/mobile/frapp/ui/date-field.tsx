@@ -1,15 +1,5 @@
-import { type ReactNode, useRef, useState } from "react";
-import {
-  Keyboard,
-  type LayoutChangeEvent,
-  Platform,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRef, useState } from "react";
+import { Keyboard, Platform, StyleSheet, View } from "react-native";
 import DateTimePicker, {
   DateTimePickerAndroid,
 } from "@react-native-community/datetimepicker";
@@ -20,11 +10,9 @@ import {
   localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import { CONTROL_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
-import { color, elevation, motion, radius, size, space } from "../theme";
+import { Beside, type Box, openBeside } from "./beside";
 import { useFieldControl } from "./field";
-import { Layer } from "./layer";
 import { PickerPill, type PickerSize } from "./picker";
 import { useAccent } from "./provider";
 
@@ -49,119 +37,6 @@ export function formatTimeLabel(time: string | null | undefined): string {
   return time && TIME.test(time)
     ? formatDueTimeLabel(time, { minutes: "always" })
     : "";
-}
-
-/** A box on the screen, in window coordinates. */
-export type Box = { x: number; y: number; width: number; height: number };
-
-/** How far the bubble stands off its pill. */
-const BESIDE_GAP = space[2];
-
-/**
- * Where a picker's bubble goes (its top left corner): right under its pill
- * and lined up with the pill's trailing edge, as Apple Calendar's time and
- * date open under the value tapped, or right over the pill when there is
- * no room under it (a field near the foot of a sheet). Always kept inside
- * the window's insets, so no day or wheel is cut off.
- */
-export function besidePosition(
-  pill: Box,
-  bubble: { width: number; height: number },
-  frame: { width: number; height: number },
-  inset: { top: number; bottom: number; side: number },
-): { left: number; top: number } {
-  const left = Math.min(
-    Math.max(pill.x + pill.width - bubble.width, inset.side),
-    Math.max(inset.side, frame.width - inset.side - bubble.width),
-  );
-  const below = pill.y + pill.height + BESIDE_GAP;
-  const above = pill.y - BESIDE_GAP - bubble.height;
-  const floor = frame.height - inset.bottom;
-  const fitsBelow = below + bubble.height <= floor;
-  const fitsAbove = above >= inset.top;
-  // Under the pill by default; over it when only that fits; otherwise the
-  // side with more room, pulled back inside the window.
-  const roomBelow = floor - below;
-  const roomAbove = pill.y - BESIDE_GAP - inset.top;
-  const y = fitsBelow || (!fitsAbove && roomBelow >= roomAbove) ? below : above;
-  const top = Math.min(
-    Math.max(y, inset.top),
-    Math.max(inset.top, floor - bubble.height),
-  );
-  return { left, top };
-}
-
-/**
- * Opens a pill's bubble: puts the keyboard away and measures the view
- * around the pill, so the bubble can stand beside it.
- */
-function openBeside(node: View | null, setAt: (box: Box) => void): void {
-  Keyboard.dismiss();
-  if (node && typeof node.measureInWindow === "function") {
-    node.measureInWindow((x, y, width, height) =>
-      setAt({ x, y, width, height }),
-    );
-  } else {
-    setAt({ x: 0, y: 0, width: 0, height: 0 });
-  }
-}
-
-/**
- * The bubble a date or time pill opens beside itself (Paul, 2026-12-11:
- * picking a time "should NOT be a sheet. It should show up next to the
- * time"), as Apple Calendar's open under the value tapped. It floats over
- * the screen in the new tree's layer, solid like a menu; a tap anywhere
- * outside it puts it away. Every change in it is the value at once, so it
- * has no Done.
- */
-function Beside({
-  at,
-  label,
-  onClose,
-  children,
-}: {
-  at: Box | null;
-  label: string | undefined;
-  onClose: () => void;
-  children: ReactNode;
-}) {
-  const frame = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const [box, setBox] = useState<{ width: number; height: number } | null>(
-    null,
-  );
-  if (!at) return null;
-  const place = besidePosition(at, box ?? { width: 0, height: 0 }, frame, {
-    top: insets.top + space[2],
-    bottom: insets.bottom + space[2],
-    side: size.screenInset,
-  });
-  return (
-    <Layer onBack={onClose}>
-      <Pressable
-        style={StyleSheet.absoluteFill}
-        accessibilityRole="button"
-        accessibilityLabel={CONTROL_WORDS.close}
-        onPress={onClose}
-      />
-      <Animated.View
-        entering={FadeIn.duration(motion.micro.duration)}
-        exiting={FadeOut.duration(motion.micro.duration)}
-        // Shown once it knows its own size, so it never flashes in the
-        // wrong place.
-        style={[styles.bubble, place, !box && styles.measuring]}
-        accessibilityLabel={label}
-        accessibilityViewIsModal
-        onAccessibilityEscape={onClose}
-        onLayout={(event: LayoutChangeEvent) => {
-          const { width, height } = event.nativeEvent.layout;
-          setBox({ width, height });
-        }}
-      >
-        {children}
-      </Animated.View>
-    </Layer>
-  );
 }
 
 type DateFieldProps = {
@@ -359,14 +234,4 @@ export function TimeField({
 const styles = StyleSheet.create({
   // The pill keeps its own width; the view only gives the bubble a place.
   anchor: { alignSelf: "flex-start" },
-  bubble: {
-    position: "absolute",
-    padding: space[1.5],
-    borderRadius: radius.pane,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-    backgroundColor: color.float,
-    ...elevation("float"),
-  },
-  measuring: { opacity: 0 },
 });
