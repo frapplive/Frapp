@@ -239,7 +239,7 @@ the gate's baseline can't record one.
   there) is the new chat's; today's chat keeps its own effect in `chat-shell.tsx`, reading only the
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
-  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437), and the files a paste carries
+  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437; and `photo-image`, how a stored photo draws while it loads, which Photos' albums share, #7694), and the files a paste carries
   (`chat/clipboard-files`; added 2026-12-04, #6450). Backwork opened its zip of a narrowed list
   (`backwork-zip`) and bulk upload's batch with everything it goes through (`bulk-upload/*`'s queue,
   read, hash and stall, and `backwork-bulk/*`: the session, the PDF, the suggested boxes, the
@@ -586,9 +586,8 @@ Open event, a record pill, `/events?event=…`) opens `/x/event` on it, except o
 day or the hours, which the new screen doesn't have yet (#7005). A task's link or mention (a chat
 card's Open task, a record pill, Activity's `?task=`, `?review=` or `?extension=`, `/events?task=…`)
 opens `/x/task` on it (#7007). A document's link or mention opens `/x/resource-file`, a folder's
-`/x/resources`, minutes' `/x/minutes`, a member's `/x/member` and a prospect's `/x/prospect`, each
-pushed over the chat; an album's opens today's `/photo-album`, since Photos has no new-look screen
-yet (#7609). One table decides all of these: the `frapp` rows of `@repo/validation`'s
+`/x/resources`, minutes' `/x/minutes`, a member's `/x/member`, a prospect's `/x/prospect` and an album's
+`/x/photo-album` (#7694), each pushed over the chat. One table decides all of these: the `frapp` rows of `@repo/validation`'s
 `web-addresses.ts`, read by `frapp/chat/open-link.ts`. Every other link leaves the app as it does
 today, a web page to the in-app browser and a `mailto:` to the mail app, until what it names has a
 screen in the new look.
@@ -600,8 +599,8 @@ as the phone records a meeting. Restart to update joins them once an over-the-ai
 downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
 the chapter's colour like the desktop sidebar's. All stay over an open sheet, menu or dialog, and the connection
 pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
-opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It and
-an album link (`/photo-album`, #7609) are the screens of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
+opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It is the
+one screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words
 (`frapp/shell/whats-new-host.tsx`, #6697), inside the gate, so it decides nothing while the gate is
 deciding. It shares today's decision and markers (`lib/whats-new-decision.ts`), so an entry shows

@@ -8,7 +8,6 @@ import { SectionHeader } from "../../ui/section-header";
 import { BackworkUploadSheet } from "./backwork-upload";
 import { CouncilHomeSheet, StartCouncilSheet } from "./council";
 import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
-import { AlbumSheet, PhotosSheet } from "./photos";
 import { GetTheAppSheet, ShellExtrasSheet } from "./shell-extras";
 import { ErrorSheet, LoadingSheet, NotFoundSheet } from "./system";
 import { WhatsNewSheet } from "./whats-new";
@@ -26,8 +25,6 @@ export const SHEET_SCREENS: readonly {
   title: string;
   draw: () => ReactNode;
 }[] = [
-  { key: "photos", title: "Photos", draw: () => <PhotosSheet /> },
-  { key: "album", title: "Photos: an album", draw: () => <AlbumSheet /> },
   { key: "council", title: "Council home", draw: () => <CouncilHomeSheet /> },
   { key: "start-council", title: "Start a council", draw: () => <StartCouncilSheet /> },
   { key: "whats-new", title: "What's new", draw: () => <WhatsNewSheet /> },

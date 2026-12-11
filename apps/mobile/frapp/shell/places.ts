@@ -69,6 +69,7 @@ export const PLACE_PATHS: Record<ShellPlace, string> = {
   resources: "/x/resources",
   directory: "/x/directory",
   recruitment: "/x/recruitment",
+  photos: "/x/photos",
   chapterSettings: "/x/chapter-settings",
 };
 
@@ -79,6 +80,7 @@ export const PLACE_SYMBOLS: Record<ShellPlace, SymbolName> = {
   resources: "folder",
   directory: "people",
   recruitment: "invite",
+  photos: "photo",
   chapterSettings: "settings",
 };
 
@@ -139,6 +141,8 @@ export const SHELL_PATHS = {
   serviceEntry: "/x/service-entry",
   /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
   prospect: "/x/prospect",
+  /** One album, pushed over Photos (#7694): `albumPath`. */
+  photoAlbum: "/x/photo-album",
   /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
   recruitmentSignups: "/x/recruitment-signups",
   whatsNew: "/x/whats-new",
@@ -240,6 +244,20 @@ export const PROSPECT_PARAM = "prospect";
 /** One prospect's screen, `/x/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
 export function prospectPath(candidateId: string): string {
   return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/**
+ * An album's screen's names: which album (`id`, as today's `/photo-album`
+ * and the link table's phone row name it), and `add=1` when a new album
+ * opens straight into Add photos.
+ */
+export const ALBUM_PARAM = "id";
+export const ALBUM_ADD_PARAM = "add";
+
+/** One album, `/x/photo-album?id=<id>` (#7694), pushed from Photos; `add` opens Add photos once. */
+export function albumPath(albumId: string, { add = false } = {}): string {
+  const path = `${SHELL_PATHS.photoAlbum}?${ALBUM_PARAM}=${encodeURIComponent(albumId)}`;
+  return add ? `${path}&${ALBUM_ADD_PARAM}=1` : path;
 }
 
 /** The Directory's name for the list it opens on: `invited`. */
@@ -508,6 +526,8 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   SHELL_PATHS.resourceAccess,
   SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
+  PLACE_PATHS.photos,
+  SHELL_PATHS.photoAlbum,
 ];
 
 /** Each quick action's symbol on the plus sheet. */

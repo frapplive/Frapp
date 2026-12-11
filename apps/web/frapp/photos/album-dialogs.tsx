@@ -1,0 +1,184 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import {
+  useCreatePhotoAlbum,
+  useUpdatePhotoAlbum,
+  type PhotoAlbum,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  ALBUM_TITLE_MAX_LENGTH,
+  CONTROL_WORDS,
+  PHOTOS_COPY,
+  PHOTOS_WRITE_FAILED,
+  photosFailure,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
+
+/** What the title dialog asks: a new album's title, or an album's new one. */
+export type AlbumTitleAsk =
+  { kind: "create" } | { kind: "rename"; album: { id: string; title: string } };
+
+/**
+ * New album and Rename (P3HPhotos, P3HAlbum): one field in a short dialog,
+ * as Google Photos and Apple Photos ask for an album's name. The commit waits
+ * until there is a title, and the field stops at the API's 80 characters. A
+ * refusal is said under the field. A new album opens once it is made
+ * (`onCreated`), straight into Add photos, the way Google Photos goes into a
+ * new album to fill it.
+ */
+export function AlbumTitleDialog({
+  ask,
+  onClose,
+  onCreated,
+}: {
+  ask: AlbumTitleAsk | null;
+  onClose: () => void;
+  onCreated: (album: PhotoAlbum) => void;
+}) {
+  return (
+    <Dialog
+      open={ask !== null}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={ask?.kind === "rename" ? PHOTOS_COPY.rename : PHOTOS_COPY.newAlbum}
+    >
+      {/* Keyed, so each opening starts from the album's own title. */}
+      {ask ? (
+        <AlbumTitleForm
+          key={ask.kind === "rename" ? ask.album.id : "create"}
+          ask={ask}
+          onClose={onClose}
+          onCreated={onCreated}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function AlbumTitleForm({
+  ask,
+  onClose,
+  onCreated,
+}: {
+  ask: AlbumTitleAsk;
+  onClose: () => void;
+  onCreated: (album: PhotoAlbum) => void;
+}) {
+  const create = useCreatePhotoAlbum();
+  const update = useUpdatePhotoAlbum();
+  const [title, setTitle] = useState(
+    ask.kind === "rename" ? ask.album.title : "",
+  );
+  const [problem, setProblem] = useState<string | null>(null);
+  const trimmed = title.trim();
+  const pending = create.isPending || update.isPending;
+  const unchanged = ask.kind === "rename" && trimmed === ask.album.title.trim();
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!trimmed || unchanged || pending) return;
+    setProblem(null);
+    try {
+      if (ask.kind === "create") {
+        onCreated(await create.mutateAsync(trimmed));
+      } else {
+        await update.mutateAsync({ id: ask.album.id, title: trimmed });
+        onClose();
+      }
+    } catch (error) {
+      setProblem(
+        photosFailure(
+          PHOTOS_WRITE_FAILED[ask.kind === "create" ? "create" : "rename"],
+          errorCopy(error, undefined, { serverWritesForMembers: true }),
+        ),
+      );
+    }
+  }
+
+  return (
+    <form
+      onSubmit={(event) => void submit(event)}
+      className="fr:flex fr:flex-col fr:gap-4.5"
+    >
+      <Field label={PHOTOS_COPY.albumTitle} error={problem}>
+        <TextField
+          size="base"
+          autoFocus
+          autoComplete="off"
+          value={title}
+          maxLength={ALBUM_TITLE_MAX_LENGTH}
+          placeholder={
+            ask.kind === "create" ? PHOTOS_COPY.titlePlaceholder : undefined
+          }
+          onFocus={(event) => event.target.select()}
+          onChange={(event) => {
+            setProblem(null);
+            setTitle(event.target.value);
+          }}
+        />
+      </Field>
+      <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
+        <Button size="small" onClick={onClose}>
+          {CONTROL_WORDS.cancel}
+        </Button>
+        <Button
+          size="small"
+          variant="main"
+          type="submit"
+          pending={pending}
+          unmet={trimmed ? null : PHOTOS_COPY.albumTitle}
+          disabled={unchanged}
+        >
+          {ask.kind === "create" ? PHOTOS_COPY.createAlbum : PHOTOS_COPY.rename}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What a confirm says: the question, what goes, and its red press. */
+export type ConfirmWords = { title: string; body: string; action: string };
+
+/**
+ * Delete album and Remove from album ask first (R4Menus: the red row, last,
+ * "confirmed by a dialog"), in the words today's Photos uses
+ * (`deleteAlbumConfirm`, `removeAlbumPhotoConfirm`).
+ */
+export function ConfirmDialog({
+  words,
+  pending = false,
+  onCancel,
+  onConfirm,
+}: {
+  words: ConfirmWords | null;
+  pending?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog
+      open={words !== null}
+      onOpenChange={(open) => (open ? undefined : onCancel())}
+      title={words?.title ?? ""}
+      line={words?.body}
+      actions={
+        <>
+          <Button size="small" onClick={onCancel}>
+            {CONTROL_WORDS.cancel}
+          </Button>
+          <Button
+            size="small"
+            variant="danger"
+            pending={pending}
+            onClick={onConfirm}
+          >
+            {words?.action}
+          </Button>
+        </>
+      }
+    />
+  );
+}
