@@ -920,4 +920,100 @@ Known limits: a staging binary's native crashes are not symbolicated in Sentry, 
 build can't read the Secret EAS variable the upload needs; and a native change takes about an hour
 and a half to reach a phone (build, Expo's queue, the store's processing).
 
+### 6.9 Production testers: Play closed test and TestFlight beta
+
+How the store app (`live.frapp.mobile`, App Store `ascAppId` 6812025642) takes testers before
+anyone can install it from a public listing, and how it gets there
+([#7335](https://github.com/frapplive/Frapp/issues/7335), part of the one-production epic
+[#7333](https://github.com/frapplive/Frapp/issues/7333)). Every step is done by Paul in Play Console
+or App Store Connect; this section is the order and the settings. The Play Console labels below were
+read from search snippets of Google's help pages (answers 9845334 and 14151465) on 2026-12-11,
+because the sandbox can't open `support.google.com`; the App Store Connect labels were read from
+Apple's page on 2026-12-11. Where a label differs on screen, correct it here.
+
+**Why a closed test (Android).** `live.frapp.mobile` is on Play's internal track only: Deploy
+production uploads every Android build there (`submit.production.android.track` in
+[`eas.json`](../../../apps/mobile/eas.json), pinned by
+`scripts/ci/__tests__/eas-production-profile.test.mjs`). Internal testers don't count toward
+production access. A personal developer account made after 2023-11-13 must run a **closed** test
+with at least **12 testers opted in continuously for the 14 days** before it applies, and Google
+reviews the application, usually within 7 days, and can ask for more testing if engagement was thin.
+The 14 days is the longest wait in #7333, so the test starts before the chapter move, not on it.
+Neither [#2720](https://github.com/frapplive/Frapp/issues/2720) (Play App content: only the
+manifest and screenshot checks are left) nor [#1826](https://github.com/frapplive/Frapp/issues/1826)
+(FCM: only one real push on Android is left) blocks creating the closed test; both are needed
+before the production application.
+
+#### Android: the closed test
+
+1. **The Google Group.** At [groups.google.com](https://groups.google.com), **Create group**, named
+   for example `frapp-beta` (address `frapp-beta@googlegroups.com`). Under who can join, pick the
+   option that lets anyone join without approval (*Anyone can join*; the wording is unverified).
+   Testers need a Google account, nothing else. Worked when: the group's page shows a **Join group**
+   button to a signed-in account that isn't a member.
+2. **The track.** Play Console → Frapp → **Test and release → Testing → Closed testing**. Use the
+   default **Closed testing – Alpha** track (**Manage track**), or **Create track** for a new one.
+   Leave `eas.json`'s track on `internal` (Paul, 2026-12-11, plan 304): each build is promoted by
+   hand (step 4), because native builds are rare now that betas ride OTA updates and a wrong track
+   name fails the upload.
+3. **Testers.** On the track, the **Testers** tab → **Google Groups**: add
+   `frapp-beta@googlegroups.com`. Fill in the feedback URL or email (it shows on the opt-in page).
+   **Countries / regions**: United States. **Save**.
+4. **The release.** Test and release → Testing → **Internal testing** → the newest release →
+   **Promote release → Closed testing** (or, on the closed track, **Create new release** and
+   **Add from library**). Add release notes, **Next**, **Save**, then **Publishing overview → Send
+   for review**. Google reviews a closed release before testers can install it (third-party guides
+   say a few days). Worked when: Publishing overview shows the change as published.
+5. **The opt-in link.** Back on the track's **Testers** tab, **Copy link** (it appears only once the
+   release is published). Share it with the group's join page, in this order for each tester: join
+   the group, open the opt-in link and accept, then install Frapp from the Play listing it shows. The
+   opt-in page refuses an account that isn't in the group yet.
+6. **The count.** On move day ([#7334](https://github.com/frapplive/Frapp/issues/7334)) Android
+   members and grads join. What counts is testers *opted in*, continuously: one who leaves the group
+   or opts out drops off, and the 14 days are the 14 before the day Paul applies with 12 or more
+   still in. Aim well above 12. Play Console's **Dashboard** shows the requirement and, once met,
+   **Apply for production**.
+7. **Day 14.** Apply for production. The application asks about the closed test, the app, and
+   production readiness; Claude drafts those answers then (#7335), and Paul submits them.
+8. **After production access.** The production track and the public listing open: grads install
+   from Play. The closed track stays the beta ring's route for native betas.
+
+#### iPhone: the TestFlight beta group
+
+Testers come in through an **external** group with a public link, as Frapp Staging's do
+([§ 6.8](#68-frapp-staging)), so nobody's Apple ID is collected.
+
+1. App Store Connect → Apps → Frapp → **TestFlight**. An external group needs an internal one
+   first; then, in the sidebar, **+** next to **External Testing**, name it `Beta ring`, **Create**.
+2. **Test Information**: beta description, **Feedback Email**, contact information, and the
+   sign-in for the reviewer. Use the App Review login, and seed its chapter on the day of
+   submission ([`store/README.md` § Seed the reviewer's chapter](../../../apps/mobile/store/README.md#seed-the-reviewers-chapter),
+   #2309): the seed goes stale.
+3. The group → **Add Builds**: pick the newest production build, fill in **What to Test**, then
+   **Submit Review**. Apple's TestFlight App Review checks the first build of each version; later
+   builds of that version usually go straight out, and OTA updates never need it. A new binary
+   reaches the group only once it is added there by hand, because `eas submit --groups` takes
+   internal groups only.
+4. The group → **Testers** → **Create Public Link** → **Open to Anyone** → **Confirm**. Optionally
+   **Set Limit** (1 to 10,000). Copy the `https://testflight.apple.com/join/…` link.
+
+The App Store listing for grads is the App Review submission of the new-look build, which waits on
+the UI cutover ([#6440](https://github.com/frapplive/Frapp/issues/6440)) and the Sign in with Apple
+smoke test ([#2334](https://github.com/frapplive/Frapp/issues/2334)); the beta group can start on
+today's build.
+
+#### Install links
+
+Production's Get the app buttons and update screen fall back to the store listings in
+`packages/validation/src/native-app.ts`, which only work for someone who can install from them.
+Until a listing is public, override it in Infisical `prod`
+([`ENV_REFERENCE.md` § References](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names)):
+
+- `MOBILE_UPDATE_URL_ANDROID`: the Google Group's join page, not the opt-in link, because the
+  opt-in page refuses anyone not yet in the group.
+- `MOBILE_UPDATE_URL_IOS`: the TestFlight public link.
+
+Both reach the web on its next deploy. Delete each override once its public listing is live, so the
+buttons go back to the store.
+
 ---

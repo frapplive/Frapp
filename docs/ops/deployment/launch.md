@@ -43,6 +43,10 @@
       takes the old staging deploy hook of [#2679](https://github.com/pdcarlson/Frapp/issues/2679)
       with them), the two Infisical Render syncs and the Render App Connection, and the
       `RENDER_API_KEY` GitHub environment secrets.
+- [ ] Play's closed test (12 testers opted in for 14 days, then the production application) and the
+      TestFlight beta group, then the public listings for grads
+      ([`mobile.md` § 6.9](mobile.md#69-production-testers-play-closed-test-and-testflight-beta),
+      [#7335](https://github.com/frapplive/Frapp/issues/7335)).
 
 ---
 
