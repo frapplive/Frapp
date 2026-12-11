@@ -38,9 +38,11 @@ or choose between two buckets:
 
 Recruitment is tabled: put its issues in the bucket they fit, and never raise their priority.
 
-- **No bucket is the first fix.** An open, non-parked issue with no parent, or whose parent chain ends anywhere but
-  one of the eight, is put under its best-fitting bucket before anything else in the run. When the fit is unclear,
-  still pick the closest bucket and name the issue in the summary; leaving it unparented hides it.
+- **An issue with no bucket is a fix every run makes.** An open, non-parked issue with no parent, or whose parent
+  chain ends anywhere but one of the eight, goes under its best-fitting bucket ([§ The run](#the-run) step 3, or the
+  review pass while it runs). When the fit is unclear, still pick the closest bucket and name the issue in the
+  summary; leaving it unparented hides it. Exempt: the eight bucket epics themselves, `routine-state` issues (the
+  ledger and heartbeat issues are infrastructure), `incident` issues, and issues with an open pull request.
 - **No dated or one-off epics** ("Hygiene sweep 2026-11" and the like). A sub-epic exists only for a multi-step build
   and closes with its last step. The one exception is the sub-issue cap below.
 - **GitHub caps a parent at 100 sub-issues, and closed ones count.** Read a bucket's `sub_issues_summary.total` before
@@ -54,7 +56,9 @@ Recruitment is tabled: put its issues in the bucket they fit, and never raise th
   organize anything, destroy narrowly. Changes to it:
   - **Close without a card** (agent- or person-filed), saying why and "reopen if still wanted":
     - an agent suggestion (`suggestion`) untouched 30 days, unless a check of the code shows it is still true and worth
-      doing (then it stays, under its bucket);
+      doing (then it stays, under its bucket). Not by age alone: a `[human]` item (it carries `suggestion` too), an
+      item another routine owns by its marker (`fp=human/`, `fp=pr-followup/`, `fp=beta-watch/`, `fp=ai-edits/`),
+      and a `scope:production` issue. Those close only when they are done or overtaken, never for being old;
     - an ask on a legacy screen that the new look already covers (close as done, naming where), or that today's app
       doesn't do either (legacy UI is frozen). One where today's app does something the new look lacks goes under
       #7189 instead;
@@ -69,15 +73,25 @@ Recruitment is tabled: put its issues in the bucket they fit, and never raise th
   `area:` label (read-modify-write the set), a sub-issue move (`POST`/`DELETE .../issues/<parent>/sub_issues` with the
   child's internal `id`, not its number), a `Blocked by` line in a body, and closing a duplicate with
   `state_reason: duplicate` ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)).
-- **Stale claims.** An `in-progress` or `in-review` issue with no open pull request that names it and no activity for
-  7 days goes back to the Backlog (`set_state backlog`), with a comment saying so. A claim with an open pull request or
-  recent activity belongs to `/next`: leave it.
+- **Stale claims.** An `in-progress` or `in-review` issue with no open pull request that names it, no push to a branch
+  that names it, and no activity for 7 days goes back to the Backlog (`set_state backlog`), with a comment saying so
+  and "reclaim with /next". This narrows [`next.md`](../../commands/next.md) §0.7's "`in-review` is never swept" for
+  this job only (Paul, 2026-12-10, #7651). A pull request merged into another pull request's branch (a stack) has
+  not reached `main`: treat it as open. When a merged pull request names it,
+  check first whether the work is done: then it is done-but-open ([§ The run](#the-run) step 5), not a stale claim. A
+  claim with an open pull request or recent activity belongs to `/next`: leave it.
 - **Never touch:** an issue with an open pull request, `routine-state` issues, `parked` issues (the owner's hold; don't
   add or remove the label), `incident` issues (the owner's: never move or close one), and a recruitment issue's
   priority.
-- **Never** merge, open a pull request, push, start an agent, or touch production or secrets. This job changes the
-  tracker only.
-- **No real member name** in a comment, the summary or a card: the repository is public.
+- **Never** merge, open a pull request, push, start a console agent (`start_agent`), or touch production or secrets.
+  This job changes the tracker only. Read-only subagents inside the run, for code checks and the claim-verifier
+  audit, are not console agents and are expected.
+- **These close rules are this job's own** (Paul, 2026-12-10, #7651). They are an exception to the "destroy only
+  `suggestion`" boundary in [`routines.md` rule 2](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
+  and [`github-pm.md` § Ownership boundary](../../../docs/ci-cd/github-pm.md#ownership-boundary-organize-broadly-destroy-narrowly),
+  which still bind the other routines. A person-filed epic is never closed by this job.
+- **No chapter member's real name** in a comment, the summary or a card: the repository is public. Saying which team
+  member answered a card, by GitHub login, is fine.
 - **Baseline first** ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)): a bug or polish on what exists
   outranks a new feature of the same bucket.
 
@@ -96,7 +110,12 @@ Recruitment is tabled: put its issues in the bucket they fit, and never raise th
 4. **Triage.** Nothing waits in `triage` over 7 days: give each such item a bucket and a priority and move it to the
    Backlog, or close it under the close rules above. A `[human]` item leaves triage too: its title tag is what keeps
    `/next` off it ([`next.md`](../../commands/next.md) §0.2 condition 5), so it sits in the Backlog under the bucket it
-   blocks.
+   blocks. An issue that needs a person but has no `[human]` title tag (a bare `human` label, only the "Human action
+   required" body opener, or an ask held for the owner's go under
+   [`AGENTS.md` § ADR discipline](../../../AGENTS.md#adr-discipline)) gets the `[human] ` title prefix before it leaves
+   triage: the title tag is the one hold both `/next` and the console's start gate (`isByHand` in
+   `apps/console/src/work.ts`) read ([`routines.md` § Label roster](../../../docs/ci-cd/routines.md#label-roster)).
+   This overrides `issue-triage`'s "leave it in triage" for anything older than 7 days.
 5. **Duplicates, done but open, and stale.** For each duplicate pair, keep the older or the one with more context, link
    the other to it in a comment, and close it as a duplicate (agent-filed) or ask (person-filed). An issue whose work
    merged (a merged pull request that names it, or the code shows it done) is closed with that proof; a person-filed
@@ -108,12 +127,12 @@ Recruitment is tabled: put its issues in the bucket they fit, and never raise th
    on from the ledger.
 7. **Blocked by.** For each `Blocked by #N` line where `#N` is closed, remove the line (or comment that it is
    unblocked where you can't edit the body), and say so in the summary.
-8. **Summary.** One comment on [#7587](https://github.com/frapplive/Frapp/issues/7587), in the format the ledger's body
-   gives, naming every issue you changed or asked about with its reason, and each card's number under `asked`. Its
-   `buckets:` line counts open issues per bucket: walk each bucket's sub-issues recursively
+8. **Summary.** One comment on [#7587](https://github.com/frapplive/Frapp/issues/7587), in the ledger body's newest
+   format (v2 adds a `buckets:` line and, during the review pass, a `stopped at:` line), naming every issue you changed
+   or asked about with its reason, and each card's number under `asked`. The `buckets:` line counts open issues per bucket: walk each bucket's sub-issues recursively
    (`gh api 'repos/frapplive/Frapp/issues/<n>/sub_issues?per_page=100'`, descending into any child whose
    `sub_issues_summary.total` is above 0) and count the open ones, then add the open non-parked issues with no parent
-   (`is:issue is:open no:parent-issue -label:parked`) and the open `triage` count. When `ask` refused because three of
+   (`is:issue is:open no:parent-issue -label:parked`, less the exempt ones above) and the open `triage` count. When `ask` refused because three of
    your cards already wait, list the closes you would have asked about under `next run`.
 9. End as the job's steps say: `check_in` with state `waiting_for_review` when a card you asked this run is still
    open (a `done` check-in withdraws it before anyone answers), else `done`. The console records the run on the
@@ -135,8 +154,9 @@ Apply the close rules and bucket rules above to each. Hand "is this still true i
 subagents in batches, so the run's own context stays on decisions. Record in the summary's `stopped at:` line where you
 stopped (category and the last issue number), so the next run, scheduled or Run now, carries on there.
 
-The pass is done when `is:issue is:open no:parent-issue -label:parked` finds nothing, every parent chain ends at one of
-the eight buckets, and `is:issue is:open label:triage` finds nothing. The run that sees it done re-reads 10 random
+The pass is done when `is:issue is:open no:parent-issue -label:parked` finds nothing but the exempt issues (the eight
+buckets, `routine-state`, `incident`, and issues with an open pull request), every other parent chain ends at one of
+the eight buckets, and `is:issue is:open label:triage -label:parked` finds nothing. The run that sees it done re-reads 10 random
 closes from the pass with a [`claim-verifier`](../../agents/claim-verifier.md), posts the final per-bucket summary,
 closes #7651, and files an issue to delete this section and step 2 of the run.
 

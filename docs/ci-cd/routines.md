@@ -87,7 +87,8 @@ point here instead of restating these rules. Policy detail:
    close work through a PR (`Fixes #N`) or an explicit `issue_write` close with the right
    `state_reason`. Never write to Linear: it is retired, nothing reads it, and it is not a fallback.
 2. **Destructive writes** (close, mark duplicate, re-body, including adding an Agent brief) are
-   allowed only on issues labeled `suggestion`, because routines own only what agents filed;
+   allowed only on issues labeled `suggestion`, because routines own only what agents filed
+   (the console's grooming job alone has wider close rules: [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md), #7651);
    human-filed and planning issues are read-only to them for these actions. Confirm the label with
    `issue_read get_labels` before each such write; if it's absent, skip and log. Epics are the
    exception for re-bodying and structure, not for closing:
@@ -172,7 +173,8 @@ and keeps only the tracker rules built on these labels. Labels auto-create on fi
   opener, per [`github-pm.md`](github-pm.md#labels-and-priority-lean-taxonomy), and `/next` §0.2
   checks those, not labels. So a `human`-labelled issue with no prefix is held by its `triage`
   label alone, and promoting it exposes it to ranked `/next`; a named `/next` run won't promote
-  one, and asks instead. Whether `human` should become a fourth
+  one, and asks instead, and the grooming job gives it the `[human]` title prefix before it moves
+  it out of triage ([`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md)). Whether `human` should become a fourth
   recognised hold form is the owner's call, not a routine's.
 - **Claim:** `claimed:account-a` · `claimed:account-b`, the UI cutover's claim labels (epic #6440):
   one Claude account has taken the issue and the other never takes it (their descriptions on

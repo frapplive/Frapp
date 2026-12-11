@@ -248,8 +248,9 @@ Everything an agent files (follow-ups from `/next`, curator suggestions, PR-foll
   **`[human] <imperative action>`**, labels `triage` + `suggestion` + one `area:<x>` + a
   priority, body opening with `**Human action required — hold in triage; not for /next.**`, plus
   the attempt, the failure output as proof, the exact steps for the human, and an
-  `fp=human/<slug>` marker. These stay in Triage (the hold exception — never promoted, never
-  started by `/next`); the PR Follow-ups routine owns the `fp=human/` namespace — it lists every
+  `fp=human/<slug>` marker. These are never started by `/next` (the title is the hold); after
+  filing they leave Triage for the Backlog under the bucket epic they block (Paul, 2026-12-10,
+  #7651); the PR Follow-ups routine owns the `fp=human/` namespace — it lists every
   open item on the weekly Human Action List and closes them on proof (which is why `suggestion`
   is mandatory). Dedup for any filing path must also search `[human]` titles so a held blocker
   doesn't get a promotable twin. Full playbook:
@@ -578,15 +579,18 @@ Unchanged in substance from the Linear era, apart from the epic rule at the end 
 - **Destructive writes** — close, mark-duplicate, re-body (including adding an Agent brief) — are
   allowed **only** on issues carrying the **`suggestion`** label, confirmed by a pre-write label
   read (`issue_read get_labels`), else SKIP. Human-filed work is never closed or re-bodied by a
-  routine, except an epic's body ([below](#epics-are-open-to-routines)).
+  routine, except an epic's body ([below](#epics-are-open-to-routines)) and the console grooming
+  job's close rules ([`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md), Paul,
+  2026-12-10, #7651).
 - **Organizational writes** — priority labels, `area:*`, `Blocked by #N` lines, promoting
   Triage → Backlog — are the triage routine's job **on any `triage` item**, whoever filed it, and
   `/next`'s on an issue a human named, which it promotes as it claims it, and a chat session's on
   the issue it files for its own person's ask (§ Triage is the intake).
   **Exception:** human-action holds (`[human]`/`[pr-followup][human]` titles or the
   `**Human action required — hold in triage` body opener) get priority, estimate and a parent
-  only, and leave Triage for the Backlog under the bucket epic they block: the title tag or
-  opener, not the `triage` label, is what holds them from `/next` (Paul, 2026-12-10, #7651;
+  only, and leave Triage for the Backlog under the bucket epic they block: the `[human]` title
+  tag (added when only the opener is there), not the `triage` label, is what holds them from
+  `/next` and the console's start gate (Paul, 2026-12-10, #7651;
   buckets in [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md#the-eight-buckets-paul-2026-12-10-7651)). A
   **human-set priority is never overwritten**; routines correct obviously-wrong priorities only on
   `suggestion`-owned issues.

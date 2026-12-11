@@ -30,7 +30,8 @@ whole inbox, whoever filed it, but destroys only what agents own.
 - **Organize (any `triage` item):** fill an absent priority label, add an `Estimate:` line,
   record `Blocked by #N`, attach to an epic where it clearly belongs, and promote to Backlog by
   removing `triage`. Never overwrite a priority a human set.
-- **Destroy (`suggestion`-labeled only):** close as `not_planned`, mark `duplicate` with
+- **Destroy (`suggestion`-labeled only;** the console's grooming job has its own close rules:
+  [`backlog-grooming`](../backlog-grooming/SKILL.md#the-rules-you-work-under)**):** close as `not_planned`, mark `duplicate` with
   `duplicate_of`, or edit the body (including adding an Agent brief). Check `issue_read
   get_labels` for `suggestion` before each such write; if it's absent, skip and log. A
   human-filed item that looks wrong stays in triage with a comment for the human. An epic's body
@@ -112,9 +113,11 @@ List every open issue labeled `triage`. For each:
    - `suggestion`-owned, or clearly well-formed and actionable: remove `triage`.
    - Human-action holds: a `[pr-followup][human]` or bare `[human]` title prefix, or a body
      opening with `**Human action required — hold in triage`. `/next` can't do the work, and
-     that tag or opening is what holds them from it ([`next.md`](../../commands/next.md) §0.2
-     condition 5), not the `triage` label. So they leave triage for the Backlog under the bucket
-     they block (Paul, 2026-12-10, #7651), touching only priority, estimate and parent. The
+     the `[human]` title tag is what holds them from it and from the console's start gate
+     ([`next.md`](../../commands/next.md) §0.2 condition 5; `isByHand` in
+     `apps/console/src/work.ts`), not the `triage` label. So they leave triage for the Backlog
+     under the bucket they block (Paul, 2026-12-10, #7651), touching only priority, estimate,
+     parent and, when the tag is missing, the `[human] ` title prefix. The
      [`pr-followups`](../pr-followups/SKILL.md) routine owns their lifecycle (`fp=pr-followup/`,
      `fp=human/`). Never add `suggestion` yourself. It hands an issue to the routines (it's what
      lets PR Follow-ups close it and any routine re-body it), and nothing you can read tells you
