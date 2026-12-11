@@ -35,6 +35,9 @@ const MENU: readonly { title: string; to: string; icon: IconName; under?: boolea
 /** How long after the first page is drawn the sidebar's places are loaded ahead, where the browser has no idle callback. */
 const AHEAD_AFTER_MS = 1_500;
 
+/** True on Apple platforms where Cmd is the primary shortcut modifier and Ctrl+K kills to end of line. */
+export const isApple = (): boolean => typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(`${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`);
+
 export function Sidebar() {
   const { data: shell } = useQuery({ ...queryOf<ShellData>(SHELL_READ), refetchInterval: 60_000 });
   // Once the first page is drawn and the browser is idle, the sidebar's places are loaded ahead (#7665): the first open
@@ -54,7 +57,7 @@ export function Sidebar() {
   const { pathname } = useLocation();
   const agents = shell?.agents ?? [];
   const [stillIn, setStillIn] = useState(false);
-  const findShortcut = typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(`${navigator.platform ?? ""} ${navigator.userAgent ?? ""}`) ? "⌘K" : "Ctrl+K";
+  const findShortcut = isApple() ? "⌘K" : "Ctrl+K";
   return (
     <nav className="sd glass" aria-label="Console">
       <div className="mid top">

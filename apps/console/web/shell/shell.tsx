@@ -8,7 +8,7 @@ import { listen } from "../live.js";
 import { contentShown, sendOnLeave } from "../opens.js";
 import { queryOf } from "../query.js";
 import { movedRoute, type Read } from "../routes.js";
-import { Sidebar } from "./sidebar.js";
+import { isApple, Sidebar } from "./sidebar.js";
 import { StatusBar } from "./status-bar.js";
 import { TopBar } from "./top-bar.js";
 
@@ -22,14 +22,15 @@ export function Shell() {
   const client = useQueryClient();
   useEffect(() => listen(client), [client]);
   useEffect(() => sendOnLeave(), []);
-  // Find from anywhere, as on the server pages: Ctrl+K or Cmd+K.
+  // Find from anywhere, as on the server pages: Cmd+K on Apple devices, Ctrl+K elsewhere.
   const navigate = useNavigate();
   const { pathname, search, key } = useLocation();
   const route = movedRoute(pathname);
   const read = route?.read(new URLSearchParams(search), pathname) ?? null;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const asked = event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey) && !event.altKey;
+      const mod = isApple() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+      const asked = event.key.toLowerCase() === "k" && mod && !event.altKey;
       if (!asked) return;
       event.preventDefault();
       if (pathname === "/find") document.querySelector<HTMLInputElement>('[role="search"] input')?.focus();
