@@ -96,8 +96,8 @@ export interface WorkMenu {
   remove: boolean;
   /** Release on a stuck start, for its asker or the owner. */
   release: boolean;
-  /** "Move to another account" on a build paused at its account's limit (#7732), for its asker or the owner: the account it is paused in. Absent or null otherwise. */
-  moveAccount?: string | null;
+  /** "Move to another account" on a build paused at its account's limit (#7732), for its asker or the owner: the account it is paused in, by its name and its person. Absent or null otherwise. */
+  moveAccount?: { account: string; person: string | null } | null;
 }
 
 /**
@@ -1677,8 +1677,9 @@ export const ROUTES: readonly MovedRoute[] = [
     budget: { queries: 2, waves: 2, github: 0 },
   },
   // One more for the epics with a go (#7634, goes.ts `goStarts`), read beside the rest. One more for everything stuck, which
-  // Work now always reads beside the rest (#7646, stalls.ts `stuckNow` and `outOfUsageNow`).
-  { id: "work", path: WORK_PATH, read: () => WORK_READ, budget: { queries: 32, waves: 3, github: 0 } },
+  // Work now always reads beside the rest (#7646, stalls.ts `stuckNow` and `outOfUsageNow`). One more for the builds stopped at
+  // their limit that Move to another account offers (#7732, queue.ts `stoppedAtLimit`), read beside the rest.
+  { id: "work", path: WORK_PATH, read: () => WORK_READ, budget: { queries: 33, waves: 3, github: 0 } },
   {
     id: "metrics",
     path: METRICS_PATH,

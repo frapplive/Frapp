@@ -329,7 +329,7 @@ describe("the running starts and the line say what is true (#7353)", () => {
     expect(runningOf(await owner.work()).map((one) => one.menu.moveAccount)).toEqual([null, null]);
     expect(await owner.write(`/queue/start/${startOf(1)}/move`)).toEqual({ status: 409, body: { problem: "Only a build paused at its account's usage limit is moved to another account." } });
     await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
-    expect(runningOf(await owner.work()).map((one) => [one.number, one.menu.moveAccount])).toEqual([
+    expect(runningOf(await owner.work()).map((one) => [one.number, one.menu.moveAccount?.account ?? null])).toEqual([
       [1, "Account A"],
       [2, "Account A"],
     ]);

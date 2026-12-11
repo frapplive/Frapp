@@ -20,7 +20,7 @@ import { messagePage } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
+import { movableOf, type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
 import { buildOption, isWorkPlan, mayAnswer, recommendedBuild, type Card, type Cards } from "../cards.js";
 import { goStarts, holdGo, HOLD_REFUSED } from "../goes.js";
 import { MOVE_REFUSED, movedNotice, moveStart } from "../moves.js";
@@ -230,7 +230,7 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const reader = { githubId: session.githubId, owner };
-    const [running, line, cap, accounts, stall, open, merged, cards, answered, goes, waitingCut, stuck, paused] = await Promise.all([
+    const [running, line, cap, accounts, stall, open, merged, cards, answered, goes, waitingCut, stuck, paused, movable] = await Promise.all([
       queue.runningStarts(),
       queue.line(),
       atATime(db),
@@ -250,6 +250,7 @@ export function createStartRoutes(host: StartHost) {
       // it waits under Running. Both read beside the rest (#7665).
       stuckNow(db, at),
       outOfUsageNow(db, at),
+      queue.stoppedAtLimit(),
     ]);
     const waiting = waitingCut(new Set(cards.map((card) => card.issue)));
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
@@ -265,6 +266,7 @@ export function createStartRoutes(host: StartHost) {
       waiting,
       stuck: stuck.filter((item) => item.kind === "pull" || owner || stallWaitsOn(item, reader)),
       paused,
+      movable: movableOf(running, movable, at),
       answered: answered.cards.filter((card) => card.answeredAt !== null && card.answeredAt >= dayStart(at)),
       pulls: open.pulls,
       fixes: open.fixes,

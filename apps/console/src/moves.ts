@@ -29,7 +29,14 @@ export const MOVE_REFUSED: Record<NotMoved["refused"], string> = {
 /** What a move says it did: "Moved start 751 from Burner Account to Shawn (start 760). Kept branch x. The paused session is told to stop on its next call." */
 export function movedNotice(moved: Moved & { told: boolean }): string {
   const where = moved.started ? `to ${moved.started.account} (start ${moved.started.id})` : `into line for ${moved.to ?? "any account with room"}${moved.reason ? `: ${moved.reason}` : ""}`;
-  const kept = moved.branch && moved.pull !== null ? ` Kept branch ${moved.branch} and PR #${moved.pull}.` : moved.branch ? ` Kept branch ${moved.branch}.` : " It had pushed no branch, so the plan is built from main.";
+  const kept =
+    moved.branch && moved.pull !== null
+      ? ` Kept branch ${moved.branch} and PR #${moved.pull}.`
+      : moved.branch
+        ? ` Kept branch ${moved.branch}.`
+        : moved.pull !== null
+          ? ` Kept PR #${moved.pull}.`
+          : " It had pushed no branch, so the plan is built from main.";
   const told = moved.session === null ? " No session of it reached the console; it is refused if one does." : moved.told ? " The paused session is told to stop on its next call." : " The paused session could not be messaged; it is refused on its next call.";
   return `Moved start ${moved.start} from ${moved.from} ${where}.${kept}${told}`;
 }
@@ -58,14 +65,21 @@ export async function moveStart(
   return { ...moved, told };
 }
 
-/** The moved start a session is a session of (session-ties.ts `SESSION_OF`), and who moved it; null for any other session. */
+/**
+ * The moved start a session is a session of (session-ties.ts `SESSION_OF`), and who moved it; null for any other session.
+ * Only a session that began before the move is the paused one: a later session of that account on the same issue (a
+ * person's own chat, say) would be tied by account and issue alone, and is not told to stop.
+ */
 export async function movedStartOf(db: Db, session: string): Promise<{ start: number; by: string } | null> {
   const { rows } = await db.query<{ id: string | number; released_by_login: string | null }>(
-    `select s.id, s.released_by_login from console.agent_starts s join console.agent_sessions g on g.id = $1 and ${SESSION_OF} where s.moved_at is not null order by s.id desc limit 1`,
+    `select s.id, s.released_by_login from console.agent_starts s join console.agent_sessions g on g.id = $1 and ${SESSION_OF} where s.moved_at is not null and g.started_at <= s.moved_at order by s.id desc limit 1`,
     [session],
   );
   return rows[0] ? { start: Number(rows[0].id), by: rows[0].released_by_login ?? "a person" } : null;
 }
 
-/** A moved session may still say it stopped: done, or blocked. Anything else is work the start that took it over does now. */
-export const MOVED_MAY_SAY: readonly string[] = ["done", "blocked"];
+/**
+ * A moved session may still say it stopped: done, blocked, or at its limit again (which still marks its account, so no new
+ * start goes there meanwhile). Anything else is work the start that took it over does now.
+ */
+export const MOVED_MAY_SAY: readonly string[] = ["done", "blocked", "limit_hit"];

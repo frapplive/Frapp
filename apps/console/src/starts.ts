@@ -796,28 +796,24 @@ export const resumeSteps = (resumes: AnyKind, onIncident = false) =>
   `${START_STEPS.resume}\n\nThe steps of the earlier ${kindWord(resumes)}, quoted:\n${onIncident && resumes === "build" ? INCIDENT_BUILD_STEPS : START_STEPS[resumes]}`;
 
 /** The plan start $1 built, still built, following a resume of a resume back to its build, as `resumeFacts` follows it (#7732). */
-export const PLAN_OF_START =
+const PLAN_CHAIN =
   "with recursive chain(id, resumes_start) as (select id, resumes_start from console.agent_starts where id = $1 " +
   "union all select s.id, s.resumes_start from console.agent_starts s join chain c on s.id = c.resumes_start) " +
-  "select p.id from console.agent_plans p join chain c on p.build_start_id = c.id where p.state = 'built' order by p.id desc limit 1";
+  "select p.id from console.agent_plans p join chain c on p.build_start_id = c.id ";
+export const PLAN_OF_START = `${PLAN_CHAIN}where p.state = 'built' order by p.id desc limit 1`;
 
 /** What a moved build's session is told when it calls again (#7732): get_start refuses it with this, and check_in leads with it. */
 export const movedWords = (start: number, login: string) => `Start ${start} was moved to another account by ${login}: stop, push nothing, and check in as done.`;
 
-/** What a build moved off its account carries to the start that takes it over (#7732): the start it came from, and that one's branch. */
-export const movedSteps = (from: number, branch: string | null) =>
-  branch
-    ? `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit. Check out its branch ${branch} and merge main in with \`npm run merge:main\` (never a rebase or a force-push), read_notes and list_agents for how far it got, and carry on from its step. If its pull request merged meanwhile, start from main on a new branch.`
+/** What a build moved off its account carries to the start that takes it over (#7732): the start it came from, and what that one kept. */
+export const movedSteps = (from: number, branch: string | null, pull: number | null) =>
+  branch || pull !== null
+    ? `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit. Check out ${branch ? `its branch ${branch}` : `the head branch of its pull request #${pull}`} (if it is not on the remote, it was never pushed: build from main) and merge main in with \`npm run merge:main\` (never a rebase or a force-push), read_notes and list_agents for how far it got, and carry on from its step${pull !== null ? `, on pull request #${pull} rather than a new one` : ""}. If its pull request merged meanwhile, start from main on a new branch.`
     : `${START_STEPS.build}\n\nPicked up from start ${from}, which was moved off its account's usage limit before it pushed a branch: build the plan from main.`;
 
 async function resumeFacts(tx: Db, card: number, resumes: AnyKind, resumesStart: number, issue: number | null, at: Date) {
   // The plan the work began from, following a resume of a resume back to its build.
-  const { rows: plans } = await tx.query<{ id: string | number }>(
-    "with recursive chain(id, resumes_start) as (select id, resumes_start from console.agent_starts where id = $1 " +
-      "union all select s.id, s.resumes_start from console.agent_starts s join chain c on s.id = c.resumes_start) " +
-      "select p.id from console.agent_plans p join chain c on p.build_start_id = c.id order by p.id desc limit 1",
-    [resumesStart],
-  );
+  const { rows: plans } = await tx.query<{ id: string | number }>(`${PLAN_CHAIN}order by p.id desc limit 1`, [resumesStart]);
   const { rows: sessions } = await tx.query<{ branch: string }>(
     `select g.branch from console.agent_starts s join console.agent_sessions g on ${SESSION_OF} where s.id = $1 and g.branch is not null order by g.last_seen_at desc limit 1`,
     [resumesStart],
@@ -834,15 +830,31 @@ async function resumeFacts(tx: Db, card: number, resumes: AnyKind, resumesStart:
   };
 }
 
-/** The branch and pull request a moved build's session left (#7732), the newest session's, as `resumeFacts` reads them. */
+/**
+ * What a start kept when it let its slot go (queue.ts Release and Move, #7353 and #7732): the branch its session was on,
+ * and that branch's open pull request, else the open one that closes its issue. A fix's start is on its pull request itself.
+ * One read, so what a move says it kept and what the build that takes it over is handed cannot disagree.
+ */
+export async function keptBy(db: Db, kind: AnyKind, issue: number | null, session: string | null): Promise<{ branch: string | null; pull: number | null }> {
+  const { rows: kept } = await db.query<{ branch: string | null; pull: number | string | null }>(
+    "select g.branch, coalesce(" +
+      "(select max(d.number) from console.github_pulls d join console.github_items p on p.number = d.number and p.is_pull where g.branch is not null and d.head_ref = g.branch and p.state = 'open'), " +
+      "(select min(p.number) from console.github_items p where $1::int is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[$1::int]))) as pull " +
+      "from (select $2::text as id) w left join console.agent_sessions g on g.id = w.id",
+    [issue, session],
+  );
+  const pull = kept[0]?.pull ?? null;
+  return { branch: kept[0]?.branch ?? null, pull: kind === "chore" ? issue : pull === null ? null : Number(pull) };
+}
+
+/** What a moved build's newest session left (#7732), by `keptBy`: the newest session the move read too. */
 async function movedFacts(tx: Db, from: number): Promise<{ moved_from: number; branch: string | null; pull?: number }> {
-  const { rows: sessions } = await tx.query<{ branch: string }>(
-    `select g.branch from console.agent_starts s join console.agent_sessions g on ${SESSION_OF} where s.id = $1 and g.branch is not null order by g.last_seen_at desc limit 1`,
+  const { rows } = await tx.query<{ issue: number | null; session: string | null }>(
+    `select s.issue, (select g.id from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1) as session from console.agent_starts s where s.id = $1`,
     [from],
   );
-  const branch = sessions[0]?.branch ?? null;
-  const { rows: pulls } = branch ? await tx.query<{ number: number }>("select d.number from console.github_pulls d where d.head_ref = $1 order by d.number desc limit 1", [branch]) : { rows: [] };
-  return { moved_from: from, branch, ...(pulls[0] ? { pull: Number(pulls[0].number) } : {}) };
+  const kept = await keptBy(tx, "build", rows[0]?.issue ?? null, rows[0]?.session ?? null);
+  return { moved_from: from, branch: kept.branch, ...(kept.pull !== null ? { pull: kept.pull } : {}) };
 }
 
 export interface Starts {
@@ -1435,12 +1447,15 @@ export function createStarts({
         );
         if (rows[0]?.incident && !rows[0].investigated) throw new NotStarted(`#${ask.issue} is a live alert: only a fix an investigation found is built on it.`);
       }
-      if (ask.kind !== "test" && ask.issue !== null && !moved) {
+      if (ask.kind !== "test" && ask.issue !== null) {
         // One that got no answer counts too: Anthropic may have started it. A resume is one per card (#6887), not per issue.
         const resume = ask.kind === "resume";
+        // A moved build (#7732) does not count the start it was moved from, which may be minutes old; any other build still counts,
+        // the one this row already fired among them, so a pass that failed after firing cannot fire it twice.
+        const from = moved && ask.movedFrom != null ? ask.movedFrom : null;
         const { rows } = await tx.query(
-          `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3${resume ? " and s.card = $4" : ""} limit 1`,
-          [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000), ...(resume ? [ask.card] : [])],
+          `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3${resume ? " and s.card = $4" : ""}${from !== null ? " and s.id <> $4" : ""} limit 1`,
+          [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000), ...(resume ? [ask.card] : []), ...(from !== null ? [from] : [])],
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
@@ -1517,6 +1532,9 @@ export function createStarts({
       await db.query("update console.agent_plans set build_start_id = $2 where id = $1 and state = 'built'", [waiting.id, id]);
       await db.query("update console.agent_starts set moved_to_start_id = $2 where id = $1", [ask.movedFrom, id]);
     } else if (waiting) {
+      // A build put back in line from one that took a moved build over (#7732) takes that over in turn, so its get_start still
+      // names the paused start's branch.
+      if (ask.movedFrom != null) await db.query("update console.agent_starts set moved_to_start_id = $2 where moved_to_start_id = $1", [ask.movedFrom, id]);
       await db.query("update console.agent_plans set state = 'built', build_start_id = $2, decided_by_login = $3, decided_at = $4 where id = $1 and state = 'waiting'", [waiting.id, id, ask.by.login, now()]);
       // A yes given from the issue's page or by a tool answers the plan's card too. One answered on the card itself is already closed, with its answer.
       await db.query("update console.agent_cards set state = 'answered', answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open'", [waiting.id, ask.by.githubId, ask.by.login, now()]);
@@ -1732,7 +1750,7 @@ export function createStarts({
           start: id,
           kind: row.kind,
           depth: row.depth === "deep" ? "deep" : "standard",
-          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : took ? movedSteps(took.moved_from, took.branch) : job ? jobSteps(job) : START_STEPS[row.kind],
+          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : took ? movedSteps(took.moved_from, took.branch, took.pull ?? null) : job ? jobSteps(job) : START_STEPS[row.kind],
           issue: row.issue,
           channel,
           message: messageId,

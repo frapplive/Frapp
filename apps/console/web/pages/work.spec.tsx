@@ -228,13 +228,13 @@ describe("the Work page (#7420)", () => {
     const paused = row("issue-5", {
       symbol: "agent",
       start: 95,
-      menu: { move: false, startNow: false, confirm: null, remove: false, release: false, moveAccount: "Burner Account" },
+      menu: { move: false, startNow: false, confirm: null, remove: false, release: false, moveAccount: { account: "Burner Account", person: "octo-owner" } },
       run: { mark: "paused", word: "Paused at Burner Account's limit", step: null, where: "Burner Account · 20 min", continuesAt: "2026-12-15T17:59:00Z", checks: null },
     });
     const data: WorkData = { ...DATA, sections: DATA.sections.map((section) => (section.key === "running" ? { ...section, rows: [...section.rows, paused] } : section)) };
     const account = (label: string, person: string, ready: boolean) => ({ anchor: label, label, person, symbol: "ok", word: ready ? "Ready" : "Needs setup", lines: [], days: null, daysWords: "", own: false, ready, stale: false, overwrites: null, presses: [], lastTest: null, deep: { ready: false, stale: false, lastTest: null } });
     const { asked, reads } = await opened("/work", undefined, data);
-    reads["/settings/accounts.json"] = { accounts: [account("Burner Account", "octo-owner", true), account("Shawn", "shawn", true), account("Spare", "octo-owner", false)] };
+    reads["/settings/accounts.json"] = { accounts: [account("Burner Account", "octo-owner", true), account("Burner Account", "shawn", true), account("Shawn", "shawn", true), account("Spare", "octo-owner", false)] };
     // The running build that is not paused has no such item.
     fireEvent.click(within(rowEl("issue-4")).getByRole("button", { name: "More for #4 Title issue-4" }));
     expect(screen.queryByRole("menuitem", { name: "Move to another account…" })).toBeNull();
@@ -243,7 +243,7 @@ describe("the Work page (#7420)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to another account…" }));
     const dialog = screen.getByRole("dialog", { name: "Move #5 Title issue-5 to another account" });
     const select = within(dialog).getByRole("combobox", { name: "Account to move it to" }) as HTMLSelectElement;
-    await waitFor(() => expect([...select.options].map((one) => one.textContent)).toEqual(["Any with room", "Shawn (shawn) · Ready"]));
+    await waitFor(() => expect([...select.options].map((one) => one.textContent)).toEqual(["Any with room", "Burner Account (shawn) · Ready", "Shawn (shawn) · Ready"]));
     expect(select.value).toBe("");
     fireEvent.click(within(dialog).getByRole("button", { name: "Move" }));
     await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/start/95/move"]));
@@ -251,7 +251,7 @@ describe("the Work page (#7420)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Move to another account…" }));
     const again = screen.getByRole("dialog", { name: "Move #5 Title issue-5 to another account" });
     const picker = within(again).getByRole("combobox", { name: "Account to move it to" });
-    await waitFor(() => expect((picker as HTMLSelectElement).options).toHaveLength(2));
+    await waitFor(() => expect((picker as HTMLSelectElement).options).toHaveLength(3));
     fireEvent.change(picker, { target: { value: "shawn/Shawn" } });
     fireEvent.click(within(again).getByRole("button", { name: "Move" }));
     await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/start/95/move", "POST /queue/start/95/move account=Shawn&person=shawn"]));

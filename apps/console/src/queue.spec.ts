@@ -5,7 +5,7 @@ import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
-import { movedNotice, moveStart } from "./moves.js";
+import { movedNotice, movedStartOf, moveStart } from "./moves.js";
 import { DEFAULT_AT_A_TIME, setAtATime, setMeterStops, STARTS_AN_HOUR } from "./settings.js";
 import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
@@ -1396,6 +1396,76 @@ describe("moving a paused build to another account (#7732)", () => {
     const { rows } = await db.query<{ body: string; to_session_id: string | null; to_issue: number | null }>("select body, to_session_id, to_issue from console.agent_messages");
     expect(rows).toEqual([{ body: `Start ${build} was moved to another account by ${OWNER.login}: stop, push nothing, and check in as done.`, to_session_id: `mcp-${build}`, to_issue: null }]);
     expect(movedNotice(moved)).toBe(`Moved start ${build} from Account A to Account B (start ${moved.started?.id}). It had pushed no branch, so the plan is built from main. The paused session is told to stop on its next call.`);
+  });
+
+  it("moves a build whose session stopped itself at the limit, which holds no slot (limit_hit)", async () => {
+    const { queue, build, checkedIn } = await pausedBuild();
+    await checkedIn(build, "limit_hit", 1);
+    expect((await queue.runningStarts()).map((one) => one.start)).toEqual([]);
+    expect((await queue.movableStarts()).map((one) => one.start)).toEqual([build]);
+    expect(await queue.moveStart(build, ownerWho, null)).toMatchObject({ start: build, started: { account: "Account B" } });
+    expect(await queue.movableStarts()).toEqual([]);
+  });
+
+  it("tells only the session that was paused to stop, not a later session of that account on the issue", async () => {
+    const { db, queue, build, limit, session, tick } = await pausedBuild();
+    await limit();
+    expect(await queue.moveStart(build, ownerWho, null)).toMatchObject({ start: build });
+    expect(await movedStartOf(db, `mcp-${build}`)).toEqual({ start: build, by: OWNER.login });
+    tick(30);
+    await session("later", { label: "Account A", on: 1, state: "working" });
+    expect(await movedStartOf(db, "later")).toBeNull();
+  });
+
+  it("names a pull request the paused session opened without saying its branch, in the notice and to the new build", async () => {
+    const { db, queue, build, limit, took } = await pausedBuild();
+    await storeItems(db, [issue(41, { title: "Pull 41", pull_request: { merged_at: null }, body: "Fixes #1" } as never)], NOON);
+    await limit();
+    const moved = await moveStart(db, queue, build, ownerWho, null, NOON);
+    if ("refused" in moved) throw new Error(moved.refused);
+    expect(movedNotice(moved)).toContain("Kept PR #41.");
+    const steps = await took(moved.started?.id ?? 0, "mcp-new", "Account B");
+    expect(steps).toMatchObject({ moved_from: build, branch: null, pull: 41 });
+    expect(steps.steps).toContain("on pull request #41 rather than a new one");
+  });
+
+  it("lets the rows below a moved build start in the account it avoids", async () => {
+    const { db, queue, build, limit, fired } = await pausedBuild();
+    await limit();
+    // Account B is at its limit too: the moved build waits.
+    await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account B', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
+    const moved = await queue.moveStart(build, ownerWho, null);
+    if ("refused" in moved) throw new Error(moved.refused);
+    expect(moved.started).toBeNull();
+    // Account A's limit lifts: the moved build still waits for B, and a plan below it starts in A.
+    await db.query("delete from console.account_limits where label = 'Account A'");
+    expect(await queue.add({ kind: "plan", issue: 2, account: null, by: owner })).toMatchObject({ state: "started", started: { account: "Account A" } });
+    expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([1, 2]);
+  });
+
+  it("refuses a moved build once a newer plan is posted, and gives a refused one's plan back as a plain build", async () => {
+    const { db, queue, plan, build, limit } = await pausedBuild();
+    await limit();
+    await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account B', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
+    const moved = await queue.moveStart(build, ownerWho, null);
+    if ("refused" in moved) throw new Error(moved.refused);
+    // Parked while it waits: when it reaches the top it is refused, its plan waits for a yes, and its row is a plain build of it.
+    await db.query(`update console.github_items set labels = '[{"name":"parked"}]'::jsonb where number = 1`);
+    await db.query("delete from console.account_limits where label = 'Account B'");
+    await queue.runOnce();
+    expect((await db.query("select state from console.agent_plans where id = $1", [plan])).rows[0]).toEqual({ state: "waiting" });
+    expect((await db.query("select state, requeued_from, avoid_label from console.agent_queue where id = $1", [moved.row])).rows[0]).toEqual({ state: "needs_yes", requeued_from: null, avoid_label: null });
+
+    // A newer plan posted while a moved build waits is the plan to say yes to: the moved build is refused.
+    const second = await pausedBuild();
+    await second.limit();
+    await second.db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account B', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
+    const again = await second.queue.moveStart(second.build, ownerWho, null);
+    if ("refused" in again) throw new Error(again.refused);
+    await second.db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session, posted_at) values (1, 'A newer plan.', $1, $2, 'Account A', 'planner2', (select max(posted_at) + interval '1 minute' from console.agent_plans))", [OWNER.id, OWNER.login]);
+    await second.db.query("delete from console.account_limits where label = 'Account B'");
+    await second.queue.runOnce();
+    expect((await second.db.query<{ state: string; reason: string }>("select state, reason from console.agent_queue where id = $1", [again.row])).rows[0]).toMatchObject({ state: "refused", reason: "A newer plan was posted on #1. Read it before it is built." });
   });
 
   it("lets the start's asker move it", async () => {

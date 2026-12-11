@@ -388,10 +388,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Move a paused build to another account",
     description:
-      "Move a build that is paused at its account's usage limit to another account (#7732), so its work goes on now instead of when the limit lifts. Its slot is freed, and the same plan's build goes first in line for the account named, or for any account with room but the one it left; the plan needs no second yes. When the paused session had pushed a branch, the new build picks up from it. The paused session is told to stop and push nothing on its next call. Only for the person you act for when they asked for that start, or for the owner; only for a build whose tile says it is paused (queue_list's running_starts, or the Work page). Never on your own judgement: only when the person asked for it.",
+      "Move a build that is paused at its account's usage limit to another account (#7732), so its work goes on now instead of when the limit lifts. Its slot is freed, and the same plan's build goes first in line for the account named, or for any account with room but the one it left; the plan needs no second yes. When the paused session had pushed a branch, the new build picks up from it. The paused session is told to stop and push nothing on its next call. Only for the person you act for when they asked for that start, or for the owner; only for a build queue_list lists under paused_builds (the Work page draws each as Paused at its account's limit). Never on your own judgement: only when the person asked for it.",
     writes: true,
     input: {
-      start: { type: "integer", description: "The paused start's number, as queue_list's running_starts or start_agent's answer gives it.", min: 1 },
+      start: { type: "integer", description: "The paused build's start number, as queue_list's paused_builds gives it.", min: 1 },
       account: { type: "string", description: "The account to move it to, as list_accounts names it. Leave out for any account with room.", max: 40, optional: true },
       person: { type: "string", description: "The GitHub login of the account's person, when two people use the same account name.", max: 40, optional: true },
     },
@@ -472,12 +472,12 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "queue_list",
     title: "The start queue",
     description:
-      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place (null for a row that waits after an issue still open: it waits on that, not on a slot, #7353), kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and nobody released it from the Work page (#7353), and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
+      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place (null for a row that waits after an issue still open: it waits on that, not on a slot, #7353), kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and nobody released it from the Work page (#7353), and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged. paused_builds lists the builds move_start may move (#7732): each paused at its account\'s usage limit, or stopped there by its own check-in, with its account and, when known, when the limit lifts.',
     writes: false,
     input: {},
     async run(context) {
       const queue = queueOf(context);
-      const [line, running, cap] = await Promise.all([queue.line(), queue.runningStarts(), atATime(context.db)]);
+      const [line, running, cap, movable] = await Promise.all([queue.line(), queue.runningStarts(), atATime(context.db), queue.movableStarts()]);
       return {
         running: running.length,
         at_a_time: cap,
@@ -491,6 +491,13 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           started: one.startedAt.toISOString(),
           why: one.why,
           ...(one.session ? { tied_by: one.session.tiedBy } : {}),
+        })),
+        paused_builds: movable.map((one) => ({
+          start: one.start,
+          ...(one.issue !== null ? { issue: one.issue } : {}),
+          account: one.account,
+          ...(one.limitUntil ? { until: one.limitUntil.toISOString() } : {}),
+          stopped: one.session?.state === "limit_hit",
         })),
         line: line.map((row) => ({
           place: row.place,

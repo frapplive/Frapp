@@ -879,7 +879,7 @@ describe("the tools", () => {
 });
 
 describe("what an agent is working on", () => {
-  it("tells a session of a build moved to another account to stop, and takes only done or blocked from it (#7732)", async () => {
+  it("tells a session of a build moved to another account to stop, and takes only done, blocked or limit_hit from it (#7732)", async () => {
     const { db } = await console_([issue(6)]);
     const { client } = await connected();
     await call(client, "check_in", { issue: 6, state: "working" });
@@ -891,6 +891,8 @@ describe("what an agent is working on", () => {
     );
     const stop = `Start ${Number(rows[0]?.id)} was moved to another account by octo-owner: stop, push nothing, and check in as done.`;
     expect(await call(client, "check_in", { issue: 6, state: "working" })).toMatchObject({ isError: true, text: stop });
+    expect(await call(client, "check_in", { issue: 6, state: "waiting_for_review" })).toMatchObject({ isError: true, text: stop });
+    expect((await call(client, "check_in", { issue: 6, state: "limit_hit" })).value).toMatchObject({ moved: stop, state: "limit_hit" });
     expect((await call(client, "check_in", { issue: 6, state: "done" })).value).toMatchObject({ moved: stop, checked_in: true, state: "done" });
   });
 

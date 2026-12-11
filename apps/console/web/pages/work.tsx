@@ -34,16 +34,17 @@ type MoveChoice = { account: string; person: string } | null;
  * "Move to another account" (#7732): which account a build paused at its account's limit goes to. Any with room comes
  * first and is picked; the others are the accounts that can be started, but the one it is paused in, each with its state.
  */
-export function MoveDialog({ row, from, onMove, onClose }: { row: WorkRow; from: string; onMove: (to: MoveChoice) => void; onClose: () => void }) {
+export function MoveDialog({ row, from, onMove, onClose }: { row: WorkRow; from: NonNullable<WorkRow["menu"]["moveAccount"]>; onMove: (to: MoveChoice) => void; onClose: () => void }) {
   const { data } = useQuery(queryOf<AccountsData>(ACCOUNTS_READ));
   const [picked, setPicked] = useState("");
-  const others = (data?.accounts ?? []).filter((one) => one.ready && one.label !== from);
+  // The one it is paused in is left out by its name and its person: another person's account of the same name is another account.
+  const others = (data?.accounts ?? []).filter((one) => one.ready && !(one.label === from.account && (from.person === null || one.person === from.person)));
   const chosen = others.find((one) => `${one.person}/${one.label}` === picked);
   return (
     <Dialog title={`Move ${subject(row)} to another account`} onClose={onClose}>
       <DialogBody>
         <p>
-          {`It is paused at ${from}'s usage limit.`} Its plan is built in another account now, with the yes it already has; its paused session is told to stop on its next call.
+          {`It is paused at ${from.account}'s usage limit.`} Its plan is built in another account now, with the yes it already has; its paused session is told to stop on its next call.
         </p>
         <label>
           Account{" "}
