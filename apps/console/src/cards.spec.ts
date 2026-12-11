@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MODEL_ASK } from "./tools-hub.js";
 
-import { askCard, briefHasClaims, buildOption, createCards, LABEL_MOST, planCard, planClaims, planFacts } from "./cards.js";
+import { askCard, briefHasClaims, buildOption, newestBrief, createCards, LABEL_MOST, planCard, planClaims, planFacts } from "./cards.js";
 import { channelForEpic } from "./hub.js";
 import { hubLine, readReport, reportComment, sendOnward } from "./report.js";
 import { checkIn } from "./agent-door.js";
@@ -356,6 +356,19 @@ describe("a plan's claims from its brief (#7617)", () => {
     expect(briefHasClaims([null, "Just words.", BRIEF])).toBe(true);
     expect(briefHasClaims(["**Already known: verify, don’t redo**"])).toBe(true);
     expect(briefHasClaims([null, "Already known things."])).toBe(false);
+    // The newest comment headed as a brief wins over the body and older briefs, so a brief replaced without a table flags nothing.
+    expect(newestBrief("Body.", ["Talk.", BRIEF, "### Agent brief\nNo table now.", "More talk."])).toBe("### Agent brief\nNo table now.");
+    expect(newestBrief("Body.", ["Talk about **Already known: verify, don't redo** tables."])).toBe("Body.");
+  });
+
+  it("reads the newest brief from the issue's comments when its body has none", async () => {
+    const { context } = await desk([issue(1, { comments: 2 })]);
+    const post = toolNamed("post_plan");
+    const withComments = (bodies: string[]) => ({ ...context("planner"), comments: () => Promise.resolve({ comments: bodies.map((body) => ({ author: "someone", body, at: NOON })), more: false }) });
+    const flagged = (await post?.run(withComments(["Hello.", BRIEF]), { issue: 1, plan: "Build it." }))?.result;
+    expect(flagged).toMatchObject({ claims_missing: true });
+    const replaced = (await post?.run(withComments([BRIEF, "### Agent brief\nNo claims this time."]), { issue: 1, plan: "Build it again." }))?.result;
+    expect(replaced).not.toHaveProperty("claims_missing");
   });
 
   it("opens the comment, is kept with the card, comes first from get_plan and on the card, with a refuted row marked", async () => {
@@ -409,6 +422,8 @@ describe("one report back (#7617)", () => {
       ["### Report: done · #7", "Status: Done.", "Claims: 2 REFUTED: the Hub is off", "Changed: nothing yet", "Checks run: none", "Needs a person: none", "Brief gaps: none"].join("\n"),
     );
     expect(reportComment(7, readReport(REPORT)).split("\n")[0]).toBe("### Report: PR · #7");
+    // What was tried and the options keep their lines, under the report's.
+    expect(reportComment(7, readReport({ kind: "question", status: "Stuck.", details: "Tried:\n- A\n- B" })).endsWith("Brief gaps: none\n\nTried:\n- A\n- B")).toBe(true);
     expect(() => readReport({ kind: "plan", status: `ghp_${"a1B2".repeat(9)}` })).toThrow(/token or a key/);
     expect(() => readReport({ kind: "plan", status: "x".repeat(301) })).toThrow(/"status" is 301 characters/);
   });
@@ -417,6 +432,7 @@ describe("one report back (#7617)", () => {
     expect(hubLine(7, readReport({ kind: "question", status: "Stuck." }), "u")).toBeNull();
     expect(hubLine(7, readReport({ kind: "question", status: "Stuck.", needs_a_person: "Pick A or B." }), "u")).toBe("#7 needs a person: Pick A or B. u");
     expect(hubLine(7, readReport({ kind: "plan", status: "Ready." }), "u")).toBe("Plan for #7 waits for a yes: u");
+    expect(hubLine(7, readReport({ kind: "stopped", status: "Could not reach X." }), "u")).toBe("#7 stopped: Could not reach X. u");
     expect(channelForEpic(null)).toBe("dev");
     expect(channelForEpic(6608)).toBe("dev");
     expect(channelForEpic(6608, new Map([[6608, "dev"]]))).toBe("dev");
@@ -432,15 +448,19 @@ describe("one report back (#7617)", () => {
     const first = await run("report", "agent-session", { issue: 1, ...REPORT, key: "report-key-1" }, "teammate");
     expect(first).toMatchObject({ issue: 1, kind: "pr", comment: true, inbox: { sent: true, to: "Account A" }, hub: "off (#7172)" });
     expect(github.comments.get(1)?.map((comment) => comment.body)).toEqual([expect.stringMatching(/^### Report: PR · #1\nStatus: The pull request is green\./)]);
-    const { rows } = await db.query<{ body: string; to_label: string }>("select body, to_label from console.agent_messages");
-    expect(rows).toEqual([{ body: "Report: PR on #1. The pull request is green.", to_label: "Account A" }]);
+    // To the session that asked for the start, not every session of its connection.
+    const { rows } = await db.query<{ body: string; to_session_id: string | null; to_connection_id: string | null }>("select body, to_session_id, to_connection_id from console.agent_messages");
+    expect(rows).toEqual([{ body: "Report: PR on #1. The pull request is green.", to_session_id: "hub-chat", to_connection_id: null }]);
     expect((await db.query("select 1 from console.hub_messages")).rows).toEqual([]);
     // The same key again makes no second comment and no second line.
     expect(await run("report", "agent-session", { issue: 1, ...REPORT, key: "report-key-1" }, "teammate")).toEqual(first);
     expect(github.comments.get(1)).toHaveLength(1);
     expect((await db.query("select 1 from console.agent_messages")).rows).toHaveLength(1);
-    // A session nobody's connection started says so, and still writes the comment.
-    expect(await run("report", "own-chat", { issue: 2, kind: "done", status: "Done." })).toMatchObject({ comment: true, inbox: { sent: false } });
+    // A session nobody's connection started says so, tells the agent to send the line itself, and still writes the comment.
+    expect(await run("report", "own-chat", { issue: 2, kind: "done", status: "Done." })).toMatchObject({ comment: true, inbox: { sent: false, why: expect.stringMatching(/send_message/) } });
+    // A plan's report writes no second comment: post_plan's is the report.
+    expect(await run("report", "agent-session", { issue: 1, kind: "plan", status: "Plan ready." }, "teammate")).toMatchObject({ comment: false, inbox: { sent: true } });
+    expect(github.comments.get(1)).toHaveLength(1);
   });
 
   it("posts the Hub line to the epic's channel when the Hub is on", async () => {

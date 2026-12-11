@@ -177,8 +177,10 @@ calls, when you need to know what another agent did. What each tool takes:
 
 Report on the issue when your state changes (plan ready, blocked on a person, pull request ready,
 done or stopped), never to narrate progress, with one `report` call instead of `add_comment` and
-`send_message`: it writes the issue comment in the guide's shape, sends one line to the connection
-that started your session, and posts one line to the epic's Hub channel while the Hub is on. Every
+`send_message`: it writes the issue comment in the guide's shape (for a plan, `post_plan`'s comment
+already is the report), sends one line to whoever made the start your session took, and posts one
+line to the epic's Hub channel while the Hub is on. When its answer says nobody was told (a person
+started you, or the console did not), `send_message` whoever briefed you one line yourself. Every
 report has the same short shape, ending with what the brief left unclear:
 [`agent-handoff.md` § Reporting back](../../../docs/guides/agent-handoff.md#reporting-back).
 

@@ -71,8 +71,9 @@ Check to run: `<command>`, and <the screen to walk, as member and as officer>.
 | # | Claim | Source | How sure |
 |---|-------|--------|----------|
 | 1 | <one fact the plan rests on> | <PR, file:line, issue comment, console note> | ran it / read it / assumed |
-Confirm or refute each row with the cheapest check that settles it, and put the table in your
-plan with CONFIRMED, REFUTED or UNCHECKED and one line of evidence each. Don't research a
+Confirm or refute each row with the cheapest check that settles it, and send each row as
+`post_plan`'s `claims` with CONFIRMED, REFUTED or UNCHECKED and one line of evidence each (the
+console opens the plan with them as a table, so don't repeat it in the plan). Don't research a
 confirmed row again. If a row you would build on is refuted, say so and stop before planning.
 
 **Decided already (don't ask again)**
@@ -99,12 +100,12 @@ The issue is the record; everything else points to it. An agent posts when its s
 | When | Issue comment (the full report) | Console | Hub channel (one line and a link) |
 | ---- | ------------------------------- | ------- | --------------------------------- |
 | Starting | none | `check_in` starting | none |
-| Plan ready | the plan, opening with the claims table | `post_plan` with `claims`; `report` kind `plan` | "Plan for #N waits for a yes" |
-| Blocked, or a question | "Question for <who>", what was tried, the options | `check_in` blocked; `report` kind `question` | only when a person must answer |
+| Plan ready | the plan, opening with the claims table (`post_plan`'s own comment) | `post_plan` with `claims`; `report` kind `plan`, which writes no second comment | "Plan for #N waits for a yes" |
+| Blocked, or a question | "Question for <who>", what was tried, the options (in `details`) | `check_in` blocked; `report` kind `question` | only when a person must answer |
 | Pull request open and green | its link, the checks run and their results | `check_in` in review; `report` kind `pr` | "PR for #N is ready" |
-| Done or stopped | the closing report | `check_in` stopping; `report` kind `done`; `post_note` on the epic; `add_lesson` when it applies beyond this issue | "#N done", or "#N stopped" and why |
+| Done or stopped | the closing report | `check_in` stopping; `report` kind `done` or `stopped`; `post_note` on the epic; `add_lesson` when it applies beyond this issue | "#N done", or "#N stopped" and why |
 
-`report` (since [#7617](https://github.com/frapplive/Frapp/issues/7617)) is one call for the comment, the line to the connection that started the session, and the Hub line: it writes the comment in the shape below, so the agent never assembles it by hand. `post_plan`'s `claims` carries the claims table as rows, which the console renders at the top of the plan's comment and shows first on its card, a REFUTED row marked; a plan whose issue's brief has the table and that sends none is flagged on its card.
+`report` (since [#7617](https://github.com/frapplive/Frapp/issues/7617)) is one call for the comment, the line to whoever made the start the session took, and the Hub line: it writes the comment in the shape below, so the agent never assembles it by hand. When a person started the session, or the console did not, nobody is known to tell: its answer says so, and the agent sends whoever briefed it one line with `send_message`. `post_plan`'s `claims` carries the claims table as rows, which the console renders at the top of the plan's comment and shows first on its card, a REFUTED row marked; a plan whose issue's brief has the table and that sends none is flagged on its card.
 
 Every report, under about 300 words:
 

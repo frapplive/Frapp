@@ -534,6 +534,13 @@ describe("an agent's page (#7402)", () => {
     expect(claims.compareDocumentPosition(within(card).getByText("Issue")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("says on the card when the brief had claims and the plan sent none (#7617)", async () => {
+    await agentPage({ ...AGENT, card: { ...CARD, claimsMissing: "The brief has claims to check, and this plan sent none: read the plan for what it found." } });
+    const card = await screen.findByRole("article", { name: "Agents and the agent page are React pages" });
+    expect(within(card).getByRole("note").textContent).toMatch(/this plan sent none/);
+    expect(within(card).queryByRole("list", { name: "Claims from the brief" })).toBeNull();
+  });
+
   it("says when the console knows no such agent", async () => {
     await agentPage(null);
     expect(await screen.findByText("The console knows no agent at this address.")).toBeTruthy();

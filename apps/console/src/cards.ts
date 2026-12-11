@@ -290,6 +290,10 @@ export function planClaims(sent: readonly ClaimAsk[] = []): PlanClaim[] {
 /** True when a brief's words hold its claims table: the heading docs/guides/agent-handoff.md § What a brief holds gives it. */
 export const briefHasClaims = (texts: readonly (string | null)[]): boolean => texts.some((text) => text !== null && /already known:\s*verify,?\s*don['’]t redo/i.test(text));
 
+/** The brief a plan works from: the newest comment headed "Agent brief" (oldest first in `comments`), else the issue's body. */
+export const newestBrief = (body: string | null, comments: readonly string[]): string | null =>
+  comments.filter((text) => /^\s*#{1,6}\s*agent brief\b/im.test(text)).at(-1) ?? body;
+
 /** A table cell: one line, its pipes kept from closing the cell. */
 const cell = (text: string) => text.replace(/\|/g, "\\|");
 
