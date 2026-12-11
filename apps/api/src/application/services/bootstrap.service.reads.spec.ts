@@ -204,10 +204,9 @@ const READS = {
   // The caller's own row (`users/me`, legal, what's new) and the roster's
   // display names (every member's id, name and avatar).
   users: 2,
-  // The caller's memberships in every chapter (`chapters`, the name lock),
-  // the roster (every member, all columns) and the mention list (every
-  // member's roles and name).
-  members: 3,
+  // The caller's memberships in every chapter (`chapters`, the name lock)
+  // and the shared chapter roster (`member_roster` and `mention_roles`).
+  members: 2,
   // The mention list's chapter-wide memberships, a paged read whose counted
   // first page holds every row, so no empty page follows (#5756). The
   // caller's own channel-opening groups (`crew`'s who-can-see list) are

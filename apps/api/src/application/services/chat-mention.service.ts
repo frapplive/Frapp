@@ -23,6 +23,10 @@ import {
   type IMemberRepository,
 } from '#domain/repositories/member.repository.interface';
 import {
+  USER_REPOSITORY,
+  type IUserRepository,
+} from '#domain/repositories/user.repository.interface';
+import {
   SystemPermissions,
   SystemRoleKeys,
 } from '#domain/constants/permissions';
@@ -50,6 +54,7 @@ import {
 import { ChapterPresenceReader } from './chapter-presence-reader.service';
 import { withMembers } from './chapter-group.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { ensureSharedReads } from '../../infrastructure/supabase/request-reads';
 
 /**
  * A chapter role, tier or group as the mention picker and the resolver see
@@ -139,6 +144,8 @@ export class ChatMentionService {
   constructor(
     @Inject(MEMBER_REPOSITORY)
     private readonly memberRepo: IMemberRepository,
+    @Inject(USER_REPOSITORY)
+    private readonly userRepo: IUserRepository,
     private readonly rbac: RbacService,
     private readonly presence: ChapterPresenceReader,
     @Inject(ROLE_TIER_REPOSITORY)
@@ -448,6 +455,49 @@ export class ChatMentionService {
   }
 
   /**
+   * Builds `ChapterMemberIdentity` rows from the shared chapter roster
+   * (`findByChapter`) and display-identity (`findDisplayIdentitiesByIds`)
+   * reads so `listMentionRoles` reuses the same queries as
+   * `MemberService.findRosterByChapter`, `ChannelAccessService.listChannelMembers`,
+   * and `RbacService.getChapterMemberAccess` inside a shared-read scope.
+   *
+   * Matches `SupabaseMemberRepository.findChapterMemberIdentities` semantics:
+   * drops any member whose user row is missing or has a non-string
+   * `display_name`, and narrows `role_ids` to string entries.
+   */
+  private async loadChapterMemberIdentities(
+    chapterId: string,
+  ): Promise<ChapterMemberIdentity[]> {
+    const members = await this.memberRepo.findByChapter(chapterId);
+    if (!members.length) return [];
+    const userIds = [
+      ...new Set(
+        members
+          .map((member) => member.user_id)
+          .filter((id): id is string => typeof id === 'string'),
+      ),
+    ];
+    if (!userIds.length) return [];
+    const users = await this.userRepo.findDisplayIdentitiesByIds(userIds);
+    const byId = new Map(users.map((user) => [user.id, user]));
+    const identities: ChapterMemberIdentity[] = [];
+    for (const member of members) {
+      if (typeof member.user_id !== 'string') continue;
+      const user = byId.get(member.user_id);
+      if (typeof user?.display_name !== 'string') continue;
+      const roleIds = Array.isArray(member.role_ids)
+        ? member.role_ids.filter((id): id is string => typeof id === 'string')
+        : [];
+      identities.push({
+        user_id: user.id ?? member.user_id,
+        display_name: user.display_name,
+        role_ids: roleIds,
+      });
+    }
+    return identities;
+  }
+
+  /**
    * The chapter's roles as `userId`'s mention picker offers them, in the
    * chapter's role order, then its tiers and groups (#4076): each with whether
    * this member may ping it. One nobody holds is left out, since it would
@@ -467,40 +517,44 @@ export class ChatMentionService {
     userId: string,
     channelId?: string,
   ): Promise<MentionRoleView[]> {
-    const channel = channelId
-      ? await this.channelAccess.assertChannelAccess(
-          channelId,
-          chapterId,
-          userId,
-          'read',
+    return ensureSharedReads(async () => {
+      const channel = channelId
+        ? await this.channelAccess.assertChannelAccess(
+            channelId,
+            chapterId,
+            userId,
+            'read',
+          )
+        : null;
+      const [candidates, roles, permissions, sets, readers] = await Promise.all(
+        [
+          this.loadChapterMemberIdentities(chapterId),
+          this.rbac.findByChapter(chapterId),
+          this.rbac.getEffectivePermissions(chapterId, userId),
+          this.readSets(chapterId),
+          channel
+            ? this.channelAccess
+                .readersOf(chapterId, [channel])
+                .then((map) => map.get(channel.id) ?? new Set<string>())
+            : null,
+        ],
+      );
+      const officer = canPingAnyRole(permissions);
+      // `@here` holds nobody here, so it is left out with the empty roles: it
+      // is no role, and the clients add its row after `@everyone`'s
+      // (`withHereMention`), which is the switch it follows.
+      return mentionRoleViews(roles, candidates, sets)
+        .map((view) =>
+          readers
+            ? {
+                ...view,
+                member_ids: view.member_ids.filter((id) => readers.has(id)),
+              }
+            : view,
         )
-      : null;
-    const [candidates, roles, permissions, sets, readers] = await Promise.all([
-      this.memberRepo.findChapterMemberIdentities(chapterId),
-      this.rbac.findByChapter(chapterId),
-      this.rbac.getEffectivePermissions(chapterId, userId),
-      this.readSets(chapterId),
-      channel
-        ? this.channelAccess
-            .readersOf(chapterId, [channel])
-            .then((map) => map.get(channel.id) ?? new Set<string>())
-        : null,
-    ]);
-    const officer = canPingAnyRole(permissions);
-    // `@here` holds nobody here, so it is left out with the empty roles: it
-    // is no role, and the clients add its row after `@everyone`'s
-    // (`withHereMention`), which is the switch it follows.
-    return mentionRoleViews(roles, candidates, sets)
-      .map((view) =>
-        readers
-          ? {
-              ...view,
-              member_ids: view.member_ids.filter((id) => readers.has(id)),
-            }
-          : view,
-      )
-      .filter((view) => view.member_ids.length > 0)
-      .map((view) => withMentionable(view, officer));
+        .filter((view) => view.member_ids.length > 0)
+        .map((view) => withMentionable(view, officer));
+    });
   }
 }
 

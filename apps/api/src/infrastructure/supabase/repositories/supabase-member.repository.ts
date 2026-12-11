@@ -151,7 +151,15 @@ export class SupabaseMemberRepository implements IMemberRepository {
     return count ?? 0;
   }
 
-  async findChapterMemberIdentities(
+  findChapterMemberIdentities(
+    chapterId: string,
+  ): Promise<ChapterMemberIdentity[]> {
+    return readOnceShared(`members:identities:chapter:${chapterId}`, () =>
+      this.findChapterMemberIdentitiesQuery(chapterId),
+    );
+  }
+
+  private async findChapterMemberIdentitiesQuery(
     chapterId: string,
   ): Promise<ChapterMemberIdentity[]> {
     // The `users` embed rather than a second round trip through
