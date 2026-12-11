@@ -57,6 +57,7 @@ const row = (key: string, over: Partial<WorkRow> = {}): WorkRow => ({
   parent: null,
   chips: [],
   run: null,
+  go: null,
   ...over,
 });
 
@@ -64,6 +65,7 @@ const DATA: WorkData = {
   atATime: 3,
   running: 1,
   owner: true,
+  startAll: null,
   synced: "Copied from GitHub 1m ago",
   sections: [
     {
@@ -266,6 +268,53 @@ describe("the Work page (#7420)", () => {
     expect(within(running).getByRole("img", { name: "Paused at Account A's limit" }).className).toBe("rmk paused");
     // In the reader's own time, as the bar's meters say their resets.
     expect(within(running).getByText(`Continues at ${resetWords("2026-12-10T04:20:00Z", Date.now())}`)).toBeTruthy();
+  });
+});
+
+describe("fewer plan approvals on Work (#7017)", () => {
+  it("offers Start all over Needs you, sends the cards it counted, and says what came of it in its toast once Needs you is gone", async () => {
+    const offered: WorkData = { ...DATA, startAll: { count: 2, cards: [7, 8], label: "Start 2 builds", note: "Also gives #6 a go for its steps' plans" } };
+    const after: WorkData = { ...DATA, sections: DATA.sections.filter((section) => section.key !== "needs_you") };
+    let reads: Record<string, unknown> = {};
+    const drawn = await opened(
+      "/work",
+      (path) => {
+        if (path !== "/queue/build-all") return { status: 200, body: {} };
+        reads["/work.json"] = after;
+        return { status: 200, body: { ok: true, notice: "Started 1, 1 waits in line." } };
+      },
+      offered,
+    );
+    reads = drawn.reads;
+    const needs = document.getElementById("needs_you") as HTMLElement;
+    // A yes it gives that is an epic's go is said before the press.
+    expect(within(needs).getByText("Also gives #6 a go for its steps' plans")).toBeTruthy();
+    fireEvent.click(within(needs).getByRole("button", { name: "Start 2 builds: answer each plan with its recommended option. Also gives #6 a go for its steps' plans" }));
+    expect(await within(screen.getByRole("log", { name: "Presses" })).findByText("Started 1, 1 waits in line.")).toBeTruthy();
+    expect(posts(drawn.asked)).toEqual(["POST /queue/build-all cards=7%2C8"]);
+    await waitFor(() => expect(document.getElementById("needs_you")).toBeNull());
+  });
+
+  it("draws no Start all when it is not offered", async () => {
+    await opened();
+    expect(screen.queryByRole("button", { name: /^Start \d+ builds?/ })).toBeNull();
+  });
+
+  it("says a step started on a go, with Hold for whoever may hold it", async () => {
+    const onGo: WorkData = {
+      ...DATA,
+      sections: DATA.sections.map((section) => ({ ...section, rows: section.rows.map((one) => (one.key === "issue-4" ? { ...one, go: { words: "Started on octo-owner's go of #6", card: 31, hold: true } } : one)) })),
+    };
+    const { asked } = await opened("/work", undefined, onGo);
+    const running = rowEl("issue-4");
+    expect(within(running).getByText("Started on octo-owner's go of #6")).toBeTruthy();
+    fireEvent.click(within(running).getByRole("button", { name: "Hold: #4 Title issue-4" }));
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /goes/card/31/hold"]));
+    // Without the right to hold it, the line shows and the button does not.
+    const quiet = { ...onGo, sections: onGo.sections.map((section) => ({ ...section, rows: section.rows.map((one) => (one.go ? { ...one, go: { ...one.go, hold: false } } : one)) })) };
+    document.body.innerHTML = "";
+    await opened("/work", undefined, quiet);
+    expect(within(rowEl("issue-4")).queryByRole("button", { name: /^Hold/ })).toBeNull();
   });
 });
 

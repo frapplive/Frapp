@@ -161,6 +161,21 @@ const StuckChip = ({ epic, tab }: { epic: RoadmapEpic; tab: RoadmapTab }) =>
     </Link>
   ) : null;
 
+/** An epic's go (#7017): who gave it and when, and Revoke for its giver or the owner. Its steps' plans build on it with no card. */
+const GoChip = ({ epic, press, pending }: { epic: RoadmapEpic; press: Press; pending: Pending }) =>
+  epic.go ? (
+    <>
+      <span className="chip" title={`${epic.go.words}: its steps' plans that raise no new decision build with no card`}>
+        {epic.go.words}
+      </span>
+      {epic.go.revoke ? (
+        <Button quiet label={`Revoke the go on #${epic.number}`} pending={pending(`revoke-${epic.number}`)} onPress={() => press(`revoke-${epic.number}`, `Revoke the go on #${epic.number}`, `/roadmap/${epic.number}/revoke-go`, {}, "Not revoked.")}>
+          Revoke
+        </Button>
+      ) : null}
+    </>
+  ) : null;
+
 /** One active epic: its bar, its finished issues a day, who is on it, and its Next row. */
 function EpicCard({ epic, press, pending }: { epic: RoadmapEpic; press: Press; pending: Pending }) {
   return (
@@ -185,6 +200,7 @@ function EpicCard({ epic, press, pending }: { epic: RoadmapEpic; press: Press; p
         ) : null}
         {epic.pulls ? <span className="chip">{epic.pulls}</span> : null}
         <StuckChip epic={epic} tab="active" />
+        <GoChip epic={epic} press={press} pending={pending} />
       </div>
       <div className="rnx">
         <span className="lb">Next</span>
@@ -207,6 +223,7 @@ function QuietRow({ epic, word, owner, press, pending }: { epic: RoadmapEpic; wo
           <SegmentBar bar={epic.bar} thin />
           <span className="fa nw">{epic.idle}</span>
           <StuckChip epic={epic} tab="quiet" />
+          <GoChip epic={epic} press={press} pending={pending} />
         </span>
         <span className="rnx qn">
           <NextAction next={epic.next} press={press} pending={pending} />

@@ -10,6 +10,7 @@ const epic = (number: number, over: Partial<RoadmapEpic> = {}): RoadmapEpic => (
   number,
   title: `Epic ${number}`,
   href: `/issues/${number}`,
+  go: null,
   bar: {
     segments: [
       { key: "done", count: 1 },
@@ -251,6 +252,17 @@ describe("the Roadmap page (#7181)", () => {
     fireEvent.click(within(idle).getByRole("button", { name: "Park #50" }));
     expect(await tray().findByText("Parked #50")).toBeTruthy();
     expect(posts(asked)).toEqual(["POST /roadmap/50/park"]);
+  });
+
+  it("shows an epic's go, with Revoke only where the reader may take it back (#7017)", async () => {
+    const withGo = { ...DATA, active: DATA.active.map((one) => (one.number === 10 ? { ...one, go: { words: "Go by octo-owner, December 10", revoke: true } } : one.number === 20 ? { ...one, go: { words: "Go by octo-mate, December 9", revoke: false } } : one)) };
+    const { asked } = await opened("/roadmap", () => ({ status: 200, body: { notice: "Revoked the go on #10" } }), withGo);
+    const ten = await screen.findByRole("article", { name: "Epic 10" });
+    expect(within(ten).getByText("Go by octo-owner, December 10")).toBeTruthy();
+    expect(within(screen.getByRole("article", { name: "Epic 20" })).queryByRole("button", { name: /Revoke/ })).toBeNull();
+    fireEvent.click(within(ten).getByRole("button", { name: "Revoke the go on #10" }));
+    expect(await screen.findByText("Revoked the go on #10")).toBeTruthy();
+    expect(posts(asked)).toEqual(["POST /roadmap/10/revoke-go"]);
   });
 
   it("offers no Park to anyone but the owner", async () => {

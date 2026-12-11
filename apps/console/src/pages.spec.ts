@@ -253,6 +253,42 @@ describe("the pages' frame", () => {
     expect([touch.readUInt32BE(16), touch.readUInt32BE(20), touch.readUInt8(25)]).toEqual([180, 180, 2]);
   });
 
+  it("can be installed as an app of its own: a manifest anyone may read, the icons it names, and the tags a phone reads (#7021)", async () => {
+    running = await start();
+    // Read before anyone signs in, as a phone's Add to Home Screen does.
+    const door = await (await fetch(`${running.origin}/`)).text();
+    for (const tag of [
+      '<link rel="manifest" href="/manifest.webmanifest">',
+      '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
+      '<meta name="theme-color" content="#0b0a0d">',
+      '<meta name="mobile-web-app-capable" content="yes">',
+      '<meta name="apple-mobile-web-app-capable" content="yes">',
+      '<meta name="apple-mobile-web-app-title" content="Console">',
+      '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+    ]) {
+      expect(door).toContain(tag);
+    }
+
+    const response = await fetch(`${running.origin}/manifest.webmanifest`);
+    expect([response.status, response.headers.get("content-type")]).toEqual([200, "application/manifest+json"]);
+    // A manifest is refused under `default-src 'none'` unless the policy names it.
+    expect(response.headers.get("content-security-policy")).toContain("manifest-src 'self'");
+    const manifest = (await response.json()) as Record<string, string> & { icons: { src: string; sizes: string; purpose: string }[] };
+    // `id` is what a browser knows the installed app by: changing it installs the console a second time.
+    expect([manifest.id, manifest.name, manifest.short_name, manifest.display, manifest.start_url, manifest.scope]).toEqual(["/", "Frapp Console", "Console", "standalone", "/", "/"]);
+    // The splash and the status bar are the body's own dark colour, never a white flash.
+    expect([manifest.background_color, manifest.theme_color]).toEqual(["#0b0a0d", "#0b0a0d"]);
+    expect(manifest.icons.map((icon) => icon.purpose)).toContain("maskable");
+
+    // Every icon it names is served, a PNG of the size it says, and the maskable one has nothing see-through (colour type 2).
+    for (const icon of manifest.icons) {
+      const dots = Buffer.from(await (await fetch(`${running.origin}${icon.src}`)).arrayBuffer());
+      expect(dots.subarray(1, 4).toString("latin1"), icon.src).toBe("PNG");
+      expect(`${dots.readUInt32BE(16)}x${dots.readUInt32BE(20)}`, icon.src).toBe(icon.sizes);
+      if (icon.purpose === "maskable") expect(dots.readUInt8(25), icon.src).toBe(2);
+    }
+  });
+
   it("keeps the mark's pictures drawn from the mark as it is now", () => {
     // The pictures are made from `TAB_ICON` by a script. When the mark changes, they are drawn again.
     expect(MARK_DRAWN_FROM, "TAB_ICON has changed: run `node apps/console/scripts/draw-mark.mjs` and commit what it writes").toBe(createHash("sha256").update(TAB_ICON).digest("hex"));

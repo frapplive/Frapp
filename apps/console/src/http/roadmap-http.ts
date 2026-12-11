@@ -11,13 +11,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
-import { clock } from "../day.js";
+import { clock, dayIn } from "../day.js";
 import { ACCOUNT_WORD, blockersRest, FIX_WORD, START_WORD } from "../facts.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { personFor } from "../home.js";
 import { quietFor, releaseWords } from "../issue-now.js";
 import { dayLabel } from "../metrics.js";
 import type { Queue } from "../queue.js";
+import { goesOn, mayStopGo, revokeGo, type Go } from "../goes.js";
 import { roadmap, type EpicCounts, type EpicSummary, type NextStep, type Roadmap } from "../roadmap.js";
 import type { Session } from "../sessions.js";
 import { outOfUsageNow, releaseOne, stalledNow, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
@@ -122,7 +123,11 @@ export function nextOf(next: NextStep, reader: Reader): RoadmapNext {
   }
 }
 
-function epicOf(epic: EpicSummary, reader: Reader, now: Date): RoadmapEpic {
+/** "Go by pdcarlson, Dec 10": an epic's go (#7017), in the owner's day. */
+export const goWords = (go: Pick<Go, "byLogin" | "givenAt">) => `Go by ${go.byLogin}, ${dayLabel(dayIn(go.givenAt))}`;
+
+function epicOf(epic: EpicSummary, reader: Reader, now: Date, goes: ReadonlyMap<number, Go> = new Map()): RoadmapEpic {
+  const go = goes.get(epic.number);
   const names = [...new Set(epic.agents)];
   return {
     number: epic.number,
@@ -137,6 +142,8 @@ function epicOf(epic: EpicSummary, reader: Reader, now: Date): RoadmapEpic {
     stuck: epic.stuck > 0 ? { count: epic.stuck, words: `${count(epic.stuck)} ${START_WORD.stuck.toLowerCase()}` } : null,
     idle: idleWords(epic.lastMovedAt, now),
     next: nextOf(epic.next, reader),
+    // Revoke shows for the go's giver and the owner (#7017).
+    go: go ? { words: goWords(go), revoke: mayStopGo(go, reader) } : null,
   };
 }
 
@@ -212,6 +219,7 @@ export function roadmapData(
   stuck: { rows: readonly StuckItem[]; usage: readonly OutOfUsage[]; epic: { number: number; title: string | null } | null },
   reader: Reader,
   now: Date,
+  goes: ReadonlyMap<number, Go> = new Map(),
 ): RoadmapData {
   const owner = reader.owner;
   const t = map.tiles;
@@ -229,9 +237,9 @@ export function roadmapData(
       // "See", not "Fix": the list says each row's own fix.
       stuck: { value: t.stuck, word: START_WORD.stuck, button: "See what is stuck" },
     },
-    active: map.active.map((epic) => epicOf(epic, reader, now)),
+    active: map.active.map((epic) => epicOf(epic, reader, now, goes)),
     activeTotal: map.activeTotal,
-    quiet: map.quiet.map((epic) => epicOf(epic, reader, now)),
+    quiet: map.quiet.map((epic) => epicOf(epic, reader, now, goes)),
     quietTotal: map.quietTotal,
     finished: map.finished.map((epic) => ({ number: epic.number, title: epic.title, href: hrefOf({ isPull: false, number: epic.number }), closed: epic.closedAt ? ago(epic.closedAt, now) : null })),
     finishedTotal: map.finishedTotal,
@@ -270,6 +278,7 @@ const askOf = (query: URLSearchParams): RoadmapAsk => {
 };
 
 const PARKING = /^\/roadmap\/(\d{1,9})\/park$/;
+const REVOKING = /^\/roadmap\/(\d{1,9})\/revoke-go$/;
 /** Restart's address, and the one it had under the Inbox (#7600), which a page drawn before still posts to. */
 const RESTARTING = /^\/(?:inbox\/)?stalls\/(\d{1,9})\/restart$/;
 /** The old Stuck page's address under the Inbox's, and the same under the stalls' own prefix (#7600): either lands on the Roadmap's Stuck list. */
@@ -291,8 +300,12 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       epic === null ? null : underEpic(db, epic),
       epic === null ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
     ]);
-    const [rows, usage] = stuck ? await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]) : [[], []];
-    return roadmapData(map, read, { rows, usage, epic: epic === null ? null : { number: epic, title: named?.rows[0]?.title ?? null } }, reader, moment);
+    const [rows, usage, goes] = await Promise.all([
+      stuck ? stuckNow(db, moment, under) : [],
+      stuck ? outOfUsageNow(db, moment, under) : [],
+      goesOn(db, [...map.active, ...map.quiet].map((one) => one.number)),
+    ]);
+    return roadmapData(map, read, { rows, usage, epic: epic === null ? null : { number: epic, title: named?.rows[0]?.title ?? null } }, reader, moment, goes);
   };
 
   const asker = async (session: Session): Promise<Asker> => ({ githubId: session.githubId, login: session.login, name: await host.askerName(session) });
@@ -363,7 +376,8 @@ export function createRoadmapRoutes(host: RoadmapHost) {
         if (ask.all) page.set("all", "1");
         if (ask.stuck) page.set("show", "stuck");
         if (ask.epic !== null) page.set("epic", String(ask.epic));
-        // Park shows for the owner only, and a plan's Review leads where this reader finds its card (#7385): kept per person.
+        // Park shows for the owner only, a plan's Review leads where this reader finds its card (#7385), and Revoke on a go
+        // shows for its giver and the owner (#7017): kept per person.
         await host.keptJson(request, response, epicsRead(page), `${reader.githubId}:${reader.owner}`, () => readRoadmap(ask, reader));
         return true;
       }
@@ -384,6 +398,16 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       if (parking) {
         await host.requireCsrf(request, session);
         await park(response, session, Number(parking[1]));
+        return true;
+      }
+      const revoking = posting ? REVOKING.exec(path) : null;
+      if (revoking) {
+        await host.requireCsrf(request, session);
+        const number = Number(revoking[1]);
+        const said = await revokeGo(db, number, { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner }, now());
+        if (said === "revoked") json(response, 200, { notice: `Revoked the go on #${number}: its steps' plans get cards again. Nothing already started was stopped.` } satisfies RoadmapAnswer);
+        else if (said === "not_allowed") json(response, 403, { problem: "Only whoever gave the go, or the owner, revokes it." } satisfies RoadmapAnswer);
+        else json(response, 409, { problem: `#${number} has no go to revoke.` } satisfies RoadmapAnswer);
         return true;
       }
       const restarting = posting ? RESTARTING.exec(path) : null;
