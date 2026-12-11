@@ -58,6 +58,48 @@ export type AskConversationSummary = z.infer<
 >;
 
 /**
+ * What a chat made, as a symbol on its row (#7369; R11History): the kinds of
+ * card it turned into a real record. A calendar for an event, a check for a
+ * task, a star for points.
+ */
+export const ASK_HISTORY_MADE = ["event", "task", "points"] as const;
+export type AskHistoryMade = (typeof ASK_HISTORY_MADE)[number];
+
+/**
+ * The symbol a suggestion's kind (`ai_suggestions.kind`) shows as once it
+ * was accepted, or null for a kind with none.
+ */
+export function askHistoryMadeKind(kind: string): AskHistoryMade | null {
+  switch (kind) {
+    case "event":
+    case "new_event":
+      return "event";
+    case "task":
+      return "task";
+    case "points":
+      return "points";
+    default:
+      return null;
+  }
+}
+
+/** One row of History: the chat, how long it is and what it made. */
+export const AskConversationListItemSchema =
+  AskConversationSummarySchema.extend({
+    /** How many questions (turns) it holds. */
+    questions: z.number().int().min(0),
+    /**
+     * The kinds of card it turned into real records, in
+     * {@link ASK_HISTORY_MADE} order. Read live: a card dismissed, expired
+     * or still waiting adds nothing.
+     */
+    made: z.array(z.enum(ASK_HISTORY_MADE)),
+  });
+export type AskConversationListItem = z.infer<
+  typeof AskConversationListItemSchema
+>;
+
+/**
  * A card a turn ended in, by its suggestion id when one was saved. Reading
  * it back, a client lists the member's waiting requests and shows the card
  * when it is still there, and "No longer waiting" when it is not.
@@ -107,9 +149,128 @@ export const AskConversationRenameSchema = z.object({
 });
 export type AskConversationRename = z.infer<typeof AskConversationRenameSchema>;
 
-/** The words web and the phone share for History. */
+/** The words web and the phone share for History (R11History, R15Ask). */
 export const ASK_HISTORY_COPY = {
   /** In place of an answer taken out (`removed`). */
   removedAnswer:
     "This answer used something you can no longer open.",
+  /** The page's title, and the header button's name. */
+  title: "History",
+  /** Under the list, and under the empty state. */
+  kept: "Kept for 90 days. Only you can see these.",
+  empty: "No conversations yet",
+  rename: "Rename",
+  delete: "Delete conversation",
+  /** The row's ··· button. */
+  more: (title: string) => `More for ${title}`,
+  /** A row's second line: "9:34 PM · 6 questions". */
+  rowMeta: (time: string, questions: number) =>
+    `${time} · ${questions} ${questions === 1 ? "question" : "questions"}`,
+  /** The symbols' names, for a screen reader. */
+  made: {
+    event: "Made an event",
+    task: "Made a task",
+    points: "Gave points",
+  } satisfies Record<AskHistoryMade, string>,
+  deleteTitle: "Delete this conversation?",
+  deleteBody: (title: string) =>
+    `“${title}” leaves your History. Anything Frapp made for you stays.`,
+  cancel: "Cancel",
+  confirmDelete: "Delete",
+  /** The rename field's name. */
+  renameLabel: "Conversation name",
+  save: "Save",
+  /** The search field past {@link ASK_HISTORY_SEARCH_FROM} chats. */
+  search: "Search conversations",
+  noMatch: "No conversations match",
+  loadFailed: "History couldn't load.",
+  openFailed: "This conversation couldn't open.",
+  gone: "This conversation is no longer here.",
+  tryAgain: "Try again",
+  renameFailed: "Couldn't rename it. Try again.",
+  deleteFailed: "Couldn't delete it. Try again.",
+  /** A card a saved turn ended in that no longer waits or was never made. */
+  cardGone: "No longer waiting",
 } as const;
+
+/** History shows a search field once it holds more chats than this (#4704). */
+export const ASK_HISTORY_SEARCH_FROM = 15;
+
+/** History's rows whose title holds every word of `query`, in order. */
+export function filterAskHistory<T extends { title: string }>(
+  rows: readonly T[],
+  query: string,
+): T[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...rows];
+  return rows.filter((row) => {
+    const title = row.title.toLowerCase();
+    return words.every((word) => title.includes(word));
+  });
+}
+
+/** A day group's heading kind: Today, Yesterday, a weekday, or a date. */
+export interface AskHistoryDay<T> {
+  /** The local day, `YYYY-MM-DD`: a list key. */
+  key: string;
+  label: string;
+  rows: T[];
+}
+
+/**
+ * History's rows grouped by the local day each was last opened, newest
+ * first (R11History): Today, Yesterday, a weekday name within the last week,
+ * then the full date ("Wednesday, November 18"). Rows keep their order.
+ */
+export function groupAskHistory<T extends { last_opened_at: string }>(
+  rows: readonly T[],
+  now: Date,
+  locale?: string,
+): AskHistoryDay<T>[] {
+  const today = startOfDay(now);
+  const days: AskHistoryDay<T>[] = [];
+  for (const row of rows) {
+    const at = new Date(row.last_opened_at);
+    const day = startOfDay(at);
+    const key = dayKey(day);
+    const last = days.at(-1);
+    if (last && last.key === key) {
+      last.rows.push(row);
+      continue;
+    }
+    days.push({ key, label: dayLabel(day, today, locale), rows: [row] });
+  }
+  return days;
+}
+
+function startOfDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function dayKey(day: Date): string {
+  const month = String(day.getMonth() + 1).padStart(2, "0");
+  const date = String(day.getDate()).padStart(2, "0");
+  return `${day.getFullYear()}-${month}-${date}`;
+}
+
+/** Whole calendar days from `day` to `today`, safe across a clock change. */
+function daysBetween(day: Date, today: Date): number {
+  const a = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
+  const b = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((b - a) / 86_400_000);
+}
+
+function dayLabel(day: Date, today: Date, locale?: string): string {
+  const ago = daysBetween(day, today);
+  if (ago <= 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  if (ago < 7) {
+    return day.toLocaleDateString(locale, { weekday: "long" });
+  }
+  return day.toLocaleDateString(locale, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    ...(day.getFullYear() === today.getFullYear() ? {} : { year: "numeric" }),
+  });
+}

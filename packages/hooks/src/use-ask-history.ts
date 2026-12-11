@@ -7,6 +7,9 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 export type AskConversationSummary =
   components["schemas"]["AskConversationSummaryDto"];
+/** One row of History: the chat, its count of questions, what it made. */
+export type AskConversationRow =
+  components["schemas"]["AskConversationListItemDto"];
 export type AskConversationRead = components["schemas"]["AskConversationDto"];
 
 /**
