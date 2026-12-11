@@ -2,7 +2,7 @@
 
 import * as Sentry from "@sentry/nextjs";
 import { useEffect } from "react";
-import { ERROR_CARD_WORDS } from "@repo/validation";
+import { ERROR_CARD_WORDS, FRAPP_ERROR_WORDS } from "@repo/validation";
 import {
   STALE_CHUNK_DESCRIPTION,
   isChunkLoadError,
@@ -12,14 +12,6 @@ import { GateFrame } from "../gate/gate-frame";
 import { Pane, PaneBody } from "../ui/pane";
 import { ErrorCard } from "../ui/states";
 
-export const FRAPP_ERROR_WORDS = {
-  label: "Something went wrong",
-  broke: "Something broke on our side",
-  brokeLine: "The error has been reported. Trying again usually clears it.",
-  offline: "This page couldn't load",
-  offlineLine: "You're offline. Try again once you're back.",
-  reload: "Reload",
-} as const;
 
 /**
  * The new Frapp's own error page (#6447 review): a page that throws inside
