@@ -4,12 +4,14 @@ import * as RadixPopover from "@radix-ui/react-popover";
 import type { KeyboardEvent, ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { cn } from "./cn";
-import { useLayerHost } from "./layer-host";
+import { useFloatLayerClass, useLayerHost } from "./layer-host";
 
 /**
  * A popover: a small solid panel that floats under the button that opened
  * it, for a quick list or a few settings (the filters, a date's month,
  * Repeats). Solid, with the float shadow, never glass (Paul, 2026-12-01).
+ * Its layer is not in the surface: a float opened inside a dialog draws above
+ * it (`useFloatLayerClass`).
  *
  * It holds focus while it is open (`frapp-ui.md` rule 7): Tab and Shift+Tab
  * go round its controls and never leave it, and where it has none to Tab to
@@ -22,7 +24,7 @@ import { useLayerHost } from "./layer-host";
  * page or pane.
  */
 export const FLOAT_SURFACE_CLASS =
-  "fr:z-float fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-float fr:outline-none";
+  "fr:rounded-group fr:border fr:border-line-strong fr:bg-float fr:font-sans fr:text-label fr:text-text fr:shadow-float fr:outline-none";
 
 /** How a floating layer arrives: a short fade, cut for reduced motion. */
 export const FLOAT_ENTER_CLASS =
@@ -136,6 +138,7 @@ export function Popover({
   children: ReactNode;
 }) {
   const host = useLayerHost();
+  const layerClass = useFloatLayerClass();
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       {trigger ? (
@@ -156,6 +159,7 @@ export function Popover({
           onKeyDown={holdTab}
           className={cn(
             FLOAT_SURFACE_CLASS,
+            layerClass,
             FLOAT_ENTER_CLASS,
             POPOVER_WIDTH_CLASSES[width],
             padded && "fr:grid fr:gap-3 fr:px-4 fr:pt-3.5 fr:pb-4",
