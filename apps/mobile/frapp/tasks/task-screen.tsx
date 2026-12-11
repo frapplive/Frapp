@@ -1,6 +1,13 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Image, Linking, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import {
   taskProofRefusal,
   useApproveTaskExtension,
@@ -59,6 +66,7 @@ import {
   DeclineSheet,
   SendBackSheet,
 } from "./task-sheets";
+import { TaskPhotoViewer } from "./task-photo-viewer";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -352,7 +360,11 @@ function TaskScreenBody({
             </View>
           ) : null}
           {page.handedIn ? (
-            <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
+            <HandedIn
+              taskId={page.task.id}
+              title={page.task.title}
+              handedIn={page.handedIn}
+            />
           ) : null}
           {page.controls.markDone ? (
             <ProofFields page={page} draft={draft} onChange={onDraft} />
@@ -404,32 +416,52 @@ function TaskHead({ page }: { page: Ready }) {
   );
 }
 
+/** A handed-in photo, small; a tap opens it full size (#6770). */
 function StoredPhoto({
   taskId,
   photo,
+  label,
+  onOpen,
 }: {
   taskId: string;
   photo: LiveTaskPhoto;
+  label: string;
+  onOpen: () => void;
 }) {
   const url = useTaskPhotoUrl(taskId, photo);
-  if (!url.data) return <View style={styles.photo} />;
   return (
-    <Image
-      source={{ uri: url.data }}
-      accessibilityIgnoresInvertColors
-      style={styles.photo}
-    />
+    <Pressable
+      testID="task-photo"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={!url.data}
+      onPress={onOpen}
+    >
+      {url.data ? (
+        <Image
+          source={{ uri: url.data }}
+          accessibilityIgnoresInvertColors
+          style={styles.photo}
+        />
+      ) : (
+        <View style={styles.photo} />
+      )}
+    </Pressable>
   );
 }
 
 /** What was handed in (R3Phones' "Jordan Ellis marked this done"). */
 function HandedIn({
   taskId,
+  title,
   handedIn,
 }: {
   taskId: string;
+  title: string;
   handedIn: TaskPageHandedIn;
 }) {
+  const [viewing, setViewing] = useState<string | null>(null);
+  const total = handedIn.photos.length;
   return (
     <View accessibilityLabel={handedIn.line} style={styles.card}>
       <Text style={styles.cardTitle}>{handedIn.line}</Text>
@@ -453,11 +485,25 @@ function HandedIn({
       ) : null}
       {handedIn.photos.length > 0 ? (
         <View style={styles.photos}>
-          {handedIn.photos.map((photo) => (
-            <StoredPhoto key={photo.id} taskId={taskId} photo={photo} />
+          {handedIn.photos.map((photo, at) => (
+            <StoredPhoto
+              key={photo.id}
+              taskId={taskId}
+              photo={photo}
+              label={TASK_PAGE_WORDS.proofPhoto(at + 1, total)}
+              onOpen={() => setViewing(photo.id)}
+            />
           ))}
         </View>
       ) : null}
+      <TaskPhotoViewer
+        taskId={taskId}
+        title={title}
+        photos={handedIn.photos}
+        openId={viewing}
+        onShow={setViewing}
+        onClose={() => setViewing(null)}
+      />
     </View>
   );
 }

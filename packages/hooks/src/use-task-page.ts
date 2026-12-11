@@ -83,6 +83,12 @@ export const TASK_PAGE_WORDS = {
   linkPlaceholder: "Paste the link",
   addPhotos: "Add photos",
   removePhoto: "Remove photo",
+  /**
+   * A handed-in photo, which opens it full size (#6770), and its name in the
+   * viewer: "Proof photo", "Proof photo 2 of 3".
+   */
+  proofPhoto: (place: number, total: number) =>
+    total === 1 ? "Proof photo" : `Proof photo ${place} of ${total}`,
   replyLabel: "Reply to the officer",
   replyPlaceholder: "What you changed",
   people: "People",

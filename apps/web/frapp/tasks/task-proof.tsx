@@ -18,7 +18,9 @@ import {
 import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { cn } from "../ui/cn";
+import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
+import { TaskPhotoViewer } from "./task-photo-viewer";
 
 /** What the assignee has put together for Mark done, before it sends. */
 export interface ProofDraft {
@@ -34,30 +36,91 @@ const PHOTO_SIZE_CLASSES = {
   large: "fr:size-photo fr:rounded-tile",
 } as const;
 
-/** One stored photo; a quiet block while its link loads. */
+/**
+ * One stored photo; a quiet block while its link loads. With `onOpen` it is
+ * a button that opens it large (#6770), named `label`.
+ */
 export function TaskPhoto({
   taskId,
   photo,
   size,
+  label,
+  onOpen,
 }: {
   taskId: string;
   photo: LiveTaskPhoto;
   size: "thumb" | "large";
+  label?: string;
+  onOpen?: () => void;
 }) {
   const url = useTaskPhotoUrl(taskId, photo);
   const photoClass = PHOTO_SIZE_CLASSES[size];
-  if (!url.data) {
-    return (
-      <span
-        aria-hidden="true"
-        className={cn("fr:block fr:bg-fill-active", photoClass)}
-      />
-    );
-  }
-  return (
+  const drawn = url.data ? (
     // A signed link on the storage origin, not a Next image asset.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url.data} alt="" className={cn("fr:object-cover", photoClass)} />
+    <img
+      src={url.data}
+      alt=""
+      className={cn("fr:block fr:object-cover", photoClass)}
+    />
+  ) : (
+    <span
+      aria-hidden="true"
+      className={cn("fr:block fr:bg-fill-active", photoClass)}
+    />
+  );
+  if (!onOpen) return drawn;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={!url.data}
+      onClick={onOpen}
+      className={cn(
+        "fr:block fr:shrink-0 fr:cursor-pointer fr:overflow-hidden fr:border-0 fr:bg-transparent fr:p-0 fr:disabled:cursor-default",
+        photoClass,
+        FOCUS_CLASS,
+      )}
+    >
+      {drawn}
+    </button>
+  );
+}
+
+/**
+ * A task's photo that opens itself large: the reviewer's thumbnail beside a
+ * person's part of a task, with its own viewer.
+ */
+export function OpenableTaskPhoto({
+  taskId,
+  title,
+  photo,
+  size,
+}: {
+  taskId: string;
+  title: string;
+  photo: LiveTaskPhoto;
+  size: "thumb" | "large";
+}) {
+  const [viewing, setViewing] = useState<string | null>(null);
+  return (
+    <>
+      <TaskPhoto
+        taskId={taskId}
+        photo={photo}
+        size={size}
+        label={TASK_PAGE_WORDS.proofPhoto(1, 1)}
+        onOpen={() => setViewing(photo.id)}
+      />
+      <TaskPhotoViewer
+        taskId={taskId}
+        title={title}
+        photos={[photo]}
+        openId={viewing}
+        onShow={setViewing}
+        onClose={() => setViewing(null)}
+      />
+    </>
   );
 }
 
@@ -67,11 +130,15 @@ export function TaskPhoto({
  */
 export function HandedIn({
   taskId,
+  title,
   handedIn,
 }: {
   taskId: string;
+  title: string;
   handedIn: TaskPageHandedIn;
 }) {
+  const [viewing, setViewing] = useState<string | null>(null);
+  const total = handedIn.photos.length;
   return (
     <section
       aria-label={handedIn.line}
@@ -99,16 +166,26 @@ export function HandedIn({
       ) : null}
       {handedIn.photos.length > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:gap-2">
-          {handedIn.photos.map((photo) => (
+          {handedIn.photos.map((photo, at) => (
             <TaskPhoto
               key={photo.id}
               taskId={taskId}
               photo={photo}
               size="large"
+              label={TASK_PAGE_WORDS.proofPhoto(at + 1, total)}
+              onOpen={() => setViewing(photo.id)}
             />
           ))}
         </div>
       ) : null}
+      <TaskPhotoViewer
+        taskId={taskId}
+        title={title}
+        photos={handedIn.photos}
+        openId={viewing}
+        onShow={setViewing}
+        onClose={() => setViewing(null)}
+      />
     </section>
   );
 }

@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   approve: vi.fn(),
   reject: vi.fn(() => Promise.resolve()),
   pushed: [] as string[],
+  canSave: true,
+  saved: [] as unknown[],
 }));
 
 vi.mock("react-native", async () => {
@@ -36,6 +38,14 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("@/lib/save-photos", () => ({
+  CAMERA_ROLL_NAME: "Photos",
+  canSavePhotos: () => state.canSave,
+  savePhotos: async (photos: unknown[]) => {
+    state.saved.push(...photos);
+    return { kind: "saved", saved: photos.length };
+  },
 }));
 vi.mock("@/lib/tasks/task-photos", () => ({
   photoRoom: (held: number) => 6 - held,
@@ -73,7 +83,10 @@ vi.mock("@repo/hooks", async () => {
     useNow: () => new Date(2026, 11, 3, 12).getTime(),
     useCurrentChapter: () => ({ data: undefined }),
     useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
-    useTaskPhotoUrl: () => ({ data: undefined, isError: false }),
+    useTaskPhotoUrl: (_taskId: string, photo: { url?: string } | null) => ({
+      data: photo?.url ?? undefined,
+      isError: false,
+    }),
     useConfirmTask: () => write(state.confirm),
     useApproveTaskExtension: () => write(state.approve),
     useRejectTask: () => write(state.reject),
@@ -145,6 +158,8 @@ describe("a task's screen on the phone", () => {
     vi.clearAllMocks();
     state.pushed = [];
     state.page = { status: "loading" };
+    state.canSave = true;
+    state.saved = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -355,6 +370,63 @@ describe("a task's screen on the phone", () => {
       "drive.google.com/x · not a working link",
     );
     expect(labelled("drive.google.com/x")).toHaveLength(0);
+  });
+
+  const handedInPhotos = () =>
+    ready(
+      { proof_kind: "photo" },
+      {
+        handedIn: {
+          line: "You marked it done today",
+          photos: [
+            {
+              id: "p-1",
+              kind: "proof",
+              storage_path: "t-1/p-1.jpg",
+              url: "https://files.example/p-1",
+            },
+            {
+              id: "p-2",
+              kind: "proof",
+              storage_path: "t-1/p-2.jpg",
+              url: "https://files.example/p-2",
+            },
+          ],
+          link: null,
+          note: null,
+        },
+      },
+    );
+  const viewers = () =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.testID === "photo-viewer" && typeof node.type === "string",
+    );
+
+  it("opens a handed-in photo full size, with the task's title and Save (#6770)", async () => {
+    state.page = handedInPhotos();
+    await draw();
+    expect(viewers()).toHaveLength(0);
+    await press(TASK_PAGE_WORDS.proofPhoto(2, 2));
+    expect(viewers()).toHaveLength(1);
+    const text = screenText(tree!);
+    expect(text).toContain("2 of 2");
+    await press("Save to Photos");
+    expect(state.saved).toEqual([
+      { id: "p-2", url: "https://files.example/p-2" },
+    ]);
+    expect(screenText(tree!)).toContain("Saved to Photos");
+    await press("Close");
+    expect(viewers()).toHaveLength(0);
+  });
+
+  it("draws no Save on a build without the media library", async () => {
+    state.canSave = false;
+    state.page = handedInPhotos();
+    await draw();
+    await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
+    expect(viewers()).toHaveLength(1);
+    expect(labelled("Save to Photos")).toHaveLength(0);
   });
 
   it("says a task that is gone is gone", async () => {
