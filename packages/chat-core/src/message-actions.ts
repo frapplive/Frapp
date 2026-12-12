@@ -48,6 +48,7 @@ export const CARD_KINDS: ReadonlySet<string> = new Set([
   "role_picker",
   // Find a time (#6335): the proposed times live in `payload`.
   "find_time",
+  "pulse",
 ]);
 
 /**

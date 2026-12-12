@@ -1,11 +1,16 @@
-import { forwardRef, useCallback, useRef, type ComponentType } from "react";
+import {
+  forwardRef,
+  useCallback,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import { Path, Rect, Text as SvgText } from "react-native-svg";
 import type {
   PlusMenuCommand,
   PlusMenuModel,
-  PlusMenuRowCommand,
 } from "@repo/chat-core/plus-menu";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
@@ -30,7 +35,11 @@ import {
   type TabGlyphProps,
 } from "@/components/tab-glyphs";
 import { STROKE_WIDTH } from "@/components/glyph-recipe";
-import { FindTimeGlyph } from "./card-glyphs";
+import {
+  FindTimeGlyph,
+  PointsGlyph,
+  ServiceHoursGlyph,
+} from "./card-glyphs";
 
 /**
  * The composer's **+** on the phone (#3865): Photo, GIF and Title (#6415),
@@ -75,11 +84,13 @@ export interface ComposerPlusSheetProps {
   onOpenForm: (command: PlusMenuCommand) => void;
 }
 
-const ROW_GLYPH: Record<PlusMenuRowCommand, ComponentType<TabGlyphProps>> = {
+const ROW_GLYPH: Record<PlusMenuCommand, ComponentType<TabGlyphProps>> = {
   poll: PollGlyph,
   event: EventsGlyph,
   find_time: FindTimeGlyph,
   task: TasksGlyph,
+  hours: ServiceHoursGlyph,
+  points: PointsGlyph,
 };
 
 export const ComposerPlusSheet = forwardRef<
@@ -107,6 +118,7 @@ export const ComposerPlusSheet = forwardRef<
   const { modalRef, onAnimate, markClosed } = useGuardedSheetRef(ref);
   // The chosen row's action, run on dismiss (see the header).
   const chosen = useRef<(() => void) | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const choose = useCallback(
     (run: () => void) => {
@@ -117,6 +129,7 @@ export const ComposerPlusSheet = forwardRef<
   );
   const dismissed = useCallback(() => {
     markClosed();
+    setMoreOpen(false);
     const run = chosen.current;
     chosen.current = null;
     run?.();
@@ -179,6 +192,38 @@ export const ComposerPlusSheet = forwardRef<
             styles={styles}
           />
         ))}
+        {model.moreRows.length > 0 ? (
+          <View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: moreOpen }}
+              onPress={() => setMoreOpen((open) => !open)}
+              style={({ pressed }) => [
+                styles.row,
+                pressed && styles.rowPressed,
+              ]}
+              testID="plus-more-chapter-actions"
+            >
+              <Text style={[styles.rowLabel, { color: muted }]}>
+                {moreOpen ? "Hide chapter actions" : "More chapter actions"}
+              </Text>
+              <Text style={styles.rowReason}>{moreOpen ? "▲" : "▼"}</Text>
+            </Pressable>
+            {moreOpen
+              ? model.moreRows.map((row) => (
+                  <PlusRow
+                    key={row.command}
+                    label={row.label}
+                    glyph={ROW_GLYPH[row.command]}
+                    reason={row.disabledReason}
+                    onPress={() => choose(() => onOpenForm(row.command))}
+                    muted={muted}
+                    styles={styles}
+                  />
+                ))
+              : null}
+          </View>
+        ) : null}
         {model.footer.length > 0 ? (
           <View style={styles.footer}>
             {model.footer.map((line) => (

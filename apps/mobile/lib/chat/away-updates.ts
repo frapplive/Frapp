@@ -3,7 +3,7 @@ import { dayDelta, formatClockShort, formatDayHeading } from "@repo/formatting";
 import { isAnnouncementChannel } from "@repo/validation";
 
 /** Away this long from Chat before the card says what happened (#5464). */
-export const AWAY_AFTER_MS = 8 * 60 * 60 * 1000;
+export const AWAY_AFTER_MS = 4 * 60 * 60 * 1000;
 /** The most conversations the card lists. */
 export const AWAY_ROWS_MAX = 3;
 /** How often an open Chat records that the member is still here. */

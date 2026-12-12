@@ -235,3 +235,88 @@ export interface RushPayload {
 
 /** Action type used for poll votes. Shared between the renderer and the API. */
 export const POLL_VOTE_ACTION_TYPE = "vote";
+
+/**
+ * Signal keys a server-originated weekly `kind:"pulse"` card may carry
+ * (`spec/behavior/chat/catch-up.md`).
+ *
+ * - `events` / `members`: `members:view` signals (safe for `#general` when
+ *   every reader holds `members:view`).
+ * - `tasks` / `hours` / `dues`: officer-gated signals (`tasks:manage`,
+ *   `service:approve`, `billing:view`), included only in role-gated channels
+ *   where every reader holds `members:view` and the signal permission.
+ */
+export type PulseSectionKey = "events" | "members" | "tasks" | "hours" | "dues";
+
+export interface PulseSection {
+  key: PulseSectionKey;
+  count: number;
+  label: string;
+  cta: string;
+  href: string;
+}
+
+/**
+ * Payload for a server-originated weekly `kind:"pulse"` card
+ * (`spec/behavior/chat/catch-up.md`). Never exposes named individuals.
+ * Server-originated: a client cannot forge `kind:"pulse"` (see
+ * `ChatService.SERVER_ONLY_KINDS`).
+ */
+export interface PulsePayload {
+  /** Card heading, e.g. `"This week"`. */
+  heading: string;
+  /** ISO week or date key for the sweep that generated this card. */
+  week_of: string;
+  /** Non-zero, permitted sections in display order. */
+  sections: PulseSection[];
+}
+
+const PULSE_SECTION_KEYS: ReadonlySet<string> = new Set<PulseSectionKey>([
+  "events",
+  "members",
+  "tasks",
+  "hours",
+  "dues",
+]);
+
+/**
+ * Safely parse a raw `chat_messages.payload` into a {@link PulsePayload}.
+ * Returns `null` when malformed or empty so renderers fall back to `content`.
+ */
+export function parsePulsePayload(raw: unknown): PulsePayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (!Array.isArray(obj.sections)) return null;
+  const sections: PulseSection[] = [];
+  for (const item of obj.sections) {
+    if (!item || typeof item !== "object") continue;
+    const sec = item as Record<string, unknown>;
+    if (
+      typeof sec.key === "string" &&
+      PULSE_SECTION_KEYS.has(sec.key) &&
+      typeof sec.count === "number" &&
+      sec.count > 0 &&
+      typeof sec.label === "string" &&
+      typeof sec.cta === "string" &&
+      typeof sec.href === "string"
+    ) {
+      sections.push({
+        key: sec.key as PulseSectionKey,
+        count: sec.count,
+        label: sec.label,
+        cta: sec.cta,
+        href: sec.href,
+      });
+    }
+  }
+  if (sections.length === 0) return null;
+  return {
+    heading:
+      typeof obj.heading === "string" && obj.heading.trim().length > 0
+        ? obj.heading
+        : "This week",
+    week_of: typeof obj.week_of === "string" ? obj.week_of : "",
+    sections,
+  };
+}
+

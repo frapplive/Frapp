@@ -10,6 +10,7 @@ import {
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
 import { CHANNEL_SETTINGS_COPY } from "@repo/validation";
+import { CHANNEL_STARTER_PRESETS } from "@repo/chat-core/channel-presets";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import {
@@ -292,6 +293,41 @@ export const ChannelFormSheet = forwardRef<
             cancelDisabled={saving}
           />
 
+          <Text style={styles.groupLabel}>Quick presets</Text>
+          <View style={styles.presetRow} testID="channel-starter-presets">
+            {CHANNEL_STARTER_PRESETS.map((preset) => {
+              const selected = trimmed.toLowerCase() === preset.name;
+              return (
+                <Pressable
+                  key={preset.name}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Use preset #${preset.name}`}
+                  accessibilityState={{ selected }}
+                  disabled={saving}
+                  onPress={() => {
+                    setName(preset.name);
+                    setDescription(preset.description);
+                    setFailure(null);
+                  }}
+                  style={({ pressed }) => [
+                    styles.presetChip,
+                    selected && styles.presetChipSelected,
+                    pressed && styles.presetChipPressed,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.presetChipText,
+                      selected && styles.presetChipTextSelected,
+                    ]}
+                  >
+                    #{preset.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
           <Text style={styles.groupLabel}>Name</Text>
           <View
             style={[styles.ring, focused === "name" ? styles.ringActive : null]}
@@ -539,6 +575,37 @@ function createStyles(tokens: SignetTokens, brand: ChapterBranding) {
       textAlign: "right",
       ...typeRole(tokens.typography.role.body),
       color: tokens.color.text.mutedForeground,
+    },
+    presetRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: tokens.spacing.xs + 2,
+      marginBottom: tokens.spacing.sm,
+    },
+    presetChip: {
+      paddingHorizontal: tokens.spacing.sm + 4,
+      paddingVertical: tokens.spacing.xs + 2,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: tokens.color.border.control,
+      backgroundColor: tokens.color.surface.surface1,
+    },
+    presetChipSelected: {
+      borderColor: tokens.color.gold.askText,
+      backgroundColor: tokens.color.surface.card,
+    },
+    presetChipPressed: {
+      opacity: 0.72,
+    },
+    presetChipText: {
+      ...typeRole({
+        ...tokens.typography.role.caption,
+        weight: tokens.typography.weight.semibold,
+      }),
+      color: tokens.color.text.mutedForeground,
+    },
+    presetChipTextSelected: {
+      color: tokens.color.gold.askText,
     },
   });
 }

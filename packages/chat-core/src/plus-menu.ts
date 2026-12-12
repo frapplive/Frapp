@@ -54,6 +54,17 @@ export const PLUS_MENU_ROWS = [
 export type PlusMenuRowCommand = (typeof PLUS_MENU_ROWS)[number];
 
 /**
+ * Secondary chapter actions revealed under "More chapter actions" in the
+ * composer plus menu so Service hours and Points stay discoverable without
+ * crowding the top rows.
+ */
+export const PLUS_MENU_MORE_ROWS = [
+  "hours",
+  "points",
+] as const satisfies readonly PlusMenuCommand[];
+export type PlusMenuMoreCommand = (typeof PLUS_MENU_MORE_ROWS)[number];
+
+/**
  * The new look's rows (R6Composer, #6450 step 3c): Paul's five, "Photo, GIF,
  * Poll, Event, Task and nothing else" (November 20, kept on the board he
  * picked November 29), so Find a time stays in today's chat only. Task here
@@ -217,10 +228,14 @@ export interface PlusMenuContext {
   roleRetryHint: string;
   /** The rows to offer, in order: {@link PLUS_MENU_ROWS} unless given. */
   rows?: readonly PlusMenuRowCommand[];
+  /** Secondary chapter actions offered under "More chapter actions": {@link PLUS_MENU_MORE_ROWS} unless given. */
+  moreRows?: readonly PlusMenuMoreCommand[];
 }
 
-interface PlusMenuRow {
-  command: PlusMenuRowCommand;
+export interface PlusMenuRow<
+  TCommand extends PlusMenuCommand = PlusMenuRowCommand,
+> {
+  command: TCommand;
   label: string;
   /** Why the row can't be used this second, shown beside it; else `null`. */
   disabledReason: string | null;
@@ -229,7 +244,12 @@ interface PlusMenuRow {
 export interface PlusMenuModel {
   /** Why the attachment row can't take another one, or `null`. */
   attachDisabledReason: string | null;
-  rows: PlusMenuRow[];
+  rows: PlusMenuRow<PlusMenuRowCommand>[];
+  /**
+   * Permitted secondary chapter actions (Service hours, Points) shown inside
+   * the expandable "More chapter actions" group.
+   */
+  moreRows: PlusMenuRow<PlusMenuMoreCommand>[];
   /** One line per kind of absence, each naming what is missing and why. */
   footer: string[];
 }
@@ -261,7 +281,8 @@ function moduleLabel(key: string): string {
  *   a guess.
  */
 export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
-  const rows: PlusMenuRow[] = [];
+  const rows: PlusMenuRow<PlusMenuRowCommand>[] = [];
+  const moreRows: PlusMenuRow<PlusMenuMoreCommand>[] = [];
   const roleHidden: string[] = [];
   const roleUnknown: string[] = [];
   const switchedOff: string[] = [];
@@ -296,6 +317,23 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
       disabledReason: rowDisabledReason(command, ctx),
     });
   }
+  for (const command of ctx.moreRows ?? PLUS_MENU_MORE_ROWS) {
+    const form = ctx.forms.find((each) => each.command === command);
+    if (!form || form.roleAllows !== true) continue;
+    const moduleKey = rowModule(command);
+    if (
+      moduleKey &&
+      ctx.moduleStatus === "ready" &&
+      !ctx.isModuleEnabled(moduleKey)
+    ) {
+      continue;
+    }
+    moreRows.push({
+      command,
+      label: PLUS_MENU_ROW_COPY[command].label,
+      disabledReason: rowDisabledReason(command, ctx),
+    });
+  }
   const footer: string[] = [];
   if (roleHidden.length > 0) {
     footer.push(`Your role can't create ${listOr(roleHidden)}.`);
@@ -316,6 +354,7 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
         ? `Up to ${ctx.attachmentLimit} ${ctx.attachmentNoun}s`
         : null,
     rows,
+    moreRows,
     footer,
   };
 }

@@ -247,7 +247,12 @@ export function ComposerShell({
 
   return (
     <div className={COMPOSER_BOX_CLASS}>
-      <div className={cn(COMPOSER_WELL_CLASS, FOCUS_RING_WITHIN)}>
+      <div
+        className={cn(COMPOSER_WELL_CLASS, FOCUS_RING_WITHIN)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) input.current?.focus();
+        }}
+      >
         <textarea
           ref={input}
           // `rows={1}` plus the shared min-height, not a rows-based height:

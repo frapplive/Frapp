@@ -322,6 +322,7 @@ export default function ChatThreadRoute() {
     channelId?: string | string[];
     threadRootId?: string | string[];
     focusMessageId?: string | string[];
+    catchUp?: string | string[];
   }>();
   const channelId = firstParam(params.channelId);
   const threadRootId = firstParam(params.threadRootId);
@@ -356,6 +357,7 @@ function ChannelThreadScreen() {
     landing?: string | string[];
     resume?: string | string[];
     focusMessageId?: string | string[];
+    catchUp?: string | string[];
   }>();
   const channelId = useMemo(() => {
     const raw = params.channelId;
@@ -1170,6 +1172,22 @@ function ChannelThreadScreen() {
         : null,
     });
   }, [channelId, openChannel, arrivalUnread, arrival.at, startCatchUp]);
+  const autoCatchUpRequested =
+    (Array.isArray(params.catchUp) ? params.catchUp[0] : params.catchUp) ===
+    "1";
+  const autoCatchUpFiredForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (
+      !autoCatchUpRequested ||
+      !canCatchUpHere ||
+      !channelId ||
+      autoCatchUpFiredForRef.current === channelId
+    ) {
+      return;
+    }
+    autoCatchUpFiredForRef.current = channelId;
+    startChannelCatchUp();
+  }, [autoCatchUpRequested, canCatchUpHere, channelId, startChannelCatchUp]);
   const catchUpOffer =
     canCatchUpHere &&
     !catchUp.active &&
@@ -2430,6 +2448,25 @@ function ChannelThreadScreen() {
                 </Text>
               ) : null}
             </Pressable>
+            {canCatchUpHere ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={CHAT_CATCH_UP_COPY.name}
+                testID="header-catch-up-button"
+                onPress={() => {
+                  Keyboard.dismiss();
+                  startChannelCatchUp();
+                }}
+                style={({ pressed }) => [
+                  styles.headerCatchUpButton,
+                  pressed && styles.headerCatchUpButtonPressed,
+                ]}
+              >
+                <Text style={styles.headerCatchUpLabel} numberOfLines={1}>
+                  {CHAT_CATCH_UP_COPY.name}
+                </Text>
+              </Pressable>
+            ) : null}
             {channelId && showMemberList ? (
               <ChannelMembersButton
                 // The keyboard first, as every sheet door here does (#4142):
@@ -2846,6 +2883,16 @@ function ChannelThreadScreen() {
               // (offline Photo among them: an upload has no outbox).
               onOpenPlus={staging.isEditing ? undefined : composerPlus.openPlus}
               plusDisabled={!canPostNow}
+              slashCommandModel={
+                staging.isEditing || !canPostNow
+                  ? undefined
+                  : composerPlus.model
+              }
+              onPickSlashCommand={
+                staging.isEditing || !canPostNow
+                  ? undefined
+                  : composerPlus.openForm
+              }
               onRemovePhoto={removePhoto}
               onRetryPhoto={retryPhoto}
               isPicking={isPicking}
@@ -2983,6 +3030,26 @@ function createStyles(tokens: SignetTokens) {
     headerDescription: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.text.mutedForeground,
+    },
+    headerCatchUpButton: {
+      paddingHorizontal: tokens.spacing.sm + 2,
+      paddingVertical: tokens.spacing.xs + 2,
+      borderRadius: 999,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.color.gold.askText,
+      backgroundColor: tokens.color.surface.card,
+      minHeight: 32,
+      justifyContent: "center",
+    },
+    headerCatchUpButtonPressed: {
+      opacity: 0.72,
+    },
+    headerCatchUpLabel: {
+      ...typeRole({
+        ...tokens.typography.role.caption,
+        weight: tokens.typography.weight.semibold,
+      }),
+      color: tokens.color.gold.askText,
     },
     channelStartSlot: {
       flexGrow: 1,

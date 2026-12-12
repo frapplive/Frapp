@@ -1821,7 +1821,14 @@ export function Composer({
         `focus:outline-none` and, before this, nothing replaced it, so the
         composer had no visible focus indicator at all.
       */}
-        <div className={cn(COMPOSER_WELL_CLASS, FOCUS_RING_WITHIN)}>
+        <div
+          className={cn(COMPOSER_WELL_CLASS, FOCUS_RING_WITHIN)}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              editor?.commands.focus();
+            }
+          }}
+        >
           {/*
           The staged reply, above the input and above the attachment chips —
           it is context for everything below it, not another attachment. Same

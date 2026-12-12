@@ -15,6 +15,7 @@ import { RushCard } from "./rush-card";
 import { LoadingCard } from "./loading-card";
 import { PointsCard } from "./points-card";
 import { PollCard } from "./poll-card";
+import { PulseCard } from "./pulse-card";
 import { RolePickerCard } from "./role-picker-card";
 import { SignupCard } from "./signup-card";
 import { SystemAuditCard } from "./system-audit-card";
@@ -172,6 +173,8 @@ export function MessageRenderer({
       return <RushCard message={message} isConfirmed={isConfirmed} />;
     case "dues":
       return <ComingSoonCard message={message} />;
+    case "pulse":
+      return <PulseCard message={message} />;
     default:
       return (
         <TextRenderer message={message} trailing={trailing} muted={muted} />

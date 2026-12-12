@@ -1451,6 +1451,38 @@ export function Conversation({
             mentions={mentions}
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
+            onSlashCommand={(command) => {
+              if (
+                command === "poll" ||
+                command === "event" ||
+                command === "task"
+              ) {
+                if (!create) return false;
+                create.onOpen(command);
+                return true;
+              }
+              if (command === "hours") {
+                router.push("/hours");
+                return true;
+              }
+              if (command === "points") {
+                router.push("/points");
+                return true;
+              }
+              return false;
+            }}
+            onAskFrapp={
+              !direct && !isAuditLog
+                ? (question) => {
+                    const params = new URLSearchParams({
+                      q: question,
+                      channelId,
+                    });
+                    router.push(`/ask?${params.toString()}`);
+                    return true;
+                  }
+                : undefined
+            }
           />
         ) : (
           <ComposerClosed

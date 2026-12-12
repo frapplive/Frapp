@@ -179,6 +179,9 @@ export const CHAT_MESSAGE_KINDS = [
   // Posted minutes sent to a channel (#7285): a link with the meeting's
   // name and day, never the minutes' words. Written only by the server.
   "minutes",
+  // Weekly chapter pulse summary card (spec/behavior/chat/catch-up.md).
+  // Written only by the server.
+  "pulse",
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 

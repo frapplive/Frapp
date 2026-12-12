@@ -1620,6 +1620,25 @@ export function ChannelList({
               ) : (
                 <ul aria-labelledby={headerId}>{rows}</ul>
               )}
+              {section.key === "channels" &&
+              onCreateChannel &&
+              kind === "channels" &&
+              !dragging &&
+              !section.collapsed ? (
+                <button
+                  type="button"
+                  onClick={() => onCreateChannel(null)}
+                  aria-label="Create new channel"
+                  data-testid="channel-list-new-channel-row"
+                  className={cn(
+                    "mt-1 flex w-full items-center gap-2 rounded-md py-1.5 text-left text-sm text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    sidebar ? "px-2" : "px-3",
+                  )}
+                >
+                  <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>New channel</span>
+                </button>
+              ) : null}
             </div>
           );
         })}

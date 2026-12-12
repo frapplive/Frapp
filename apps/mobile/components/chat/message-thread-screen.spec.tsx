@@ -11,6 +11,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CHAT_CATCH_UP_COPY,
+  CHAT_CATCH_UP_OFFER_AT,
   chatCatchUpThreadOfferLine,
 } from "@repo/validation";
 import type { ChatMessage } from "@repo/chat-core/types";
@@ -985,7 +986,7 @@ describe("Catch me up on a thread (#3946)", () => {
 
   it("summarizes this thread from the reply count's line", () => {
     catchUp.surface = true;
-    thread = longThread(8);
+    thread = longThread(CHAT_CATCH_UP_OFFER_AT - 1);
     const tree = render();
     // Not long enough for the strip: the divider's action is the way in.
     expect(strips(tree)).toHaveLength(0);
