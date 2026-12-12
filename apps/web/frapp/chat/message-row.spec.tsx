@@ -1,10 +1,15 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
 import { QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
 import type { ChatMessage } from "@repo/chat-core/types";
+import {
+  AGENDA_OFFER_MINUTES,
+  type ChannelMeetingEvent,
+} from "@repo/hooks/channel-meeting";
 import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -37,7 +42,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 // Who the server resolved a message's `@` words to: here, whoever it names.
 vi.mock("@repo/hooks/mention-chips", () => ({
-  useMentionChips: (entry: ChatMessage) => () => entry.mentions.length > 0,
+  useMentionChips: (entry: ChatMessage) => () =>
+    (entry.mentions ?? []).length > 0,
 }));
 
 const VIEWER = "viewer-1";
@@ -77,7 +83,16 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
   } as ChatMessage;
 }
 
-function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
+function draw(
+  entry: ChatMessage,
+  overrides: Partial<RowKit> = {},
+  rowProps: Partial<
+    Pick<
+      ComponentProps<typeof MessageRow>,
+      "replyParent" | "receipt" | "albumOffer" | "agendaPending"
+    >
+  > = {},
+) {
   const toggleReaction = vi.fn();
   const kit: RowKit = {
     viewerId: VIEWER,
@@ -87,7 +102,6 @@ function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
     forwardOf: () => null,
     nameOf: () => "Jordan Hale",
     reactionsOf: (message) => message.reactions,
-    quoteOf: () => null,
     menuOf: () => [],
     canReply: true,
     startReply: vi.fn(),
@@ -97,8 +111,6 @@ function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
     retry: vi.fn(),
     discard: vi.fn(),
     jumpTo: vi.fn(),
-    receiptOf: () => null,
-    albumOfferOf: () => null,
     act: null,
     memberCount: null,
     ...overrides,
@@ -108,7 +120,13 @@ function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
       value={{ viewportHeight: 288, itemHeight: 32 }}
     >
       <div role="list">
-        <MessageRow message={entry} startsRun tombstone={false} kit={kit} />
+        <MessageRow
+          message={entry}
+          startsRun
+          tombstone={false}
+          kit={kit}
+          {...rowProps}
+        />
       </div>
     </VirtuosoMockContext.Provider>,
   );
@@ -248,9 +266,13 @@ describe("emoji in people's names (#6796)", () => {
   });
 
   it("draw the name in a reply's quote line in Noto", () => {
-    draw(message({ reply_to_id: "m0" }), {
-      quoteOf: () => ({ name: SAM, text: "see you there" }),
-    });
+    draw(
+      message({ reply_to_id: "m0" }),
+      {
+        quoteFor: () => ({ name: SAM, text: "see you there" }),
+      },
+      { replyParent: message({ id: "m0" }) },
+    );
     const quote = screen.getByRole("button", { name: /see you there/ });
     expect(quote).toHaveTextContent(SAM);
     expect(emojiSources(quote)).toEqual([notoPath("🏈")]);
@@ -325,7 +347,7 @@ describe("a message that didn't send", () => {
 });
 
 describe("Download photo's photos (#7567)", () => {
-  it("hands the menu the photos its files read holds, and reads none for a message without files", () => {
+  it("hands the menu the photos its files read holds once opened, and reads none for a message without files", async () => {
     const menuOf = vi.fn(() => []);
     files.read.mockReturnValueOnce({
       data: [
@@ -347,6 +369,10 @@ describe("Download photo's photos (#7567)", () => {
     });
     draw(message({ attachment_count: 2 }), { menuOf });
     expect(files.read).toHaveBeenCalledWith("general", "m1", true);
+    expect(menuOf).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Message actions" }),
+    );
     expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), [
       expect.objectContaining({
         id: "a1",
@@ -358,6 +384,10 @@ describe("Download photo's photos (#7567)", () => {
     menuOf.mockClear();
     draw(message(), { menuOf });
     expect(files.read).not.toHaveBeenCalled();
+    expect(menuOf).not.toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Message actions" }),
+    );
     expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), undefined);
   });
 });
@@ -594,5 +624,96 @@ describe("the replies a message started (#7602)", () => {
     const nameOf = vi.fn(() => "Jordan Hale");
     draw(asked, { openThread: vi.fn(), nameOf });
     expect(nameOf).toHaveBeenCalledWith("member-3");
+  });
+});
+
+describe("old cached rows and lazy menus", () => {
+  it("renders a cached row whose mentions list is missing without throwing", () => {
+    draw(
+      message({
+        content: "hello from an older cache",
+        mentions: undefined as unknown as string[],
+      }),
+      { openProfile: vi.fn() },
+    );
+    expect(screen.getByText("hello from an older cache")).toBeInTheDocument();
+  });
+
+  it("builds context menu entries only when right-clicked", () => {
+    const menuOf = vi.fn(() => [
+      { label: "Copy text", icon: null, onSelect: vi.fn() },
+    ]);
+    draw(message(), { menuOf });
+    expect(menuOf).not.toHaveBeenCalled();
+
+    const row = document.querySelector('[data-message-id="m1"]')!;
+    fireEvent.contextMenu(row);
+    expect(menuOf).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("menuitem", { name: "Copy text" }),
+    ).toBeInTheDocument();
+  });
+
+  it("expires an eligible agenda offer after its window while keeping an on-agenda line visible", () => {
+    vi.useFakeTimers({
+      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+    });
+    try {
+      const now = new Date("2026-12-11T23:59:30.000Z");
+      vi.setSystemTime(now);
+      const meeting = {
+        id: "e1",
+        name: "Chapter meeting",
+        start_time: "2026-12-12T18:00:00.000Z",
+        end_time: "2026-12-12T19:00:00.000Z",
+        agenda: [
+          {
+            id: "item-1",
+            text: "Budget review",
+            from_message: { channel_id: "general", message_id: "m-on-agenda" },
+          },
+        ],
+      } as unknown as ChannelMeetingEvent;
+      const agenda = { meeting, onAdd: vi.fn(), onOpen: vi.fn() };
+
+      draw(
+        message({
+          id: "m-offer",
+          sender_id: VIEWER,
+          content: "Can we discuss the rush budget at the meeting?",
+          created_at: now.toISOString(),
+        }),
+        { agenda },
+      );
+      draw(
+        message({
+          id: "m-on-agenda",
+          sender_id: "member-2",
+          content: "Budget review for next quarter",
+          created_at: "2026-12-11T10:00:00.000Z",
+        }),
+        { agenda },
+      );
+
+      expect(
+        screen.getByRole("button", { name: /Add to .*agenda/i }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /On .*agenda/i }),
+      ).toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime((AGENDA_OFFER_MINUTES + 1) * 60_000);
+      });
+
+      expect(
+        screen.queryByRole("button", { name: /Add to .*agenda/i }),
+      ).toBeNull();
+      expect(
+        screen.getByRole("button", { name: /On .*agenda/i }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

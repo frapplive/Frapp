@@ -100,3 +100,42 @@ describe("a menu row's symbol", () => {
     expect(symbol("Delete account")).not.toHaveClass("fr:text-bad");
   });
 });
+
+describe("lazy menu entries", () => {
+  it("builds entries only when MoreMenu opens", async () => {
+    const user = userEvent.setup();
+    const buildMore = vi.fn(() => GIVEN);
+    render(<MoreMenu label="Lazy more" entries={buildMore} />);
+    expect(buildMore).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Lazy more" }));
+    expect(buildMore).toHaveBeenCalled();
+    expect(drawn(await screen.findByRole("menu"))).toEqual([
+      "Rename",
+      "Copy",
+      "line",
+      "Delete",
+    ]);
+  });
+
+  it("builds entries only when ContextMenu opens", async () => {
+    const user = userEvent.setup();
+    const buildContext = vi.fn(() => GIVEN);
+    render(
+      <ContextMenu entries={buildContext} label="Lazy context">
+        <div>Right click target</div>
+      </ContextMenu>,
+    );
+    expect(buildContext).not.toHaveBeenCalled();
+    await user.pointer({
+      keys: "[MouseRight]",
+      target: screen.getByText("Right click target"),
+    });
+    expect(buildContext).toHaveBeenCalled();
+    expect(drawn(await screen.findByRole("menu"))).toEqual([
+      "Rename",
+      "Copy",
+      "line",
+      "Delete",
+    ]);
+  });
+});

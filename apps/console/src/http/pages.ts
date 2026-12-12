@@ -357,7 +357,7 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
     `${pageTitle} · Frapp Console`,
     `<nav class="sd glass" aria-label="Console"${behind}>` +
       `<div class="mid top"><span class="mk" aria-hidden="true">${icon("mark")}</span><span>Frapp Console</span></div>` +
-      `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
+      `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">Ctrl+K</span></a></div>` +
       nav +
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
       menu("Your menu", icon("more", "dots"), mine, { up: true }) +

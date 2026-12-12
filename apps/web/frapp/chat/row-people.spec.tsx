@@ -5,10 +5,16 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { SYSTEM_AVATAR_SRC, useRowPeople } from "./row-people";
 
+const displayNames = vi.hoisted(() => ({
+  nameFor: ((id: string) => (id === "u1" ? "Maya Kim" : null)) as (
+    id: string,
+  ) => string | null,
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMemberDisplayNames: () => ({
-    nameFor: (id: string) => (id === "u1" ? "Maya Kim" : null),
+    nameFor: displayNames.nameFor,
     avatarFor: (id: string) => (id === "u1" ? "https://cdn.test/u1.png" : null),
     avatarTintFor: () => null,
     roleColorFor: (id: string) => (id === "u1" ? "rgb(1, 2, 3)" : null),
@@ -41,7 +47,6 @@ function people() {
     useRowPeople({
       channelId: "c1",
       messages: [],
-      byId: new Map(),
       blockState: READY,
       viewerId: "u1",
     }),
@@ -76,5 +81,29 @@ describe("a row's people on web", () => {
       profileId: "u1",
     });
     expect(people().authorOf(row({ sender_id: "gone" })).profileId).toBeNull();
+  });
+
+  it("shows a renamed parent author's new name in quoteFor", () => {
+    const parent = row({ sender_id: "u1", content: "bring chairs" });
+    const hook = renderHook(() =>
+      useRowPeople({
+        channelId: "c1",
+        messages: [parent],
+        blockState: READY,
+        viewerId: "u2",
+      }),
+    );
+    expect(hook.result.current.quoteFor(parent)).toEqual({
+      name: "Maya Kim",
+      text: "bring chairs",
+    });
+
+    displayNames.nameFor = (id: string) => (id === "u1" ? "Maya Park" : null);
+    hook.rerender();
+    expect(hook.result.current.quoteFor(parent)).toEqual({
+      name: "Maya Park",
+      text: "bring chairs",
+    });
+    displayNames.nameFor = (id: string) => (id === "u1" ? "Maya Kim" : null);
   });
 });
