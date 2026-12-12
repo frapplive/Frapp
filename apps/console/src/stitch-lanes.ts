@@ -12,7 +12,10 @@
  *
  * Each path takes the first of Hold, Fast and Core whose globs it matches (Core is the rest), so a test beside a guard is
  * held and a test in a package is Fast. The pull request takes the highest lane any of its paths takes. This module owns
- * the globs; docs/ci-cd/stitch-review.md copies them and says the code wins.
+ * the globs. Two things import it: the console's lane chip and the Stitch rules check (scripts/ci/stitch-rules.mjs), which
+ * fails a Stitch pull request whose stated lane is lower than this module's. Two pages copy the globs, by lane:
+ * docs/ci-cd/stitch-review.md and the skill pasted into Stitch (docs/ci-cd/stitch-skill-frapp-pull-request-rules.md);
+ * scripts/ci/__tests__/stitch-rules.test.mjs fails until both match, and a changed skill must be pasted into Stitch again.
  */
 
 export const STITCH_LOGIN = "google-labs-stitch[bot]";
@@ -48,13 +51,30 @@ export const HOLD_GLOBS: readonly { group: string; globs: readonly string[] }[] 
       "apps/api/src/**/*permission*",
       "apps/api/src/**/*role-tier*",
       "apps/api/src/**/*tenant*",
+      "apps/api/src/**/*rbac*",
+      "apps/api/src/**/*role*",
+      "apps/api/src/**/rank-*",
+      "apps/api/src/**/*-rank.ts",
+      "packages/validation/src/**/rank-*",
+      "packages/validation/src/**/*role*",
     ],
   },
-  { group: "billing", globs: ["apps/api/src/**/billing/**", "**/*stripe*"] },
+  { group: "billing", globs: ["apps/api/src/**/billing/**", "apps/api/src/**/*billing*", "apps/api/src/**/subscription*", "packages/validation/src/**/subscription*", "**/*stripe*"] },
   { group: "legacy screens", globs: ["apps/web/app/**", "apps/web/components/**", "apps/mobile/app/**", "apps/mobile/components/**"] },
   { group: "new-look screens", globs: ["apps/web/frapp/**", "apps/mobile/frapp/**", `spec/ui/**`] },
   { group: "landing", globs: ["apps/landing/**"] },
-  { group: "deploys", globs: [".github/workflows/deploy-*.yml", ".github/workflows/_deploy.yml", ".github/workflows/console-deploy.yml"] },
+  {
+    group: "deploys",
+    globs: [
+      ".github/workflows/deploy-*.yml",
+      ".github/workflows/_deploy.yml",
+      ".github/workflows/console-deploy.yml",
+      ".github/workflows/_mobile-*.yml",
+      ".github/workflows/mobile-*.yml",
+      ".github/workflows/*release*.yml",
+      ".github/actions/**",
+    ],
+  },
 ];
 
 /** The paths that need only one pass: docs and tests. A workflow change that only moves pins is Fast too (`pinOnly`). */

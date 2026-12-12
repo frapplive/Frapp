@@ -12,16 +12,16 @@ Follow these on every coding task in frapplive/Frapp: before writing code, befor
 
 ## Lanes
 
-Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `Lane: Core` or `Lane: Hold`. The `Stitch rules` check fails a pull request whose first line has no lane, or a lane lower than its paths take. Each path takes Hold if it matches a Hold pattern below, otherwise Fast if it matches a Fast pattern, otherwise Core; the pull request takes the strictest lane any of its paths takes.
+Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `Lane: Core` or `Lane: Hold`. A stacked pull request begins with `Stacked on #N` and puts the lane on the second line. The `Stitch rules` check fails a pull request that states no lane, or a lane lower than its paths take. Each path takes Hold if it matches a Hold pattern below, otherwise Fast if it matches a Fast pattern, otherwise Core; the pull request takes the strictest lane any of its paths takes.
 
 - `Lane: Hold`: these get a stricter review. Keep them small and say exactly what a member could see change.
   - Database: `supabase/**`, `**/*.sql`, `docs/ops/database/migrations/**`, `scripts/pglite/**`.
-  - Access: `apps/api/src/interface/guards/**`, `apps/api/src/**/*guard*`, `apps/api/src/**/*access*`, `apps/api/src/**/*policy*`, `apps/api/src/**/*rls*`, `apps/api/src/**/auth/**`, `apps/api/src/**/*permission*`, `apps/api/src/**/*role-tier*`, `apps/api/src/**/*tenant*`.
-  - Billing: `apps/api/src/**/billing/**`, `**/*stripe*`.
+  - Access: `apps/api/src/interface/guards/**`, `apps/api/src/**/*guard*`, `apps/api/src/**/*access*`, `apps/api/src/**/*policy*`, `apps/api/src/**/*rls*`, `apps/api/src/**/auth/**`, `apps/api/src/**/*permission*`, `apps/api/src/**/*role-tier*`, `apps/api/src/**/*tenant*`, `apps/api/src/**/*rbac*`, `apps/api/src/**/*role*`, `apps/api/src/**/rank-*`, `apps/api/src/**/*-rank.ts`, `packages/validation/src/**/rank-*`, `packages/validation/src/**/*role*`.
+  - Billing: `apps/api/src/**/billing/**`, `apps/api/src/**/*billing*`, `apps/api/src/**/subscription*`, `packages/validation/src/**/subscription*`, `**/*stripe*`.
   - Legacy screens: `apps/web/app/**`, `apps/web/components/**`, `apps/mobile/app/**`, `apps/mobile/components/**`. Bug fixes only.
   - New-look screens: `apps/web/frapp/**`, `apps/mobile/frapp/**`, `spec/ui/**`.
   - Landing: `apps/landing/**`.
-  - Deploys: `.github/workflows/deploy-*.yml`, `.github/workflows/_deploy.yml`, `.github/workflows/console-deploy.yml`.
+  - Deploys and releases: `.github/workflows/deploy-*.yml`, `.github/workflows/_deploy.yml`, `.github/workflows/console-deploy.yml`, `.github/workflows/_mobile-*.yml`, `.github/workflows/mobile-*.yml`, `.github/workflows/*release*.yml`, `.github/actions/**`.
 - `Lane: Fast`: docs (`docs/**`, `spec/**`, `**/*.md`), tests (`**/*.spec.ts`, `**/*.spec.tsx`, `**/*.test.ts`, `**/*.test.tsx`, `**/*.e2e-spec.ts`, `**/__tests__/**`, `**/test/**`, `**/tests/**`), and a workflow change in which every changed line is a `uses:` action pin.
 - `Lane: Core`: everything else, such as `packages/`, API services and `apps/console`.
 - Never: secrets, production settings.
@@ -41,7 +41,7 @@ Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `
 
 ## After the pull request is open
 
-- When the `Stitch rules` check fails, read its output: each line names one fix. A missing or low lane: change the body's first line to the lane it names (or, if you cannot edit the body, push a commit whose message ends with a `Lane: Hold` line). A file another pull request opened first also changes: wait for that one to merge, run `npm run merge:main`, and push. A page left unnamed: update the page, or name its path on the Spec impact line (or in a `Spec checked: <path>` line in your commit message). Then push; the check runs again on every push and body edit.
+- When the `Stitch rules` check fails, read its output: each line names one fix. A missing or low lane: change the body's lane line to the lane it names (or, if you cannot edit the body, push a commit whose message has a line such as `Lane: Hold`; the strictest lane stated counts). A file another pull request opened first also changes: wait for that one to merge, run `npm run merge:main`, and push; or stack on it (base your branch on its branch, begin the body with `Stacked on #N`, lane on the next line). A page left unnamed: update the page, or name its path on the Spec impact line (or on a `Spec checked: <path>` line in a commit message). Then push; the check runs again on every push and body edit.
 - Change only what a failing check or a reviewer asks for.
 - Never fix an unrelated failing test inside your pull request. If a check fails on code you did not touch, say so in a comment. If main itself is broken, open one separate pull request with only that fix.
 - `duplicate-detection` is advisory. Do not change code to satisfy it unless your own files are in its report.
