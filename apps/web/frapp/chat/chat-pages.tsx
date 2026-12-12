@@ -579,15 +579,26 @@ function useNamedConversation(
     last,
     verified: named !== null && verified === named,
   });
-  const candidateId = isCandidateChannelId(named)
-    ? named
-    : land && isCandidateChannelId(last)
-      ? last
-      : null;
+  const prefetchId =
+    state.kind === "land" || state.kind === "move"
+      ? state.channelId
+      : state.kind === "checking"
+        ? isCandidateChannelId(named)
+          ? named
+          : null
+        : state.kind === "waiting"
+          ? isCandidateChannelId(named)
+            ? named
+            : land && isCandidateChannelId(last)
+              ? last
+              : null
+          : null;
   useEffect(() => {
-    if (!queryClient || !apiClient || !chapterId || !candidateId || state.kind === "open") return;
-    prefetchConversationMessages(queryClient, apiClient, candidateId, viewerId);
-  }, [chapterId, candidateId, state.kind, queryClient, apiClient, viewerId]);
+    if (!queryClient || !apiClient || !chapterId || !viewerId || !prefetchId) {
+      return;
+    }
+    prefetchConversationMessages(queryClient, apiClient, prefetchId, viewerId);
+  }, [chapterId, prefetchId, queryClient, apiClient, viewerId]);
   const checking = state.kind === "checking";
   useEffect(() => {
     if (!checking || !named) return;

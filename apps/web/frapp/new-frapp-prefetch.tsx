@@ -17,14 +17,9 @@ import {
   useFrappClient,
   useFrappClientIfAny,
   useNewFrappPreview,
-  useViewerUserId,
   whatsNewSeenQuery,
 } from "@repo/hooks";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import {
-  candidateChannelIdForRoute,
-  prefetchConversationMessages,
-} from "./chat/prefetch-conversation";
 import { PUBLIC_ROUTES, realPathFor } from "./preview.js";
 
 /**
@@ -36,6 +31,11 @@ import { PUBLIC_ROUTES, realPathFor } from "./preview.js";
  * Renders `null` (zero DOM): `PreviewGate` and `AppGate` remain fail-closed
  * and draw nothing of the shell or page until `known?.on === true` and
  * `resolveAppGate` returns `"open"`.
+ *
+ * Conversation `/open` prefetching deliberately runs after both gates resolve
+ * (inside `useNamedConversation` in `chat-pages.tsx`), so we never spend an
+ * `/open` behind `TermsPage` or narrow `/messages`, never run with a null
+ * `viewerId`, and never let `CHANNEL_OPEN_HOLD_MS` expire during slow gates.
  */
 export function NewFrappPrefetch() {
   const pathname = usePathname();
@@ -54,12 +54,10 @@ function NewFrappPrefetchActive({ pathname }: { pathname: string }) {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   const activeChapterId = useChapterStore((s) => s.activeChapterId);
-  // Read-only observers: never trigger duplicate fetches on their own, while
-  // letting us skip prefetches when preview is already known off and start
-  // last-channel conversation prefetch as soon as `user` resolves.
+  // Read-only observer: never triggers duplicate fetches on its own, while
+  // letting us skip prefetches when preview is already known off.
   const preview = useNewFrappPreview({ enabled: false });
   const previewRefused = preview.data ? !preview.data.on : preview.isError;
-  const viewerId = useViewerUserId({ enabled: false });
 
   useEffect(() => {
     if (isPublic || previewRefused) return;
@@ -89,18 +87,6 @@ function NewFrappPrefetchActive({ pathname }: { pathname: string }) {
       notificationsQuery(client, activeChapterId, undefined),
     );
   }, [isPublic, previewRefused, activeChapterId, client, queryClient]);
-
-  useEffect(() => {
-    if (isPublic || previewRefused || !activeChapterId) return;
-    const candidateId = candidateChannelIdForRoute({
-      pathname,
-      search: window.location.search,
-      viewerId,
-      chapterId: activeChapterId,
-    });
-    if (!candidateId) return;
-    prefetchConversationMessages(queryClient, client, candidateId, viewerId);
-  }, [isPublic, previewRefused, activeChapterId, pathname, viewerId, client, queryClient]);
 
   return null;
 }

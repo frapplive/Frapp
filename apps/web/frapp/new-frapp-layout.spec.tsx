@@ -1,15 +1,25 @@
 // @vitest-environment jsdom
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createFrappClient } from "@repo/api-sdk";
 import {
-  createHistoryPageFetcher,
-  createHistoryPager,
-  olderHistoryView,
-} from "@repo/chat-core/history";
-import { chatMessagesKey, type ChannelCache } from "@repo/chat-core/types";
+  createContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_OPEN_HOLD_MS, createFrappClient } from "@repo/api-sdk";
+import type { OutboxStore } from "@repo/chat-core/adapters";
+import {
+  chatRealtime,
+  INBOX_TOPIC,
+  type BackfillFetcher,
+} from "@repo/chat-core/realtime-manager";
+import {
+  chatMessagesKey,
+  type ChannelCache,
+  type RawChatMessage,
+} from "@repo/chat-core/types";
 import {
   FrappClientProvider,
   isChannelGone,
@@ -22,6 +32,8 @@ import {
   useNotifications,
   useAccountWhatsNewSeen,
 } from "@repo/hooks";
+import { useChatChannel } from "@/lib/chat/use-chat-channel";
+import { prefetchConversationMessages } from "./chat/prefetch-conversation";
 import { NEW_FRAPP_COOKIE } from "./preview.js";
 
 const BASE = "https://api.test";
@@ -37,6 +49,7 @@ const nav = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ replace: nav.routerReplace }),
+  useSearchParams: () => new URLSearchParams(nav.search),
 }));
 
 vi.mock("@/lib/stores/chapter-store", () => ({
@@ -73,11 +86,51 @@ vi.mock("@/frapp/gate/choose-chapter-page", () => ({
   ChooseChapterPage: () => <div data-testid="choose-chapter-page" />,
 }));
 
-// Return null for the Supabase realtime client so prefetchConversationMessages
-// runs its real readNewestPage + channel-open-batch + takeChannelOpenActions
-// path without needing live Supabase env vars.
+// Return null for the Supabase realtime client inside history page fetches
+// (actions come from takeChannelOpenActions in the /open response); realtime
+// subscription coordination is exercised via the real chatRealtime singleton.
 vi.mock("@/lib/realtime/supabase-realtime", () => ({
   getRealtimeClient: () => null,
+}));
+
+vi.mock("@/lib/hooks/use-toast", () => ({
+  useToast: () => ({ toast: vi.fn() }),
+}));
+
+vi.mock("@/lib/providers/analytics-provider", () => ({
+  AnalyticsContext: createContext(null),
+}));
+
+vi.mock("@/lib/chat/offline-queue", () => ({
+  createDexieOutboxStore: (): OutboxStore & { get: () => Promise<null> } => ({
+    enqueue: vi.fn(),
+    dequeue: vi.fn(async () => {}),
+    requeue: vi.fn(async () => {}),
+    markFailed: vi.fn(async () => {}),
+    bumpAttempt: vi.fn(async () => {}),
+    listQueued: vi.fn(async () => []),
+    listForChannel: vi.fn(async () => []),
+    clearDraft: vi.fn(async () => {}),
+    get: async () => null,
+  }),
+}));
+
+vi.mock("@/lib/chat/chat-scope", () => {
+  const scope = { userId: "auth-1", chapterId: "chapter-1" };
+  return { useChatOutboundScope: () => scope };
+});
+
+vi.mock("@/lib/chat/use-channel-draft", () => ({
+  useChannelDraft: () => ({
+    draft: "",
+    setDraft: vi.fn(),
+    cancelPendingSave: vi.fn(),
+    clearAfterSend: vi.fn(async () => {}),
+  }),
+}));
+
+vi.mock("@/lib/chat/use-first-chunk-cache", () => ({
+  usePersistedChannelTail: vi.fn(),
 }));
 
 // Stand-in for FrappShell that subscribes to all 6 shell bootstrap queries
@@ -119,6 +172,64 @@ vi.mock("@/frapp/root/frapp-root", () => ({
 }));
 
 import NewFrappLayout from "@/app/(frapp)/x/layout";
+
+interface FakeRealtimeChannel {
+  topic: string;
+  state: string;
+  on: ReturnType<typeof vi.fn>;
+  subscribe: ReturnType<typeof vi.fn>;
+  send: ReturnType<typeof vi.fn>;
+  track: ReturnType<typeof vi.fn>;
+  untrack: ReturnType<typeof vi.fn>;
+  unsubscribe: () => Promise<string>;
+  trigger: (status: "SUBSCRIBED" | "CLOSED") => void;
+}
+
+function makeFakeSupabase() {
+  const channels = new Map<string, FakeRealtimeChannel>();
+  const supabase = {
+    channel: vi.fn((topic: string) => {
+      let cb: ((status: "SUBSCRIBED" | "CLOSED") => void) | null = null;
+      const ch: FakeRealtimeChannel = {
+        topic: `realtime:${topic}`,
+        state: "closed",
+        on: vi.fn(() => ch),
+        subscribe: vi.fn((handler?: (status: "SUBSCRIBED" | "CLOSED") => void) => {
+          if (handler) cb = handler;
+          ch.state = "joining";
+          return ch;
+        }),
+        send: vi.fn(),
+        track: vi.fn(),
+        untrack: vi.fn(),
+        unsubscribe: vi.fn(async () => {
+          ch.state = "closed";
+          return "ok";
+        }),
+        trigger: (status) => {
+          ch.state = status === "SUBSCRIBED" ? "joined" : "closed";
+          cb?.(status);
+        },
+      };
+      channels.set(topic, ch);
+      return ch;
+    }),
+    getChannels: vi.fn(() => [...channels.values()]),
+    removeChannel: vi.fn(async (ch: FakeRealtimeChannel) => {
+      await ch.unsubscribe();
+      for (const [key, entry] of channels) {
+        if (entry === ch) channels.delete(key);
+      }
+      return "ok";
+    }),
+    auth: {
+      onAuthStateChange: vi.fn(() => ({
+        data: { subscription: { unsubscribe: vi.fn() } },
+      })),
+    },
+  } as unknown as Parameters<typeof chatRealtime.configure>[0]["supabase"];
+  return { supabase, channels };
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -200,30 +311,35 @@ function makeChannelOpenBody(channelId: string) {
 }
 
 /**
- * Stand-in for Conversation that mounts once FrappShell opens, reads the
- * prefetched thread cache with a real HistoryPager, and fires all five
- * channel-open side reads through the real FrappClient.
+ * Drives the real `useChatChannel` hook and fires all five channel-open side
+ * reads through the real `FrappClient`. Optionally runs
+ * `prefetchConversationMessages` first (mirroring `useNamedConversation`
+ * prefetching before `Conversation` mounts).
  */
-function ChannelOpenProbe({ channelId }: { channelId: string }) {
+function RealChatChannelHarness({
+  channelId,
+  prefetchFirst = false,
+}: {
+  channelId: string;
+  prefetchFirst?: boolean;
+}) {
   const client = useFrappClient();
-  const fetchPage = useMemo(
-    () => createHistoryPageFetcher(client, null),
-    [client],
-  );
-  const pager = useMemo(
-    () => createHistoryPager(currentQueryClient, fetchPage),
-    [fetchPage],
-  );
-  const pagerState = useSyncExternalStore(
-    pager.subscribe,
-    pager.getSnapshot,
-    pager.getSnapshot,
-  );
-  const query = useQuery<ChannelCache>({
-    queryKey: chatMessagesKey(channelId),
-    staleTime: Infinity,
-    queryFn: () => pager.readNewest(channelId),
-  });
+  const [mountThread, setMountThread] = useState(!prefetchFirst);
+
+  useEffect(() => {
+    if (!prefetchFirst) return;
+    prefetchConversationMessages(currentQueryClient, client, channelId, "user-1");
+    const timer = setTimeout(() => setMountThread(true), 20);
+    return () => clearTimeout(timer);
+  }, [prefetchFirst, client, channelId]);
+
+  if (!mountThread) return <div data-testid="waiting-for-thread" />;
+  return <RealChatThread channelId={channelId} />;
+}
+
+function RealChatThread({ channelId }: { channelId: string }) {
+  const client = useFrappClient();
+  const thread = useChatChannel(channelId);
   const [sideReadsDone, setSideReadsDone] = useState(false);
 
   useEffect(() => {
@@ -250,12 +366,11 @@ function ChannelOpenProbe({ channelId }: { channelId: string }) {
     };
   }, [client, channelId]);
 
-  const history = olderHistoryView(pagerState, channelId, query.data);
   return (
     <div
-      data-testid="channel-open-probe"
-      data-message-count={query.data?.order.length ?? 0}
-      data-has-older={String(history.hasOlder)}
+      data-testid="real-chat-thread"
+      data-message-count={thread.messages.length}
+      data-has-older={String(thread.hasOlder)}
       data-side-reads-done={String(sideReadsDone)}
     />
   );
@@ -287,6 +402,8 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
   });
 
   afterEach(() => {
+    chatRealtime.destroy();
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     window.sessionStorage.clear();
@@ -400,7 +517,16 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     expect(document.cookie).not.toContain(`${NEW_FRAPP_COOKIE}=1`);
   });
 
-  it("renders TermsPage and zero shell or page DOM when legal_acceptance requires Terms", async () => {
+  it("renders TermsPage, zero shell/page DOM, and fires zero /open calls behind Terms", async () => {
+    nav.pathname = "/x/chat";
+    nav.search = "?channel=chan-42";
+    vi.stubGlobal("location", {
+      ...window.location,
+      protocol: "http:",
+      search: nav.search,
+      replace,
+    });
+
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const req =
@@ -429,6 +555,14 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     expect(screen.getByTestId("desktop-runtime")).toBeTruthy();
     expect(screen.queryByTestId("frapp-shell")).toBeNull();
     expect(screen.queryByTestId("page-content")).toBeNull();
+
+    await new Promise((r) => setTimeout(r, 30));
+    const urls = urlsOf(fetchMock);
+    expect(urls.some((u) => u.includes("/open"))).toBe(false);
+    expect(urls.some((u) => u.includes("/messages"))).toBe(false);
+    expect(
+      currentQueryClient.getQueryData(chatMessagesKey("chan-42")),
+    ).toBeUndefined();
   });
 
   it("skips shell and conversation prefetches when activeChapterId is null and falls back directly", async () => {
@@ -477,7 +611,22 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     expect(urls.some((u) => u.startsWith("/v1/notifications"))).toBe(false);
   });
 
-  it("cold load of /x/chat?channel=<id> sends exactly one /v1/channels/<id>/open, zero standalone side reads, and records history start", async () => {
+  it("coordinates prefetched /open with real useChatChannel and chatRealtime: 1 /open, 0 side reads, hasOlder false, and 0 redundant backfill on live inbox", async () => {
+    const { supabase, channels } = makeFakeSupabase();
+    const backfill = vi.fn(async (): Promise<RawChatMessage[]> => []) as ReturnType<
+      typeof vi.fn
+    > &
+      BackfillFetcher;
+    chatRealtime.configure({
+      queryClient: currentQueryClient,
+      supabase,
+      backfill,
+    });
+    // Inbox is already live (e.g. in-app navigation to /x/chat, #7745).
+    const inbox = channels.get(INBOX_TOPIC);
+    expect(inbox).toBeDefined();
+    inbox?.trigger("SUBSCRIBED");
+
     nav.pathname = "/x/chat";
     nav.search = "?channel=chan-42";
     vi.stubGlobal("location", {
@@ -506,21 +655,32 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
 
     render(
       <NewFrappLayout>
-        <ChannelOpenProbe channelId="chan-42" />
+        <RealChatChannelHarness channelId="chan-42" prefetchFirst />
       </NewFrappLayout>,
     );
 
-    const probe = await screen.findByTestId("channel-open-probe");
+    const thread = await screen.findByTestId("real-chat-thread");
     await waitFor(() => {
-      expect(probe.getAttribute("data-message-count")).toBe("2");
-      expect(probe.getAttribute("data-side-reads-done")).toBe("true");
+      expect(thread.getAttribute("data-message-count")).toBe("2");
+      expect(thread.getAttribute("data-side-reads-done")).toBe("true");
+    });
+
+    // Trigger initial SUBSCRIBED on the real chatRealtime channel topic.
+    const channelTopic = channels.get("chat:channel:chan-42");
+    expect(channelTopic).toBeDefined();
+    act(() => {
+      channelTopic?.trigger("SUBSCRIBED");
     });
 
     // Short channel (2 < 50 messages): start of history was recorded during prefetch.
-    expect(probe.getAttribute("data-has-older")).toBe("false");
+    expect(thread.getAttribute("data-has-older")).toBe("false");
 
-    // Allow any lingering batch window to flush and prove zero standalone reads went out.
+    // Allow any lingering batch window or microtasks to flush.
     await new Promise((r) => setTimeout(r, 30));
+
+    // #7745 coordination: beginNewestRead was registered by prefetchConversationMessages,
+    // so handleInitialSubscribed skipped runBackfill on the live inbox.
+    expect(backfill).not.toHaveBeenCalled();
 
     const urls = urlsOf(fetchMock);
     expect(urls.filter((u) => u === "/v1/channels/chan-42/open")).toHaveLength(
@@ -539,12 +699,17 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
     ).toBe(false);
   });
 
-  it("prefetches last-channel conversation via /open on bare /x/messages once viewerId resolves from wave 1", async () => {
-    nav.pathname = "/x/messages";
-    nav.search = "";
-    const { writeLastChannel } = await import("@/lib/chat/last-channel");
-    writeLastChannel("user-1", "chapter-1", "dm-77", "direct");
+  it("waits until gates resolve before firing /open so slow gates never expire held parts", async () => {
+    nav.pathname = "/x/chat";
+    nav.search = "?channel=chan-slow";
+    vi.stubGlobal("location", {
+      ...window.location,
+      protocol: "http:",
+      search: nav.search,
+      replace,
+    });
 
+    const releaseGate: Array<() => void> = [];
     const fetchMock = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const req =
@@ -552,10 +717,13 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
         const url = new URL(req.url);
         if (url.pathname === "/v1/bootstrap") {
           const include = url.searchParams.get("include")?.split(",") ?? [];
+          await new Promise<void>((resolve) => {
+            releaseGate.push(resolve);
+          });
           return json(makeBootstrapBody(include));
         }
-        if (url.pathname === "/v1/channels/dm-77/open") {
-          return json(makeChannelOpenBody("dm-77"));
+        if (url.pathname === "/v1/channels/chan-slow/open") {
+          return json(makeChannelOpenBody("chan-slow"));
         }
         return json({ unexpected: url.pathname }, 500);
       },
@@ -564,15 +732,71 @@ describe("NewFrappLayout cold-load batching and fail-closed gates", () => {
 
     render(
       <NewFrappLayout>
-        <p data-testid="page-content">Messages Page</p>
+        <RealChatChannelHarness channelId="chan-slow" />
       </NewFrappLayout>,
     );
 
-    await waitFor(() =>
-      expect(
-        urlsOf(fetchMock).filter((u) => u === "/v1/channels/dm-77/open"),
-      ).toHaveLength(1),
+    // Wait for Wave 1 bootstrap calls to be in flight while gates are still pending.
+    await waitFor(() => expect(releaseGate.length).toBeGreaterThanOrEqual(2));
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Zero /open calls fired while gates are still slow/pending.
+    expect(urlsOf(fetchMock).some((u) => u.includes("/open"))).toBe(false);
+
+    // Now release the gates; the thread mounts and issues one /open whose held
+    // parts serve all 5 side reads without expiring.
+    for (const resolve of releaseGate) resolve();
+
+    const thread = await screen.findByTestId("real-chat-thread");
+    await waitFor(() => {
+      expect(thread.getAttribute("data-message-count")).toBe("2");
+      expect(thread.getAttribute("data-side-reads-done")).toBe("true");
+    });
+
+    await new Promise((r) => setTimeout(r, 30));
+    const urls = urlsOf(fetchMock);
+    expect(
+      urls.filter((u) => u === "/v1/channels/chan-slow/open"),
+    ).toHaveLength(1);
+    expect(urls.some((u) => u === "/v1/channels/chan-slow")).toBe(false);
+    expect(urls.some((u) => u === "/v1/channels/chan-slow/members")).toBe(false);
+  });
+
+  it("garbage-collects an unobserved prefetched conversation after CHANNEL_OPEN_HOLD_MS instead of pinning it stale", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn(async () => json(makeChannelOpenBody("chan-ephemeral")));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = createFrappClient({
+      baseUrl: BASE,
+      getAuthToken: () => `${currentToken}-gc`,
+      getChapterId: () => "chapter-1",
+      batchFirstScreenReads: true,
+    });
+
+    prefetchConversationMessages(
+      currentQueryClient,
+      client,
+      "chan-ephemeral",
+      "user-1",
     );
+
+    // Flush the 12 ms channel-open batch window so the /open resolves into cache.
+    await vi.advanceTimersByTimeAsync(25);
+    expect(
+      currentQueryClient.getQueryData<ChannelCache>(
+        chatMessagesKey("chan-ephemeral"),
+      )?.order,
+    ).toHaveLength(2);
+
+    // Without any observer mounting, the entry is GC'd after CHANNEL_OPEN_HOLD_MS
+    // rather than lingering stale for the 10-minute default cache lifetime.
+    await vi.advanceTimersByTimeAsync(CHANNEL_OPEN_HOLD_MS + 50);
+    expect(
+      currentQueryClient.getQueryData<ChannelCache>(
+        chatMessagesKey("chan-ephemeral"),
+      ),
+    ).toBeUndefined();
   });
 
   it("skips all prefetches when preview is already known off in cache or on a public route", async () => {

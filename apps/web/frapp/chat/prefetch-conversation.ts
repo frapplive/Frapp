@@ -1,20 +1,19 @@
 "use client";
 
 import type { QueryClient } from "@tanstack/react-query";
+import { CHANNEL_OPEN_HOLD_MS } from "@repo/api-sdk";
 import { browserKeyValueStore } from "@repo/chat-core/adapters";
+import { newestConfirmed } from "@repo/chat-core/cache";
 import { mergePersistedNotices } from "@repo/chat-core/chat-client";
 import {
   createHistoryPageFetcher,
   readNewestPage,
   recordHistoryStart,
 } from "@repo/chat-core/history";
+import { chatRealtime } from "@repo/chat-core/realtime-manager";
 import { chatMessagesKey, type ChannelCache } from "@repo/chat-core/types";
 import type { FrappClient } from "@repo/hooks";
-import type { ChatView } from "@/lib/chat/chat-links";
-import { readLastChannel } from "@/lib/chat/last-channel";
 import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
-import { realPathFor } from "../preview.js";
-import { CHANNEL_PARAM, CONVERSATION_PATHS } from "../shell/open-channel";
 
 /**
  * Whether a URL or stored value looks like a channel ID worth prefetching.
@@ -28,74 +27,57 @@ export function isCandidateChannelId(
   return typeof value === "string" && value.trim().length > 0 && !/\s/.test(value);
 }
 
-/** Which chat view a pathname serves, or `null` for non-chat routes. */
-export function chatViewForPath(pathname: string): ChatView | null {
-  const real = realPathFor(pathname);
-  if (
-    real === CONVERSATION_PATHS.channels ||
-    real.startsWith(`${CONVERSATION_PATHS.channels}/`)
-  ) {
-    return "channels";
-  }
-  if (
-    real === CONVERSATION_PATHS.direct ||
-    real.startsWith(`${CONVERSATION_PATHS.direct}/`)
-  ) {
-    return "direct";
-  }
-  return null;
-}
-
-/**
- * Identifies a candidate conversation ID for `/chat` or `/messages` from the
- * URL `channel` parameter or the member's `readLastChannel`, or `null` when
- * neither identifies one.
- */
-export function candidateChannelIdForRoute(input: {
-  pathname: string;
-  search: string;
-  viewerId: string | null;
-  chapterId: string | null;
-}): string | null {
-  const view = chatViewForPath(input.pathname);
-  if (!view) return null;
-  const named = new URLSearchParams(input.search).get(CHANNEL_PARAM);
-  if (isCandidateChannelId(named)) return named;
-  if (!input.viewerId || !input.chapterId) return null;
-  const last = readLastChannel(input.viewerId, input.chapterId, view);
-  return isCandidateChannelId(last) ? last : null;
-}
-
 /**
  * Prefetches the newest page of messages for `channelId` into the exact
- * `chatMessagesKey(channelId)` cache entry `useChatChannel` reads, with
- * `opening: true` so the SDK's channel-open batch (`#7465`) issues one
- * combined `GET /v1/channels/{id}/open` and holds its answer for the
- * mounting thread's side reads, and records `start` so a short channel
- * still reports `hasOlder: false`.
+ * `chatMessagesKey(channelId)` cache entry `useChatChannel` reads:
+ *
+ * - Runs with `opening: true` so the SDK's channel-open batch (`#7465`) issues
+ *   one combined `GET /v1/channels/{id}/open` and holds its answer for the
+ *   mounting thread's side reads.
+ * - Registers `chatRealtime.beginNewestRead(channelId)` (`#7745`) so the
+ *   channel's initial `SUBSCRIBED` event skips redundant REST backfill when
+ *   `INBOX_TOPIC` stayed live with zero activity.
+ * - Records `start` via `recordHistoryStart` so a short channel still reports
+ *   `hasOlder: false`.
+ * - Uses `CHANNEL_OPEN_HOLD_MS` for `staleTime` and `gcTime` (never pinning
+ *   with `staleTime: Infinity`), so an unobserved prefetch expires alongside
+ *   the held `/open` parts rather than serving stale reaction/poll tallies for
+ *   the 10-minute cache lifetime; once `useChatChannel` mounts and observes
+ *   the entry, TanStack Query upgrades `gcTime` to the provider's default.
  */
 export function prefetchConversationMessages(
   queryClient: QueryClient,
   apiClient: FrappClient,
   channelId: string,
-  viewerId: string | null,
+  viewerId: string,
 ): void {
+  const key = chatMessagesKey(channelId);
+  if (queryClient.getQueryData<ChannelCache>(key) !== undefined) return;
   void queryClient.prefetchQuery<ChannelCache>({
-    queryKey: chatMessagesKey(channelId),
-    staleTime: Infinity,
+    queryKey: key,
+    staleTime: CHANNEL_OPEN_HOLD_MS,
+    gcTime: CHANNEL_OPEN_HOLD_MS,
     queryFn: async () => {
-      const fetchPage = createHistoryPageFetcher(
-        apiClient,
-        getRealtimeClient(),
-      );
-      const { cache, start } = await readNewestPage(
-        queryClient,
-        channelId,
-        fetchPage,
-        { opening: true },
-      );
-      recordHistoryStart(queryClient, channelId, start);
-      return mergePersistedNotices(cache, {
+      const read = chatRealtime.beginNewestRead(channelId);
+      let result: Awaited<ReturnType<typeof readNewestPage>>;
+      try {
+        const fetchPage = createHistoryPageFetcher(
+          apiClient,
+          getRealtimeClient(),
+        );
+        result = await readNewestPage(
+          queryClient,
+          channelId,
+          fetchPage,
+          { opening: true },
+        );
+      } catch (error) {
+        read.fail();
+        throw error;
+      }
+      recordHistoryStart(queryClient, channelId, result.start);
+      read.complete(newestConfirmed(result.cache)?.id ?? null);
+      return mergePersistedNotices(result.cache, {
         channelId,
         viewerId,
         kv: browserKeyValueStore,
