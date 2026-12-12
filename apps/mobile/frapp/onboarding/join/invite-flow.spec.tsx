@@ -210,7 +210,7 @@ describe("the phone's join from an invite", () => {
     expect(words).toContain(JOIN_WORDS.apple);
     expect(words).toContain(JOIN_WORDS.google);
     expect(words).toContain(JOIN_WORDS.email);
-    expect(words).toContain(JOIN_WORDS.termsPlaceholder);
+    expect(words).toContain(JOIN_WORDS.terms.lead.trim());
   });
 
   it("a way in remembers the invite marked to join, so the return joins", async () => {

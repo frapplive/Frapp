@@ -4672,6 +4672,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ai/suggestions/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where each of the caller's own Ask cards stands now
+         * @description For a card an Ask answer named that the waiting list lacks (#7740): whether it is still waiting, was decided, ran out, or can no longer be acted on. Only cards the caller asked for are answered; any other id is left out.
+         */
+        get: operations["AiSuggestionController_askCardStates_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ai/suggestions/{id}/accept": {
         parameters: {
             query?: never;
@@ -14262,6 +14282,21 @@ export interface components {
             items: components["schemas"]["AiSuggestionDto"][];
             /** @description More waiting suggestions exist than one list returns. */
             has_more: boolean;
+        };
+        AskCardStateDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description `pending` still waiting; `accepted` or `dismissed` decided; `expired` ran out; `unavailable` waiting but the caller can no longer act on it.
+             * @enum {string}
+             */
+            state: "pending" | "accepted" | "dismissed" | "expired" | "unavailable";
+            /** @description The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed). */
+            suggestion: components["schemas"]["AiSuggestionDto"] | null;
+        };
+        AskCardStatesDto: {
+            /** @description One per id that is one of the caller's own Ask cards; any other id is left out. */
+            items: components["schemas"]["AskCardStateDto"][];
         };
         AiSuggestionGuessDto: {
             /**
@@ -29200,6 +29235,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiSuggestionListDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AiSuggestionController_askCardStates_v1: {
+        parameters: {
+            query: {
+                /** @description Comma-separated suggestion ids, at most 20 */
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskCardStatesDto"];
                 };
             };
             /** @description Error */

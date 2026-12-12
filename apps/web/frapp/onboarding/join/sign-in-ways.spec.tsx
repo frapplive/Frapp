@@ -35,11 +35,11 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe("SignInWays", () => {
-  it("offers Apple first, then Google, then an email code, over the Terms placeholder", () => {
+  it("offers Apple first, then Google, then an email code, over the Terms line", () => {
     render(<SignInWays {...props()} />);
     const names = screen.getAllByRole("button").map((button) => button.textContent);
     expect(names).toEqual([JOIN_WORDS.apple, JOIN_WORDS.google, JOIN_WORDS.email]);
-    expect(screen.getByText(JOIN_WORDS.termsPlaceholder, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(JOIN_WORDS.terms.lead.trim(), { exact: false })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Terms" })).toBeInTheDocument();
   });
 

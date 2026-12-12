@@ -342,6 +342,31 @@ describe("the Work read (#7420)", () => {
   });
 });
 
+describe("the Stitch section (#7758)", () => {
+  it("holds every Stitch pull request with its review in line or running, and nowhere else; the slots still count the review", () => {
+    const stitched = { ...pull(70, []), author: "google-labs-stitch[bot]", title: "Batch cache merges" };
+    const data = workData(
+      input({
+        pulls: [stitched, pull(42, [])],
+        running: [start(5, 70, { kind: "review" })],
+        stitch: {
+          held: new Map([[70, { number: 70, headSha: "a".repeat(40), paths: ["packages/x.ts"], lane: "core" as const, deciding: ["packages/x.ts"], groups: ["packages"] }]]),
+          reviews: new Map(),
+        },
+      }),
+    );
+    expect(data.sections.map((one) => one.key)).toEqual(["running", "up_next", "needs_you", "stitch", "done"]);
+    expect(keys(data, "stitch")).toEqual(["stitch-70"]);
+    expect(data.sections.flatMap((one) => one.rows).filter((one) => one.number === 70).map((one) => one.key)).toEqual(["stitch-70"]);
+    expect(find(data, "stitch-70")).toMatchObject({ word: "Reviewing", button: null, lane: { word: "Core" } });
+    expect(data.running).toBe(1);
+  });
+
+  it("is not drawn while Stitch has nothing open", () => {
+    expect(workData(input({ pulls: [pull(42, [])] })).sections.map((one) => one.key)).not.toContain("stitch");
+  });
+});
+
 describe("what a press on a row sends", () => {
   it("releases the stuck start the reader may release, not the first start on the row", () => {
     // A fix on #10's pull request runs fine; #10's own build is stuck. Release must free the build.

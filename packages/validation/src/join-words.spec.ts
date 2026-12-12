@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { JOIN_WORDS, joinShortDate } from "./join-words";
+import { MINIMUM_AGE } from "./legal";
 
 describe("JOIN_WORDS", () => {
   it("names the sharer by first name in the title and in full on the line", () => {
@@ -54,8 +55,11 @@ describe("JOIN_WORDS", () => {
     expect(JOIN_WORDS.memberLine(null, null)).toBe("");
   });
 
-  it("keeps the Terms line a visible placeholder", () => {
-    expect(JOIN_WORDS.termsPlaceholder).toBe("[Terms line, in Paul's words]");
+  it("reads the Terms line in Paul's words, with the age it confirms", () => {
+    const { lead, terms, middle, privacy, tail } = JOIN_WORDS.terms;
+    expect(`${lead}${terms}${middle}${privacy}${tail}`).toBe(
+      `By continuing, you agree to Frapp's Terms and Privacy Policy and confirm you're ${MINIMUM_AGE} or older.`,
+    );
   });
 
   it("reads a bad date as no date", () => {

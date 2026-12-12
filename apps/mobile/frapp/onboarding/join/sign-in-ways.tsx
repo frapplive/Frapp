@@ -122,29 +122,30 @@ export function SignInWays({
 }
 
 /**
- * The Terms line under the buttons. Paul's words aren't written yet, so the
- * line is a visible placeholder, as on web, with the two documents still a
- * press away: a press above it agrees to them (`joinRedeemBody`).
+ * The Terms line under the buttons (`JOIN_WORDS.terms`, as on web), with the
+ * two documents a press away: a press above it agrees to them
+ * (`joinRedeemBody`).
  */
 export function TermsLine() {
   return (
     <Text style={styles.terms}>
-      {JOIN_WORDS.termsPlaceholder}{" "}
+      {JOIN_WORDS.terms.lead}
       <Text
         accessibilityRole="link"
         style={styles.link}
         onPress={() => void WebBrowser.openBrowserAsync(TERMS_LINK.url)}
       >
-        Terms
+        {JOIN_WORDS.terms.terms}
       </Text>
-      {" · "}
+      {JOIN_WORDS.terms.middle}
       <Text
         accessibilityRole="link"
         style={styles.link}
         onPress={() => void WebBrowser.openBrowserAsync(PRIVACY_LINK.url)}
       >
-        Privacy Policy
+        {JOIN_WORDS.terms.privacy}
       </Text>
+      {JOIN_WORDS.terms.tail}
     </Text>
   );
 }

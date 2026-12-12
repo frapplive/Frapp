@@ -226,7 +226,6 @@ const KIT: RowKit = {
   forwardOf: () => null,
   nameOf: () => "Tess Vaughn",
   reactionsOf: (message) => message.reactions,
-  quoteOf: () => null,
   menuOf: () => [],
   canReply: true,
   startReply: vi.fn(),
@@ -236,8 +235,6 @@ const KIT: RowKit = {
   retry: vi.fn(),
   discard: vi.fn(),
   jumpTo: vi.fn(),
-  receiptOf: () => null,
-  albumOfferOf: () => null,
   act: null,
   memberCount: null,
 };

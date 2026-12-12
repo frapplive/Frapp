@@ -127,31 +127,32 @@ export function SignInWays({
 }
 
 /**
- * The Terms line under the buttons. Paul's words aren't written yet, so the
- * line is a visible placeholder (Cutover 4.2's plan), with the two documents
- * still a press away: a press above it agrees to them (`joinRedeemBody`).
+ * The Terms line under the buttons (`JOIN_WORDS.terms`, Paul 2026-12-12), with
+ * the two documents a press away: a press above it agrees to them
+ * (`joinRedeemBody`).
  */
 export function TermsLine() {
   return (
     <p className="fr:m-0 fr:text-center fr:text-caption fr:text-text-faint">
-      {JOIN_WORDS.termsPlaceholder}{" "}
+      {JOIN_WORDS.terms.lead}
       <a
         href={TERMS_URL}
         target="_blank"
         rel="noopener noreferrer"
         className="fr:text-text-muted fr:underline fr:underline-offset-2"
       >
-        Terms
-      </a>{" "}
-      ·{" "}
+        {JOIN_WORDS.terms.terms}
+      </a>
+      {JOIN_WORDS.terms.middle}
       <a
         href={PRIVACY_URL}
         target="_blank"
         rel="noopener noreferrer"
         className="fr:text-text-muted fr:underline fr:underline-offset-2"
       >
-        Privacy Policy
+        {JOIN_WORDS.terms.privacy}
       </a>
+      {JOIN_WORDS.terms.tail}
     </p>
   );
 }

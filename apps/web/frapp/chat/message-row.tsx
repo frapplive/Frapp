@@ -1,13 +1,15 @@
 "use client";
 
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
+import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import { messageFlagCaption } from "@repo/chat-core/flags";
 import {
+  canOpenMessageActions,
   isDrawnCard,
   opensThread,
   showsEditedMarker,
@@ -38,8 +40,11 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
-import { AgendaOfferLine } from "./agenda-offer";
-import { AlbumOfferLine } from "./album-offer";
+import {
+  mayShowAgendaOffer,
+  MessageAgendaOffer,
+} from "./agenda-offer";
+import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
@@ -93,6 +98,10 @@ export const MessageRow = memo(function MessageRow({
   tombstone,
   stale,
   lit = false,
+  replyParent,
+  receipt,
+  albumOffer,
+  agendaPending = false,
   kit,
 }: {
   message: ChatMessage;
@@ -104,6 +113,14 @@ export const MessageRow = memo(function MessageRow({
   stale?: boolean;
   /** A jump just landed here: lit for a moment, so the eye finds it. */
   lit?: boolean;
+  /** Resolved parent message for a reply row, when supplied by the timeline. */
+  replyParent?: ChatMessage | null;
+  /** Row-level read receipt, when supplied by the timeline. */
+  receipt?: ConversationReadStatus | null;
+  /** Row-level album offer, when supplied by the timeline. */
+  albumOffer?: AlbumOfferKit | null;
+  /** Whether an agenda-add mutation is in flight for this row. */
+  agendaPending?: boolean;
   kit: RowKit;
 }) {
   if (tombstone) {
@@ -119,7 +136,16 @@ export const MessageRow = memo(function MessageRow({
   const audit = readSystemAuditPayload(message);
   if (audit) return <AuditLine message={message} kit={kit} />;
   return (
-    <SentMessage message={message} startsRun={startsRun} lit={lit} kit={kit} />
+    <SentMessage
+      message={message}
+      startsRun={startsRun}
+      lit={lit}
+      replyParent={replyParent}
+      receipt={receipt}
+      albumOffer={albumOffer}
+      agendaPending={agendaPending}
+      kit={kit}
+    />
   );
 });
 
@@ -127,6 +153,10 @@ type SentMessageProps = {
   message: ChatMessage;
   startsRun: boolean;
   lit: boolean;
+  replyParent?: ChatMessage | null;
+  receipt?: ConversationReadStatus | null;
+  albumOffer?: AlbumOfferKit | null;
+  agendaPending: boolean;
   kit: RowKit;
 };
 
@@ -163,6 +193,10 @@ function SentMessageBody({
   message,
   startsRun,
   lit,
+  replyParent = null,
+  receipt = null,
+  albumOffer = null,
+  agendaPending,
   kit,
   photos,
 }: SentMessageProps & {
@@ -174,28 +208,37 @@ function SentMessageBody({
   const [picking, setPicking] = useState(false);
   const [pickingMore, setPickingMore] = useState(false);
   const chips = useMentionChips(message);
-  // Held still across renders, so the words' memo holds and a row isn't
-  // parsed again each time the conversation changes.
+  // Held still across renders (and across reaction toggles on this row), so
+  // the words' memo holds and a row isn't parsed again unless its mentions or
+  // roster change.
   const { openProfile, mentionedIn } = kit;
-  const onChip = useMemo(
-    () =>
-      openProfile
-        ? (handle: string) => {
-            const id = mentionedIn(message, handle);
-            return id ? () => openProfile(id) : null;
-          }
-        : undefined,
-    [openProfile, mentionedIn, message],
-  );
+  const mentionsKey = (message.mentions ?? []).join(",");
+  const onChip = useMemo(() => {
+    if (!openProfile) return undefined;
+    const mentionTarget = {
+      mentions: mentionsKey ? mentionsKey.split(",") : [],
+    } as ChatMessage;
+    return (handle: string) => {
+      const id = mentionedIn(mentionTarget, handle);
+      return id ? () => openProfile(id) : null;
+    };
+  }, [openProfile, mentionedIn, mentionsKey]);
   const author = kit.authorOf(message);
   const confirmed = message._status === "confirmed";
-  const entries = kit.menuOf(message, photos);
-  const quote = message.reply_to_id ? kit.quoteOf(message) : null;
+  const canOpenMenu = canOpenMessageActions(message, kit.viewerId);
+  const menuEntries = useCallback(
+    () => kit.menuOf(message, photos),
+    [kit, message, photos],
+  );
+  const quote =
+    message.reply_to_id && replyParent && kit.quoteFor
+      ? kit.quoteFor(replyParent)
+      : null;
   const failed = message._status === "failed";
-  const receipt = kit.receiptOf(message);
   const flag = kit.flagOf?.(message) ?? null;
-  const albumOffer = kit.albumOfferOf(message);
-  const agendaOffer = kit.agendaOfferOf?.(message) ?? null;
+  const showAgendaOffer =
+    kit.agenda != null &&
+    mayShowAgendaOffer(message, kit.agenda.meeting, kit.viewerId);
   const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
   const time = formatClockShort(message.created_at);
@@ -381,7 +424,16 @@ function SentMessageBody({
           />
         ) : null}
         {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
-        {agendaOffer ? <AgendaOfferLine offer={agendaOffer} /> : null}
+        {showAgendaOffer && kit.agenda ? (
+          <MessageAgendaOffer
+            message={message}
+            viewerId={kit.viewerId}
+            meeting={kit.agenda.meeting}
+            pending={agendaPending}
+            onAdd={kit.agenda.onAdd}
+            onOpen={kit.agenda.onOpen}
+          />
+        ) : null}
         {message.gif ? <Gif gif={message.gif} /> : null}
         <Reactions
           message={message}
@@ -464,18 +516,20 @@ function SentMessageBody({
               <MessageSquare aria-hidden="true" />
             </IconButton>
           ) : null}
-          <MoreMenu
-            label={MESSAGE_MENU_WORDS.menuLabel}
-            entries={entries}
-            size="small"
-            onOpenChange={setMenuOpen}
-          />
+          {canOpenMenu ? (
+            <MoreMenu
+              label={MESSAGE_MENU_WORDS.menuLabel}
+              entries={menuEntries}
+              size="small"
+              onOpenChange={setMenuOpen}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>
   );
-  return showToolbar && entries.length > 0 ? (
-    <ContextMenu entries={entries} label={MESSAGE_MENU_WORDS.menuLabel}>
+  return showToolbar && canOpenMenu ? (
+    <ContextMenu entries={menuEntries} label={MESSAGE_MENU_WORDS.menuLabel}>
       {row}
     </ContextMenu>
   ) : (

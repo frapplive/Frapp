@@ -10,6 +10,7 @@
  */
 
 import { firstNameOf } from "./name-parts";
+import { MINIMUM_AGE } from "./legal";
 
 /** "Marcus" from "Marcus H.", for the shorter lines (`firstNameOf`). */
 function firstWord(name: string): string {
@@ -84,11 +85,19 @@ export const JOIN_WORDS = {
   google: "Continue with Google",
   email: "Email me a code",
   /**
-   * The Terms line under the buttons: Paul's words aren't written yet, so it
-   * shows as a placeholder that says so (Cutover 4.2's plan; the PR stays a
-   * draft on it).
+   * The Terms line under the buttons, in pieces so each app links "Terms" and
+   * "Privacy Policy" (Paul, 2026-12-12, card 330: "By continuing, you agree
+   * to…"). Pressing a button above it is the acceptance (`joinRedeemBody`).
+   * The age tail is kept from the approved line (`termsLine`, #5625, #5627):
+   * the acceptance it sends covers the Terms' Eligibility section.
    */
-  termsPlaceholder: "[Terms line, in Paul's words]",
+  terms: {
+    lead: "By continuing, you agree to Frapp's ",
+    terms: "Terms",
+    middle: " and ",
+    privacy: "Privacy Policy",
+    tail: ` and confirm you're ${MINIMUM_AGE} or older.`,
+  },
   /** Already a member's one button. */
   open: (chapter: string) => `Open ${chapter}`,
   /** Signed in, on a live link: the one press that joins. */

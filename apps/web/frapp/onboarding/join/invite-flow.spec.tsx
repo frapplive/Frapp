@@ -190,7 +190,7 @@ describe("a live link someone shared", () => {
       expect(screen.getByRole("button", { name: way })).toBeInTheDocument();
     }
     expect(
-      screen.getByText(JOIN_WORDS.termsPlaceholder, { exact: false }),
+      screen.getByText(JOIN_WORDS.terms.lead.trim(), { exact: false }),
     ).toBeInTheDocument();
     // A laptop offers the phone too.
     expect(

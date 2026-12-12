@@ -15239,6 +15239,55 @@
         ]
       }
     },
+    "/v1/ai/suggestions/states": {
+      "get": {
+        "description": "For a card an Ask answer named that the waiting list lacks (#7740): whether it is still waiting, was decided, ran out, or can no longer be acted on. Only cards the caller asked for are answered; any other id is left out.",
+        "operationId": "AiSuggestionController_askCardStates_v1",
+        "parameters": [
+          {
+            "name": "ids",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated suggestion ids, at most 20",
+            "schema": {
+              "example": "3f0c1d9e-0000-4000-8000-000000000001,3f0c1d9e-0000-4000-8000-000000000002",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskCardStatesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where each of the caller's own Ask cards stands now",
+        "tags": [
+          "AI suggestions"
+        ]
+      }
+    },
     "/v1/ai/suggestions/{id}/accept": {
       "post": {
         "operationId": "AiSuggestionController_accept_v1",
@@ -43956,6 +44005,56 @@
         "required": [
           "items",
           "has_more"
+        ]
+      },
+      "AskCardStateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "dismissed",
+              "expired",
+              "unavailable"
+            ],
+            "description": "`pending` still waiting; `accepted` or `dismissed` decided; `expired` ran out; `unavailable` waiting but the caller can no longer act on it."
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "suggestion"
+        ]
+      },
+      "AskCardStatesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "One per id that is one of the caller's own Ask cards; any other id is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskCardStateDto"
+            }
+          }
+        },
+        "required": [
+          "items"
         ]
       },
       "AiSuggestionGuessDto": {

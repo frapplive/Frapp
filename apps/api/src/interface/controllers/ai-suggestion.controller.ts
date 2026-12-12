@@ -43,6 +43,8 @@ import {
   DecideAiSuggestionsDto,
   DismissAiSuggestionDto,
   ListAiSuggestionsQueryDto,
+  AskCardStatesDto,
+  AskCardStatesQueryDto,
   SendToNextAgendaResponseDto,
   type EventSuggestionAcceptDto,
   type NewEventSuggestionAcceptDto,
@@ -117,6 +119,36 @@ export class AiSuggestionController {
       },
     );
     return { items: items.map((row) => AiSuggestionDto.from(row)), has_more };
+  }
+
+  @Get('states')
+  @ApiOperation({
+    summary: "Where each of the caller's own Ask cards stands now",
+    description:
+      'For a card an Ask answer named that the waiting list lacks (#7740): whether it is still waiting, was decided, ran out, or can no longer be acted on. Only cards the caller asked for are answered; any other id is left out.',
+  })
+  @ApiOkResponse({ type: AskCardStatesDto })
+  async askCardStates(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @CurrentEnabledModules() enabledModules: Record<string, boolean> | null,
+    @Query() query: AskCardStatesQueryDto,
+  ): Promise<AskCardStatesDto> {
+    const items = await this.suggestions.askCardStates(
+      chapterId,
+      userId,
+      query.ids,
+      enabledModules,
+    );
+    return {
+      items: items.map((item) => ({
+        id: item.id,
+        state: item.state,
+        suggestion: item.suggestion
+          ? AiSuggestionDto.from(item.suggestion)
+          : null,
+      })),
+    };
   }
 
   @Post(':id/accept')

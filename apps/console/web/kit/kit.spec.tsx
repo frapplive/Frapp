@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -5,6 +6,7 @@ import { draw } from "../testing/render.js";
 import { Button, LinkButton } from "./button.js";
 import { Chip } from "./chip.js";
 import { Count } from "./count.js";
+import { Dialog, DialogBody, DialogFoot } from "./dialog.js";
 import { Icon } from "./icon.js";
 import { Menu } from "./menu.js";
 import { PageHeader } from "./page-header.js";
@@ -229,5 +231,187 @@ describe("Menu", () => {
     expect(pressed).toHaveBeenCalledOnce();
     expect(screen.queryByRole("menu")).toBeNull();
     expect(document.activeElement).toBe(more);
+  });
+
+  it("closes without refocusing the trigger on Tab or Shift+Tab", () => {
+    draw(
+      <>
+        <Menu
+          label="More for #7"
+          items={[
+            { label: "Start now", onPress: () => {} },
+            { label: "Edit", onPress: () => {} },
+          ]}
+        />
+        <button type="button">Next control</button>
+      </>,
+    );
+    const more = screen.getByRole("button", { name: "More for #7" });
+
+    // Tab closes without pulling focus back to the ⋮ trigger.
+    fireEvent.click(more);
+    const first = screen.getByRole("menuitem", { name: "Start now" });
+    expect(document.activeElement).toBe(first);
+    const tabNotPrevented = fireEvent.keyDown(first, { key: "Tab" });
+    expect(tabNotPrevented).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).not.toBe(more);
+
+    // Shift+Tab also closes without refocusing the trigger.
+    fireEvent.click(more);
+    const again = screen.getByRole("menuitem", { name: "Start now" });
+    expect(fireEvent.keyDown(again, { key: "Tab", shiftKey: true })).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).not.toBe(more);
+  });
+});
+
+describe("Dialog", () => {
+  it("opens a native modal <dialog> via showModal(), labels it from its heading, focuses the container by default, and restores focus to its trigger on close", () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <main>
+          <h1>Settings</h1>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open dialog
+          </button>
+          {open ? (
+            <Dialog title="Confirm action" onClose={() => setOpen(false)}>
+              <DialogBody>
+                <p>Are you sure?</p>
+              </DialogBody>
+              <DialogFoot>
+                <Button onPress={() => setOpen(false)}>Done</Button>
+              </DialogFoot>
+            </Dialog>
+          ) : null}
+        </main>
+      );
+    }
+    draw(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Open dialog" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Confirm action" }) as HTMLDialogElement;
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(dialog.open).toBe(true);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    const heading = screen.getByRole("heading", { level: 2, name: "Confirm action" });
+    expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
+    expect(document.activeElement).toBe(dialog);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("preserves child autoFocus while still restoring focus to the original trigger on close", () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Replace key
+          </button>
+          {open ? (
+            <Dialog title="Replace key" onClose={() => setOpen(false)}>
+              <DialogBody>
+                <input aria-label="Token" autoFocus />
+              </DialogBody>
+            </Dialog>
+          ) : null}
+        </>
+      );
+    }
+    draw(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Replace key" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    const input = screen.getByLabelText("Token");
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("respects unsaved confirmation on repeated Escape, non-cancelable native close, and backdrop clicks without closing on drag-out", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    const onClose = vi.fn();
+    draw(
+      <Dialog title="Paste token" onClose={onClose} unsaved="Leave without keeping it?">
+        <DialogBody>
+          <p>Secret</p>
+        </DialogBody>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Paste token" }) as HTMLDialogElement;
+
+    // Repeated Escape is prevented at keydown and keeps asking without bypassing confirm.
+    expect(fireEvent.keyDown(document, { key: "Escape" })).toBe(false);
+    expect(fireEvent.keyDown(document, { key: "Escape" })).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+
+    // Non-cancelable cancel followed by native close() must not bypass unsaved confirm, and reopens the dialog.
+    dialog.dispatchEvent(new Event("cancel", { cancelable: false }));
+    dialog.close();
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog.open).toBe(true);
+
+    // Dragging from inside the dialog and releasing on the backdrop does not close it.
+    fireEvent.pointerDown(screen.getByText("Secret"));
+    fireEvent.click(dialog);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Clicking inside the dialog body does not close it.
+    fireEvent.pointerDown(screen.getByText("Secret"));
+    fireEvent.click(screen.getByText("Secret"));
+    expect(confirm).toHaveBeenCalledTimes(3);
+
+    // Pressing down and releasing on the backdrop triggers leave() and closes once confirmed.
+    confirm.mockReturnValueOnce(true);
+    fireEvent.pointerDown(dialog);
+    fireEvent.click(dialog);
+    expect(confirm).toHaveBeenCalledTimes(4);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores focus to the page heading fallback when the prior trigger unmounted", () => {
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return (
+        <main>
+          <h1>Starting agents</h1>
+          {!open ? (
+            <button type="button" onClick={() => setOpen(true)}>
+              Replace
+            </button>
+          ) : (
+            <Dialog title="Replace" onClose={() => setOpen(false)}>
+              <DialogBody>
+                <p>Body</p>
+              </DialogBody>
+            </Dialog>
+          )}
+        </main>
+      );
+    }
+    draw(<Harness />);
+    const trigger = screen.getByRole("button", { name: "Replace" });
+    trigger.focus();
+    fireEvent.click(trigger);
+
+    expect(screen.getByRole("dialog", { name: "Replace" })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1, name: "Starting agents" }));
   });
 });

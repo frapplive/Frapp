@@ -126,6 +126,7 @@ const page = vi.hoisted(() => ({
     landing: unknown;
     jumping: boolean;
     hasOlder?: boolean;
+    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
   },
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
@@ -380,6 +381,7 @@ vi.mock("./timeline", () => ({
     landing: unknown;
     jumping: boolean;
     hasOlder: boolean;
+    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
     footer?: ReactNode;
     movedIn?: unknown;
   }) => {
@@ -391,6 +393,7 @@ vi.mock("./timeline", () => ({
       landing: props.landing,
       jumping: props.jumping,
       hasOlder: props.hasOlder,
+      albumOffer: props.albumOffer,
     };
     return <div data-testid="timeline">{props.footer}</div>;
   },
@@ -1736,8 +1739,10 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     following: false,
     album: null,
   };
-  const offerOf = (message: ChatMessage) =>
-    (page.kit as RowKit).albumOfferOf(message);
+  const offerOf = (message: ChatMessage) => {
+    const offer = page.timeline?.albumOffer;
+    return offer && offer.anchorId === message.id ? offer.kit : null;
+  };
 
   it("is offered under the last message of the burst, in an open channel that keeps no album", () => {
     const first = photos(2);
@@ -1941,6 +1946,31 @@ describe("the channel's next meeting in its header (#7689)", () => {
     page.modules = { events: false };
     render(<Conversation channel={CHANNEL} />);
     expect(page.meetingAsked.every((asked) => !asked)).toBe(true);
+  });
+
+  it("stops offering Add to agenda in the message menu once the meeting has ended", () => {
+    const menuLabels = (entries: readonly MenuEntry[]): string[] =>
+      entries.flatMap((entry) =>
+        entry === "separator"
+          ? []
+          : [entry.label, ...menuLabels(entry.submenu ?? [])],
+      );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2099-01-02T23:00:00.000Z"));
+      page.meeting = MEETING;
+      render(<Conversation channel={CHANNEL} />);
+      const entry = message("m1");
+      expect(
+        menuLabels((page.kit as RowKit).menuOf(entry)),
+      ).toContain(MESSAGE_MENU_WORDS.addToAgenda);
+      vi.setSystemTime(new Date("2099-01-03T00:35:00.000Z"));
+      expect(
+        menuLabels((page.kit as RowKit).menuOf(entry)),
+      ).not.toContain(MESSAGE_MENU_WORDS.addToAgenda);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

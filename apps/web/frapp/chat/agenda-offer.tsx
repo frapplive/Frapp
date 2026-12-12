@@ -1,7 +1,16 @@
 "use client";
 
 import { Check, X } from "lucide-react";
-import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
+import type { ChatMessage } from "@repo/chat-core/types";
+import { useNowDate } from "@repo/hooks/use-now";
+import {
+  agendaItemOfMessage,
+  agendaOfferFor,
+  CHANNEL_MEETING_WORDS,
+  dismissAgendaOffer,
+  useDismissedAgendaOffers,
+  type ChannelMeetingEvent,
+} from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 import { LinkButton } from "../ui/section-header";
@@ -18,7 +27,7 @@ import { LinkButton } from "../ui/section-header";
  * Rover and Gmail offer the next step under what you just sent the same
  * way, as one line you can ignore.
  */
-export type AgendaOfferKit = {
+type AgendaOfferKit = {
   state: "offer" | "added";
   /** "Add to tomorrow's agenda", or "On tomorrow's agenda". */
   label: string;
@@ -30,7 +39,7 @@ export type AgendaOfferKit = {
   onOpen: () => void;
 };
 
-export function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
+function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
   if (offer.state === "added") {
     return (
       <div className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1.5 fr:text-text-muted">
@@ -59,5 +68,71 @@ export function AgendaOfferLine({ offer }: { offer: AgendaOfferKit }) {
         <X aria-hidden="true" />
       </IconButton>
     </div>
+  );
+}
+
+const NEVER_DISMISSED = () => false;
+
+/**
+ * Whether a row can currently show an agenda offer or is already on the
+ * meeting agenda. Used to mount `MessageAgendaOffer` (and its 30s clock
+ * subscription) only on the rows that need it.
+ */
+export function mayShowAgendaOffer(
+  message: ChatMessage,
+  meeting: ChannelMeetingEvent | null,
+  viewerId: string | null,
+): boolean {
+  if (!meeting || message.is_deleted) return false;
+  if (agendaItemOfMessage(meeting, message.id)) return true;
+  return (
+    agendaOfferFor(message, {
+      meeting,
+      viewerId,
+      now: new Date(),
+      dismissed: NEVER_DISMISSED,
+    }) !== null
+  );
+}
+
+/**
+ * Isolates the 30-second clock (`useNowDate`) and dismissed-offer state to
+ * rows eligible for an agenda offer or already on the meeting agenda, so
+ * unrelated message rows never re-render on 30-second meeting ticks.
+ */
+export function MessageAgendaOffer({
+  message,
+  viewerId,
+  meeting,
+  pending,
+  onAdd,
+  onOpen,
+}: {
+  message: ChatMessage;
+  viewerId: string | null;
+  meeting: ChannelMeetingEvent;
+  pending: boolean;
+  onAdd: (message: ChatMessage) => void;
+  onOpen: () => void;
+}) {
+  const now = useNowDate();
+  const dismissed = useDismissedAgendaOffers();
+  const offer = agendaOfferFor(message, {
+    meeting,
+    viewerId,
+    now,
+    dismissed,
+  });
+  if (!offer) return null;
+  return (
+    <AgendaOfferLine
+      offer={{
+        ...offer,
+        pending,
+        onAdd: () => onAdd(message),
+        onDismiss: () => dismissAgendaOffer(message.id),
+        onOpen,
+      }}
+    />
   );
 }

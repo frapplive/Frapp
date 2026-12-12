@@ -65,8 +65,12 @@ because a write's store is sealed before a controller's interceptor runs. With a
 come from one call, `get_request_context`, and each lands in the store under the key its own read uses; if
 the call fails, they are read separately as before #3583, one failed call later, and Sentry gets one warning per
 process every ten minutes. A `GET` or `HEAD` keeps the store to its end. Any other method
-keeps it only through its guards: `RequestReadsInterceptor` seals it before the handler, so a handler
-that writes a membership or a role and reads it back reads the database. The store is created per request and never outlives it; only the in-flight reads in the table above cross between requests.
+keeps it only through its guards: `RequestReadsInterceptor` seals it before the handler, so reads go
+to the database unless the handler opens an explicit `runWithSharedReads` scope around a read-only
+phase (and go straight to the database again once that scope ends); a handler that writes a
+membership or a role and reads it back reads the database. The store and any shared-read scope are
+created per request and never outlive it; only the in-flight reads in the table above cross between
+requests.
 
 **The header is never trusted on its own.** `ChapterGuard` re-reads the membership row for whatever
 chapter was requested (`findMembership` in `chapter.guard.ts`). Since ADR-27 (#5918, 2026-11-23) the header
@@ -82,7 +86,11 @@ _(2026-12-11, #7606, PROOF ONLY: an API run with `RESOURCES_READ_PATH=b` also re
 folder lists over a direct Postgres connection as `resources_reader`, a read-only role whose
 `using (true)` SELECT policies admit every row of the columns it is granted, so its reads are scoped by
 the statement's `chapter_id` matching, as the service role's are. Removed, or written up here, once
-Paul picks a way on #7606.)_
+Paul picks a way on #7606.)_ _(2026-12-12, #7764: `console_reader` is a second read-only role, for
+the developer console's `staging_query` tool on staging only. It has BYPASSRLS and no policy, and reads
+only the columns `scripts/console-reader-rule.mjs` passes (ids, times, numbers, codes, never a name or
+what a member wrote), so it sees every chapter's rows but none of their words. NOLOGIN on production.
+[`developer-console.md` § Reading staging](../guides/developer-console.md#reading-staging).)_
 
 ### The four tenancy-proof idioms
 

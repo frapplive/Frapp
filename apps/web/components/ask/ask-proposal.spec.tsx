@@ -143,6 +143,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       byId: state.cards.byId,
       settled: state.cards.settled,
       failed: state.cards.failed,
+      ends: new Map(),
+      retry: () => undefined,
     };
   },
   useCurrentUser: () => ({ data: { id: ME } }),

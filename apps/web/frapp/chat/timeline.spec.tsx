@@ -89,7 +89,6 @@ const KIT: RowKit = {
   forwardOf: () => null,
   nameOf: () => "Jordan Hale",
   reactionsOf: (message) => message.reactions,
-  quoteOf: () => null,
   menuOf: () => [],
   canReply: false,
   startReply: vi.fn(),
@@ -99,8 +98,6 @@ const KIT: RowKit = {
   retry: vi.fn(),
   discard: vi.fn(),
   jumpTo: vi.fn(),
-  receiptOf: () => null,
-  albumOfferOf: () => null,
   act: null,
   memberCount: null,
 };
@@ -480,5 +477,91 @@ describe("a jump's landing (#6450)", () => {
         row.className.includes("fr:bg-fill-active"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("reply quotes", () => {
+  const quoteKit = (names: Record<string, string>): RowKit => ({
+    ...KIT,
+    quoteFor: (parent) => ({
+      name: (parent.sender_id && names[parent.sender_id]) || "Unknown",
+      text: parent.is_deleted ? "Message deleted" : parent.content,
+    }),
+  });
+
+  it("shows the quote once the parent loads, updates on edit or delete, and shows a renamed parent author's new name", () => {
+    const reply = {
+      ...message("m-reply", "10:15"),
+      sender_id: "member-3",
+      reply_to_id: "m-parent",
+      content: "sounds good",
+    };
+    const parent = {
+      ...message("m-parent", "10:10"),
+      sender_id: "member-2",
+      content: "bring chairs to the hall",
+    };
+
+    const { redraw } = draw([reply], {
+      mark: null,
+      byId: new Map([[reply.id, reply]]),
+      kit: quoteKit({ "member-2": "Maya Kim" }),
+    });
+    expect(screen.getByText("Original message not loaded")).toBeInTheDocument();
+
+    // Parent arrives via loadOlder
+    redraw({
+      rows: rows([parent, reply]),
+      byId: new Map([
+        [parent.id, parent],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Kim" }),
+    });
+    expect(screen.queryByText("Original message not loaded")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Maya Kim.*bring chairs to the hall/ }),
+    ).toBeInTheDocument();
+
+    // Parent author is renamed while message objects stay identical
+    redraw({
+      rows: rows([parent, reply]),
+      byId: new Map([
+        [parent.id, parent],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Park" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Maya Park.*bring chairs to the hall/ }),
+    ).toBeInTheDocument();
+
+    // Parent is edited
+    const edited = { ...parent, content: "bring tables instead" };
+    redraw({
+      rows: rows([edited, reply]),
+      byId: new Map([
+        [edited.id, edited],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Park" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Maya Park.*bring tables instead/ }),
+    ).toBeInTheDocument();
+
+    // Parent is deleted
+    const deleted = { ...edited, is_deleted: true, content: "" };
+    redraw({
+      rows: rows([deleted, reply]),
+      byId: new Map([
+        [deleted.id, deleted],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Park" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Maya Park.*Message deleted/ }),
+    ).toBeInTheDocument();
   });
 });

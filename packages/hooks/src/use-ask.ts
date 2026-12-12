@@ -30,6 +30,7 @@ import {
 import { errorCopy } from "./error-copy";
 import type { ActResponse } from "./use-act";
 import type { AiSuggestion } from "./use-ai-suggestions";
+import type { AskCardEnding } from "./use-ask-cards";
 import { aiConsentKey, isAiNotAvailable } from "./use-ai";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
@@ -170,8 +171,11 @@ export type AskProposalResolution = (
       id?: string | null;
     }
   | { kind: "cancelled" }
-  /** It stopped waiting before the member decided: a day passed, or it was decided elsewhere. */
-  | { kind: "gone" }
+  /**
+   * It stopped waiting before the member decided here. `why` is what the
+   * server says became of it (#7740); absent, it is only known to be gone.
+   */
+  | { kind: "gone"; why?: AskCardEnding }
 ) & {
   /**
    * The card as it stood when it ended, with the member's changes on it, so
@@ -494,7 +498,9 @@ export function exchangesOfKept(chat: AskConversationRead): AskExchange[] {
     failure: null,
     kept: true,
     ...(turn.removed ? { removed: true } : {}),
-    ...(turn.card ? { keptCard: { suggestionId: turn.card.suggestion_id } } : {}),
+    ...(turn.card
+      ? { keptCard: { suggestionId: turn.card.suggestion_id } }
+      : {}),
   }));
 }
 
