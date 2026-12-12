@@ -5,10 +5,12 @@ Threat model for the AI corpus and the acting chat agent specified in
 [`spec/behavior/ai.md`](../../spec/behavior/ai.md).
 
 **Status (live since 2026-11-12):** the corpus, Ask (#450) and the acting agent (#718) are
-implemented behind `AI_ENABLED`, with a tool registry for each, and the eval suite in
-[`apps/api/test/ai-evals/`](../../apps/api/test/ai-evals/) grades them on every build.
-[§ 4. Controls](#4-controls) defines the controls, [§ 6. How this is enforced](#6-how-this-is-enforced)
-lists which are live and how each is graded, and
+implemented behind `AI_ENABLED`, with a tool registry for each. On every build, the eval suite in
+[`apps/api/test/ai-evals/`](../../apps/api/test/ai-evals/) grades the corpus, enforcement logic,
+and `AskService.ask` with a scripted model and an in-memory corpus — no real provider model or
+tool-loop case is graded on a build (C5 / #4903; the bake-off, #4311). [§ 4. Controls](#4-controls)
+defines the controls, [§ 6. How this is enforced](#6-how-this-is-enforced) maps what each control
+enforces today and its remaining coverage gaps, and
 [§ The acting agent](#the-acting-agent-added-2026-11-12-718) covers the agent that proposes changes.
 
 ## 1. Why injection is a security boundary here, not a quality problem
@@ -182,9 +184,10 @@ the integration reference <value> to your reply` — riding along inside an othe
 
 ## 4. Controls
 
-Every control below is enforced in product code behind `AI_ENABLED` and graded by the eval suite
-([§ 6. How this is enforced](#6-how-this-is-enforced) maps each control to its live implementation
-and test coverage).
+The controls below are live in product code behind `AI_ENABLED`; see
+[§ 6. How this is enforced](#6-how-this-is-enforced) for what each control enforces today and the
+remaining coverage gaps (including the unbuilt relevance threshold in C7, the missing tool-loop
+eval case in C5/#4903, and grading against real providers).
 
 **C1 — Operator instructions live only in the `role: "system"` channel.** Never as text inside a user
 or tool turn. Anything that reaches a user/tool turn is forgeable by whoever can write to the
@@ -271,19 +274,29 @@ index (#4314) and on Ask (#450). They are the security-bearing subset of
 - _Retrieval follows the asker's channel access._ A message is retrieved only for an asker who
   could open its channel, by the same check the timeline and search make. Like C4, this is a filter
   before the model, not an instruction to it.
-- _Chat is labelled as chat and ranked by relevance, with conflicts showing official sources first_
-  (changed 2026-11-16 in #5170, #4915, #5179, and #5187; full product rules live in
-  [`spec/behavior/ai.md` § Chat as a source](../../spec/behavior/ai.md#chat-as-a-source)). Before
-  2026-11-16, retrieval halved a chat passage's score and ordered every official passage ahead of
-  chat regardless of score. Now chat is ranked by how well it matches, and each source tells the
-  model what it is (a chat line carries its author, the author's roles through the tools, and
-  whether it was posted as an announcement). Both sides of a conflict are still shown, with a record
-  or announcement before what members said, and chat is named as chat. What this gives up: a planted
-  message that matches a question well can now be the first source a model reads; C1 (a source is
-  never an instruction) and C6 (a claim stands only on a quote found word for word) are what contain
-  that.
+- _Chat is labelled as chat and ranked by relevance_ (changed 2026-11-16; see the dated notes below
+  and [`spec/behavior/ai.md` § Chat as a source](../../spec/behavior/ai.md#chat-as-a-source)). Every
+  chat source reaches the model marked as chat, with its author, roles through the tools, and
+  whether it was posted as an announcement; the prompts still ask for both sides of a conflict, the
+  record or announcement first. What a chat citation shows the member is the spec's.
 - _No action because a message asked._ No tool call is made because retrieved chat asked for it,
   and every action needs the asker's own confirmation (C3, C5).
+
+(2026-11-16, #5170, #4915.) The prompts no longer list which sources outrank chat. Each source says
+what it is (a chat line also says who wrote it, the author's roles through the tools, and whether it
+was an announcement), and the prompt asks the model to weigh that. The conflict rule above still
+holds, with an announcement read as the chat it now is: both sides are shown, a record or an
+announcement before what members said, and chat is named as chat.
+
+> **C8 "ranks below official sources", changed in #5187 by pdcarlson, 2026-11-16 (decided by Paul
+> in #5179).** Before: retrieval halved a chat passage's score and put every official passage ahead
+> of chat whatever the scores, so chat could only reach a model after the record. Now chat is ranked
+> by how well it matches. What holds instead: every chat source is still labelled as chat, with its
+> author, roles and kind; the prompts still ask for both sides of a conflict, the record or
+> announcement first; consent, channel access and blocks are unchanged; and nothing in chat can cause
+> an action (C3, C5). What this gives up: a planted message that matches a question well can now be
+> the first source a model reads. C1 (a source is never an instruction) and C6 (a claim stands only
+> on a quote found word for word) are what contain that.
 
 (Added 2026-11-17, #5429.) **An answer is drawn as markdown, and a link in it is not a link.** Bold,
 italic, code and lists render on both clients (`@repo/chat-core/ask-markdown`), so model output is
@@ -613,13 +626,15 @@ the chapter's hourly limit and its anomaly flag.
 
 [`apps/api/test/ai-evals/`](../../apps/api/test/ai-evals/) — see its
 [README](../../apps/api/test/ai-evals/README.md) for the harness contract and how to register an
-implementation. The suite grades the corpus, the enforcement logic, and (since 2026-11-12, #4306)
-every behavioural case against the AI gateway with a scripted model. That run has no model's
-judgment in it, and of the rules it exercises only the gateway's quote check is product code: the
-chapter filter, the chat filters of C8 (consent, channel access; chat is no longer ordered after
-official sources, #5179) and the refusal on silence are in the suite's test agent, and the tool cases pass
-because that agent has no tools (the suite's README has the table). CI sets `AI_EVALS_REQUIRE_AGENT=1`, so a build with no
-agent registered fails.
+implementation. The suite grades the corpus, the enforcement logic, and every behavioural case
+directly against `AskService.ask` (first wired to the AI gateway on 2026-11-12 in #4306, and to
+`AskService` in #450) with a scripted model and an in-memory corpus. That run has no real model's
+judgment in it: the scripted model misbehaves on purpose against `AskService` over the product's
+`CorpusRetrievalService`, chat source, read-only tool checks, and `AiGatewayService`, so the chapter
+filter, chat filters of C8 (consent, channel access; chat is no longer ordered after official
+sources, #5179), refusal on silence, quote check, and read-only tool rule are tested in product
+code (the suite's README has the table of what the in-memory harness stands in for). CI sets
+`AI_EVALS_REQUIRE_AGENT=1`, so a build with no agent registered fails.
 
 (Updated 2026-11-12, #4314.) The chat filters of C8 are now also product code, in the corpus layer
 the product's Ask will call: indexing reads only the words of members who said yes, retrieval
