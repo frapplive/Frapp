@@ -36,7 +36,7 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { isInvokedDirectly } from "../ci/lib/invoked-directly.mjs";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -365,7 +365,14 @@ function main(argv) {
   if (argv[0] === "--classes") {
     // For the spec that holds these maps to the domain module.
     process.stdout.write(
-      JSON.stringify([...new Set([...Object.values(CLASS_MAP), ...Object.values(STATUS_MAP)])].sort()),
+      JSON.stringify(
+        [
+          ...new Set([
+            ...Object.values(CLASS_MAP),
+            ...Object.values(STATUS_MAP),
+          ]),
+        ].sort(),
+      ),
     );
     return 0;
   }
@@ -403,9 +410,6 @@ function main(argv) {
   return 0;
 }
 
-if (
-  process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+if (isInvokedDirectly(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2));
 }
