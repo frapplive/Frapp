@@ -128,7 +128,67 @@ function testRequest(provider: Provider, input: ConnectionInput, now: Date): { u
   return { url: VERCEL_QUERY, init: { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body } };
 }
 
-/** One real read call with the key. Only the provider's own host is called, and a redirect is refused. */
+/**
+ * The status of one more read the agents' read tools make with a key (tools-reads.ts, #7762), or 0 for no answer.
+ * Only the provider's own host is called, and a redirect is refused; what came back is dropped unread.
+ */
+async function probe(fetchImpl: typeof fetch, url: string, init: RequestInit, signal: AbortSignal): Promise<{ status: number; body: unknown }> {
+  try {
+    const response = await fetchImpl(url, { ...init, redirect: "error", signal });
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => {});
+      return { status: response.status, body: null };
+    }
+    return { status: response.status, body: (await response.json().catch(() => null)) as unknown };
+  } catch {
+    return { status: 0, body: null };
+  }
+}
+
+/** The most the read tools' extra reads add to a key's test: with the test's own 10 s, inside the page's 20 s press. */
+const PROBES_MS = 8_000;
+
+/** A read that failed, in a few words: what to give the key, or that the provider did not answer. */
+const probeWords = (what: string, status: number, give: string) => (status === 0 ? `${what}: no answer` : status === 401 || status === 403 ? `can't ${what} (HTTP ${status}): give it ${give}` : `can't ${what} (HTTP ${status})`);
+
+/**
+ * What the agents' read tools need beyond the test's own call (#7762): Sentry's volume (`stats_v2`) and an issue's
+ * latest event, and PostHog's query endpoint. Said after what the test found, and never a reason to refuse a key
+ * that passed: a key that reads the new errors still does, and the owner reads here what to add for the rest.
+ */
+async function readsFound(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch, projectId: number | null): Promise<string> {
+  const headers = { Authorization: `Bearer ${input.key}`, Accept: "application/json" };
+  // One deadline for all of them, so the test (10 s, then these) answers inside the page's 20 s.
+  const signal = AbortSignal.timeout(PROBES_MS);
+  if (provider === "sentry") {
+    const said: string[] = [];
+    const [stats, issues] = await Promise.all([
+      probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/stats_v2/?field=sum(quantity)&category=error&category=span&interval=1d&statsPeriod=2d`, { headers }, signal),
+      probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/?limit=1&statsPeriod=14d`, { headers }, signal),
+    ]);
+    if (stats.status !== 200) said.push(probeWords("read volume", stats.status, "Organization: Read"));
+    const first = Array.isArray(issues.body) ? (issues.body[0] as { id?: unknown } | undefined)?.id : undefined;
+    if (typeof first === "string" && /^[0-9]{1,20}$/.test(first)) {
+      const event = await probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/${first}/events/latest/`, { headers }, signal);
+      if (event.status !== 200) said.push(probeWords("read events", event.status, "Issue & Event: Read"));
+    } else if (issues.status !== 200) said.push(probeWords("read issues", issues.status, "Issue & Event: Read"));
+    return said.length ? `; ${said.join("; ")}` : "; reads errors, events and volume";
+  }
+  if (provider === "posthog" && projectId !== null) {
+    const query = await probe(fetchImpl, `https://${input.host}/api/projects/${projectId}/query/`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ query: { kind: "HogQLQuery", query: "select count() from events where timestamp > now() - interval 1 day" } }),
+    }, signal);
+    return query.status === 200 ? "; runs queries" : `; ${probeWords("run queries", query.status, "query:read")}`;
+  }
+  return "";
+}
+
+/**
+ * The key's test: one real read call with it, and once that passed, the reads the agents' read tools make (`readsFound`),
+ * which only add to what it found. Only the provider's own host is called, and a redirect is refused.
+ */
 export async function testCall(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch, now = new Date()): Promise<Tested> {
   const { url, init } = testRequest(provider, input, now);
   let response: Response;
@@ -149,7 +209,7 @@ export async function testCall(provider: Provider, input: ConnectionInput, fetch
     const slugs = Array.isArray(body) ? body.map((project) => (project as { slug?: unknown }).slug).filter((slug): slug is string => typeof slug === "string") : [];
     const missing = Object.keys(SENTRY_PROJECTS).filter((slug) => !slugs.includes(slug));
     if (missing.length) return { ok: false, reason: `Sentry took the key, but it can't see ${missing.join(", ")}. Give it Project Read on the ${SENTRY_ORG} organization.` };
-    return { ok: true, found: `Sees ${Object.keys(SENTRY_PROJECTS).join(", ")}` };
+    return { ok: true, found: `Sees ${Object.keys(SENTRY_PROJECTS).join(", ")}${await readsFound(provider, input, fetchImpl, null)}`.slice(0, 300) };
   }
   if (provider === "vercel") {
     try {
@@ -162,7 +222,9 @@ export async function testCall(provider: Provider, input: ConnectionInput, fetch
   const results = (body as { results?: unknown } | null)?.results;
   const names = Array.isArray(results) ? results.map((project) => (project as { name?: unknown }).name).filter((name): name is string => typeof name === "string") : [];
   if (!names.length) return { ok: false, reason: "PostHog took the key, but it can't see any project. Give it project:read." };
-  return { ok: true, found: `Sees ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`.slice(0, 200) };
+  const firstId = Array.isArray(results) ? (results[0] as { id?: unknown } | undefined)?.id : undefined;
+  const reads = await readsFound(provider, input, fetchImpl, typeof firstId === "number" ? firstId : null);
+  return { ok: true, found: `Sees ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`.slice(0, 200) + reads };
 }
 
 export interface Connections {

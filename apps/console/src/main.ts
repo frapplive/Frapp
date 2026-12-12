@@ -247,6 +247,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentryBlocked: () => sentryBlocked,
       runQueue: true,
       sentrySource: () => sentrySource,
+      sentryToken: () => speedSentryToken,
       vercelSource: () => vercelSource,
       staging: () => staging,
       egress,

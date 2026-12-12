@@ -7,6 +7,8 @@
  * and that one do not import each other.
  */
 
+import { SWITCHED_OFF, switchedOff } from "./tool-switches.js";
+import { READ_FAMILY_OF } from "./tools-reads.js";
 import { callDetail, calls, keptValue, OUTCOMES, type Call, type CallFilter } from "./call-log.js";
 import { NotValid } from "./github-act.js";
 import type { Tool, ToolMaker } from "./tool-kit.js";
@@ -89,6 +91,9 @@ export function callTools(tool: ToolMaker): Tool[] {
       async run(context, args) {
         const found = await callDetail(context.db, args.id);
         if (!found) throw new NotValid(`The log has no call ${args.id}.`);
+        // A read the owner switched off for this person is not read back through the log (tool-switches.ts, #7762).
+        const family = found.tool ? READ_FAMILY_OF.get(found.tool) : undefined;
+        const withheld = family !== undefined && (await switchedOff(context.db, context.caller.githubId)).has(family);
         const near = (call: Call) => ({ id: call.id, at: call.at.toISOString(), method: call.method, tool: call.tool, outcome: call.outcome });
         return {
           ...rowOf(context.publicUrl, found),
@@ -103,7 +108,7 @@ export function callTools(tool: ToolMaker): Tool[] {
           error: found.error,
           detail_kept: found.hasDetail,
           arguments: payload(found.sent, found.sentBytes),
-          result: payload(found.answered, found.answeredBytes),
+          result: withheld ? SWITCHED_OFF(family) : payload(found.answered, found.answeredBytes),
           session_started: found.sessionStartedAt?.toISOString() ?? null,
           before: found.before.map(near),
           after: found.after.map(near),

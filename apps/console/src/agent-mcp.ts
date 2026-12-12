@@ -24,7 +24,8 @@ import { MARK_PNG_SIZE } from "./mark-raster.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { NotStarted } from "./starts.js";
 import { KeyBusy, KeyUnknown } from "./tool-keys.js";
-import { NotReady, ReadOnly, type ToolContext } from "./tool-kit.js";
+import { NotReady, ReadOnly, ReadRefused, type ToolContext } from "./tool-kit.js";
+import { switchedOff } from "./tool-switches.js";
 import { INSTRUCTIONS, TOOLS, toolNamed } from "./tools.js";
 
 /** The protocol versions answered, newest first. A client asking for another is offered the newest. */
@@ -50,7 +51,7 @@ interface McpLogged {
   rpcId?: string | number | null;
   /** What the request carried: a tool's arguments, or the method's parameters. */
   sent?: unknown;
-  /** What it was answered: a tool's text, a result, or the protocol's error. The tool list is the same every time and is not kept. */
+  /** What it was answered: a tool's text, a result, or the protocol's error. The tool list is not kept: it differs only by the owner's read switches (tool-switches.ts). */
   answered?: unknown;
   /** The error as the console had it. */
   error?: string | null;
@@ -241,7 +242,12 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     };
   }
   if (method === "ping") return { status: 200, body: result(id, {}), session, logged: { ...plain(), answered: {} } };
-  if (method === "tools/list") return { status: 200, body: result(id, { tools: listed }), session, logged: plain() };
+  if (method === "tools/list") {
+    // A read family the owner switched off for this person is left out of their list (tool-switches.ts).
+    const off = await switchedOff(host.db, caller.githubId);
+    const tools = off.size ? listed.filter((one) => { const family = toolNamed(one.name)?.family; return !family || !off.has(family); }) : listed;
+    return { status: 200, body: result(id, { tools }), session, logged: plain() };
+  }
   if (method !== "tools/call") return refuse(200, id, METHOD_NOT_FOUND, "The console does not answer that method.", plain("invalid", "unknown_method"), session);
 
   const name = typeof params_.name === "string" ? params_.name : "";
@@ -280,6 +286,7 @@ export async function answerMcp(host: McpHost, caller: Caller, sessionHeader: st
     if (error instanceof KeyBusy) return answer(error.message, "refused", "key_busy");
     if (error instanceof KeyUnknown) return answer(error.message, "refused", "key_unknown");
     if (error instanceof NotStarted) return answer(error.message, error.failed ? "failed" : "refused", error.code);
+    if (error instanceof ReadRefused) return answer(error.message, "refused", error.code);
     host.log(JSON.stringify({ event: "tool_failed", tool: tool.name, number: about.target, reason: reasonOf }));
     if (error instanceof GithubRefused) return answer(refusalWords(error), "failed", `github_${error.status}`);
     return answer("The console could not do that just now. It may not have made the change.", "failed", "error");

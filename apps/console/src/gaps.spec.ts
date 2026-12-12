@@ -231,7 +231,7 @@ describe("report_gap", () => {
     const owner = await signedIn(OWNER);
     const rows = await workGaps(owner);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ title: "Cannot reach Comment on pull requests", button: { kind: "grant", gaps: [3, 2, 1] } });
+    expect(rows[0]).toMatchObject({ title: "Cannot reach Console comments on pull requests", button: { kind: "grant", gaps: [3, 2, 1] } });
     expect(rows[0]?.detail).toContain("3 accounts hit it");
     // Nobody else may grant it, and a press of the whole group is refused whole: nothing is marked.
     const person = await signedIn(OTHER);

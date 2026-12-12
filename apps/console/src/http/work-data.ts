@@ -19,7 +19,7 @@ import { workTitle, type WorkingAgent } from "../agent-talk.js";
 import { isWorkPlan, recommendedBuild, type Card } from "../cards.js";
 import type { GoStart } from "../goes.js";
 import { FIX_LABEL, PULL_NOW_WORD, START_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
-import { fixPlace, gapGroups, mayGrant, type GapGroup } from "../gaps.js";
+import { fixPlace, gapGroups, mayGrant, servedBy, servedWords, type GapGroup } from "../gaps.js";
 import type { Waiting } from "../home.js";
 import { fixWords, type FixView } from "../fixes.js";
 import { githubUrl } from "../github.js";
@@ -423,6 +423,7 @@ const accountsWords = (group: GapGroup) => (group.accounts.length === 1 ? (group
  */
 export function gapRowWords(group: GapGroup, reader: { githubId: number; owner: boolean }, now: Date) {
   const newest = group.gaps[0] as GapGroup["gaps"][number];
+  const served = servedBy(newest.what);
   return {
     title: `Cannot reach ${group.what}`,
     detail: [
@@ -431,7 +432,8 @@ export function gapRowWords(group: GapGroup, reader: { githubId: number; owner: 
       `Needed for: ${newest.neededFor}`,
       group.reports > 1 ? `${count(group.reports)} reports, the newest ${agoInline(group.lastAt, now)}` : agoInline(group.lastAt, now),
     ].join(" · "),
-    place: fixPlace(group.kind),
+    // A thing the console's read tools serve says so first (#7762): an agent reads it there while it waits.
+    place: served ? `${servedWords(served)} ${fixPlace(group.kind)}` : fixPlace(group.kind),
     number: newest.issue,
     href: newest.issue !== null ? hrefOf({ isPull: false, number: newest.issue }) : null,
     grant: group.gaps.filter((one) => mayGrant(one, reader)).map((one) => one.id),

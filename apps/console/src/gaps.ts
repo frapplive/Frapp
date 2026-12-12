@@ -34,6 +34,7 @@
 import type { Db } from "./db.js";
 import { clean, NotValid } from "./github-act.js";
 import { holdsSecret, withoutSecretShapes } from "./secret-shapes.js";
+import type { ReadFamily } from "./tool-switches.js";
 
 export const GAP_KINDS = ["connector", "permission", "host", "tool", "secret", "repository"] as const;
 export type GapKind = (typeof GAP_KINDS)[number];
@@ -139,12 +140,78 @@ const shortHash = (text: string) => {
 };
 
 /**
+ * The same missing thing however agents spelled it (#7762): one canonical name each, matched on the name as `foldOf`
+ * reads it, and on it again without a leading name of the console. The refusal to comment on a pull request came in
+ * many spellings ("console add_comment on PRs", "FrappCon add_comment on a pull request", "console GitHub App: comment
+ * on pull requests"). Each pattern is anchored to the thing itself, so a name that only shares a word ("npm registry",
+ * "GitHub Actions artifact") keeps its own row. A canonical name folds spellings of one kind only: host `sentry.io` and
+ * connector `Sentry` are granted in different places, so they stay two rows. Read from the reports through 12-11; a new
+ * spelling that recurs is a new line here.
+ */
+const ALIASES: readonly (readonly [RegExp, string])[] = [
+  [/\b(add_comment|comments?)\b.*\b(pull requests?|prs?)\b|\bpull requests write\b/, "console comments on pull requests"],
+  [/\bauto_merge\b|\bmerge queue\b/, "merge queue auto_merge"],
+  [/^get_start \d+$/, "get_start of another session"],
+  [/^sentry\b|\bsentry\.io\b/, "sentry"],
+  [/\bposthog\b/, "posthog"],
+  [/coggvoqsseqvwwnushda|^console (production )?(database|db)\b|^supabase( project)? console\b/, "console database"],
+  [/^docker hub\b|^registry-1\.docker\.io\b|^docker registry\b|^pkg-containers\.githubusercontent\.com\b|^public\.ecr\.aws\b/, "container image pulls in the cloud sandbox"],
+  [/^docker(d)?\b(?! hub| registry)|^docker daemon\b/, "docker daemon in the cloud sandbox"],
+  [/claude\.ai\/artifact\/|\bconcept (artifact|canvas)\b|\bconcept canvas artifact\b/, "claude artifact not shared with this account"],
+];
+
+/** A name as `ALIASES` reads it: `keyOf`, with punctuation a spelling adds (":", ",", brackets, quotes) as spaces, and a leading "the". */
+export const foldOf = (what: string) =>
+  keyOf(what)
+    .replace(/[:,()"'!?;[\]{}]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^the /, "");
+
+/** `foldOf` without a leading name of the console itself ("console", "FrappCon", "Frapp console GitHub App"). */
+const withoutConsole = (folded: string) => folded.replace(/^(frapp console|frappcon|console)( github app)? /, "");
+
+/** The canonical name of a missing thing, or null when no alias names it. */
+export const canonicalOf = (what: string): string | null => {
+  const folded = foldOf(what);
+  const bare = withoutConsole(folded);
+  return ALIASES.find(([pattern]) => pattern.test(folded) || pattern.test(bare))?.[1] ?? null;
+};
+
+/** A canonical name as a row shows it: "Sentry", "Console comments on pull requests". */
+const canonicalName = (what: string) => {
+  const canonical = canonicalOf(what);
+  return canonical === null ? null : canonical === "sentry" ? "Sentry" : canonical === "posthog" ? "PostHog" : canonical.charAt(0).toUpperCase() + canonical.slice(1);
+};
+
+/**
+ * What the console's read tools serve (tools-reads.ts), by canonical name, with the read family that holds them
+ * (tool-switches.ts): `report_gap` answers it unless that family is switched off for the caller, and the row says it.
+ */
+const SERVED_BY: Readonly<Record<string, { family: ReadFamily | null; tools: readonly string[] }>> = {
+  sentry: { family: "sentry", tools: ["sentry_error", "sentry_usage", "list_errors"] },
+  posthog: { family: "analytics", tools: ["analytics_query"] },
+  "console database": { family: "records", tools: ["console_records"] },
+};
+
+/** The console's tools that serve a missing thing, or null when none does, or when its family is switched off (`off`). */
+export const servedBy = (what: string, off: ReadonlySet<ReadFamily> = new Set()): readonly string[] | null => {
+  const canonical = canonicalOf(what);
+  const served = canonical ? SERVED_BY[canonical] : undefined;
+  return served && !(served.family && off.has(served.family)) ? served.tools : null;
+};
+
+/** What a person reads beside a missing thing the console serves. */
+export const servedWords = (tools: readonly string[]) => `The console serves this: ${andList(tools)}.`;
+
+/**
  * A group's anchor and key: `gaps-connector-sentry`. Its own gap's, so a link to one gap lands on the row it is drawn in.
- * One missing thing is one `keyOf` of one kind; where the slug drops more than a dot, a dash or a space ("g++", a name in another script) a hash of
- * the whole name is added, so two things never share a row or one Granted.
+ * One missing thing is one name of one kind: its canonical name where `ALIASES` has one, else its `keyOf`. Where the slug
+ * drops more than a dot, a dash or a space ("g++", "C#", a name in another script) a hash of the whole name is added, so
+ * two things never share a row or one Granted.
  */
 export const gapGroupKey = (gap: Pick<Gap, "kind" | "what">) => {
-  const key = keyOf(gap.what);
+  const key = canonicalOf(gap.what) ?? keyOf(gap.what);
   const slug = key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   // Only what a slug drops loses something: a dot, a dash or a space each becomes a dash, as a reader would expect.
   return `gaps-${gap.kind}-${/^[a-z0-9 ._-]*$/.test(key) && slug ? slug : `${slug || "x"}-${shortHash(key)}`}`;
@@ -169,7 +236,8 @@ export function gapGroups(gaps: readonly Gap[]): GapGroup[] {
     return {
       key,
       kind: newest.kind,
-      what: newest.what,
+      // A thing with a canonical name shows it, so the row reads the same whichever spelling came last.
+      what: canonicalName(newest.what) ?? newest.what,
       gaps: all,
       accounts: [...new Set(all.map((one) => one.label))],
       reports: all.reduce((sum, one) => sum + one.reports, 0),

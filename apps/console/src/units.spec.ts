@@ -245,6 +245,7 @@ describe("migrations", () => {
         "console.stitch_pulls",
         "console.stitch_reviews",
         "console.tool_keys",
+        "console.tool_switches",
         "console.uptime_checks",
         "console_meta.migrations",
       ]);

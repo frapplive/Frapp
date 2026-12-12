@@ -18,7 +18,7 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 const ALL_PROJECTS = [{ slug: "frapp-api" }, { slug: "frapp-web" }, { slug: "frapp-mobile" }];
 
 /** Sentry, PostHog and Vercel as the console calls them: a key is good when it is the one given here. */
-function providers(answers: { sentry?: (key: string) => Response; posthog?: (key: string) => Response; vercel?: (key: string) => Response } = {}) {
+function providers(answers: { sentry?: (key: string) => Response; posthog?: (key: string) => Response; vercel?: (key: string) => Response; reads?: (url: URL) => Response | null } = {}) {
   const calls: { url: string; auth: string; redirect: RequestRedirect | undefined; method?: string; body?: string }[] = [];
   const answer = (url: URL, init?: RequestInit): Response | null => {
     const auth = new Headers(init?.headers).get("authorization") ?? "";
@@ -31,6 +31,9 @@ function providers(answers: { sentry?: (key: string) => Response; posthog?: (key
       calls.push({ url: url.href, auth, redirect: init?.redirect });
       return answers.posthog ? answers.posthog(key) : key === POSTHOG_KEY ? json(200, { results: [{ id: 1, name: "Frapp" }] }) : json(401, { detail: "Invalid key" });
     }
+    // The reads the agents' read tools need, which a passing test also tries (#7762): each answers unless a test says otherwise.
+    const read = /\/(stats_v2|issues|events\/latest|query)\/$/.test(url.pathname) ? (answers.reads?.(url) ?? (url.pathname.endsWith("/issues/") ? json(200, [{ id: "6001" }]) : json(200, {}))) : null;
+    if (read) return read;
     if (url.href === VERCEL_QUERY && init?.method === "POST") {
       calls.push({ url: url.href, auth, redirect: init.redirect, method: init.method, body: String(init.body) });
       return answers.vercel ? answers.vercel(key) : key === VERCEL_KEY ? json(200, { data: [], summary: [] }) : json(403, { error: { code: "forbidden" } });
@@ -96,12 +99,21 @@ describe("a provider key", () => {
     for (const tested of [refused]) expect(JSON.stringify(tested)).not.toContain(vercel.key);
   });
 
-  it("is tested with one read call that follows no redirect", async () => {
+  it("is tested with one read call that follows no redirect, then the read tools' reads", async () => {
     const { calls, fetchImpl } = providers();
-    expect(await testCall("sentry", sentryInput(), fetchImpl)).toEqual({ ok: true, found: "Sees frapp-api, frapp-web, frapp-mobile" });
+    expect(await testCall("sentry", sentryInput(), fetchImpl)).toEqual({ ok: true, found: "Sees frapp-api, frapp-web, frapp-mobile; reads errors, events and volume" });
     expect(calls).toEqual([{ url: "https://sentry.io/api/0/organizations/frapp-live/projects/", auth: `Bearer ${SENTRY_KEY}`, redirect: "error" }]);
-    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "eu.posthog.com" }, fetchImpl)).toEqual({ ok: true, found: "Sees Frapp" });
+    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "eu.posthog.com" }, fetchImpl)).toEqual({ ok: true, found: "Sees Frapp; runs queries" });
     expect(calls[1]?.url).toBe("https://eu.posthog.com/api/projects/");
+  });
+
+  it("says what the read tools can't read with a key that passed, and keeps it (#7762)", async () => {
+    const refused = providers({ reads: (url) => (url.pathname.endsWith("/stats_v2/") || url.pathname.endsWith("/query/") ? json(403, {}) : url.pathname.endsWith("/latest/") ? json(404, {}) : null) });
+    expect(await testCall("sentry", sentryInput(), refused.fetchImpl)).toEqual({
+      ok: true,
+      found: "Sees frapp-api, frapp-web, frapp-mobile; can't read volume (HTTP 403): give it Organization: Read; can't read events (HTTP 404)",
+    });
+    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "us.posthog.com" }, refused.fetchImpl)).toEqual({ ok: true, found: "Sees Frapp; can't run queries (HTTP 403): give it query:read" });
   });
 
   it("fails its test with the provider's answer: a refused key, a missing project, a redirect", async () => {

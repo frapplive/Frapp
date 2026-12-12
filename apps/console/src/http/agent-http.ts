@@ -13,6 +13,7 @@
  * behind the console's own sign-in.
  */
 
+import type { ProviderReads } from "../tool-kit.js";
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -77,6 +78,8 @@ async function liveForSomeoneElse(db: Db, id: number, githubId: number): Promise
 export interface DoorHost {
   config: ConsoleConfig;
   db: Db;
+  /** The keys the read tools read Sentry and PostHog with (tool-kit.ts `ProviderReads`, #7762); absent where the console holds none. */
+  reads?: ProviderReads;
   now(): Date;
   log(line: string): void;
   fetchImpl: typeof fetch;
@@ -159,6 +162,7 @@ export function createDoor(host: DoorHost) {
         queue: host.queue,
         cards: host.cards,
         staging: host.staging ?? (() => null),
+        ...(host.reads ? { reads: host.reads } : {}),
       };
     },
   };
