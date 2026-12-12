@@ -507,6 +507,7 @@ describe('BillingService', () => {
       mockChapterRepo.findById.mockResolvedValue({
         ...baseChapter,
         stripe_customer_id: null,
+        subscription_status: 'incomplete',
         synthetic: true,
       });
 
@@ -517,7 +518,7 @@ describe('BillingService', () => {
           successUrl: 'http://localhost:3000/success',
           cancelUrl: 'http://localhost:3000/cancel',
         }),
-      ).rejects.toThrow();
+      ).rejects.toThrow('This chapter cannot be billed.');
       expect(mockBillingProvider.createCustomer).not.toHaveBeenCalled();
       expect(mockChapterRepo.update).not.toHaveBeenCalled();
     });

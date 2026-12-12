@@ -20,7 +20,8 @@
 // 5. Walk the candidate as a signed-in member and officer of the made-up
 //    deploy-walk chapter (deploy-walk.mjs, #7640): an app open, a message
 //    sent, read back and deleted, and a permission each way. A failure drops
-//    the tag and stops, as in 4.
+//    the tag and stops, as in 4. On a database the walk's migration hasn't
+//    reached (an older commit's deploy) it skips with a warning.
 // 6. Move all traffic to the new revision, dropping the tag. The workflow's
 //    next step checks the API host serves the commit.
 //

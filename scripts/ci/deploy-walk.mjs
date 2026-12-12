@@ -16,16 +16,25 @@
 // can sign in as them between runs.
 //
 // ── The walk ────────────────────────────────────────────────────────────────
-// 1. `deploy_walk_reset()`: clear anything a run that died midway left.
-// 2. Make sure both accounts exist (GoTrue admin API, confirmed, no mail),
-//    then `deploy_walk_enroll()` gives them their profile and one membership.
+// 1. `deploy_walk_reset()`: clear anything a run that died midway left. A
+//    database without the function (the deployed commit predates the
+//    migration, while the walk runs from the trusted ref) skips the walk with
+//    a warning rather than fail a deploy the walk can't judge.
+// 2. Read the walk's accounts (`deploy_walk_accounts()`); set each one's
+//    password, or create it (GoTrue admin API, confirmed, no mail) when its
+//    slot is empty or its account is gone. An address someone else already
+//    holds fails the walk: it never adopts an account it didn't make.
+//    `deploy_walk_enroll()` then records them and gives each its profile and
+//    one membership.
 // 3. Sign each in with a password grant, so the real access-token hook runs,
 //    and check the token names the walk chapter.
 // 4. As the member: the app open (`/v1/bootstrap`), the channel list, a
 //    channel's messages; post a message, read it back, delete it.
 // 5. Permissions: the officer reads an officer-only route (200); the member
 //    is refused it (403) and can't read the officers' channel.
-// 6. Always, pass or fail: reset again and scramble both passwords.
+// 6. Always, pass or fail, on a budget of its own: reset again, sign both
+//    people out everywhere, and scramble both passwords. A walk that passed
+//    but couldn't clean up fails: it would leave rows behind.
 //
 // Every request has its own timeout and the whole walk is bounded, so a
 // candidate that hangs fails here rather than holding the deploy.
@@ -45,6 +54,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 
 import { requireEnv } from "./lib/env.mjs";
+import { decodeJwtPayload } from "./lib/jwt.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 
 export const WALK_CHAPTER_ID = "d0e9a1c0-0000-4000-8000-000000000001";
@@ -54,6 +64,7 @@ export const WALK_ACCOUNTS = Object.freeze({
   officer: "deploy-walk-officer@frapp.invalid",
   member: "deploy-walk-member@frapp.invalid",
 });
+const SLOTS = ["officer", "member"];
 /** Sections an app open can't do without (apps/api/src/application/services/bootstrap.service.ts). */
 export const BOOTSTRAP_REQUIRED = Object.freeze([
   "user",
@@ -62,22 +73,12 @@ export const BOOTSTRAP_REQUIRED = Object.freeze([
 ]);
 export const REQUEST_TIMEOUT_MS = 20_000;
 export const WALK_TIMEOUT_MS = 2 * 60 * 1000;
+/** The clean-up's own budget, so a walk that ran out of time still cleans up. */
+export const CLEANUP_TIMEOUT_MS = 60 * 1000;
 
 /** A password nobody holds: 32 random bytes, used for one run. */
 export function randomPassword() {
   return randomBytes(32).toString("base64url");
-}
-
-/** The candidate's API origin from its `/health` URL. */
-export function apiOriginFromHealthUrl(healthUrl) {
-  return new URL(healthUrl).origin;
-}
-
-/** The claims of a JWT, unverified: only to read what the hook wrote. */
-export function jwtClaims(token) {
-  const part = String(token).split(".")[1];
-  if (!part) throw new Error("The sign-in answered no access token.");
-  return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
 }
 
 /** A step's own verdict, as against a bug in the walk. */
@@ -88,7 +89,7 @@ class WalkFailure extends Error {}
  * write could double it), answering status and parsed body. Never logs a
  * request body or a header, which carry passwords and tokens.
  */
-function makeRequester({ fetchImpl, deadline, now }) {
+function makeRequester({ fetchImpl, deadline, now, what: budget }) {
   return async function request(
     what,
     url,
@@ -96,7 +97,7 @@ function makeRequester({ fetchImpl, deadline, now }) {
   ) {
     const left = deadline - now();
     if (left <= 0)
-      throw new WalkFailure(`The walk ran out of time before: ${what}.`);
+      throw new WalkFailure(`The ${budget} ran out of time before: ${what}.`);
     let response;
     try {
       response = await fetchImpl(url, {
@@ -136,18 +137,23 @@ function expectStatus(what, answer, allowed) {
   return answer.json;
 }
 
-/** Calls the walk's two database functions through PostgREST with the service role. */
+/** PostgREST's answer for a function the database doesn't have. */
+function isMissingFunction(answer) {
+  return answer.status === 404 && answer.json?.code === "PGRST202";
+}
+
+/** The Supabase calls the walk makes, all with the service role but the sign-ins and sign-outs. */
 function supabaseAdmin({ request, supabaseUrl, serviceRoleKey }) {
   const headers = {
     apikey: serviceRoleKey,
     Authorization: `Bearer ${serviceRoleKey}`,
   };
   return {
-    rpc: (fn) =>
+    rpc: (fn, args = {}) =>
       request(`${fn}()`, `${supabaseUrl}/rest/v1/rpc/${fn}`, {
         method: "POST",
         headers,
-        body: {},
+        body: args,
       }),
     createUser: (email, password) =>
       request(`creating ${email}`, `${supabaseUrl}/auth/v1/admin/users`, {
@@ -171,38 +177,61 @@ function supabaseAdmin({ request, supabaseUrl, serviceRoleKey }) {
           body: { email, password },
         },
       ),
+    signOut: (token, what) =>
+      request(what, `${supabaseUrl}/auth/v1/logout?scope=global`, {
+        method: "POST",
+        headers: { apikey: serviceRoleKey, Authorization: `Bearer ${token}` },
+      }),
   };
 }
 
-async function reset(admin) {
-  const answer = expectStatus(
-    "deploy_walk_reset()",
-    await admin.rpc("deploy_walk_reset"),
-    [200],
-  );
-  const refused = answer?.refused ?? [];
+function resetVerdict(answer) {
+  const result = expectStatus("deploy_walk_reset()", answer, [200]);
+  const refused = result?.refused ?? [];
   if (refused.length > 0) {
     throw new WalkFailure(
       `deploy_walk_reset() could not empty: ${refused.join(", ")}. The walk chapter holds leftover rows.`,
     );
   }
-  return answer?.deleted ?? 0;
-}
-
-/** Creates the account if it's missing. GoTrue answers 422 `email_exists` for one that exists. */
-async function ensureAccount(admin, email) {
-  const answer = await admin.createUser(email, randomPassword());
-  if (answer.status === 200 || answer.status === 201) return;
-  if (
-    answer.status === 422 &&
-    /email_exists|already been registered|already registered/i.test(answer.text)
-  )
-    return;
-  expectStatus(`creating ${email}`, answer, [200, 201]);
+  return result?.deleted ?? 0;
 }
 
 /**
- * Walks the candidate. Resolves with what it did; throws on the first
+ * The account in `slot`, with `password` set: the one the walk made, or a new
+ * one when it has none or its account is gone. Answers its id.
+ */
+async function accountWithPassword(admin, slot, knownId, password) {
+  if (knownId) {
+    const set = await admin.setPassword(
+      knownId,
+      password,
+      `setting the ${slot}'s password`,
+    );
+    if (set.status === 200) return knownId;
+    if (set.status !== 404)
+      expectStatus(`setting the ${slot}'s password`, set, [200]);
+  }
+  const email = WALK_ACCOUNTS[slot];
+  const created = await admin.createUser(email, password);
+  if (
+    created.status === 422 &&
+    /email_exists|already been registered|already registered/i.test(
+      created.text,
+    )
+  ) {
+    throw new WalkFailure(
+      `An account with ${email} exists that the walk didn't make, so it won't use it. ` +
+        "A person deletes that account in this project's Supabase Auth; the next deploy then makes its own.",
+    );
+  }
+  const user = expectStatus(`creating ${email}`, created, [200, 201]);
+  if (!user?.id) throw new WalkFailure(`Creating ${email} answered no id.`);
+  return user.id;
+}
+
+/**
+ * Walks the candidate. Resolves `{ status: "success" }`, or `{ status:
+ * "skipped" }` when the database has no walk yet; throws on the first
  * failure, after cleaning up. `logger` gets one line per step and never a
  * password or a token.
  */
@@ -216,59 +245,84 @@ export async function runDeployWalk({
   makePassword = randomPassword,
   label = "Deploy walk",
 }) {
-  const deadline = now() + WALK_TIMEOUT_MS;
-  const request = makeRequester({ fetchImpl, deadline, now });
-  const admin = supabaseAdmin({
-    request,
-    supabaseUrl: supabaseUrl.replace(/\/+$/, ""),
-    serviceRoleKey,
+  const base = supabaseUrl.replace(/\/+$/, "");
+  const request = makeRequester({
+    fetchImpl,
+    deadline: now() + WALK_TIMEOUT_MS,
+    now,
+    what: "walk",
   });
+  const admin = supabaseAdmin({ request, supabaseUrl: base, serviceRoleKey });
   const api = apiOrigin.replace(/\/+$/, "");
   const log = (line) => logger.log?.(`[${label}] ${line}`);
-  let ids = null;
+  const ids = {};
+  const tokens = {};
+  let walked = false;
 
   try {
-    const leftover = await reset(admin);
+    const first = await admin.rpc("deploy_walk_reset");
+    if (isMissingFunction(first)) {
+      // The trusted ref's walk, against a database migrated to an older
+      // commit. Once a commit with the migration has deployed, it's there.
+      logger.log?.(
+        `::warning::[${label}] This database has no deploy walk yet (migration 20261212010159 isn't applied), so the walk was skipped.`,
+      );
+      return { status: "skipped" };
+    }
+    const leftover = resetVerdict(first);
     log(
       leftover > 0
         ? `Cleared ${leftover} rows a run before this one left.`
         : "Nothing left from an earlier run.",
     );
 
-    for (const email of Object.values(WALK_ACCOUNTS))
-      await ensureAccount(admin, email);
-    ids = expectStatus(
+    const known =
+      expectStatus(
+        "deploy_walk_accounts()",
+        await admin.rpc("deploy_walk_accounts"),
+        [200],
+      ) ?? {};
+    const passwords = {};
+    for (const slot of SLOTS) {
+      passwords[slot] = makePassword();
+      ids[slot] = await accountWithPassword(
+        admin,
+        slot,
+        known[slot],
+        passwords[slot],
+      );
+    }
+    const enrolled = expectStatus(
       "deploy_walk_enroll()",
-      await admin.rpc("deploy_walk_enroll"),
+      await admin.rpc("deploy_walk_enroll", {
+        p_officer: ids.officer,
+        p_member: ids.member,
+      }),
       [200],
     );
-    if (!ids?.officer || !ids?.member)
-      throw new WalkFailure("deploy_walk_enroll() named no accounts.");
-
-    const tokens = {};
-    for (const slot of ["officer", "member"]) {
-      const password = makePassword();
-      expectStatus(
-        `setting the ${slot}'s password`,
-        await admin.setPassword(
-          ids[slot],
-          password,
-          `setting the ${slot}'s password`,
-        ),
-        [200],
+    if (enrolled?.officer !== ids.officer || enrolled?.member !== ids.member) {
+      throw new WalkFailure(
+        "deploy_walk_enroll() recorded other accounts than the walk's.",
       );
+    }
+
+    for (const slot of SLOTS) {
       const session = expectStatus(
         `signing in the ${slot}`,
-        await admin.signIn(WALK_ACCOUNTS[slot], password),
+        await admin.signIn(WALK_ACCOUNTS[slot], passwords[slot]),
         [200],
       );
-      const claims = jwtClaims(session?.access_token);
+      const claims = decodeJwtPayload(String(session?.access_token ?? ""));
+      if (!claims)
+        throw new WalkFailure(
+          `The ${slot}'s sign-in answered no access token.`,
+        );
+      tokens[slot] = session.access_token;
       if (claims.active_chapter_id !== WALK_CHAPTER_ID) {
         throw new WalkFailure(
           `The ${slot}'s token names chapter ${claims.active_chapter_id ?? "none"}, not the walk chapter.`,
         );
       }
-      tokens[slot] = session.access_token;
     }
     log("Both people signed in; their tokens name the walk chapter.");
 
@@ -281,14 +335,14 @@ export async function runDeployWalk({
         headers: as(slot),
       });
 
-    // The app open.
+    // The app open. A section is `null` when its read failed
+    // (BootstrapService), so every one must have answered, and the ones an
+    // app open needs must be there at all.
     const boot = expectStatus(
       "GET /bootstrap as the member",
       await get("member", "/bootstrap"),
       [200],
     );
-    // A section is `null` when its read failed (BootstrapService), so every
-    // one must have answered, and the chat ones must be there at all.
     const failed = Object.entries(boot ?? {})
       .filter(([, value]) => value === null)
       .map(([name]) => name);
@@ -312,10 +366,11 @@ export async function runDeployWalk({
       throw new WalkFailure(
         "The member's channel list is missing the walk channel.",
       );
-    if (channelIds.includes(WALK_OFFICERS_CHANNEL_ID))
+    if (channelIds.includes(WALK_OFFICERS_CHANNEL_ID)) {
       throw new WalkFailure(
         "The member's channel list shows the officers' channel.",
       );
+    }
     expectStatus(
       "GET a channel's messages as the member",
       await get("member", `/channels/${WALK_CHANNEL_ID}/messages`),
@@ -387,39 +442,103 @@ export async function runDeployWalk({
     log(
       "The officer read an officer-only route; the member was refused it and the officers' channel.",
     );
-    return { status: "success" };
+    walked = true;
   } catch (error) {
-    throw new Error(`${label} failed: ${error.message}`, { cause: error });
-  } finally {
-    await cleanUp({ admin, ids, log });
+    const problems = await cleanUp({
+      fetchImpl,
+      now,
+      base,
+      serviceRoleKey,
+      ids,
+      tokens,
+      log,
+    });
+    const also =
+      problems.length > 0 ? ` Clean-up also: ${problems.join(" ")}` : "";
+    throw new Error(`${label} failed: ${error.message}${also}`, {
+      cause: error,
+    });
   }
+
+  const problems = await cleanUp({
+    fetchImpl,
+    now,
+    base,
+    serviceRoleKey,
+    ids,
+    tokens,
+    log,
+  });
+  if (walked && problems.length > 0) {
+    throw new Error(
+      `${label} failed: the walk passed, but its clean-up didn't: ${problems.join(" ")}`,
+    );
+  }
+  return { status: "success" };
 }
 
-/** Always runs. A cleanup failure is logged; the next run's first reset clears what it left. */
-async function cleanUp({ admin, ids, log }) {
+/**
+ * Runs pass or fail, on its own budget so a walk that ran out of time still
+ * cleans up: reset, sign both people out everywhere, scramble both
+ * passwords. Answers what it couldn't do; the next run's first reset clears
+ * any rows left.
+ */
+async function cleanUp({
+  fetchImpl,
+  now,
+  base,
+  serviceRoleKey,
+  ids,
+  tokens,
+  log,
+}) {
+  const request = makeRequester({
+    fetchImpl,
+    deadline: now() + CLEANUP_TIMEOUT_MS,
+    now,
+    what: "clean-up",
+  });
+  const admin = supabaseAdmin({ request, supabaseUrl: base, serviceRoleKey });
+  const problems = [];
   try {
-    const removed = await reset(admin);
+    const removed = resetVerdict(await admin.rpc("deploy_walk_reset"));
     log(`Removed the ${removed} rows this run wrote.`);
   } catch (error) {
-    log(`Could not clean up (${error.message}); the next run clears it first.`);
+    problems.push(`Could not clean up (${error.message})`);
   }
-  if (!ids) return;
-  for (const slot of ["officer", "member"]) {
-    if (!ids[slot]) continue;
-    try {
-      const answer = await admin.setPassword(
-        ids[slot],
-        randomPassword(),
-        `scrambling the ${slot}'s password`,
-      );
-      if (answer.status !== 200)
-        log(
-          `Could not scramble the ${slot}'s password (HTTP ${answer.status}).`,
+  for (const slot of SLOTS) {
+    if (tokens[slot]) {
+      try {
+        const out = await admin.signOut(
+          tokens[slot],
+          `signing the ${slot} out`,
         );
-    } catch (error) {
-      log(`Could not scramble the ${slot}'s password (${error.message}).`);
+        if (out.status !== 204 && out.status !== 200)
+          problems.push(`Could not sign the ${slot} out (HTTP ${out.status}).`);
+      } catch (error) {
+        problems.push(`Could not sign the ${slot} out (${error.message})`);
+      }
+    }
+    if (ids[slot]) {
+      try {
+        const set = await admin.setPassword(
+          ids[slot],
+          randomPassword(),
+          `scrambling the ${slot}'s password`,
+        );
+        if (set.status !== 200)
+          problems.push(
+            `Could not scramble the ${slot}'s password (HTTP ${set.status}).`,
+          );
+      } catch (error) {
+        problems.push(
+          `Could not scramble the ${slot}'s password (${error.message})`,
+        );
+      }
     }
   }
+  for (const problem of problems) log(problem);
+  return problems;
 }
 
 // ── CLI entry ───────────────────────────────────────────────────────────────

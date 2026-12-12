@@ -808,6 +808,8 @@ jobs:
       # candidate is walked as a signed-in member and officer of the made-up
       # deploy-walk chapter (deploy-walk.mjs, #7640), with the SUPABASE_URL
       # and SUPABASE_SERVICE_ROLE_KEY the Infisical injection put in the env.
+      # The walk needs its migration, which an older commit's run hasn't
+      # applied; on such a database it skips with a warning.
       - name: Deploy the API to Cloud Run
         id: cloud-run
         if: (inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only')
