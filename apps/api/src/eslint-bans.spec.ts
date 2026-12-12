@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
@@ -34,10 +34,13 @@ interface LintMessage {
 }
 
 /** Every `frapp/*` report for `text`, by line. Throws on a parse failure. */
-function frappReports(text: string): Map<number, string[]> {
+function frappReports(
+  text: string,
+  asPath: string = AS_PATH,
+): Map<number, string[]> {
   const run = spawnSync(
     process.execPath,
-    [ESLINT_BIN, '--stdin', '--stdin-filename', AS_PATH, '-f', 'json'],
+    [ESLINT_BIN, '--stdin', '--stdin-filename', asPath, '-f', 'json'],
     { cwd: API_ROOT, input: text, encoding: 'utf8', maxBuffer: 1 << 26 },
   );
   if (!run.stdout) throw new Error(`eslint produced no output: ${run.stderr}`);
@@ -58,6 +61,14 @@ const LOGGER_EXTRA = 'frapp/no-throwable-logger-extra';
 const WARN_STACK = 'frapp/no-logger-warn-stack';
 const COERCION = 'frapp/no-hand-rolled-error-coercion';
 const AUDIT_WRITER = 'frapp/chapter-audit-log-one-writer';
+const BARE_ERROR = 'frapp/no-bare-error-throw';
+const NEST_EXCEPTION = 'frapp/no-nest-exception-in-core';
+
+/**
+ * The errors bans (#7760) cover `application/` and friends, not `main.ts`, so
+ * their fixtures are linted as a real service that is not on the baseline.
+ */
+const AS_SERVICE = 'src/application/services/ai-run-registry.ts';
 
 /**
  * One statement per entry, each with the rule it must trip. These are the
@@ -158,6 +169,28 @@ function fixture(statements: string[]): { text: string; lineOf: number[] } {
   };
 }
 
+/** The errors bans' fixtures: whole files, since one is an import. */
+const ERRORS_MUST_FIRE: Array<[rule: string, text: string, line: number]> = [
+  [BARE_ERROR, "throw new Error('x');\n", 1],
+  [BARE_ERROR, "throw Error('x');\n", 1],
+  [
+    NEST_EXCEPTION,
+    "import { NotFoundException } from '@nestjs/common';\nvoid NotFoundException;\n",
+    1,
+  ],
+  [
+    NEST_EXCEPTION,
+    "import { Injectable, HttpException as H } from '@nestjs/common';\nvoid Injectable;\nvoid H;\n",
+    1,
+  ],
+];
+
+const ERRORS_MUST_PASS: string[] = [
+  "import { InvariantError, NotFoundError } from '#domain/errors/domain-error';\nthrow new InvariantError('x');\nvoid NotFoundError;\n",
+  "import { Injectable, Logger, HttpStatus } from '@nestjs/common';\nvoid Injectable;\nvoid Logger;\nvoid HttpStatus;\n",
+  "const e = new Error('kept as a value, not thrown');\nvoid e;\n",
+];
+
 describe('frapp/* lint bans still fire (#3269)', () => {
   // One lint run per fixture: typed linting costs seconds to start.
   jest.setTimeout(120_000);
@@ -195,5 +228,47 @@ describe('frapp/* lint bans still fire (#3269)', () => {
     );
     const rules = [...frappReports(repository).values()].flat();
     expect(rules).toContain(AUDIT_WRITER);
+  });
+
+  it.each(ERRORS_MUST_FIRE)(
+    '%s fires on its fixture (#7760)',
+    (rule, text, line) => {
+      expect(frappReports(text, AS_SERVICE).get(line) ?? []).toContain(rule);
+    },
+  );
+
+  it.each(ERRORS_MUST_PASS)(
+    'the errors bans leave a legitimate file alone: %s',
+    (text) => {
+      expect([...frappReports(text, AS_SERVICE).values()].flat()).toEqual([]);
+    },
+  );
+});
+
+/**
+ * The Nest-exception baseline only shrinks (#7760, plan 353). A converted
+ * file must leave it, or the ban would never start covering that file again.
+ */
+describe('nest-exception-baseline.json', () => {
+  const { files } = JSON.parse(
+    readFileSync(join(API_ROOT, 'nest-exception-baseline.json'), 'utf8'),
+  ) as { files: string[] };
+  const NEST_EXCEPTION_IMPORT =
+    /import\s*(?:type\s*)?\{[^}]*\b\w*Exception\b[^}]*\}\s*from\s*'@nestjs\/common'/;
+
+  it('lists each file once, sorted', () => {
+    expect(files).toEqual([...new Set(files)].sort());
+  });
+
+  it('lists only files that still import a Nest exception', () => {
+    const stale = files.filter((file) => {
+      const path = join(API_ROOT, file);
+      return (
+        !existsSync(path) ||
+        !NEST_EXCEPTION_IMPORT.test(readFileSync(path, 'utf8'))
+      );
+    });
+    // A file here was converted or deleted: remove it from the baseline.
+    expect(stale).toEqual([]);
   });
 });

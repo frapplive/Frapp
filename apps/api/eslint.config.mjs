@@ -4,6 +4,7 @@ import eslint from '@eslint/js';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
+import { readFileSync } from 'node:fs';
 import tseslint from 'typescript-eslint';
 
 // Pattern bans, one rule name each. Every rule below is the core
@@ -20,8 +21,24 @@ const frapp = {
     'no-throwable-logger-extra': restrictedSyntax,
     'no-hand-rolled-error-coercion': restrictedSyntax,
     'no-logger-warn-stack': restrictedSyntax,
+    'no-bare-error-throw': restrictedSyntax,
+    'no-nest-exception-in-core': restrictedSyntax,
   },
 };
+
+/**
+ * The files that still import a Nest exception where only domain errors
+ * belong (#7760, plan 353). It only shrinks: a file leaves it when it is
+ * converted, `domain-errors-baseline.spec.ts` fails on an entry that no
+ * longer imports one, and the series ends by deleting it. Adding a file to
+ * it is never the fix for a new import.
+ */
+const NEST_EXCEPTION_BASELINE = JSON.parse(
+  readFileSync(
+    new URL('./nest-exception-baseline.json', import.meta.url),
+    'utf8',
+  ),
+).files;
 
 /** `logger.<level>(…)` / `this.logger.<level>(…)`, any receiver ending in `logger`. */
 const loggerCall = (levels) =>
@@ -75,7 +92,7 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-call': 'warn',
       '@typescript-eslint/no-base-to-string': 'warn',
       'no-empty': ['error', { allowEmptyCatch: true }],
-      "prettier/prettier": ["error", { endOfLine: "auto" }],
+      'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
   // Response-schema rule: every controller method must declare the response type
@@ -199,6 +216,49 @@ export default tseslint.config(
           message:
             "Don't hand-roll `x instanceof Error ? x.stack : String(x)` (#2460): a non-Error throwable (a raw PostgREST record, a Realtime err, an allSettled reason) renders as `[object Object]`. Use logThrowable() for a log line and toReportableError(x).message for any other string.",
         })),
+      ],
+    },
+  },
+  // Errors (#7760, plan 353; `spec/engineering.md` § 3). A service refuses
+  // with a domain error from `domain/errors/domain-error.ts`, and a broken
+  // assumption is an `InvariantError`, so a bare `Error` says nothing a
+  // reader can act on. Guards, pipes, middleware and the filter are Nest's
+  // HTTP edge and keep Nest's exceptions; everything inside it throws domain
+  // errors, which the filter maps to a status in one table.
+  {
+    files: ['src/application/**/*.ts', 'src/interface/**/*.ts'],
+    ignores: ['**/*.spec.ts'],
+    rules: {
+      'frapp/no-bare-error-throw': [
+        'error',
+        ...[
+          "ThrowStatement > NewExpression.argument[callee.name='Error']",
+          "ThrowStatement > CallExpression.argument[callee.name='Error']",
+        ].map((selector) => ({
+          selector,
+          message:
+            "Don't throw a bare Error here (#7760): refuse with a domain error from #domain/errors/domain-error (NotFoundError, InvalidInputError, …), or throw InvariantError for a broken assumption in our own code.",
+        })),
+      ],
+    },
+  },
+  {
+    files: [
+      'src/application/**/*.ts',
+      'src/domain/**/*.ts',
+      'src/infrastructure/**/*.ts',
+      'src/interface/controllers/**/*.ts',
+    ],
+    ignores: ['**/*.spec.ts', ...NEST_EXCEPTION_BASELINE],
+    rules: {
+      'frapp/no-nest-exception-in-core': [
+        'error',
+        {
+          selector:
+            "ImportDeclaration[source.value='@nestjs/common'] > ImportSpecifier[imported.name=/Exception$/]",
+          message:
+            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): the status lives in one table in the exception filter. Only guards, pipes, middleware and the filter use Nest's exceptions. `node scripts/codemods/domain-errors.mjs <file>` converts a file.",
+        },
       ],
     },
   },

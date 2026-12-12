@@ -21,6 +21,7 @@ import {
   AiRunWorkerService,
   handlerView,
 } from '../workers/ai-run-worker.service';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /** The refusal every AI run route gives while `AI_ENABLED` is off. */
 function aiNotAvailable(): NotFoundException {
@@ -94,22 +95,22 @@ export class AiRunService {
 
     const handler = this.registry.get(request.kind);
     if (!handler) {
-      throw new Error(
+      throw new InvariantError(
         `No handler is registered for AI run kind "${request.kind}"`,
       );
     }
     if (!AI_RUN_DEDUPE_KEY.test(request.dedupeKey)) {
-      throw new Error(
+      throw new InvariantError(
         `AI run dedupe key for "${request.kind}" must be built from ids (letters, digits, ":", "_", ".", "-")`,
       );
     }
     if (!isAiRunRef(request.input)) {
-      throw new Error(
+      throw new InvariantError(
         `AI run input for "${request.kind}" must hold ids and counts only, never text`,
       );
     }
     if (handler.actsForMember && !request.actingUserId) {
-      throw new Error(
+      throw new InvariantError(
         `AI run kind "${request.kind}" reads as a member and needs an acting member`,
       );
     }

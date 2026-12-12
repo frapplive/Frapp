@@ -73,6 +73,7 @@ import {
   ChapterAuditLogService,
   type AuditDiff,
 } from './chapter-audit-log.service';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /** `target_type` of the rows the Roles tab's writers record (#2599). */
 const AUDIT_TARGET_TYPE = 'role';
@@ -1380,7 +1381,7 @@ export class RbacService {
       if (!definition) {
         // `permissions.spec.ts` pins the two lists together, so this is a
         // build that skipped its tests.
-        throw new Error(`Permission ${value} has no registry entry`);
+        throw new InvariantError(`Permission ${value} has no registry entry`);
       }
       return {
         key,

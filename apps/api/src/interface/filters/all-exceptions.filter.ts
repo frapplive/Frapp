@@ -7,6 +7,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import { errorCodeOf, errorMessagesOf } from '#domain/utils/error-code';
+import { DomainError } from '#domain/errors/domain-error';
+import { httpExceptionFor } from './domain-error-status';
 import * as Sentry from '@sentry/nestjs';
 import { httpStatusClass, isPseudonymHex } from '@repo/observability';
 import type { ApiErrorResponseDto } from '../dtos/api-error.dto';
@@ -120,6 +122,10 @@ function extractCode(exception: HttpException): string | undefined {
  *    seam so a controller `NotFoundException` is not emitted twice.
  *  - **Every status** → the response body, one `ApiErrorResponseDto`. Its
  *    contract, `code` included, is `spec/architecture/README.md` § 10.
+ *
+ * A `DomainError` from a service (`domain/errors/domain-error.ts`) is read
+ * through the Nest exception it stands for (`domain-error-status.ts`), so it
+ * takes every branch above exactly as that exception would.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -141,18 +147,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }>();
     const request = ctx.getRequest<RequestContext>();
 
-    const status =
-      exception instanceof HttpException
-        ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+    // A service's refusal (#7760) is read through the Nest exception it
+    // stands for, so its status, message and code come from the one path.
+    // `exception` itself still goes to the log, Sentry and the auth-failure
+    // reader below: its stack is the service's.
+    const http =
+      exception instanceof DomainError
+        ? httpExceptionFor(exception)
+        : exception instanceof HttpException
+          ? exception
+          : undefined;
 
-    const message =
-      exception instanceof HttpException
-        ? extractMessage(exception)
-        : 'Internal server error';
+    const status = http ? http.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
 
-    const code =
-      exception instanceof HttpException ? extractCode(exception) : undefined;
+    const message = http ? extractMessage(http) : 'Internal server error';
+
+    const code = http ? extractCode(http) : undefined;
 
     const requestId = request.requestId ?? getRequestId() ?? 'unknown';
 

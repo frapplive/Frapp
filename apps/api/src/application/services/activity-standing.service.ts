@@ -24,6 +24,7 @@ import {
 import { RbacService } from './rbac.service';
 import { ServiceEntryService } from './service-entry.service';
 import { StudyService } from './study.service';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /** The parts of the standing, as `unavailable` names them. */
 export const STANDING_SECTIONS = [
@@ -215,7 +216,8 @@ export class ActivityStandingService {
       );
     const sinceOrThrow = async (): Promise<Date | null> => {
       const result = await since;
-      if (!result.ok) throw new Error('Semester start could not be read');
+      if (!result.ok)
+        throw new InvariantError('Semester start could not be read');
       return result.value;
     };
 

@@ -114,6 +114,7 @@ const METRICS = [
   [3, "throws a bare Error (services, interface)", /throw new Error\(/, ["api"], (r) => /\/(application|interface)\//.test(r)],
   [3, "bare Error throws (occurrences)", /throw new Error\(/g, ["api"], (r) => /\/(application|interface)\//.test(r), true],
   [3, "throws a bare Error (anywhere in the API)", /throw new Error\(/, ["api"]],
+  [3, "throws a domain error (#7760)", /throw new (InvalidInput|Unauthenticated|NotAllowed|NotFound|Conflict|Gone|RateLimited|InternalFault|Upstream|Unavailable|Invariant)Error\(/, ["api"]],
   [3, "custom Error classes", /class \w+ extends Error\b/, ["api", "pkg"]],
   // 4 Access checks
   [4, "controllers", /@Controller\(/, ["api"]],

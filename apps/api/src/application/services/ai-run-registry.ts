@@ -9,6 +9,7 @@ import {
   AI_RUN_MAX_ATTEMPTS_CEILING,
   AI_RUN_MAX_TIMEOUT_MS,
 } from '#domain/utils/ai-runs';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /** What a handler is told about the run it is working on. */
 export type AiRunHandlerRun = Readonly<
@@ -164,19 +165,21 @@ export class AiRunRegistry {
 
   register(handler: AiRunHandler): void {
     if (!AI_RUN_KIND.test(handler.kind)) {
-      throw new Error(
+      throw new InvariantError(
         `AI run kind "${handler.kind}" must be snake_case, at most 48 characters`,
       );
     }
     if (this.handlers.has(handler.kind)) {
-      throw new Error(`AI run kind "${handler.kind}" is registered twice`);
+      throw new InvariantError(
+        `AI run kind "${handler.kind}" is registered twice`,
+      );
     }
     const max = handler.maxAttempts;
     if (
       max !== undefined &&
       (!Number.isInteger(max) || max < 1 || max > AI_RUN_MAX_ATTEMPTS_CEILING)
     ) {
-      throw new Error(
+      throw new InvariantError(
         `AI run kind "${handler.kind}" asks for ${max} tries; 1 to ${AI_RUN_MAX_ATTEMPTS_CEILING} are allowed`,
       );
     }
@@ -187,7 +190,7 @@ export class AiRunRegistry {
         timeout < 1000 ||
         timeout > AI_RUN_MAX_TIMEOUT_MS)
     ) {
-      throw new Error(
+      throw new InvariantError(
         `AI run kind "${handler.kind}" asks for a ${timeout} ms time limit; 1000 to ${AI_RUN_MAX_TIMEOUT_MS} ms are allowed`,
       );
     }

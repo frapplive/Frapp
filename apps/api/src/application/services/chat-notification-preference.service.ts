@@ -17,6 +17,7 @@ import {
 import type { ChatNotificationLevel } from '#domain/entities/chat-notification-preference.entity';
 import type { ChatChapterLevel } from '@repo/validation';
 import { resolveLevelWithSource } from './push-rules';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /**
  * A member's own chat notification levels: per channel (#296), per message
@@ -153,7 +154,7 @@ export class ChatNotificationPreferenceService {
     if (stored === undefined || stored === 'all') return { level: 'every' };
     if (stored === 'default') return { level: 'all' };
     if (stored === 'mentions') return { level: 'mentions' };
-    throw new Error(
+    throw new InvariantError(
       `chat-prefs: chapter row for user ${userId} holds '${stored}', ` +
         'which this API cannot report',
     );

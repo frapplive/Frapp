@@ -35,6 +35,7 @@ import {
 import { isAiEnabled } from '../../../config/ai-config';
 import { AiTelemetryService, type IAiTelemetry } from './ai-telemetry.service';
 import type { AiUnavailable } from './ai-gateway.service';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /** The recording is more than the task's vendor takes in one request. */
 interface AiTranscriptionUnsupported {
@@ -280,7 +281,9 @@ function entryOf(task: AiTranscriptionTaskName): TranscriptionCatalogEntry {
   const entry = aiCatalogEntry(task);
   if (entry.kind !== 'transcription') {
     // The task-name type already prevents this; a cast got past it.
-    throw new Error(`AI task ${task} is ${entry.kind}, not transcription`);
+    throw new InvariantError(
+      `AI task ${task} is ${entry.kind}, not transcription`,
+    );
   }
   return entry;
 }

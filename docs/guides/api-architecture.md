@@ -235,9 +235,9 @@ Clients must not use `instanceof Error` to read this body. `openapi-fetch` throw
 
 When adding new modules (the rule, and why a repository throws `SupabaseQueryError` while a service throws a domain error: [`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)):
 
-- Services throw domain errors, which the filter maps to a status (owner's decision on #7760, 2026-12-12). Until the domain error classes land (#7760's domain-errors series), services still throw Nest's `HttpException` subclasses (e.g. `BadRequestException`, `ForbiddenException`), and the series converts them all.
+- Services throw domain errors from `#domain/errors/domain-error` (`NotFoundError`, `NotAllowedError`, …), which the filter maps to a status in one table (owner's decision on #7760, 2026-12-12). Files on `apps/api/nest-exception-baseline.json` still throw Nest's `HttpException` subclasses until #7760's conversion reaches them.
 - When a client needs to tell this refusal apart from others with the same status, throw
-  `{ code, message }` (`new ForbiddenException({ code: 'chapter.module.disabled', message })`),
+  `{ code, message }` (`new NotAllowedError({ code: 'chapter.module.disabled', message })`),
   with a new code named per the contract above. A code, once shipped, is permanent.
 - Let unexpected errors bubble up to the exception filter so they're logged and reported.
 

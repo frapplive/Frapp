@@ -12,6 +12,7 @@ import {
   safeObjectFilename,
 } from '#domain/constants/storage';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
+import { InvariantError } from '#domain/errors/domain-error';
 
 /**
  * The upload-first proof flow service hours introduced
@@ -114,7 +115,7 @@ export async function mintChapterUpload(
  */
 export function uploadTokenOf(signedUrl: string): string {
   const token = new URL(signedUrl).searchParams.get('token');
-  if (!token) throw new Error('Signed upload link carries no token');
+  if (!token) throw new InvariantError('Signed upload link carries no token');
   return token;
 }
 
