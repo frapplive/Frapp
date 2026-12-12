@@ -102,7 +102,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useCurrentUser: () => ({ data: { id: "me" } }),
   // The hook has its own spec (`use-ask-cards.spec.tsx`).
-  useAskCards: () => hooks.cards,
+  useAskCards: () => ({
+    ends: new Map(),
+    retry: () => undefined,
+    ...hooks.cards,
+  }),
 }));
 // Who a task card is for reads the chapter as the task form does; here, the
 // roster above.

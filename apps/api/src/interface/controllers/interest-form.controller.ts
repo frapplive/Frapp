@@ -25,6 +25,7 @@ import { InterestFormService } from '../../application/services/interest-form.se
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { ChapterGuard } from '../guards/chapter.guard';
 import { PermissionsGuard } from '../guards/permissions.guard';
+import { clientAddress } from '../guards/custom-throttler.guard';
 import { RequirePermissions } from '../decorators/permissions.decorator';
 import { RequireModule } from '../decorators/module.decorator';
 import {
@@ -233,7 +234,7 @@ export class PublicInterestFormController {
     @Body() body: StartInterestFormCodeDto,
     @Req() request: RequestContext,
   ): Promise<InterestFormCodeSentDto> {
-    return this.forms.startCode(slug, body.email, request.ip);
+    return this.forms.startCode(slug, body.email, clientAddress(request));
   }
 
   @Post(':slug/verify')

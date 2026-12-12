@@ -31,9 +31,11 @@ import { InFlightLookups } from './in-flight-lookups';
  * **A write's handler reads afresh.** A `GET` or `HEAD` keeps its store to the
  * end. Any other method keeps it only through the guards:
  * `RequestReadsInterceptor` seals it before the handler runs, and from then on
- * every read goes to the database. So a handler that changes a membership or a
- * role and then reads it back is never handed the row as it was before its own
- * write.
+ * every read goes to the database unless the handler opens an explicit
+ * `runWithSharedReads` scope around a read-only phase (once that scope ends,
+ * reads go straight to the database again). So a handler that changes a
+ * membership or a role and then reads it back is never handed the row as it
+ * was before its own write.
  *
  * Code that runs outside a request (workers, crons, tests that build a service
  * by hand) has no store and reads straight through.
@@ -110,6 +112,10 @@ export function requestReadsActive(): boolean {
  * share one in-flight read. A failed read is forgotten, so a later caller in
  * the same request tries again.
  *
+ * When the request store is absent or sealed (for example, inside a `POST`
+ * handler's read-only fan-out wrapped in {@link runWithSharedReads}), falls
+ * back to the active shared-read scope before reading straight through.
+ *
  * Each caller gets its own copy (`structuredClone`), so one consumer mutating
  * a row cannot change what another sees.
  */
@@ -118,8 +124,10 @@ export async function readOncePerRequest<T>(
   read: () => Promise<T>,
 ): Promise<T> {
   const store = storage.getStore();
-  if (!store || store.sealed) return read();
-  return readOnceIn(store.reads, key, read);
+  if (store && !store.sealed) return readOnceIn(store.reads, key, read);
+  const shared = sharedScope.getStore();
+  if (shared) return readOnceIn(shared, key, read);
+  return read();
 }
 
 /**

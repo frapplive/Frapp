@@ -154,6 +154,10 @@ export const HUB_TOOLS: Tool[] = [
         ...(found.kind === "resume" && found.card !== undefined
           ? { card: found.card, resumes: found.resumes, resumes_start: found.resumes_start, plan: found.plan ?? null, branch: found.branch ?? null, pull: found.pull ?? null }
           : {}),
+        // A Stitch review (#7758): its pull request, the head it was started for, its lane, the paths that decided it, and the skills to load. Its steps name them.
+        ...(found.kind === "review" && found.pull !== undefined
+          ? { pull: found.pull, head_sha: found.head_sha ?? null, lane: found.lane, deciding: found.deciding ?? [], skills: found.skills ?? [] }
+          : {}),
         // A job (#7584): the scheduled job it runs and the skill its agent follows. Its steps name both.
         ...(found.kind === "job" && found.scheduled_job !== undefined ? { job: found.scheduled_job, skill: found.skill } : {}),
       };

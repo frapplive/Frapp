@@ -15,7 +15,8 @@ import {
   NotEquals,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
+import { splitIdList } from './id-list-query';
 import { IsRepeatRule } from '../decorators/is-repeat-rule.decorator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -30,6 +31,9 @@ import {
   TASK_SUGGESTION_AUDIENCES,
   TASK_TITLE_MAX_LENGTH,
   AI_SUGGESTION_DISMISS_REASONS,
+  ASK_CARD_STATES,
+  ASK_CARD_STATES_MAX,
+  type AskCardState,
   type AiSuggestionDismissReasonCode,
   NEXT_AGENDA_OUTCOMES,
   type NextAgendaOutcomeKind,
@@ -919,6 +923,51 @@ export class AiSuggestionDto {
       expires_at: row.expires_at,
     };
   }
+}
+
+/** The caller's own Ask cards to read the state of (#7740). */
+export class AskCardStatesQueryDto {
+  @ApiProperty({
+    description: `Comma-separated suggestion ids, at most ${ASK_CARD_STATES_MAX}`,
+    type: String,
+    example:
+      '3f0c1d9e-0000-4000-8000-000000000001,3f0c1d9e-0000-4000-8000-000000000002',
+  })
+  @Transform(({ value }: { value: unknown }) => splitIdList(value))
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(ASK_CARD_STATES_MAX)
+  @IsUUID(undefined, { each: true })
+  ids: string[];
+}
+
+export class AskCardStateDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({
+    enum: ASK_CARD_STATES,
+    description:
+      '`pending` still waiting; `accepted` or `dismissed` decided; `expired` ran out; `unavailable` waiting but the caller can no longer act on it.',
+  })
+  state: AskCardState;
+
+  @ApiProperty({
+    type: () => AiSuggestionDto,
+    nullable: true,
+    description:
+      'The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed).',
+  })
+  suggestion: AiSuggestionDto | null;
+}
+
+export class AskCardStatesDto {
+  @ApiProperty({
+    type: [AskCardStateDto],
+    description:
+      "One per id that is one of the caller's own Ask cards; any other id is left out.",
+  })
+  items: AskCardStateDto[];
 }
 
 export class AiSuggestionListDto {

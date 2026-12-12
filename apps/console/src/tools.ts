@@ -27,11 +27,13 @@ import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullState, type StuckFix 
 import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { MOVED_MAY_SAY, movedStartOf, movedWords } from "./moves.js";
+import { filedRefusal, recordVerdict, reviewStartOf, VERDICTS } from "./stitch-record.js";
 import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
 import { CARD_TOOLS } from "./tools-cards.js";
 import { ERROR_TOOLS } from "./tools-errors.js";
 import { READ_TOOLS } from "./tools-reads.js";
+import { STAGING_TOOLS } from "./tools-staging.js";
 import { waitingOnTool } from "./tools-home.js";
 import { HUB_TOOLS } from "./tools-hub.js";
 import { talkTools } from "./tools-talk.js";
@@ -210,6 +212,13 @@ const TRACKER: Tool[] = [
         max: CONNECTOR_NAME_SENT_MOST,
         optional: true,
       },
+      verdict: {
+        type: "string",
+        description: 'Only from a review of a Stitch pull request, with "done": "clean" when nothing needs changing, "changes" when your comment asks for some. The Work page\'s Stitch track shows it.',
+        enum: VERDICTS,
+        optional: true,
+      },
+      filed: { ...NUMBER, description: "Only from a review of a Stitch pull request in the Core lane: the issue you filed for the work, so its merge closes it.", optional: true },
     },
     about: "issue",
     async run(context, args) {
@@ -232,7 +241,14 @@ const TRACKER: Tool[] = [
       // A session of a build moved to another account (#7732) may only say it stopped: the start that took it over does the work now.
       const moved = await movedStartOf(context.db, context.session.id);
       if (moved && !MOVED_MAY_SAY.includes(args.state)) throw new NotValid(movedWords(moved.start, moved.by));
+      // A Stitch review's verdict, and the issue it filed (#7758): only from a session tied to a review start, checked before anything is saved.
+      const review = args.verdict !== undefined || args.filed !== undefined ? await reviewStartOf(context.db, context.session.id) : null;
+      if ((args.verdict !== undefined || args.filed !== undefined) && review === null) throw new NotValid('"verdict" and "filed" come only from a review of a Stitch pull request.');
+      if (args.verdict !== undefined && args.state !== "done") throw new NotValid('"verdict" goes with the state "done".');
+      const filedWrong = review !== null && args.filed !== undefined ? await filedRefusal(context.db, review, args.filed) : null;
+      if (filedWrong) throw new NotValid(filedWrong);
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note, model: args.model ?? null, step: args.step !== undefined && args.steps !== undefined ? { at: args.step, of: args.steps, name: stepName } : null }, context.now);
+      if (review !== null) await recordVerdict(context.db, review, { ...(args.verdict !== undefined ? { verdict: args.verdict } : {}), ...(args.filed !== undefined ? { filed: args.filed } : {}) }, context.now);
       // Said on the account, not only the session, so a later check-in does not erase when its limit was hit (usage.ts).
       if (args.state === "limit_hit") {
         await markLimit(context.db, { githubId: context.caller.githubId, label: context.caller.label }, { until: resets, by: context.caller.label, byAgent: true }, context.now);
@@ -582,7 +598,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...talkTools({ held: (context, number) => target(context, number, { pulls: true }) }), ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS, ...READ_TOOLS];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...talkTools({ held: (context, number) => target(context, number, { pulls: true }) }), ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS, ...READ_TOOLS, ...STAGING_TOOLS];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;

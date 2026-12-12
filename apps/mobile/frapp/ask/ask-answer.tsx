@@ -310,9 +310,9 @@ export function AskTurn({
 
 /**
  * The card a kept turn ended in (#7369), read back as it stands now: still
- * waiting, it is the live card again, its end recorded like any other; made,
- * dismissed or never saved, the same "no longer waiting" fold the cards
- * draw for one that is gone.
+ * waiting, it is the live card again, its end recorded like any other;
+ * made, dismissed or run out, the fold the cards draw for what the server
+ * says became of it (#7740); never saved, "no longer waiting".
  */
 function KeptCard({
   exchange,

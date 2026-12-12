@@ -53,6 +53,12 @@ files the issue first when a person asked for the work (`find_issues`, then `cre
 - `find_issues` matches titles and numbers, open and closed. Use it before filing.
 - `get_issue` is one issue or pull request with its epic, what sits under it, what is linked, and
   its newest comments.
+- `staging_query` reads the staging database: one read-only SQL statement, for counts, ids,
+  timestamps and status codes (a bug's root cause, a scale check). Use it instead of asking for a
+  key or a connector. Name the columns: names, emails, message text, any other text and all jsonb
+  are refused by the database, so `select *` usually is. Only `public` is read, and only one
+  `select`, `with`, `table` or `values` (no `explain`). Staging holds a real chapter: never put
+  what a row identifies in a public issue or pull request.
 
 - Sentry, PostHog and the console's own records are read through the console, with its keys,
   before you reach for a connector or report a gap: `sentry_error` (one error and its stack, by

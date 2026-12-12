@@ -12,6 +12,7 @@ import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, type Acts, type Asker } from "./github-act.js";
 import type { Queue } from "./queue.js";
+import type { StagingReader } from "./staging-read.js";
 import { NotStarted, type Starts } from "./starts.js";
 import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
 import { SWITCHED_OFF, switchedOff, type ReadFamily } from "./tool-switches.js";
@@ -160,6 +161,8 @@ export interface ToolContext {
   queue: Queue | null;
   /** Decision cards (cards.ts); null where this console starts no agents. */
   cards: Cards | null;
+  /** The reader of the staging database (staging-read.ts, #7764), or null while its connection string is not stored. Left out where a console has none. */
+  staging?: () => StagingReader | null;
   /** The keys the read tools read Sentry and PostHog with (tools-reads.ts), from the console's own process; absent where this console has none. */
   reads?: ProviderReads;
   /** Set on a bounded tool's call (`bounded`): aborts its provider calls when its time is up. */

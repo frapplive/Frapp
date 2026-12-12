@@ -11,7 +11,7 @@ import { switchedOff } from "./tool-switches.js";
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
 import { answerOf, aroundCardWords, askedIt, briefHasClaims, newestBrief, CHANGE_STATES, CLAIM_MOST, CLAIM_VERDICTS, CLAIMS_MOST, claimsTable, describePlanClaims, EVIDENCE_MOST, planClaims, mayAnswer, OPTIONS_MOST, recommendedBuild, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { goAbove, NEW_DECISION_RULE, type Go } from "./goes.js";
-import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, servedBy, servedWords, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
+import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, readToolFor, reportGap, servedBy, servedWords, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { ACCOUNT_ORDER, ANSWER_RESERVE, DEEP_WHEN, DEPTHS, kindWord, NotStarted, notStartable, promptFields, START_KINDS, taskOf, type Account, type Depth, type Plan, type StartRow, type Starts } from "./starts.js";
@@ -844,8 +844,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       );
       // Not a family the owner switched off for this person: they could not use it.
       const served = servedBy(gap.what, await switchedOff(context.db, context.caller.githubId));
+      const covered = readToolFor({ kind: args.kind, what: args.what, neededFor: args.needed_for }, Boolean(context.staging?.()));
       return {
         reported: true,
+        ...(covered ? { use_instead: covered.tool, use_instead_why: covered.say } : {}),
         gap: gap.id,
         reports: gap.reports,
         already_flagged: already,

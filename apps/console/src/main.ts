@@ -24,7 +24,8 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadVercelToken } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadStagingReadUrl, loadVercelToken } from "./secrets.js";
+import { createStagingReader, type StagingReader } from "./staging-read.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
 import { cliFromEnv } from "./claude-cli.js";
@@ -199,6 +200,10 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // The manager's Anthropic key (#6877), held in memory only; null keeps the manager off. Its first use is step 2.
   let managerKey: string | null = null;
   let managerBlocked: string | null = null;
+  // The reader of staging for `staging_query` (#7764), once its connection string is stored, and the string it was
+  // made from, so a changed string makes a new pool and a removed one closes it.
+  let staging: StagingReader | null = null;
+  let stagingUrl: string | null = null;
   // The reader of Sentry (sentry.ts), once its token is stored, and why it could not be read when that failed.
   let sentry: Sentry | null = null;
   let sentryBlocked: string | null = null;
@@ -235,6 +240,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentrySource: () => sentrySource,
       sentryToken: () => speedSentryToken,
       vercelSource: () => vercelSource,
+      staging: () => staging,
       connectionKey: () => providerKey,
       // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a
       // speed pass now, so it shows "read just now" without waiting for the five-minute mark. Only Vercel's: a pass
@@ -352,6 +358,23 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void keepManagerKey(), 5_000).unref();
   setInterval(() => void keepManagerKey(), 300_000).unref();
+  // Staging's read string, looked for every five minutes as the manager's key is: storing, changing or removing it
+  // needs no restart. A refused read keeps the reader held before.
+  const keepStaging = async () => {
+    try {
+      const found = await loadStagingReadUrl({ projectId: config.gcpProjectId, env });
+      if (found === stagingUrl) return;
+      const before = staging;
+      staging = found ? createStagingReader(found, { ca }) : null;
+      stagingUrl = found;
+      console.log(JSON.stringify({ event: found ? "staging_read_stored" : "staging_read_removed" }));
+      await before?.close().catch(() => {});
+    } catch (error) {
+      console.error(JSON.stringify({ event: "staging_read_blocked", reason: reason(error).slice(0, 300) }));
+    }
+  };
+  setTimeout(() => void keepStaging(), 5_000).unref();
+  setInterval(() => void keepStaging(), 300_000).unref();
   // Sentry: look for its token every five minutes until it is stored, so storing it needs no restart; once
   // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
   let sentrySecrets: SentrySecrets | null = null;

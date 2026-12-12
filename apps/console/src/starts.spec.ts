@@ -89,7 +89,7 @@ function fakeFire(answer: () => Fired = () => ({ ok: true, sessionId: "session_0
 }
 
 /** An account the console has seen nothing of, as list_accounts says it. */
-const NOTHING = { starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, failed: 0, deep: 0 }, sessions: 0, tool_calls: 0, hours_at_work: 0 };
+const NOTHING = { starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, review: 0, failed: 0, deep: 0 }, sessions: 0, tool_calls: 0, hours_at_work: 0 };
 const NO_USAGE = { today: NOTHING, last_7_days: NOTHING };
 
 const owner = { githubId: OWNER.id, login: OWNER.login };
