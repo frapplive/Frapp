@@ -145,8 +145,15 @@ describe("the shell's pages", () => {
     ).toEqual(
       NEW_FRAPP_ROUTES.filter(
         // Start a council stands outside the shell (#7695): its own pane,
-        // with no sidebar row and no shell header.
-        (route) => route !== "/gallery" && route !== "/start-council",
+        // with no sidebar row and no shell header. So do joining and the
+        // steps after it (#6560), which come before the app.
+        (route) =>
+          ![
+            "/gallery",
+            "/start-council",
+            "/join",
+            "/welcome",
+          ].includes(route),
       ).sort(),
     );
   });

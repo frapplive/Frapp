@@ -52,6 +52,12 @@ export type ButtonProps = {
   unmet?: string | null;
   /** A request is in flight: dimmed in place, and a press does nothing. */
   pending?: boolean;
+  /**
+   * Fills its column. Only for a single-column sign-in's stacked ways in,
+   * as the picked join boards draw them (`M-Join`, `N-InviteStates`) and
+   * web's join does: the one exception to sized buttons (principle 12).
+   */
+  wide?: boolean;
 };
 
 /** A small control is drawn 36 and answers a touch across 44. */
@@ -85,6 +91,7 @@ export function Button({
   accessibilityLabel,
   unmet = null,
   pending = false,
+  wide = false,
 }: ButtonProps) {
   const accent = useAccent();
   // Taken apart here: lint reads the whole object as a ref once one part of
@@ -125,7 +132,11 @@ export function Button({
   return (
     // The anchor is a plain view so the reason can be placed beside the
     // button wherever it sits; `collapsable` keeps it measurable on Android.
-    <View ref={anchor} collapsable={false} style={styles.wrap}>
+    <View
+      ref={anchor}
+      collapsable={false}
+      style={[styles.wrap, wide && styles.wide]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? label}
@@ -269,6 +280,7 @@ export function IconButton({
 
 const styles = StyleSheet.create({
   wrap: { flexShrink: 0 },
+  wide: { alignSelf: "stretch" },
   button: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,4 +1,4 @@
-import { Invite } from '../entities/invite.entity';
+import { Invite, InviteShare } from '../entities/invite.entity';
 
 export const INVITE_REPOSITORY = 'INVITE_REPOSITORY';
 
@@ -87,4 +87,22 @@ export interface IInviteRepository {
    * was released.
    */
   releaseClaim(id: string, claimedAt: string): Promise<boolean>;
+  /**
+   * A member's copy of a chapter link by its token (#6560), from any
+   * chapter: like {@link findByToken}, the token is the boundary.
+   */
+  findShareByToken(token: string): Promise<InviteShare | null>;
+  /** One of the chapter's copies by id, or null. */
+  findShareById(chapterId: string, id: string): Promise<InviteShare | null>;
+  /**
+   * The member's copy of the chapter link `inviteId`, made with `token` when
+   * they have none yet. One per member per link
+   * (`invite_shares_one_per_member`): two calls at once answer the same copy.
+   */
+  findOrCreateShare(
+    chapterId: string,
+    inviteId: string,
+    memberId: string,
+    token: string,
+  ): Promise<InviteShare>;
 }

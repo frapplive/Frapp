@@ -37,7 +37,8 @@ type TextToken =
   | "on-bad"
   | "accent-text"
   | "accent-on-primary"
-  | "on-face";
+  | "on-face"
+  | "house-gold";
 
 export type ContrastPair = ColorContrastPair<TextToken>;
 
@@ -115,6 +116,11 @@ add("A filled button that is greyed or whose work is in flight", "on-main-button
 // The chapter's colour.
 add("A chip or a filter that is on", "accent-text", accent.text, "the chapter's tint", [accent.subtleBg]);
 add("Today, in the date picker", "accent-on-primary", accent.onPrimary, "the chapter's colour", [accent.primary]);
+
+// Frapp speaking before it knows the chapter (#6560): the join page's gold
+// eyebrow, on the window's ground and on a pane.
+add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "ground", [color.ground]);
+add("Frapp's gold eyebrow on a join page", "house-gold", color.houseGold, "pane", SOLID.pane);
 
 // Faces without a photo.
 faceTint.forEach((tint, index) =>

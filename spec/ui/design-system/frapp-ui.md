@@ -470,6 +470,7 @@ It stays where it is from tab to tab (P4.4).
 
 The floating glass bar that carries a screen's commit: the one main action, named, with a short summary and its related options beside it.
 It is where a phone form commits, so no phone screen ends in a full-width button (principle 12).
+The one exception is joining (Cutover 4.2, #6560): the picked join boards (`M-Join`, `N-InviteStates`, the "Jordan joining" lane of `O-Paths`) stack the ways in, and each step's answer, full width in a panel at the foot, as web's join does, so the phone's `Button` takes `wide` there and nowhere else.
 Its main action greys the way `Button` does until it can be done.
 
 ### Sheet

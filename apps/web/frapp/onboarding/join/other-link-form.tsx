@@ -1,0 +1,49 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { extractInviteToken, JOIN_WORDS } from "@repo/validation";
+import { JOIN_PATH } from "../../routes";
+import { Button } from "../../ui/button";
+import { Field, TextField } from "../../ui/field";
+
+/**
+ * Paste a link: another invite opened right here. It only opens the link,
+ * so it works signed out too; the invite does the rest. A pasted raw token
+ * or a whole join link both work (`extractInviteToken`).
+ */
+export function OtherLinkForm({ autoFocus = false }: { autoFocus?: boolean }) {
+  const router = useRouter();
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      noValidate
+      className="fr:flex fr:flex-col fr:gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const token = extractInviteToken(value);
+        if (!token) {
+          setError(JOIN_WORDS.pasteWrong);
+          return;
+        }
+        router.replace(`${JOIN_PATH}?token=${encodeURIComponent(token)}`);
+      }}
+    >
+      <Field label={JOIN_WORDS.pasteLabel} error={error}>
+        <TextField
+          value={value}
+          autoFocus={autoFocus}
+          placeholder={JOIN_WORDS.pastePlaceholder}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      <Button type="submit" variant="main" className="fr:w-full">
+        {JOIN_WORDS.pasteOpen}
+      </Button>
+    </form>
+  );
+}

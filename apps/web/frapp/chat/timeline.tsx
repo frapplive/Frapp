@@ -17,12 +17,15 @@ import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
+  arrivalDays,
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
   newMessagesPillLabel,
+  placeMovedIn,
   uncountedMessage,
   useNewMessages,
+  type MovedIn,
   type NewMessagesMark,
   type NewMessagesRow,
 } from "@repo/hooks";
@@ -34,6 +37,7 @@ import type { JumpLanding } from "./message-jump";
 import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
+import { MovedInTile } from "./moved-in-tile";
 
 /** How near the top an older page starts loading, in pixels. */
 const LOAD_OLDER_WITHIN = 400;
@@ -70,6 +74,7 @@ export function Timeline({
   landing = null,
   jumping = false,
   footer,
+  movedIn,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -114,9 +119,46 @@ export function Timeline({
   jumping?: boolean;
   /** Under the last message: who is typing. */
   footer?: ReactNode;
+  /**
+   * The members who moved in lately, each drawn as a room tile where they
+   * arrived (`placeMovedIn`); the chapter's default channel passes them.
+   */
+  movedIn?: readonly MovedIn[];
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const atBottom = useRef(true);
+  // Drawn, never stored: no message row is written for a move-in.
+  const tiles = useMemo(
+    () =>
+      movedIn?.length
+        ? placeMovedIn(
+            rows.map(({ row }) => row.message.created_at),
+            movedIn,
+            { hasOlder },
+          )
+        : null,
+    [rows, movedIn, hasOlder],
+  );
+  // Each tile under its own day: before the row's day line when it moved in
+  // on the day above, with a day line of its own when its day is new.
+  const movedInBefore = (index: number) => {
+    const placed = tiles?.get(index);
+    if (!placed) return { tiles: null, rowDayDrawn: false };
+    const { tiles: drawn, rowDayDrawn } = arrivalDays(
+      placed,
+      rows[index - 1]?.row.message.created_at,
+      rows[index]?.row.message.created_at,
+    );
+    return {
+      rowDayDrawn,
+      tiles: drawn.map(({ arrival, dayLine }) => (
+        <Fragment key={`moved-in:${arrival.id}`}>
+          {dayLine ? <DayLine label={dayLine} /> : null}
+          <MovedInTile arrival={arrival} />
+        </Fragment>
+      )),
+    };
+  };
   const [awayFromBottom, setAwayFromBottom] = useState(false);
 
   const newRows = useMemo<NewMessagesRow[]>(
@@ -366,9 +408,11 @@ export function Timeline({
                   ? albumOffer.kit
                   : null
                 : undefined;
+            const arrivals = movedInBefore(index);
             return (
               <Fragment key={key}>
-                {decorated.startsDay ? (
+                {arrivals.tiles}
+                {decorated.startsDay && !arrivals.rowDayDrawn ? (
                   <DayLine label={dayDividerLabel(row.message.created_at)} />
                 ) : null}
                 {unread.dividerKey === key ? <NewLine /> : null}
@@ -388,6 +432,7 @@ export function Timeline({
               </Fragment>
             );
           })}
+          {movedInBefore(rows.length).tiles}
           {footer}
         </div>
       </div>

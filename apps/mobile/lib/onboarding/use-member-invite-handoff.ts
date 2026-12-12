@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import * as Linking from "expo-linking";
 import { usePathname, useRouter } from "expo-router";
 import { useListChapters } from "@repo/hooks";
+import { isJoinFlowPath } from "@/frapp/onboarding/join/join-paths";
 import { useAuthSession } from "@/lib/auth-session";
 import {
   peekRememberedInviteToken,
@@ -55,8 +56,15 @@ export function useMemberInviteHandoff(): void {
       sent.current = null;
     }
     if (destination !== "tabs") return;
-    // On the card already, or on the way there from `/join`.
-    if (pathname === JOIN_ANOTHER_PATH || pathname === "/join") return;
+    // On the card already, or on the way there from `/join`; or in the new
+    // Frapp's join flow (Cutover 4.2, #6560), which holds the invite itself.
+    if (
+      pathname === JOIN_ANOTHER_PATH ||
+      pathname === "/join" ||
+      isJoinFlowPath(pathname)
+    ) {
+      return;
+    }
     const token = peekRememberedInviteToken();
     if (!token || sent.current === token) return;
     sent.current = token;

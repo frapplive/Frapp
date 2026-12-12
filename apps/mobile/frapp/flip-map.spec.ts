@@ -10,7 +10,7 @@ import { SHELL_PATHS } from "./shell/places";
  * Every legacy phone screen has a home in the new tree (cutover 3H step 6,
  * #7698; #6458's acceptance). Walks every screen under `app/(app)` outside
  * the new tree's `(frapp)` against `PHONE_FLIP_MAP`, and every target
- * against the screens under `(frapp)/x`.
+ * against the screens under `(frapp)/x` (joining's under `(auth)` too).
  *
  * The flip PR (#6460) can land only when `STILL_BUILDING` is empty: each
  * entry there names the issue that builds its screen, and that issue's PR
@@ -42,8 +42,11 @@ function screensUnder(dir: string, prefix = "", skip?: string): string[] {
   });
 }
 
+/** Joining's screens, which show before sign-in (`app/(auth)/(frapp)/x`). */
+const NEW_AUTH_TREE = path.resolve(here, "../app/(auth)/(frapp)");
+
 const LEGACY = screensUnder(APP, "", NEW_TREE).sort();
-const NEW_SCREENS = screensUnder(NEW_TREE);
+const NEW_SCREENS = [...screensUnder(NEW_TREE), ...screensUnder(NEW_AUTH_TREE)];
 
 /**
  * Whether `target` is a screen of the new tree, and, for a page of the new

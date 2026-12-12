@@ -109,6 +109,7 @@ import type {
   InterestFormSubmission,
   InterestFormVerification,
   Invite,
+  InviteShare,
   Meeting,
   MeetingActionItemMessageLink,
   MeetingActionItemTaskLink,
@@ -338,6 +339,7 @@ export interface Database {
       google_calendar_oauth_states: TableDefinition<GoogleCalendarOAuthState>;
       interest_form_submissions: TableDefinition<InterestFormSubmission>;
       interest_form_verifications: TableDefinition<InterestFormVerification>;
+      invite_shares: TableDefinition<InviteShare>;
       invites: TableDefinition<Invite>;
       meeting_action_item_messages: TableDefinition<MeetingActionItemMessageLink>;
       meeting_action_item_tasks: TableDefinition<MeetingActionItemTaskLink>;

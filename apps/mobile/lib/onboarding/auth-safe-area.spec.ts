@@ -30,7 +30,14 @@ const AUTH_DIR = join(
 const screens = readdirSync(AUTH_DIR, {
   recursive: true,
   encoding: "utf8",
-}).filter((file) => file.endsWith(".tsx") && !file.endsWith("_layout.tsx"));
+}).filter(
+  (file) =>
+    file.endsWith(".tsx") &&
+    !file.endsWith("_layout.tsx") &&
+    // The new Frapp's joining (`(frapp)/x/`, #6560) takes the insets in its
+    // own frames (`frapp/onboarding/join/join-frame.tsx`), not this way.
+    !file.startsWith("(frapp)/"),
+);
 
 describe("(auth) screens take the safe area (#3345)", () => {
   it("finds the screens to check", () => {
