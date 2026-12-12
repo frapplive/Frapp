@@ -112,6 +112,25 @@ export async function reviewStartOf(db: Db, session: string): Promise<number | n
 }
 
 /**
+ * Why check_in's `filed` is refused, or null when it may be kept: the issue must be one the copy holds, not a pull
+ * request, opened after the review started, on a Core review. Its merge closes the issue (close-on-merge.ts), so an
+ * issue older than the review (one a review was talked into naming) is never linked.
+ */
+export async function filedRefusal(db: Db, start: number, issue: number): Promise<string | null> {
+  const { rows } = await db.query<{ is_pull: boolean; opened_after: boolean; lane: string | null }>(
+    "select i.is_pull, i.created_at >= s.created_at - interval '1 minute' as opened_after, r.lane from console.github_items i " +
+      "join console.agent_starts s on s.id = $1 left join console.stitch_reviews r on r.start_id = s.id where i.number = $2",
+    [start, issue],
+  );
+  const row = rows[0];
+  if (!row) return `The console's copy of GitHub has no #${issue} yet. Check in again with "filed" in a minute.`;
+  if (row.is_pull) return `#${issue} is a pull request: "filed" is the issue you filed for the work.`;
+  if (row.lane !== "core") return '"filed" comes only from a review in the Core lane.';
+  if (!row.opened_after) return `#${issue} was opened before this review started: "filed" is the issue this review filed.`;
+  return null;
+}
+
+/**
  * A review session's verdict (check_in's `verdict`) and the issue it filed for a Core pull request (`filed`), kept on its
  * start's review row. The filed issue is closed by that pull request's merge (close-on-merge.ts), even when Stitch has
  * rewritten the body's "Fixes" line away.

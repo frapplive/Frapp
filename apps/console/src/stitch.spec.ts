@@ -7,7 +7,7 @@ import { createQueue } from "./queue.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire } from "./starts.js";
 import { paceKind, DEFAULT_USE } from "./pacing.js";
 import { holdBody, holdTitle, reviewRefusal, reviewState, startReview, stitchInput, stitchRow, turnIntoIssue, type StitchReview } from "./stitch.js";
-import { mayWrite, recordVerdict, refreshWriters, reviewStartOf } from "./stitch-record.js";
+import { filedRefusal, mayWrite, recordVerdict, refreshWriters, reviewStartOf } from "./stitch-record.js";
 import { STITCH_LOGIN } from "./stitch-lanes.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
@@ -160,6 +160,12 @@ describe("a review's verdict (#7758)", () => {
     await db.query("insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state) values ('mcp-1', $1, 'claude', $2, $2, 50, 'working')", [connection, NOON]);
     await starts.steps(id, { githubId: OWNER.id, label: "Account A" }, "mcp-1", PROMPT_VERSION);
     expect(await reviewStartOf(db, "mcp-1")).toBe(id);
+    // Issues 1 to 3 were opened before the review: none may be named as filed until one is opened after it.
+    expect(await filedRefusal(db, id, 3)).toMatch(/opened before this review/);
+    expect(await filedRefusal(db, id, 50)).toMatch(/is a pull request/);
+    expect(await filedRefusal(db, id, 999)).toMatch(/has no #999/);
+    await db.query("update console.github_items set created_at = $1 where number = 3", [NOON]);
+    expect(await filedRefusal(db, id, 3)).toBeNull();
     await recordVerdict(db, id, { verdict: "changes", filed: 3 }, NOON);
     const { rows } = await db.query("select verdict, issue from console.stitch_reviews");
     expect(rows).toEqual([{ verdict: "changes", issue: 3 }]);

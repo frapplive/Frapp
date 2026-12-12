@@ -27,7 +27,7 @@ import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullState, type StuckFix 
 import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { MOVED_MAY_SAY, movedStartOf, movedWords } from "./moves.js";
-import { recordVerdict, reviewStartOf, VERDICTS } from "./stitch-record.js";
+import { filedRefusal, recordVerdict, reviewStartOf, VERDICTS } from "./stitch-record.js";
 import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
 import { CARD_TOOLS } from "./tools-cards.js";
@@ -243,6 +243,8 @@ const TRACKER: Tool[] = [
       const review = args.verdict !== undefined || args.filed !== undefined ? await reviewStartOf(context.db, context.session.id) : null;
       if ((args.verdict !== undefined || args.filed !== undefined) && review === null) throw new NotValid('"verdict" and "filed" come only from a review of a Stitch pull request.');
       if (args.verdict !== undefined && args.state !== "done") throw new NotValid('"verdict" goes with the state "done".');
+      const filedWrong = review !== null && args.filed !== undefined ? await filedRefusal(context.db, review, args.filed) : null;
+      if (filedWrong) throw new NotValid(filedWrong);
       await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note, model: args.model ?? null, step: args.step !== undefined && args.steps !== undefined ? { at: args.step, of: args.steps, name: stepName } : null }, context.now);
       if (review !== null) await recordVerdict(context.db, review, { ...(args.verdict !== undefined ? { verdict: args.verdict } : {}), ...(args.filed !== undefined ? { filed: args.filed } : {}) }, context.now);
       // Said on the account, not only the session, so a later check-in does not erase when its limit was hit (usage.ts).
