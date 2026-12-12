@@ -557,6 +557,31 @@ describe("presses that run side by side (#7647)", () => {
     expect(within(tray()).getByText("#6 added · 1st up next")).toBeTruthy();
   });
 
+  it("keeps a Build whose post dropped but which landed: no Not sent, settled by its one-time value (#7787)", async () => {
+    const reads: Record<string, unknown> = { "/shell.json": SHELL, "/work.json": BUILDS };
+    const looked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (init?.method === "POST") throw new TypeError("Failed to fetch");
+        if (url.startsWith("/once.json")) {
+          looked.push(url);
+          return new Response(JSON.stringify({ state: "done" }), { status: 200 });
+        }
+        const body = reads[url];
+        return new Response(JSON.stringify(body ?? {}), { status: body === undefined ? 404 : 200 });
+      }),
+    );
+    liveStream();
+    drawApp("/work");
+    await screen.findByRole("heading", { level: 1, name: "Work" });
+    fireEvent.click(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }));
+    await waitFor(() => expect(looked.length).toBeGreaterThan(0));
+    await waitFor(() => expect(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }).getAttribute("aria-busy")).toBeNull());
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+  });
+
   it("puts a refused Build's row back as it was, and its toast says why with Retry", async () => {
     const { give } = await held(BUILDS);
     fireEvent.click(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }));

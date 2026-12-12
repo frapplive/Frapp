@@ -441,7 +441,8 @@ const EMPTY: LessonFields = { doNext: "", whatHappened: "", area: "", tool: "", 
 /**
  * The form a person adds or rewrites a lesson with. Ctrl+Enter or Cmd+Enter in a text box saves, as in every box that
  * sends. What was typed stays when the console refuses it, with the one line saying why. Its save is a quiet press
- * (#7647), keyed `pressKey`: said in place, only its own button waits, and it runs out of time after 20 seconds.
+ * (#7647), keyed `pressKey`: said in place, and only its own button waits. One whose answer is lost is settled by its
+ * one-time value (#7787), and the tray says how it ended, since the form has no answer to say in place.
  */
 function LessonForm({ start, limits, areas, tools, save, pressKey, label, onSave, onCancel }: {
   start: LessonFields;

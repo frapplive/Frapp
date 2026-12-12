@@ -93,7 +93,7 @@ import { createConnections, type KeySource, type Provider, type SentrySource } f
 import { connectAction, connectionLines } from "./connect-data.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
-import { claimOnce, onceState, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed, type JsonSaid } from "../once.js";
+import { claimOnce, jsonSaid, onceState, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed, type JsonSaid } from "../once.js";
 import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
 import { MANIFEST_PATH, MARK_512_PATH, MARK_MASKABLE_PATH, webManifest } from "./web-manifest.js";
 import { createOpens, parseOpens, type Opens } from "../opens.js";
@@ -423,15 +423,6 @@ export function createApp(options: AppOptions) {
     response.end(response.req.method === "HEAD" ? undefined : fetchable);
   }
 
-  /** Whether a JSON answer's body said a `problem`: a refusal, or done. */
-  const jsonSaid = (body: string): JsonSaid => {
-    try {
-      const said = JSON.parse(body) as unknown;
-      return typeof said === "object" && said !== null && Boolean((said as { problem?: unknown }).problem) ? "problem" : "done";
-    } catch {
-      return null;
-    }
-  };
   /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
   const sentLocation = new WeakMap<ServerResponse, string>();
   /** What a JSON answer said, for the form's one-time value (once.ts `outcomeOf`): a write answered 2xx with no `problem` was done (#7787). */

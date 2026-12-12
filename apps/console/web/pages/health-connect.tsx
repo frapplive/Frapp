@@ -36,8 +36,8 @@ const HEALTH_KEY = ["health"];
 
 /**
  * One press of a key dialog (#7647), said in the dialog, so a quiet one: only the dialog's own button waits, the page
- * behind stays live, and its time runs out after 20 seconds. Answers the server's answer, or why there is none (`nothing`
- * leads it: "Nothing was kept."). Null when the same press is already on its way. Every read of Health is read again in
+ * behind stays live. Answers the server's answer, or, when it was lost, how the press's one-time value settled it (#7787;
+ * a failure is led by `nothing`: "Nothing was kept."; done or not confirmed is said in the tray too). Null when the same press is already on its way. Every read of Health is read again in
  * the background.
  */
 function useDialogPress() {

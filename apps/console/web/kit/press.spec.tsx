@@ -250,7 +250,7 @@ describe("the press layer (#7647)", () => {
   it("settles a post that throws (a dropped connection) by its value at once, not as a failure", async () => {
     vi.useFakeTimers();
     let state = "throw";
-    lookUps(() => state);
+    const looked = lookUps(() => state);
     const dropped = vi.fn<Send>(() => Promise.reject(new TypeError("Failed to fetch")));
     render(
       <PressProvider>
@@ -259,11 +259,30 @@ describe("the press layer (#7647)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Build A" }));
     await advance(10_000);
+    // Looked up at once, well before the 20 seconds a slow answer waits.
+    expect(looked.length).toBeGreaterThan(0);
     expect(within(tray()).queryByText(/Not sent/)).toBeNull();
     state = "done";
     await advance(10_000);
     expect(within(tray()).queryByText(/Not sent/)).toBeNull();
     expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("says a post that threw and never reached the console Not sent, once its value has read none past the give-up", async () => {
+    vi.useFakeTimers();
+    lookUps(() => "none");
+    const dropped = vi.fn<Send>(() => Promise.reject(new TypeError("Failed to fetch")));
+    render(
+      <PressProvider>
+        <Two a={dropped} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(GIVE_UP_MS - 10_000);
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+    await advance(30_000);
+    expect(within(tray()).getByText("Not sent: Build #1")).toBeTruthy();
+    expect(within(tray()).getByText(NOT_RECEIVED)).toBeTruthy();
   });
 
   it("keeps a press going when the page it was pressed on goes, and its toast still says how it ended", async () => {
@@ -291,12 +310,90 @@ describe("the press layer (#7647)", () => {
     expect(within(tray()).getByText("Not sent: Build #1")).toBeTruthy();
   });
 
+  it("hands a page whose post threw its own words for the verdict, not the bare verdict", async () => {
+    vi.useFakeTimers();
+    lookUps(() => "done");
+    let got: Outcome | null = null;
+    function Quiet() {
+      const press = usePress();
+      const send: Send = async (signal) => {
+        try {
+          throw new TypeError("Failed to fetch");
+        } catch {
+          const settled = await confirmed(signal);
+          return settled.ok ? { ok: true, words: "Message sent" } : settled;
+        }
+      };
+      return (
+        <button type="button" onClick={() => void press.run("message", "Message to A", send, { quiet: true }).then((one) => (got = one))}>
+          Send
+        </button>
+      );
+    }
+    render(
+      <PressProvider>
+        <Quiet />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await advance(1_000);
+    expect(got).toEqual({ ok: true, words: "Message sent" });
+    // Settled by its value, a quiet press is said in the tray too: its form had no answer to say in place.
+    expect(within(tray()).getByText("Sent: Message to A")).toBeTruthy();
+    expect(within(tray()).getByText("Message sent")).toBeTruthy();
+  });
+
+  it("keeps a press's unconfirmed warning even when its page calls it done in its own words", async () => {
+    vi.useFakeTimers();
+    lookUps(() => "unknown");
+    const send: Send = async (signal) => {
+      try {
+        return await new Promise<Outcome>((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+      } catch {
+        const settled = await confirmed(signal);
+        return settled.ok ? { ok: true, words: "Saved." } : settled;
+      }
+    };
+    render(
+      <PressProvider>
+        <Two a={send} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(CHECK_AFTER_MS + 2_000);
+    expect(within(tray()).getByText(UNCONFIRMED)).toBeTruthy();
+    await advance(SENT_FADE_MS * 3);
+    expect(within(tray()).getByText(UNCONFIRMED)).toBeTruthy();
+  });
+
+  it("never leaves a press in flight for good: looks that never answer end it as not confirmed", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_input: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))))),
+    );
+    const a = hung();
+    render(
+      <PressProvider>
+        <Two a={a.sent} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(GIVE_UP_MS + 90_000);
+    expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBeNull();
+    expect(within(tray()).getByText(UNCONFIRMED)).toBeTruthy();
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+  });
+
   it("shows at most five toasts, dropping the oldest Sent ones first, then unconfirmed, then refusals", () => {
     const toast = (id: number, state: Toast["state"]): Toast => ({ id, key: `k${id}`, label: `#${id}`, state, words: null, retry: true });
     const many = [toast(1, "failed"), toast(2, "sent"), toast(3, "unconfirmed"), toast(4, "sent"), toast(5, "failed"), toast(6, "unconfirmed"), toast(7, "failed")];
     expect(trimmed(many).map((one) => one.id)).toEqual([1, 3, 5, 6, 7]);
     expect(trimmed([...many, toast(8, "failed")]).map((one) => one.id)).toEqual([1, 5, 6, 7, 8]);
     expect(trimmed(many)).toHaveLength(MOST_TOASTS);
+    // A full tray of refusals never drops the press just made: the oldest refusal goes instead.
+    const full = [toast(1, "failed"), toast(2, "failed"), toast(3, "failed"), toast(4, "failed"), toast(5, "failed"), toast(6, "sent")];
+    expect(trimmed(full).map((one) => one.id)).toEqual([2, 3, 4, 5, 6]);
   });
 
   it("sends a Retry with the same one-time value as the press it retries, so the server does it once; a new press gets a new one", async () => {

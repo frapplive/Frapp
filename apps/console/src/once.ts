@@ -18,7 +18,8 @@
  * The row is settled from how the first post was answered, once its work has
  * ended (`handle` in http/server.ts), never from the browser going away
  * meanwhile: a redirect or a created answer keeps where it sent the person;
- * a React page's write answered 2xx JSON with no `problem` is done, with
+ * a React page's write answered 2xx JSON with no `problem` (or that says
+ * `done: true`) is done, with
  * nowhere to send a repeat (#7787: before, it read as a refusal, so a Retry
  * ran it twice); a refusal (a 4xx, or 2xx JSON that said a `problem`, said
  * before anything was written) takes the row away, so
@@ -133,6 +134,21 @@ export async function claimOnce(db: Db, githubId: number, value: string | null, 
 
 /** What a JSON answer said: done (no `problem`), or a refusal. Null for an answer that was not JSON. */
 export type JsonSaid = "done" | "problem" | null;
+
+/**
+ * What a JSON answer's body said: a `problem` is a refusal, anything else done. An answer that says `done: true` was
+ * done even with a problem beside it (the usage sign-in stored, its meter not read: http/meter-connect-http.ts), so a
+ * repeat is never run again. Null when the body is not JSON.
+ */
+export function jsonSaid(body: string): JsonSaid {
+  try {
+    const said = JSON.parse(body) as { problem?: unknown; done?: unknown } | null;
+    if (typeof said !== "object" || said === null) return "done";
+    return said.done === true || !said.problem ? "done" : "problem";
+  } catch {
+    return null;
+  }
+}
 
 /**
  * How an answer settles its form's value: a redirect or a created answer that

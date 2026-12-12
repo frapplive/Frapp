@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { PRESS_GIVE_UP_MS } from "../web/routes.js";
 import { newOnce } from "./once.js";
 import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
 import { OWNER, start, STRANGER, testDatabase, type Running } from "./testing/harness.js";
@@ -82,6 +83,10 @@ describe("a press's one-time value over HTTP (#7787)", () => {
     expect(await stranger.state(once)).toEqual({ state: "none" });
     expect(await owner.state(newOnce())).toEqual({ state: "none" });
     expect(await owner.state("not a value")).toEqual({ state: "none" });
+  });
+
+  it("gives up on a pending value at the moment a press does (web/kit/press.tsx), so the two never disagree", () => {
+    expect(PRESS_GIVE_UP_MS).toBe(PENDING_GIVEN_UP_MS);
   });
 
   it("reads a value still pending past two minutes as unknown", async () => {

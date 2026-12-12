@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { bindOnce, getJson, newOnce } from "../api.js";
+import { PRESS_GIVE_UP_MS } from "../routes.js";
 import { Toasts, type Toast } from "./toasts.js";
 
 /**
@@ -37,11 +38,15 @@ export type Send = (signal: AbortSignal) => Promise<Outcome>;
 
 /** A press that has not answered in this long has its one-time value looked up, quietly. It is never called a failure for it. */
 export const CHECK_AFTER_MS = 20_000;
-/** How long a press may go unseen by the console before it is called not sent: the server's own give-up (src/tool-keys.ts `PENDING_GIVEN_UP_MS`). */
-export const GIVE_UP_MS = 120_000;
-/** The first wait between looks at a value, and the longest. */
+/** How long a press may go unseen by the console before it is called not sent: the server's own give-up (routes.ts `PRESS_GIVE_UP_MS`). */
+export const GIVE_UP_MS = PRESS_GIVE_UP_MS;
+/** The first wait between looks at a value, and the longest; a look that has not answered in the longest is given up on. */
 const LOOK_FIRST_MS = 2_000;
 const LOOK_MOST_MS = 10_000;
+/** However the looks go, a press is settled by this long after it was pressed: never in flight for good. */
+const SETTLED_BY_MS = PRESS_GIVE_UP_MS + 60_000;
+/** Once its value has settled a press, how long the press's own post gets to end and say it in the page's words. */
+const PAGE_GRACE_MS = 1_000;
 /** How long a Sent toast stays before it fades. */
 export const SENT_FADE_MS = 4_000;
 /** The most toasts on screen at once: older Sent ones go first. */
@@ -80,6 +85,8 @@ const PressContext = createContext<PressApi | null>(null);
 interface Check {
   /** How the value settled the press, once it has: never while the look has not begun. */
   verdict: Promise<Outcome>;
+  /** Whether the value settled the press (rather than its answer). */
+  readonly settled: boolean;
   /** Starts looking (once), and gives how the value settles the press. */
   begin: () => Promise<Outcome>;
   /** Stops looking: the press was settled by its answer. */
@@ -93,12 +100,18 @@ const checks = new WeakMap<AbortSignal, Check>();
 function lookUp(control: AbortController, once: string, startedAt: number): Check {
   let begun = false;
   let stopped = false;
+  let settled = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let cap: ReturnType<typeof setTimeout> | undefined;
   let wait = LOOK_FIRST_MS;
   let settle: (outcome: Outcome) => void = () => {};
   const verdict = new Promise<Outcome>((resolve) => (settle = resolve));
   const end = (outcome: Outcome) => {
+    if (settled) return;
     stopped = true;
+    settled = true;
+    clearTimeout(timer);
+    clearTimeout(cap);
     settle(outcome);
     // The post, if it is still out, ends now with the press settled: its page reads how by `confirmed`.
     control.abort();
@@ -106,10 +119,15 @@ function lookUp(control: AbortController, once: string, startedAt: number): Chec
   const look = async () => {
     if (stopped) return;
     let state: string | null = null;
+    // A look that hangs (a dead connection after sleep) is given up on, so the next look and the give-up still come.
+    const looking = new AbortController();
+    const slow = setTimeout(() => looking.abort(), LOOK_MOST_MS);
     try {
-      state = (await getJson<{ state: string }>(`/once.json?value=${encodeURIComponent(once)}`)).state;
+      state = (await getJson<{ state: string }>(`/once.json?value=${encodeURIComponent(once)}`, looking.signal)).state;
     } catch {
       // No answer to the look either: looked at again, and past the give-up the press is said as not confirmed.
+    } finally {
+      clearTimeout(slow);
     }
     if (stopped) return;
     const over = Date.now() - startedAt > GIVE_UP_MS;
@@ -117,22 +135,27 @@ function lookUp(control: AbortController, once: string, startedAt: number): Chec
     if (state === "unknown") return end(NOT_CONFIRMED);
     if (state === "none" && over) return end(NEVER_RECEIVED);
     // Pending is given up on by the server itself, which then reads unknown; a look that never answers is not a failure.
-    if (over && (state === null || Date.now() - startedAt > GIVE_UP_MS + LOOK_MOST_MS * 6)) return end(NOT_CONFIRMED);
+    if (over && state === null) return end(NOT_CONFIRMED);
     timer = setTimeout(() => void look(), wait);
     wait = Math.min(wait * 1.5, LOOK_MOST_MS);
   };
   return {
     verdict,
+    get settled() {
+      return settled;
+    },
     begin() {
       if (!begun && !stopped) {
         begun = true;
         void look();
+        cap = setTimeout(() => end(NOT_CONFIRMED), Math.max(0, startedAt + SETTLED_BY_MS - Date.now()));
       }
       return verdict;
     },
     stop() {
       stopped = true;
       clearTimeout(timer);
+      clearTimeout(cap);
     },
   };
 }
@@ -145,27 +168,41 @@ export function confirmed(signal: AbortSignal): Promise<Outcome> {
   return checks.get(signal)?.begin() ?? Promise.resolve(NOT_CONFIRMED);
 }
 
-/** One press run to its end: its answer, or what its one-time value says once the answer is slow or the post threw. */
-async function settle(send: Send, once: string): Promise<Outcome> {
+/** How a press ended, and, when its one-time value settled it rather than its answer, the value's own verdict. */
+interface Settled {
+  outcome: Outcome;
+  byValue: Outcome | null;
+}
+
+/**
+ * One press run to its end: its answer, or what its one-time value says once the answer is slow or the post threw. Once
+ * the value settles it, the post is ended and the page's own send gets `PAGE_GRACE_MS` to say it in its words (its catch
+ * reads the same verdict with `confirmed`), so a page's mapping of the verdict is the press's outcome.
+ */
+async function settle(send: Send, once: string): Promise<Settled> {
   const control = new AbortController();
   bindOnce(control.signal, once);
   const check = lookUp(control, once, Date.now());
   checks.set(control.signal, check);
   const timer = setTimeout(() => void check.begin(), CHECK_AFTER_MS);
+  const sent = send(control.signal).catch(() => check.begin());
+  const byValue = check.verdict.then((verdict) => Promise.race([sent, new Promise<Outcome>((resolve) => setTimeout(() => resolve(verdict), PAGE_GRACE_MS))]));
   try {
-    return await Promise.race([send(control.signal).catch(() => check.begin()), check.verdict]);
+    const outcome = await Promise.race([sent, byValue]);
+    return { outcome, byValue: check.settled ? await check.verdict : null };
   } finally {
     clearTimeout(timer);
     check.stop();
   }
 }
 
-/** Keeps the newest toasts, dropping the oldest Sent ones first, then the oldest unconfirmed, then the oldest refusals. */
+/** Keeps the newest toasts, dropping the oldest Sent ones first, then the oldest unconfirmed, then the oldest refusals; never the newest. */
 export function trimmed(toasts: readonly Toast[]): Toast[] {
   const kept = [...toasts];
   for (const state of ["sent", "unconfirmed", "failed"] as const) {
     while (kept.length > MOST_TOASTS) {
-      const at = kept.findIndex((toast) => toast.state === state);
+      // The newest is the press just made, never dropped: it is the only word that press gets.
+      const at = kept.findIndex((toast, index) => toast.state === state && index < kept.length - 1);
       if (at < 0) break;
       kept.splice(at, 1);
     }
@@ -228,12 +265,16 @@ export function PressProvider({ children }: { children: ReactNode }) {
         land({ id, key, label, state: "sent", words: null, retry: false });
         fadeLater(id);
       }
-      const outcome = await settle(send, once);
+      const { outcome, byValue } = await settle(send, once);
       flying.current.delete(key);
       setInFlight(new Set(flying.current));
-      const unheard = options.quiet === true && options.owner?.current === false;
+      // A quiet press settled by its value, not by an answer, has nothing its form can say in place: the tray says it.
+      const unheard = options.quiet === true && (options.owner?.current === false || (byValue !== null && outcome.ok));
       if (options.quiet && !unheard) return outcome;
-      if (!outcome.ok) {
+      // Not confirmed is the value's to say, whatever words the page put on it: it stays, with no Retry.
+      if (byValue?.ok && byValue.unconfirmed && outcome.ok) {
+        land({ id, key, label, state: "unconfirmed", words: byValue.words ?? null, retry: false });
+      } else if (!outcome.ok) {
         // Kept for Retry, which carries the same value; and, from a quiet press whose page has gone, as an ordinary press.
         sends.current.set(id, { key, label, send, options: unheard ? {} : options, once });
         land({ id, key, label, state: "failed", words: outcome.words, retry: outcome.retry !== false });

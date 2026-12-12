@@ -320,7 +320,12 @@ export function useCardAnswer({ reread, stay }: { reread: () => Promise<unknown>
           }
         }
       } catch {
+        // No answer: settled by the press's one-time value (#7787). Done, the answer was kept, so its draft goes and its row says so.
         outcome = await confirmed(signal);
+        if (outcome.ok) {
+          drafts.delete(card.id);
+          stay?.done(card, outcome.words ?? null);
+        }
       }
       if (!outcome.ok) {
         const words = outcome.words;
