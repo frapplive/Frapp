@@ -18,7 +18,10 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
-import { NotificationService } from '../services/notification.service';
+import {
+  NotificationService,
+  type NotifyRecipientOverride,
+} from '../services/notification.service';
 import { ProfilePhotoUrlService } from '../services/profile-photo-url.service';
 import type { PushCommunication } from '#domain/adapters/notification.interface';
 import { CHAT_NOTIFICATION_PREFERENCE_REPOSITORY } from '#domain/repositories/chat-notification-preference.repository.interface';
@@ -311,7 +314,7 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
  * Per message: resolves the channel (cached), loads recipients, narrows them to
  * those who may read the channel AND have not blocked the sender, asks the
  * Realtime Presence map who's currently in the channel, evaluates the push rule
- * chain per recipient, and fans out through `NotificationService.notifyUser`.
+ * chain per recipient, and fans out through `NotificationService.notifyMembers`.
  *
  * **Both audience filters are disclosure boundaries, and they answer different
  * questions.** `filterCanReadChannel` asks "may this member read this channel";
@@ -804,9 +807,8 @@ export class ChatPushWorkerService
       ? await this.threads.findFollowStates(threadRootId)
       : null;
 
-    // Read once, and only once a recipient is actually getting a push: most
-    // messages in a `mentions` channel push nobody.
-    let sender: Promise<PushSender | null> | null = null;
+    const decidedRecipientIds: string[] = [];
+    const overridesByUser = new Map<string, NotifyRecipientOverride>();
 
     for (const recipientId of recipientIds) {
       // Reminded about a task this message mentions: that push was theirs.
@@ -829,33 +831,60 @@ export class ChatPushWorkerService
       });
       if (decision !== 'send') continue;
 
-      sender ??= this.resolveSender(row.sender_id);
-      const payload = this.buildPayload(
-        channel,
-        row.sender_id,
-        !copyReaders || copyReaders.has(recipientId)
-          ? senderPreview
-          : withheldPreview,
-        await sender,
-        threadRootId,
-        mentioned,
-        row.id,
-      );
-      try {
-        await this.notificationService.notifyUser(
-          recipientId,
-          channel.chapter_id,
-          payload,
-        );
-        outcome.sent += 1;
-      } catch (err) {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'chat-push-notify-recipient',
-          message: `chat-push: notify failed for recipient ${recipientId}`,
-          error: err,
+      decidedRecipientIds.push(recipientId);
+      const useWithheld = Boolean(copyReaders && !copyReaders.has(recipientId));
+      if (useWithheld || mentioned) {
+        overridesByUser.set(recipientId, {
+          ...(useWithheld ? { body: withheldPreview } : {}),
+          ...(mentioned ? { data: { mentioned: true } } : {}),
         });
       }
+    }
+
+    if (decidedRecipientIds.length === 0) return outcome;
+
+    // Read once, and only once a recipient is actually getting a push: most
+    // messages in a `mentions` channel push nobody.
+    const pushSender = await this.resolveSender(row.sender_id);
+    const payload = this.buildPayload(
+      channel,
+      row.sender_id,
+      senderPreview,
+      pushSender,
+      threadRootId,
+      false,
+      row.id,
+    );
+
+    try {
+      const result = await this.notificationService.notifyMembers(
+        channel.chapter_id,
+        decidedRecipientIds,
+        payload,
+        overridesByUser.size > 0 ? { overridesByUser } : undefined,
+      );
+      outcome.sent = result.insertedUserIds.length;
+      if (result.failedUserIds.length > 0) {
+        const failedChunks =
+          result.failedChunks && result.failedChunks.length > 0
+            ? result.failedChunks
+            : [{ count: result.failedUserIds.length, cause: undefined }];
+        for (const chunk of failedChunks) {
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'chat-push-notify-recipient',
+            message: `chat-push: notify failed for ${chunk.count} recipient(s)`,
+            ...(chunk.cause !== undefined ? { error: chunk.cause } : {}),
+          });
+        }
+      }
+    } catch (err) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'chat-push-notify-recipient',
+        message: `chat-push: notify failed for ${decidedRecipientIds.length} recipients`,
+        error: err,
+      });
     }
     return outcome;
   }
