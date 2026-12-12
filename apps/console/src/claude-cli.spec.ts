@@ -227,8 +227,10 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     await rm(home, { recursive: true, force: true });
   });
 
+  // The weekly reset is ahead of the real clock this test runs on: one already past is not drawn (it read 2026-12-11 until it was, #7769).
+  const weekReset = new Date(Date.now() + 3 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, "Z");
   const meterAnswer = (async () =>
-    new Response(JSON.stringify({ limits: [{ kind: "session", percent: 8, resets_at: "2026-12-09T07:09:59Z" }, { kind: "weekly_all", percent: 93, resets_at: "2026-12-11T22:59:59Z" }] }), { status: 200 })) as unknown as typeof fetch;
+    new Response(JSON.stringify({ limits: [{ kind: "session", percent: 8, resets_at: "2026-12-09T07:09:59Z" }, { kind: "weekly_all", percent: 93, resets_at: weekReset }] }), { status: 200 })) as unknown as typeof fetch;
 
   it("lets each person connect, read and disconnect their own account's meter, and no one else's", async () => {
     running = await start({ allowlist: [OWNER, STRANGER], cli: createCli({ cli, home }, meterAnswer) });
@@ -263,7 +265,7 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     // The meter was read at once: the row shows both windows and where new starts stop.
     expect(await row(owner, "Admin")).toMatchObject({
       menu: { reconnect: true, disconnect: true, history: true },
-      meter: { state: "on", windows: [{ name: "5-hour", percent: 8, stop: 95 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
+      meter: { state: "on", windows: [{ name: "5-hour", percent: 8, stop: 95 }, { name: "Week", percent: 93, resetsAt: weekReset, stop: 95 }] },
     });
     // Its usage history has the reading, for anyone who can read the tab; an account that is not connected has none.
     const history = (await (await other.get(`${USAGE_HISTORY_PATH}?label=Admin&person=${OWNER.login}`)).json()) as UsageHistory;
