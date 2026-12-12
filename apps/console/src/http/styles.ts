@@ -53,7 +53,7 @@ a.fld:hover{color:#f5f5f5;border-color:rgba(255,255,255,.3)}
 .fld input{flex:1;min-width:0;background:none;border:0;outline:0}
 .fld input::placeholder,.cmdin input::placeholder{color:var(--mut2)}
 .fld.big{height:46px;padding:0 16px;gap:12px;font-size:15px;border-radius:14px}
-.kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;border:1px solid var(--line2);background:rgba(255,255,255,.05);font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--mut);flex:none}
+.kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;border:1px solid var(--line2);background:rgba(255,255,255,.05);font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--mut);white-space:nowrap;flex:none}
 .mk{width:30px;height:30px;border-radius:10px;background:var(--acc-solid);color:#0b0a0d;display:grid;place-items:center;flex:none}
 .mk svg{stroke-width:2.4}
 .rw{display:flex;align-items:center;gap:12px;height:40px;flex:none;padding:0 12px;border-radius:12px;font-size:15px;font-weight:600;color:rgba(255,255,255,.74)}
