@@ -539,7 +539,7 @@ describe("presses that run side by side (#7647)", () => {
     // All three are sent before any answer comes back.
     await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/25/build", "POST /queue/26/build", "POST /queue/27/build"]));
     for (const number of [5, 6, 7]) {
-      expect(within(tray()).getByText(`Sending: Build #${number} Title issue-${number}`)).toBeTruthy();
+      expect(within(tray()).getByText(`Sent: Build #${number} Title issue-${number}`)).toBeTruthy();
       expect(within(rowEl(`issue-${number}`)).getByText("In line")).toBeTruthy();
     }
     expect([...document.querySelectorAll("button")].filter((one) => one.disabled)).toEqual([]);
@@ -557,6 +557,31 @@ describe("presses that run side by side (#7647)", () => {
     expect(within(tray()).getByText("#6 added · 1st up next")).toBeTruthy();
   });
 
+  it("keeps a Build whose post dropped but which landed: no Not sent, settled by its one-time value (#7787)", async () => {
+    const reads: Record<string, unknown> = { "/shell.json": SHELL, "/work.json": BUILDS };
+    const looked: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (init?.method === "POST") throw new TypeError("Failed to fetch");
+        if (url.startsWith("/once.json")) {
+          looked.push(url);
+          return new Response(JSON.stringify({ state: "done" }), { status: 200 });
+        }
+        const body = reads[url];
+        return new Response(JSON.stringify(body ?? {}), { status: body === undefined ? 404 : 200 });
+      }),
+    );
+    liveStream();
+    drawApp("/work");
+    await screen.findByRole("heading", { level: 1, name: "Work" });
+    fireEvent.click(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }));
+    await waitFor(() => expect(looked.length).toBeGreaterThan(0));
+    await waitFor(() => expect(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }).getAttribute("aria-busy")).toBeNull());
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+  });
+
   it("puts a refused Build's row back as it was, and its toast says why with Retry", async () => {
     const { give } = await held(BUILDS);
     fireEvent.click(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" }));
@@ -570,7 +595,7 @@ describe("presses that run side by side (#7647)", () => {
     expect(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" })).toBeTruthy();
     expect(within(rowEl("issue-6")).queryByText("In line")).toBeNull();
     expect(within(rowEl("issue-7")).getByText("In line")).toBeTruthy();
-    expect(within(tray()).getByText("Sending: Build #7 Title issue-7")).toBeTruthy();
+    expect(within(tray()).getByText("Sent: Build #7 Title issue-7")).toBeTruthy();
   });
 
   it("takes a Granted row out of Needs you at once, and puts it back where it was when refused", async () => {

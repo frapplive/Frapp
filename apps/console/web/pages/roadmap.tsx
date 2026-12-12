@@ -6,7 +6,7 @@ import { useFilterPanel } from "../kit/filter-panel.js";
 import { IssuesButtons, IssuesTab } from "./issues-tab.js";
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
-import { NO_ANSWER, TIMED_OUT, usePress, useStillShown, type Outcome } from "../kit/press.js";
+import { confirmed, usePress, useStillShown, type Outcome } from "../kit/press.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -404,7 +404,9 @@ export function RoadmapPage() {
         status = response.status;
         said = (await response.json().catch(() => null)) as RoadmapAnswer | null;
       } catch {
-        return { ok: false, words: `${refused} ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+        // No answer: settled by the press's one-time value (#7787), and a failure only once that confirms one.
+        const settled = await confirmed(signal);
+        return settled.ok ? settled : { ok: false, words: `${refused} ${settled.words}` };
       } finally {
         reread();
       }

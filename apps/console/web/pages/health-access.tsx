@@ -5,7 +5,7 @@ import { useLocation } from "react-router";
 import { postForm } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Failed } from "../kit/failed.js";
-import { readAnswer, thrown, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, confirmed, usePress, type Outcome } from "../kit/press.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -44,7 +44,7 @@ export function AccessPage() {
       try {
         outcome = (await readAnswer(await postForm(GRANTED_PATH, { ids: row.grant.join(",") }, signal))).outcome;
       } catch {
-        outcome = thrown(signal);
+        outcome = await confirmed(signal);
       }
       for (const read of [ACCESS_READ, WORK_READ, SHELL_READ]) void client.invalidateQueries({ queryKey: read.key });
       return outcome;

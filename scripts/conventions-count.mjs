@@ -110,6 +110,7 @@ const METRICS = [
   [2, "raw pg Pool", /from ["']pg["']/, ["api"]],
   // 3 Errors and result shapes
   [3, "throws a Nest HTTP exception", /throw new \w+Exception\(/, ["api"]],
+  [3, "Nest HTTP exception throws in application/ (occurrences)", /throw new \w+Exception\(/g, ["api"], (r) => /\/application\//.test(r), true],
   [3, "throws a bare Error (services, interface)", /throw new Error\(/, ["api"], (r) => /\/(application|interface)\//.test(r)],
   [3, "bare Error throws (occurrences)", /throw new Error\(/g, ["api"], (r) => /\/(application|interface)\//.test(r), true],
   [3, "throws a bare Error (anywhere in the API)", /throw new Error\(/, ["api"]],

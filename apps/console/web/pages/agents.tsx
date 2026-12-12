@@ -6,7 +6,7 @@ import { postForm, ReadFailed } from "../api.js";
 import { useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { CardView, useCardAnswer } from "../kit/card.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { confirmed, usePress, type Outcome } from "../kit/press.js";
 import { Menu } from "../kit/menu.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
@@ -133,23 +133,28 @@ function MessageBox({ data }: { data: AgentData }) {
   const send = async () => {
     if (!text.trim()) return;
     setSaid(null);
-    // Said in place, beside the box, so it is a quiet press: no toast, but its own timeout, and nothing else waits on it.
+    // Said in place, beside the box, so it is a quiet press: no toast, and nothing else waits on it.
     const outcome = await press.run(
       key,
       `Message to ${data.account}`,
       async (signal): Promise<Outcome> => {
         let answer: MessageAnswer;
+        // Not confirmed either way (#7787): what was typed stays, in case it has to be sent again.
+        let keep = false;
         try {
           const response = await postForm(`${AGENTS_AT_WORK_PATH}/${data.id}/message`, { text }, signal);
           answer = ((await response.json().catch(() => null)) as MessageAnswer | null) ?? {
             problem: `The console answered ${response.status}.`,
           };
         } catch {
-          answer = { problem: signal.aborted ? TIMED_OUT : NO_ANSWER };
+          // No answer: settled by the press's one-time value (#7787), and said as not sent only once that confirms it.
+          const settled = await confirmed(signal);
+          keep = settled.ok && settled.unconfirmed === true;
+          answer = settled.ok ? { notice: settled.words ?? "Message sent" } : { problem: settled.words };
         }
         // The same press received twice was sent once: the first answer stands.
         if ("again" in answer) answer = { notice: "Message already sent" };
-        if ("notice" in answer) setText("");
+        if ("notice" in answer && !keep) setText("");
         void client.invalidateQueries({ queryKey: agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${data.id}`).key });
         void client.invalidateQueries({ queryKey: SHELL_READ.key });
         return "notice" in answer ? { ok: true, words: answer.notice } : { ok: false, words: answer.problem };

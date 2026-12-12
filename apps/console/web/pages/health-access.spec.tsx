@@ -65,8 +65,8 @@ describe("Health › Access (#7600)", () => {
     // Both are on their way at once: each its own press, each its own toast.
     const toasts = screen.getByRole("log", { name: "Presses" });
     expect(second.getAttribute("aria-busy")).toBe("true");
-    expect(within(toasts).getByText("Sending: Granted: Cannot reach api.example.com")).toBeTruthy();
-    expect(within(toasts).getByText("Sending: Granted: Cannot reach b.example.com")).toBeTruthy();
+    expect(within(toasts).getByText("Sent: Granted: Cannot reach api.example.com")).toBeTruthy();
+    expect(within(toasts).getByText("Sent: Granted: Cannot reach b.example.com")).toBeTruthy();
     release();
     await waitFor(() => expect(asked.filter((one) => one.startsWith("POST "))).toHaveLength(2));
     expect(await within(screen.getByRole("log", { name: "Presses" })).findAllByText("Marked granted")).toHaveLength(2);

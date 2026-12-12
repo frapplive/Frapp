@@ -233,9 +233,9 @@ Clients must not use `instanceof Error` to read this body. `openapi-fetch` throw
 - Words for a member: `errorCopy` in `@repo/hooks`, the one shared map from a failure to copy, on web and phone ([`writing.md`](../../spec/ui/design-system/writing.md)). Legacy web's `getErrorMessage` (`apps/web/lib/utils.ts`) wraps it, and is frozen and fenced from the new tree.
 - Status / structured code / array `message`: `statusOf`, `serverMessageOf`, and `codeOf` from `@repo/api-sdk` (hand-written `src/api-error.ts`; survives OpenAPI codegen, which overwrites only `src/types.ts`). `errorCopy` is built on them; a screen branches on `codeOf` and `statusOf`, never shows `serverMessageOf` as copy. Covered by `packages/api-sdk/src/api-error.spec.ts` (`npm run test -w @repo/api-sdk`); the suite uses the hoisted workspace vitest rather than a new lockfile dependency.
 
-When adding new modules (the rule, and why a repository throws `SupabaseQueryError` while a service throws an HTTP exception: [`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)):
+When adding new modules (the rule, and why a repository throws `SupabaseQueryError` while a service throws a domain error: [`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)):
 
-- Throw Nest's `HttpException` (e.g. `BadRequestException`, `ForbiddenException`) for expected errors.
+- Services throw domain errors, which the filter maps to a status (owner's decision on #7760, 2026-12-12). Until the domain error classes land (#7760's domain-errors series), services still throw Nest's `HttpException` subclasses (e.g. `BadRequestException`, `ForbiddenException`), and the series converts them all.
 - When a client needs to tell this refusal apart from others with the same status, throw
   `{ code, message }` (`new ForbiddenException({ code: 'chapter.module.disabled', message })`),
   with a new code named per the contract above. A code, once shipped, is permanent.

@@ -12,7 +12,7 @@ import { Face } from "../kit/face.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
-import { NO_ANSWER, TIMED_OUT, usePress, type Outcome } from "../kit/press.js";
+import { confirmed, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Steps } from "../kit/steps.js";
 import { useLanded } from "../landed.js";
@@ -62,7 +62,9 @@ function useAccountsSend() {
     try {
       answer = await answerOf<AccountsAnswer>(await postForm(path, fields, signal));
     } catch {
-      answer = { problem: signal.aborted ? TIMED_OUT : NO_ANSWER };
+      // No answer: settled by the press's one-time value (#7787), and a refusal only once that confirms one.
+      const settled = await confirmed(signal);
+      answer = settled.ok ? { notice: settled.words ?? "Saved." } : { problem: settled.words };
     }
     then?.(answer);
     void client.invalidateQueries({ queryKey: ACCOUNTS_READ.key });
