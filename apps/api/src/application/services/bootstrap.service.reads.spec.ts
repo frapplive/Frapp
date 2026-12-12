@@ -110,6 +110,9 @@ const seed = () => ({
   users: [user(ME, 'Julian'), user(OTHER, 'Maya')],
   chapters: [chapter(CHAPTER_A), chapter(CHAPTER_B)],
   // The caller belongs to chapter A only; B's twin is someone else's.
+  // Carry the `users` embed `findChapterMemberIdentities` selects
+  // (`tenant-scope.harness.ts` does not resolve joins on its own) so a
+  // standalone `mention_roles` load matches the shared-roster full load.
   members: [
     inA({
       id: 'a-me',
@@ -117,6 +120,7 @@ const seed = () => ({
       role_ids: [ROLE],
       onboarding_completed_at: NOW,
       created_at: NOW,
+      users: { id: ME, display_name: 'Julian' },
     }),
     inB({
       id: 'b-me',
@@ -124,6 +128,7 @@ const seed = () => ({
       role_ids: [ROLE],
       onboarding_completed_at: NOW,
       created_at: NOW,
+      users: { id: OTHER, display_name: 'Maya' },
     }),
     inA({
       id: 'a-other',
@@ -131,6 +136,7 @@ const seed = () => ({
       role_ids: [ROLE],
       onboarding_completed_at: NOW,
       created_at: NOW,
+      users: { id: OTHER, display_name: 'Maya' },
     }),
     inB({
       id: 'b-other',
@@ -138,6 +144,7 @@ const seed = () => ({
       role_ids: [ROLE],
       onboarding_completed_at: NOW,
       created_at: NOW,
+      users: { id: OTHER, display_name: 'Maya' },
     }),
   ],
   roles: [
@@ -204,10 +211,9 @@ const READS = {
   // The caller's own row (`users/me`, legal, what's new) and the roster's
   // display names (every member's id, name and avatar).
   users: 2,
-  // The caller's memberships in every chapter (`chapters`, the name lock),
-  // the roster (every member, all columns) and the mention list (every
-  // member's roles and name).
-  members: 3,
+  // The caller's memberships in every chapter (`chapters`, the name lock)
+  // and the shared chapter roster (`member_roster` and `mention_roles`).
+  members: 2,
   // The mention list's chapter-wide memberships, a paged read whose counted
   // first page holds every row, so no empty page follows (#5756). The
   // caller's own channel-opening groups (`crew`'s who-can-see list) are
@@ -244,7 +250,7 @@ async function boot(options: Partial<TenantHarnessOptions> = {}) {
     tenantColumns: { chapters: 'id' },
     untenantedTables: ['users', 'new_frapp_preview'],
     collisionExempt: {
-      members: ['user_id'],
+      members: ['user_id', 'users'],
       roles: ['id'],
       chat_sidebar_pins: ['channel_id'],
     },
@@ -337,6 +343,20 @@ describe('BootstrapService reads (#5755)', () => {
     expect(read.filters.some((f) => f.op === 'in' && f.column === 'id')).toBe(
       true,
     );
+  });
+
+  it('keeps the single joined members read for mention_roles when member_roster is not in scope', async () => {
+    await load(['mention_roles']);
+    const counts = readsByTable();
+    expect(counts.members).toBe(1);
+    expect(counts.users).toBeUndefined();
+  });
+
+  it('shares the chapter roster and display-name reads when mention_roles and member_roster load together', async () => {
+    await load(['mention_roles', 'member_roster']);
+    const counts = readsByTable();
+    expect(counts.members).toBe(1);
+    expect(counts.users).toBe(1);
   });
 
   it('lists every channel and its unread count past the row cap (#6269)', async () => {

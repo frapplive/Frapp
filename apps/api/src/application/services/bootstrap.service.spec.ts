@@ -245,7 +245,12 @@ describe('BootstrapService', () => {
       m.chatPreferences.getChannelNotificationPreferences,
     ).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.sidebar.getSidebar).toHaveBeenCalledWith(CHAPTER, USER);
-    expect(m.mentions.listMentionRoles).toHaveBeenCalledWith(CHAPTER, USER);
+    expect(m.mentions.listMentionRoles).toHaveBeenCalledWith(
+      CHAPTER,
+      USER,
+      undefined,
+      { useSharedRoster: true },
+    );
     expect(m.blocks.listBlockedUserIds).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.backgrounds.getChapterDefault).toHaveBeenCalledWith(CHAPTER);
     expect(m.members.findRosterByChapter).toHaveBeenCalledWith(CHAPTER);
@@ -279,6 +284,13 @@ describe('BootstrapService', () => {
     });
     expect(m.chat.getChannelList).not.toHaveBeenCalled();
     expect(m.notificationActions.list).not.toHaveBeenCalled();
+  });
+
+  it('opts mention_roles into the shared roster only when member_roster is included', async () => {
+    const m = build();
+
+    await m.service.load(USER, CHAPTER, ['mention_roles']);
+    expect(m.mentions.listMentionRoles).toHaveBeenCalledWith(CHAPTER, USER);
   });
 
   it('reads nothing for an include that named no known section', async () => {

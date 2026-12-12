@@ -1,5 +1,6 @@
 import { SupabaseUserRepository } from './supabase-user.repository';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { runWithSharedReads } from '../request-reads';
 import type { FrappSupabaseClient } from '../database.types';
 import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
 import {
@@ -147,6 +148,28 @@ describe('SupabaseUserRepository — batched reads', () => {
       ).resolves.toEqual([]);
       expect(from).not.toHaveBeenCalled();
     });
+  });
+
+  it('shares findDisplayIdentitiesByIds within a shared-read scope regardless of order or duplicates', async () => {
+    const { client, from } = chunkClient();
+    const repo = new SupabaseUserRepository(client);
+
+    await runWithSharedReads(async () => {
+      const [first, second] = await Promise.all([
+        repo.findDisplayIdentitiesByIds([USER_B, USER_A]),
+        repo.findDisplayIdentitiesByIds([USER_A, USER_B, USER_A]),
+      ]);
+      const third = await repo.findDisplayIdentitiesByIds([USER_A, USER_B]);
+      expect(first.map((u) => u.id).sort()).toEqual([USER_A, USER_B].sort());
+      expect(second).toEqual(first);
+      expect(third).toEqual(first);
+      expect(second).not.toBe(first);
+    });
+    expect(from).toHaveBeenCalledTimes(1);
+
+    // Outside a scope each call still queries.
+    await repo.findDisplayIdentitiesByIds([USER_A, USER_B]);
+    expect(from).toHaveBeenCalledTimes(2);
   });
 });
 

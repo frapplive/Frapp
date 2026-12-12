@@ -27,6 +27,8 @@ import { UserService } from './user.service';
 interface Caller {
   userId: string;
   chapterId: string;
+  /** True when `member_roster` is in the same `load()` fan-out. */
+  shareRoster: boolean;
 }
 
 /**
@@ -97,10 +99,14 @@ function sectionReaders(s: {
     channel_notification_preferences: ({ userId, chapterId }: Caller) =>
       s.chatPreferences.getChannelNotificationPreferences(chapterId, userId),
     /** `GET /v1/channels/mention-roles` */
-    mention_roles: async ({ userId, chapterId }: Caller) =>
-      (await s.mentions.listMentionRoles(chapterId, userId)).map(
-        toMentionRoleEntry,
-      ),
+    mention_roles: async ({ userId, chapterId, shareRoster }: Caller) => {
+      const roles = shareRoster
+        ? await s.mentions.listMentionRoles(chapterId, userId, undefined, {
+            useSharedRoster: true,
+          })
+        : await s.mentions.listMentionRoles(chapterId, userId);
+      return roles.map(toMentionRoleEntry);
+    },
     /** `GET /v1/chat-sidebar` */
     chat_sidebar: ({ userId, chapterId }: Caller) =>
       s.sidebar.getSidebar(chapterId, userId),
@@ -283,7 +289,11 @@ export class BootstrapService {
       include === undefined
         ? [...BOOTSTRAP_SECTION_NAMES]
         : [...new Set(include)];
-    const caller: Caller = { userId, chapterId };
+    const caller: Caller = {
+      userId,
+      chapterId,
+      shareRoster: names.includes('member_roster'),
+    };
     const values = await runWithSharedReads(() =>
       Promise.all(
         names.map((name) =>
