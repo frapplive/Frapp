@@ -32,7 +32,7 @@ import {
 type SubscribeStatus = "SUBSCRIBED" | "CHANNEL_ERROR" | "TIMED_OUT" | "CLOSED";
 
 type ChangeHandler = (payload: {
-  eventType: "INSERT";
+  eventType: "INSERT" | "UPDATE";
   new: RawChatMessage;
 }) => void;
 
@@ -41,7 +41,11 @@ interface ServerChannel {
   wait: boolean;
   streaming: boolean;
   joinedNotReported: boolean;
-  bindings: Array<{ filter?: string; handler: ChangeHandler }>;
+  bindings: Array<{
+    event?: string;
+    filter?: string;
+    handler: ChangeHandler;
+  }>;
   status: ((status: SubscribeStatus) => void) | null;
 }
 
@@ -74,14 +78,18 @@ function makeServer() {
           on: vi.fn(
             (
               type: string,
-              filter: { table?: string; filter?: string },
+              filter: { event?: string; table?: string; filter?: string },
               handler: ChangeHandler,
             ) => {
               if (
                 type === "postgres_changes" &&
                 filter.table === "chat_messages"
               ) {
-                server.bindings.push({ filter: filter.filter, handler });
+                server.bindings.push({
+                  event: filter.event,
+                  filter: filter.filter,
+                  handler,
+                });
               }
               return fake;
             },
@@ -146,10 +154,26 @@ function makeServer() {
       for (const ch of byTopic.values()) {
         if (!ch.streaming) continue;
         for (const b of ch.bindings) {
+          if (b.event && b.event !== "*" && b.event !== "INSERT") continue;
           if (b.filter && b.filter !== `channel_id=eq.${row.channel_id}`)
             continue;
           b.handler({ eventType: "INSERT", new: row });
         }
+      }
+    },
+    /** Delivers a single stream event to one topic only (models cross-topic arrival skew). */
+    deliverToTopic(
+      topic: string,
+      eventType: "INSERT" | "UPDATE",
+      row: RawChatMessage,
+    ) {
+      const ch = channel(topic);
+      if (!ch.streaming) return;
+      for (const b of ch.bindings) {
+        if (b.event && b.event !== "*" && b.event !== eventType) continue;
+        if (b.filter && b.filter !== `channel_id=eq.${row.channel_id}`)
+          continue;
+        b.handler({ eventType, new: row });
       }
     },
   };
@@ -319,5 +343,101 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
     expect(backfill).toHaveBeenCalledTimes(1);
     const cache = queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"));
     expect(Object.keys(cache?.byId ?? {})).toEqual(["in-the-gap"]);
+  });
+
+  test("skipped backfill self-heals when a late inbox INSERT arrives after SUBSCRIBED for a row neither readNewest nor the channel stream carried", async () => {
+    const backfill = vi.fn(async (channelId: string) =>
+      server.rows.filter((r) => r.channel_id === channelId),
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    chatRealtime.destroy();
+    chatRealtime.configure({
+      queryClient,
+      supabase: server.supabase,
+      backfill,
+      onMessageActivity: activity,
+    });
+    await flush();
+
+    server.join(INBOX_TOPIC);
+    server.startStreaming(INBOX_TOPIC);
+    await flush();
+
+    // 1. Newest read completes (empty channel snapshot).
+    const read = chatRealtime.beginNewestRead("c1");
+    read.complete(null);
+
+    // 2. Channel subscribes and skips backfill because inbox has not reported anything yet.
+    chatRealtime.subscribe("c1");
+    await flush();
+    const topic = "chat:channel:c1";
+    server.join(topic);
+    server.startStreaming(topic);
+    await flush();
+    expect(backfill).not.toHaveBeenCalled();
+
+    // 3. A row committed just before c1's stream started arrives late on the
+    //    inbox stream only (never on readNewest or c1's channel stream).
+    const missed = message("late-in-gap", "c1");
+    server.rows.push(missed);
+    server.deliverToTopic(INBOX_TOPIC, "INSERT", missed);
+    await flush();
+
+    expect(backfill).toHaveBeenCalledTimes(1);
+    const cache = queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"));
+    expect(cache?.byId["late-in-gap"]?.id).toBe("late-in-gap");
+  });
+
+  test("skipped backfill self-heals when a late inbox UPDATE arrives after SUBSCRIBED for an edited held row", async () => {
+    const initial: RawChatMessage = {
+      ...message("m1", "c1"),
+      content: "before edit",
+    };
+    const edited: RawChatMessage = {
+      ...initial,
+      content: "after edit",
+      edited_at: "2026-11-15T00:05:00.000Z",
+    };
+    server.rows.push(edited);
+
+    const backfill = vi.fn(async (channelId: string) =>
+      server.rows.filter((r) => r.channel_id === channelId),
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    chatRealtime.destroy();
+    chatRealtime.configure({
+      queryClient,
+      supabase: server.supabase,
+      backfill,
+      onMessageActivity: activity,
+    });
+    await flush();
+
+    server.join(INBOX_TOPIC);
+    server.startStreaming(INBOX_TOPIC);
+    await flush();
+
+    // Seed the cache with the pre-edit snapshot from readNewest.
+    const { emptyCache, mergeServerRow } = await import("./cache");
+    queryClient.setQueryData(
+      chatMessagesKey("c1"),
+      mergeServerRow(emptyCache(), initial),
+    );
+    const read = chatRealtime.beginNewestRead("c1");
+    read.complete("m1");
+
+    chatRealtime.subscribe("c1");
+    await flush();
+    const topic = "chat:channel:c1";
+    server.join(topic);
+    server.startStreaming(topic);
+    await flush();
+    expect(backfill).not.toHaveBeenCalled();
+
+    // Late inbox UPDATE for the edit committed in the open gap.
+    server.deliverToTopic(INBOX_TOPIC, "UPDATE", edited);
+    await flush();
+
+    expect(backfill).toHaveBeenCalledTimes(1);
+    const cache = queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"));
+    expect(cache?.byId["m1"]?.content).toBe("after edit");
   });
 });
