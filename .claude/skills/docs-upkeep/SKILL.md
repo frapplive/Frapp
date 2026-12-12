@@ -36,7 +36,7 @@ filed; meanwhile a wrong doc misroutes every reader until someone notices.
 
 | | |
 | --- | --- |
-| **May edit** | `docs/**`, `spec/**`, `.claude/skills/**/*.md`, `.claude/commands/*.md`, `.claude/agents/*.md`, every tracked `AGENTS.md`, root `CONTRIBUTING.md` and `README.md` (exactly the corpus below) |
+| **May edit** | `docs/**`, `spec/**`, `.claude/skills/**/*.md`, every tracked `AGENTS.md`, root `CONTRIBUTING.md` and `README.md` (exactly the corpus below) |
 | **Never** | product code, `apps/**` except its `AGENTS.md` files, `packages/**`, `scripts/**`, `.github/**`, migrations |
 | **Volume** | at most one PR per run, on `claude/docs-upkeep-YYYY-MM-DD` (append `-2` if that branch exists). Never merge it. |
 
@@ -45,7 +45,7 @@ filed; meanwhile a wrong doc misroutes every reader until someone notices.
 The corpus is every tracked doc an agent or reader can be misrouted by:
 
 ```sh
-git ls-files 'docs/*.md' 'spec/*.md' '.claude/skills/*.md' '.claude/commands/*.md' '.claude/agents/*.md' '*AGENTS.md' CONTRIBUTING.md README.md
+git ls-files 'docs/*.md' 'spec/*.md' '.claude/skills/*.md' '*AGENTS.md' CONTRIBUTING.md README.md
 ```
 
 Use tracked files only (never `find`, which picks up untracked scratch), and take the count from

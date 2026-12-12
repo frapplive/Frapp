@@ -107,9 +107,9 @@ point here instead of restating these rules. Policy detail:
    - Beta Watch: none.
    - Board Sweep: one [self-maintenance PR](#self-maintenance-the-update-themselves-contract) per
      run across its four phases, on its allowlist.
-   - Weekly Upkeep, Docs Upkeep phase: its sweep PR over the corpus defined in
-     [`docs-upkeep`](../../.claude/skills/docs-upkeep/SKILL.md#write-permission) (ADR-16 amendment 6).
-     The product-code ban binds it.
+   - Weekly Upkeep, Docs Upkeep phase: its sweep PR over the corpus its skill defines (`docs/**`, `spec/**`,
+     `.claude/skills/**/*.md`, every tracked `AGENTS.md`, root `CONTRIBUTING.md` and `README.md`),
+     ADR-16 amendment 6. The product-code ban binds it.
    - Weekly Upkeep, Hygiene Scan phase: the one job the product-code ban does not bind (ADR-16
      amendment 7). Its fix PR edits `apps/**` and `packages/**`, and in `scripts/**` only dead code
      and stale allowlist entries, never a check, CI or deploy script's logic, under the fix rules in
@@ -270,8 +270,10 @@ whatever its outcome, ends with one record the repository can see:
 
 1. **As your last tracker write**, comment once on
    [#2966](https://github.com/pdcarlson/Frapp/issues/2966) (*Routine runs — heartbeat*,
-   `routine-state`) with `add_issue_comment`. The first line is the record, and the line after it
-   says in one sentence what the run did or why it stopped:
+   `routine-state`) through whichever GitHub route the session has (`add_issue_comment` or `gh api`,
+   per [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)). The first
+   line is the record, and the line after it says in one sentence what the run did or why it
+   stopped:
 
    ```text
    routine-run: v1 routine=<slug> outcome=<done|stopped>
@@ -301,8 +303,8 @@ whatever its outcome, ends with one record the repository can see:
 Without GitHub access
 ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)), or in a session
 that couldn't load its skill (and so never read this rule), no record is posted, and the missing
-record is the signal. Never fabricate one out of band (for example via `gh` or REST under the
-owner's token), because it would read as a real record. The daily
+record is the signal. Never post one for a run you didn't make, or from outside a routine session,
+because it would read as a real record. The daily
 **Routine heartbeat** workflow reads these comments and raises an `incident` alert when a routine's
 latest scheduled run has no record or a `stopped` one, or when the `sandbox=` values on the records
 of its last two scheduled runs both say the sandbox wasn't up; the rules, including which values

@@ -24,8 +24,9 @@ is demanded, the §1.2 verification comment on the issue is the plan. Plan mode 
 
 **Use the harness's GitHub tools for all tracker work**
 ([`agent-infra.md` § GitHub access policy](../../docs/ci-cd/agent-infra.md#github-access-policy)).
-If no GitHub route works in this session, stop and report: no unclaimed work, no other tracker or
-scratch file, no deferred writes. Where the session has the GitHub MCP, load schemas first:
+If no GitHub route works in this session, or if a tracker write fails on every route the session
+has, stop and report: no unclaimed work, no other tracker or scratch file, no deferred writes. Where
+the session has the GitHub MCP, load schemas first:
 `ToolSearch("select:mcp__github__get_me,mcp__github__list_issues,mcp__github__issue_read,mcp__github__issue_write,
 mcp__github__add_issue_comment,mcp__github__search_issues,mcp__github__search_pull_requests")`.
 

@@ -375,9 +375,10 @@ That is a conditional permission, not a standing one — this defect has flipped
   read, so it needs no probe and no escape hatch. This is unchanged.
 - **Use the raw body when the stakes are high** — a `[human]` item, an epic, anything long or
   quote-heavy. [The raw read](#the-direct-rest-read-ground-truth-for-a-raw-body) is ground truth by
-  construction rather than by measurement, so it is correct even mid-regression. It is a
-  verification read, **not** a tracker path, and not an MCP fallback (if the MCP is down, stop and
-  report).
+  construction rather than by measurement, so it is correct even mid-regression. Access policy lives
+  in [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy); stop conditions
+  live in [§ The model](#the-model) ("no fallback tracker") and
+  [`routines.md` rule 4](routines.md#shared-ownership-boundary-all-routines).
 - **If the probe is red, fall back to the old rule:** never source a rewrite from a read; append a
   comment instead; and if you must rewrite, take the body from [the raw
   read](#the-direct-rest-read-ground-truth-for-a-raw-body), confirm it holds **no HTML
@@ -499,8 +500,10 @@ legacy-marker audit in #697 is ever run.
 `GET /repos/frapplive/Frapp/issues/<n>` with your own token does the same.
 
 **Purpose.** Use this verification read to check an issue's raw text against what an MCP read
-returned before rewriting a body. Tracker access rules and stop conditions live in
-[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy).
+returned before rewriting a body. Tracker access rules live in
+[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy); stop conditions live
+in [§ The model](#the-model) ("no fallback tracker") and
+[`routines.md` rule 4](routines.md#shared-ownership-boundary-all-routines).
 
 **From a session:**
 
