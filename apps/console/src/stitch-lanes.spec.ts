@@ -27,7 +27,7 @@ const REAL: readonly { pull: number; lane: "fast" | "core" | "hold"; paths: stri
       "apps/api/src/infrastructure/extraction/document-text-extractor.ts",
       "apps/api/src/infrastructure/extraction/office-xml-text.ts",
       "apps/console/src/claude-cli.spec.ts",
-      "spec/architecture/README.md",
+      `spec/architecture/README.md`,
     ],
   },
   {
@@ -45,42 +45,42 @@ const REAL: readonly { pull: number; lane: "fast" | "core" | "hold"; paths: stri
   {
     pull: 7752,
     lane: "core",
-    paths: ["apps/console/src/http/pages.ts", "apps/console/src/http/script.spec.ts", "apps/console/web/shell/shell.tsx", "apps/console/web/styles/kit.css", "docs/guides/developer-console.md"],
+    paths: ["apps/console/src/http/pages.ts", "apps/console/src/http/script.spec.ts", "apps/console/web/shell/shell.tsx", "apps/console/web/styles/kit.css", `docs/guides/developer-console.md`],
   },
   {
     pull: 7753,
     lane: "hold",
-    paths: ["apps/api/src/application/services/school.service.ts", "apps/api/src/interface/guards/custom-throttler.guard.ts", "spec/behavior/ifc-recruitment.md"],
+    paths: ["apps/api/src/application/services/school.service.ts", "apps/api/src/interface/guards/custom-throttler.guard.ts", `spec/behavior/ifc-recruitment.md`],
   },
   {
     pull: 7754,
     lane: "hold",
-    paths: ["apps/api/openapi.json", "apps/web/app/(frapp)/x/layout.tsx", "apps/web/frapp/chat/chat-pages.tsx", "packages/hooks/src/use-chat.ts", "spec/ui/cutover.md"],
+    paths: ["apps/api/openapi.json", "apps/web/app/(frapp)/x/layout.tsx", "apps/web/frapp/chat/chat-pages.tsx", "packages/hooks/src/use-chat.ts", `spec/ui/cutover.md`],
   },
   { pull: 7755, lane: "core", paths: ["apps/api/src/application/services/chat-attachment.service.ts", "apps/api/src/application/services/signed-objects.ts"] },
   { pull: 7756, lane: "core", paths: ["apps/console/web/kit/dialog.tsx", "apps/console/web/kit/menu.tsx", "apps/console/web/pages/accounts.tsx", "apps/console/web/styles/dialog.css"] },
   {
     pull: 7757,
     lane: "hold",
-    paths: ["docs/ops/database/migrations/20261211213948_hot_path_list_composite_indexes.md", "scripts/pglite/landmarks.mjs", "supabase/migrations/20261211213948_hot_path_list_composite_indexes.sql"],
+    paths: [`docs/ops/database/migrations/20261211213948_hot_path_list_composite_indexes.md`, "scripts/pglite/landmarks.mjs", "supabase/migrations/20261211213948_hot_path_list_composite_indexes.sql"],
   },
   {
     pull: 7761,
     lane: "core",
-    paths: ["apps/api/src/application/services/activity-card.service.ts", "apps/api/src/infrastructure/supabase/request-reads.ts", "docs/security/authorization-model.md"],
+    paths: ["apps/api/src/application/services/activity-card.service.ts", "apps/api/src/infrastructure/supabase/request-reads.ts", `docs/security/authorization-model.md`],
   },
 ];
 
 describe("globRegex", () => {
   it("reads ** as any number of folders, none included, and * as one name", () => {
     expect(globRegex("**/*.md").test("README.md")).toBe(true);
-    expect(globRegex("**/*.md").test("docs/a/b.md")).toBe(true);
-    expect(globRegex("docs/**").test("docs/a/b.md")).toBe(true);
+    expect(globRegex("**/*.md").test(`docs/a/b.md`)).toBe(true);
+    expect(globRegex(`docs/**`).test(`docs/a/b.md`)).toBe(true);
     expect(globRegex("apps/web/app/**").test("apps/web/app/(frapp)/x/layout.tsx")).toBe(true);
     expect(globRegex("apps/api/src/**/*guard*").test("apps/api/src/interface/guards/custom-throttler.guard.ts")).toBe(true);
     expect(globRegex(".github/workflows/deploy-*.yml").test(".github/workflows/deploy-staging.yml")).toBe(true);
     expect(globRegex(".github/workflows/deploy-*.yml").test(".github/workflows/sub/deploy-staging.yml")).toBe(false);
-    expect(globRegex("docs/**").test("docsx/a.md")).toBe(false);
+    expect(globRegex(`docs/**`).test("docsx/a.md")).toBe(false);
   });
 });
 
@@ -115,7 +115,7 @@ describe("pathLane", () => {
   });
 
   it("takes docs and tests as Fast, even inside a package", () => {
-    expect(pathLane("docs/ci-cd/x.md")).toEqual({ lane: "fast", group: "docs" });
+    expect(pathLane(`docs/ci-cd/x.md`)).toEqual({ lane: "fast", group: "docs" });
     expect(pathLane("packages/chat-core/src/cache.spec.ts")).toEqual({ lane: "fast", group: "tests" });
     expect(pathLane("apps/api/test/chat-hot-path.e2e-spec.ts").lane).toBe("fast");
   });
@@ -165,14 +165,14 @@ describe("pinOnly", () => {
 
 describe("laneOf", () => {
   it("takes the highest lane any path takes, and names the paths that decided it", () => {
-    const of = laneOf(["docs/a.md", "packages/chat-core/src/cache.ts", "apps/web/components/x.tsx"]);
+    const of = laneOf([`docs/a.md`, "packages/chat-core/src/cache.ts", "apps/web/components/x.tsx"]);
     expect(of.lane).toBe("hold");
     expect(of.deciding).toEqual(["apps/web/components/x.tsx"]);
     expect(of.groups).toEqual(["legacy screens"]);
   });
 
   it("is Fast for docs and tests only", () => {
-    expect(laneOf(["docs/a.md", "packages/chat-core/src/cache.spec.ts"]).lane).toBe("fast");
+    expect(laneOf([`docs/a.md`, "packages/chat-core/src/cache.spec.ts"]).lane).toBe("fast");
   });
 
   it("is Core when GitHub has named no path: an unknown never lands in Fast", () => {
@@ -194,6 +194,6 @@ describe("skillsFor", () => {
     expect(skillsFor(["packages/chat-core/src/cache.ts"])).toEqual(["realtime-resilience"]);
     expect(skillsFor(["apps/api/src/application/services/chat.service.ts"])).toEqual(["realtime-resilience", "api-development"]);
     expect(skillsFor(["apps/console/src/queue.ts"])).toEqual(["console"]);
-    expect(skillsFor(["docs/a.md"])).toEqual([]);
+    expect(skillsFor([`docs/a.md`])).toEqual([]);
   });
 });

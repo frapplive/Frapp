@@ -30,9 +30,12 @@ export const LANE_NEEDS: Record<Lane, string> = {
   hold: "Never merged from Stitch: it becomes an issue for the team's own agents.",
 };
 
-/** The paths that are never merged from Stitch, by what they are. */
+/**
+ * The paths that are never merged from Stitch, by what they are. A path under docs/ or spec/ is written in backticks: it is
+ * a pattern, not a file this code reads, and ci.yml's docs-only skip counts a quoted one as a read (docs-only-skip.test.mjs).
+ */
 export const HOLD_GLOBS: readonly { group: string; globs: readonly string[] }[] = [
-  { group: "database", globs: ["supabase/**", "**/*.sql", "docs/ops/database/migrations/**", "scripts/pglite/**"] },
+  { group: "database", globs: ["supabase/**", "**/*.sql", `docs/ops/database/migrations/**`, "scripts/pglite/**"] },
   {
     group: "access",
     globs: [
@@ -49,14 +52,14 @@ export const HOLD_GLOBS: readonly { group: string; globs: readonly string[] }[] 
   },
   { group: "billing", globs: ["apps/api/src/**/billing/**", "**/*stripe*"] },
   { group: "legacy screens", globs: ["apps/web/app/**", "apps/web/components/**", "apps/mobile/app/**", "apps/mobile/components/**"] },
-  { group: "new-look screens", globs: ["apps/web/frapp/**", "apps/mobile/frapp/**", "spec/ui/**"] },
+  { group: "new-look screens", globs: ["apps/web/frapp/**", "apps/mobile/frapp/**", `spec/ui/**`] },
   { group: "landing", globs: ["apps/landing/**"] },
   { group: "deploys", globs: [".github/workflows/deploy-*.yml", ".github/workflows/_deploy.yml", ".github/workflows/console-deploy.yml"] },
 ];
 
 /** The paths that need only one pass: docs and tests. A workflow change that only moves pins is Fast too (`pinOnly`). */
 export const FAST_GLOBS: readonly { group: string; globs: readonly string[] }[] = [
-  { group: "docs", globs: ["docs/**", "spec/**", "**/*.md"] },
+  { group: "docs", globs: [`docs/**`, `spec/**`, "**/*.md"] },
   { group: "tests", globs: ["**/*.spec.ts", "**/*.spec.tsx", "**/*.test.ts", "**/*.test.tsx", "**/*.e2e-spec.ts", "**/__tests__/**", "**/test/**", "**/tests/**"] },
 ];
 

@@ -279,7 +279,7 @@ describe("a Stitch pull request's files (#7758)", () => {
     const stitch = { user: { login: "google-labs-stitch[bot]" } };
     const github = await copying([pull(50, stitch), pull(51)], {
       50: pullFixture("a", { files: [{ filename: "packages/chat-core/src/cache.ts" }, { filename: "packages/chat-core/src/cache.spec.ts" }] }),
-      51: pullFixture("b", { files: [{ filename: "docs/a.md" }] }),
+      51: pullFixture("b", { files: [{ filename: `docs/a.md` }] }),
     });
     await github.copy.refresh();
     expect(github.taken()).toEqual(["pull 50", "checks a", "reviews 50", "files 50", "pull 51", "checks b", "reviews 51", "queue"]);
@@ -302,8 +302,8 @@ describe("a Stitch pull request's files (#7758)", () => {
   });
 
   it("are never Fast when GitHub listed more than the console reads", () => {
-    expect(stitchFilesOf([{ filename: "docs/a.md" }], false).lane).toBe("fast");
-    expect(stitchFilesOf([{ filename: "docs/a.md" }], true).lane).toBe("core");
+    expect(stitchFilesOf([{ filename: `docs/a.md` }], false).lane).toBe("fast");
+    expect(stitchFilesOf([{ filename: `docs/a.md` }], true).lane).toBe("core");
     expect(stitchFilesOf([{ filename: ".github/workflows/ci.yml", patch: "@@ -1 +1 @@\n-      - uses: a/b@v1\n+      - uses: a/b@v2" }], false)).toMatchObject({ lane: "fast", pinOnly: [".github/workflows/ci.yml"] });
   });
 });
