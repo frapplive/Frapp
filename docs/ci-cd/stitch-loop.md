@@ -17,7 +17,7 @@ What it does by itself, and how we know:
 | Answers a pull request comment only when the commenter has write access to the repo | Stitch's docs; observed on every review comment, 2026-12-11 |
 | Cannot push to a branch while its pull request is in the merge queue | Observed on #7745, 2026-12-11 |
 | Loops run independently of each other, so two loops can open pull requests on the same files | Stitch's "How loops run" doc; 15 pull requests in 41 minutes on 2026-12-11, several on the same files |
-| Reads the workspace skill below when it writes code | **Not verified.** The check is the `Lane:` line: a pull request body that does not begin with one did not read it |
+| Reads the workspace skill below when it writes code | **Not verified.** The check is the `Lane:` line: a pull request body that does not begin with one did not read it, and the [Stitch rules check](#the-stitch-rules-check) fails it |
 
 ## The rules Stitch is given
 
@@ -27,15 +27,31 @@ The skill restates commands and paths that `AGENTS.md` and the skills in `.claud
 
 ## Lanes
 
-Every Stitch pull request states its lane on the first line of its body. The lane is decided by the paths it touches, and the strictest path wins.
+Every Stitch pull request states its lane on the first line of its body. The lane is decided by the paths it touches, and the strictest path wins. [`apps/console/src/stitch-lanes.ts`](../../apps/console/src/stitch-lanes.ts) owns which path takes which lane: the console's lane chip and the [Stitch rules check](#the-stitch-rules-check) both import it, and [`stitch-review.md` § The lanes](stitch-review.md#the-lanes) lists its globs.
 
 | Lane | Paths | Review before it is queued |
 | --- | --- | --- |
-| Fast | docs, tests only, workflow pins, a pure function with a before and after proof | One pass by one reviewer |
-| Core | `packages/chat-core`, API services, shared packages and hooks, `apps/console`, `apps/landing` | A full review ([`diff-finder`](../../.claude/agents/diff-finder.md)), the main finding checked in the code by whoever posts it |
-| Hold | guards and access checks, `supabase/migrations`, database policies, billing, deploy workflows, the new tree (`apps/web/frapp`, `apps/mobile/frapp`) | The Core review, plus a statement of what a member could see change; a fix round is re-read before queueing |
+| Fast | docs, tests only, workflow pins | One pass by one reviewer |
+| Core | everything the other two don't name: shared packages and hooks (`packages/chat-core` among them), API services, `apps/console` | A full review ([`diff-finder`](../../.claude/agents/diff-finder.md)), the main finding checked in the code by whoever posts it |
+| Hold | guards and access checks, the database (`supabase/`, SQL, the migration ledger), billing, deploy workflows, legacy screens, the new tree (`apps/web/frapp`, `apps/mobile/frapp`, `spec/ui`) and the landing site | The Core review, plus a statement of what a member could see change; a fix round is re-read before queueing |
 
 A cache on a permission check, or anything else that changes who may do what, is not taken from Stitch at all: its finding is passed to the issue that owns that area and built by a session there.
+
+## The Stitch rules check
+
+A rule Stitch is only told in its skill is one it may skip; a rule written as a failing check with one sentence saying what to change is one it can repair by itself, since it pushes a fix when a check on its pull request fails. So three of the skill's rules are also a check, `Stitch rules` ([#7774](https://github.com/frapplive/Frapp/issues/7774)). The rules themselves, in code: [`scripts/ci/stitch-rules.mjs`](../../scripts/ci/stitch-rules.mjs), whose header owns them.
+
+1. **Lane.** The body's first line is `Lane: Fast`, `Lane: Core` or `Lane: Hold` (or the newest commit's message ends with a `Lane:` line, for when Stitch can't edit a body), and it is not lower than the lane its paths take.
+2. **Overlap.** No file it changes is also changed by an open pull request opened before it, unless it is stacked on that one (its base is that pull request's branch and its body begins `Stacked on #N`). The earlier pull request wins: only the later one goes red, and it clears itself by waiting for the earlier one to merge, then `npm run merge:main` and a push. Files `npm run merge:main` settles by itself don't count: the generated contract, the lockfile, `index.ts` barrels and What's new lines.
+3. **Spec.** When it changes non-test code under `apps/api/src` or `packages/` and its body says `Spec impact: None` or `Docs impact: None`, every page under `spec/` or `docs/` that mentions a name it changes (a function or method on a changed line or in a hunk's header, a type or class declared on a changed line, or the file's stem) is changed by it or named in its body (or on a `Spec checked: <path>` line in its newest commit's message). Only names that point at code count: camelCase, or a stem joined by a hyphen or a dot (`request-reads`), never a plain word. ADRs and the histories (`docs/ops/database/`, the rollback playbook, the performance reports) are not read: a change never makes a record stale. Naming a page is a one-line fix that says "I read it and it still holds".
+
+How it runs. [`stitch-rules.yml`](../../.github/workflows/stitch-rules.yml) follows PR base guard (`workflow_run`), which runs on every pull request for opened, reopened, synchronize and edited, so a push or a body edit re-runs it. It runs only for a head branch under `stitch/` in this repository, checks out `main` (never the pull request's code), installs nothing, and posts its verdict as a check run named `Stitch rules` on the pull request's head, every failure at once, each one sentence. A pull request that isn't Stitch's shows no row for it at all. It always runs from `main`'s copy, so a Stitch branch can't change its own rules, and a change to the check takes effect only once it merges.
+
+Posture: **advisory** ([`quality-gates.md`](quality-gates.md)). It is not in the required roster and never runs in the merge queue. Whether Stitch fixes a red check that isn't required, or one posted through the Checks API rather than as a workflow job, is still to be proven on a live pull request ([#7774](https://github.com/frapplive/Frapp/issues/7774)). If it doesn't, making the check required is Paul's call, and it then needs a `merge_group` pass first.
+
+Changing a rule. Change `stitch-rules.mjs` and its tests, and the skill file's wording of the rule and its fix, in one pull request; then paste the skill into Stitch. A lane glob changes in `stitch-lanes.ts`, and a test fails until the skill file and `stitch-review.md` name it too.
+
+To see what it would say on any pull request without posting anything: `STITCH_RULES_DRY_RUN=1 PULL_NUMBER=<n> GITHUB_REPOSITORY=frapplive/Frapp GITHUB_TOKEN=$(gh auth token) node scripts/ci/stitch-rules.mjs`.
 
 ## Pace
 

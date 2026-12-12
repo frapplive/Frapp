@@ -1,0 +1,71 @@
+name: Stitch rules
+
+# The check a Stitch Loop pull request runs into before a person has to (#7774):
+# lane, overlap and spec, each failure one sentence saying what to change, so
+# Stitch, which pushes a fix when a check on its pull request fails, can repair
+# it by itself. What the rules are: scripts/ci/stitch-rules.mjs's header.
+# Posture (advisory) and how to change a rule: docs/ci-cd/stitch-loop.md
+# § The Stitch rules check.
+#
+# Why `workflow_run` of PR base guard, not `pull_request`. PR base guard runs on
+# every pull request for opened, reopened, synchronize and edited (a body edit
+# is `edited`), with no base filter, so following it sees every event this
+# check needs. A `workflow_run` run is not attached to the pull request, so a
+# pull request that is not Stitch's shows no row for this check at all, not
+# even a grey Skipped one; on a Stitch pull request the verdict is posted as a
+# check run named "Stitch rules" on its head commit. It also always runs from
+# `main`'s copy of this file and the script, so a Stitch branch cannot change
+# its own rules, and it checks out `main`, never the pull request's code.
+#
+# Not in the merge queue: PR base guard has no `merge_group` trigger, so this
+# never runs on `gh-readonly-queue/…` refs. While the check is advisory there is
+# nothing for it to pass there; making it required needs a `merge_group` pass
+# first (docs/ci-cd/stitch-loop.md).
+
+on:
+  workflow_run:
+    workflows: ["PR base guard"]
+    types: [completed]
+    # The head branch of the pull request PR base guard ran on.
+    branches: ["stitch/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stitch-rules-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  rules:
+    # Only a pull request from this repository's own branches: a fork's branch
+    # may be called `stitch/…` too, and Stitch pushes to this repository.
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      # To post the "Stitch rules" check run on the pull request's head.
+      checks: write
+    steps:
+      # No `ref:`: on `workflow_run` the default ref is `github.sha`, the
+      # newest commit on `main`, never the pull request's head.
+      - name: Checkout main
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Check the lane, overlap and spec rules
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # Through env, never inlined into the script: a branch name is text
+          # the pull request's author chose.
+          PULL_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: node scripts/ci/stitch-rules.mjs
