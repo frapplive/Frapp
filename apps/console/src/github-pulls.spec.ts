@@ -897,4 +897,16 @@ describe("a burst of check deliveries (#7776)", () => {
     expect(performance.now() - started).toBeLessThan(5_000);
     expect(github.taken()).toContain("pull 40");
   });
+
+  it("reads the first delivery of a later burst at once, once the window before it has passed", async () => {
+    const github = await copying([pull(40)], { 40: pullFixture("a") }, { detailsEveryMs: 300 });
+    await github.copy.refresh();
+    await github.deliver("check_run", { action: "completed", check_run: { head_sha: SHA("a") } });
+    github.taken();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const started = performance.now();
+    await github.deliver("check_run", { action: "completed", check_run: { head_sha: SHA("a") } });
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(github.taken()).toContain("pull 40");
+  });
 });

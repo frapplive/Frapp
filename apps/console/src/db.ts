@@ -81,7 +81,7 @@ export function withoutTlsSettings(databaseUrl: string): string {
 export const labelOf = (text: string): string => text.slice(0, 400).replace(/\s+/g, " ").trim().slice(0, 80);
 
 /** The socket a `pg` client reads from, once connected (TLS included): `pg` keeps it as `connection.stream`. */
-const socketOf = (client: pg.ClientBase): NodeJS.EventEmitter | null => {
+export const socketOf = (client: pg.ClientBase): NodeJS.EventEmitter | null => {
   const stream = (client as unknown as { connection?: { stream?: unknown } }).connection?.stream;
   return stream && typeof (stream as NodeJS.EventEmitter).on === "function" ? (stream as NodeJS.EventEmitter) : null;
 };

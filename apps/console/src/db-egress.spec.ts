@@ -1,6 +1,8 @@
+import pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { Db } from "./db.js";
+import { socketOf, type Db } from "./db.js";
+import { sidebarCeiling } from "./http/server.js";
 import { bytesWords, createEgressMeter, EGRESS_LIMIT_BYTES, EGRESS_WARN_BYTES, egressDays, egressSummary, pruneEgress, statementLabel } from "./db-egress.js";
 import { egressLine } from "./http/health-lines.js";
 import { testDatabase } from "./testing/harness.js";
@@ -72,5 +74,21 @@ describe("Health's Database egress line", () => {
     expect(bytesWords(800 * 1024)).toBe("800 KB");
     expect(bytesWords(42 * MB)).toBe("42 MB");
     expect(bytesWords(5.5 * 1024 * MB)).toBe("5.5 GB");
+  });
+});
+
+describe("what the meter listens to", () => {
+  it("is the socket pg keeps on a client, so a pg upgrade that moves it fails here, not silently on Health", () => {
+    expect(socketOf(new pg.Client())).not.toBeNull();
+  });
+});
+
+describe("how long the sidebar is kept (#7776)", () => {
+  it("lasts until the soonest agent's symbol lapses, at least a second, at most its ceiling", () => {
+    const at = (ms: number) => ({ until: new Date(ms) });
+    expect(sidebarCeiling([], 0, 30_000)).toBe(30_000);
+    expect(sidebarCeiling([{ until: null }, at(12_000), at(8_000)], 0, 30_000)).toBe(8_000);
+    expect(sidebarCeiling([at(90_000)], 0, 30_000)).toBe(30_000);
+    expect(sidebarCeiling([at(500)], 1_000, 30_000)).toBe(1_000);
   });
 });

@@ -284,6 +284,12 @@ const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook
 const SIDEBAR_KEPT_MS = 30_000;
 /** The shortest a sidebar is kept, so an agent whose symbol has just lapsed does not make every request read it again. */
 const SIDEBAR_KEPT_LEAST_MS = 1_000;
+
+/** How long an answer kept at `from` may stand: until the soonest agent symbol lapses, at least a second, at most `ceiling` (#7776). */
+export function sidebarCeiling(agents: readonly { until?: Date | null }[], from: number, ceiling: number): number {
+  const lapses = agents.flatMap((agent) => (agent.until ? [agent.until.getTime() - from] : []));
+  return lapses.length ? Math.min(ceiling, Math.max(SIDEBAR_KEPT_LEAST_MS, Math.min(...lapses))) : ceiling;
+}
 /**
  * What an item's page shows changes with: the copy's issues and pull requests, a stall, a start or a queue row, and any agent's
  * or note's change, since an agent leaving it, a note on an epic's child or a start being picked up name another issue or none.
@@ -1188,9 +1194,7 @@ export function createApp(options: AppOptions) {
     const last = cache.peek<Sidebar>(key);
     const ceiling = SIDEBAR_KEPT_BY.maxMs ?? KEPT_MS;
     if (!last || ceiling <= 0) return SIDEBAR_KEPT_BY;
-    const from = cache.peek(held)?.at ?? last.at;
-    const lapses = last.value.agents.flatMap((agent) => (agent.until ? [agent.until.getTime() - from] : []));
-    return lapses.length ? { ...SIDEBAR_KEPT_BY, maxMs: Math.min(ceiling, Math.max(SIDEBAR_KEPT_LEAST_MS, Math.min(...lapses))) } : SIDEBAR_KEPT_BY;
+    return { ...SIDEBAR_KEPT_BY, maxMs: sidebarCeiling(last.value.agents, cache.peek(held)?.at ?? last.at, ceiling) };
   };
   const sidebar = (session: Session) => {
     const person = personFor(config, session);

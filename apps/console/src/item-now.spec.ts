@@ -212,6 +212,24 @@ describe("saved state", () => {
     expect((await versions(db)).has(501)).toBe(false);
   });
 
+  it("works every row out for a change that names no item, and only the named ones for one that does (#7776)", async () => {
+    const db = await seeded();
+    const now = after(4);
+    const saved = createSavedState({ db, now: () => now, log: () => {} });
+    states.push(saved);
+    await saved.refresh();
+    const stateOf = async (number: number) => (await db.query<{ state: string }>("select state from console.item_now where number = $1", [number])).rows[0]?.state;
+    expect(await stateOf(500)).toBe("triage");
+    // #500 leaves triage, which moves no Stuck fix: only a refresh that works #500 out writes it.
+    await storeItems(db, [issue(500, { labelled: ["P1"], updated_at: "2026-12-10T00:00:00Z" })], now);
+    saved.heard({ areas: ["issues"], facts: ["issues", "issue:102"] });
+    await expect.poll(() => saved.settled()).toBe(true);
+    expect(await stateOf(500)).toBe("triage");
+    saved.heard({ areas: ["issues"], facts: ["issues"] });
+    await expect.poll(() => saved.settled()).toBe(true);
+    expect(await stateOf(500)).toBe("backlog");
+  });
+
   it("is read only once its first refresh landed, and falls back to working it out when a refresh fails", async () => {
     const db = await seeded();
     const logs: string[] = [];
