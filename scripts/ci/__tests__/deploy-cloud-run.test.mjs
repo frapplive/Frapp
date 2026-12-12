@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   CANDIDATE_TAG,
+  defaultWalk,
   KNOWN_GOOD_TAG,
   knownGoodFor,
   trafficForPromotion,
@@ -95,6 +96,7 @@ const baseArgs = (overrides = {}) => ({
   sha: SHA,
   healthUrl: "https://api-staging.frapp.live/health",
   resolveHost: async () => ({ address: "203.0.113.7" }),
+  walk: async () => {},
   env: OIDC_ENV,
   clock: noSleep,
   logger: quiet,
@@ -308,6 +310,52 @@ describe("deployCloudRun", () => {
       { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
     ]);
     assert.equal(writes[1].body.etag, '"e2"');
+  });
+
+  it("walks the candidate after it serves the commit and before traffic moves (#7640)", async () => {
+    const { fetchImpl, calls } = google();
+    const order = [];
+    const verify = async () => (order.push("verify"), { status: "success", message: "ok" });
+    const walk = async ({ apiOrigin }) => {
+      order.push(`walk ${apiOrigin} after ${calls.filter((c) => c.method === "PATCH").length} writes`);
+    };
+    await deployCloudRun(baseArgs({ fetchImpl, verify, walk }));
+    // Verify, then walk on the candidate's own origin while only the tagging
+    // write has landed, then the traffic move.
+    assert.deepEqual(order, ["verify", "walk https://candidate.api-staging.frapp.live after 1 writes"]);
+    assert.equal(calls.filter((c) => c.method === "PATCH").length, 2);
+  });
+
+  it("leaves traffic on the old revision, and drops the tag, when the walk fails (#7640)", async () => {
+    const { fetchImpl, calls } = google();
+    const verify = async () => ({ status: "success", message: "ok" });
+    const walk = async () => {
+      throw new Error("Deploy walk failed: GET /bootstrap as the member: expected HTTP 200, got 500.");
+    };
+    await assert.rejects(
+      deployCloudRun(baseArgs({ fetchImpl, verify, walk })),
+      /Deploy walk failed: GET \/bootstrap.*previous revision still serves/,
+    );
+    const writes = calls.filter((c) => c.method === "PATCH");
+    assert.equal(writes.length, 2);
+    assert.deepEqual(writes[1].body.traffic, [
+      { type: "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION", revision: "frapp-api-old", percent: 100, tag: KNOWN_GOOD_TAG },
+    ]);
+  });
+
+  it("never walks a candidate that doesn't serve the commit (#7640)", async () => {
+    const { fetchImpl } = google();
+    let walked = false;
+    const verify = async () => ({ status: "failure", message: "did not serve it." });
+    const walk = async () => {
+      walked = true;
+    };
+    await assert.rejects(deployCloudRun(baseArgs({ fetchImpl, verify, walk })), /did not serve it/);
+    assert.equal(walked, false);
+  });
+
+  it("fails the default walk, before any request, without the job's Supabase project (#7640)", async () => {
+    await assert.rejects(defaultWalk({ apiOrigin: "https://candidate.api-staging.frapp.live", env: {}, label: "x" }), /SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY/);
   });
 
   it("reads the service again and writes once more when its etag is refused (the watch moved a tag in between)", async () => {

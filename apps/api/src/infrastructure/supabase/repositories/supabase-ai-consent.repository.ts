@@ -61,6 +61,8 @@ export class SupabaseAiConsentRepository implements IAiConsentRepository {
           this.supabase
             .from('chapters')
             .select('id', withCount ? { count: 'exact' } : undefined)
+            // Never a synthetic chapter (#7640): no sweep spends on one.
+            .eq('synthetic', false)
             .order('id')
             .range(from, to),
         { pageSize: 500 },
