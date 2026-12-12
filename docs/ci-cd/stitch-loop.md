@@ -17,13 +17,15 @@ What it does by itself, and how we know:
 | Answers a pull request comment only when the commenter has write access to the repo | Stitch's docs; observed on every review comment, 2026-12-11 |
 | Cannot push to a branch while its pull request is in the merge queue | Observed on #7745, 2026-12-11 |
 | Loops run independently of each other, so two loops can open pull requests on the same files | Stitch's "How loops run" doc; 15 pull requests in 41 minutes on 2026-12-11, several on the same files |
-| Reads the workspace skill below when it writes code | **Not verified.** The check is the `Lane:` line: a pull request body that does not begin with one did not read it |
+| Reads the workspace skill below when it writes code | Observed 2026-12-12: #7791 and #7793, the first two pull requests opened after the skill was saved, both begin with `Lane: Fast` and carry its self-review section. Stitch's docs don't say how a skill reaches a coding task, so the `Lane:` line stays the check: a body that does not begin with one did not read it |
 
 ## The rules Stitch is given
 
 Stitch's workspace has a Skills tab. The skill `frapp-pull-request-rules`, attached to every loop, carries this repo's rules for a pull request. Its text is kept under version control in [`stitch-skill-frapp-pull-request-rules.md`](stitch-skill-frapp-pull-request-rules.md): change the rules there, in a pull request, then paste the file into the skill in Stitch (Skills, the skill, Edit). Nothing syncs the two, so a change made only in Stitch is lost to the repo and one made only here never reaches Stitch.
 
 The skill restates commands and paths that `AGENTS.md` and the skills in `.claude/skills/` own, because Stitch cannot follow a link into a session's context. When one of those changes, the skill file changes in the same pull request.
+
+A loop's goal can't be edited: changing it replaces the loop and discards its open suggestions. So what a loop should weigh also goes in a skill, attached to that loop alone. There is one so far, `feature-adoption-judgment` on the feature adoption loop, kept in [`stitch-skill-feature-adoption-judgment.md`](stitch-skill-feature-adoption-judgment.md) under the same paste-by-hand rule. It has the loop judge whether a feature deserves more use before suggesting ways to promote it (Paul, 2026-12-11: "not every feature needs to be used, so I don't want to promote bad features too much"). Whether a skill changes what a loop suggests, as it does what a coding task writes, is not verified: the check is that loop's next suggestions.
 
 ## Lanes
 
