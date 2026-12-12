@@ -1525,7 +1525,7 @@ export class InviteService {
         .then(Boolean)
         .catch(() => false));
     const inviterId = inviterStillIn ? invite.created_by : null;
-    const sends: Promise<void>[] = [];
+    const sends: Promise<unknown>[] = [];
     if (inviterId) {
       sends.push(
         this.notificationService.notifyMembers(chapterId, [inviterId], {
