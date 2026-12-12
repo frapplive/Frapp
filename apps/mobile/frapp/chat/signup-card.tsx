@@ -247,6 +247,7 @@ export function SignupCard({
               exporting ? MORE_CARD_WORDS.exporting : MORE_CARD_WORDS.exportList
             }
             onPress={() => void exportList()}
+            hint={MORE_CARD_WORDS.exportHint}
           />
         </View>
       ) : null}

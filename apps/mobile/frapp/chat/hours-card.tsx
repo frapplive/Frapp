@@ -2,14 +2,11 @@ import { StyleSheet, Text } from "react-native";
 import type { HoursPayload } from "@repo/chat-core/cards";
 import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
 import {
-  canReadCardServiceEntry,
-  readLiveServiceEntry,
   SERVICE_ENTRY_CARD_LABELS,
-  useMyPermissions,
-  useServiceEntry,
   type ServiceEntryStatus,
 } from "@repo/hooks";
-import { can, MORE_CARD_WORDS } from "@repo/validation";
+import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
+import { MORE_CARD_WORDS } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { CardShell, CardType } from "../ui/message-card";
@@ -42,19 +39,11 @@ export function HoursCard({
   payload: HoursPayload;
   kit: RowKit;
 }) {
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
-  const read = useServiceEntry(
-    canReadCardServiceEntry({
-      isOwner: !!kit.viewerId && kit.viewerId === payload.user_id,
-      canApprove: can("service:approve", permissions),
-      canViewMembers: can("members:view", permissions),
-      permissionsKnown: Array.isArray(permissions),
-    })
-      ? payload.entry_id
-      : "",
+  const live = useCardServiceEntry(
+    payload.entry_id,
+    payload.user_id,
+    kit.viewerId,
   );
-  const live = readLiveServiceEntry(read.data);
 
   return (
     <CardShell>

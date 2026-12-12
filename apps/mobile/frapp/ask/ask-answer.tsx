@@ -1,10 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   useAskSignal,
@@ -27,17 +21,13 @@ import {
   askLeftOutLine,
   askOffersThinkHarder,
   askQuestionShown,
-  askSourceBackworkId,
-  askSourceChip,
   askUnavailableLine,
   askUnavailableOffersRetry,
-  canOpenAskSource,
   moreLabel,
   type AiReportReason,
   type AskAnswer,
-  type AskSource,
 } from "@repo/validation";
-import { color, font, radius, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { copyText } from "../ui/copy";
@@ -45,35 +35,17 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent, useUi } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
-import { askSourceOpening } from "@/lib/ask/source-route";
 import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
+import {
+  AskSourceOpened,
+  AskSourceOwner,
+  CitationMarker,
+  SourceChips,
+  useAskOpeners,
+} from "./ask-sources";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
-
-/**
- * How the turns on the page open what an answer points at, given once by
- * the page (`ask-screen.tsx`): a source (`useAskSourceOpener`), and a
- * channel the answer names.
- */
-export interface AskOpeners {
-  /** Opens a source of the turn `owner` (its exchange's id). */
-  openSource: (owner: string, source: AskSource) => void;
-  /** `<owner>:<source id>` while a file's link is fetched. */
-  openingKey: string | null;
-  openChannel: (channelId: string) => void;
-}
-
-const OpenersContext = createContext<AskOpeners | null>(null);
-
-/** Gives the turns under it their openers. */
-export const AskOpenersProvider = OpenersContext.Provider;
-
-/** The turn being drawn, so a source knows whose it is. */
-const TurnContext = createContext<string>("");
-
-/** Called when a source under this answer is opened, to count it. */
-const SourceOpened = createContext<(() => void) | null>(null);
 
 /**
  * What the member asked, in a bubble on the right in the chapter's colour
@@ -231,7 +203,7 @@ export function AskTurn({
     );
   }
   return (
-    <TurnContext.Provider value={exchange.id}>
+    <AskSourceOwner value={exchange.id}>
       <View style={styles.turn}>
         <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
         <View accessibilityLiveRegion="polite" style={styles.reply}>
@@ -304,7 +276,7 @@ export function AskTurn({
           ) : null}
         </View>
       </View>
-    </TurnContext.Provider>
+    </AskSourceOwner>
   );
 }
 
@@ -431,17 +403,7 @@ function AnswerBody({
         <Text style={styles.meta}>{ASK_COPY.own_words}</Text>
       ) : null}
       <Notes answer={answer} />
-      {answer.sources.length > 0 ? (
-        <View
-          accessibilityRole="list"
-          accessibilityLabel={ASK_COPY.sources}
-          style={styles.chips}
-        >
-          {answer.sources.map((source, index) => (
-            <SourceChip key={source.id} number={index + 1} source={source} />
-          ))}
-        </View>
-      ) : null}
+      <SourceChips sources={answer.sources} />
       <AskContacts answer={answer} />
       {cards}
       {actions}
@@ -488,45 +450,15 @@ function CountSourceOpens({
 }) {
   const signal = useAskSignal();
   return (
-    <SourceOpened.Provider value={() => signal(askId, "source_opened")}>
+    <AskSourceOpened value={() => signal(askId, "source_opened")}>
       {children}
-    </SourceOpened.Provider>
+    </AskSourceOpened>
   );
-}
-
-/**
- * How one source opens, the one rule its marker and its chip both follow:
- * whether it opens at all (`canOpenAskSource`), whether its file's link is
- * being fetched, and the press, which counts `source_opened`. A file pressed
- * while another file's link is still out isn't counted: one browser opens
- * at a time, so that press opens nothing. A screen still opens then, and is
- * counted.
- */
-function useSourceOpener(source: AskSource | undefined): {
-  opens: boolean;
-  pending: boolean;
-  open: () => void;
-} {
-  const openers = useContext(OpenersContext);
-  const owner = useContext(TurnContext);
-  const opened = useContext(SourceOpened);
-  const opens = !!source && !!openers && canOpenAskSource(source);
-  const pending = !!source && openers?.openingKey === `${owner}:${source.id}`;
-  return {
-    opens,
-    pending,
-    open: () => {
-      if (!source || !openers || !opens) return;
-      const file = askSourceOpening(source)?.kind !== "route";
-      if (!(file && openers.openingKey)) opened?.();
-      openers.openSource(owner, source);
-    },
-  };
 }
 
 /** The answer's words, with a marker at each cited sentence. */
 function AnswerText({ answer }: { answer: AskAnswer }) {
-  const openers = useContext(OpenersContext);
+  const openers = useAskOpeners();
   const entities = askAnswerEntities(answer);
   const names = entities.some((entity) => entity.type === "channel");
   const channels: unknown = useChannels({ enabled: names }).data;
@@ -556,79 +488,6 @@ function AnswerText({ answer }: { answer: AskAnswer }) {
       canOpenChannel={canOpenChannel}
       onOpenChannel={openers?.openChannel}
     />
-  );
-}
-
-/** A small squared number after the sentence it backs. */
-function CitationMarker({
-  number,
-  source,
-}: {
-  number: number;
-  source: AskSource | undefined;
-}) {
-  const { opens, open } = useSourceOpener(source);
-  if (!source) return null;
-  const { name } = askSourceChip(source);
-  return (
-    <Text
-      accessibilityRole={opens ? "link" : undefined}
-      accessibilityLabel={`Source ${number}: ${name}`}
-      onPress={opens ? open : undefined}
-      suppressHighlighting
-      style={styles.marker}
-    >
-      {/* No-break spaces: the marker wraps whole, with the sentence it ends. */}
-      {`\u00A0${number}\u00A0`}
-    </Text>
-  );
-}
-
-/**
- * One source as a chip (R11Answer): the number its markers carry, its name
- * and when it is from. What kind of source it is goes in its accessible
- * name, so a long thread stays short. A file is dimmed in place while its
- * link is fetched: no spinner (P4.2).
- */
-function SourceChip({ number, source }: { number: number; source: AskSource }) {
-  const { opens, pending, open } = useSourceOpener(source);
-  const { name: words, when, meta } = askSourceChip(source);
-  const backwork = askSourceBackworkId(source) !== null;
-  const label = [`Source ${number}: ${words}`, meta].filter(Boolean).join(", ");
-  const face = (
-    <>
-      <Text style={styles.chipNumber}>{number}</Text>
-      <Text style={styles.chipName} numberOfLines={1}>
-        {words}
-      </Text>
-      {when ? <Text style={styles.chipWhen}>{when}</Text> : null}
-      {backwork ? (
-        <Symbol
-          name="download"
-          size="small"
-          tint={pending ? color.textOff : color.textMuted}
-        />
-      ) : null}
-    </>
-  );
-  if (!opens) {
-    return (
-      <View accessible accessibilityLabel={label} style={styles.chip}>
-        {face}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole={backwork ? "button" : "link"}
-      accessibilityLabel={backwork ? `${label}. Download` : label}
-      accessibilityState={{ busy: pending }}
-      hitSlop={touchReach(size.chip)}
-      onPress={open}
-      style={({ pressed }) => [styles.chip, pressed && styles.chipPressed]}
-    >
-      {face}
-    </Pressable>
   );
 }
 
@@ -899,41 +758,6 @@ const styles = StyleSheet.create({
   failed: { ...text("meta"), color: color.bad },
   notFound: { alignItems: "flex-start", gap: space[2] },
   notes: { gap: space[1] },
-  marker: {
-    ...text("small", "semibold"),
-    color: color.textMuted,
-    backgroundColor: color.fillActive,
-  },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    maxWidth: "100%",
-    height: size.chip,
-    paddingLeft: space[1.5],
-    paddingRight: space[2.5],
-    borderRadius: radius.chip,
-    borderWidth: 1,
-    borderColor: color.lineStrong,
-  },
-  chipPressed: { backgroundColor: color.fillActive },
-  chipNumber: {
-    ...text("small", "semibold"),
-    color: color.textMuted,
-    backgroundColor: color.fillActive,
-    borderRadius: radius.bar,
-    paddingHorizontal: space[1],
-    fontVariant: ["tabular-nums"],
-    overflow: "hidden",
-  },
-  chipName: {
-    flexShrink: 1,
-    ...text("meta"),
-    fontFamily: font.semibold,
-    color: color.text,
-  },
-  chipWhen: { ...text("meta"), color: color.textMuted },
   contacts: { gap: space[3] },
   contact: { gap: space[1.5] },
   contactCard: {

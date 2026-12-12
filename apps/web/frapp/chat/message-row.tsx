@@ -6,7 +6,10 @@ import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
-import { messageFlagCaption } from "@repo/chat-core/flags";
+import {
+  messageFlagCaption,
+  type MessageFlagView,
+} from "@repo/chat-core/flags";
 import {
   isDrawnCard,
   opensThread,
@@ -315,6 +318,17 @@ function SentMessageBody({
               </div>
             ) : null}
             <MessageCard message={message} card={card} kit={kit} />
+            {/* A card has no last line of words to ride, so its marks take
+                a line of their own under it, as the phone's wordless row
+                does. */}
+            {hasRowMarks(message, flag) ? (
+              <div
+                data-slot="card-marks"
+                className="fr:mt-1 fr:flex fr:flex-wrap fr:gap-x-1.5"
+              >
+                <RowMarks message={message} flag={flag} under />
+              </div>
+            ) : null}
           </>
         ) : (
           <div
@@ -335,26 +349,7 @@ function SentMessageBody({
               </span>
             ) : null}
             {/* After the last line of every row, as today's (#2872). */}
-            {message.is_pinned && !message.is_deleted ? (
-              <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
-                {MESSAGE_WORDS.pinned}
-              </span>
-            ) : null}
-            {flag ? (
-              <span
-                data-slot="message-flag"
-                className={cn(
-                  "fr:ml-1.5 fr:text-small",
-                  // Important reads in red, as today's row does; a lighter
-                  // flag is only a caption.
-                  flag.important
-                    ? "fr:font-semibold fr:text-bad"
-                    : "fr:text-text-faint",
-                )}
-              >
-                {messageFlagCaption(flag)}
-              </span>
-            ) : null}
+            <RowMarks message={message} flag={flag} />
             {message._status === "pending" ? (
               <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
             ) : null}
@@ -801,5 +796,60 @@ function Gif({ gif }: { gif: NonNullable<ChatMessage["gif"]> }): ReactNode {
       height={Math.round(gif.height * scale)}
       className="fr:mt-1.5 fr:block fr:rounded-tile"
     />
+  );
+}
+
+/** Whether a row carries the pinned mark or a flag caption. */
+function hasRowMarks(
+  message: ChatMessage,
+  flag: MessageFlagView | null,
+): boolean {
+  return (message.is_pinned && !message.is_deleted) || flag !== null;
+}
+
+/**
+ * The marks after a row's last line: Pinned, and the flag's caption
+ * ("Important · flagged by Sam"). On words they ride the last line; under a
+ * card they take a line of their own.
+ */
+function RowMarks({
+  message,
+  flag,
+  under = false,
+}: {
+  message: ChatMessage;
+  flag: MessageFlagView | null;
+  /** On a line of its own under a card, where its box spaces the marks. */
+  under?: boolean;
+}) {
+  return (
+    <>
+      {message.is_pinned && !message.is_deleted ? (
+        <span
+          className={cn(
+            "fr:text-small fr:text-text-faint",
+            !under && "fr:ml-1.5",
+          )}
+        >
+          {MESSAGE_WORDS.pinned}
+        </span>
+      ) : null}
+      {flag ? (
+        <span
+          data-slot="message-flag"
+          className={cn(
+            "fr:text-small",
+            !under && "fr:ml-1.5",
+            // Important reads in red, as today's row does; a lighter flag is
+            // only a caption.
+            flag.important
+              ? "fr:font-semibold fr:text-bad"
+              : "fr:text-text-faint",
+          )}
+        >
+          {messageFlagCaption(flag)}
+        </span>
+      ) : null}
+    </>
   );
 }

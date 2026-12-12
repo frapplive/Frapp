@@ -1,6 +1,6 @@
 "use client";
 
-import { MORE_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 
 import { useMemo, useState } from "react";
 import {
@@ -86,7 +86,7 @@ export function RolePickerCard({
       <CardLine className="fr:mt-2">
         {MORE_CARD_WORDS.rolesFailed}{" "}
         <LinkButton size="meta" onClick={pickable.refetch}>
-          {MORE_CARD_WORDS.tryAgain}
+          {CHAT_CARD_WORDS.retry}
         </LinkButton>
       </CardLine>
     );

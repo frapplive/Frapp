@@ -1,13 +1,11 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import {
   ASK_COPY,
-  ASK_POST_COPY,
-  askPostedSourceTitle,
+  askPostedView,
   type AskPostedAnswer,
-  type AskSource,
 } from "@repo/validation";
 import { AskMarkdown } from "./ask-markdown";
 import { CitationMarker, SourceChip } from "./ask-sources";
@@ -33,14 +31,10 @@ export function AskPostedBody({
   /** The asker's name, or `null` when the roster can't name them. */
   askerName: string | null;
 }) {
-  const sources: AskSource[] = posted.sources.map((source, index) => ({
-    id: String(index),
-    kind: source.kind,
-    title: askPostedSourceTitle(source, askerName),
-    detail: source.detail,
-    date: source.date,
-    target: source.target,
-  }));
+  const { sources, notes } = useMemo(
+    () => askPostedView(posted, askerName),
+    [posted, askerName],
+  );
   // A posted citation keeps no quote; the marker names its source alone.
   const citations = posted.citations.map((citation) => ({
     ...citation,
@@ -54,16 +48,8 @@ export function AskPostedBody({
         quote=""
       />
     ),
-    // `sources` is rebuilt each render from `posted`, which is what changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [posted, askerName],
+    [sources],
   );
-  const notes: string[] = [
-    ...(posted.truncated ? [ASK_COPY.truncated] : []),
-    ...(posted.sources.some((source) => source.limited)
-      ? [ASK_POST_COPY.limited]
-      : []),
-  ];
   return (
     <div className="fr:flex fr:flex-col fr:gap-2">
       <div className="fr:text-body fr:break-words fr:whitespace-pre-wrap fr:text-text">

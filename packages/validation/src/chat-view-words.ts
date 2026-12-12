@@ -689,11 +689,9 @@ export const MORE_CARD_WORDS = {
   rolesLoading: "Loading roles…",
   rolesFailed: "Couldn't load these roles.",
   rolesGone: "These roles are gone.",
-  tryAgain: "Try again",
   /** A rush card's controls. */
   vote: "Vote",
   voted: "Voted",
-  extendBid: "Extend bid",
   voteFailed: "Couldn't record that vote.",
   bidFailed: "Couldn't extend that bid.",
   /** The phone's line: "Added by Sam Abernathy · 3 votes". */

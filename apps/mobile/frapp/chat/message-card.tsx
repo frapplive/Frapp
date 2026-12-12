@@ -6,6 +6,7 @@ import { EventCard } from "./event-card";
 import { FindTimeCard } from "./find-time-card";
 import { FormCard } from "./form-card";
 import { HoursCard } from "./hours-card";
+import type { ChipPress } from "./message-body";
 import { MinutesCard } from "./minutes-card";
 import { PointsCard } from "./points-card";
 import type { RowKit } from "./row-kit";
@@ -29,10 +30,16 @@ export function MessageCard({
   message,
   card,
   kit,
+  onChip = null,
 }: {
   message: ChatMessage;
   card: DrawnCard;
   kit: RowKit;
+  /**
+   * The row's `@` chip press (its member's page, and the row's sheet on a
+   * hold), for the cards that draw a message's words: an announcement.
+   */
+  onChip?: ChipPress | null;
 }) {
   const confirmed = message._status === "confirmed";
   switch (card.kind) {
@@ -67,6 +74,12 @@ export function MessageCard({
     case "rush":
       return <RushCard payload={card.payload} confirmed={confirmed} />;
     case "announcement":
-      return <AnnouncementCard message={message} body={card.payload.body} />;
+      return (
+        <AnnouncementCard
+          message={message}
+          body={card.payload.body}
+          onChip={onChip}
+        />
+      );
   }
 }

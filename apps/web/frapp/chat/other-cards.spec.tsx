@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { MORE_CARD_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -49,9 +50,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: data.permissions ? { permissions: data.permissions } : undefined,
   }),
   useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
-  useFrappClient: () => ({
-    GET: async () => ({ data: { response: data.formResponse } }),
-  }),
   useServiceEntry: (id: string) => {
     data.serviceEntryIds.push(id);
     return { data: id ? data.serviceEntry : undefined };
@@ -69,6 +67,44 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useFetchBackworkResource: () => vi.fn(),
   useMinutesMeetings: () => ({ byId: new Map() }),
 }));
+
+// The hours card reads its entry through `@repo/hooks/card-service-entry`,
+// which takes these two from their own modules.
+vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-service-entries")>()),
+  useServiceEntry: (id: string) => {
+    data.serviceEntryIds.push(id);
+    return { data: id ? data.serviceEntry : undefined };
+  },
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({
+    data: data.permissions ? { permissions: data.permissions } : undefined,
+  }),
+}));
+// The form card's own read, through the route as `useOwnFormResponse` reads
+// it, with this file's answers in place of the server's.
+vi.mock("@repo/hooks/own-form-response", async () => {
+  const { useQuery } = await import("@tanstack/react-query");
+  const { fetchOwnFormResponse, formResponseKey } =
+    await import("@repo/chat-core/forms");
+  const client = {
+    GET: async () => ({ data: { response: data.formResponse } }),
+  };
+  return {
+    useOwnFormResponse: (messageId: string, enabled: boolean) =>
+      useQuery({
+        queryKey: formResponseKey(messageId),
+        queryFn: () =>
+          fetchOwnFormResponse(
+            client as unknown as Parameters<typeof fetchOwnFormResponse>[0],
+            messageId,
+          ),
+        enabled,
+      }),
+  };
+});
 vi.mock("./chapter-modules", () => ({
   useChapterModules: () => ({
     status: "ready",
@@ -259,8 +295,107 @@ describe("the sign-up card", () => {
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true);
+    cleanup();
+
+    // A card still in the outbox, open, takes nothing either.
+    const { act } = draw(
+      message({ kind: "signup", payload: SIGNUP, _status: "pending" }),
+    );
+    const slot = screen.getByRole("button", {
+      name: "Sign up: Friday morning",
+    }) as HTMLButtonElement;
+    expect(slot.disabled).toBe(true);
+    slot.click();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("answers a headcount with Going or Can't make it, and saves a note", async () => {
+    const answered = { ...HEADCOUNT_CLAIM, payload: { slot_ids: ["going"] } };
+    const { act } = draw(
+      message({
+        kind: "signup",
+        payload: HEADCOUNT,
+        actions: [answered],
+      } as Partial<ChatMessage>),
+    );
+    // Going is the viewer's answer; Can't make it moves it there.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Answer: Can't make it" }),
+    );
+    expect(act).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+      slot_ids: ["not_going"],
+    });
+    act.mockClear();
+    cleanup();
+
+    const second = draw(
+      message({
+        kind: "signup",
+        payload: HEADCOUNT,
+        actions: [answered],
+      } as Partial<ChatMessage>),
+    );
+    // Pressing your own answer again takes it back.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Your answer: Going" }),
+    );
+    expect(second.act).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+      slot_ids: [],
+    });
+    cleanup();
+
+    const third = draw(
+      message({
+        kind: "signup",
+        payload: HEADCOUNT,
+        actions: [answered],
+      } as Partial<ChatMessage>),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: MORE_CARD_WORDS.addNote }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: MORE_CARD_WORDS.noteLabel }),
+      "  Running late  ",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: MORE_CARD_WORDS.saveNote }),
+    );
+    expect(third.act).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+      slot_ids: ["going"],
+      note: "Running late",
+    });
+  });
+
+  it("offers no note, and takes no answer, on a closed headcount", () => {
+    const { act } = draw(
+      message({
+        kind: "signup",
+        payload: { ...HEADCOUNT, closed_at: "2026-11-30T00:00:00Z" },
+        actions: [{ ...HEADCOUNT_CLAIM, payload: { slot_ids: ["going"] } }],
+      } as Partial<ChatMessage>),
+    );
+    expect(
+      screen.queryByRole("button", { name: MORE_CARD_WORDS.addNote }),
+    ).toBeNull();
+    const answer = screen.getByRole("button", {
+      name: "Answer: Can't make it",
+    }) as HTMLButtonElement;
+    expect(answer.disabled).toBe(true);
+    answer.click();
+    expect(act).not.toHaveBeenCalled();
   });
 });
+
+const HEADCOUNT = {
+  title: "Formal",
+  format: "headcount",
+  slots: [
+    { id: "going", label: "Going", capacity: null },
+    { id: "not_going", label: "Can't make it", capacity: null },
+  ],
+};
+const HEADCOUNT_CLAIM = claim(VIEWER, []);
 
 const FIND_TIME = {
   title: "Exec dinner",

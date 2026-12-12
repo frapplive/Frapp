@@ -11,7 +11,7 @@ import { cardFacts } from "@repo/chat-core/card-lines";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
-import { useOwnFormResponse } from "@/lib/chat/use-own-form-response";
+import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { color, space } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";

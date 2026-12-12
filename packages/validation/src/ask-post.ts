@@ -11,7 +11,7 @@
 import { z } from "zod";
 import { joinNamesCapped } from "./ai-copy";
 import { AI_REPORT_RECEIPT_MAX_LENGTH } from "./ai-report";
-import type { AskSourceKind } from "./ask";
+import { ASK_COPY, type AskSource, type AskSourceKind } from "./ask";
 
 /** The `chat_messages.kind` of a posted answer. */
 export const ASK_ANSWER_KIND = "ask_answer";
@@ -199,3 +199,30 @@ export const ASK_POST_COPY = {
   /** A reply preview and the like, where the card can't be drawn. */
   label: "Answer from Frapp",
 } as const;
+
+/**
+ * A posted answer's sources as the Ask views draw them (`AskSource`), named
+ * for whoever reads the channel (`askPostedSourceTitle`), and the notes
+ * under it: cut short, and some sources only partly shown. One reading for
+ * the new look's posted-answer card on web and the phone (#7590).
+ */
+export function askPostedView(
+  posted: AskPostedAnswer,
+  askerName: string | null,
+): { sources: AskSource[]; notes: string[] } {
+  const sources: AskSource[] = posted.sources.map((source, index) => ({
+    id: String(index),
+    kind: source.kind,
+    title: askPostedSourceTitle(source, askerName),
+    detail: source.detail,
+    date: source.date,
+    target: source.target,
+  }));
+  const notes: string[] = [
+    ...(posted.truncated ? [ASK_COPY.truncated] : []),
+    ...(posted.sources.some((source) => source.limited)
+      ? [ASK_POST_COPY.limited]
+      : []),
+  ];
+  return { sources, notes };
+}

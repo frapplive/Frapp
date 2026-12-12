@@ -705,6 +705,19 @@ describe("a thread on the phone", () => {
     expect(state.writes.clearReactionError).toHaveBeenCalled();
   });
 
+  it("says once when a card's answer in the thread was refused (#7036)", async () => {
+    state.writes = {
+      ...state.writes,
+      actionError: "That spot was just taken.",
+      clearActionError: vi.fn(),
+    };
+    await draw();
+    expect(
+      state.toasts.filter((line) => line === "That spot was just taken."),
+    ).toHaveLength(1);
+    expect(state.writes.clearActionError).toHaveBeenCalledTimes(1);
+  });
+
   it("says why a first reply didn't send", async () => {
     state.thread = {
       ...state.thread,

@@ -133,11 +133,14 @@ function useReplyQuote(
  * on web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in
  * a bubble). A card's options and buttons are each their own control, so a
  * row with a card isn't one element to a screen reader: one point before
- * the card says who sent it and when and carries the row's actions, its
+ * the card says what the row would (who sent it and when, Edited, Pinned,
+ * that it mentions you, its replies) and carries the row's actions, its
  * sheet among them (#7036), then the card and reactions are read in turn.
+ * Edited and Pinned are drawn on their own line under the card. An
+ * announcement's `@` chips open the profile as the words' chips do.
  *
  * A chapter change in the audit log is one quiet line (`AuditLine`), as on
- * web.
+ * web, with the row's press-and-hold sheet and jump highlight.
  *
  * A message's photos and files sit under its words, and a GIF in their
  * place (#7570, `./message-files`; in Bubbles bare on the speaker's side,
@@ -147,9 +150,19 @@ function useReplyQuote(
  */
 export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
   // Chapter changes in the audit log are one quiet line, as on web.
-  const audit = props.tombstone ? null : readSystemAuditPayload(props.message);
+  const audit =
+    !props.tombstone && props.message.kind === "system_audit"
+      ? readSystemAuditPayload(props.message)
+      : null;
   if (audit)
-    return <AuditLine message={props.message} audit={audit} kit={props.kit} />;
+    return (
+      <AuditLine
+        message={props.message}
+        audit={audit}
+        kit={props.kit}
+        lit={props.lit}
+      />
+    );
   return <SentRow {...props} />;
 });
 
@@ -170,37 +183,82 @@ type MessageRowProps = {
  * A chapter change the `#chapter-audit` mirror wrote (`kind:
  * "system_audit"` with a payload): one quiet line, who did what and to
  * which fields, then the time (`auditLineText`), web's `AuditLine` on the
- * phone. The server's other notices carry no payload and stay messages
- * from Frapp.
+ * phone, and Pinned after it when it is. The server's other notices carry
+ * no payload and stay messages from Frapp.
+ *
+ * It is still a message: press and hold opens its sheet, where a pinned or
+ * flagged entry is unpinned or unflagged, and a screen reader finds the
+ * same sheet as the line's "Message actions". A jump that lands on it
+ * lights it, and it stays lit while its sheet is up, as any row does.
  */
 function AuditLine({
   message,
   audit,
   kit,
+  lit = false,
 }: {
   message: ChatMessage;
   audit: SystemAuditPayload;
   kit: RowKit;
+  lit?: boolean;
 }) {
   const { phrase, detail } = auditLineText(audit);
   const actor = audit.actor_user_id ? kit.nameOf(audit.actor_user_id) : null;
   const time = formatClockShort(message.created_at);
+  const pinned = !message.is_deleted && message.is_pinned;
+  const { openActions } = kit;
+  const opens = !!openActions && canOpenMessageActions(message, kit.viewerId);
+  const held = opens && kit.heldId === message.id;
+  const hold = useMemo(
+    () =>
+      opens
+        ? () => {
+            pressHaptic();
+            openActions?.(message);
+          }
+        : undefined,
+    [opens, openActions, message],
+  );
   return (
-    <View
+    <Pressable
       testID="audit-line"
       accessible
-      accessibilityLabel={[actor ? `${actor} ${phrase}` : phrase, detail, time]
+      onPress={dismissKeyboard}
+      onLongPress={hold}
+      accessibilityLabel={[
+        actor ? `${actor} ${phrase}` : phrase,
+        detail,
+        time,
+        pinned ? MESSAGE_WORDS.pinned : null,
+      ]
         .filter(Boolean)
         .join(", ")}
-      style={[styles.row, styles.auditRow]}
+      accessibilityActions={opens ? [MESSAGE_ACTIONS_ACTION] : undefined}
+      onAccessibilityAction={
+        opens
+          ? (event: AccessibilityActionEvent) => {
+              if (event.nativeEvent.actionName === MESSAGE_ACTIONS_ACTION.name)
+                openActions?.(message);
+            }
+          : undefined
+      }
+      style={[
+        styles.row,
+        styles.auditRow,
+        lit && styles.lit,
+        held && styles.held,
+      ]}
     >
       <View style={styles.lead} />
       <Text style={styles.audit}>
         {emojiText(actor ? `${actor} ${phrase}` : phrase, "meta")}
         {detail ? `: ${detail}` : null}
         <Text style={styles.time}>{`  ${time}`}</Text>
+        {pinned ? (
+          <Text style={styles.time}>{`  ${MESSAGE_WORDS.pinned}`}</Text>
+        ) : null}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -362,7 +420,7 @@ const SentRow = memo(function SentRow({
         bubbles && sending && styles.bubbleSending,
       ]}
     >
-      <MessageCard message={message} card={card} kit={kit} />
+      <MessageCard message={message} card={card} kit={kit} onChip={onChip} />
       {sending ? (
         <View
           accessible
@@ -374,11 +432,13 @@ const SentRow = memo(function SentRow({
   ) : null;
   // Pinned rides the words' last line; a message with no words (a photo, a
   // GIF) says it on its own line under them instead, never in a bubble of
-  // its own.
+  // its own. A card draws in place of the words, so Edited and Pinned take
+  // that line under it (`markLine`).
+  const hidesWords = !!cardNode && !note;
   const wordless = !parsed || parsed.empty;
-  const pinnedInline = pinnedHere && !wordless;
+  const pinnedInline = pinnedHere && !wordless && !hidesWords;
   const editedMark =
-    edited || pinnedInline ? (
+    (edited && !hidesWords) || pinnedInline ? (
       <Text style={[styles.edited, ink]}>
         {[
           edited ? ` ${MESSAGE_WORDS.edited}` : "",
@@ -504,10 +564,19 @@ const SentRow = memo(function SentRow({
       onControl={setGifControl}
     />
   ) : null;
-  const pinnedLine =
-    pinnedHere && wordless ? (
-      <Text style={[styles.edited, own && styles.pinnedOwn]}>
-        {MESSAGE_WORDS.pinned}
+  const marks: string[] = [];
+  if (hidesWords && edited) marks.push(MESSAGE_WORDS.edited);
+  if (pinnedHere && (hidesWords || wordless)) marks.push(MESSAGE_WORDS.pinned);
+  const markLine =
+    marks.length > 0 ? (
+      <Text
+        testID="row-marks"
+        // A card row says these from `cardSpoken`, so they're read once.
+        accessibilityElementsHidden={!!card}
+        importantForAccessibility={card ? "no-hide-descendants" : "auto"}
+        style={[styles.edited, own && styles.pinnedOwn]}
+      >
+        {marks.join(" ")}
       </Text>
     ) : null;
   const summary = replies ? (
@@ -611,14 +680,49 @@ const SentRow = memo(function SentRow({
         );
       }
     : undefined;
-  // A card row isn't one element (its options are each a control), so who
-  // sent it and when, and the row's actions (its press-and-hold sheet among
-  // them, #7036), ride one point a screen reader lands on before the card.
+  // What the row says to a screen reader. A card row isn't one element (its
+  // options are each a control, and its words, quote, files and reaction
+  // chips are read in turn), so it says the rest: who and when, and what
+  // marks the message.
+  const marked = [
+    edited ? MESSAGE_WORDS.edited : null,
+    pinnedHere ? MESSAGE_WORDS.pinned : null,
+    pinged ? MESSAGE_WORDS.mentionsYou : null,
+  ];
+  const spoken = (
+    card
+      ? [author.name, time, ...marked, replies ? replies.spoken : null]
+      : [
+          author.name,
+          time,
+          quote ? MESSAGE_WORDS.replyingTo(quote.name, quote.text) : null,
+          // What is drawn, not what was typed: no marks, no task's address.
+          parsed ? parsed.spoken : words,
+          hasFiles ? spokenFiles(message, shownFiles) : null,
+          gif ? MESSAGE_WORDS.gif(gif.title) : null,
+          forward && message.forwarded_from
+            ? spokenForward(message.forwarded_from, forward)
+            : null,
+          preview?.title ?? null,
+          ...marked,
+          ...reactions.map(({ emoji, users }) =>
+            MESSAGE_WORDS.reactedWith(users.length, emoji),
+          ),
+          replies ? replies.spoken : null,
+          sending ? MESSAGE_WORDS.sending : null,
+          failed ? MESSAGE_WORDS.notSent : null,
+        ]
+  )
+    .filter(Boolean)
+    .join(", ");
+  // A card row isn't one element (its options are each a control), so what
+  // the row would say and its actions (its press-and-hold sheet among them,
+  // #7036) ride one point a screen reader lands on before the card.
   const cardSpoken = card ? (
     <View
       testID="card-row-actions"
       accessible
-      accessibilityLabel={[author.name, time].join(", ")}
+      accessibilityLabel={spoken}
       accessibilityActions={rowActions}
       onAccessibilityAction={onRowAction}
       style={styles.spokenOnly}
@@ -660,7 +764,7 @@ const SentRow = memo(function SentRow({
           {extras}
           {filesNode}
           {gifNode}
-          {pinnedLine}
+          {markLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -685,7 +789,7 @@ const SentRow = memo(function SentRow({
           {extras}
           {filesNode}
           {gifNode}
-          {pinnedLine}
+          {markLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -705,34 +809,7 @@ const SentRow = memo(function SentRow({
       // the keyboard on a tap: it does that itself, as it did before.
       onPress={dismissKeyboard}
       onLongPress={hold}
-      accessibilityLabel={
-        card
-          ? undefined
-          : [
-              author.name,
-              time,
-              quote ? MESSAGE_WORDS.replyingTo(quote.name, quote.text) : null,
-              // What is drawn, not what was typed: no marks, no task's address.
-              parsed ? parsed.spoken : words,
-              hasFiles ? spokenFiles(message, shownFiles) : null,
-              gif ? MESSAGE_WORDS.gif(gif.title) : null,
-              forward && message.forwarded_from
-                ? spokenForward(message.forwarded_from, forward)
-                : null,
-              preview?.title ?? null,
-              edited ? MESSAGE_WORDS.edited : null,
-              pinnedHere ? MESSAGE_WORDS.pinned : null,
-              pinged ? MESSAGE_WORDS.mentionsYou : null,
-              ...reactions.map(({ emoji, users }) =>
-                MESSAGE_WORDS.reactedWith(users.length, emoji),
-              ),
-              replies ? replies.spoken : null,
-              sending ? MESSAGE_WORDS.sending : null,
-              failed ? MESSAGE_WORDS.notSent : null,
-            ]
-              .filter(Boolean)
-              .join(", ")
-      }
+      accessibilityLabel={card ? undefined : spoken}
       accessibilityActions={card ? undefined : rowActions}
       onAccessibilityAction={card ? undefined : onRowAction}
       style={[

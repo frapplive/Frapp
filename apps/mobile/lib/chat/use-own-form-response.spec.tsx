@@ -3,13 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "react";
 import { create } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider, type FrappClient } from "@repo/hooks";
 import { useOwnFormResponse } from "./use-own-form-response";
-
-vi.mock("@repo/hooks", async () => {
-  const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  return { ...actual, useFrappClient: () => ({}) };
-});
 
 const reads = vi.hoisted(() => ({
   count: 0,
@@ -41,7 +36,12 @@ function mount(client: QueryClient, node: React.ReactNode) {
   let tree!: ReturnType<typeof create>;
   act(() => {
     tree = create(
-      <QueryClientProvider client={client}>{node}</QueryClientProvider>,
+      <QueryClientProvider client={client}>
+        {/* The read itself is stubbed: the client is never called. */}
+        <FrappClientProvider client={{} as FrappClient}>
+          {node}
+        </FrappClientProvider>
+      </QueryClientProvider>,
     );
   });
   return tree;

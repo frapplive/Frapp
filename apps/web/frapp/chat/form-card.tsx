@@ -2,19 +2,17 @@
 
 import { MORE_CARD_WORDS } from "@repo/validation";
 
-import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { cardFacts } from "@repo/chat-core/card-lines";
 import {
-  fetchOwnFormResponse,
   formAnsweredState,
   formDeadlineLine,
   formQuestionCountLine,
-  formResponseKey,
   type FormPayload,
 } from "@repo/chat-core/forms";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useFrappClient, useNow } from "@repo/hooks";
+import { useNow } from "@repo/hooks";
+import { useOwnFormResponse } from "@repo/hooks/own-form-response";
 import { EmojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 
@@ -33,15 +31,8 @@ export function FormCard({
   payload: FormPayload;
 }) {
   const now = useNow();
-  const apiClient = useFrappClient();
-  const own = useQuery({
-    queryKey: formResponseKey(message.id),
-    queryFn: () => fetchOwnFormResponse(apiClient, message.id),
-    // A message still sending has no form to have answered yet.
-    enabled: message._status === "confirmed",
-    // Fresh for a minute, as today's card reads it.
-    staleTime: 60_000,
-  });
+  // A message still sending has no form to have answered yet.
+  const own = useOwnFormResponse(message.id, message._status === "confirmed");
   const answered = formAnsweredState(own.data) === true;
   const description = payload.description?.trim();
 

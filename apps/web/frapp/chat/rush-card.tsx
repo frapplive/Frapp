@@ -11,6 +11,7 @@ import {
   rushCardControls,
   rushCardGateRefusal,
   rushCardTally,
+  RUSH_BID_WORDS,
   useBidRushCandidate,
   useCurrentChapter,
   useMyPermissions,
@@ -126,7 +127,7 @@ export function RushCard({
                 )
               }
             >
-              {MORE_CARD_WORDS.extendBid}
+              {RUSH_BID_WORDS.extend}
             </Button>
           ) : null}
         </div>

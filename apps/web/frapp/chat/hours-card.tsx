@@ -2,14 +2,9 @@
 
 import type { HoursPayload } from "@repo/chat-core/integrations/payloads";
 import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
-import {
-  canReadCardServiceEntry,
-  readLiveServiceEntry,
-  SERVICE_ENTRY_CARD_LABELS,
-  useMyPermissions,
-  useServiceEntry,
-} from "@repo/hooks";
-import { can, CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
+import { SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
+import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { EmojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
@@ -31,20 +26,11 @@ export function HoursCard({
   payload: HoursPayload;
   kit: RowKit;
 }) {
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
-  const isOwner = !!kit.viewerId && kit.viewerId === payload.user_id;
-  const read = useServiceEntry(
-    canReadCardServiceEntry({
-      isOwner,
-      canApprove: can("service:approve", permissions),
-      canViewMembers: can("members:view", permissions),
-      permissionsKnown: Array.isArray(permissions),
-    })
-      ? payload.entry_id
-      : "",
+  const live = useCardServiceEntry(
+    payload.entry_id,
+    payload.user_id,
+    kit.viewerId,
   );
-  const live = readLiveServiceEntry(read.data);
   const description = payload.description.trim();
 
   return (

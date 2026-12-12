@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { CardShell, CardType } from "../ui/message-card";
-import { MessageBody, parseMessageBody } from "./message-body";
+import { MessageBody, parseMessageBody, type ChipPress } from "./message-body";
 
 /**
  * An announcement in a conversation (`kind: "announcement"`, #3383), today's
@@ -12,21 +12,25 @@ import { MessageBody, parseMessageBody } from "./message-body";
  * (`@repo/chat-core/cards`), which prefers the message's `content` (what the
  * push and the channel's preview showed) over `payload.body`, drawn as any
  * message's words are (`MessageBody`), so its links, mentions and emphasis
- * read as they would in a message.
+ * read as they would in a message: a tap on an `@` chip opens that
+ * member's page, and holding it opens the row's sheet (`onChip`, the row's
+ * own).
  */
 export function AnnouncementCard({
   message,
   body,
+  onChip = null,
 }: {
   message: ChatMessage;
   body: string;
+  onChip?: ChipPress | null;
 }) {
   const chips = useMentionChips(message);
   const parsed = useMemo(() => parseMessageBody(body, chips), [body, chips]);
   return (
     <CardShell>
       <CardType>{MORE_CARD_WORDS.announcement}</CardType>
-      {parsed.empty ? null : <MessageBody parsed={parsed} />}
+      {parsed.empty ? null : <MessageBody parsed={parsed} onChip={onChip} />}
     </CardShell>
   );
 }

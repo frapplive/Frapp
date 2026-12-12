@@ -14,6 +14,7 @@ const data = vi.hoisted(() => ({
   now: 0,
   permissions: [] as string[] | undefined,
   chapter: undefined as unknown,
+  chapterPending: false,
   offline: false,
   toast: vi.fn(),
   opened: [] as string[],
@@ -52,7 +53,7 @@ vi.mock("../ui/toast", () => ({ toast: data.toast }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: data.offline }),
 }));
-vi.mock("@/lib/chat/use-own-form-response", () => ({
+vi.mock("@repo/hooks/own-form-response", () => ({
   useOwnFormResponse: () => ({ data: data.ownForm }),
 }));
 vi.mock("@/lib/chat/share-csv", () => ({ shareCsv: data.shareCsv }));
@@ -74,8 +75,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCurrentChapter: () => ({
     data: data.chapter,
     isError: false,
-    isPending: false,
-    fetchStatus: "idle",
+    isPending: data.chapterPending,
+    fetchStatus: data.chapterPending ? "fetching" : "idle",
     refetch: vi.fn(),
   }),
   useServiceEntry: (id: string) => ({
@@ -92,15 +93,34 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetPickedRole: () => ({ mutate: data.setPicked, isPending: false }),
 }));
 
+// The hours card reads its entry through `@repo/hooks/card-service-entry`,
+// which takes these two from their own modules.
+vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-service-entries")>()),
+  useServiceEntry: (id: string) => {
+    return { data: id ? data.serviceEntry : undefined };
+  },
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({
+    data: data.permissions ? { permissions: data.permissions } : undefined,
+  }),
+}));
+
 import type { BlockState } from "@repo/chat-core/blocks";
 import { FIND_TIME_ANSWER_LABELS } from "@repo/chat-core/find-times";
 import { ROLE_PICKER_CLOSED_CAPTION } from "@repo/chat-core/role-pickers";
 import { RUSH_BID_WORDS, SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
 import {
   ASK_POST_COPY,
+  CHAT_CARD_WORDS,
+  MESSAGE_MENU_WORDS,
+  MESSAGE_WORDS,
   recordMentionToken,
   MORE_CARD_WORDS,
 } from "@repo/validation";
+import { color } from "@/frapp/theme";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -123,6 +143,7 @@ beforeEach(() => {
     subscription_status: "active",
     past_due_since: null,
   };
+  data.chapterPending = false;
   data.offline = false;
   data.toast.mockReset();
   data.opened = [];
@@ -204,7 +225,7 @@ function draw(entry: ChatMessage, over: Partial<RowKit> = {}) {
       />,
     );
   });
-  return { act: answer };
+  return { act: answer, kit };
 }
 
 const text = () => screenText(tree!);
@@ -304,6 +325,123 @@ describe("the sign-up card", () => {
     });
     expect(data.shareCsv).toHaveBeenCalledTimes(1);
     expect(data.toast).not.toHaveBeenCalled();
+  });
+
+  it("says what Export does to a screen reader", () => {
+    draw(
+      message({
+        kind: "signup",
+        sender_id: VIEWER,
+        payload: SIGNUP,
+        actions: [claim("u2", ["fri"])],
+      } as Partial<ChatMessage>),
+    );
+    expect(
+      only("link", MORE_CARD_WORDS.exportList).props.accessibilityHint,
+    ).toBe(MORE_CARD_WORDS.exportHint);
+  });
+
+  describe("a headcount", () => {
+    const HEADCOUNT = {
+      title: "Formal",
+      format: "headcount",
+      slots: [
+        { id: "going", label: "Going", capacity: null },
+        { id: "not_going", label: "Can't make it", capacity: null },
+      ],
+    };
+    const answer = (slot: string, note?: string) => ({
+      ...claim(VIEWER, [slot]),
+      payload: { slot_ids: [slot], ...(note ? { note } : {}) },
+    });
+    const noteField = () => {
+      const [field] = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === MORE_CARD_WORDS.noteLabel &&
+          typeof node.props.onChangeText === "function",
+      );
+      if (!field) throw new Error("no note field");
+      return field;
+    };
+
+    it("answers Going, and Can't make it in its place, keeping the note", () => {
+      const { act: answerCard } = draw(
+        message({
+          kind: "signup",
+          payload: HEADCOUNT,
+        } as Partial<ChatMessage>),
+      );
+      press(only("button", /: Going$/));
+      expect(answerCard).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+        slot_ids: ["going"],
+      });
+      const { act: again } = draw(
+        message({
+          kind: "signup",
+          payload: HEADCOUNT,
+          actions: [answer("going", "bringing a date")],
+        } as Partial<ChatMessage>),
+      );
+      press(only("button", /: Can't make it$/));
+      expect(again).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+        slot_ids: ["not_going"],
+        note: "bringing a date",
+      });
+    });
+
+    it("takes back the answer the viewer holds with a second tap", () => {
+      const { act: answerCard } = draw(
+        message({
+          kind: "signup",
+          payload: HEADCOUNT,
+          actions: [answer("going")],
+        } as Partial<ChatMessage>),
+      );
+      press(only("button", /: Going$/));
+      expect(answerCard).toHaveBeenLastCalledWith(expect.anything(), "signup", {
+        slot_ids: [],
+      });
+    });
+
+    it("saves a note on the viewer's answer, and sends nothing for the same note", () => {
+      const { act: answerCard } = draw(
+        message({
+          kind: "signup",
+          payload: HEADCOUNT,
+          actions: [answer("going", "late")],
+        } as Partial<ChatMessage>),
+      );
+      press(only("link", MORE_CARD_WORDS.editNote));
+      // The same note again: nothing to send.
+      act(() => noteField().props.onSubmitEditing());
+      expect(answerCard).not.toHaveBeenCalled();
+      press(only("link", MORE_CARD_WORDS.editNote));
+      act(() => noteField().props.onChangeText("  bringing a date  "));
+      press(only("link", MORE_CARD_WORDS.saveNote));
+      expect(answerCard).toHaveBeenCalledWith(expect.anything(), "signup", {
+        slot_ids: ["going"],
+        note: "bringing a date",
+      });
+    });
+
+    it("offers no note, and takes no answer, where the viewer can't answer", () => {
+      const { act: answerCard } = draw(
+        message({
+          kind: "signup",
+          payload: { ...HEADCOUNT, closed_at: "2026-11-30T00:00:00Z" },
+          actions: [answer("going")],
+        } as Partial<ChatMessage>),
+      );
+      expect(controls("link", MORE_CARD_WORDS.addNote)).toEqual([]);
+      press(only("button", /: Can't make it$/));
+      expect(answerCard).not.toHaveBeenCalled();
+      // Nothing to attach a note to: no answer held.
+      draw(
+        message({ kind: "signup", payload: HEADCOUNT } as Partial<ChatMessage>),
+      );
+      expect(controls("link", MORE_CARD_WORDS.addNote)).toEqual([]);
+    });
   });
 });
 
@@ -431,12 +569,11 @@ describe("a posted Frapp answer", () => {
     expect(text()).toContain(ASK_POST_COPY.asked("Person u5"));
     expect(text()).toContain("When is chapter meeting?");
     expect(text()).toContain("Chapter meeting is Sunday at 7:00 PM.");
-    expect(
-      tree!.root.findAllByProps({ testID: "ask-answer-source" }),
-    ).not.toEqual([]);
+    // The Ask page's chip: named "Source 1: …" as it is there.
+    expect(controls("link", /^Source 1: Chapter meeting/)).toHaveLength(2);
   });
 
-  it("opens a source a reader can open", () => {
+  it("opens a source from its chip and from its marker, as the Ask page does", () => {
     draw(
       message({
         kind: "ask_answer",
@@ -444,11 +581,63 @@ describe("a posted Frapp answer", () => {
         payload: POSTED,
       } as Partial<ChatMessage>),
     );
-    press(only("link", /^1, Chapter meeting/));
-    expect(data.openSource).toHaveBeenCalledWith(
+    const [marker, chip] = controls("link", /^Source 1: Chapter meeting/);
+    expect(marker!.type).toBe("Text");
+    press(chip!);
+    press(marker!);
+    expect(data.openSource).toHaveBeenCalledTimes(2);
+    expect(data.openSource).toHaveBeenLastCalledWith(
       "m1",
       expect.objectContaining({ id: "0", title: "Chapter meeting" }),
     );
+  });
+
+  it("offers a file as a Download, and opens nothing for the asker's own records", () => {
+    draw(
+      message({
+        kind: "ask_answer",
+        content: "See the study guide.",
+        payload: {
+          ...POSTED,
+          citations: [],
+          sources: [
+            {
+              kind: "backwork",
+              title: "Study guide",
+              detail: null,
+              date: null,
+              target: { type: "backwork", backwork_id: "b1" },
+            },
+            {
+              kind: "tasks",
+              title: "Clean the kitchen",
+              detail: null,
+              date: null,
+              target: null,
+            },
+          ],
+        },
+      } as Partial<ChatMessage>),
+    );
+    expect(
+      only("button", /^Source 1: Study guide.*\. Download$/),
+    ).toBeDefined();
+    expect(controls("link", /^Source 2:/)).toEqual([]);
+  });
+
+  it("says when the answer was cut short and some sources only partly shown", () => {
+    draw(
+      message({
+        kind: "ask_answer",
+        content: "Chapter meeting is Sunday at 7:00 PM.",
+        payload: {
+          ...POSTED,
+          truncated: true,
+          sources: [{ ...POSTED.sources[0], limited: true }],
+        },
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toContain(ASK_POST_COPY.limited);
   });
 });
 
@@ -619,6 +808,59 @@ describe("the rush card", () => {
     expect(data.bid).toHaveBeenCalledWith("c1", expect.anything());
   });
 
+  it("holds Vote and Extend bid while offline, says why, and sends nothing", () => {
+    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
+    data.offline = true;
+    data.rush = {
+      id: "c1",
+      display_name: "Jamie Park",
+      vote_count: null,
+      viewer_has_voted: false,
+      bid_state: "none",
+    };
+    draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
+    const vote = only("button", MORE_CARD_WORDS.vote);
+    const bid = only("button", RUSH_BID_WORDS.extend);
+    expect(vote.props.accessibilityHint).toBe(CHAT_CARD_WORDS.offline);
+    expect(bid.props.accessibilityHint).toBe(CHAT_CARD_WORDS.offline);
+    press(vote);
+    press(bid);
+    expect(data.vote).not.toHaveBeenCalled();
+    expect(data.bid).not.toHaveBeenCalled();
+  });
+
+  it("takes no tap on a card still sending, or while the chapter loads", () => {
+    data.permissions = ["members:view", "rush:view", "rush:vote", "rush:bid"];
+    data.rush = {
+      id: "c1",
+      display_name: "Jamie Park",
+      vote_count: null,
+      viewer_has_voted: false,
+      bid_state: "none",
+    };
+    draw(
+      message({
+        kind: "rush",
+        payload: RUSH,
+        _status: "pending",
+      } as Partial<ChatMessage>),
+    );
+    expect(
+      only("button", MORE_CARD_WORDS.vote).props.accessibilityState.busy,
+    ).toBe(true);
+    press(only("button", MORE_CARD_WORDS.vote));
+    press(only("button", RUSH_BID_WORDS.extend));
+    data.chapterPending = true;
+    draw(message({ kind: "rush", payload: RUSH } as Partial<ChatMessage>));
+    expect(
+      only("button", MORE_CARD_WORDS.vote).props.accessibilityState.busy,
+    ).toBe(true);
+    press(only("button", MORE_CARD_WORDS.vote));
+    press(only("button", RUSH_BID_WORDS.extend));
+    expect(data.vote).not.toHaveBeenCalled();
+    expect(data.bid).not.toHaveBeenCalled();
+  });
+
   it("offers nothing while Recruitment is off", () => {
     data.permissions = ["members:view", "rush:view", "rush:vote"];
     data.chapter = { enabled_modules: { rush: false } };
@@ -648,6 +890,28 @@ describe("the announcement card", () => {
     expect(text().match(/Chapter meeting moved to/g)).toHaveLength(1);
     expect(text()).toContain("Thursday");
   });
+
+  it("opens the profile of an @ it names, and holding it opens the row's sheet", () => {
+    const openProfile = vi.fn();
+    const openActions = vi.fn();
+    const entry = message({
+      kind: "announcement",
+      content: "@Treasurer can you pay the venue?",
+      payload: { body: "@Treasurer can you pay the venue?" },
+      mentions: ["role:Treasurer"],
+    } as Partial<ChatMessage>);
+    draw(entry, { openProfile, openActions, mentionedIn: () => "u7" });
+    const chip = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.accessibilityRole === "link",
+    );
+    expect(drawnText(chip)).toContain("Treasurer");
+    act(() => chip.props.onPress());
+    expect(openProfile).toHaveBeenCalledWith("u7");
+    act(() => chip.props.onLongPress());
+    expect(openActions).toHaveBeenCalledWith(entry);
+  });
 });
 
 describe("the audit log's line", () => {
@@ -669,6 +933,119 @@ describe("the audit log's line", () => {
     expect(text()).toContain("Person u1 updated the chapter profile");
     expect(text()).toContain("accent color");
     expect(tree!.root.findAllByProps({ testID: "message-card" })).toEqual([]);
+  });
+
+  const AUDIT = {
+    kind: "system_audit",
+    sender_id: null,
+    content: "",
+    payload: {
+      action: "chapter_profile_updated",
+      actor_user_id: "u1",
+      diff: { accent_color: { from: "a", to: "b" } },
+    },
+  } as unknown as Partial<ChatMessage>;
+  const auditLine = () => {
+    const [line] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "audit-line",
+    );
+    if (!line) throw new Error("no audit line");
+    return line;
+  };
+
+  it("opens the row's sheet on a hold and from a screen reader, so a pinned entry can be unpinned", () => {
+    const openActions = vi.fn();
+    const entry = message({
+      ...AUDIT,
+      is_pinned: true,
+    } as Partial<ChatMessage>);
+    draw(entry, { openActions });
+    expect(text()).toContain(MESSAGE_WORDS.pinned);
+    expect(auditLine().props.accessibilityLabel).toMatch(
+      new RegExp(`, ${MESSAGE_WORDS.pinned}$`),
+    );
+    act(() => auditLine().props.onLongPress());
+    expect(openActions).toHaveBeenCalledWith(entry);
+    const actions = auditLine().props.accessibilityActions as {
+      name: string;
+      label: string;
+    }[];
+    expect(actions.map((action) => action.label)).toEqual([
+      MESSAGE_MENU_WORDS.menuLabel,
+    ]);
+    act(() =>
+      auditLine().props.onAccessibilityAction({
+        nativeEvent: { actionName: actions[0]!.name },
+      }),
+    );
+    expect(openActions).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers no sheet where the screen hosts none", () => {
+    draw(message(AUDIT));
+    expect(auditLine().props.onLongPress).toBeUndefined();
+    expect(auditLine().props.accessibilityActions).toBeUndefined();
+  });
+
+  it("lights up where a jump lands, and while its sheet is up", () => {
+    const flat = () =>
+      JSON.stringify(auditLine().props.style ?? null).includes(
+        `"backgroundColor":"${color.fillActive}"`,
+      );
+    draw(message(AUDIT));
+    expect(flat()).toBe(false);
+    const entry = message(AUDIT);
+    act(() => {
+      tree!.update(
+        <MessageRow
+          message={entry}
+          startsRun
+          endsRun
+          tombstone={false}
+          lit
+          kit={{
+            viewerId: VIEWER,
+            density: "cozy",
+            authorOf: () => ({
+              name: "Frapp",
+              src: null,
+              tint: null,
+              roleColor: null,
+              flair: false,
+            }),
+            flair: { on: false, candles: null },
+            canReact: false,
+            blockState: READY_NO_BLOCKS,
+            toggleReaction: vi.fn(),
+            retry: vi.fn(),
+            discard: vi.fn(),
+            nameOf: (id) => `Person ${id}`,
+            act: null,
+            memberCount: null,
+          }}
+        />,
+      );
+    });
+    expect(flat()).toBe(true);
+    draw(entry, { openActions: vi.fn(), heldId: "m1" });
+    expect(
+      JSON.stringify(auditLine().props.style ?? null).includes(
+        `"backgroundColor":"${color.held}"`,
+      ),
+    ).toBe(true);
+  });
+
+  it("reads only a system_audit row as an audit line", () => {
+    draw(
+      message({
+        kind: "text",
+        content: "a chapter change, typed",
+        payload: AUDIT.payload,
+      } as Partial<ChatMessage>),
+    );
+    expect(tree!.root.findAllByProps({ testID: "audit-line" })).toEqual([]);
+    expect(text()).toContain("a chapter change, typed");
   });
 
   it("keeps a notice with no payload as a message", () => {

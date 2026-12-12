@@ -880,6 +880,11 @@ describe("a card in the row", () => {
     });
     expect(carrier!.props.accessible).toBe(true);
     expect(carrier!.props.accessibilityLabel).toMatch(/^Elias Brandt, /);
+    // Read before the card: it comes ahead of the card's own controls.
+    const hosts = tree!.root.findAll((node) => typeof node.type === "string");
+    const [firstOption] = controls("button", /, \d+ votes?$/);
+    expect(hosts.indexOf(carrier!)).toBeGreaterThan(-1);
+    expect(hosts.indexOf(carrier!)).toBeLessThan(hosts.indexOf(firstOption!));
     const names = (
       carrier!.props.accessibilityActions as { name: string; label: string }[]
     ).map((action) => action.label);
@@ -904,6 +909,50 @@ describe("a card in the row", () => {
         node.props.importantForAccessibility === "no-hide-descendants",
     );
     expect(hidden.length).toBeGreaterThan(0);
+  });
+
+  it("draws Edited and Pinned under a card, and says them with what the row would (#7590)", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        edited_at: "2026-11-29T16:05:00Z",
+        is_pinned: true,
+        mentions: [VIEWER],
+        thread: {
+          reply_count: 2,
+          last_reply_at: null,
+          recent_sender_ids: [],
+        },
+      } as Partial<ChatMessage>),
+      { openThread: vi.fn() },
+    );
+    const [marks] = tree!.root.findAllByProps({ testID: "row-marks" });
+    expect(marks).toBeDefined();
+    expect(text()).toContain(`${MESSAGE_WORDS.edited} ${MESSAGE_WORDS.pinned}`);
+    // Said once, by the carrier, not again from the line.
+    expect(marks!.props.importantForAccessibility).toBe("no-hide-descendants");
+    const [carrier] = tree!.root.findAllByProps({
+      testID: "card-row-actions",
+    });
+    const label = carrier!.props.accessibilityLabel as string;
+    expect(label).toContain(MESSAGE_WORDS.edited);
+    expect(label).toContain(MESSAGE_WORDS.pinned);
+    expect(label).toContain(MESSAGE_WORDS.mentionsYou);
+    expect(label).toContain(MESSAGE_WORDS.replies(2));
+  });
+
+  it("draws Pinned under a card in Bubbles too, on the speaker's side", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        is_pinned: true,
+      } as Partial<ChatMessage>),
+      { density: "bubbles" },
+    );
+    expect(text().split("\n")).toContain(MESSAGE_WORDS.pinned);
+    expect(text()).not.toContain(MESSAGE_WORDS.edited);
   });
 
   it("draws no carrier on a row that isn't a card", () => {
