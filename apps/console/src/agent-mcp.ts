@@ -51,7 +51,7 @@ interface McpLogged {
   rpcId?: string | number | null;
   /** What the request carried: a tool's arguments, or the method's parameters. */
   sent?: unknown;
-  /** What it was answered: a tool's text, a result, or the protocol's error. The tool list is the same every time and is not kept. */
+  /** What it was answered: a tool's text, a result, or the protocol's error. The tool list is not kept: it differs only by the owner's read switches (tool-switches.ts). */
   answered?: unknown;
   /** The error as the console had it. */
   error?: string | null;

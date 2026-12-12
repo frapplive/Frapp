@@ -8,7 +8,7 @@ import { MCP_PATH } from "./agent-door.js";
 import { connectionKey, createConnections } from "./connections.js";
 import type { Db } from "./db.js";
 import { canonicalOf, gapGroupKey, gapGroups, servedBy, type Gap } from "./gaps.js";
-import { BOUNDS, countRead, ReadRefused } from "./tool-kit.js";
+import { BOUNDS, boundedQuery, countRead, ReadRefused, tool, type ToolContext } from "./tool-kit.js";
 import { analyticsHogql, framesOf, tagsOf, usageRows } from "./tools-reads.js";
 import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
 import { READS_SETTINGS_PATH, type SettingsData } from "../web/routes.js";
@@ -41,7 +41,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const ISSUE = {
   id: "6001",
   shortId: "FRAPP-API-3K",
-  title: "TypeError: cannot read 'id' of undefined",
+  // As Sentry titles it: the exception's type and its message, which here carries a member's email and a long id.
+  title: "TypeError: cannot read 'id' of member@example.com (user 12345678)",
   culprit: "ChatService.send",
   level: "error",
   status: "unresolved",
@@ -182,6 +183,7 @@ describe("sentry_error", () => {
     expect(said.value).toMatchObject({
       short_id: "FRAPP-API-3K",
       sentry_id: "6001",
+      title: "TypeError: cannot read 'id' of [email] (user [number])",
       project: "frapp-api",
       events: 42,
       people: 7,
@@ -218,7 +220,7 @@ describe("sentry_error", () => {
     const refused = await call(agent, "sentry_error", { id: "403" });
     expect(refused).toMatchObject({ isError: true });
     expect(refused.text).toContain("HTTP 403");
-    expect(refused.text).toContain("org:read, project:read and event:read");
+    expect(refused.text).toContain("Organization: Read, Project: Read and Issue & Event: Read");
     expect((await call(agent, "sentry_error", { id: "drop table" })).text).toContain("not a Sentry short id");
   });
 
@@ -484,16 +486,26 @@ describe("one row per missing thing", () => {
   it("folds every spelling of the PR-comment refusal into one row", () => {
     const groups = gapGroups(PR_COMMENT.map((what, index) => gap(index + 1, "permission", what)));
     expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ key: "gaps-console-comments-on-pull-requests", what: "Console comments on pull requests", reports: PR_COMMENT.length });
+    expect(groups[0]).toMatchObject({ key: "gaps-permission-console-comments-on-pull-requests", what: "Console comments on pull requests", reports: PR_COMMENT.length });
   });
 
   it("folds one thing filed under different kinds, and keeps different things apart", () => {
-    const groups = gapGroups([gap(1, "connector", "Sentry"), gap(2, "host", "sentry.io"), gap(3, "host", "Sentry API"), gap(4, "connector", "Supabase"), gap(5, "connector", "Supabase (console project)"), gap(6, "permission", "Supabase project coggvoqsseqvwwnushda (console DB)")]);
+    const groups = gapGroups([gap(1, "connector", "Sentry"), gap(2, "host", "sentry.io"), gap(3, "host", "Sentry API (sentry.io)"), gap(4, "connector", "Supabase"), gap(5, "connector", "Supabase (console project)"), gap(6, "permission", "Supabase project coggvoqsseqvwwnushda (console DB)")]);
     expect(groups.map((one) => [one.key, one.reports])).toEqual([
-      ["gaps-console-database", 2],
+      ["gaps-permission-console-database", 1],
+      ["gaps-connector-console-database", 1],
       ["gaps-connector-supabase", 1],
-      ["gaps-sentry", 3],
+      ["gaps-host-sentry", 2],
+      ["gaps-connector-sentry", 1],
     ]);
+    // A name that only shares a word keeps its own row.
+    expect(canonicalOf("registry.npmjs.org")).toBeNull();
+    expect(canonicalOf("GitHub Actions artifacts")).toBeNull();
+    expect(gapGroupKey({ kind: "tool", what: "C#" })).not.toBe(gapGroupKey({ kind: "tool", what: "C" }));
+    expect(gapGroupKey({ kind: "permission", what: "Console: issues write" })).not.toBe(gapGroupKey({ kind: "permission", what: "issues write" }));
+    // The canonical names fold to themselves.
+    expect(canonicalOf("Console database")).toBe("console database");
+    expect(canonicalOf("Console comments on PRs")).toBe("console comments on pull requests");
     expect(gapGroupKey({ kind: "host", what: "api.vercel.com" })).toBe("gaps-host-api-vercel-com");
     expect(canonicalOf("Docker Hub / public.ecr.aws pull rate limit")).toBe(canonicalOf("pkg-containers.githubusercontent.com"));
     expect(canonicalOf("dockerd (cloud sandbox)")).toBe(canonicalOf("Docker daemon (cloud sandbox bringup)"));
@@ -502,7 +514,8 @@ describe("one row per missing thing", () => {
   it("names the console's tools for what they serve, in report_gap's answer and on the Access row", async () => {
     expect(servedBy("sentry.io")).toEqual(["sentry_error", "sentry_usage", "list_errors"]);
     expect(servedBy("us.posthog.com")).toEqual(["analytics_query"]);
-    expect(servedBy("console production database (audit_log, account_meter_readings)")).toEqual(["console_records", "list_calls"]);
+    expect(servedBy("console production database (audit_log, account_meter_readings)")).toEqual(["console_records"]);
+    expect(servedBy("sentry.io", new Set(["sentry"]))).toBeNull();
     expect(servedBy("Mobbin")).toBeNull();
 
     const { db } = await console_({ sentry: false, posthog: false });
@@ -512,6 +525,93 @@ describe("one row per missing thing", () => {
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     const access = (await (await browser.get("/health/access.json")).json()) as { rows: { key: string; title: string; place: string }[] };
-    expect(access.rows).toEqual([expect.objectContaining({ key: "gaps-sentry", title: "Cannot reach Sentry", place: expect.stringContaining("The console serves this: sentry_error") })]);
+    expect(access.rows).toEqual([expect.objectContaining({ key: "gaps-host-sentry", title: "Cannot reach Sentry", place: expect.stringContaining("The console serves this: sentry_error") })]);
+  });
+});
+
+describe("what the review asked to pin (#7762)", () => {
+  it("refuses a session's 21st read through a tool, with the reason in the log", async () => {
+    const { db } = await console_({ sentry: false, posthog: false });
+    const agent = await session(await account(db, "Account A"));
+    for (let index = 0; index < BOUNDS.perMinute; index += 1) expect((await call(agent, "console_records", { what: "meter" })).isError).toBe(false);
+    const over = await call(agent, "console_records", { what: "meter" });
+    expect(over).toMatchObject({ isError: true });
+    expect(over.text).toContain("Too many reads");
+    const reasons = (await db.query<{ reason: string | null }>("select reason from console.agent_calls where tool = 'console_records' order by id")).rows.map((row) => row.reason);
+    expect(reasons.at(-1)).toBe("rate_limited");
+  });
+
+  it("runs a database read under its time limit, in a transaction of its own", async () => {
+    // PGlite runs one statement at a time and never cancels one, so the limit is pinned by what is sent.
+    const sent: string[] = [];
+    let inside = false;
+    const tx: Db = {
+      async query<R>(text: string) {
+        sent.push(`${inside ? "tx" : "db"}: ${text}`);
+        return { rows: [] as R[] };
+      },
+      async exec() {},
+      transaction: () => Promise.reject(new Error("nested")),
+      async close() {},
+    };
+    const db: Db = { ...tx, async transaction(work) { inside = true; try { return await work(tx); } finally { inside = false; } } };
+    await boundedQuery(db, "select 1", [], 5_000);
+    expect(sent).toEqual(["tx: set local statement_timeout = 5000", "tx: select 1"]);
+  });
+
+  it("says a read Postgres cancelled for its time was too slow", async () => {
+    const slow = tool({
+      name: "slow_read",
+      title: "A slow read",
+      description: "A read Postgres cancels.",
+      writes: false,
+      bounded: true,
+      input: {},
+      async run() {
+        throw Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+      },
+    });
+    const db = await testDatabase();
+    open.push(db);
+    const context = { db, caller: { connectionId: 1, githubId: OWNER.id, login: OWNER.login, label: "A" }, session: null, now: NOON } as unknown as ToolContext;
+    await expect(slow.run(context, {})).rejects.toMatchObject({ code: "too_slow" });
+  });
+
+  it("refuses a filter a record does not have, rather than dropping it", async () => {
+    const { db } = await console_({ sentry: false, posthog: false });
+    const agent = await session(await account(db, "Account A"));
+    expect((await call(agent, "console_records", { what: "audit", account: "Account A" })).text).toContain("audit can't be narrowed by account");
+    expect((await call(agent, "console_records", { what: "meter", issue: 12 })).text).toContain("meter can't be narrowed by issue");
+    expect((await call(agent, "console_records", { what: "slow_queries", since: "2026-12-01T00:00:00Z" })).text).toContain("it takes no filter");
+  });
+
+  it("gives a start's session link only to its own account's person", async () => {
+    const { db } = await console_({ sentry: false, posthog: false });
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, session_url, created_at) values ($1, $2, 'Mine', 'plan', 11, $1, $2, 'started', 'https://claude.ai/code/session_mine', $5), ($3, $4, 'Theirs', 'plan', 12, $3, $4, 'started', 'https://claude.ai/code/session_theirs', $5)",
+      [OWNER.id, OWNER.login, OTHER.id, OTHER.login, new Date(NOON.getTime() - 60_000)],
+    );
+    const agent = await session(await account(db, "Account A"));
+    const said = await call(agent, "console_records", { what: "starts" });
+    expect(said.text).toContain("session_mine");
+    expect(said.text).not.toContain("session_theirs");
+  });
+
+  it("groups PostHog counts by event name", async () => {
+    expect(analyticsHogql(1, "event", null)).toContain("toString(event) as value");
+    expect(analyticsHogql(1, "event", null)).toContain("order by day desc");
+  });
+
+  it("does not read back a switched-off family's answers through the call log", async () => {
+    const { db } = await console_();
+    const mine = await session(await account(db, "Account A"));
+    const theirs = await session(await account(db, "Their account", OTHER));
+    expect((await call(mine, "sentry_error", { id: "FRAPP-API-3K" })).isError).toBe(false);
+    await db.query("insert into console.tool_switches (github_id, family, off_by_login, off_at) values ($1, 'sentry', $2, $3)", [OTHER.id, OWNER.login, NOON]);
+    const [made] = (await db.query<{ id: string }>("select id from console.agent_calls where tool = 'sentry_error'")).rows;
+    const read = await call(theirs, "get_call", { id: Number(made?.id) });
+    expect(read.text).not.toContain("ChatService.send");
+    expect(read.value).toMatchObject({ result: expect.stringContaining("switched the Sentry read tools off") });
+    expect(JSON.stringify((await call(mine, "get_call", { id: Number(made?.id) })).value)).toContain("ChatService.send");
   });
 });

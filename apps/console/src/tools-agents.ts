@@ -7,6 +7,7 @@
  * other accounts. An agent that was started uses `post_plan`, and stops.
  */
 
+import { switchedOff } from "./tool-switches.js";
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
 import { answerOf, aroundCardWords, askedIt, briefHasClaims, newestBrief, CHANGE_STATES, CLAIM_MOST, CLAIM_VERDICTS, CLAIMS_MOST, claimsTable, describePlanClaims, EVIDENCE_MOST, planClaims, mayAnswer, OPTIONS_MOST, recommendedBuild, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { goAbove, NEW_DECISION_RULE, type Go } from "./goes.js";
@@ -841,7 +842,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue },
         context.now,
       );
-      const served = servedBy(gap.what);
+      // Not a family the owner switched off for this person: they could not use it.
+      const served = servedBy(gap.what, await switchedOff(context.db, context.caller.githubId));
       return {
         reported: true,
         gap: gap.id,

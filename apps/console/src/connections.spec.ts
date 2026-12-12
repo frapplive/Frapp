@@ -99,7 +99,7 @@ describe("a provider key", () => {
     for (const tested of [refused]) expect(JSON.stringify(tested)).not.toContain(vercel.key);
   });
 
-  it("is tested with one read call that follows no redirect", async () => {
+  it("is tested with one read call that follows no redirect, then the read tools' reads", async () => {
     const { calls, fetchImpl } = providers();
     expect(await testCall("sentry", sentryInput(), fetchImpl)).toEqual({ ok: true, found: "Sees frapp-api, frapp-web, frapp-mobile; reads errors, events and volume" });
     expect(calls).toEqual([{ url: "https://sentry.io/api/0/organizations/frapp-live/projects/", auth: `Bearer ${SENTRY_KEY}`, redirect: "error" }]);

@@ -470,7 +470,7 @@ describe("what was the Inbox's, on Work (#7600)", () => {
       ["pull-40", "merge"],
       ["stall-30", "restart"],
       ["stall-32", "give_back"],
-      ["gaps-console-comments-on-pull-requests", "grant"],
+      ["gaps-permission-console-comments-on-pull-requests", "grant"],
       ["card-2", "answer"],
       ["card-3", "answer"],
       ["issue-10", "review"],
@@ -481,7 +481,7 @@ describe("what was the Inbox's, on Work (#7600)", () => {
     expect(find(data, "card-2")).toMatchObject({ number: 20, title: "Question 2?", href: "/issues/20", track: [], mark: { symbol: "wt", word: "Question waits for an answer" }, button: { kind: "answer", card: { id: 2 } } });
     expect(find(data, "card-3")?.mark?.word).toBe("Finding waits for an answer");
     // Two accounts hit the same permission: one row, one press marks both. The host they went on without is Health › Access's.
-    const grant = find(data, "gaps-console-comments-on-pull-requests");
+    const grant = find(data, "gaps-permission-console-comments-on-pull-requests");
     expect(grant).toMatchObject({ title: "Cannot reach Console comments on pull requests", mark: { symbol: "bad", word: "Stopped an agent" }, button: { kind: "grant", gaps: [2, 1] } });
     expect(grant?.detail).toContain("2 accounts hit it");
     expect(find(data, "gaps-host-api-example-com")).toBeUndefined();
@@ -497,10 +497,10 @@ describe("what was the Inbox's, on Work (#7600)", () => {
     const theirs = gap(1, "Shawn's account", { githubId: OWNER, kind: "connector", what: "Sentry", couldGoOn: false });
     const mine = gap(2, "Account B", { githubId: READER, kind: "connector", what: "Sentry", couldGoOn: true });
     const data = workData(input({ owner: false, reader: READER, waiting: waiting({ gaps: [mine], others: [theirs] }) }));
-    expect(find(data, "gaps-sentry")?.button).toEqual({ kind: "grant", gaps: [2] });
+    expect(find(data, "gaps-connector-sentry")?.button).toEqual({ kind: "grant", gaps: [2] });
     // Health › Access, which reads every account's gaps, leaves it to Work: it is on one page, never neither.
     expect(accessData([theirs, mine], { githubId: READER, owner: false }, NOW).rows).toEqual([]);
-    expect(accessData([{ ...theirs, couldGoOn: true }, mine], { githubId: READER, owner: false }, NOW).rows).toMatchObject([{ key: "gaps-sentry", grant: [2] }]);
+    expect(accessData([{ ...theirs, couldGoOn: true }, mine], { githubId: READER, owner: false }, NOW).rows).toMatchObject([{ key: "gaps-connector-sentry", grant: [2] }]);
   });
 
   it("keeps two missing things apart when their names fold to one slug", () => {
@@ -516,10 +516,10 @@ describe("what was the Inbox's, on Work (#7600)", () => {
   it("offers Granted only on the gaps the reader may grant", () => {
     const theirs = gap(1, "Account B", { githubId: READER, kind: "connector", what: "Sentry" });
     const data = workData(input({ owner: false, reader: READER, waiting: waiting({ gaps: [theirs] }) }));
-    expect(find(data, "gaps-sentry")?.button).toEqual({ kind: "grant", gaps: [1] });
+    expect(find(data, "gaps-connector-sentry")?.button).toEqual({ kind: "grant", gaps: [1] });
     // A permission only the owner grants offers nothing to anyone else: the row says where it is put right, with no dead button.
     const owners = workData(input({ owner: false, reader: READER, waiting: waiting({ gaps: [gap(2, "Account B", { githubId: READER })] }) }));
-    expect(find(owners, "gaps-console-comments-on-pull-requests")?.button).toBeNull();
+    expect(find(owners, "gaps-permission-console-comments-on-pull-requests")?.button).toBeNull();
   });
 
   it("lists the cards answered today in Done today, newest first among the merges, each leading to its issue", () => {
@@ -691,6 +691,6 @@ describe("everything stuck, in Needs you (#7646)", () => {
     const stalls = claims.map((one) => ({ number: one.number, pull: one.kind === "claim" ? one.pull : null }));
     const badge = plans.size + pulls.length + waitsCount(waitsOf(state.cards, state.waiting, stuckClaimsOf(state.stuck))) + stuckRowsOf(stalls, { plans, pulls });
     expect(needsYouCount(data)).toBe(badge);
-    expect(keys(data, "needs_you").sort()).toEqual(["agent-s2", "card-2", "gaps-console-comments-on-pull-requests", "issue-12", "issue-14", "pull-40", "pull-41", "pull-42", "pull-43", "stall-10"].sort());
+    expect(keys(data, "needs_you").sort()).toEqual(["agent-s2", "card-2", "gaps-permission-console-comments-on-pull-requests", "issue-12", "issue-14", "pull-40", "pull-41", "pull-42", "pull-43", "stall-10"].sort());
   });
 });

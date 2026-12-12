@@ -15,8 +15,9 @@
  */
 
 import { NotValid } from "./github-act.js";
+import type { ReadFamily } from "./tool-switches.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
-import { refusalWords, SENTRY_ORG, SENTRY_PROJECTS, SentryRefused, sentryGet, webUrlOf } from "./sentry.js";
+import { refusalWords, scrubbed, SENTRY_ORG, SENTRY_PROJECTS, SentryRefused, sentryGet, webUrlOf } from "./sentry.js";
 import { BOUNDS, boundedQuery, capped, ReadRefused, tool, type Tool, type ToolContext } from "./tool-kit.js";
 
 // ── What every read shares ───────────────────────────────────────────────────
@@ -24,6 +25,8 @@ import { BOUNDS, boundedQuery, capped, ReadRefused, tool, type Tool, type ToolCo
 const HIDDEN = "[hidden]";
 /** A text from a provider or the console's records: one bounded line, with anything shaped like a secret blanked. */
 const said = (value: unknown, most = 300): string | null => (typeof value === "string" ? withoutSecretShapes(value.replace(/\s+/g, " ").trim(), HIDDEN).slice(0, most) : null);
+/** `said`, with what a member may have typed taken out first (sentry.ts `scrubbed`). */
+const scrubbedText = (value: unknown, most: number) => (typeof value === "string" ? said(scrubbed(value), most) : null);
 const whole = (value: unknown): number | null => {
   const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
   return typeof n === "number" && Number.isFinite(n) ? Math.round(n) : null;
@@ -51,7 +54,7 @@ const DAYS = { type: "integer", description: "How many days back, from 1 (today 
 // ── Sentry ───────────────────────────────────────────────────────────────────
 
 /** What the read tools need of Sentry's token, in Sentry's words: said when it is refused. */
-const SENTRY_SCOPES = "org:read, project:read and event:read";
+const SENTRY_SCOPES = "Organization: Read, Project: Read and Issue & Event: Read";
 
 async function sentryToken(context: ToolContext): Promise<string> {
   const token = context.reads ? await context.reads.sentryToken() : null;
@@ -61,7 +64,7 @@ async function sentryToken(context: ToolContext): Promise<string> {
 
 async function sentry<T>(context: ToolContext, token: string, path: string): Promise<T> {
   try {
-    return await sentryGet<T>((context.reads as NonNullable<ToolContext["reads"]>).fetch, token, path, signalOf(context));
+    return await sentryGet<T>((context.reads as NonNullable<ToolContext["reads"]>).fetch, token, path, signalOf(context), "error");
   } catch (error) {
     if (error instanceof SentryRefused) throw refused("Sentry", error.status, SENTRY_SCOPES);
     if (signalOf(context).aborted) throw error;
@@ -154,8 +157,9 @@ const sentryError = tool({
     return {
       short_id: said(issue.shortId, 60),
       sentry_id: sentryId,
-      title: said(issue.title),
-      culprit: said(issue.culprit, 200),
+      // A title is "<type>: <message>", and a message can carry what a member typed: emails, long ids and numbers go, as when filing (sentry.ts `scrubbed`).
+      title: scrubbedText(issue.title, 300),
+      culprit: scrubbedText(issue.culprit, 200),
       level: said(issue.level, 20),
       status: said(issue.status, 20),
       substatus: said(issue.substatus, 40),
@@ -280,9 +284,10 @@ const sentryUsage = tool({
       };
     }
     const query = `field=sum(quantity)&groupBy=outcome&groupBy=project&category=${category}&${period}${projectId ? `&project=${projectId}` : ""}`;
-    const rows = usageRows(await sentry(context, token, `/organizations/${SENTRY_ORG}/stats_v2/?${query}`), slugs);
+    // The quota is read alongside, so the optional read never costs the rows their time.
+    const [stats, quota] = await Promise.all([sentry(context, token, `/organizations/${SENTRY_ORG}/stats_v2/?${query}`), quotaOf(context, token, category)]);
+    const rows = usageRows(stats, slugs);
     const shown = capped(rows);
-    const quota = await quotaOf(context, token, category);
     return {
       category,
       rows: shown.rows,
@@ -297,7 +302,7 @@ const sentryUsage = tool({
 // ── PostHog ──────────────────────────────────────────────────────────────────
 
 /** The one property `analytics_query` may group by, each as the HogQL that reads it: never a person's, never an id. */
-export const ANALYTICS_GROUPS = { platform: "properties.$lib", app_version: "properties.$app_version", release: "properties.$app_build", none: null } as const;
+export const ANALYTICS_GROUPS = { event: "event", platform: "properties.$lib", app_version: "properties.$app_version", release: "properties.$app_build", none: null } as const;
 type AnalyticsGroup = keyof typeof ANALYTICS_GROUPS;
 /** An event's name as PostHog writes it ("$pageview", "chat_message_sent"). */
 const EVENT_NAME = /^[$A-Za-z0-9_][A-Za-z0-9_ .:/-]{0,99}$/;
@@ -310,7 +315,8 @@ export function analyticsHogql(days: number, group: AnalyticsGroup, event: strin
     "from events",
     `where timestamp >= toStartOfDay(now()) - interval ${Math.floor(days)} day${event !== null ? " and event = {event}" : ""}`,
     `group by day${by ? ", value" : ""}`,
-    `order by day${by ? ", events desc" : ""}`,
+    // Newest day first, so a cut at the row bound leaves out the oldest days, never yesterday's.
+    `order by day desc${by ? ", events desc" : ""}`,
     "limit 201",
   ].join(" ");
 }
@@ -341,7 +347,7 @@ const analyticsQuery = tool({
   name: "analytics_query",
   title: "PostHog event counts",
   description:
-    "How many times PostHog saw events over the last days, per UTC day, read now with the console's own key: every event, or one by its name, grouped by nothing or by one of platform (the SDK: web or mobile), app_version or release. " +
+    "How many times PostHog saw events over the last days, per UTC day, read now with the console's own key: every event, or one by its name, grouped by nothing or by one of event (its name), platform (the SDK: web or mobile), app_version or release, newest day first. " +
     "The console writes the query itself from these fields: never a person's properties, never an id. Use it instead of a PostHog connector.",
   writes: false,
   family: "analytics",
@@ -375,7 +381,8 @@ const analyticsQuery = tool({
       group_by: group,
       rows: shown.rows,
       ...(shown.more ? { more: true } : {}),
-      total: rows.reduce((sum, one) => sum + (one.events as number), 0),
+      // Of the rows shown: with `more`, older days were left out.
+      total: shown.rows.reduce((sum, one) => sum + (one.events as number), 0),
     };
   },
 });
@@ -384,13 +391,20 @@ const analyticsQuery = tool({
 
 export const RECORDS = ["audit", "meter", "starts", "slow_queries"] as const;
 type Records = (typeof RECORDS)[number];
+/** What each record can be narrowed by. */
+const FILTERS: Record<Records, readonly ("since" | "account" | "person" | "issue")[]> = {
+  audit: ["since", "person", "issue"],
+  meter: ["since", "account"],
+  starts: ["since", "account", "person", "issue"],
+  slow_queries: [],
+};
 
 const at = (value: unknown) => (value instanceof Date ? value.toISOString() : typeof value === "string" ? new Date(value).toISOString() : null);
 
 /** An audit row's detail as one line, blanked of anything shaped like a secret. */
 const detailOf = (value: unknown) => said(typeof value === "string" ? value : JSON.stringify(value ?? {}), 500);
 
-/** Where `pg_stat_statements` is, when the extension is on: Supabase puts it in `extensions`. */
+/** Where `pg_stat_statements` may be, when the extension is on: Supabase puts it in `extensions`. Only these are read. */
 const STATEMENTS = ["extensions.pg_stat_statements", "public.pg_stat_statements"] as const;
 
 async function readRecords(context: ToolContext, what: Records, filters: { since: Date; account?: string; person?: string; issue?: number }): Promise<Record<string, unknown>[]> {
@@ -429,23 +443,26 @@ async function readRecords(context: ToolContext, what: Records, filters: { since
     if (filters.account) add("account_label = ?", filters.account);
     if (filters.person) add("by_login = ?", filters.person);
     if (filters.issue) add("issue = ?", filters.issue);
-    const rows = await boundedQuery<{ id: string | number; created_at: Date; account_label: string; kind: string; depth: string; issue: number | null; by_login: string; outcome: string; reason: string | null; session_url: string | null }>(
+    const rows = await boundedQuery<{ id: string | number; created_at: Date; account_github_id: string | number; account_label: string; kind: string; depth: string; issue: number | null; by_login: string; outcome: string; reason: string | null; session_url: string | null }>(
       db,
-      `select id, created_at, account_label, kind, depth, issue, by_login, outcome, reason, session_url from console.agent_starts where ${where.join(" and ")} order by created_at desc, id desc limit ${most}`,
+      `select id, created_at, account_github_id, account_label, kind, depth, issue, by_login, outcome, reason, session_url from console.agent_starts where ${where.join(" and ")} order by created_at desc, id desc limit ${most}`,
       params,
     );
-    return rows.map((row) => ({ start: Number(row.id), at: at(row.created_at), account: row.account_label, kind: row.kind, depth: row.depth, issue: row.issue, by: row.by_login, outcome: row.outcome, reason: said(row.reason, 120), session_url: row.session_url }));
+    return rows.map((row) => ({ start: Number(row.id), at: at(row.created_at), account: row.account_label, kind: row.kind, depth: row.depth, issue: row.issue, by: row.by_login, outcome: row.outcome, reason: said(row.reason, 120),
+      // A session's page is its own account's person's alone, as list_starts and the pages give it (tools-agents.ts `placedFields`).
+      ...(Number(row.account_github_id) === context.caller.githubId ? { session_url: row.session_url } : {}),
+    }));
   }
   // The slowest statements, by their mean time: Postgres's own statistics, which keep the statement's shape with its values as $1, $2.
-  const found = await boundedQuery<{ name: string | null }>(db, `select coalesce(${STATEMENTS.map((name) => `to_regclass('${name}')::text`).join(", ")}) as name`);
-  const name = found[0]?.name ?? null;
-  if (name === null || !(STATEMENTS as readonly string[]).some((one) => one === name || one.endsWith(`.${name}`))) {
+  const found = await boundedQuery<{ schema: string }>(db, "select n.nspname as schema from pg_extension e join pg_namespace n on n.oid = e.extnamespace where e.extname = 'pg_stat_statements'");
+  const name = STATEMENTS.find((one) => one === `${found[0]?.schema}.pg_stat_statements`) ?? null;
+  if (name === null) {
     throw new ReadRefused("The console's database does not have pg_stat_statements on, so its slowest queries can't be read. Nothing was read.", "no_statements");
   }
   try {
     const rows = await boundedQuery<{ calls: string | number; mean_ms: string | number; total_ms: string | number; rows: string | number; query: string }>(
       db,
-      `select calls, round(mean_exec_time::numeric, 1) as mean_ms, round(total_exec_time::numeric) as total_ms, rows, left(query, 400) as query from ${name.includes(".") ? name : `extensions.${name}`} order by mean_exec_time desc limit 20`,
+      `select calls, round(mean_exec_time::numeric, 1) as mean_ms, round(total_exec_time::numeric) as total_ms, rows, left(query, 400) as query from ${name} order by mean_exec_time desc limit 20`,
     );
     return rows.map((row) => ({ calls: Number(row.calls), mean_ms: Number(row.mean_ms), total_ms: Number(row.total_ms), rows: Number(row.rows), query: said(row.query, 400) }));
   } catch (error) {
@@ -475,6 +492,9 @@ const consoleRecords = tool({
   async run(context, args) {
     const since = args.since !== undefined ? new Date(args.since) : new Date(context.now.getTime() - 7 * 86_400_000);
     if (Number.isNaN(since.getTime()) || !/^\d{4}-\d{2}-\d{2}/.test(args.since ?? "2000-01-01")) throw new NotValid('"since" is not an ISO 8601 time.');
+    // A filter the record does not have is refused, never dropped: an agent would read every row as the filtered ones.
+    const unused = (["since", "account", "person", "issue"] as const).filter((name) => args[name] !== undefined && !FILTERS[args.what].includes(name));
+    if (unused.length) throw new NotValid(`${args.what} can't be narrowed by ${unused.join(" or ")}: it takes ${FILTERS[args.what].join(", ") || "no filter"}.`);
     const rows = await readRecords(context, args.what, { since, ...(args.account ? { account: args.account } : {}), ...(args.person ? { person: args.person } : {}), ...(args.issue ? { issue: args.issue } : {}) });
     const shown = capped(rows);
     return { what: args.what, ...(args.what === "slow_queries" ? {} : { since: since.toISOString() }), rows: shown.rows, ...(shown.more ? { more: true } : {}) };
@@ -482,3 +502,6 @@ const consoleRecords = tool({
 });
 
 export const READ_TOOLS: Tool[] = [sentryError, sentryUsage, analyticsQuery, consoleRecords];
+
+/** Each read tool's family, for the call log (tools-calls.ts), which shows no switched-off family's answers. */
+export const READ_FAMILY_OF: ReadonlyMap<string, ReadFamily> = new Map(READ_TOOLS.flatMap((one) => (one.family ? [[one.name, one.family] as [string, ReadFamily]] : [])));

@@ -132,9 +132,9 @@ function testRequest(provider: Provider, input: ConnectionInput, now: Date): { u
  * The status of one more read the agents' read tools make with a key (tools-reads.ts, #7762), or 0 for no answer.
  * Only the provider's own host is called, and a redirect is refused; what came back is dropped unread.
  */
-async function probe(fetchImpl: typeof fetch, url: string, init: RequestInit): Promise<{ status: number; body: unknown }> {
+async function probe(fetchImpl: typeof fetch, url: string, init: RequestInit, signal: AbortSignal): Promise<{ status: number; body: unknown }> {
   try {
-    const response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    const response = await fetchImpl(url, { ...init, redirect: "error", signal });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       return { status: response.status, body: null };
@@ -144,6 +144,9 @@ async function probe(fetchImpl: typeof fetch, url: string, init: RequestInit): P
     return { status: 0, body: null };
   }
 }
+
+/** The most the read tools' extra reads add to a key's test: with the test's own 10 s, inside the page's 20 s press. */
+const PROBES_MS = 8_000;
 
 /** A read that failed, in a few words: what to give the key, or that the provider did not answer. */
 const probeWords = (what: string, status: number, give: string) => (status === 0 ? `${what}: no answer` : status === 401 || status === 403 ? `can't ${what} (HTTP ${status}): give it ${give}` : `can't ${what} (HTTP ${status})`);
@@ -155,14 +158,18 @@ const probeWords = (what: string, status: number, give: string) => (status === 0
  */
 async function readsFound(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch, projectId: number | null): Promise<string> {
   const headers = { Authorization: `Bearer ${input.key}`, Accept: "application/json" };
+  // One deadline for all of them, so the test (10 s, then these) answers inside the page's 20 s.
+  const signal = AbortSignal.timeout(PROBES_MS);
   if (provider === "sentry") {
     const said: string[] = [];
-    const stats = await probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/stats_v2/?field=sum(quantity)&category=error&category=span&interval=1d&statsPeriod=2d`, { headers });
+    const [stats, issues] = await Promise.all([
+      probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/stats_v2/?field=sum(quantity)&category=error&category=span&interval=1d&statsPeriod=2d`, { headers }, signal),
+      probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/?limit=1&statsPeriod=14d`, { headers }, signal),
+    ]);
     if (stats.status !== 200) said.push(probeWords("read volume", stats.status, "Organization: Read"));
-    const issues = await probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/?limit=1&statsPeriod=14d`, { headers });
     const first = Array.isArray(issues.body) ? (issues.body[0] as { id?: unknown } | undefined)?.id : undefined;
     if (typeof first === "string" && /^[0-9]{1,20}$/.test(first)) {
-      const event = await probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/${first}/events/latest/`, { headers });
+      const event = await probe(fetchImpl, `${SENTRY_API}/organizations/${SENTRY_ORG}/issues/${first}/events/latest/`, { headers }, signal);
       if (event.status !== 200) said.push(probeWords("read events", event.status, "Issue & Event: Read"));
     } else if (issues.status !== 200) said.push(probeWords("read issues", issues.status, "Issue & Event: Read"));
     return said.length ? `; ${said.join("; ")}` : "; reads errors, events and volume";
@@ -172,13 +179,16 @@ async function readsFound(provider: Provider, input: ConnectionInput, fetchImpl:
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({ query: { kind: "HogQLQuery", query: "select count() from events where timestamp > now() - interval 1 day" } }),
-    });
+    }, signal);
     return query.status === 200 ? "; runs queries" : `; ${probeWords("run queries", query.status, "query:read")}`;
   }
   return "";
 }
 
-/** One real read call with the key. Only the provider's own host is called, and a redirect is refused. */
+/**
+ * The key's test: one real read call with it, and once that passed, the reads the agents' read tools make (`readsFound`),
+ * which only add to what it found. Only the provider's own host is called, and a redirect is refused.
+ */
 export async function testCall(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch, now = new Date()): Promise<Tested> {
   const { url, init } = testRequest(provider, input, now);
   let response: Response;

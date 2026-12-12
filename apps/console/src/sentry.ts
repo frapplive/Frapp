@@ -151,10 +151,11 @@ export function refusalWords(provider: string, status: number): string {
 
 /**
  * One read of Sentry's API with a token: the reader here and the agents' read tools (tools-reads.ts) both go through
- * it. Only Sentry's own host is called, a redirect is refused, and a refusal names its status, never the token.
+ * it. Only Sentry's own host is called, and a refusal names its status, never the token. The read tools refuse a
+ * redirect; the reader follows one as it always has (Sentry may answer a merged issue's old id with one).
  */
-export async function sentryGet<T>(fetchImpl: typeof fetch, token: string, path: string, signal: AbortSignal): Promise<T> {
-  const response = await fetchImpl(`${API}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal });
+export async function sentryGet<T>(fetchImpl: typeof fetch, token: string, path: string, signal: AbortSignal, redirect: RequestRedirect = "follow"): Promise<T> {
+  const response = await fetchImpl(`${API}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect, signal });
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     throw new SentryRefused(response.status);
