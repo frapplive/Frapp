@@ -168,7 +168,7 @@ describe("the MCP gateway (#7403)", () => {
     fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "End this connection" }));
     const toasts = screen.getByRole("log", { name: "Presses" });
-    await within(toasts).findByText("Sending: End the connection of Account A");
+    await within(toasts).findByText("Sent: End the connection of Account A");
     for (const name of ["More for Account A", "More for Account B", "Pause", "Filter"]) expect((screen.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "More for Account B" }));
     expect((screen.getByRole("menuitem", { name: "End this connection" }) as HTMLButtonElement).disabled).toBe(false);

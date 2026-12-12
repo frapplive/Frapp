@@ -43,9 +43,10 @@ function newOnce(): string {
 }
 
 /**
- * The one-time value a press's post carries, by the press's abort signal (kit/press.tsx). A press keeps its value
- * across Retry, so a retry of a press that timed out but was done on the server is answered "already sent", never done
- * twice (src/once.ts). A post with no press behind it gets a fresh value.
+ * The one-time value a press's post carries, by the press's signal (kit/press.tsx). A press keeps its value across
+ * Retry, so a retry of a press that was done on the server is answered "already sent", never done twice (src/once.ts);
+ * and a press whose answer is slow or lost looks the value up to learn how it ended. A post with no press behind it gets
+ * a fresh value.
  */
 const pressOnces = new WeakMap<AbortSignal, string>();
 
@@ -56,7 +57,7 @@ export function bindOnce(signal: AbortSignal, once: string) {
 
 export { newOnce };
 
-/** Posts a form to the console. The browser adds the Origin the server checks. `signal` gives up on it (kit/press.tsx's timeout), and names its press's one-time value. */
+/** Posts a form to the console. The browser adds the Origin the server checks. `signal` names its press's one-time value, and ends the post once the press is settled by that value (kit/press.tsx). */
 export function postForm(path: string, fields: Record<string, string> = {}, signal?: AbortSignal): Promise<Response> {
   return fetch(path, {
     method: "POST",

@@ -12,7 +12,7 @@ import { Menu, type MenuItem } from "../kit/menu.js";
 import { resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
-import { readAnswer, thrown, usePress, type Outcome } from "../kit/press.js";
+import { readAnswer, confirmed, usePress, type Outcome } from "../kit/press.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Track, WorkIcon } from "../kit/track.js";
 import { Link } from "../link.js";
@@ -522,7 +522,7 @@ export function WorkPage() {
           outcome = { ok: false, words: body.problem, retry: false };
         }
       } catch {
-        outcome = thrown(signal);
+        outcome = await confirmed(signal);
       }
       return ended(key, outcome);
     });
@@ -542,7 +542,7 @@ export function WorkPage() {
         const { body, outcome: read } = await readAnswer<{ notice?: string; problem?: string; bad?: boolean }>(await postForm(START_ALL_PATH, { cards: cards.join(",") }, signal));
         outcome = read.ok && body?.bad ? { ok: false, words: body.notice ?? "", retry: false } : read;
       } catch {
-        outcome = thrown(signal);
+        outcome = await confirmed(signal);
       }
       void reread();
       return outcome;
@@ -597,7 +597,7 @@ export function WorkPage() {
       try {
         outcome = (await readAnswer(await postForm(path, fields, signal))).outcome;
       } catch {
-        outcome = thrown(signal);
+        outcome = await confirmed(signal);
       }
       return ended(key, outcome);
     });

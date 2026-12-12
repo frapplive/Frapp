@@ -7,7 +7,7 @@ import { reportGap } from "./gaps.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
 import { again, done, noticeOf, NOTICES, type NoticeCode } from "./http/notice.js";
 import { noticeLine } from "./http/pages.js";
-import { claimOnce, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, StillWorking } from "./once.js";
+import { claimOnce, jsonSaid, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, StillWorking } from "./once.js";
 import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
 import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
@@ -122,6 +122,18 @@ describe("a form's one-time value", () => {
     expect(outcomeOf({ headersSent: true, status: 201, location: null })).toBe("unknown");
     expect(outcomeOf({ headersSent: true, status: 502, location: null })).toBe("unknown");
     expect(outcomeOf({ headersSent: false, status: 200, location: null })).toBe("unknown");
+    // A React page's write (#7787): 2xx JSON with no problem is done, with nowhere kept; with a problem, or not JSON, a refusal.
+    expect(outcomeOf({ headersSent: true, status: 200, location: null, json: "done" })).toEqual({ kept: null });
+    expect(outcomeOf({ headersSent: true, status: 200, location: null, json: "problem" })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 200, location: null, json: null })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 409, location: null, json: "problem" })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 202, location: "/settings", json: "done" })).toEqual({ kept: "/settings" });
+    // What a JSON body says: a problem refuses, unless it says it was done all the same (the usage sign-in, stored).
+    expect(jsonSaid(JSON.stringify({ notice: "Answered." }))).toBe("done");
+    expect(jsonSaid(JSON.stringify({ problem: "Only the owner." }))).toBe("problem");
+    expect(jsonSaid(JSON.stringify({ done: true, email: "a@b.c", problem: "Connected, but the meter did not answer." }))).toBe("done");
+    expect(jsonSaid(JSON.stringify({ problem: "" }))).toBe("done");
+    expect(jsonSaid("<html>")).toBeNull();
   });
 
   it("waits for a first post still running, and goes where it went", async () => {

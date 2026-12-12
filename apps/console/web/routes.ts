@@ -597,6 +597,11 @@ export const ACCESS_READ: Read = { key: ["health", "access"], url: `${ACCESS_PAT
  * Where a decision card is answered, and a gap or a group of gaps is marked granted (#7600: they were the Inbox's,
  * `/inbox/…`, which the server still takes from a page drawn before). Each answers JSON with `CardReply`.
  */
+/**
+ * How long a press may go unseen by the console before it is called not sent (#7787, web/kit/press.tsx `GIVE_UP_MS`):
+ * the server's own give-up on a pending one-time value, src/tool-keys.ts `PENDING_GIVEN_UP_MS`, which a spec holds equal.
+ */
+export const PRESS_GIVE_UP_MS = 120_000;
 export const cardAnswerPath = (card: number): string => `/cards/${card}/answer`;
 export const GRANTED_PATH = "/gaps/granted";
 /** Restart on a stuck claim (#7181), from its row of Work's Needs you (#7646). */

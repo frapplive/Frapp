@@ -104,7 +104,7 @@ describe("Starting agents (#7405)", () => {
     fireEvent.click(screen.getByRole("button", { name: "More for Account A" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Start a test agent" }));
     const toasts = screen.getByRole("log", { name: "Presses" });
-    await within(toasts).findByText("Sending: Start a test agent in Account A");
+    await within(toasts).findByText("Sent: Start a test agent in Account A");
     const mark = screen.getByRole("button", { name: "Mark" }) as HTMLButtonElement;
     for (const one of [mark, screen.getByRole("button", { name: "Replace" }), screen.getByRole("button", { name: "More for Account A" })]) expect((one as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(mark);

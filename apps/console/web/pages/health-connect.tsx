@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 
 import { answerOf, postForm, ReadFailed } from "../api.js";
 import { Button } from "../kit/button.js";
-import { NO_ANSWER, TIMED_OUT, usePress } from "../kit/press.js";
+import { confirmed, usePress } from "../kit/press.js";
 import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
 import { carryLine, useDialogHistory } from "../kit/dialog-history.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -36,8 +36,8 @@ const HEALTH_KEY = ["health"];
 
 /**
  * One press of a key dialog (#7647), said in the dialog, so a quiet one: only the dialog's own button waits, the page
- * behind stays live, and its time runs out after 20 seconds. Answers the server's answer, or why there is none (`nothing`
- * leads it: "Nothing was kept."). Null when the same press is already on its way. Every read of Health is read again in
+ * behind stays live. Answers the server's answer, or, when it was lost, how the press's one-time value settled it (#7787;
+ * a failure is led by `nothing`: "Nothing was kept."; done or not confirmed is said in the tray too). Null when the same press is already on its way. Every read of Health is read again in
  * the background.
  */
 function useDialogPress() {
@@ -53,7 +53,9 @@ function useDialogPress() {
         try {
           answer = await answerOf<ConnectAnswer>(await postForm(path, fields, signal));
         } catch {
-          answer = { problem: `${nothing} ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+          // No answer: settled by the press's one-time value (#7787), and a refusal only once that confirms one.
+          const settled = await confirmed(signal);
+          answer = settled.ok ? { notice: settled.words ?? "Saved." } : { problem: `${nothing} ${settled.words}` };
         }
         got.answer = answer;
         void client.invalidateQueries({ queryKey: HEALTH_KEY });
@@ -62,8 +64,8 @@ function useDialogPress() {
       { quiet: true },
     );
     if (!outcome) return null;
-    // Out of time before any answer: the layer's own words.
-    return got.answer ?? { problem: `${nothing} ${outcome.ok ? NO_ANSWER : outcome.words}` };
+    // A send that threw past its own catch: the layer's own words.
+    return got.answer ?? (outcome.ok ? { notice: outcome.words ?? "Saved." } : { problem: `${nothing} ${outcome.words}` });
   };
   return { send, pending: press.pending };
 }

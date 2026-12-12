@@ -8,7 +8,7 @@ import { cardAnswerPath, WORK_READ, type CardReply, type DecisionCard, type Task
 import { Button } from "./button.js";
 import { Chip } from "./chip.js";
 import { Icon } from "./icon.js";
-import { readAnswer, thrown, usePress, useStillShown, type Outcome } from "./press.js";
+import { readAnswer, confirmed, usePress, useStillShown, type Outcome } from "./press.js";
 import { StatusMark } from "./status-mark.js";
 
 /**
@@ -320,7 +320,12 @@ export function useCardAnswer({ reread, stay }: { reread: () => Promise<unknown>
           }
         }
       } catch {
-        outcome = thrown(signal);
+        // No answer: settled by the press's one-time value (#7787). Done, the answer was kept, so its draft goes and its row says so.
+        outcome = await confirmed(signal);
+        if (outcome.ok) {
+          drafts.delete(card.id);
+          stay?.done(card, outcome.words ?? null);
+        }
       }
       if (!outcome.ok) {
         const words = outcome.words;
