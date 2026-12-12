@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   manage: false,
   tasks: [] as Record<string, unknown>[],
   open: [] as Record<string, unknown>[],
+  suggestions: [] as Record<string, unknown>[],
+  meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
   permissions: [] as string[],
@@ -49,6 +51,8 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
       sections: real.calendarTaskView({
         tasks: readTaskRows(state.tasks),
         open: state.open as never,
+        suggestions: state.suggestions as never,
+        meetings: state.meetings as never,
         scope,
         viewerId: "me",
         canManage: state.manage,
@@ -191,6 +195,8 @@ describe("the phone's Calendar", () => {
     state.manage = false;
     state.tasks = [];
     state.open = [];
+    state.suggestions = [];
+    state.meetings = [];
     state.claim.mockReset();
     state.markDone.mockClear();
     state.permissions = [];
@@ -366,6 +372,51 @@ describe("the phone's Calendar", () => {
     expect(text.indexOf("Waiting on you")).toBeLessThan(
       text.indexOf("Book the bus"),
     );
+  });
+
+  it("leads an officer's Tasks with the minutes whose suggested tasks wait, and opens their event (#7460)", async () => {
+    state.manage = true;
+    state.suggestions = [
+      {
+        id: "s-1",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-1" },
+        task: { title: "Book the venue" },
+      },
+      {
+        id: "s-2",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-2" },
+        task: { title: "Order shirts" },
+      },
+    ];
+    state.meetings = [
+      {
+        id: "m-1",
+        event_id: "e-1",
+        event_name: "Chapter meeting",
+        event_start_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+      },
+      {
+        id: "m-2",
+        event_id: null,
+        event_name: "Exec meeting",
+        event_start_time: new Date(2026, 11, 2, 19, 0).toISOString(),
+      },
+    ];
+    state.tasks = [taskRead("t-mine", "Book the bus")];
+    await openTasks();
+    const text = screenText(tree!);
+    expect(text.indexOf("Suggested")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf("Suggested")).toBeLessThan(
+      text.indexOf("Book the bus"),
+    );
+    expect(text).toContain("December 1 · 1 suggested task");
+    await press("Chapter meeting");
+    await press("Exec meeting");
+    expect(state.pushed).toEqual(["/x/event?id=e-1", "/x/minutes?id=m-2"]);
   });
 
   it("shows the whole chapter and Required from the filter sheet", async () => {
