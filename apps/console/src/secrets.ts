@@ -81,7 +81,7 @@ export async function loadSecrets({
  * Optional values from Secret Manager: all of them, or null when any one is
  * not stored, so half a setup never half works. Any other failure (Secret
  * Manager down, access refused) throws. Shared by the GitHub App's three,
- * the manager's key and the Vercel token.
+ * the manager's key, the Vercel token and staging's read string.
  */
 async function loadOptional<const N extends readonly string[]>(
   projectId: string,
@@ -190,4 +190,24 @@ export async function loadVercelToken({
 }): Promise<string | null> {
   if (fromEnvironment(env)) return env.VERCEL_READ_TOKEN || null;
   return (await loadOptional(projectId, ["VERCEL_READ_TOKEN"] as const, fetchImpl))?.VERCEL_READ_TOKEN ?? null;
+}
+
+/**
+ * The connection string `staging_query` reads staging with (#7764,
+ * staging-read.ts), or null while none is stored: the tool then answers that
+ * it is not set up. It logs in as `console_reader`, the role that reads only
+ * ids, times, numbers and codes; the owner gives that role its password on
+ * staging and stores this string by hand (developer-console.md § Secrets).
+ */
+export async function loadStagingReadUrl({
+  projectId,
+  env = process.env,
+  fetchImpl = fetch,
+}: {
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}): Promise<string | null> {
+  if (fromEnvironment(env)) return env.STAGING_READ_DATABASE_URL || null;
+  return (await loadOptional(projectId, ["STAGING_READ_DATABASE_URL"] as const, fetchImpl))?.STAGING_READ_DATABASE_URL ?? null;
 }

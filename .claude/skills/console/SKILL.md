@@ -53,6 +53,11 @@ files the issue first when a person asked for the work (`find_issues`, then `cre
 - `find_issues` matches titles and numbers, open and closed. Use it before filing.
 - `get_issue` is one issue or pull request with its epic, what sits under it, what is linked, and
   its newest comments.
+- `staging_query` reads the staging database: one read-only SQL statement, for counts, ids,
+  timestamps and status codes (a bug's root cause, a scale check). Use it instead of asking for a
+  key or a connector. Name the columns: names, emails, message text, any other text and all jsonb
+  are refused by the database, so `select *` usually is. Staging holds a real chapter: never put
+  what a row identifies in a public issue or pull request.
 
 The console reads its own copy of GitHub, kept current by a webhook. `list_board` says when it was
 last copied; a change made on GitHub seconds ago may not be there yet.

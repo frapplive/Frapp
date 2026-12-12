@@ -73,6 +73,19 @@ export interface Gap {
   clearedBy: "person" | "seen" | null;
 }
 
+/**
+ * The console's own read tool that covers what a gap names, or null: a
+ * staging database read is `staging_query` (#7764), so an agent that
+ * reported it hears it can read through the console instead.
+ */
+export function readToolFor(report: { what: string; neededFor: string }): { tool: string; say: string } | null {
+  const words = `${report.what} ${report.neededFor}`;
+  if (/staging/i.test(words) && /\b(database|db|sql|postgres|supabase|rows?|tables?|query|queries|count)\b/i.test(words)) {
+    return { tool: "staging_query", say: "Read staging through the console's staging_query tool: one read-only statement, ids, times, numbers and status codes, never a member's names or words." };
+  }
+  return null;
+}
+
 /** Where each kind of gap is put right. */
 const FIX_PLACE: Record<GapKind, string> = {
   connector: "Connect it in that account's claude.ai connector settings.",
