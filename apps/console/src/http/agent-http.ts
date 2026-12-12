@@ -49,6 +49,7 @@ import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import type { Cards } from "../cards.js";
+import type { StagingReader } from "../staging-read.js";
 import type { Queue } from "../queue.js";
 import type { Starts } from "../starts.js";
 import { connectPage, connectedPage, nextLabel } from "./agent-pages.js";
@@ -99,6 +100,8 @@ export interface DoorHost {
   queue: Queue;
   /** Decision cards (cards.ts), for the tools that list and answer them. */
   cards: Cards;
+  /** The reader of the staging database (staging-read.ts), or null while it is not set up. Asked on each use. */
+  staging?: () => StagingReader | null;
   /** The stream open pages listen to. */
   live: Live;
   /** A React page's JSON read, kept until what it shows changes (server.ts `keptJson`): the Agents pages' (#7402). */
@@ -155,6 +158,7 @@ export function createDoor(host: DoorHost) {
         starts: host.starts,
         queue: host.queue,
         cards: host.cards,
+        staging: host.staging ?? (() => null),
       };
     },
   };

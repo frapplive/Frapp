@@ -22,6 +22,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
+import type { StagingReader } from "../staging-read.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
 /** How often scheduled jobs are checked for a due run, and ended runs recorded (jobs.ts, #7584). */
@@ -161,6 +162,8 @@ export interface AppOptions {
   roundTripEveryMs?: number;
   /** The React pages' bundle (app-shell.ts), read from the build at boot. Without it a moved route says the build has no pages. */
   web?: WebAssets | null;
+  /** The reader of the staging database for `staging_query` (staging-read.ts, #7764), or null while its connection string is not stored. Asked on each use. */
+  staging?: () => StagingReader | null;
 }
 
 /**
@@ -1269,6 +1272,7 @@ export function createApp(options: AppOptions) {
     starts,
     queue,
     cards,
+    staging: options.staging,
     keptJson,
     wantsJson,
   });

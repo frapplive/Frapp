@@ -86,7 +86,11 @@ _(2026-12-11, #7606, PROOF ONLY: an API run with `RESOURCES_READ_PATH=b` also re
 folder lists over a direct Postgres connection as `resources_reader`, a read-only role whose
 `using (true)` SELECT policies admit every row of the columns it is granted, so its reads are scoped by
 the statement's `chapter_id` matching, as the service role's are. Removed, or written up here, once
-Paul picks a way on #7606.)_
+Paul picks a way on #7606.)_ _(2026-12-12, #7764: `console_reader` is a second read-only role, for
+the developer console's `staging_query` tool on staging only. It has BYPASSRLS and no policy, and reads
+only the columns `scripts/console-reader-rule.mjs` passes (ids, times, numbers, codes, never a name or
+what a member wrote), so it sees every chapter's rows but none of their words. NOLOGIN on production.
+[`developer-console.md` § Reading staging](../guides/developer-console.md#reading-staging).)_
 
 ### The four tenancy-proof idioms
 
