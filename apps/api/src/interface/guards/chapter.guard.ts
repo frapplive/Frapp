@@ -58,6 +58,7 @@ import {
 } from '../../infrastructure/supabase/request-reads';
 import type { Member } from '#domain/entities/member.entity';
 import type { Role } from '#domain/entities/role.entity';
+import { ServerError } from '#domain/errors/domain-error';
 
 /**
  * Every lookup here tells "no row" (`.maybeSingle()`'s `null`, the 4xx it
@@ -256,7 +257,8 @@ function readRequestContext(
     .then(({ data, error }) => {
       if (error) throw new SupabaseQueryError(error);
       const answer = asRequestContext(data);
-      if (!answer) throw new Error('get_request_context: unexpected answer');
+      if (!answer)
+        throw new ServerError('get_request_context: unexpected answer');
       if (answer.user) {
         keepForRequest(memberReadKey(answer.user.id, chapterId), answer.member);
         const roleIds = answer.member?.role_ids ?? [];

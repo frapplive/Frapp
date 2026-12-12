@@ -1,4 +1,4 @@
-import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   readMeetingContent,
   type MeetingActionItem,
@@ -17,6 +17,7 @@ import { keyedActionItems } from '#domain/utils/minutes-action-item-who';
 import { nameBasedUuid } from '#domain/utils/name-based-uuid';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ChatService } from './chat.service';
+import { isRefusal } from '#domain/errors/domain-error';
 
 /**
  * The most messages one post sends. A chapter meeting's news rarely runs
@@ -182,7 +183,7 @@ export class MinutesMessagesService {
   private report(error: unknown, message: string): void {
     // The chat's own refusal (the channel is gone or closed to the poster)
     // is how an item stays a task: logged, and no fault to report.
-    if (error instanceof HttpException && error.getStatus() < 500) {
+    if (isRefusal(error) && error.getStatus() < 500) {
       this.logger.warn(`${message}: ${error.message}`);
       return;
     }

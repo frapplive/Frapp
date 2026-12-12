@@ -30,6 +30,7 @@ import { RbacService } from '../services/rbac.service';
 import { DEFAULT_PUSH_TIME_ZONE } from '../services/push-copy';
 import { localClock, localDateKey } from '../services/local-clock';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { ServerError } from '#domain/errors/domain-error';
 
 /**
  * The window, in the member's own zone, in which their weekly recap push goes
@@ -443,7 +444,7 @@ export class ActivityRecapPushService implements OnApplicationShutdown {
       },
     );
     if (recap.unavailable.length > 0) {
-      throw new Error(
+      throw new ServerError(
         `recap parts unavailable: ${recap.unavailable.join(', ')}`,
       );
     }

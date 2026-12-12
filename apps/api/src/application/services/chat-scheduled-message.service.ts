@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -42,6 +41,7 @@ import { ChatAttachmentService } from './chat-attachment.service';
 import { ChatService } from './chat.service';
 import { NotificationService } from './notification.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { isRefusal } from '#domain/errors/domain-error';
 
 /** How far ahead a message may be scheduled. Slack's limit is 120 days too. */
 const SCHEDULE_MAX_AHEAD_MS = 120 * 24 * 60 * 60 * 1000;
@@ -496,7 +496,7 @@ function refusalReason(error: unknown): ChatScheduledMessageFailure | null {
     return 'not_sendable';
   }
   if (error instanceof ForbiddenException) return 'no_access';
-  if (error instanceof HttpException) {
+  if (isRefusal(error)) {
     const status = error.getStatus();
     if (status === 404) return 'no_access';
     if (status >= 400 && status < 500 && status !== 429) return 'not_sendable';

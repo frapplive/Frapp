@@ -21,6 +21,7 @@ import {
 } from '../calendar-feed/calendar-feed.service';
 import { toGoogleEvent } from './google-calendar-events';
 import { openRefreshToken } from './google-calendar-token';
+import { ServerError } from '#domain/errors/domain-error';
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -330,7 +331,7 @@ export class GoogleCalendarSyncService {
    */
   private openToken(connection: GoogleCalendarConnection): string | null {
     if (this.keyRing === null) {
-      throw new Error('GOOGLE_CALENDAR_TOKEN_KEY is not set');
+      throw new ServerError('GOOGLE_CALENDAR_TOKEN_KEY is not set');
     }
     try {
       return openRefreshToken(

@@ -5,6 +5,7 @@ import {
   MEMBER_CAUSED_ERROR_CODES,
 } from '@repo/observability';
 import * as validation from '@repo/validation';
+import * as domainErrors from '#domain/errors/domain-error';
 
 /**
  * Every machine `code` the API puts on a refusal is classified in
@@ -17,7 +18,8 @@ import * as validation from '@repo/validation';
  * member-caused therefore silences it; this scan makes that a decision
  * instead of an accident.
  *
- * It is a syntax scan of `new …Exception({ … })` objects under `src`, outside
+ * It is a syntax scan of `new …Exception({ … })` and `new <domain error>({ … })`
+ * objects under `src`, outside
  * specs. Inside one, a code is a dotted lowercase string literal
  * (`'chapter.context.required'`, the shape every refusal code has), or an
  * identifier ending `_CODE` that `@repo/validation` exports. It cannot see a
@@ -28,7 +30,17 @@ import * as validation from '@repo/validation';
 const SRC = path.resolve(__dirname, '..');
 const CODE_LITERAL = /['"]([a-z_]+(?:\.[a-z_]+)+)['"]/g;
 const CODE_CONSTANT = /\b([A-Z][A-Z0-9_]*_CODE)\b/g;
-const EXCEPTION_OBJECT = /new\s+\w*Exception\(\s*\{/g;
+/**
+ * A Nest exception, or one of the domain errors that replace them (#7760),
+ * built with an object.
+ */
+const DOMAIN_ERROR_NAMES = Object.keys(domainErrors).filter((name) =>
+  name.endsWith('Error'),
+);
+const EXCEPTION_OBJECT = new RegExp(
+  `new\\s+(?:\\w*Exception|${DOMAIN_ERROR_NAMES.join('|')})\\(\\s*\\{`,
+  'g',
+);
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

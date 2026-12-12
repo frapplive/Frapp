@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -35,6 +34,7 @@ import type {
 import { NotificationService } from './notification.service';
 import type { NotifyPayload } from './notification.service';
 import { RbacService } from './rbac.service';
+import { isRefusal } from '#domain/errors/domain-error';
 
 /**
  * What the controller hands this service to file a report. Declared here rather
@@ -1228,11 +1228,11 @@ function formText(
  * soft delete — and, for a message that is still readable, only as the
  * membership refusal, since a missing message or channel reads back as gone
  * too. A 5xx or a non-HTTP error (a store fault, a lost response) may have come
- * after the write: the repositories throw `SupabaseQueryError`, never an
- * `HttpException`.
+ * after the write: the repositories throw `SupabaseQueryError`, never a
+ * refusal (`isRefusal`: a domain error or a Nest `HttpException`).
  */
 function decidedBeforeWrite(error: unknown): boolean {
-  return error instanceof HttpException && error.getStatus() < 500;
+  return isRefusal(error) && error.getStatus() < 500;
 }
 
 function reportNoLongerOpen(): ConflictException {

@@ -84,8 +84,14 @@ Use the `task` feature as the reference, since it follows every convention below
   and its docblock lists the ones it can't see (a helper that throws an `error` passed into it is
   one), so don't write those. Storage-js and auth-js errors are real `Error`s already and are thrown
   as they are. Return `data ?? []` for lists. This is the repository's half of the error rule; a
-  service that refuses a request throws a Nest HTTP exception until #7760's domain error classes
-  land, and a domain error after
+  service that refuses a request throws a domain error (`NotFoundError`, `InvalidInputError`, …
+  from `#domain/errors/domain-error`), never a Nest HTTP exception; a failure with no words for a
+  member throws `ServerError`, never a bare `Error`; and a service tells another's refusal apart
+  with `isRefusal(error)`, never `instanceof HttpException`. Lint enforces the first two outside
+  the files still on `apps/api/nest-exception-baseline.json`. Don't convert a file on that
+  baseline on its own: services catch each other's refusals by class, so the conversion moves
+  them all in one pass (#7760). When a new throw of yours is caught by an existing service, check
+  that catch
   ([`spec/engineering.md` § 3](../../../spec/engineering.md#3-errors-and-result-shapes)).
 - Write methods take `TablesInsert<'table'>` / `TablesUpdate<'table'>` and pass them to
   `.insert()` / `.update()` with no cast and no `@ts-expect-error`. `as never`, `as any`,

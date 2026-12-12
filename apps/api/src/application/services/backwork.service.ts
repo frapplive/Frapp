@@ -61,6 +61,7 @@ import {
   courseEditRefusal,
 } from '#domain/utils/backwork-course-rules';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { ServerError } from '#domain/errors/domain-error';
 
 const BACKWORK_BUCKET = 'backwork';
 
@@ -437,7 +438,7 @@ export class BackworkService {
     maxBytes: number,
   ): Promise<{ bytes: Uint8Array } | 'too_large' | null> {
     if (!draft.is_redacted) {
-      throw new Error(`Backwork draft ${draft.id} was uploaded as-is`);
+      throw new ServerError(`Backwork draft ${draft.id} was uploaded as-is`);
     }
     const folder = draft.storage_path.slice(
       0,

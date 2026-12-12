@@ -50,7 +50,7 @@ What each service does to a client filename before that is key hygiene, not the 
 - The Discord import flattens the archive's relative path through `flattenArchiveRelativePath` (`apps/api/src/domain/constants/storage.ts`), which replaces every run of characters outside `[A-Za-z0-9._-]` with `_`, `/` included.
 
 ## Error Handling
-If a content-type, extension or declared-size check (§§ 1–3) fails, the service must throw a `BadRequestException` immediately, returning an HTTP 400 response and preventing the signed URL from being generated. § 4's stripping never throws; the chokepoint does, with the same 400.
+If a content-type, extension or declared-size check (§§ 1–3) fails, the service must refuse immediately with a 400 (`InvalidInputError`; a service still on the Nest-exception baseline throws `BadRequestException` until #7760's conversion, [`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)), returning an HTTP 400 response and preventing the signed URL from being generated. § 4's stripping never throws; the chokepoint does, with the same 400.
 
 ## SVG Upload Risks
 The `image/svg+xml` content type and `.svg` extension must **never** be included in these allowlists unless rigorous, server-side SVG sanitization is performed, as SVGs can embed arbitrary JavaScript (XSS).

@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -50,6 +49,7 @@ import {
   type PostingFollow,
   type TaskDoneMark,
 } from './task.service';
+import { isRefusal } from '#domain/errors/domain-error';
 
 /** What an action item's box follows: its task, or an unclaimed posting's mark. */
 type ItemTarget = PostingFollow;
@@ -538,7 +538,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
         // The task form's own refusal (a named member has left the chapter,
         // or the list is past what one task takes) is the expected way an
         // item stays an ordinary one: logged, and no fault to report.
-        if (error instanceof HttpException && error.getStatus() < 500) {
+        if (isRefusal(error) && error.getStatus() < 500) {
           this.logger.warn(`${message}: ${error.message}`);
         } else {
           reportCaughtFailure(this.logger, {
