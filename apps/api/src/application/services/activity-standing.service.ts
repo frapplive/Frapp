@@ -228,33 +228,8 @@ export class ActivityStandingService {
         : Promise.resolve(null);
     // Goals only draw a bar, so a failed read leaves the numbers standing
     // without one rather than failing them.
-    const goals: Promise<Record<GoalMetric, number | null>> = wantsGoals
-      ? member.then(
-          (row) =>
-            this.goalService
-              .goalsForMember(chapterId, row?.role_ids ?? [])
-              .catch((error: unknown) => {
-                reportCaughtFailure(this.logger, {
-                  level: 'error',
-                  site: 'activity-standing:goals',
-                  message: `Activity standing could not read goals for chapter ${chapterId}`,
-                  error,
-                });
-                return NO_GOALS;
-              }),
-          (error: unknown) => {
-            // With events on, its part reports this same failure.
-            if (!on('events')) {
-              reportCaughtFailure(this.logger, {
-                level: 'error',
-                site: 'activity-standing:member',
-                message: `Activity standing could not read the member row in chapter ${chapterId}`,
-                error,
-              });
-            }
-            return NO_GOALS;
-          },
-        )
+    const goals = wantsGoals
+      ? this.readGoals(chapterId, member, !on('events'))
       : Promise.resolve(NO_GOALS);
 
     const [points, requiredEvents, service, study] = await Promise.all([
@@ -311,6 +286,68 @@ export class ActivityStandingService {
       study: valueOf('study', study),
       unavailable,
     };
+  }
+
+  /**
+   * Study time this week and the caller's study goal, without reading points,
+   * required events, or service hours. Returns `null` when the chapter has
+   * Hours off.
+   */
+  async getStudyStanding(
+    chapterId: string,
+    userId: string,
+    enabledModules: EnabledModules,
+    options: { weekStart?: Date; now?: Date } = {},
+  ): Promise<StandingStudy | null> {
+    if (!isModuleEnabled(enabledModules, 'hours')) return null;
+    const now = options.now ?? new Date();
+    const weekStart = options.weekStart ?? defaultWeekStart(now);
+    const member = this.memberRepo.findByUserAndChapter(userId, chapterId);
+    const goals = this.readGoals(chapterId, member, true);
+    const settled = await this.settle('study', chapterId, async () => {
+      const [study, resolvedGoals] = await Promise.all([
+        this.readStudy(chapterId, userId, weekStart),
+        goals,
+      ]);
+      return {
+        ...study,
+        goal_minutes: resolvedGoals.study,
+      };
+    });
+    return settled.ok ? settled.value : null;
+  }
+
+  private readGoals(
+    chapterId: string,
+    member: ReturnType<IMemberRepository['findByUserAndChapter']>,
+    reportMemberFailure: boolean,
+  ): Promise<Record<GoalMetric, number | null>> {
+    return member.then(
+      (row) =>
+        this.goalService
+          .goalsForMember(chapterId, row?.role_ids ?? [])
+          .catch((error: unknown) => {
+            reportCaughtFailure(this.logger, {
+              level: 'error',
+              site: 'activity-standing:goals',
+              message: `Activity standing could not read goals for chapter ${chapterId}`,
+              error,
+            });
+            return NO_GOALS;
+          }),
+      (error: unknown) => {
+        // With events on, its part reports this same failure.
+        if (reportMemberFailure) {
+          reportCaughtFailure(this.logger, {
+            level: 'error',
+            site: 'activity-standing:member',
+            message: `Activity standing could not read the member row in chapter ${chapterId}`,
+            error,
+          });
+        }
+        return NO_GOALS;
+      },
+    );
   }
 
   /**

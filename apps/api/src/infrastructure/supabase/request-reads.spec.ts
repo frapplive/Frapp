@@ -242,5 +242,68 @@ describe('request reads', () => {
         await expect(readOnceShared('k', read)).resolves.toBe('row');
       });
     });
+
+    it('deduplicates readOncePerRequest inside runWithSharedReads after a write store is sealed, then resumes direct reads', async () => {
+      const read = counting({ role_ids: ['r1'] });
+      await runWithRequestReads('POST', async () => {
+        // Guards: cached in request store.
+        await readOncePerRequest('k', read);
+        expect(read).toHaveBeenCalledTimes(1);
+
+        // Handler starts: request store is sealed.
+        sealRequestReadsForWrites();
+        expect(requestReadsActive()).toBe(false);
+
+        // Read-only fan-out: starts a fresh shared scope (does not reuse pre-seal guard read).
+        await runWithSharedReads(async () => {
+          const [first, second] = await Promise.all([
+            readOncePerRequest('k', read),
+            readOncePerRequest('k', read),
+          ]);
+          first.role_ids.push('mutated');
+          const third = await readOncePerRequest('k', read);
+          expect(second.role_ids).toEqual(['r1']);
+          expect(third.role_ids).toEqual(['r1']);
+        });
+        expect(read).toHaveBeenCalledTimes(2);
+
+        // After the scope ends: writes and post-write reads go straight to the database.
+        await readOncePerRequest('k', read);
+        await readOncePerRequest('k', read);
+      });
+      expect(read).toHaveBeenCalledTimes(4);
+    });
+
+    it('deduplicates readOncePerRequest inside runWithSharedReads when no request store exists', async () => {
+      const read = counting({ id: 'm1' });
+      await runWithSharedReads(async () => {
+        await Promise.all([
+          readOncePerRequest('k', read),
+          readOncePerRequest('k', read),
+        ]);
+        await readOncePerRequest('k', read);
+      });
+      expect(read).toHaveBeenCalledTimes(1);
+    });
+
+    it('never joins cross-request burst lookups from a POST shared-read scope', async () => {
+      const read = counting('row');
+      const key = 'burst:post-shared-scope';
+      await Promise.all([
+        runWithRequestReads('POST', async () => {
+          sealRequestReadsForWrites();
+          return runWithSharedReads(() =>
+            readOncePerRequest(key, () => readSharedInBurst(key, read)),
+          );
+        }),
+        runWithRequestReads('POST', async () => {
+          sealRequestReadsForWrites();
+          return runWithSharedReads(() =>
+            readOncePerRequest(key, () => readSharedInBurst(key, read)),
+          );
+        }),
+      ]);
+      expect(read).toHaveBeenCalledTimes(2);
+    });
   });
 });
