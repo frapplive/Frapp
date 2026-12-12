@@ -304,11 +304,13 @@ pass; manufacturing a change to show work is a failure.
 1. Run [`/diff-review`](../diff-review/SKILL.md) after the final commit and act on every finding.
    Any later commit needs a fresh review before the
    [pre-push gate](../../../AGENTS.md#claude-code-web-sandbox) lets it through.
-2. Open the PR against `main` with `mcp__github__create_pull_request`, filling the PR template. Per
+2. Open the PR against `main` through the harness's GitHub tools
+   ([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)),
+   filling the PR template. Per
    fix, the body gives the rule restored (cited), the consumers checked, and the verification run
    (commands, outcomes, what couldn't run); a behaviour change gets its own heading. Use `Fixes #N`
-   for tracked work and label `release:patch`. If the GitHub MCP is unavailable, push the branch,
-   report its name, and stop; there is no sanctioned fallback.
+   for tracked work and label `release:patch`. If no GitHub route works, follow
+   [`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines).
 3. Fix your own CI, then stop; don't subscribe (routines are exempt from `AGENTS.md` § Autonomous
    PR lifecycle). *Autofix on PR create* is on for this routine, so a subscribed session
    would be a second driver on the branch. Read the check runs once (`pull_request_read
@@ -348,8 +350,9 @@ Nothing from grounding through the ledger needs the human, so work straight thro
 progress notes in the same message as the next tool call. End when the ledger comment is posted and
 the PR is open, or you've decided on no PR and written why. End early only when a protected resource
 blocks you (the pre-push hook refuses; the cloud sandbox failed to come up, per `AGENTS.md`) or
-nothing left can move without the human. A missing GitHub MCP doesn't stop the scan: it ends the
-run at Phase 4 with the branch pushed. A single check you can't run is recorded as not run, not a
+nothing left can move without the human. Unreachable GitHub tools don't stop the scan: the run
+ends at Phase 4 with the branch pushed per
+[`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines). A single check you can't run is recorded as not run, not a
 reason to stop. A summary announcing the next step, an offer to continue, or a list of
 non-blocking decisions is not an ending. This phase posts no run record of its own; the
 [`weekly-upkeep`](../weekly-upkeep/SKILL.md) record, after the ledger comment, carries the outcome:

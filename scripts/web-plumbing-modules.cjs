@@ -223,6 +223,16 @@ const WEB_PLUMBING_MODULES = [
   "use-phone-platform",
   "app-install",
   "get-the-app",
+  // Joining from an invite (Cutover 4.2, #6560): starting Google or Apple
+  // through the one `/auth/callback` exchange (and the desktop shell's
+  // hand-off), sending the six-digit email code, and the invite card's
+  // "then" mark and visit id that a sign-in round trip comes back with. One
+  // sign-in for both trees' join pages, so a round trip started from either
+  // lands the same way. They import only `@repo/hooks`, `supabase/client`,
+  // `auth/redirect` and `desktop/bridge`, all open above.
+  "auth/oauth",
+  "auth/email-code",
+  "auth/join-visit",
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",

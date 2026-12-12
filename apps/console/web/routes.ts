@@ -1702,7 +1702,8 @@ export const ROUTES: readonly MovedRoute[] = [
     read: metricsRead,
     budget: { queries: 10, waves: 2, github: 0 },
   },
-  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ, budget: { queries: 10, waves: 2, github: 2 } },
+  // One more for the console's own database egress (#7776, db-egress.ts `egressDays`), read beside the rest.
+  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ, budget: { queries: 11, waves: 2, github: 2 } },
   { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ, budget: { queries: 10, waves: 2, github: 0 } },

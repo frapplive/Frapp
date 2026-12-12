@@ -5,6 +5,8 @@ import type { IInviteRepository } from '#domain/repositories/invite.repository.i
 describe('InviteFunnelService (#5663)', () => {
   const VISIT = '6f1c2a34-9b8d-4e5f-a1b2-c3d4e5f60718';
   let findByToken: jest.Mock;
+  let findShareByToken: jest.Mock;
+  let findById: jest.Mock;
   let trackInviteVisit: jest.Mock;
   let service: InviteFunnelService;
   const NOW = new Date('2026-11-19T12:00:00.000Z');
@@ -20,9 +22,15 @@ describe('InviteFunnelService (#5663)', () => {
 
   beforeEach(() => {
     findByToken = jest.fn();
+    findShareByToken = jest.fn().mockResolvedValue(null);
+    findById = jest.fn().mockResolvedValue(null);
     trackInviteVisit = jest.fn().mockResolvedValue(undefined);
     service = new InviteFunnelService(
-      { findByToken } as unknown as IInviteRepository,
+      {
+        findByToken,
+        findShareByToken,
+        findById,
+      } as unknown as IInviteRepository,
       { trackInviteVisit } as unknown as AnalyticsService,
     );
   });
@@ -49,6 +57,34 @@ describe('InviteFunnelService (#5663)', () => {
       'chapter-1',
       VISIT,
       { properties: { state: 'expired', signed_in: true }, app: 'web' },
+    );
+  });
+
+  it("records a member's copy of the chapter link under its parent's chapter (#6560)", async () => {
+    findByToken.mockResolvedValue(null);
+    findShareByToken.mockResolvedValue({
+      id: 'share-1',
+      invite_id: 'inv-link',
+      chapter_id: 'chapter-1',
+      shared_by: 'member-7',
+      token: 'share-token',
+      created_at: '2026-11-18T13:00:00.000Z',
+    });
+    findById.mockResolvedValue({ ...live, id: 'inv-link' });
+
+    await service.recordStep(
+      'share-token',
+      VISIT,
+      { step: 'card-viewed' },
+      { app: 'web' },
+      NOW,
+    );
+
+    expect(trackInviteVisit).toHaveBeenCalledWith(
+      'invite-card-viewed',
+      'chapter-1',
+      VISIT,
+      expect.objectContaining({ app: 'web' }),
     );
   });
 

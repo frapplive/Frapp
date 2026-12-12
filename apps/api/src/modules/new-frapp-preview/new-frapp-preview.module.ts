@@ -23,5 +23,6 @@ import { NEW_FRAPP_PREVIEW_REPOSITORY } from '#domain/repositories/new-frapp-pre
       useClass: SupabaseNewFrappPreviewRepository,
     },
   ],
+  exports: [NewFrappPreviewService],
 })
 export class NewFrappPreviewModule {}

@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import {
   directoryFixture,
   directoryRowFixture,
@@ -22,6 +23,8 @@ import { DirectoryPage } from "./directory-page";
  */
 
 const state = vi.hoisted(() => ({
+  myLink: null as { token: string } | null,
+  copy: vi.fn(),
   params: new URLSearchParams(),
   pushAddress: vi.fn(),
   replaceAddress: vi.fn(),
@@ -81,6 +84,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  useMyChapterLinkShare: () => ({ data: state.myLink }),
+}));
+vi.mock("../ui/copy", () => ({
+  copyText: (...args: unknown[]) => state.copy(...args),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
@@ -103,6 +110,7 @@ beforeEach(() => {
   state.params = new URLSearchParams();
   state.windowForm = "wide";
   state.dir = directory();
+  state.myLink = null;
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -122,6 +130,22 @@ describe("DirectoryPage", () => {
     ).toHaveTextContent("212");
     expect(within(lists).queryByRole("tab", { name: /Invited/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
+  });
+
+  it("lets a member who can't invite copy their own link (#6560)", async () => {
+    state.myLink = { token: "tok-mine" };
+    render(<DirectoryPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Directory" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: WORDS.copyLink }),
+    );
+    expect(state.copy).toHaveBeenCalledWith(
+      `${window.location.origin}/join?token=tok-mine`,
+      WORDS.linkCopied,
+      WORDS.copyLinkFailed,
+    );
   });
 
   it("clears give-a-role's choice when the mode is left", async () => {

@@ -1,0 +1,98 @@
+"use client";
+
+import { useCallback, useMemo, useState, type CSSProperties } from "react";
+import { useRouter } from "next/navigation";
+import {
+  finishesOnboarding,
+  joinFirstName,
+  joinStepsFor,
+  nextJoinStep,
+  useChapterAccent,
+  useCurrentUser,
+  useFrontDoorPending,
+  useMarkFrontDoorSeen,
+  type JoinStep,
+} from "@repo/hooks";
+import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
+import { JOIN_WORDS } from "@repo/validation";
+import { CHAT_PATH } from "../../shell/pages";
+import { Pane } from "../../ui/pane";
+import { Window } from "../../ui/window";
+import { FrontDoor } from "./front-door";
+import { signInProviderOf, useJoinSession } from "./join-session";
+import { YourRoom } from "./your-room";
+
+/**
+ * Right after joining, on the web (Cutover 4.2, #6560): Your room, then the
+ * front door once per person, then the chapter's channel. The steps are
+ * `joinStepsFor` in `@repo/hooks`, the phone's too: the web asks no
+ * notifications question, as today's web welcome never has, so Your room
+ * is its last question and finishes onboarding. Served at `/welcome`, where
+ * the gate sends an account that hasn't finished joining, so a member who
+ * left halfway comes back here. Replaces today's `/welcome` for a previewer.
+ */
+export function WelcomePage() {
+  const router = useRouter();
+  const session = useJoinSession();
+  const me = useCurrentUser();
+  const frontDoorPending = useFrontDoorPending();
+  const markSeen = useMarkFrontDoorSeen();
+  const accent = useChapterAccent();
+  const [step, setStep] = useState<JoinStep>("your-room");
+
+  // Decided once the account has answered; a door already walked through
+  // is never shown again (on any device, in any chapter).
+  const steps = useMemo(
+    () =>
+      frontDoorPending === undefined
+        ? null
+        : joinStepsFor({ platform: "web", frontDoorPending }),
+    [frontDoorPending],
+  );
+
+  const goTo = useCallback(
+    (next: JoinStep) => {
+      if (next === "chapter") {
+        router.replace(CHAT_PATH);
+        return;
+      }
+      setStep(next);
+    },
+    [router],
+  );
+
+  const user = me.data as
+    | { display_name?: string | null; avatar_url?: string | null }
+    | undefined;
+  const style = accent ? (chapterAccentVars(accent) as CSSProperties) : undefined;
+
+  if (!steps) return <Window accent={style}>{null}</Window>;
+
+  if (step === "front-door") {
+    return (
+      <Window accent={style}>
+        <FrontDoor
+          firstName={joinFirstName(user?.display_name)}
+          face={{ name: user?.display_name ?? null, photo: user?.avatar_url ?? null }}
+          onOpen={() => markSeen.mutate()}
+          onInside={() => goTo(nextJoinStep(steps, "front-door"))}
+        />
+      </Window>
+    );
+  }
+
+  return (
+    <Window accent={style} className="fr:items-center fr:justify-center">
+      <Pane
+        aria-label={JOIN_WORDS.roomTitle}
+        className="fr:max-h-full fr:w-dialog-wide fr:max-w-full fr:flex-none fr:overflow-y-auto fr:p-7"
+      >
+        <YourRoom
+          provider={signInProviderOf(session.user)}
+          finishes={finishesOnboarding(steps, "your-room")}
+          onDone={() => goTo(nextJoinStep(steps, "your-room"))}
+        />
+      </Pane>
+    </Window>
+  );
+}

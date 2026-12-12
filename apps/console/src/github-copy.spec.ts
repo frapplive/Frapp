@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub, type GithubApp } from "./github-app.js";
-import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, readOrder, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
+import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, fillTextBlockers, namedIn, PAGE, readOrder, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
+import { blockersNamed, textBlockers } from "./facts.js";
 import { loadGithubSecrets } from "./secrets.js";
 import { copyLines as copyLinesData } from "./http/health-lines.js";
 import { overviewText, shown } from "./testing/lines.js";
@@ -881,7 +882,13 @@ describe("the route GitHub posts to", () => {
     expect((await facts.next("changed"))?.data).toEqual({ facts: ["issues", "issue:5"] });
     await facts.close();
     await pulls.drop();
-    // A place in the merge queue changing reaches a page of pull requests.
+    // A place in the merge queue changing reaches a page of pull requests: #5 is held as queued, and the queue now holds nothing.
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
+        "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+        "values (5, $1, 'claude/five', 'main', 1, 1, 1, true, 'clean', false, 1, 1, 0, 0, '[]'::jsonb, 'none', true, $2, $2)",
+      ["a".repeat(40), NOON],
+    );
     const queued = JSON.stringify({ action: "checks_requested", merge_group: { head_ref: "refs/heads/gh-readonly-queue/main/pr-5-abc" } });
     expect((await post(running.origin, queued, { "X-Hub-Signature-256": sign(queued), "X-GitHub-Event": "merge_group", "X-GitHub-Delivery": "live-2" })).status).toBe(202);
     expect((await pulls.next("changed"))?.data).toEqual({ areas: ["pulls"] });
@@ -1060,5 +1067,41 @@ describe("the App's secrets", () => {
     });
     expect(await loadGithubSecrets({ projectId: "p", env: {}, fetchImpl: secretManager("GITHUB_WEBHOOK_SECRET") })).toBeNull();
     await expect(loadGithubSecrets({ projectId: "p", env: {}, fetchImpl: secretManager(null, true) })).rejects.toThrow("Secret Manager answered HTTP 500");
+  });
+});
+
+describe("what blocks an issue, stored with it (#7776)", () => {
+  const BODIES: [string, string | null][] = [
+    ["Plain", "Nothing waits here."],
+    ["After #3 lands", "Blocked by #4"],
+    ["[human] After #5", "- **Blocked by:** #6, #7 and owner/repo#8\nnot blocked by #9\n> Blocked by #6"],
+    ["Self", "Blocked by #10 and #12"],
+    ["No body", null],
+  ];
+  it("is the numbers its words name, worked out when it is stored and for rows stored before, as reading the body says", async () => {
+    const db = await database();
+    await storeItems(
+      db,
+      BODIES.map(([title, body], index) => issue(10 + index, minute(index), { title, body })),
+      NOON,
+    );
+    const { rows } = await db.query<{ number: number; title: string; body: string | null; text_blockers: number[] | null }>(
+      "select number, title, body, text_blockers from console.github_items order by number",
+    );
+    for (const row of rows) {
+      expect(row.text_blockers, `#${row.number}`).toEqual(textBlockers(row.title, row.body));
+      // Read with what was stored, the rule says what it says from the body.
+      expect(blockersNamed({ number: row.number, title: row.title, body: null, links: [2], named: row.text_blockers })).toEqual(
+        blockersNamed({ number: row.number, title: row.title, body: row.body, links: [2] }),
+      );
+    }
+    expect(rows.find((row) => row.number === 12)?.text_blockers).toEqual([6, 7, 5]);
+
+    // A row stored before the column was is filled once, and only once.
+    await db.query("update console.github_items set text_blockers = null where number in (11, 12)");
+    expect(await fillTextBlockers(db)).toBe(2);
+    expect(await fillTextBlockers(db)).toBe(0);
+    const { rows: filled } = await db.query<{ number: number; text_blockers: number[] }>("select number, text_blockers from console.github_items where number in (11, 12) order by number");
+    expect(filled.map((row) => row.text_blockers)).toEqual([[4, 3], [6, 7, 5]]);
   });
 });

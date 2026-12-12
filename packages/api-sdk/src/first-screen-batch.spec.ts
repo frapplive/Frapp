@@ -741,4 +741,80 @@ describe("first-screen batching", () => {
 
     expect(urlsOf(fetchMock).sort()).toEqual(["/v1/settings", "/v1/users/me"]);
   });
+
+  it("batches /v1/users/me/new-frapp in the shell layer with gate and shell reads", async () => {
+    expect(bootstrapSectionFor("GET", "/v1/users/me/new-frapp", undefined)).toBe(
+      "new_frapp_preview",
+    );
+    const fetchMock = stubFetch((include) =>
+      json(
+        Object.fromEntries(include.map((section) => [section, { section }])),
+      ),
+    );
+    const api = client({ token: "token-new-frapp-wave" });
+
+    const [preview, chapters, legal, permissions, current, channels, unread] =
+      await Promise.all([
+        api.GET("/v1/users/me/new-frapp"),
+        api.GET("/v1/chapters"),
+        api.GET("/v1/users/me/legal-acceptance"),
+        api.GET("/v1/users/me/permissions"),
+        api.GET("/v1/chapters/current"),
+        api.GET("/v1/channels"),
+        api.GET("/v1/channels/unread"),
+      ]);
+
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/bootstrap?include=new_frapp_preview,chapters,legal_acceptance,permissions,current_chapter",
+      "/v1/bootstrap?include=channels,channel_unread,geofences,documents_any",
+    ]);
+    expect(preview.data).toEqual({ section: "new_frapp_preview" });
+    expect(chapters.data).toEqual({ section: "chapters" });
+    expect(legal.data).toEqual({ section: "legal_acceptance" });
+    expect(permissions.data).toEqual({ section: "permissions" });
+    expect(current.data).toEqual({ section: "current_chapter" });
+    expect(channels.data).toEqual({ section: "channels" });
+    expect(unread.data).toEqual({ section: "channel_unread" });
+  });
+
+  it("falls back to /v1/users/me/new-frapp when chapterless or when bootstrap answers null", async () => {
+    const chapterlessFetch = stubFetch(() => json({}));
+    const chapterlessApi = createFrappClient({
+      baseUrl: BASE,
+      getAuthToken: () => "token-chapterless-preview",
+      getChapterId: () => null,
+      batchFirstScreenReads: true,
+    });
+
+    const [previewNoChapter] = await Promise.all([
+      chapterlessApi.GET("/v1/users/me/new-frapp"),
+      chapterlessApi.GET("/v1/chapters"),
+    ]);
+
+    expect(previewNoChapter.data).toEqual({ route: "/v1/users/me/new-frapp" });
+    expect(urlsOf(chapterlessFetch).sort()).toEqual([
+      "/v1/chapters",
+      "/v1/users/me/new-frapp",
+    ]);
+
+    const nullSectionFetch = stubFetch(() =>
+      json({
+        new_frapp_preview: null,
+        chapters: [{ chapter_id: "c-1" }],
+      }),
+    );
+    const api = client({ token: "token-null-preview" });
+
+    const [previewFallback, chapters] = await Promise.all([
+      api.GET("/v1/users/me/new-frapp"),
+      api.GET("/v1/chapters"),
+    ]);
+
+    expect(previewFallback.data).toEqual({ route: "/v1/users/me/new-frapp" });
+    expect(chapters.data).toEqual([{ chapter_id: "c-1" }]);
+    expect(urlsOf(nullSectionFetch)).toEqual([
+      "/v1/bootstrap?include=new_frapp_preview,chapters",
+      "/v1/users/me/new-frapp",
+    ]);
+  });
 });

@@ -1,5 +1,9 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "expo-router";
+import {
+  isJoinFlowPath,
+  JOIN_FLOW_PATH,
+} from "@/frapp/onboarding/join/join-paths";
 import { useAuthGateDestination } from "./use-auth-gate";
 
 /**
@@ -13,6 +17,10 @@ import { useAuthGateDestination } from "./use-auth-gate";
  *
  * The Terms prompt spares `/create-chapter`, which carries its own checkbox
  * and records the acceptance when it submits.
+ *
+ * The new Frapp's joining (`/x/join`, `/x/welcome`; Cutover 4.2, #6560) is
+ * where a previewer joins and is welcomed, so it counts as join and welcome:
+ * its arrival beat plays on `/x/join` once the join has landed.
  */
 export function useOnboardingRedirect(): void {
   const destination = useAuthGateDestination();
@@ -23,6 +31,7 @@ export function useOnboardingRedirect(): void {
     if (
       destination === "join" &&
       pathname !== "/join" &&
+      pathname !== JOIN_FLOW_PATH &&
       pathname !== "/create-chapter" &&
       pathname !== "/chapter-picker"
     ) {
@@ -37,7 +46,11 @@ export function useOnboardingRedirect(): void {
       router.replace("/terms");
       return;
     }
-    if (destination === "welcome" && pathname !== "/welcome") {
+    if (
+      destination === "welcome" &&
+      pathname !== "/welcome" &&
+      !isJoinFlowPath(pathname)
+    ) {
       router.replace("/welcome");
     }
   }, [destination, pathname, router]);

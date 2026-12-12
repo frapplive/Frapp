@@ -53,6 +53,7 @@
 //   STAGING_SMOKE_USER_PASSWORD
 //   RUN_URL                     — html_url of this run, for the alert body
 
+import { decodeJwtPayload } from "./lib/jwt.mjs";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -1496,16 +1497,8 @@ export function conformanceExitCode({ outcome, alert }) {
   return alert?.action === "failed" || alert?.action === "unread" ? 1 : 0;
 }
 
-/** Base64url JWT payload decode. Returns null on anything malformed. */
-export function decodeJwtPayload(token) {
-  try {
-    const payload = token.split(".")[1];
-    if (!payload) return null;
-    return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-  } catch {
-    return null;
-  }
-}
+/** Base64url JWT payload decode (lib/jwt.mjs), kept exported for this script's tests. */
+export { decodeJwtPayload };
 
 // ── CLI entry ───────────────────────────────────────────────────────────────
 

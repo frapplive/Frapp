@@ -235,6 +235,10 @@ constraints web habits most often break:
 
 ## Data layer for UI
 
+The rules for reads, forms and client state are in
+[`spec/engineering.md` § 1, 7 and 8](../../../spec/engineering.md#how-frapp-is-built-one-way-per-concern);
+this section is the how-to.
+
 - **Fetching:** use TanStack Query through the shared hooks in `@repo/hooks`, never raw `fetch`.
   Import from the package root. `packages/hooks/src/` (one module per feature domain, re-exported
   by `index.ts`) is the inventory, so check it before writing a new hook. A new module goes in that
@@ -258,12 +262,16 @@ constraints web habits most often break:
   under either inherits its app's set, so don't re-wrap; a provider both apps need is added to
   both ([`spec/ui/cutover.md` § The new tree's root](../../../spec/ui/cutover.md)). There is no
   theme provider.
-- **Forms:** shared Zod schemas come from `@repo/validation`, used with React Hook Form or
-  `parse`/`safeParse`. They are UX only, because the API DTOs are the enforcement. The same package
+- **Forms:** a form's rules live in a pure draft-and-check model in a shared package
+  (`packages/chat-core/src/event-form.ts` is the one to copy), held in screen state and submitted
+  through a hook mutation; no React Hook Form ([`spec/engineering.md` § 7](../../../spec/engineering.md#7-forms)). The same package
   owns the client gates (`can`/`canAll`/`canAny`, `isModuleEnabled`, `subscriptionWriteState`,
   `isAnalyticsOptedOut`), so use them rather than re-deriving permission or module state.
-- **State:** the active chapter lives in a Zustand store (`apps/web/lib/stores/chapter-store.ts`,
-  persisted to localStorage). Server state lives in TanStack Query. There is no other global store.
+- **State:** server state lives in TanStack Query; UI state in the component or a subtree's context;
+  navigable state in the URL ([`spec/engineering.md` § 8](../../../spec/engineering.md#8-client-state)).
+  The web has two global stores, both legacy Zustand stores the new tree reaches through the
+  fence's plumbing list: the active chapter (`apps/web/lib/stores/chapter-store.ts`, persisted to
+  localStorage) and role preview (`role-preview-store.ts`). Don't add a third.
 
 ## Proposing a UI change
 

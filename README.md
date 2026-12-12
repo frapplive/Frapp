@@ -25,7 +25,7 @@ Which modules exist is `MODULE_CATALOG` in
 [`packages/org-archetypes`](packages/org-archetypes); the pattern and the invariants every renderer
 must honour are in [`spec/behavior/integrations.md`](spec/behavior/integrations.md). Those two
 disagree today — the spec's prose roster omits two modules that ship slash commands, tracked as
-[#2468](https://github.com/pdcarlson/Frapp/issues/2468) — so read the catalog as the mechanism and
+[#2468](https://github.com/frapplive/Frapp/issues/2468) — so read the catalog as the mechanism and
 the spec as the pattern.
 
 ## AI

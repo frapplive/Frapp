@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { InviteService } from '../../application/services/invite.service';
 import { InviteFunnelService } from '../../application/services/invite-funnel.service';
 import { InviteController } from '../../interface/controllers/invite.controller';
-import { InviteDetailsController } from '../../interface/controllers/invite-details.controller';
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { SupabaseInviteRepository } from '../../infrastructure/supabase/repositories/supabase-invite.repository';
 import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
@@ -31,7 +30,7 @@ import { SchoolModule } from '../school/school.module';
     AnalyticsModule,
     SchoolModule,
   ],
-  controllers: [InviteController, InviteDetailsController],
+  controllers: [InviteController],
   providers: [
     InviteService,
     InviteFunnelService,
@@ -39,7 +38,9 @@ import { SchoolModule } from '../school/school.module';
     { provide: INVITE_REPOSITORY, useClass: SupabaseInviteRepository },
   ],
   // MemberController announces a join once the member finishes onboarding
-  // (#5627).
-  exports: [InviteService],
+  // (#5627). InviteCardModule serves the public card and its funnel (#6560),
+  // beside the house, which this module can't import: HouseModule reaches it
+  // through MemberModule.
+  exports: [InviteService, InviteFunnelService],
 })
 export class InviteModule {}

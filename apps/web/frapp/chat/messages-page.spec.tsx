@@ -1,7 +1,10 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFrappClient } from "@repo/api-sdk";
 import {
+  FrappClientProvider,
   HIDDEN_CONVERSATIONS_LABEL,
   MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
@@ -61,6 +64,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
+vi.mock("@/lib/realtime/supabase-realtime", () => ({
+  getRealtimeClient: () => null,
+}));
 vi.mock("@/lib/chat/last-channel", () => ({
   readLastChannel: () => page.last,
   writeLastChannel: vi.fn(),
@@ -272,5 +278,92 @@ describe("emoji in Messages' list (#6735)", () => {
     expect(
       [...row.querySelectorAll("img")].map((img) => img.getAttribute("src")),
     ).toEqual(["/emoji/16.0.0/1f389.png", "/emoji/16.0.0/1f44d-1f3fd.png"]);
+  });
+});
+
+describe("conversation prefetching on Messages", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function renderWithProviders() {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const client = createFrappClient({
+      baseUrl: "https://api.test",
+      getAuthToken: () => `token-messages-${Math.random()}`,
+      getChapterId: () => "chapter",
+      batchFirstScreenReads: true,
+    });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <FrappClientProvider client={client} chapterId="chapter">
+          <MessagesPage />
+        </FrappClientProvider>
+      </QueryClientProvider>,
+    );
+  }
+
+  it("skips /open prefetch on a bare narrow window where land is false", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    page.form = "narrow";
+    page.channels = [DM_SAM];
+    page.last = DM_SAM.id;
+
+    renderWithProviders();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("skips /open prefetch when last conversation is not in candidates (state.kind === 'none')", async () => {
+    const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    page.form = "wide";
+    page.channels = [DM_SAM];
+    page.last = "dm-gone";
+
+    renderWithProviders();
+    await new Promise((r) => setTimeout(r, 30));
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("prefetches /open on a bare wide window when landing on the member's last conversation", async () => {
+    const fetchMock = vi.fn<
+      (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+    >(
+      async () =>
+        new Response(
+          JSON.stringify({
+            messages: [],
+            actions: [],
+            channel: DM_SAM,
+            members: [],
+            mention_roles: [],
+            background: { channel_id: DM_SAM.id, background: null },
+            attachments: {},
+            link_preview_images: {},
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    page.form = "wide";
+    page.channels = [DM_SAM];
+    page.last = DM_SAM.id;
+
+    renderWithProviders();
+
+    await waitFor(() => {
+      const urls = fetchMock.mock.calls.map(([input, init]) => {
+        const req =
+          input instanceof Request ? input : new Request(String(input), init);
+        return new URL(req.url).pathname;
+      });
+      expect(urls).toEqual([`/v1/channels/${DM_SAM.id}/open`]);
+    });
   });
 });

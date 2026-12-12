@@ -416,6 +416,44 @@ export interface HistoryPager {
   getSnapshot: () => HistoryPagerState;
 }
 
+interface HistoryStartStore {
+  starts: Map<string, string | null>;
+  listeners: Set<() => void>;
+}
+
+const historyStartStores = new WeakMap<QueryClient, HistoryStartStore>();
+
+function startStoreFor(queryClient: QueryClient): HistoryStartStore {
+  let store = historyStartStores.get(queryClient);
+  if (!store) {
+    store = { starts: new Map(), listeners: new Set() };
+    historyStartStores.set(queryClient, store);
+  }
+  return store;
+}
+
+/**
+ * Records where a channel's history was found to start (`HistoryEdge.start`)
+ * for `queryClient` and notifies any {@link HistoryPager} attached to it.
+ *
+ * Shared by {@link createHistoryPager} and read-ahead prefetches that populate
+ * `chatMessagesKey` before `useChatChannel` mounts, so a short channel still
+ * reports `hasOlder: false`.
+ */
+export function recordHistoryStart(
+  queryClient: QueryClient,
+  channelId: string,
+  start: string | null | undefined,
+): void {
+  if (start === undefined) return;
+  const store = startStoreFor(queryClient);
+  if (store.starts.has(channelId) && store.starts.get(channelId) === start) {
+    return;
+  }
+  store.starts.set(channelId, start);
+  for (const listener of store.listeners) listener();
+}
+
 /**
  * The bookkeeping around paging that both clients' hooks share: the start
  * each channel's history was found at, one read per channel at a time, and
@@ -431,7 +469,11 @@ export function createHistoryPager(
   queryClient: QueryClient,
   fetchPage: FetchHistoryPage,
 ): HistoryPager {
-  let state: HistoryPagerState = { starts: new Map(), older: new Map() };
+  const store = startStoreFor(queryClient);
+  let state: HistoryPagerState = {
+    starts: new Map(store.starts),
+    older: new Map(),
+  };
   const listeners = new Set<() => void>();
   const inFlight = new Map<string, Promise<LoadOlderResult>>();
 
@@ -440,14 +482,18 @@ export function createHistoryPager(
     state = next;
     for (const listener of listeners) listener();
   };
+  const startsMatch = () =>
+    state.starts.size === store.starts.size &&
+    [...store.starts].every(
+      ([k, v]) => state.starts.has(k) && state.starts.get(k) === v,
+    );
+  const syncStarts = () => {
+    if (startsMatch()) return;
+    update({ ...state, starts: new Map(store.starts) });
+  };
   const recordStart = (channelId: string, start: string | null | undefined) => {
-    if (start === undefined) return;
-    if (state.starts.has(channelId) && state.starts.get(channelId) === start) {
-      return;
-    }
-    const starts = new Map(state.starts);
-    starts.set(channelId, start);
-    update({ ...state, starts });
+    recordHistoryStart(queryClient, channelId, start);
+    syncStarts();
   };
   const setOlder = (channelId: string, status: "loading" | "error" | null) => {
     if ((state.older.get(channelId) ?? null) === status) return;
@@ -489,11 +535,18 @@ export function createHistoryPager(
       return promise;
     },
     subscribe: (listener) => {
+      if (listeners.size === 0) store.listeners.add(syncStarts);
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
+        if (listeners.size === 0) store.listeners.delete(syncStarts);
       };
     },
-    getSnapshot: () => state,
+    getSnapshot: () => {
+      if (!startsMatch()) {
+        state = { ...state, starts: new Map(store.starts) };
+      }
+      return state;
+    },
   };
 }

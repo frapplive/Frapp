@@ -26,6 +26,7 @@
     "design-system:page": "node scripts/design-system-page.mjs",
     "check:duplication": "jscpd --config .jscpd.json",
     "check:knip": "knip",
+    "count:conventions": "node scripts/conventions-count.mjs",
     "check:api-breaking": "node scripts/check-api-breaking-changes.mjs",
     "check:api-breaking:shipped": "node scripts/check-api-breaking-changes.mjs --shipped apps/mobile/store/shipped-builds.json",
     "check:api-contract": "node scripts/check-api-contract-drift.mjs",

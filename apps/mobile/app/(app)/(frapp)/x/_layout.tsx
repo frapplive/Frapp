@@ -3,7 +3,11 @@ import { Stack, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
-import { FrappLayoutError, frappStackScreenLayout } from "@/frapp/root/frapp-error";
+import { useRememberPreviewAnswer } from "@/frapp/onboarding/join/new-frapp-memory";
+import {
+  FrappLayoutError,
+  frappStackScreenLayout,
+} from "@/frapp/root/frapp-error";
 import { LoadingScreen } from "@/frapp/shell/loading-screen";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { NewFrappNotice } from "@/frapp/shell/new-frapp-notice";
@@ -53,6 +57,9 @@ function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
 export default function NewFrappLayout() {
   const router = useRouter();
   const preview = useNewFrappPreview();
+  // Kept on the phone, so joining can open in the new Frapp before sign-in
+  // (Cutover 4.2, #6560).
+  useRememberPreviewAnswer(preview);
   const on = preview.data?.on === true;
   const leaving = !preview.isPending && !on;
   useEffect(() => {

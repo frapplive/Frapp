@@ -47,12 +47,9 @@ import {
 /** The query key `useChannels` caches the channel list under. */
 export const CHANNEL_LIST_KEY = ["channels"] as const;
 
-export function useChannels(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const enabled = options?.enabled ?? true;
-  // No chapter-scoped read without a chapter to scope it to (#4094).
-  const scope = useChapterScope({ enabled });
-  return useQuery({
+/** The read useChannels makes, for prefetching (#7605). */
+export function channelsQuery(client: FrappClient) {
+  return queryOptions({
     queryKey: CHANNEL_LIST_KEY,
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/channels", { signal });
@@ -67,6 +64,16 @@ export function useChannels(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+export function useChannels(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const enabled = options?.enabled ?? true;
+  // No chapter-scoped read without a chapter to scope it to (#4094).
+  const scope = useChapterScope({ enabled });
+  return useQuery({
+    ...channelsQuery(client),
     enabled: enabled && scope === "chapter",
   });
 }
@@ -94,6 +101,23 @@ export interface ChannelUnreadCount {
   first_unread_at?: string | null;
 }
 
+/** The read useChannelUnreadCounts makes, for prefetching (#7605). */
+export function channelUnreadCountsQuery(client: FrappClient) {
+  return queryOptions({
+    queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/channels/unread", {
+        signal,
+      });
+      if (error) throw error;
+      return (data ?? []) as ChannelUnreadCount[];
+    },
+    // Deliberately shorter than the 60s on `useChannels`: a badge that lags a
+    // read is the most visible staleness in the app.
+    staleTime: 15_000,
+  });
+}
+
 /**
  * Unread and mention counts for every readable channel.
  *
@@ -111,17 +135,7 @@ export function useChannelUnreadCounts(options?: { enabled?: boolean }) {
   // No chapter-scoped read without a chapter to scope it to (#4094).
   const scope = useChapterScope({ enabled });
   return useQuery({
-    queryKey: CHANNEL_UNREAD_COUNTS_KEY,
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/channels/unread", {
-        signal,
-      });
-      if (error) throw error;
-      return (data ?? []) as ChannelUnreadCount[];
-    },
-    // Deliberately shorter than the 60s on `useChannels`: a badge that lags a
-    // read is the most visible staleness in the app.
-    staleTime: 15_000,
+    ...channelUnreadCountsQuery(client),
     enabled: enabled && scope === "chapter",
   });
 }

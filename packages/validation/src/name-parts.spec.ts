@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nameParts, namePartsTooLong } from "./name-parts";
+import { firstNameOf, nameParts, namePartsTooLong } from "./name-parts";
 
 describe("nameParts", () => {
   it("returns the stored parts when the account has them", () => {
@@ -35,5 +35,16 @@ describe("namePartsTooLong", () => {
   it("counts the parts joined by one space", () => {
     expect(namePartsTooLong("a".repeat(50), "b".repeat(49))).toBe(false);
     expect(namePartsTooLong("a".repeat(50), "b".repeat(50))).toBe(true);
+  });
+});
+
+describe("firstNameOf", () => {
+  it("is the first word of a name, or null for none", () => {
+    expect(firstNameOf("Jordan Reyes")).toBe("Jordan");
+    expect(firstNameOf("  Marcus H. ")).toBe("Marcus");
+    expect(firstNameOf("Cher")).toBe("Cher");
+    expect(firstNameOf("  ")).toBeNull();
+    expect(firstNameOf(null)).toBeNull();
+    expect(firstNameOf(undefined)).toBeNull();
   });
 });

@@ -170,7 +170,7 @@ npm run configure:branch-protection
 Or with explicit repo:
 
 ```bash
-npm run configure:branch-protection -- --repo pdcarlson/Frapp
+npm run configure:branch-protection -- --repo frapplive/Frapp
 ```
 
 ## What Gets Configured

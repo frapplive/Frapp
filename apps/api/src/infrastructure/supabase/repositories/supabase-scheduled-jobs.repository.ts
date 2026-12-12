@@ -571,6 +571,8 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
             withCount ? { count: 'exact' } : undefined,
           )
           .or(stalePaletteFilter(engineVersion))
+          // Not a synthetic chapter (#7640), which no one sees.
+          .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to),
     );

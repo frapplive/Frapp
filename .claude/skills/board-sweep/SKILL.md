@@ -143,7 +143,10 @@ then records the run `stopped`, which is what the heartbeat should see.
 *When the Claude task runs this:* your last tracker write is the
 [run record](../../../docs/ci-cd/routines.md#run-record-all-routines), `routine=board-sweep`:
 `done` when every phase ran, or a phase was skipped for budget (name it on the second line);
-`stopped` when the marker-count guard failed or nothing could run. With the GitHub MCP unavailable
-there is no record to post, and none is posted any other way. The final message is the run
+`stopped` when the marker-count guard failed or nothing could run. Post the record through whichever
+GitHub route the session has
+([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy));
+when no GitHub route works there is no record to post, and never post one for a run you didn't make
+or from outside a routine session. The final message is the run
 report: a **Needs you** line first (count and the top three), then one section per phase in the
 shape its skill specifies, then the self-maintenance PR if any.

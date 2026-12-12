@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { personFor, WAITING_ALONE, WAITING_FIRST, waitingOn } from "./home.js";
+import { openIssues } from "./work.js";
 import { PROMPT_VERSION } from "./starts.js";
 import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
@@ -142,6 +143,29 @@ describe("what waits on a person", () => {
     expect(numbers(waiting.by_hand.rows)).toEqual([24]);
     expect(numbers(waiting.triage.rows)).toEqual([32]);
     expect(waiting.total).toBe(2);
+  });
+
+  it("reads only the issues that could wait, and finds the same as reading every open issue would (#7776)", async () => {
+    const db = await copied([
+      ...TRACKER,
+      // An assignee written in other letters is still theirs; an incident someone else holds still lights Health's dot.
+      issue(40, { title: "[Human] Sign the form", labelled: ["P1"], assignees: [{ login: OTHER.login.toUpperCase() }] }),
+      issue(41, { title: "Their incident", labelled: ["incident"], ...assigned(OTHER.login) }),
+    ]);
+    const all = await openIssues(db);
+    for (const who of [OWNER_IS, OTHER_IS]) {
+      const person = personFor(PEOPLE, who);
+      const waiting = await waitingOn(db, person, NOON, ["incidents", "by_hand", "triage"]);
+      // The rules home.ts applies, on every open issue.
+      const mine = all.filter((one) =>
+        one.assignees.length > 0 ? one.assignees.some((login) => login.toLowerCase() === who.login.toLowerCase()) : person.owner && one.claimedBy === null,
+      );
+      expect(numbers(waiting.incidents.rows).sort()).toEqual(numbers(mine.filter((one) => one.incident)).sort());
+      expect(numbers(waiting.by_hand.rows).sort()).toEqual(numbers(mine.filter((one) => one.byHand && !one.incident && one.state !== "parked")).sort());
+      expect(numbers(waiting.triage.rows).sort()).toEqual(numbers(mine.filter((one) => one.state === "triage" && !one.priority && !one.byHand && !one.incident)).sort());
+      expect(waiting.anyIncident).toBe(true);
+    }
+    expect(numbers((await waitingOn(db, personFor(PEOPLE, OTHER_IS), NOON)).by_hand.rows)).toContain(40);
   });
 
   it("knows the owner as the first account on the allowlist by its id, whatever its login is now", () => {
