@@ -55,6 +55,14 @@ export type MenuEntry =
       submenu?: readonly MenuEntry[];
     };
 
+/**
+ * A menu's entries, either already built or produced lazily when the menu
+ * opens so closed rows don't allocate entries on every render.
+ */
+export type MenuEntries =
+  | readonly MenuEntry[]
+  | (() => readonly MenuEntry[]);
+
 const MENU_CLASS = cn(
   FLOAT_SURFACE_CLASS,
   FLOAT_ENTER_CLASS,
@@ -141,7 +149,7 @@ function MenuRows({
   entries,
   kind = "dropdown",
 }: {
-  entries: readonly MenuEntry[];
+  entries: MenuEntries;
   kind?: MenuKind;
 }) {
   const host = useLayerHost();
@@ -149,9 +157,10 @@ function MenuRows({
   // Both families' parts take the same props; one set of names keeps the
   // rows below written once.
   const Parts = MENU_PARTS[kind] as typeof RadixDropdown;
+  const resolved = typeof entries === "function" ? entries() : entries;
   // Destructive rows last under a line, whatever order they came in: one
   // list draws in one order on web and on the phone (#6446, #6681).
-  return menuOrder(entries).map((entry, index) =>
+  return menuOrder(resolved).map((entry, index) =>
     entry === "separator" ? (
       <Parts.Separator
         key={entryKey(entry, index)}
@@ -214,7 +223,7 @@ export function Menu({
 }: {
   /** The button that opens it. It must take a ref and spread its props. */
   trigger: ReactNode;
-  entries: readonly MenuEntry[];
+  entries: MenuEntries;
   /** What the menu is for, for a screen reader: "More for Calendar". */
   label?: string;
   align?: "start" | "center" | "end";
@@ -271,7 +280,7 @@ export function ContextMenu({
   label,
   children,
 }: {
-  entries: readonly MenuEntry[];
+  entries: MenuEntries;
   label?: string;
   children: ReactNode;
 }) {
@@ -320,13 +329,13 @@ export function MoreMenu({
 }: {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
-  entries: readonly MenuEntry[];
+  entries: MenuEntries;
   /** As tall as an icon button: `base` (36), or `small` (32). */
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
 }) {
-  if (entries.length === 0) return null;
+  if (Array.isArray(entries) && entries.length === 0) return null;
   return (
     <Menu
       label={label}

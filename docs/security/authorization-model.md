@@ -65,8 +65,12 @@ because a write's store is sealed before a controller's interceptor runs. With a
 come from one call, `get_request_context`, and each lands in the store under the key its own read uses; if
 the call fails, they are read separately as before #3583, one failed call later, and Sentry gets one warning per
 process every ten minutes. A `GET` or `HEAD` keeps the store to its end. Any other method
-keeps it only through its guards: `RequestReadsInterceptor` seals it before the handler, so a handler
-that writes a membership or a role and reads it back reads the database. The store is created per request and never outlives it; only the in-flight reads in the table above cross between requests.
+keeps it only through its guards: `RequestReadsInterceptor` seals it before the handler, so reads go
+to the database unless the handler opens an explicit `runWithSharedReads` scope around a read-only
+phase (and go straight to the database again once that scope ends); a handler that writes a
+membership or a role and reads it back reads the database. The store and any shared-read scope are
+created per request and never outlive it; only the in-flight reads in the table above cross between
+requests.
 
 **The header is never trusted on its own.** `ChapterGuard` re-reads the membership row for whatever
 chapter was requested (`findMembership` in `chapter.guard.ts`). Since ADR-27 (#5918, 2026-11-23) the header
