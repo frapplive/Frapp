@@ -1,7 +1,7 @@
 # GitHub Issues as the canonical PM system
 
 Canonical, version-controlled design + policy for Frapp's project management on **GitHub Issues**
-(`pdcarlson/Frapp`), per **ADR-16** and its GitHub-migration amendment ([`spec/architecture/adr/adr-16.md`](../../spec/architecture/adr/adr-16.md)).
+(`frapplive/Frapp`), per **ADR-16** and its GitHub-migration amendment ([`spec/architecture/adr/adr-16.md`](../../spec/architecture/adr/adr-16.md)).
 GitHub Issues is the source of truth for planning and work status.
 
 > **Linear retired 2026-08-08**, because its MCP writes prompted in every cloud session; evidence and
@@ -16,13 +16,15 @@ GitHub Issues is the source of truth for planning and work status.
 
 ```
 GitHub Issues (canonical: planning, status, Triage intake)
-   ▲ Claude Code (web, interactive `/next` path) via the GitHub MCP
+   ▲ Claude Code (web, interactive `/next` path) via the harness's GitHub tools
    ▲ Claude scheduled tasks (live scheduled path)
    ▲ PRs close work natively (Fixes #N on merge)
 ```
 
 - **GitHub Issues is canonical** for what to work on and its status. There is **no fallback
-  tracker** — if the GitHub MCP is down, `/next` and the routines stop rather than guessing.
+  tracker** — if no GitHub route works
+  ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)), `/next` and the
+  routines stop rather than guessing.
 - **All issues are opened on GitHub with the `triage` label.** Never in Linear (retired), never in
   a scratch file. A person's own ask can skip it, as § Triage is the intake (below) says. Two other carve-outs,
   neither of them work:
@@ -67,8 +69,8 @@ GitHub Issues (canonical: planning, status, Triage intake)
 
 | Actor | Reaches GitHub Issues via | Notes |
 | --- | --- | --- |
-| **Claude Code** (web) | **GitHub MCP** (`mcp__github__issue_write` / `issue_read` / `list_issues` / `search_issues` / `add_issue_comment` / `sub_issue_write`) | **The only path for tracker work — reads and writes alike — and a session's only route to GitHub apart from one read-only search exception** ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)). The MCP is auditable, and writes through it are lossless. If it is unavailable, tracker work **stops and reports** — no `gh`, no REST, no scratch file. No fallback tracker. |
-| **Claude scheduled tasks** (scheduled, live) | The **same GitHub MCP** — routine sessions run in the same web environment | If the MCP is unavailable at fire time, the routine stops and reports (Weekly Upkeep excepted — it writes a PR, not issues, and push the branch and report its name when the MCP is down). See [`routines.md`](routines.md). |
+| **Claude Code** (web) | The harness's GitHub tools (the GitHub MCP or `gh api`) | Access policy lives in [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy). If no GitHub route works, tracker work **stops and reports** — no scratch file, no fallback tracker. |
+| **Claude scheduled tasks** (scheduled, live) | The same harness GitHub tools — routine sessions run in the same web environment | Stop rules live in [`routines.md` rule 4](routines.md#shared-ownership-boundary-all-routines). |
 | **CI / scripts** | `GITHUB_TOKEN` (or a person's own token on a laptop) — tracker writes inside GitHub Actions only | **Branch protection is never applied from an agent session.** Never the bare `npm run configure:branch-protection` — with no flags it is a **LIVE `PUT`** of the whole protection payload (`scripts/configure-branch-protection.mjs` prints `Mode: LIVE`). Never `npm run configure:branch-protection --dry-run` **without the `--` separator** — npm swallows the flag (reproduced on npm 10.9.7), the script sees zero args, and it **applies**. `:verify` is laptop-only, and *applying* stays a human step with a person's own admin token. Access policy: [`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy). |
 
 ---
@@ -187,8 +189,9 @@ briefs are mostly agent-written). No step is skipped and `/diff-review` is never
 [`.claude/commands/next.md`](../../.claude/commands/next.md) is the canonical **procedure**:
 pull the **Backlog** (open, non-`triage`, non-`parked`, unclaimed) ranked by **priority label**
 (P1→P4; unlabeled last), tie-break by lower issue number, drop anything with a live
-`Blocked by #N` (verified against the repo), never auto-start `triage` items, and **stop if the
-GitHub MCP is unavailable**. It keeps the tracker in sync (`in-progress` on claim, a comment trail,
+`Blocked by #N` (verified against the repo), never auto-start `triage` items, and **stop if no
+GitHub route works** ([`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy)).
+It keeps the tracker in sync (`in-progress` on claim, a comment trail,
 the PR link) and opens the PR with `Fixes #N`.
 
 It stays a **command**, not a skill: `/next` is the user-invocable work-selection entry point.
@@ -489,17 +492,15 @@ legacy-marker audit in #697 is ever run.
 
 ### The direct REST read (ground truth for a raw body)
 
-**A raw `body` from `api.github.com` is the ground-truth read.** A session gets it from the one
-`gh` call it makes, the read-only search exception in
-[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy): `search/issues`
-returns each hit's raw `body` (measured on #1736, 2026-11-16: HTML comments and `<Tabs.Screen …/>`
-lines intact). On a laptop, `GET /repos/frapplive/Frapp/issues/<n>` with your own token does the
-same.
+**A raw `body` from `api.github.com` is the ground-truth read.** From a session, `gh api`
+`search/issues` returns each hit's raw `body` (measured on #1736, 2026-11-16: HTML comments and
+`<Tabs.Screen …/>` lines intact), per
+[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy). On a laptop,
+`GET /repos/frapplive/Frapp/issues/<n>` with your own token does the same.
 
-**Scope, before the recipe.** This is a **verification read** and nothing more: reading an issue's
-raw text to see what the MCP's read mangled. It is not a tracker path and not an MCP fallback — if
-the GitHub MCP is unavailable, tracker work stops and reports. It never creates, edits, labels or
-closes an issue or PR, or posts a comment — those go through `mcp__github__*` or they do not happen.
+**Purpose.** Use this verification read to check an issue's raw text against what an MCP read
+returned before rewriting a body. Tracker access rules and stop conditions live in
+[`agent-infra.md` § GitHub access policy](agent-infra.md#github-access-policy).
 
 **From a session:**
 

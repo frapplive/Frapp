@@ -22,10 +22,10 @@ nobody can undo.
 is demanded, the §1.2 verification comment on the issue is the plan. Plan mode belongs only on a
 §1.3 veto.
 
-**The GitHub MCP is the only tracker path.** If any `mcp__github__*` tracker call fails, stop and
-report: no unclaimed work, no `gh`, REST, other tracker, or scratch file, no deferred writes. The
-one exception is read-only search where the session has no MCP `search_*` tool
-([`agent-infra.md` § GitHub access policy](../../docs/ci-cd/agent-infra.md#github-access-policy)). Load schemas first:
+**Use the harness's GitHub tools for all tracker work**
+([`agent-infra.md` § GitHub access policy](../../docs/ci-cd/agent-infra.md#github-access-policy)).
+If no GitHub route works in this session, stop and report: no unclaimed work, no other tracker or
+scratch file, no deferred writes. Where the session has the GitHub MCP, load schemas first:
 `ToolSearch("select:mcp__github__get_me,mcp__github__list_issues,mcp__github__issue_read,mcp__github__issue_write,
 mcp__github__add_issue_comment,mcp__github__search_issues,mcp__github__search_pull_requests")`.
 
@@ -159,7 +159,7 @@ between reading the backlog and writing the claim is race window.
 
 **0.1 — Generate `CLAIM_ID`.** One `openssl rand -hex 4`, reused all run.
 
-**0.2 — Build the candidate set.** `list_issues(owner:"pdcarlson", repo:"Frapp", state:OPEN)`,
+**0.2 — Build the candidate set.** `list_issues(owner:"frapplive", repo:"Frapp", state:OPEN)`,
 requesting the `title`, `labels`, `updated_at`, and `body` fields and paging as needed. Condition 5
 reads the title; if it's missing, that condition silently passes everything. An issue is a candidate
 when all hold:
@@ -562,7 +562,7 @@ and the run ends only when every still-held member has its exit action.
 | Batch member vetoed / blocked | Release **that member** per its row above (a veto's question travels in the release comment + end-of-run report, never a mid-batch ask); the rest continues |
 | Batch member superseded by a live `AGENT-RECLAIM` | Excise per §0.5's coherence rule — its commits stay out of your push; if the batch no longer coheres, release the rest per their rows |
 | Context nearly exhausted, work exists | `AGENT-HANDOFF` `session-ending`, labels untouched, claim left live |
-| GitHub MCP unavailable | Stop and report. No claim, no work, no fallback tracker |
+| No GitHub route works ([policy](../../docs/ci-cd/agent-infra.md#github-access-policy)) | Stop and report. No claim, no work, no fallback tracker |
 | PR opened | Each `Fixes` member → `in-review`, no release; babysit to merge. The run may then loop or pipeline per Phase 4 |
 | PR opened, member named `Part of` | `AGENT-RELEASE` `slice-in-pr`, remove `in-progress`, add no `in-review`; the open PR holds it via §0.2 condition 4 |
 | Session ending, PR open **and** pipelined unit claimed | PR'd `Fixes` members stay `in-review` (`Part of` members were released at PR open); each unshipped member exits per its own row (work exists → handoff) |

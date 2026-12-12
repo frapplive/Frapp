@@ -20,7 +20,7 @@ This guide walks you through setting up the Frapp monorepo and running the full 
 ## 1. Clone the repository
 
 ```bash
-git clone git@github.com:pdcarlson/Frapp.git
+git clone git@github.com:frapplive/Frapp.git
 cd Frapp
 ```
 

@@ -83,8 +83,8 @@ issue, and the fresh session can't tell which is current.
 
 If you learned something the tracker doesn't know, it belongs in the tracker. This skill requests no
 GitHub tools, so when you can't update it, say so in one line of the handoff ("the tracker is stale
-on X; update it before relying on that section") and let the fresh session fix it. No `gh` or raw
-REST fallback ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)).
+on X; update it before relying on that section") and let the fresh session fix it. GitHub access
+follows [`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy).
 
 ## Keep the work moving
 

@@ -16,7 +16,7 @@ doc is held to is
 
 Ownership, the tracker and the product-code ban are shared with every routine:
 [`routines.md` → Shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
-(rule 3 holds this routine's wider path allowlist, rule 4 its MCP exception).
+(rule 3 holds this routine's wider path allowlist, rule 4 its GitHub-unavailable stop rule).
 
 ## Fix, don't file
 
@@ -36,7 +36,7 @@ filed; meanwhile a wrong doc misroutes every reader until someone notices.
 
 | | |
 | --- | --- |
-| **May edit** | `docs/**`, `spec/**`, `.claude/skills/**/*.md`, every tracked `AGENTS.md`, root `CONTRIBUTING.md` and `README.md` (exactly the corpus below) |
+| **May edit** | `docs/**`, `spec/**`, `.claude/skills/**/*.md`, `.claude/commands/*.md`, `.claude/agents/*.md`, every tracked `AGENTS.md`, root `CONTRIBUTING.md` and `README.md` (exactly the corpus below) |
 | **Never** | product code, `apps/**` except its `AGENTS.md` files, `packages/**`, `scripts/**`, `.github/**`, migrations |
 | **Volume** | at most one PR per run, on `claude/docs-upkeep-YYYY-MM-DD` (append `-2` if that branch exists). Never merge it. |
 
@@ -45,7 +45,7 @@ filed; meanwhile a wrong doc misroutes every reader until someone notices.
 The corpus is every tracked doc an agent or reader can be misrouted by:
 
 ```sh
-git ls-files 'docs/*.md' 'spec/*.md' '.claude/skills/*.md' '*AGENTS.md' CONTRIBUTING.md README.md
+git ls-files 'docs/*.md' 'spec/*.md' '.claude/skills/*.md' '.claude/commands/*.md' '.claude/agents/*.md' '*AGENTS.md' CONTRIBUTING.md README.md
 ```
 
 Use tracked files only (never `find`, which picks up untracked scratch), and take the count from
@@ -129,9 +129,10 @@ Otherwise:
    read its output beyond your slice. Resolve every backticked path you write or move.
 2. **Review** with [`/diff-review`](../diff-review/SKILL.md), the pre-push gate
    ([`AGENTS.md` § Claude Code web sandbox](../../../AGENTS.md#claude-code-web-sandbox)).
-3. **Push and open** the PR against `main` with `mcp__github__create_pull_request`. If the GitHub
-   MCP is unavailable, push the branch, report its name, and stop; `gh` and raw REST are not
-   sanctioned paths. If `git push` itself fails, stop and report.
+3. **Push and open** the PR against `main` through the harness's GitHub tools
+   ([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)).
+   If no GitHub route works or `git push` fails, follow
+   [`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines).
 4. **Fix CI failures you caused, then stop; don't subscribe.** *Autofix on PR create* is on for
    this routine, so a subscribed session would be a second driver on the branch. A red
    `link-check` from a heading you renamed or a file you moved is yours: fix it and push. Anything
@@ -151,8 +152,9 @@ Otherwise:
 
 Work the whole slice without stopping to summarize; put any status note in the same message as your
 next tool call. The run ends when the slice is swept and either the PR is open with your own CI
-failures fixed, or the slice was clean. End earlier only if a push fails, or the MCP is down after
-you've pushed the branch. This phase posts no run record of its own; the
+failures fixed, or the slice was clean. End earlier only under
+[`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
+(a push failed, or no GitHub route works after pushing the branch). This phase posts no run record of its own; the
 [`weekly-upkeep`](../weekly-upkeep/SKILL.md) record carries the outcome: `done` for a swept slice with or
 without a PR, `stopped` when a push failed. Your final message is the run report.
 
@@ -160,7 +162,7 @@ without a PR, `stopped` when a push failed. Your final message is the run report
 
 1. **Slice**: group index, month, file count, which areas.
 2. **Fixed**: one line per change, naming the file and what was wrong; the PR link, or the branch
-   name if the MCP was down.
+   name if no GitHub route worked.
 3. **Found but not fixable in a docs edit**: needs a decision, a provider change or code, plus any
    canonical home outside the allowlist. This is the section the owner acts on, so make each item
    specific enough to act on.

@@ -63,10 +63,12 @@ never a session credential.
 
 ### The `api.github.com` route rule
 
-**Rewritten 2026-11-16, when `gh` stopped working from sessions.** This is why a session's `gh`,
-`curl` or script call to `api.github.com` fails, so an error is read for what it is. None of it is a
-route to use: the policy above is MCP only. Measured 2026-11-16 from a session started on the old
-repository URL:
+**Diagnostic note (measured 2026-11-16 from a session started on the old repository URL, retained
+under the 2026-11-30 policy above).** This explains why a session's `gh`, `curl` or script call to
+`api.github.com` can return proxy 403 or direct 401 errors, so an error is read for what it is
+rather than mistaken for a repository-settings verdict. Under the
+[GitHub access policy](#github-access-policy) above, sessions use whatever GitHub tools the harness
+provides (the GitHub MCP or `gh api` REST):
 
 - **`repos/pdcarlson/Frapp/...`**: GitHub answers the old name with a redirect to
   `repositories/<id>/...`, and the agent proxy refuses that: "Numeric-ID repository paths
