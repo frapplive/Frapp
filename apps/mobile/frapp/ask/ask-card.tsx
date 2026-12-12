@@ -282,12 +282,27 @@ export function AskAnswerCards({
             />
           );
         }
+        // What the server said became of it (#7740), whatever the others
+        // are doing.
+        const why = cards.ends.get(id);
+        if (why) {
+          return (
+            <AskCardFold
+              key={id}
+              headline={null}
+              resolution={{ kind: "gone", why }}
+            />
+          );
+        }
         if (!cards.settled) {
           return cards.failed ? (
             <View key={id} style={styles.card}>
               <Text accessibilityRole="alert" style={styles.meta}>
                 {ASK_CARDS_COPY.unread}
               </Text>
+              <View style={styles.buttons}>
+                <Button label={ASK_CARDS_COPY.retry} onPress={cards.retry} />
+              </View>
             </View>
           ) : (
             <View

@@ -7,7 +7,7 @@ import type {
   AskCardEnd,
   AskProposalResolution,
 } from "@repo/hooks";
-import { ACT_COPY } from "@repo/validation";
+import { ACT_COPY, ASK_CARDS_COPY } from "@repo/validation";
 
 /**
  * Ask's cards on the phone (cutover 3E7, #7368; R11Phones, R15Ask): web's
@@ -27,10 +27,16 @@ const state = vi.hoisted(() => ({
   audience: vi.fn(),
   navigate: vi.fn(),
   permissions: ["ai:use", "ai:act"] as string[],
+  retry: vi.fn(),
   cards: {
     byId: new Map<string, unknown>(),
     settled: true,
     failed: false,
+  } as {
+    byId: Map<string, unknown>;
+    settled: boolean;
+    failed: boolean;
+    ends?: Map<string, string>;
   },
 }));
 
@@ -85,7 +91,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("@repo/hooks")>()),
     useChapterAccent: () => null,
-    useAskCards: () => state.cards,
+    useAskCards: () => ({
+      ends: new Map(),
+      retry: state.retry,
+      ...state.cards,
+    }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useViewerUserId: () => ME,
     useChapterRoster: () => ({
@@ -548,5 +558,31 @@ describe("AskAnswerCards on the phone", () => {
       "s-1",
       expect.objectContaining({ headline: "Book the formal bus" }),
     );
+  });
+
+  it("folds each of a two-card answer's missing cards with what became of it (#7740)", () => {
+    state.cards = {
+      byId: new Map(),
+      settled: true,
+      failed: false,
+      ends: new Map([
+        ["s-1", "dismissed"],
+        ["s-2", "unavailable"],
+      ]),
+    };
+    draw(<AskAnswerCards ids={["s-1", "s-2"]} ended={{}} onEnded={vi.fn()} />);
+    expect(words()).toContain(ACT_COPY.gone_dismissed);
+    expect(words()).toContain(ACT_COPY.gone_unavailable);
+    expect(words()).not.toContain(ACT_COPY.gone);
+  });
+
+  it("never folds a card that may still wait, and reads it again on Try again", async () => {
+    state.cards = { byId: new Map(), settled: false, failed: true };
+    state.retry.mockClear();
+    draw(<AskAnswerCards ids={["s-1"]} ended={{}} onEnded={vi.fn()} />);
+    expect(words()).toContain(ASK_CARDS_COPY.unread);
+    expect(words()).not.toContain(ACT_COPY.gone);
+    await press(ASK_CARDS_COPY.retry);
+    expect(state.retry).toHaveBeenCalledTimes(1);
   });
 });
