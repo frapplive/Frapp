@@ -17,13 +17,21 @@ import { COLUMNS_SQL, mayRead } from "./console-reader-rule.mjs";
 
 function databaseUrl() {
   if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
-  const env = execFileSync("npm", ["run", "-s", "supabase", "--", "status", "-o", "env"], { encoding: "utf8" });
+  const env = execFileSync(
+    "npm",
+    ["run", "-s", "supabase", "--", "status", "-o", "env"],
+    { encoding: "utf8" },
+  );
   const found = /^DB_URL="?([^"\n]+)"?$/m.exec(env);
-  if (!found) throw new Error("No DATABASE_URL, and the local stack's status names no DB_URL. Is it running?");
+  if (!found)
+    throw new Error(
+      "No DATABASE_URL, and the local stack's status names no DB_URL. Is it running?",
+    );
   return found[1];
 }
 
-const quote = (name) => (/^[a-z_][a-z0-9_]*$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`);
+const quote = (name) =>
+  /^[a-z_][a-z0-9_]*$/.test(name) ? name : `"${name.replace(/"/g, '""')}"`;
 
 async function main() {
   const markdown = process.argv.includes("--markdown");
@@ -40,11 +48,17 @@ async function main() {
     }
     if (markdown) {
       console.log("| Table | Granted | Left out |\n|---|---|---|");
-      for (const [name, { granted, left }] of tables) console.log(`| \`${name}\` | ${granted.join(", ") || "none"} | ${left.join(", ") || "none"} |`);
+      for (const [name, { granted, left }] of tables)
+        console.log(
+          `| \`${name}\` | ${granted.join(", ") || "none"} | ${left.join(", ") || "none"} |`,
+        );
       return;
     }
     for (const [name, { granted }] of tables) {
-      if (granted.length) console.log(`grant select (${granted.map(quote).join(", ")}) on public.${quote(name)} to console_reader;`);
+      if (granted.length)
+        console.log(
+          `grant select (${granted.map(quote).join(", ")}) on public.${quote(name)} to console_reader;`,
+        );
       else console.log(`-- public.${quote(name)}: no column passes the rule.`);
     }
   } finally {

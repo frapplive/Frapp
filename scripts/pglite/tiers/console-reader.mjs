@@ -32,7 +32,9 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
       await db.exec("reset role; release savepoint as_reader");
       return { rows: found, error: null };
     } catch (e) {
-      await db.exec("rollback to savepoint as_reader; release savepoint as_reader");
+      await db.exec(
+        "rollback to savepoint as_reader; release savepoint as_reader",
+      );
       return { rows: null, error: String(e?.message ?? e).split("\n")[0] };
     }
   };
@@ -46,13 +48,19 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
     );
     check(
       "the role exists, cannot log in, is no superuser and makes no roles or databases",
-      role !== undefined && !role.rolcanlogin && !role.rolsuper && !role.rolcreaterole && !role.rolcreatedb && !role.rolinherit,
+      role !== undefined &&
+        !role.rolcanlogin &&
+        !role.rolsuper &&
+        !role.rolcreaterole &&
+        !role.rolcreatedb &&
+        !role.rolinherit,
       { role },
     );
     const config = role?.rolconfig ?? [];
     check(
       "its sessions are read-only by default, with a 5 s statement limit",
-      config.includes("default_transaction_read_only=on") && config.includes("statement_timeout=5s"),
+      config.includes("default_transaction_read_only=on") &&
+        config.includes("statement_timeout=5s"),
       { config },
     );
     const member = await rows(
@@ -73,15 +81,27 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
         )
       ).map((r) => `${r.rel.replace(/^public\./, "")}.${r.attname}`),
     );
-    const outsideRule = columns.filter((c) => held.has(`${c.table_name}.${c.column_name}`) && !mayRead(c));
+    const outsideRule = columns.filter(
+      (c) => held.has(`${c.table_name}.${c.column_name}`) && !mayRead(c),
+    );
     check(
       "every column it may read passes the rule (no name, email, text or jsonb)",
       held.size > 0 && outsideRule.length === 0,
-      { outsideRule: outsideRule.map((c) => `${c.table_name}.${c.column_name} (${c.data_type})`).slice(0, 20) },
+      {
+        outsideRule: outsideRule
+          .map((c) => `${c.table_name}.${c.column_name} (${c.data_type})`)
+          .slice(0, 20),
+      },
     );
-    const knownColumns = new Set(columns.map((c) => `${c.table_name}.${c.column_name}`));
+    const knownColumns = new Set(
+      columns.map((c) => `${c.table_name}.${c.column_name}`),
+    );
     const notATable = [...held].filter((name) => !knownColumns.has(name));
-    check("it reads columns of tables only, never of a view", notATable.length === 0, { notATable: notATable.slice(0, 20) });
+    check(
+      "it reads columns of tables only, never of a view",
+      notATable.length === 0,
+      { notATable: notATable.slice(0, 20) },
+    );
 
     const tableLevel = await rows(
       `select c.relname, p.privilege_type
@@ -90,7 +110,11 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
         where c.relnamespace = 'public'::regnamespace
           and p.grantee = (select oid from pg_roles where rolname = 'console_reader')`,
     );
-    check("it holds no table-, view- or sequence-level privilege in public", tableLevel.length === 0, { tableLevel: tableLevel.slice(0, 20) });
+    check(
+      "it holds no table-, view- or sequence-level privilege in public",
+      tableLevel.length === 0,
+      { tableLevel: tableLevel.slice(0, 20) },
+    );
     const columnWrites = await rows(
       `select a.attrelid::regclass::text as rel, a.attname
          from pg_attribute a join pg_class c on c.oid = a.attrelid
@@ -99,42 +123,79 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
             or has_column_privilege('console_reader', a.attrelid, a.attnum, 'update'))
           and not has_table_privilege('public', a.attrelid, 'insert')`,
     );
-    check("it may write no column", columnWrites.length === 0, { columnWrites: columnWrites.slice(0, 10) });
+    check("it may write no column", columnWrites.length === 0, {
+      columnWrites: columnWrites.slice(0, 10),
+    });
     const functions = await rows(
       `select p.oid::regprocedure::text as fn
          from pg_proc p cross join lateral aclexplode(p.proacl) a
         where p.pronamespace = 'public'::regnamespace
           and a.grantee = (select oid from pg_roles where rolname = 'console_reader')`,
     );
-    check("it is granted no function in public", functions.length === 0, { functions: functions.slice(0, 10) });
+    check("it is granted no function in public", functions.length === 0, {
+      functions: functions.slice(0, 10),
+    });
 
     const counted = await asReader("select count(*)::int as n from users");
-    check("as the role: a count reads", counted.error === null && typeof counted.rows?.[0]?.n === "number", counted);
-    const statuses = await asReader("select status, count(*) from event_attendance group by status");
-    check("as the role: a status column reads", statuses.error === null, statuses);
+    check(
+      "as the role: a count reads",
+      counted.error === null && typeof counted.rows?.[0]?.n === "number",
+      counted,
+    );
+    const statuses = await asReader(
+      "select status, count(*) from event_attendance group by status",
+    );
+    check(
+      "as the role: a status column reads",
+      statuses.error === null,
+      statuses,
+    );
     for (const [label, sql] of [
       ["users.email", "select email from users limit 1"],
       ["users.display_name", "select display_name from users limit 1"],
       ["chat_messages.content", "select content from chat_messages limit 1"],
       ["select * from users", "select * from users limit 1"],
-      ["user_settings.custom_status", "select custom_status from user_settings limit 1"],
+      [
+        "user_settings.custom_status",
+        "select custom_status from user_settings limit 1",
+      ],
     ]) {
       const read = await asReader(sql);
-      check(`as the role: ${label} is refused`, /permission denied/.test(read.error ?? ""), read);
+      check(
+        `as the role: ${label} is refused`,
+        /permission denied/.test(read.error ?? ""),
+        read,
+      );
     }
     for (const [label, sql] of [
-      ["insert", "insert into chapters (id) values (gen_random_uuid()) returning id"],
+      [
+        "insert",
+        "insert into chapters (id) values (gen_random_uuid()) returning id",
+      ],
       ["update", "update users set graduation_year = 1 returning id"],
       ["delete", "delete from users returning id"],
-      ["a data-modifying CTE", "with gone as (delete from users returning id) select count(*) from gone"],
+      [
+        "a data-modifying CTE",
+        "with gone as (delete from users returning id) select count(*) from gone",
+      ],
     ]) {
       const write = await asReader(sql);
-      check(`as the role: ${label} is refused`, /permission denied/.test(write.error ?? ""), write);
+      check(
+        `as the role: ${label} is refused`,
+        /permission denied/.test(write.error ?? ""),
+        write,
+      );
     }
     const auth = await asReader("select id from auth.users limit 1");
-    check("as the role: auth.users is refused", /permission denied/.test(auth.error ?? ""), auth);
+    check(
+      "as the role: auth.users is refused",
+      /permission denied/.test(auth.error ?? ""),
+      auth,
+    );
   } catch (e) {
-    check("the tier ran to the end", false, { error: String(e?.message ?? e).split("\n")[0] });
+    check("the tier ran to the end", false, {
+      error: String(e?.message ?? e).split("\n")[0],
+    });
   } finally {
     await db.exec("rollback");
   }
@@ -144,7 +205,9 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
       console.log(`OK    ${r.name}`);
     } else {
       miss();
-      console.log(`MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail).slice(0, 600)}`);
+      console.log(
+        `MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail).slice(0, 600)}`,
+      );
     }
   }
 }

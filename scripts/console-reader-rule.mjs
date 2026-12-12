@@ -38,10 +38,25 @@ const SAFE_TYPES = new Set([
 ]);
 
 /** Array element types (information_schema's `udt_name`, less its leading `_`) that hold no free text. */
-const SAFE_ELEMENTS = new Set(["uuid", "bool", "int2", "int4", "int8", "numeric", "date", "timestamptz", "timestamp"]);
+const SAFE_ELEMENTS = new Set([
+  "uuid",
+  "bool",
+  "int2",
+  "int4",
+  "int8",
+  "numeric",
+  "date",
+  "timestamptz",
+  "timestamp",
+]);
 
 /** Text types: granted only under a code's name. */
-const TEXT_TYPES = new Set(["text", "character varying", "character", "citext"]);
+const TEXT_TYPES = new Set([
+  "text",
+  "character varying",
+  "character",
+  "citext",
+]);
 const TEXT_ELEMENTS = new Set(["text", "varchar", "bpchar", "citext"]);
 
 /** Text columns whose name says they hold a code, never what a member wrote. */
@@ -82,7 +97,15 @@ const CODE_NAMES = new Set([
   "mime_type",
   "content_type",
 ]);
-const CODE_PATTERNS = [/_status$/, /_kind$/, /_type$/, /_state$/, /_version$/, /_visibility$/, /^who_can_/];
+const CODE_PATTERNS = [
+  /_status$/,
+  /_kind$/,
+  /_type$/,
+  /_state$/,
+  /_version$/,
+  /_visibility$/,
+  /^who_can_/,
+];
 
 /** Names refused whatever their type: secrets, a person's details, where they are, and external ids. */
 const DENIED_PATTERNS = [
@@ -109,8 +132,11 @@ const DENIED_PATTERNS = [
  * of its name reads as a code: `user_settings.custom_status` is the status a
  * member typed, up to 80 characters.
  */
-const isCodeName = (name) => !name.startsWith("custom_") && (CODE_NAMES.has(name) || CODE_PATTERNS.some((pattern) => pattern.test(name)));
-const isDenied = (name) => DENIED_PATTERNS.some((pattern) => pattern.test(name));
+const isCodeName = (name) =>
+  !name.startsWith("custom_") &&
+  (CODE_NAMES.has(name) || CODE_PATTERNS.some((pattern) => pattern.test(name)));
+const isDenied = (name) =>
+  DENIED_PATTERNS.some((pattern) => pattern.test(name));
 
 /**
  * Whether `console_reader` may read a column. `column` is a row of
