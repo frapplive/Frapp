@@ -6,7 +6,6 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
-  HttpException,
 } from '@nestjs/common';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.interface';
@@ -76,6 +75,7 @@ import {
   profileFolderPrefix,
 } from '#domain/constants/storage';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
+import { isRefusal, type Refusal } from '#domain/errors/domain-error';
 
 export interface AlumniFilter {
   graduation_year?: number;
@@ -249,7 +249,7 @@ export interface GiveRoleResult {
 function giveRoleResult(
   memberId: string,
   outcome: GiveRoleOutcome,
-  refusal?: HttpException,
+  refusal?: Refusal,
 ): GiveRoleResult {
   if (!refusal) {
     return { member_id: memberId, outcome, code: null, message: null };
@@ -638,7 +638,7 @@ export class MemberService {
         );
         results.push(giveRoleResult(memberId, 'given'));
       } catch (error) {
-        if (error instanceof HttpException) {
+        if (isRefusal(error)) {
           results.push(giveRoleResult(memberId, 'refused', error));
           continue;
         }

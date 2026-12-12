@@ -107,7 +107,6 @@
     "src/application/services/meeting.service.ts",
     "src/application/services/member-nudge/member-nudge.service.ts",
     "src/application/services/member.service.ts",
-    "src/application/services/minutes-messages.service.ts",
     "src/application/services/minutes-next-agenda.service.ts",
     "src/application/services/module-gate.ts",
     "src/application/services/notification.service.ts",

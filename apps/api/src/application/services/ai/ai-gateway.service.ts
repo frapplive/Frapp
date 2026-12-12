@@ -55,7 +55,7 @@ import {
   type AiCallShape,
   type IAiTelemetry,
 } from './ai-telemetry.service';
-import { InvariantError } from '#domain/errors/domain-error';
+import { ServerError } from '#domain/errors/domain-error';
 
 /**
  * Why a call was not made. Nothing reached a provider and nothing was spent.
@@ -542,7 +542,7 @@ export class AiGatewayService {
     const found = aiCatalogEntry(task);
     if (found.kind !== kind) {
       // The task-name types already prevent this; a cast got past them.
-      throw new InvariantError(`AI task ${task} is ${found.kind}, not ${kind}`);
+      throw new ServerError(`AI task ${task} is ${found.kind}, not ${kind}`);
     }
     // A transcription task never gets here: its kind is none of this
     // gateway's three, and `AiTranscriptionService` serves it. Thinking

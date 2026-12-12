@@ -21,6 +21,7 @@ import type {
   AiSuggestionKindHandler,
 } from './ai-suggestion-kinds';
 import { PointsService } from './points.service';
+import { isRefusal } from '#domain/errors/domain-error';
 
 /**
  * The most members one points proposal may name. A chapter's hourly
@@ -350,9 +351,7 @@ export class PointsSuggestionKind implements AiSuggestionKindHandler {
       // only the members this run missed (each has its own idempotency key).
       this.logger.warn(
         `Points proposal ${input.suggestionId}: ${failed} of ${targets.length} adjustments failed (${
-          firstFailure instanceof HttpException
-            ? firstFailure.getStatus()
-            : 'error'
+          isRefusal(firstFailure) ? firstFailure.getStatus() : 'error'
         }); left waiting`,
       );
       if (adjusted === 0) {

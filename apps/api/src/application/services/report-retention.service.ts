@@ -11,7 +11,7 @@ import {
 } from '#domain/constants/storage';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
-import { InvariantError } from '#domain/errors/domain-error';
+import { ServerError } from '#domain/errors/domain-error';
 
 /**
  * How long a generated report survives after it is written.
@@ -193,7 +193,7 @@ export class ReportRetentionService {
     }
 
     if (failures.length > 0) {
-      throw new InvariantError(
+      throw new ServerError(
         `Report purge failed for chapter(s): ${failures.join(', ')}`,
       );
     }

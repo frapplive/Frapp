@@ -169,26 +169,63 @@ function fixture(statements: string[]): { text: string; lineOf: number[] } {
   };
 }
 
-/** The errors bans' fixtures: whole files, since one is an import. */
-const ERRORS_MUST_FIRE: Array<[rule: string, text: string, line: number]> = [
-  [BARE_ERROR, "throw new Error('x');\n", 1],
-  [BARE_ERROR, "throw Error('x');\n", 1],
+/**
+ * The errors bans' fixtures: whole files, since one is an import, each linted
+ * as a real file in a scope the ban must cover (or must leave alone), none of
+ * them on the baseline.
+ */
+const AS_CONTROLLER = 'src/interface/controllers/act.controller.ts';
+const AS_DOMAIN = 'src/domain/utils/csv.ts';
+const AS_INFRASTRUCTURE =
+  'src/infrastructure/storage/supabase-archive-media-copier.service.ts';
+const AS_GUARD = 'src/interface/guards/ai-enabled.guard.ts';
+
+const NEST_NOT_FOUND =
+  "import { NotFoundException } from '@nestjs/common';\nvoid NotFoundException;\n";
+
+const ERRORS_MUST_FIRE: Array<
+  [rule: string, asPath: string, text: string, line: number]
+> = [
+  [BARE_ERROR, AS_SERVICE, "throw new Error('x');\n", 1],
+  [BARE_ERROR, AS_SERVICE, "throw Error('x');\n", 1],
+  [BARE_ERROR, AS_CONTROLLER, "throw new Error('x');\n", 1],
+  [BARE_ERROR, AS_GUARD, "throw new Error('x');\n", 1],
+  [NEST_EXCEPTION, AS_SERVICE, NEST_NOT_FOUND, 1],
+  [NEST_EXCEPTION, AS_CONTROLLER, NEST_NOT_FOUND, 1],
+  [NEST_EXCEPTION, AS_DOMAIN, NEST_NOT_FOUND, 1],
+  [NEST_EXCEPTION, AS_INFRASTRUCTURE, NEST_NOT_FOUND, 1],
   [
     NEST_EXCEPTION,
-    "import { NotFoundException } from '@nestjs/common';\nvoid NotFoundException;\n",
+    AS_SERVICE,
+    "import { Injectable, HttpException as H } from '@nestjs/common';\nvoid Injectable;\nvoid H;\n",
     1,
   ],
   [
     NEST_EXCEPTION,
-    "import { Injectable, HttpException as H } from '@nestjs/common';\nvoid Injectable;\nvoid H;\n",
+    AS_CONTROLLER,
+    "import { ThrottlerException } from '@nestjs/throttler';\nvoid ThrottlerException;\n",
     1,
   ],
 ];
 
-const ERRORS_MUST_PASS: string[] = [
-  "import { InvariantError, NotFoundError } from '#domain/errors/domain-error';\nthrow new InvariantError('x');\nvoid NotFoundError;\n",
-  "import { Injectable, Logger, HttpStatus } from '@nestjs/common';\nvoid Injectable;\nvoid Logger;\nvoid HttpStatus;\n",
-  "const e = new Error('kept as a value, not thrown');\nvoid e;\n",
+const ERRORS_MUST_PASS: Array<[asPath: string, text: string]> = [
+  [
+    AS_SERVICE,
+    "import { ServerError, NotFoundError } from '#domain/errors/domain-error';\nthrow new ServerError('x');\nvoid NotFoundError;\n",
+  ],
+  [
+    AS_SERVICE,
+    "import { Injectable, Logger, HttpStatus } from '@nestjs/common';\nvoid Injectable;\nvoid Logger;\nvoid HttpStatus;\n",
+  ],
+  [
+    AS_SERVICE,
+    "const e = new Error('kept as a value, not thrown');\nvoid e;\n",
+  ],
+  // The HTTP edge keeps Nest's exceptions.
+  [AS_GUARD, NEST_NOT_FOUND],
+  // The domain may hold a bare Error (its own helpers); the ban is for the
+  // layers that answer a request.
+  [AS_DOMAIN, "throw new Error('x');\n"],
 ];
 
 describe('frapp/* lint bans still fire (#3269)', () => {
@@ -231,16 +268,16 @@ describe('frapp/* lint bans still fire (#3269)', () => {
   });
 
   it.each(ERRORS_MUST_FIRE)(
-    '%s fires on its fixture (#7760)',
-    (rule, text, line) => {
-      expect(frappReports(text, AS_SERVICE).get(line) ?? []).toContain(rule);
+    '%s fires in %s (#7760)',
+    (rule, asPath, text, line) => {
+      expect(frappReports(text, asPath).get(line) ?? []).toContain(rule);
     },
   );
 
   it.each(ERRORS_MUST_PASS)(
-    'the errors bans leave a legitimate file alone: %s',
-    (text) => {
-      expect([...frappReports(text, AS_SERVICE).values()].flat()).toEqual([]);
+    'the errors bans leave %s alone: %s',
+    (asPath, text) => {
+      expect([...frappReports(text, asPath).values()].flat()).toEqual([]);
     },
   );
 });
@@ -254,7 +291,14 @@ describe('nest-exception-baseline.json', () => {
     readFileSync(join(API_ROOT, 'nest-exception-baseline.json'), 'utf8'),
   ) as { files: string[] };
   const NEST_EXCEPTION_IMPORT =
-    /import\s*(?:type\s*)?\{[^}]*\b\w*Exception\b[^}]*\}\s*from\s*'@nestjs\/common'/;
+    /import\s*(?:type\s*)?\{[^}]*\b\w*Exception\b[^}]*\}\s*from\s*'@nestjs\/[\w-]+'/;
+
+  it('never grows', () => {
+    // Lower this with each file you convert; never raise it. A new file
+    // that throws a Nest exception is converted, not listed.
+    const CEILING = 163;
+    expect(files.length).toBeLessThanOrEqual(CEILING);
+  });
 
   it('lists each file once, sorted', () => {
     expect(files).toEqual([...new Set(files)].sort());

@@ -28,10 +28,10 @@ const frapp = {
 
 /**
  * The files that still import a Nest exception where only domain errors
- * belong (#7760, plan 353). It only shrinks: a file leaves it when it is
- * converted, `domain-errors-baseline.spec.ts` fails on an entry that no
- * longer imports one, and the series ends by deleting it. Adding a file to
- * it is never the fix for a new import.
+ * belong (#7760, plan 353). It only shrinks: the `nest-exception-baseline.json`
+ * block of `src/eslint-bans.spec.ts` fails on an entry that no longer imports
+ * one, and on a list longer than its ceiling, which only goes down. The series
+ * ends by deleting it. Adding a file to it is never the fix for a new import.
  */
 const NEST_EXCEPTION_BASELINE = JSON.parse(
   readFileSync(
@@ -255,9 +255,9 @@ export default tseslint.config(
         'error',
         {
           selector:
-            "ImportDeclaration[source.value='@nestjs/common'] > ImportSpecifier[imported.name=/Exception$/]",
+            'ImportDeclaration[source.value=/^@nestjs\\//] > ImportSpecifier[imported.name=/Exception$/]',
           message:
-            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): the status lives in one table in the exception filter. Only guards, pipes, middleware and the filter use Nest's exceptions. `node scripts/codemods/domain-errors.mjs <file>` converts a file.",
+            "Throw a domain error from #domain/errors/domain-error here, not a Nest exception (#7760): each kind's status is one row of DOMAIN_ERROR_STATUS, and the filter answers with it. Only guards, pipes, middleware and the filter use Nest's exceptions. Tell a refusal apart with isRefusal(), not instanceof HttpException.",
         },
       ],
     },

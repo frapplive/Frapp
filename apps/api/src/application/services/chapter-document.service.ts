@@ -1,7 +1,6 @@
 import {
   ConflictException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -102,6 +101,7 @@ import {
   mintChapterUpload,
 } from './chapter-upload';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { isRefusal } from '#domain/errors/domain-error';
 
 /**
  * `hasVisible`'s pages (#7112): a small first page, since a chapter whose
@@ -1256,7 +1256,7 @@ export class ChapterDocumentService {
           }),
         });
       } catch (error) {
-        if (!(error instanceof HttpException) || error.getStatus() >= 500) {
+        if (!isRefusal(error) || error.getStatus() >= 500) {
           throw error;
         }
         results.push({

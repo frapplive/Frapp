@@ -23,6 +23,13 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/** The domain error classes (#7760), read off their module so a new one is counted. */
+const DOMAIN_ERROR_CLASSES = [
+  ...readFileSync(path.join(ROOT, "apps/api/src/domain/errors/domain-error.ts"), "utf8").matchAll(
+    /^export class (\w+) extends (?:DomainError|Error)\b/gm,
+  ),
+].map((m) => m[1]);
+
 const SKIP_DIRS = new Set([
   "node_modules",
   ".next",
@@ -114,7 +121,7 @@ const METRICS = [
   [3, "throws a bare Error (services, interface)", /throw new Error\(/, ["api"], (r) => /\/(application|interface)\//.test(r)],
   [3, "bare Error throws (occurrences)", /throw new Error\(/g, ["api"], (r) => /\/(application|interface)\//.test(r), true],
   [3, "throws a bare Error (anywhere in the API)", /throw new Error\(/, ["api"]],
-  [3, "throws a domain error (#7760)", /throw new (InvalidInput|Unauthenticated|NotAllowed|NotFound|Conflict|Gone|RateLimited|InternalFault|Upstream|Unavailable|Invariant)Error\(/, ["api"]],
+  [3, "throws a domain error or ServerError (#7760)", new RegExp(`throw new (${DOMAIN_ERROR_CLASSES.join("|")})\\(`), ["api"]],
   [3, "custom Error classes", /class \w+ extends Error\b/, ["api", "pkg"]],
   // 4 Access checks
   [4, "controllers", /@Controller\(/, ["api"]],

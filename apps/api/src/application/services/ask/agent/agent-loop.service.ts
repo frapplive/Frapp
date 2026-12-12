@@ -29,7 +29,7 @@ import {
   type AgentTool,
   type AgentToolContext,
 } from './agent-tool';
-import { InvariantError } from '#domain/errors/domain-error';
+import { ServerError } from '#domain/errors/domain-error';
 
 /** Model calls in one turn, the one that writes the answer included. */
 export const AGENT_MAX_ROUNDS = 6;
@@ -341,7 +341,7 @@ export class AgentLoopService {
       }
       // The gateway's stream always ends with its result.
       if (result === null)
-        throw new InvariantError('An agent round had no result');
+        throw new ServerError('An agent round had no result');
 
       if (result.status !== 'ok') {
         // A declined round was still a call to the model. One the gateway
@@ -851,7 +851,7 @@ function leadingLines(text: string, max: number): string {
 function toModelTool(tool: AgentTool): LanguageModelTool {
   const schema = z.toJSONSchema(tool.input) as Record<string, unknown>;
   if (schema.type !== 'object') {
-    throw new InvariantError(`Agent tool ${tool.name} must take an object`);
+    throw new ServerError(`Agent tool ${tool.name} must take an object`);
   }
   delete schema.$schema;
   return {

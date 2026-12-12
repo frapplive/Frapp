@@ -4,7 +4,7 @@ import {
   type ICorpusRepository,
 } from '#domain/repositories/corpus.repository.interface';
 import { AiConsentService } from '../ai/ai-consent.service';
-import { InvariantError } from '#domain/errors/domain-error';
+import { ServerError } from '#domain/errors/domain-error';
 
 /**
  * Keeps the chat index in step with members' answers (#4314,
@@ -80,7 +80,7 @@ export class ChatCorpusConsentService implements OnModuleInit {
       }
     }
     if (failed > 0) {
-      throw new InvariantError(
+      throw new ServerError(
         `Chat index reconcile failed for ${failed} chapter(s); ${requeued} windows re-queued`,
       );
     }

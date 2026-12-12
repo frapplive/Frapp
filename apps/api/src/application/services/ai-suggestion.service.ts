@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
-  HttpException,
   Inject,
   Injectable,
   Logger,
@@ -53,6 +52,7 @@ import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportSwallowed } from '../../infrastructure/observability/report-swallowed';
+import { isRefusal, type Refusal } from '#domain/errors/domain-error';
 
 /** Proposals one batch may carry (`ai_suggestions.ordinal` is 0 to 199). */
 const AI_SUGGESTION_BATCH_MAX = 200;
@@ -1220,7 +1220,7 @@ export class AiSuggestionService {
             : await this.dismiss(chapterId, userId, item.id, item.reason);
         outcomes.push({ id: item.id, ok: true, ...decided });
       } catch (error) {
-        if (!(error instanceof HttpException)) throw error;
+        if (!isRefusal(error)) throw error;
         outcomes.push({ id: item.id, ok: false, ...describeRefusal(error) });
       }
     }
@@ -1443,7 +1443,7 @@ function sortKeys(value: unknown): unknown {
   return value;
 }
 
-function describeRefusal(error: HttpException): {
+function describeRefusal(error: Refusal): {
   status: number;
   code: string;
   message: string;

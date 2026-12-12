@@ -24,12 +24,13 @@ type HttpExceptionFor = (
 ) => HttpException;
 
 /**
- * The one table from a domain error's kind to HTTP (#7760, plan 353;
- * `spec/engineering.md` § 3). Each row builds the Nest exception the domain
- * error replaced, from the same arguments, so the filter reads `message`,
- * `code` and the status from it through the one path every Nest exception
- * already takes: a member sees the same body whichever was thrown.
- * `domain-error-parity.spec.ts` holds every row to that.
+ * The Nest exception each kind of domain error stands for (#7760, plan 353;
+ * `spec/engineering.md` § 3). Each row builds the exception the domain error
+ * replaced, from the same arguments, so the filter reads `message`, `code`
+ * and the status from it through the one path every Nest exception already
+ * takes: a member sees the same body whichever was thrown. The status each
+ * row carries must equal the kind's row of `DOMAIN_ERROR_STATUS`, the one
+ * table of them; `domain-error-parity.spec.ts` holds every row to both.
  */
 export const DOMAIN_ERROR_HTTP: Readonly<
   Record<DomainErrorKind, HttpExceptionFor>

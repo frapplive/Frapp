@@ -1,3 +1,4 @@
+import { dirname, join } from 'node:path';
 import {
   BadGatewayException,
   BadRequestException,
@@ -20,13 +21,15 @@ import {
   GoneError,
   InternalFaultError,
   InvalidInputError,
-  InvariantError,
+  ServerError,
   NotAllowedError,
   NotFoundError,
   RateLimitedError,
   UnauthenticatedError,
   UnavailableError,
   UpstreamError,
+  DOMAIN_ERROR_STATUS,
+  isRefusal,
   type DomainErrorBody,
 } from '#domain/errors/domain-error';
 import {
@@ -47,6 +50,19 @@ jest.mock('../../infrastructure/analytics/posthog-runtime', () => ({
   captureSentryErrorCorrelated: jest.fn(),
   enqueueSanitizedLog: jest.fn(),
 }));
+
+/**
+ * Sentry's own test for "a Nest refusal, not a failure", read off the
+ * installed SDK (its exports map hides the file, not its package.json), so
+ * an SDK that changes the test fails here instead of in production spans.
+ */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { isExpectedError } = require(
+  join(
+    dirname(require.resolve('@sentry/nestjs/package.json')),
+    'build/cjs/helpers.js',
+  ),
+) as { isExpectedError: (exception: unknown) => boolean };
 
 type Body = DomainErrorBody | undefined;
 type Options = { cause: unknown } | undefined;
@@ -137,6 +153,7 @@ const BODIES: Array<[label: string, body: Body, options: Options]> = [
   ],
   ['a list of messages', ['name is too long', 'email is invalid'], undefined],
   ['a string and a cause', 'Google is not answering.', { cause: CAUSE }],
+  ['a cause and no body', undefined, { cause: CAUSE }],
   [
     'a code with no message',
     { code: 'chapter.module.disabled' },
@@ -238,19 +255,30 @@ describe('domain errors reach the member exactly as the Nest exceptions they rep
       'with %s: errorCodeOf and errorMessagesOf read it the same',
       (_label, body, options) => {
         const error = domain(body, options);
-        // Nest's hand-built 429 keeps a list unwrapped, so its readers found
-        // no message in it; no service throws a 429 with a list.
-        if (error.kind === 'rate_limited' && Array.isArray(body)) return;
         const response = nest(body, options).getResponse();
-        expect(errorCodeOf(error.response)).toBe(errorCodeOf(response));
-        expect(errorMessagesOf(error.response)).toEqual(
+        expect(error.getResponse()).toEqual(response);
+        expect(errorCodeOf(error.getResponse())).toBe(errorCodeOf(response));
+        expect(errorMessagesOf(error.getResponse())).toEqual(
           errorMessagesOf(response),
         );
-        expect(errorMessageOf(error.response, 'fallback')).toBe(
+        expect(errorMessageOf(error.getResponse(), 'fallback')).toBe(
           errorMessageOf(response, 'fallback'),
         );
       },
     );
+
+    it('has the shape the readers outside the filter look for', () => {
+      const error = domain('x', undefined);
+      const replaced = nest('x', undefined);
+      // LoggingInterceptor logs `err.status`.
+      expect(error.status).toBe(replaced.getStatus());
+      expect(error.getStatus()).toBe(replaced.getStatus());
+      expect(DOMAIN_ERROR_STATUS[error.kind]).toBe(replaced.getStatus());
+      // Sentry's Nest tracing counts these as control flow, not a failure.
+      expect(isExpectedError(error)).toBe(isExpectedError(replaced));
+      expect(isRefusal(error)).toBe(true);
+      expect(isRefusal(replaced)).toBe(true);
+    });
 
     it('keeps its cause and its own name', () => {
       const error = domain('x', { cause: CAUSE });
@@ -261,16 +289,21 @@ describe('domain errors reach the member exactly as the Nest exceptions they rep
     });
   });
 
-  it('sends an InvariantError as a bare Error was sent: a 500 with no detail', () => {
+  it('sends a ServerError as a bare Error was sent: a 500 with no detail', () => {
     const fromError = run(new Error('AI task x is chat, not transcription'));
     const fromInvariant = run(
-      new InvariantError('AI task x is chat, not transcription'),
+      new ServerError('AI task x is chat, not transcription'),
     );
     expect(fromInvariant).toEqual(fromError);
     expect(fromInvariant.status).toBe(500);
     expect(fromInvariant.json).toMatchObject({
       message: 'Internal server error',
     });
-    expect(new InvariantError('m')).not.toBeInstanceOf(DomainError);
+    expect(new ServerError('m')).not.toBeInstanceOf(DomainError);
+    expect(isRefusal(new ServerError('m'))).toBe(false);
+    expect(isRefusal(new Error('m'))).toBe(false);
+    expect(isRefusal({ getStatus: () => 404, getResponse: () => ({}) })).toBe(
+      false,
+    );
   });
 });

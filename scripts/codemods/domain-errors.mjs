@@ -17,11 +17,21 @@
 //     `new X(…)`, `instanceof X`, `toThrow(X)`, a type `: X`;
 //   - `new HttpException(body, HttpStatus.<NAME>[, options])` and the same
 //     with a numeric status, when the status has a domain error;
-//   - `.getResponse()` on a value it can see is one of those, to `.response`.
-// Anything else that names a Nest exception (an `HttpException` built with a
-// status it can't read, `instanceof HttpException`, `getStatus()`) is listed
-// for a hand fix, with its line, and left alone. Guards, pipes, middleware and
-// the filter keep Nest's exceptions: don't run it on them.
+//   - `x instanceof HttpException` to `isRefusal(x)`, which knows both.
+// A domain error keeps `getStatus()` and `getResponse()`, so code that reads
+// them needs no change. What it can't prove is listed for a hand fix with its
+// line and left alone: an `HttpException` built with a status it can't read,
+// another use of `HttpException`, and an exception class from another
+// `@nestjs/*` package (`ThrottlerException`).
+//
+// Convert every file together, as E2 does, not one service at a time: a
+// service in another file that catches this one's refusal by class
+// (`instanceof NotFoundException`) is renamed only when it is converted too,
+// and this codemod cannot see across files. The `instanceof` checks in the
+// files it converts are listed so each can be checked.
+//
+// Guards, pipes, middleware and the filter keep Nest's exceptions: don't run
+// it on them.
 
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -115,6 +125,26 @@ export function transform(text, fileName = "file.ts") {
       }
     }
   }
+  // Another `@nestjs/*` package's exception (`ThrottlerException`): listed,
+  // since its status has a domain error but its default words are its own.
+  for (const st of sf.statements) {
+    if (
+      ts.isImportDeclaration(st) &&
+      ts.isStringLiteral(st.moduleSpecifier) &&
+      /^@nestjs\/(?!common$)/.test(st.moduleSpecifier.text) &&
+      st.importClause?.namedBindings &&
+      ts.isNamedImports(st.importClause.namedBindings)
+    ) {
+      for (const el of st.importClause.namedBindings.elements) {
+        if (/Exception$/.test((el.propertyName ?? el.name).text)) {
+          note(
+            el,
+            `${st.moduleSpecifier.text}'s exception: throw the domain error for its status by hand`,
+          );
+        }
+      }
+    }
+  }
   if (local.size === 0) return { text, handFix, changed: false };
 
   const isDeclarationName = (node) =>
@@ -139,9 +169,6 @@ export function transform(text, fileName = "file.ts") {
     }
     return undefined;
   }
-
-  /** Identifiers that hold a converted exception, so `.getResponse()` on them is safe. */
-  const knownVars = new Set();
 
   function visit(node) {
     if (
@@ -171,16 +198,33 @@ export function transform(text, fileName = "file.ts") {
       note(node, "HttpException with a status the codemod can't read");
       for (const a of node.arguments ?? []) visit(a);
       return;
-    } else if (
+    }
+    if (
       ts.isIdentifier(node) &&
       local.has(node.text) &&
       !isDeclarationName(node)
     ) {
       const imported = local.get(node.text);
+      const p = node.parent;
+      const isInstanceof =
+        ts.isBinaryExpression(p) &&
+        p.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword &&
+        p.right === node;
+      if (imported === "HttpException" && isInstanceof) {
+        // `x instanceof HttpException` → `isRefusal(x)`, which knows both.
+        edits.push({
+          start: p.getStart(sf),
+          end: p.getEnd(),
+          text: `isRefusal(${p.left.getText(sf)})`,
+        });
+        used.add("isRefusal");
+        visit(p.left);
+        return;
+      }
       if (imported === "HttpException") {
         note(
-          node.parent,
-          "HttpException used other than `new HttpException(body, status)`",
+          p,
+          "HttpException used other than `new HttpException(body, status)` or `instanceof`",
         );
       } else {
         const target = CLASS_MAP[imported];
@@ -190,57 +234,12 @@ export function transform(text, fileName = "file.ts") {
           text: target,
         });
         used.add(target);
-        // `const e = new NotFoundException(…)` / `catch (e) { if (e instanceof …) }`
-        const p = node.parent;
-        if (
-          ts.isNewExpression(p) &&
-          ts.isVariableDeclaration(p.parent) &&
-          ts.isIdentifier(p.parent.name)
-        ) {
-          knownVars.add(p.parent.name.text);
-        }
-        if (
-          ts.isBinaryExpression(p) &&
-          p.operatorToken.kind === ts.SyntaxKind.InstanceOfKeyword
-        ) {
+        if (isInstanceof) {
           note(
             p,
-            "instanceof a converted class: check that the value can't still be a Nest exception from an unconverted caller",
+            "instanceof a converted class: check that its callee is converted in the same pass",
           );
         }
-      }
-    } else if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      (node.expression.name.text === "getResponse" ||
-        node.expression.name.text === "getStatus") &&
-      node.arguments.length === 0
-    ) {
-      const receiver = node.expression.expression;
-      const name = node.expression.name.text;
-      // `(e as NotFoundException).getResponse()`: the cast names a converted class.
-      let inner = receiver;
-      while (ts.isParenthesizedExpression(inner)) inner = inner.expression;
-      const castToConverted =
-        ts.isAsExpression(inner) &&
-        ts.isTypeReferenceNode(inner.type) &&
-        ts.isIdentifier(inner.type.typeName) &&
-        local.get(inner.type.typeName.text) in CLASS_MAP;
-      if (
-        name === "getResponse" &&
-        ((ts.isIdentifier(receiver) && knownVars.has(receiver.text)) ||
-          castToConverted)
-      ) {
-        edits.push({
-          start: node.expression.name.getStart(sf),
-          end: node.getEnd(),
-          text: "response",
-        });
-      } else {
-        note(
-          node,
-          `${name}() on a value that may now be a domain error (read \`.response\`; the status is the filter's)`,
-        );
       }
     }
     ts.forEachChild(node, visit);
@@ -363,6 +362,13 @@ function filesUnder(p) {
 }
 
 function main(argv) {
+  if (argv[0] === "--classes") {
+    // For the spec that holds these maps to the domain module.
+    process.stdout.write(
+      JSON.stringify([...new Set([...Object.values(CLASS_MAP), ...Object.values(STATUS_MAP)])].sort()),
+    );
+    return 0;
+  }
   if (argv[0] === "--stdin") {
     const { text, handFix } = transform(readFileSync(0, "utf8"), argv[1]);
     process.stdout.write(text);

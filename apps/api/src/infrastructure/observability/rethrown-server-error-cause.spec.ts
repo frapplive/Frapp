@@ -3,7 +3,6 @@ import { relative } from 'node:path';
 import * as common from '@nestjs/common';
 import * as ts from 'typescript';
 import * as domainErrors from '#domain/errors/domain-error';
-import { httpExceptionFor } from '../../interface/filters/domain-error-status';
 import {
   REPOSITORY_SRC_ROOT as SRC_ROOT,
   collectApiSources,
@@ -51,21 +50,19 @@ const SERVER_ERROR_EXCEPTIONS = new Set(
 );
 
 /**
- * The domain errors (#7760) that reach the filter as a 5xx, read off the
- * filter's own table, plus `InvariantError`, which reaches it as a 500. Each
+ * The domain errors (#7760) that reach the filter as a 5xx, read off their
+ * status table, plus `ServerError`, which reaches it as a 500. Each
  * takes its options second, as the Nest exceptions do.
  */
 for (const [name, value] of Object.entries(domainErrors)) {
   if (typeof value !== 'function') continue;
-  if (value === domainErrors.InvariantError) {
+  if (value === domainErrors.ServerError) {
     SERVER_ERROR_EXCEPTIONS.add(name);
     continue;
   }
   if (
     value.prototype instanceof domainErrors.DomainError &&
-    httpExceptionFor(
-      new (value as new () => domainErrors.DomainError)(),
-    ).getStatus() >= 500
+    new (value as new () => domainErrors.DomainError)().status >= 500
   ) {
     SERVER_ERROR_EXCEPTIONS.add(name);
   }
@@ -221,7 +218,7 @@ describe('5xx rethrown from a catch keeps its cause (#2131)', () => {
     expect([...SERVER_ERROR_EXCEPTIONS]).toEqual(
       expect.arrayContaining([
         'InternalFaultError',
-        'InvariantError',
+        'ServerError',
         'UnavailableError',
         'UpstreamError',
       ]),

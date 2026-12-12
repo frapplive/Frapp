@@ -3,11 +3,20 @@
  * plan 353; `spec/engineering.md` § 3).
  *
  * A service says *what* went wrong (the input is invalid, the caller may not,
- * the thing is gone) and never *how HTTP spells it*: the status lives in one
- * table in `AllExceptionsFilter` (`interface/filters/domain-error-status.ts`),
- * so the domain and application layers import nothing from Nest. Guards,
- * pipes, middleware and the filter sit at the HTTP edge and keep Nest's own
- * exceptions.
+ * the thing is gone) by the class it throws, and imports nothing from Nest.
+ * Each kind's status is one row of {@link DOMAIN_ERROR_STATUS}, so a service
+ * that reports a refusal as data reads it from the error; the filter builds
+ * the Nest exception the kind stands for (`interface/filters/
+ * domain-error-status.ts`) and answers with it. Guards, pipes, middleware and
+ * the filter sit at the HTTP edge and keep Nest's own exceptions.
+ *
+ * A domain error has the shape of a Nest `HttpException` (`status`,
+ * `getStatus()`, `getResponse()`, `initMessage()`), because code outside the
+ * filter reads that shape: `LoggingInterceptor` logs `err.status`, Sentry's
+ * Nest tracing treats an error with those three methods as control flow, not
+ * a failed span, and services that report a refusal as data call
+ * `getStatus()` and `getResponse()`. Tell a refusal apart with
+ * {@link isRefusal}, never `instanceof HttpException`, which misses it.
  *
  * Each class takes what the Nest exception it replaces took, so converting a
  * throw is a rename and an import swap:
@@ -22,8 +31,9 @@
  * `ApiErrorResponseDto` from the same `message` and `code`, which
  * `domain-error-parity.spec.ts` proves for every class.
  *
- * A broken assumption in our own code is not a refusal: throw
- * {@link InvariantError}, which reaches the client as a plain 500.
+ * A failure with no words for a member (a broken assumption, a read that
+ * failed) is not a refusal: throw {@link ServerError}, which reaches the
+ * client as a plain 500.
  */
 
 /** What a refusal carries: words, a list of words, or `{ code?, message, … }`. */
@@ -67,6 +77,24 @@ export const DOMAIN_ERROR_DESCRIPTION: Readonly<
   unavailable: 'Service Unavailable',
 };
 
+/**
+ * The status each kind reaches a client with, the one table of them. The
+ * filter's Nest exception for each kind must carry the same status, which
+ * `domain-error-parity.spec.ts` checks row by row.
+ */
+export const DOMAIN_ERROR_STATUS: Readonly<Record<DomainErrorKind, number>> = {
+  invalid_input: 400,
+  unauthenticated: 401,
+  not_allowed: 403,
+  not_found: 404,
+  conflict: 409,
+  gone: 410,
+  rate_limited: 429,
+  internal_fault: 500,
+  upstream: 502,
+  unavailable: 503,
+};
+
 export abstract class DomainError extends Error {
   /**
    * A getter, not a field: the base constructor reads it to fill in a
@@ -77,6 +105,13 @@ export abstract class DomainError extends Error {
   /** What the throw passed, unchanged. The filter builds the response from it. */
   readonly body: DomainErrorBody | undefined;
 
+  /**
+   * Whether the throw passed options. Nest takes its default description
+   * from a missing second argument only, so `{ cause }` leaves its body's
+   * `error` empty; {@link getResponse} keeps that quirk.
+   */
+  private readonly withOptions: boolean;
+
   constructor(body?: DomainErrorBody, options?: DomainErrorOptions) {
     super(
       messageOf(body),
@@ -84,22 +119,48 @@ export abstract class DomainError extends Error {
     );
     this.name = new.target.name;
     this.body = body;
+    this.withOptions = options !== undefined;
     if (!this.message) this.message = this.description;
   }
 
+  /** The status this refusal reaches a client with: {@link DOMAIN_ERROR_STATUS}. */
+  get status(): number {
+    return DOMAIN_ERROR_STATUS[this.kind];
+  }
+
+  /** As `HttpException.getStatus()`, for the readers of that shape. */
+  getStatus(): number {
+    return this.status;
+  }
+
   /**
-   * What a reader of a refusal reads where it read a Nest exception's
-   * `getResponse()`: words wrapped as `{ message, error }` and a missing body
-   * as `{ message: description }`, as Nest's exceptions build theirs. `errorCodeOf`, `errorMessagesOf`
-   * and `errorMessageOf` (`domain/utils/error-code.ts`) give the same answer
-   * from it as from the exception it replaced.
+   * As `HttpException.getResponse()`: the body Nest's exception for this kind
+   * would have built from the same arguments, so `errorCodeOf`,
+   * `errorMessagesOf` and `errorMessageOf` (`domain/utils/error-code.ts`)
+   * read a domain error exactly as they read the exception it replaced.
    */
-  get response(): DomainErrorBody {
-    if (this.body === undefined) return { message: this.description };
-    if (typeof this.body === 'string' || Array.isArray(this.body)) {
-      return { message: this.body, error: this.description };
+  getResponse(): DomainErrorBody {
+    const { body } = this;
+    // Nest has no 429 class; the services built it as a bare
+    // `HttpException`, which keeps its body as given.
+    if (this.kind === 'rate_limited') return body ?? this.description;
+    const description = this.withOptions ? undefined : this.description;
+    if (body === undefined) {
+      return { message: description, statusCode: this.status };
     }
-    return this.body;
+    if (typeof body === 'string' || Array.isArray(body)) {
+      return { message: body, error: description, statusCode: this.status };
+    }
+    return body;
+  }
+
+  /**
+   * As `HttpException.initMessage()`. Sentry's Nest integration looks for
+   * it, with the two above, to tell a refusal from a failure; the message is
+   * already set by the constructor.
+   */
+  initMessage(): void {
+    this.initMessage();
   }
 
   /** The words a reader sees when the throw gave none of its own. */
@@ -170,7 +231,7 @@ export class RateLimitedError extends DomainError {
 /**
  * Our own fault, with words the member should see: 500. Was
  * `InternalServerErrorException`. Its message is sent, so use it only for
- * words written for a member; a broken assumption is an {@link InvariantError}.
+ * words written for a member; a failure with no words for one is a {@link ServerError}.
  */
 export class InternalFaultError extends DomainError {
   get kind(): DomainErrorKind {
@@ -193,20 +254,43 @@ export class UnavailableError extends DomainError {
 }
 
 /**
- * A broken assumption in our own code: a registry wired twice, a provider
- * answer that can't happen, a value that should have been checked upstream.
- * Not a refusal, so it is not a {@link DomainError}: the filter treats it
- * like any other unexpected error, a 500 whose body says only "Internal
- * server error" while the message goes to the log and Sentry. It replaces
- * `throw new Error(…)` in `application/` and `interface/`, which lint bans,
- * so a reader can tell a known failure from a bug in the stack trace.
+ * Our own failure, with nothing to tell a member: a broken assumption (a
+ * registry wired twice, an answer that can't happen) or a read or write that
+ * failed where no refusal explains it. Not a refusal, so not a
+ * {@link DomainError}: the filter treats it like any other unexpected error,
+ * a 500 whose body says only "Internal server error" while the message goes
+ * to the log and Sentry. It replaces `throw new Error(…)` in `application/`
+ * and `interface/`, which lint bans, so the class says this was ours.
  */
-export class InvariantError extends Error {
+export class ServerError extends Error {
   constructor(message: string, options?: DomainErrorOptions) {
     super(
       message,
       options?.cause === undefined ? undefined : { cause: options.cause },
     );
-    this.name = 'InvariantError';
+    this.name = 'ServerError';
   }
+}
+
+/** A refusal with a status a client sees, Nest's or ours. */
+export interface Refusal {
+  getStatus(): number;
+  getResponse(): unknown;
+  readonly message: string;
+}
+
+/**
+ * True for a refusal: a {@link DomainError}, or a Nest `HttpException`,
+ * recognised by its shape because the domain imports nothing from Nest. Use
+ * it where a service tells another service's refusal from a failure; an
+ * `instanceof HttpException` there misses every domain error.
+ */
+export function isRefusal(error: unknown): error is Refusal {
+  if (error instanceof DomainError) return true;
+  if (!(error instanceof Error)) return false;
+  const candidate = error as Partial<Record<keyof Refusal, unknown>>;
+  return (
+    typeof candidate.getStatus === 'function' &&
+    typeof candidate.getResponse === 'function'
+  );
 }

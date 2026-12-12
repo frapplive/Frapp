@@ -40,7 +40,7 @@ import {
   type AskHistoryVerdict,
 } from './ask-history-access.service';
 import { readsOfOldAnswer, type AskHistoryRead } from './ask-history-reads';
-import { InvariantError } from '#domain/errors/domain-error';
+import { ServerError } from '#domain/errors/domain-error';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -623,7 +623,7 @@ export class AskHistoryService implements OnModuleInit {
       if (page.length < SWEEP_PAGE) break;
     }
     if (failed > 0) {
-      throw new InvariantError(
+      throw new ServerError(
         `Ask History reconcile failed for ${failed} chapter page(s); ${takenOutCount} answers taken out`,
       );
     }
