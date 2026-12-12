@@ -17,7 +17,11 @@
 //    (verify-served-commit.mjs). If it never does, drop the tag, so the
 //    failed revision answers nowhere, and stop: the old revision is still
 //    serving.
-// 5. Move all traffic to the new revision, dropping the tag. The workflow's
+// 5. Walk the candidate as a signed-in member and officer of the made-up
+//    deploy-walk chapter (deploy-walk.mjs, #7640): an app open, a message
+//    sent, read back and deleted, and a permission each way. A failure drops
+//    the tag and stops, as in 4.
+// 6. Move all traffic to the new revision, dropping the tag. The workflow's
 //    next step checks the API host serves the commit.
 //
 // ── The `known-good` tag (#7641) ────────────────────────────────────────────
@@ -62,8 +66,9 @@
 // Env inputs (all required): GCP_PROJECT_ID, GCP_REGION, CLOUD_RUN_SERVICE,
 // CLOUD_RUN_RUNTIME, CLOUD_RUN_DEPLOYER, CLOUD_RUN_PROVIDER,
 // CLOUD_RUN_MIN_INSTANCES, CLOUD_RUN_MAX_INSTANCES, API_HEALTHCHECK_URL (the
-// API's public `/health`, from Infisical), IMAGE_REF (a digest reference), DEPLOY_SHA, and
-// ENV_BASELINE (the names recorded before the Infisical injection). Optional: SERVICE_LABEL, GITHUB_OUTPUT (gets `url=`
+// API's public `/health`, from Infisical), IMAGE_REF (a digest reference), DEPLOY_SHA,
+// ENV_BASELINE (the names recorded before the Infisical injection), and, for
+// the walk, SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (Infisical's too). Optional: SERVICE_LABEL, GITHUB_OUTPUT (gets `url=`
 // and `revision=`).
 //
 // Unit tests: `scripts/ci/__tests__/deploy-cloud-run.test.mjs`.
@@ -77,6 +82,7 @@ import { parseEnvBaseline } from "./lib/vercel-build-env.mjs";
 import { fetchWithRetry } from "./lib/http.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
 import { createClock, pollUntilTerminal } from "./lib/polling.mjs";
+import { runDeployWalk } from "./deploy-walk.mjs";
 import { verifyServedCommit } from "./verify-served-commit.mjs";
 
 /** The tag a new revision answers on before it takes traffic. */
@@ -95,6 +101,21 @@ export function candidateHealthUrl(healthUrl) {
   url.hostname = `${CANDIDATE_TAG}.${url.hostname}`;
   return url.toString();
 }
+/**
+ * The walk the deploy runs on the candidate by default: deploy-walk.mjs with
+ * the job's Supabase project. Resolves on a pass; throws on a failure.
+ */
+export function defaultWalk({ apiOrigin, env = process.env, label, logger }) {
+  const supabaseUrl = env.SUPABASE_URL;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceRoleKey) {
+    return Promise.reject(
+      new Error("The deploy walk needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY from this environment's Infisical."),
+    );
+  }
+  return runDeployWalk({ apiOrigin, supabaseUrl, serviceRoleKey, label: `${label} walk`, logger });
+}
+
 /** The port the API listens on (apps/api/Dockerfile `EXPOSE`). */
 const CONTAINER_PORT = 3001;
 // The deployed commit, under its name and its pre-#5378 one (deployed-commit.ts).
@@ -402,6 +423,7 @@ export async function deployCloudRun({
   clock = createClock(),
   logger = console,
   verify = verifyServedCommit,
+  walk = defaultWalk,
   resolveHost = (host) => lookup(host),
   now = Date.now,
 }) {
@@ -466,17 +488,25 @@ export async function deployCloudRun({
     const written = await getService({ name, token, fetchImpl });
     const candidate = (written?.trafficStatuses ?? []).find((status) => status.tag === CANDIDATE_TAG);
     if (candidate?.revision !== revision) throw new Error(`Cloud Run reports no ${CANDIDATE_TAG} tag on ${revision}.`);
-    const checked = await verify({ healthUrl: candidateUrl, sha, label: `${label} ${CANDIDATE_TAG}`, clock, logger });
-    if (checked.status !== "success") {
-      // Drop the tag, so the failed revision, which holds every secret, stops
-      // answering on the public candidate host. Best effort: the run fails anyway.
+    // Drop the tag, so a failed revision, which holds every secret, stops
+    // answering on the public candidate host, then stop with traffic where it
+    // is. Best effort: the run fails anyway.
+    const refuse = async (message) => {
       const untagged = { ...body, traffic: traffic.filter((target) => target.tag !== CANDIDATE_TAG), etag: written.etag };
       try {
         await writeService({ name, body: untagged, token, what: `Dropping the ${CANDIDATE_TAG} tag`, fetchImpl, clock, logger });
       } catch (error) {
         logger.log?.(`[${label}] Could not drop the ${CANDIDATE_TAG} tag (${error.message}); it moves at the next deploy.`);
       }
-      throw new Error(`${checked.message} Traffic was not moved: the previous revision still serves.`);
+      throw new Error(`${message} Traffic was not moved: the previous revision still serves.`);
+    };
+    const checked = await verify({ healthUrl: candidateUrl, sha, label: `${label} ${CANDIDATE_TAG}`, clock, logger });
+    if (checked.status !== "success") await refuse(checked.message);
+    // Only once it serves the commit: a walk of the wrong build proves nothing.
+    try {
+      await walk({ apiOrigin: new URL(candidateUrl).origin, env, label, logger });
+    } catch (error) {
+      await refuse(error.message);
     }
     // The same service with only the traffic changed. The template still
     // names this revision, so no new one is made, and the etag refuses the

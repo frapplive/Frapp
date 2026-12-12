@@ -50,11 +50,13 @@ export class SupabaseChapterRepository implements IChapterRepository {
   async isAnalyticsOptedOut(id: string): Promise<boolean> {
     const { data, error } = await this.supabase
       .from('chapters')
-      .select('analytics_opt_out')
+      .select('analytics_opt_out, synthetic')
       .eq('id', id)
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
-    return data?.analytics_opt_out ?? false;
+    // A synthetic chapter (#7640) is opted out whatever its column says; the
+    // database refuses one that isn't, and this holds if that ever changes.
+    return (data?.analytics_opt_out ?? false) || (data?.synthetic ?? false);
   }
 
   async findCouncilBySchoolAndType(
@@ -117,6 +119,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
           // The recap is a chapter's week in Activity, which serves the
           // chapter kind only (#5933): a council has nothing to recap.
           .eq('kind', 'chapter')
+          .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to),
       { pageSize: BIRTHDAY_CHANNEL_PAGE },
@@ -138,6 +141,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
             withCount ? { count: 'exact' } : undefined,
           )
           .not('birthday_channel_id', 'is', null)
+          .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to),
       { pageSize: BIRTHDAY_CHANNEL_PAGE },

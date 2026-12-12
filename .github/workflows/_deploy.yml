@@ -804,12 +804,15 @@ jobs:
       # GitHub's OIDC token, no key; the access token goes to a file the step
       # deletes. Both scripts run from the trusted copy, so a deploy of a commit
       # from before them still has them. After the migrations, on every real
-      # run but a production migrations-only one.
+      # run but a production migrations-only one. Before traffic moves, the
+      # candidate is walked as a signed-in member and officer of the made-up
+      # deploy-walk chapter (deploy-walk.mjs, #7640), with the SUPABASE_URL
+      # and SUPABASE_SERVICE_ROLE_KEY the Infisical injection put in the env.
       - name: Deploy the API to Cloud Run
         id: cloud-run
         if: (inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && !inputs.dry_run && inputs.scope != 'migrations-only')
-        # Usually under 5: the push, the new revision, its check and the
-        # traffic move. Each write's own bound is 10 and each check's 5, but
+        # Usually under 5: the push, the new revision, its check, the walk
+        # (at most 2) and the traffic move. Each write's own bound is 10 and each check's 5, but
         # one that slow means something is wrong, so this stops it first.
         timeout-minutes: 20
         env:

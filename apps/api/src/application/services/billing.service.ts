@@ -290,6 +290,12 @@ export class BillingService {
     chapter: Chapter,
     customerEmail: string,
   ): Promise<string> {
+    // A synthetic chapter (#7640) is never billed. The database refuses its
+    // `stripe_customer_id` too, but only after Stripe made the customer, so
+    // this stops it before the call.
+    if (chapter.synthetic) {
+      throw new BadRequestException('This chapter cannot be billed.');
+    }
     const customerId = await this.billingProvider.createCustomer(
       customerEmail,
       chapter.name,

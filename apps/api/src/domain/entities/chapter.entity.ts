@@ -89,6 +89,11 @@ export interface Chapter {
   // false` in the database — optional here only because the narrower
   // projections don't select it, same as the columns above.
   analytics_opt_out?: boolean;
+  // #7640: a made-up chapter that exists only for a machine (the deploy
+  // walk). Left out of every cross-chapter list, count and sweep, never
+  // billed, never in analytics (20261212010159_deploy_walk_chapter.sql).
+  // `not null default false`; optional for the narrower projections.
+  synthetic?: boolean;
   // #349: set by `RbacService.flagIfPresidentRemoved` when the member holding
   // the wildcard-carrying President role is removed or their account is
   // anonymized outside a voluntary `transfer_presidency`. Cleared atomically
