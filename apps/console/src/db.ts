@@ -77,6 +77,9 @@ export function withoutTlsSettings(databaseUrl: string): string {
   return url.toString();
 }
 
+/** A statement as the egress meter names it (db-egress.ts): its first words, spaces folded, worked out once per statement. */
+export const labelOf = (text: string): string => text.slice(0, 400).replace(/\s+/g, " ").trim().slice(0, 80);
+
 /** The socket a `pg` client reads from, once connected (TLS included): `pg` keeps it as `connection.stream`. */
 const socketOf = (client: pg.ClientBase): NodeJS.EventEmitter | null => {
   const stream = (client as unknown as { connection?: { stream?: unknown } }).connection?.stream;
@@ -131,7 +134,7 @@ export function connect(
    */
   const onConnection = async <T>(work: (client: pg.PoolClient) => Promise<T>, statement: string | null = null): Promise<T> => {
     const client = await acquire();
-    if (statement !== null) running.set(client, statement);
+    if (statement !== null && received) running.set(client, labelOf(statement));
     else running.delete(client);
     let lost: Error | undefined;
     const heard = (error: Error) => {

@@ -186,6 +186,11 @@ describe("saved state", () => {
     expect((await refreshItems(db, after(4, 3), { saved, numbers: [500, 102] })).sort()).toEqual([102, 500]);
     await same(after(4, 3));
 
+    // An agent on #102 works on the branch of #402, which closes #500, not #102: the branch ties them, so #402 moves too.
+    await session(db, 102, after(4, 4), "claude/loose");
+    await refreshItems(db, after(4, 4), { saved, numbers: [102] });
+    await same(after(4, 4));
+
     // Nothing named: only what the clock moved. The agent on #300 has been gone the live time, so #400 is worked out again.
     await refreshItems(db, after(4, 30), { saved, numbers: [] });
     await same(after(4, 30));

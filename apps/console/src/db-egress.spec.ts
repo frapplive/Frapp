@@ -19,7 +19,7 @@ describe("the egress meter", () => {
     const db = await testDatabase();
     open.push(db);
     const meter = createEgressMeter();
-    meter.received(40 * MB, "select   *\n from console.github_items i");
+    meter.received(40 * MB, statementLabel("select   *\n from console.github_items i"));
     meter.received(2 * MB, null);
     await meter.flush(db, NOON);
     meter.received(8 * MB, "select * from console.github_items i");

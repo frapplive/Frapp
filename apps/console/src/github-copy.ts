@@ -233,21 +233,31 @@ export async function storeItems(
 }
 
 /**
- * Works out `text_blockers` for rows stored before it was (#7776), a few hundred at a time; the console runs it once at
- * boot. Returns how many were filled. Until a row is, its readers read its body instead (work.ts `BLOCK_COLUMNS`).
+ * Works `text_blockers` out again for every open issue (#7776), a few hundred at a time, and writes the ones that differ;
+ * the console runs it once at boot. Every row, not only the empty ones: a build from before the column stores bodies
+ * without it, so a row it changed would otherwise keep numbers its body no longer says. Until a row is filled, its readers
+ * read its body instead (work.ts `BLOCK_COLUMNS`). Returns how many were written.
  */
 export async function fillTextBlockers(db: Db): Promise<number> {
-  let filled = 0;
+  let written = 0;
+  let after = 0;
   for (;;) {
-    const { rows } = await db.query<{ number: number; title: string; body: string | null }>(
-      "select number, title, body from console.github_items where text_blockers is null order by number limit 200",
+    const { rows } = await db.query<{ number: number; title: string; body: string | null; text_blockers: number[] | null }>(
+      "select number, title, body, text_blockers from console.github_items where number > $1 and (state = 'open' or text_blockers is null) order by number limit 200",
+      [after],
     );
-    if (rows.length === 0) return filled;
+    if (rows.length === 0) return written;
+    after = rows[rows.length - 1]!.number;
+    const differ = rows.flatMap((row) => {
+      const named = textBlockers(row.title, row.body);
+      return row.text_blockers !== null && JSON.stringify(row.text_blockers) === JSON.stringify(named) ? [] : [{ number: row.number, named }];
+    });
+    if (differ.length === 0) continue;
     await db.query(
       "update console.github_items i set text_blockers = x.named from jsonb_to_recordset($1::jsonb) as x(number integer, named jsonb) where i.number = x.number",
-      [JSON.stringify(rows.map((row) => ({ number: row.number, named: textBlockers(row.title, row.body) })))],
+      [JSON.stringify(differ)],
     );
-    filled += rows.length;
+    written += differ.length;
   }
 }
 
@@ -701,10 +711,11 @@ export function createGithubCopy({
       pending.queue = false;
       if (pulls.length + shas.length === 0 && !queue) return;
       detailsReadAt = performance.now();
-      const { retryAt, changed: moved } = await details.readNamed(pulls, shas, queue);
+      const { retryAt, changed: moved, health } = await details.readNamed(pulls, shas, queue);
       allowanceBack(retryAt);
-      // Only what a page would draw differently is news: a check delivery that confirms what is stored tells nobody.
-      if (moved.length) tell({ items: false, numbers: moved });
+      // Only what a page would draw differently is news: a check delivery that confirms what is stored tells nobody. A read
+      // that failed, or that cleared a failure, moves Health's line, which the same announce reaches.
+      if (moved.length || health) tell({ items: false, numbers: moved });
     });
   /** Gathers what a delivery named, and settles when it has been read. */
   const readDetails = ({ pulls, shas, queue }: Pick<Named, "pulls" | "shas" | "queue">): Promise<void> => {

@@ -10,7 +10,7 @@
  * Health line says it is an estimate.
  */
 
-import type { Db } from "./db.js";
+import { labelOf, type Db } from "./db.js";
 
 /** A day over this is amber on Health: 150 MB a day leaves headroom under the free plan's 5.5 GB a month. */
 export const EGRESS_WARN_BYTES = 150 * 1024 * 1024;
@@ -33,7 +33,7 @@ export interface EgressTop {
 }
 
 export interface EgressMeter {
-  /** Called by db.ts with each chunk a connection received, and the statement it was running then (null between statements). */
+  /** Called by db.ts with each chunk a connection received, and the label of the statement it was running then (`statementLabel`; null between statements). */
   received(bytes: number, statement: string | null): void;
   /** Adds what was counted since the last flush into today's row. A failed write keeps the bytes for the next one. */
   flush(db: Db, now: Date): Promise<void>;
@@ -42,9 +42,7 @@ export interface EgressMeter {
 }
 
 /** A statement as the meter names it: its first words, spaces folded, so the same query with other values is one name. */
-export function statementLabel(text: string): string {
-  return text.replace(/\s+/g, " ").trim().slice(0, 80);
-}
+export const statementLabel = labelOf;
 
 /** The UTC day a moment falls on, as Postgres takes a date. */
 const dayOf = (now: Date) => now.toISOString().slice(0, 10);
@@ -55,7 +53,7 @@ export function createEgressMeter(): EgressMeter {
   return {
     received(bytes, statement) {
       pending += bytes;
-      const label = statement === null ? "(between statements)" : statementLabel(statement);
+      const label = statement ?? "(between statements)";
       const key = byLabel.has(label) || byLabel.size < LABELS_MOST ? label : OTHER;
       byLabel.set(key, (byLabel.get(key) ?? 0) + bytes);
     },
@@ -129,6 +127,6 @@ export function egressSummary(days: readonly EgressDay[], top: readonly EgressTo
   const most = top.slice(0, 3).map((one) => `${one.label} (${bytesWords(one.bytes)})`);
   return {
     state,
-    value: `${parts.join(" · ")}. Estimate counted here; warns at ${bytesWords(EGRESS_WARN_BYTES)} a day, the free plan allows about ${bytesWords(EGRESS_LIMIT_BYTES)}.${most.length ? ` Most since the console started: ${most.join("; ")}` : ""}`,
+    value: `${parts.join(" · ")}. Estimate counted here; warns at ${bytesWords(EGRESS_WARN_BYTES)} a day, the free plan allows about ${bytesWords(EGRESS_LIMIT_BYTES)} a day.${most.length ? ` Most since the console started: ${most.join("; ")}` : ""}`,
   };
 }

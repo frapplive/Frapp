@@ -24,7 +24,7 @@ import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type Standing
 import { stuckSaved, type StuckSaved } from "./item-now.js";
 import { stuckNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
-import { FACT_COLUMNS, factsOf, isByHand, isPriority, openBlockers, plainTitle, type FactRecord, type Label } from "./work.js";
+import { blockable, FACT_COLUMNS, factsOf, isByHand, isPriority, openBlockers, plainTitle, type FactRecord, type Label } from "./work.js";
 
 /** How far back something has to have moved for its epic to be active. */
 export const ACTIVE_DAYS = 7;
@@ -261,7 +261,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
   // What still blocks each open issue (facts.ts `blockedBy`), read in one more query whatever the tree holds.
   const blocked = await openBlockers(
     db,
-    rows.filter((row) => row.state === "open").map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by, named: row.text_blockers })),
+    rows.filter((row) => row.state === "open").map(blockable),
   );
 
   const pullsOn = new Map<number, Pull[]>();

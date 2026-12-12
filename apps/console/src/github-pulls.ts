@@ -216,7 +216,7 @@ export interface PullDetails {
    * `pass` otherwise, and also says which pull requests a page would now draw differently (`changed`, #7776): a check
    * delivery that only confirms what is stored names none, so nothing is announced for it.
    */
-  readNamed(numbers: readonly number[], shas: readonly string[], queue: boolean): Promise<{ retryAt: Date | null; changed: number[] }>;
+  readNamed(numbers: readonly number[], shas: readonly string[], queue: boolean): Promise<{ retryAt: Date | null; changed: number[]; health: boolean }>;
 }
 
 /** What one stored row says that a page draws (#7776): the facts `read` compares before and after, so an unchanged read is no news. */
@@ -349,9 +349,12 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         trouble ??= `Reviews were not read: ${refusal(error)}`;
       }
     }
+    // A Stitch lane stored now is news to the page that shows it, whatever else moved.
+    let laneRead = false;
     if (held.author_login === STITCH_LOGIN && held.stitch_sha !== sha) {
       try {
         await readStitch(number, sha);
+        laneRead = true;
       } catch (error) {
         trouble ??= `Stitch files were not read: ${refusal(error)}`;
       }
@@ -384,7 +387,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
       review,
     };
     // A row that was never stored has its head null, so its first read is always news.
-    const changed = !sameShown(held, shown);
+    const changed = laneRead || !sameShown(held, shown);
 
     await db.query(
       "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, mergeable_pending, auto_merge, " +
@@ -467,9 +470,15 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
   };
 
   /** Runs `work`, and writes how it went where Health reads it. */
+  // What Health's "Pull request details" line said after the last read, so a read that changes it is told (#7776).
+  let lastSaid: string | null = null;
+  const said = (words: string | null) => {
+    lastSaid = words;
+  };
   const recorded = async (what: string, work: () => Promise<string | null>): Promise<Date | null> => {
     try {
       const trouble = await work();
+      said(trouble?.slice(0, 500) ?? null);
       await db.query(
         "update console.github_sync set pulls_read_at = $1::timestamptz, pulls_error = $2::text, pulls_error_at = case when $2::text is null then null else $1::timestamptz end",
         [now(), trouble?.slice(0, 500) ?? null],
@@ -478,6 +487,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       log(JSON.stringify({ event: "github_pulls_failed", what, reason }));
+      said(`${what}: ${reason}`.slice(0, 500));
       await db.query("update console.github_sync set pulls_error = $1, pulls_error_at = $2", [`${what}: ${reason}`.slice(0, 500), now()]).catch(() => {});
       return error instanceof GithubRefused ? error.retryAt : null;
     }
@@ -505,6 +515,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
       }),
     readNamed: async (numbers, shas, queue) => {
       const changed = new Set<number>();
+      const saidBefore = lastSaid;
       const retryAt = await recorded("Reading a pull request after a delivery", async () => {
         const named = new Set(numbers);
         if (shas.length > 0) {
@@ -538,7 +549,8 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         }
         return (queue ? await readQueue((moved) => moved.forEach((number) => changed.add(number))) : null) ?? trouble;
       });
-      return { retryAt, changed: [...changed].sort((a, b) => a - b) };
+      const health = lastSaid !== saidBefore;
+      return { retryAt, changed: [...changed].sort((a, b) => a - b), health };
     },
   };
 }

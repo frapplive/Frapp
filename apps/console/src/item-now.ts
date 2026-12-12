@@ -61,8 +61,9 @@ const ITEM_SELECT = `select i.number, i.is_pull, i.title, i.state, i.state_reaso
 
 /**
  * Every row as facts.ts and the Stuck list say it now: open issues and pull requests, and closed ones changed in the
- * last day. With `numbers`, only those and what moves with them (#7776): the pull requests that close them, and the
- * issues a named pull request closes, since who is on one is read across the pair (fixes.ts `fixViews`). `fixes` is
+ * last day. With `numbers`, only those and what moves with them (#7776): the pull requests that close them or whose
+ * branch a session on them names, and the issues a named pull request closes, since who is on one is read across them
+ * (fixes.ts `fixViews`). `fixes` is
  * the Stuck list's fix of each, when the caller already read it.
  */
 export async function itemsNow(db: Db, now: Date, { numbers = null, fixes: given }: { numbers?: readonly number[] | null; fixes?: Map<number, StuckFix> } = {}): Promise<ItemNow[]> {
@@ -74,7 +75,9 @@ export async function itemsNow(db: Db, now: Date, { numbers = null, fixes: given
       : db.query<ItemRecord>(
           `${ITEM_SELECT} and (i.number = any($2::int[]) ` +
             "or i.number in (select c.n::int from console.github_items n, jsonb_array_elements_text(n.closes) c(n) where n.number = any($2::int[]) and n.is_pull) " +
-            "or (i.is_pull and i.closes <> '[]'::jsonb and exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($2::int[]))))",
+            "or (i.is_pull and i.closes <> '[]'::jsonb and exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($2::int[]))) " +
+            // A session ties itself to a pull request by its branch too (fixes.ts `fixFacts`), whatever the pull request closes.
+            "or (i.is_pull and p.head_ref in (select s.branch from console.agent_sessions s where s.working_on = any($2::int[]) and s.branch is not null)))",
           [since, [...new Set(numbers)]],
         ),
     given ? Promise.resolve(given) : stuckFixes(db, now),

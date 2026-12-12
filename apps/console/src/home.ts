@@ -44,7 +44,7 @@ import { agentsSeen } from "./agent-door.js";
 import { rowsOf, withWork, type WorkingAgent } from "./agent-talk.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
-import { isReadyToMerge, START_WORD } from "./facts.js";
+import { isReadyToMerge, START_WORD, STATE_LABEL } from "./facts.js";
 import { once } from "./timing.js";
 import { openGaps, stoppedKeys, waitsOnPerson, type Gap } from "./gaps.js";
 import { newTodayUnfiled, type SentryError } from "./sentry.js";
@@ -173,9 +173,12 @@ type AllWaiting = Pick<Waiting, "copied" | "readAt" | "anyIncident" | "stoppedGa
  * `theirs` and the kinds below keep, read instead of every open issue; the same rules then decide on what comes back,
  * so it cannot change a row.
  */
+const labelled = (name: string) => `i.labels @> '${JSON.stringify([{ name }])}'::jsonb`;
+// Each test here must stay a superset of the rule it stands for (work.ts `isByHand` and `HUMAN`, facts.ts `stateOf`, `theirs`
+// below): an issue it leaves out never reaches the rule. home.spec.ts checks the two agree.
 const MIGHT_WAIT =
-  "i.labels @> '[{\"name\": \"incident\"}]'::jsonb or ((i.labels @> '[{\"name\": \"human\"}]'::jsonb or i.labels @> '[{\"name\": \"triage\"}]'::jsonb " +
-  "or i.title ilike '%[human]%') and (exists (select 1 from jsonb_array_elements_text(i.assignees) a where lower(a) = $1) or ($2 and i.assignees = '[]'::jsonb)))";
+  `${labelled("incident")} or ((${labelled("human")} or ${labelled(STATE_LABEL.triage)} or i.title ilike '%[human]%') ` +
+  "and (exists (select 1 from jsonb_array_elements_text(i.assignees) a where lower(a) = $1) or ($2 and i.assignees = '[]'::jsonb)))";
 
 async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
   const [issues, pulls, agents, read, gaps, stalls, errors, accounts] = await Promise.all([

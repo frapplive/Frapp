@@ -695,7 +695,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
         ]),
     row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
-  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by, named: row.text_blockers }]);
+  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [blockable({ ...row, number })]);
   const labels = names(row.labels);
   const held = !row.is_pull && labels.includes("parked");
   const hold = held ? await holdOf(db, number) : null;
