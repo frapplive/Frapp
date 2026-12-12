@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router";
 
 import { answerOf, postForm, ReadFailed } from "../api.js";
 import { Button } from "../kit/button.js";
-import { NO_ANSWER, TIMED_OUT, usePress } from "../kit/press.js";
+import { confirmed, usePress } from "../kit/press.js";
 import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
 import { carryLine, useDialogHistory } from "../kit/dialog-history.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -53,7 +53,9 @@ function useDialogPress() {
         try {
           answer = await answerOf<ConnectAnswer>(await postForm(path, fields, signal));
         } catch {
-          answer = { problem: `${nothing} ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+          // No answer: settled by the press's one-time value (#7787), and a refusal only once that confirms one.
+          const settled = await confirmed(signal);
+          answer = settled.ok ? { notice: settled.words ?? "Saved." } : { problem: `${nothing} ${settled.words}` };
         }
         got.answer = answer;
         void client.invalidateQueries({ queryKey: HEALTH_KEY });
@@ -62,8 +64,8 @@ function useDialogPress() {
       { quiet: true },
     );
     if (!outcome) return null;
-    // Out of time before any answer: the layer's own words.
-    return got.answer ?? { problem: `${nothing} ${outcome.ok ? NO_ANSWER : outcome.words}` };
+    // A send that threw past its own catch: the layer's own words.
+    return got.answer ?? (outcome.ok ? { notice: outcome.words ?? "Saved." } : { problem: `${nothing} ${outcome.words}` });
   };
   return { send, pending: press.pending };
 }

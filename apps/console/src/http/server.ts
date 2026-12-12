@@ -93,7 +93,7 @@ import { createConnections, type KeySource, type Provider, type SentrySource } f
 import { connectAction, connectionLines } from "./connect-data.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
-import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
+import { claimOnce, onceState, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed, type JsonSaid } from "../once.js";
 import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
 import { MANIFEST_PATH, MARK_512_PATH, MARK_MASKABLE_PATH, webManifest } from "./web-manifest.js";
 import { createOpens, parseOpens, type Opens } from "../opens.js";
@@ -414,6 +414,8 @@ export function createApp(options: AppOptions) {
     if (meter) meter.page = type.startsWith("text/html") || type.startsWith("application/json");
     const location = headers.Location;
     if (typeof location === "string") sentLocation.set(response, location);
+    // A claimed write's JSON answer: whether it said a problem (once.ts `outcomeOf`, #7787). Every route answers through here.
+    if (type.startsWith("application/json") && typeof body === "string" && claims.has(response.req)) sentJson.set(response, jsonSaid(body));
     response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...(meter ? { "Server-Timing": serverTiming(meter) } : {}), ...headers });
     // Only a page that was asked for by address fetches itself again when something changes (script.ts): one
     // that answers a form would be asked for again with a GET its address may not answer, or answer differently.
@@ -421,8 +423,19 @@ export function createApp(options: AppOptions) {
     response.end(response.req.method === "HEAD" ? undefined : fetchable);
   }
 
+  /** Whether a JSON answer's body said a `problem`: a refusal, or done. */
+  const jsonSaid = (body: string): JsonSaid => {
+    try {
+      const said = JSON.parse(body) as unknown;
+      return typeof said === "object" && said !== null && Boolean((said as { problem?: unknown }).problem) ? "problem" : "done";
+    } catch {
+      return null;
+    }
+  };
   /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
   const sentLocation = new WeakMap<ServerResponse, string>();
+  /** What a JSON answer said, for the form's one-time value (once.ts `outcomeOf`): a write answered 2xx with no `problem` was done (#7787). */
+  const sentJson = new WeakMap<ServerResponse, JsonSaid>();
   /** An answer in JSON: a React page's read, or its write. */
   const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => send(response, status, JSON.stringify(body), headers, "application/json");
   /**
@@ -789,6 +802,11 @@ export function createApp(options: AppOptions) {
     }
     // How a write ended, for a React page that a server write redirected to (notice.ts; Health › Overview after Disconnect).
     if (reading && path === "/notice.json") return json(response, 200, { notice: await noticeOf(db, url.searchParams) });
+    // Where a press's one-time value stands, for a press whose answer is slow or lost (once.ts `onceState`, #7787). The person's own values only.
+    if (reading && path === "/once.json") {
+      const state = await onceState(db, found.session.githubId, url.searchParams.get("value") ?? "", now);
+      return send(response, 200, JSON.stringify({ state }), { "Cache-Control": "no-store" }, "application/json");
+    }
     const healthRead = reading ? healthJson(request, response, found.session, url) : null;
     if (healthRead) return healthRead;
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
@@ -1595,8 +1613,9 @@ export function createApp(options: AppOptions) {
         response.destroy();
       } else if (error instanceof Replayed) {
         // The same form again: where the first one went, saying it was already done. A React page's write asks for JSON.
-        if (wantsJson(request)) json(response, 200, { again: true, href: error.location });
-        else redirect(response, again(error.location));
+        // A first that said nowhere (a React page's write, #7787) leaves the page where it is.
+        if (wantsJson(request)) json(response, 200, { again: true, ...(error.location ? { href: error.location } : {}) });
+        else redirect(response, again(error.location ?? "/"));
       } else if (error instanceof StillWorking || error instanceof OutcomeUnknown) {
         if (wantsJson(request)) json(response, 409, { problem: error.message });
         else send(response, 409, messagePage(error instanceof StillWorking ? "Already sent" : "Sent before", error.message));
@@ -1613,7 +1632,7 @@ export function createApp(options: AppOptions) {
     // The form's one-time value, settled now that its work has ended, however the answer reached the browser, or did not.
     const claimed = claims.get(request);
     if (claimed) {
-      const outcome = outcomeOf({ headersSent: response.headersSent, status: response.statusCode, location: sentLocation.get(response) ?? null });
+      const outcome = outcomeOf({ headersSent: response.headersSent, status: response.statusCode, location: sentLocation.get(response) ?? null, json: sentJson.get(response) ?? null });
       // A failure here leaves the row pending: a repeat waits, and after two minutes is told to look first.
       await detached(() => claimed.finish(outcome)).catch((error: unknown) => log(JSON.stringify({ event: "once_failed", reason: (error as Error).message })));
     }

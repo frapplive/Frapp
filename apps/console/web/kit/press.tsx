@@ -1,47 +1,65 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { bindOnce, newOnce } from "../api.js";
+import { bindOnce, getJson, newOnce } from "../api.js";
 import { Toasts, type Toast } from "./toasts.js";
 
 /**
  * One press layer for every console page (#7647). A press is sent at once and runs on its own: its own button alone shows
  * it is on its way, every other button stays live, and several presses run side by side (three Builds in a row go out
- * together). A small tray in the corner says what each one is doing: Sending, then Sent (which fades), or Not sent with
- * Retry. A press belongs to the provider around the pages, not to the page it was pressed on, so leaving the page does
+ * together). A press belongs to the provider around the pages, not to the page it was pressed on, so leaving the page does
  * not lose it and its toast still reports how it ended.
  *
+ * Every press is optimistic (#7787, Paul 2026-12-11: "if it fails, just tell me when we have confirmation it fails"). Its
+ * toast says Sent the moment it is pressed, and fades. It says Not sent, with Retry, only on a confirmed failure: the
+ * console answered with a refusal, or its one-time value shows the press never landed. A slow answer is not a failure.
+ * After `CHECK_AFTER_MS` with no answer, or when the post throws (a dropped connection, a sleeping tab), the layer asks
+ * the console where the press's value stands (`GET /once.json`, src/once.ts `onceState`), backing off, alongside any late
+ * answer, and the first to settle it wins: done ends it quietly; never received, once `GIVE_UP_MS` has passed, is Not
+ * sent; a failure partway, or no way to tell, is a neutral line with no Retry, since it may have run.
+ *
  * No lock is needed for safety. A press's post carries one one-time value (api.ts `postForm`), kept across its Retry, so
- * the server does it once however often it arrives (src/once.ts): a retry of a press that ran out of time here but was
- * done there is answered "already sent". A new press is a new value. A second press on the very same key while that
- * key is in flight is ignored.
+ * the server does it once however often it arrives (src/once.ts). A new press is a new value. A second press on the very
+ * same key while that key is in flight is ignored.
  */
 
 /**
  * How a press ended: done, with the server's words when it said any, or not done, with why. `retry: false` when sending
- * it again cannot help (the server asked a question the page answers in place).
+ * it again cannot help (the server asked a question the page answers in place). `unconfirmed`: it was sent, but the
+ * console could not say how it ended; a page treats it as done, and the tray says to look.
  */
-export type Outcome = { ok: true; words?: string | null } | { ok: false; words: string; retry?: false };
+export type Outcome = { ok: true; words?: string | null; unconfirmed?: true } | { ok: false; words: string; retry?: false };
 /**
- * What a press sends. It gets the press's abort signal, which fires when the press runs out of time and names the
- * press's one-time value to `postForm`: pass it to the one post the press makes. A throw is said as no answer.
+ * What a press sends. It gets the press's signal, which names the press's one-time value to `postForm`: pass it to the
+ * one post the press makes. The signal fires only once the layer has settled the press by its value, so the post is never
+ * given up on for being slow. A post that throws is settled by its value: rethrow, or `await confirmed(signal)`.
  */
 export type Send = (signal: AbortSignal) => Promise<Outcome>;
 
-/** A press that has not answered in this long is given up on, and its toast says so with Retry. */
-export const PRESS_TIMEOUT_MS = 20_000;
+/** A press that has not answered in this long has its one-time value looked up, quietly. It is never called a failure for it. */
+export const CHECK_AFTER_MS = 20_000;
+/** How long a press may go unseen by the console before it is called not sent: the server's own give-up (src/tool-keys.ts `PENDING_GIVEN_UP_MS`). */
+export const GIVE_UP_MS = 120_000;
+/** The first wait between looks at a value, and the longest. */
+const LOOK_FIRST_MS = 2_000;
+const LOOK_MOST_MS = 10_000;
 /** How long a Sent toast stays before it fades. */
 export const SENT_FADE_MS = 4_000;
 /** The most toasts on screen at once: older Sent ones go first. */
 export const MOST_TOASTS = 5;
 
-export const TIMED_OUT = `The console did not answer in ${PRESS_TIMEOUT_MS / 1000} seconds. It may still have been done: Retry sends the same press, which is never done twice.`;
-export const NO_ANSWER = "The console did not answer.";
+/** A press the console confirms it never received. Retry carries the same value, so it is never done twice. */
+export const NOT_RECEIVED = "It did not reach the console. Retry sends the same press, which is never done twice.";
+/** A press the console could not settle: it may have been done. */
+export const UNCONFIRMED = "Sent, but the console could not confirm it. Open the page to check before sending it again.";
 
+const DONE: Outcome = { ok: true, words: null };
+const NEVER_RECEIVED: Outcome = { ok: false, words: NOT_RECEIVED };
+const NOT_CONFIRMED: Outcome = { ok: true, words: UNCONFIRMED, unconfirmed: true };
 
 interface Options {
   /**
-   * No toast: the press is said in place instead, as a form that keeps what was typed does. Pending and the timeout still
-   * hold, and if its page has gone by the time it ends, a toast says how it ended after all, so it never ends unheard.
+   * No toast: the press is said in place instead, as a form that keeps what was typed does. Pending still holds, and if
+   * its page has gone by the time it ends, a toast says how it ended after all, so it never ends unheard.
    */
   quiet?: boolean;
   /** Whether the page that pressed is still on screen: set by `usePress`. */
@@ -58,28 +76,94 @@ interface PressApi {
 // Only `run` and `pending` are handed to pages: the toasts are the tray's alone, so a toast fading re-draws no page.
 const PressContext = createContext<PressApi | null>(null);
 
-/** One press run to its end: its answer, a refusal, a throw, or its time running out, whichever comes first. */
+/** A press's look-up of its one-time value: started once, it settles the press by what the console says of the value. */
+interface Check {
+  /** How the value settled the press, once it has: never while the look has not begun. */
+  verdict: Promise<Outcome>;
+  /** Starts looking (once), and gives how the value settles the press. */
+  begin: () => Promise<Outcome>;
+  /** Stops looking: the press was settled by its answer. */
+  stop: () => void;
+}
+
+/** Each press's look-up, by its signal, so a page whose post threw can wait for it (`confirmed`). */
+const checks = new WeakMap<AbortSignal, Check>();
+
+/** The look-up of `once`'s state, for the press whose signal `control` fires once it has settled. */
+function lookUp(control: AbortController, once: string, startedAt: number): Check {
+  let begun = false;
+  let stopped = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let wait = LOOK_FIRST_MS;
+  let settle: (outcome: Outcome) => void = () => {};
+  const verdict = new Promise<Outcome>((resolve) => (settle = resolve));
+  const end = (outcome: Outcome) => {
+    stopped = true;
+    settle(outcome);
+    // The post, if it is still out, ends now with the press settled: its page reads how by `confirmed`.
+    control.abort();
+  };
+  const look = async () => {
+    if (stopped) return;
+    let state: string | null = null;
+    try {
+      state = (await getJson<{ state: string }>(`/once.json?value=${encodeURIComponent(once)}`)).state;
+    } catch {
+      // No answer to the look either: looked at again, and past the give-up the press is said as not confirmed.
+    }
+    if (stopped) return;
+    const over = Date.now() - startedAt > GIVE_UP_MS;
+    if (state === "done") return end(DONE);
+    if (state === "unknown") return end(NOT_CONFIRMED);
+    if (state === "none" && over) return end(NEVER_RECEIVED);
+    // Pending is given up on by the server itself, which then reads unknown; a look that never answers is not a failure.
+    if (over && (state === null || Date.now() - startedAt > GIVE_UP_MS + LOOK_MOST_MS * 6)) return end(NOT_CONFIRMED);
+    timer = setTimeout(() => void look(), wait);
+    wait = Math.min(wait * 1.5, LOOK_MOST_MS);
+  };
+  return {
+    verdict,
+    begin() {
+      if (!begun && !stopped) {
+        begun = true;
+        void look();
+      }
+      return verdict;
+    },
+    stop() {
+      stopped = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
+/**
+ * How a press whose post threw ended, settled by its one-time value (#7787): done, never received, or not confirmed.
+ * A page's catch awaits it in place of calling the press failed. A signal that is no press's is said as not confirmed.
+ */
+export function confirmed(signal: AbortSignal): Promise<Outcome> {
+  return checks.get(signal)?.begin() ?? Promise.resolve(NOT_CONFIRMED);
+}
+
+/** One press run to its end: its answer, or what its one-time value says once the answer is slow or the post threw. */
 async function settle(send: Send, once: string): Promise<Outcome> {
   const control = new AbortController();
   bindOnce(control.signal, once);
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<Outcome>((resolve) => {
-    timer = setTimeout(() => {
-      control.abort();
-      resolve({ ok: false, words: TIMED_OUT });
-    }, PRESS_TIMEOUT_MS);
-  });
+  const check = lookUp(control, once, Date.now());
+  checks.set(control.signal, check);
+  const timer = setTimeout(() => void check.begin(), CHECK_AFTER_MS);
   try {
-    return await Promise.race([send(control.signal).catch(() => thrown(control.signal)), late]);
+    return await Promise.race([send(control.signal).catch(() => check.begin()), check.verdict]);
   } finally {
     clearTimeout(timer);
+    check.stop();
   }
 }
 
-/** Keeps the newest toasts, dropping the oldest Sent ones first, then the oldest refusals; one still sending stays. */
+/** Keeps the newest toasts, dropping the oldest Sent ones first, then the oldest unconfirmed, then the oldest refusals. */
 export function trimmed(toasts: readonly Toast[]): Toast[] {
   const kept = [...toasts];
-  for (const state of ["sent", "failed"] as const) {
+  for (const state of ["sent", "unconfirmed", "failed"] as const) {
     while (kept.length > MOST_TOASTS) {
       const at = kept.findIndex((toast) => toast.state === state);
       if (at < 0) break;
@@ -114,7 +198,26 @@ export function PressProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  /** Sends a press, with its one-time value: a fresh one, or on Retry the one its first send carried. */
+  /** Puts a toast on the tray, over the one with its id while that is still shown, else as the newest; clears its fade. */
+  const land = useCallback((toast: Toast) => {
+    const fade = fades.current.get(toast.id);
+    if (fade) clearTimeout(fade);
+    fades.current.delete(toast.id);
+    setToasts((before) => (before.some((one) => one.id === toast.id) ? before.map((one) => (one.id === toast.id ? toast : one)) : trimmed([...before, toast])));
+  }, []);
+  const fadeLater = useCallback(
+    (id: number) =>
+      fades.current.set(
+        id,
+        setTimeout(() => dismiss(id), SENT_FADE_MS),
+      ),
+    [dismiss],
+  );
+
+  /**
+   * Sends a press, with its one-time value: a fresh one, or on Retry the one its first send carried. Its toast says Sent
+   * at once and fades; it changes only when the press's end says more: the server's words, not confirmed, or not sent.
+   */
   const start = useCallback(
     async (key: string, label: string, send: Send, options: Options, once: string): Promise<Outcome | null> => {
       if (flying.current.has(key)) return null;
@@ -122,31 +225,28 @@ export function PressProvider({ children }: { children: ReactNode }) {
       setInFlight(new Set(flying.current));
       const id = next.current++;
       if (!options.quiet) {
-        sends.current.set(id, { key, label, send, options, once });
-        setToasts((before) => trimmed([...before, { id, key, label, state: "sending", words: null, retry: true }]));
+        land({ id, key, label, state: "sent", words: null, retry: false });
+        fadeLater(id);
       }
       const outcome = await settle(send, once);
       flying.current.delete(key);
       setInFlight(new Set(flying.current));
-      const ended: Toast = { id, key, label, state: outcome.ok ? "sent" : "failed", words: outcome.words ?? null, retry: outcome.ok || outcome.retry !== false };
       const unheard = options.quiet === true && options.owner?.current === false;
-      if (unheard) {
-        // Its page, which would have said it in place, has gone: its Retry is an ordinary press now.
-        sends.current.set(id, { key, label, send, options: {}, once });
-        setToasts((before) => trimmed([...before, ended]));
-      } else if (!options.quiet) setToasts((before) => before.map((toast) => (toast.id === id ? ended : toast)));
-      if (!options.quiet || unheard) {
-        if (outcome.ok) {
-          sends.current.delete(id);
-          fades.current.set(
-            id,
-            setTimeout(() => dismiss(id), SENT_FADE_MS),
-          );
-        }
+      if (options.quiet && !unheard) return outcome;
+      if (!outcome.ok) {
+        // Kept for Retry, which carries the same value; and, from a quiet press whose page has gone, as an ordinary press.
+        sends.current.set(id, { key, label, send, options: unheard ? {} : options, once });
+        land({ id, key, label, state: "failed", words: outcome.words, retry: outcome.retry !== false });
+      } else if (outcome.unconfirmed) {
+        land({ id, key, label, state: "unconfirmed", words: outcome.words ?? null, retry: false });
+      } else if (outcome.words || unheard) {
+        // The server's words (where a build went in line, what it could not do) are worth reading: shown, then faded.
+        land({ id, key, label, state: "sent", words: outcome.words ?? null, retry: false });
+        fadeLater(id);
       }
       return outcome;
     },
-    [dismiss],
+    [land, fadeLater],
   );
   const run = useCallback((key: string, label: string, send: Send, options: Options = {}) => start(key, label, send, options, newOnce()), [start]);
 
@@ -195,9 +295,6 @@ export async function readAnswer<T extends object>(response: Response): Promise<
   const body = (await response.json().catch(() => null)) as T | null;
   return { body, outcome: outcomeOf(response, body as Said) };
 }
-
-/** Why a press that threw was not done: its time ran out, or the console did not answer. */
-export const thrown = (signal: AbortSignal): Outcome => ({ ok: false, words: signal.aborted ? TIMED_OUT : NO_ANSWER });
 
 /**
  * Whether the page that made a press is still on screen. A press outlives its page, so a press that moves the reader

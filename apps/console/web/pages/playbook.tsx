@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { answerOf, postForm } from "../api.js";
 import { isOutside, useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
-import { NO_ANSWER, TIMED_OUT, usePress, useStillShown, type Outcome } from "../kit/press.js";
+import { confirmed, usePress, useStillShown, type Outcome } from "../kit/press.js";
 import { Chip } from "../kit/chip.js";
 import { Failed } from "../kit/failed.js";
 import { FilterPanel, useFilterPanel, type FilterGroup } from "../kit/filter-panel.js";
@@ -264,7 +264,8 @@ export function LessonPage() {
       const answer = await answerOf<LessonAnswer>(await postForm(`${lessonHref(Number(id))}/${what}`, fields, signal));
       outcome = "problem" in answer ? { ok: false, words: answer.problem } : { ok: true, words: "notice" in answer ? answer.notice : null };
     } catch {
-      outcome = { ok: false, words: `Nothing was changed. ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+      const settled = await confirmed(signal);
+      outcome = settled.ok ? settled : { ok: false, words: `Nothing was changed. ${settled.words}` };
     }
     void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
     return outcome;
@@ -558,7 +559,11 @@ export function NewLessonPage() {
       void navigate(answer.href, { replace: true, state: { notice: "notice" in answer ? answer.notice : null, outside: isOutside(location) } });
       return { ok: true };
     } catch {
-      return { ok: false, words: `Nothing was added. ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+      // No answer: settled by the press's one-time value (#7787). Done, it was added, but the console did not say where.
+      const settled = await confirmed(signal);
+      void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+      if (!settled.ok) return { ok: false, words: `Nothing was added. ${settled.words}` };
+      return settled.unconfirmed ? settled : { ok: true, words: "The lesson was added. It is on the Playbook." };
     }
   };
 
@@ -609,7 +614,9 @@ export function LessonEditPage() {
       }
       return { ok: true };
     } catch {
-      return { ok: false, words: `Nothing was saved. ${signal.aborted ? TIMED_OUT : NO_ANSWER}` };
+      const settled = await confirmed(signal);
+      void client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+      return settled.ok ? settled : { ok: false, words: `Nothing was saved. ${settled.words}` };
     }
   };
 

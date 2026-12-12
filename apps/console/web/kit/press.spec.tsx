@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { postForm } from "../api.js";
 import { Button } from "./button.js";
-import { MOST_TOASTS, PRESS_TIMEOUT_MS, PressProvider, SENT_FADE_MS, TIMED_OUT, trimmed, usePress, type Outcome, type Send } from "./press.js";
+import { CHECK_AFTER_MS, confirmed, GIVE_UP_MS, MOST_TOASTS, NOT_RECEIVED, PressProvider, SENT_FADE_MS, trimmed, UNCONFIRMED, usePress, type Outcome, type Send } from "./press.js";
 import type { Toast } from "./toasts.js";
 
 /** A press whose answer a spec gives when it likes. */
@@ -33,10 +33,47 @@ const tray = () => screen.getByRole("log", { name: "Presses" });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
+/** The console's answer to a press's value look-up (`GET /once.json`), as a spec sets it; every look is counted. */
+function lookUps(state: () => string | "throw") {
+  const looked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: unknown) => {
+      const url = String(input);
+      looked.push(new URL(url, "https://console.test").searchParams.get("value") ?? "");
+      const now = state();
+      if (now === "throw") throw new TypeError("Failed to fetch");
+      return new Response(JSON.stringify({ state: now }), { status: 200 });
+    }),
+  );
+  return looked;
+}
+
+/** A press whose post never answers, and which notices when the layer ends it. */
+function hung() {
+  const seen = { aborted: false, once: "" };
+  const sent = vi.fn<Send>(
+    (signal) =>
+      new Promise<Outcome>((_resolve, reject) => {
+        signal.addEventListener("abort", () => {
+          seen.aborted = true;
+          reject(new DOMException("Aborted", "AbortError"));
+        });
+      }),
+  );
+  return { sent, seen };
+}
+
+const advance = (ms: number) =>
+  act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+
 describe("the press layer (#7647)", () => {
-  it("runs two presses at once: each button alone waits, both are sent, and each toast says how it ended", async () => {
+  it("runs two presses at once: each button alone waits, each says Sent at once, and the server's words land on its toast", async () => {
     const a = held();
     const b = held();
     render(
@@ -53,8 +90,9 @@ describe("the press layer (#7647)", () => {
       expect(button.getAttribute("aria-busy")).toBe("true");
       expect((button as HTMLButtonElement).disabled).toBe(false);
     }
-    expect(within(tray()).getByText("Sending: Build #1")).toBeTruthy();
-    expect(within(tray()).getByText("Sending: Build #2")).toBeTruthy();
+    // Optimistic (#7787): each says Sent the moment it is pressed.
+    expect(within(tray()).getByText("Sent: Build #1")).toBeTruthy();
+    expect(within(tray()).getByText("Sent: Build #2")).toBeTruthy();
     await b.give({ ok: true, words: "#2 added · 1st up next" });
     expect(within(tray()).getByText("Sent: Build #2")).toBeTruthy();
     expect(within(tray()).getByText("#2 added · 1st up next")).toBeTruthy();
@@ -74,7 +112,7 @@ describe("the press layer (#7647)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Build A" }));
     fireEvent.click(screen.getByRole("button", { name: "Build A" }));
     expect(a.sent).toHaveBeenCalledTimes(1);
-    expect(within(tray()).getAllByText("Sending: Build #1")).toHaveLength(1);
+    expect(within(tray()).getAllByText("Sent: Build #1")).toHaveLength(1);
   });
 
   it("says a refusal with Retry, which sends again, and Dismiss, which clears it", async () => {
@@ -104,34 +142,127 @@ describe("the press layer (#7647)", () => {
     expect(within(tray()).queryByText("Not sent: Build #1")).toBeNull();
   });
 
-  it("gives up on a press that has not answered in 20 seconds, aborting it, and lets a Sent toast fade", async () => {
+  it("never calls a slow press not sent: one answering after 25 seconds ends as Sent, and its post is not given up on", async () => {
     vi.useFakeTimers();
+    lookUps(() => "pending");
+    let give: (outcome: Outcome) => void = () => {};
     let aborted = false;
-    const hung = vi.fn<Send>(
+    const slow = vi.fn<Send>(
       (signal) =>
-        new Promise<Outcome>(() => {
+        new Promise<Outcome>((resolve) => {
+          give = resolve;
           signal.addEventListener("abort", () => void (aborted = true));
         }),
     );
     render(
       <PressProvider>
-        <Two a={hung} b={async () => ({ ok: true })} />
+        <Two a={slow} b={async () => ({ ok: true })} />
       </PressProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Build A" }));
-    fireEvent.click(screen.getByRole("button", { name: "Build B" }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(SENT_FADE_MS + 1);
-    });
-    // The Sent toast has faded; the hung one still says Sending.
-    expect(within(tray()).queryByText("Sent: Build #2")).toBeNull();
-    expect(within(tray()).getByText("Sending: Build #1")).toBeTruthy();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(PRESS_TIMEOUT_MS);
-    });
-    expect(aborted).toBe(true);
+    await advance(CHECK_AFTER_MS + 5_000);
+    expect(aborted).toBe(false);
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBe("true");
+    await act(async () => give({ ok: true, words: "#1 added · 1st up next" }));
+    expect(within(tray()).getByText("Sent: Build #1")).toBeTruthy();
+    expect(within(tray()).getByText("#1 added · 1st up next")).toBeTruthy();
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("ends a press whose answer never comes quietly once its value reads done, and its page reads it as done", async () => {
+    vi.useFakeTimers();
+    let state = "pending";
+    const looked = lookUps(() => state);
+    let read: Outcome | null = null;
+    const once = { value: "" };
+    const lost: Send = async (signal) => {
+      try {
+        return await new Promise<Outcome>((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))));
+      } catch {
+        read = await confirmed(signal);
+        return read;
+      }
+    };
+    render(
+      <PressProvider>
+        <Two a={lost} b={async () => ({ ok: true })} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(SENT_FADE_MS + 1);
+    // The Sent toast has faded: nothing more is said while it is checked.
+    expect(within(tray()).queryByText(/Build #1/)).toBeNull();
+    await advance(CHECK_AFTER_MS);
+    expect(looked.length).toBeGreaterThan(0);
+    once.value = looked[0] ?? "";
+    expect(once.value).toMatch(/^[A-Za-z0-9_-]{16,}$/);
+    state = "done";
+    await advance(10_000);
+    expect(read).toEqual({ ok: true, words: null });
+    expect(within(tray()).queryByText(/Build #1/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBeNull();
+  });
+
+  it("says Not sent, with Retry on the same value, only once the value shows the press never reached the console", async () => {
+    vi.useFakeTimers();
+    const looked = lookUps(() => "none");
+    const a = hung();
+    render(
+      <PressProvider>
+        <Two a={a.sent} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(CHECK_AFTER_MS + 30_000);
+    // Not yet received is not a failure while it may still arrive.
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+    await advance(GIVE_UP_MS);
+    expect(a.seen.aborted).toBe(true);
     expect(within(tray()).getByText("Not sent: Build #1")).toBeTruthy();
-    expect(within(tray()).getByText(TIMED_OUT)).toBeTruthy();
+    expect(within(tray()).getByText(NOT_RECEIVED)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBeNull();
+    const first = looked[0];
+    fireEvent.click(within(tray()).getByRole("button", { name: "Retry: Build #1" }));
+    await advance(CHECK_AFTER_MS + 1);
+    // The Retry looks up (and posts) the very value its press first carried.
+    expect(looked[looked.length - 1]).toBe(first);
+  });
+
+  it("says a press the console could not settle as a neutral Sent line with no Retry, since it may have been done", async () => {
+    vi.useFakeTimers();
+    lookUps(() => "unknown");
+    const a = hung();
+    render(
+      <PressProvider>
+        <Two a={a.sent} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(CHECK_AFTER_MS + 1);
+    expect(within(tray()).getByText("Sent: Build #1")).toBeTruthy();
+    expect(within(tray()).getByText(UNCONFIRMED)).toBeTruthy();
+    expect(within(tray()).queryByRole("button", { name: "Retry: Build #1" })).toBeNull();
+    expect(within(tray()).getByRole("button", { name: "Dismiss: Build #1" })).toBeTruthy();
+  });
+
+  it("settles a post that throws (a dropped connection) by its value at once, not as a failure", async () => {
+    vi.useFakeTimers();
+    let state = "throw";
+    lookUps(() => state);
+    const dropped = vi.fn<Send>(() => Promise.reject(new TypeError("Failed to fetch")));
+    render(
+      <PressProvider>
+        <Two a={dropped} b={held().sent} />
+      </PressProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Build A" }));
+    await advance(10_000);
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
+    state = "done";
+    await advance(10_000);
+    expect(within(tray()).queryByText(/Not sent/)).toBeNull();
     expect(screen.getByRole("button", { name: "Build A" }).getAttribute("aria-busy")).toBeNull();
   });
 
@@ -160,13 +291,12 @@ describe("the press layer (#7647)", () => {
     expect(within(tray()).getByText("Not sent: Build #1")).toBeTruthy();
   });
 
-  it("shows at most five toasts, dropping the oldest Sent ones first and never one still sending", () => {
+  it("shows at most five toasts, dropping the oldest Sent ones first, then unconfirmed, then refusals", () => {
     const toast = (id: number, state: Toast["state"]): Toast => ({ id, key: `k${id}`, label: `#${id}`, state, words: null, retry: true });
-    const many = [toast(1, "failed"), toast(2, "sent"), toast(3, "sending"), toast(4, "sent"), toast(5, "failed"), toast(6, "sending"), toast(7, "sending")];
-    const kept = trimmed(many);
-    expect(kept).toHaveLength(MOST_TOASTS);
-    expect(kept.map((one) => one.id)).toEqual([1, 3, 5, 6, 7]);
-    expect(trimmed([toast(1, "sending"), toast(2, "sending"), toast(3, "sending"), toast(4, "sending"), toast(5, "sending"), toast(6, "sending")])).toHaveLength(6);
+    const many = [toast(1, "failed"), toast(2, "sent"), toast(3, "unconfirmed"), toast(4, "sent"), toast(5, "failed"), toast(6, "unconfirmed"), toast(7, "failed")];
+    expect(trimmed(many).map((one) => one.id)).toEqual([1, 3, 5, 6, 7]);
+    expect(trimmed([...many, toast(8, "failed")]).map((one) => one.id)).toEqual([1, 5, 6, 7, 8]);
+    expect(trimmed(many)).toHaveLength(MOST_TOASTS);
   });
 
   it("sends a Retry with the same one-time value as the press it retries, so the server does it once; a new press gets a new one", async () => {

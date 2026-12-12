@@ -539,7 +539,7 @@ describe("presses that run side by side (#7647)", () => {
     // All three are sent before any answer comes back.
     await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/25/build", "POST /queue/26/build", "POST /queue/27/build"]));
     for (const number of [5, 6, 7]) {
-      expect(within(tray()).getByText(`Sending: Build #${number} Title issue-${number}`)).toBeTruthy();
+      expect(within(tray()).getByText(`Sent: Build #${number} Title issue-${number}`)).toBeTruthy();
       expect(within(rowEl(`issue-${number}`)).getByText("In line")).toBeTruthy();
     }
     expect([...document.querySelectorAll("button")].filter((one) => one.disabled)).toEqual([]);
@@ -570,7 +570,7 @@ describe("presses that run side by side (#7647)", () => {
     expect(within(rowEl("issue-6")).getByRole("button", { name: "Build: #6 Title issue-6" })).toBeTruthy();
     expect(within(rowEl("issue-6")).queryByText("In line")).toBeNull();
     expect(within(rowEl("issue-7")).getByText("In line")).toBeTruthy();
-    expect(within(tray()).getByText("Sending: Build #7 Title issue-7")).toBeTruthy();
+    expect(within(tray()).getByText("Sent: Build #7 Title issue-7")).toBeTruthy();
   });
 
   it("takes a Granted row out of Needs you at once, and puts it back where it was when refused", async () => {

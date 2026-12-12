@@ -122,6 +122,12 @@ describe("a form's one-time value", () => {
     expect(outcomeOf({ headersSent: true, status: 201, location: null })).toBe("unknown");
     expect(outcomeOf({ headersSent: true, status: 502, location: null })).toBe("unknown");
     expect(outcomeOf({ headersSent: false, status: 200, location: null })).toBe("unknown");
+    // A React page's write (#7787): 2xx JSON with no problem is done, with nowhere kept; with a problem, or not JSON, a refusal.
+    expect(outcomeOf({ headersSent: true, status: 200, location: null, json: "done" })).toEqual({ kept: null });
+    expect(outcomeOf({ headersSent: true, status: 200, location: null, json: "problem" })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 200, location: null, json: null })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 409, location: null, json: "problem" })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 202, location: "/settings", json: "done" })).toEqual({ kept: "/settings" });
   });
 
   it("waits for a first post still running, and goes where it went", async () => {
