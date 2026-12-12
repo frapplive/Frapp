@@ -130,6 +130,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Titles under names in the directory and chat now show an office only, never a tag role like \"21+\".",
       "In the new look's chat, a message's menu now has Flag, Mention, Block, Time out and Mute, as before.",
       "In the new look, a task's proof photos open full size, with Save on the phone and Download on the web.",
+      "Cards Frapp Intelligence makes no longer show \"No longer waiting\" right after it makes them.",
     ],
   },
   {
