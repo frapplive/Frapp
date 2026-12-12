@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
 import { AppGate } from "@/frapp/gate/app-gate";
+import { NewFrappPrefetch } from "@/frapp/new-frapp-prefetch";
 import { PreviewGate } from "@/frapp/preview-gate";
 import { FrappRoot } from "@/frapp/root/frapp-root";
 import { entryAddress } from "@/frapp/shell/bell";
@@ -20,6 +21,11 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
  * the account's own standing (a chapter, the Terms, access, the welcome);
  * and only then the shell and the page.
  *
+ * `NewFrappPrefetch` mounts beside `PreviewGate` so the preview check, the
+ * account-gate reads, and (when a chapter is active) the shell reads all
+ * enter the first 12 ms bootstrap batch window together, without rendering
+ * any DOM before both gates open.
+ *
  * The desktop app's runtime (#6723: the icon's count and dot, system
  * notifications, update reports, the install record) sits beside the
  * account gate, not under it, as it sits beside today's gates: it keeps
@@ -31,6 +37,7 @@ import { DesktopRuntime } from "@/lib/desktop/desktop-runtime";
 export default function NewFrappLayout({ children }: { children: ReactNode }) {
   return (
     <FrappRoot>
+      <NewFrappPrefetch />
       <PreviewGate>
         <DesktopRuntime linkFor={entryAddress} />
         <AppGate>

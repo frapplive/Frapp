@@ -7,6 +7,7 @@
  */
 
 import { BACKUP_LATE_HOURS } from "../backup.js";
+import { egressSummary, type EgressDay, type EgressTop } from "../db-egress.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import type { Loaded } from "../github.js";
@@ -40,6 +41,18 @@ export function backupLine(lastBackup: Date | null | "off", now: Date): HealthLi
   if (!lastBackup) return healthLine("wt", "None yet", "Last backup", "None yet");
   const late = now.getTime() - lastBackup.getTime() > BACKUP_LATE_HOURS * 3_600_000;
   return late ? healthLine("bad", "Late", "Last backup", writtenDate(lastBackup)) : healthLine("ok", "Made", "Last backup", writtenDate(lastBackup));
+}
+
+/**
+ * "Database egress" (#7776): what the console read from its database today, yesterday and on average, counted on its
+ * own side (db-egress.ts). Amber at 150 MB a day, red past the free plan's share of a day, so it never surprises anyone again.
+ */
+export function egressLine(days: readonly EgressDay[], top: readonly EgressTop[], now: Date): HealthLine {
+  const { state, value } = egressSummary(days, top, now);
+  if (state === "none") return healthLine("idle", "Not counted yet", "Database egress", value);
+  if (state === "over") return healthLine("bad", "Over the free plan", "Database egress", value);
+  if (state === "warn") return healthLine("wt", "High", "Database egress", value);
+  return healthLine("ok", "Under the line", "Database egress", value);
 }
 
 export type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);

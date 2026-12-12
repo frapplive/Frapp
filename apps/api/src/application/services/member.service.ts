@@ -759,6 +759,17 @@ export class MemberService {
   }
 
   /**
+   * The caller's first walk through the front door (#6560), on their account
+   * so it holds across devices and chapters: set once, and every later call
+   * answers the same time. 404 for an account that is gone.
+   */
+  async markFrontDoorSeen(userId: string): Promise<string> {
+    const seenAt = await this.userRepo.markFrontDoorSeen(userId);
+    if (!seenAt) throw new NotFoundException('User not found');
+    return seenAt;
+  }
+
+  /**
    * Record that this member has dismissed `moduleKey`'s ops-setup nudge in this
    * chapter (#492). Idempotent: re-dismissing an already-dismissed nudge is a
    * no-op write rather than a duplicate array entry, so a double-click or a

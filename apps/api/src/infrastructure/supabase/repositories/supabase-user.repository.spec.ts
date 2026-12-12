@@ -1,5 +1,6 @@
 import { SupabaseUserRepository } from './supabase-user.repository';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { runWithSharedReads } from '../request-reads';
 import type { FrappSupabaseClient } from '../database.types';
 import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
 import {
@@ -148,6 +149,28 @@ describe('SupabaseUserRepository — batched reads', () => {
       expect(from).not.toHaveBeenCalled();
     });
   });
+
+  it('shares findDisplayIdentitiesByIds within a shared-read scope regardless of order or duplicates', async () => {
+    const { client, from } = chunkClient();
+    const repo = new SupabaseUserRepository(client);
+
+    await runWithSharedReads(async () => {
+      const [first, second] = await Promise.all([
+        repo.findDisplayIdentitiesByIds([USER_B, USER_A]),
+        repo.findDisplayIdentitiesByIds([USER_A, USER_B, USER_A]),
+      ]);
+      const third = await repo.findDisplayIdentitiesByIds([USER_A, USER_B]);
+      expect(first.map((u) => u.id).sort()).toEqual([USER_A, USER_B].sort());
+      expect(second).toEqual(first);
+      expect(third).toEqual(first);
+      expect(second).not.toBe(first);
+    });
+    expect(from).toHaveBeenCalledTimes(1);
+
+    // Outside a scope each call still queries.
+    await repo.findDisplayIdentitiesByIds([USER_A, USER_B]);
+    expect(from).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("SupabaseUserRepository — What's new compare-and-set (#4043)", () => {
@@ -203,6 +226,43 @@ describe("SupabaseUserRepository — What's new compare-and-set (#4043)", () => 
         '2026-11-10#5',
       ),
     ).resolves.toBe(false);
+  });
+});
+
+describe('SupabaseUserRepository — the front door, once per person (#6560)', () => {
+  const row = (seenAt: string | null, deletedAt: string | null = null) => ({
+    ...userRow(USER_A, 'Ann'),
+    front_door_seen_at: seenAt,
+    deleted_at: deletedAt,
+  });
+  const repoWith = (r: ReturnType<typeof row>) => {
+    const harness = createTenantHarness({
+      tables: { users: [r] },
+      untenantedTables: ['users'],
+    });
+    return new SupabaseUserRepository(harness.client);
+  };
+
+  it('sets it the first time, on the account', async () => {
+    const seen = await repoWith(row(null)).markFrontDoorSeen(USER_A);
+    expect(typeof seen).toBe('string');
+    expect(Number.isNaN(Date.parse(seen as string))).toBe(false);
+  });
+
+  it('never moves it: another device, or a second chapter, answers the first time', async () => {
+    const repo = repoWith(row('2026-11-20T10:00:00.000Z'));
+    await expect(repo.markFrontDoorSeen(USER_A)).resolves.toBe(
+      '2026-11-20T10:00:00.000Z',
+    );
+    await expect(repo.markFrontDoorSeen(USER_A)).resolves.toBe(
+      '2026-11-20T10:00:00.000Z',
+    );
+  });
+
+  it('answers null for a tombstone', async () => {
+    await expect(
+      repoWith(row(null, '2026-11-01T00:00:00Z')).markFrontDoorSeen(USER_A),
+    ).resolves.toBeNull();
   });
 });
 

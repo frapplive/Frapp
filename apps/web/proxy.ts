@@ -86,9 +86,12 @@ export function buildSignInRedirectUrl(requestUrl: URL): URL {
  * An invite link (#5625). It reaches `/join` signed out on every device
  * instead of `/sign-in`, because the invite card is what a visitor with no
  * account sees first: the chapter, who sent it, and the ways in. The card
- * reads the invite with the public `POST /v1/invites/details` and renders no
- * member data. On a phone it also offers the app (#4002). `/join` without an
- * invite still needs a session.
+ * reads the invite with the public `POST /v1/invites/details`, token-scoped,
+ * which for a live link does carry some member data (#6560): the sharer's
+ * first name, last initial, office and face, the inviting officer's display
+ * name, and the house's members as faces and initials, never their names.
+ * On a phone it also offers the app (#4002). `/join` without an invite still
+ * needs a session.
  */
 export function isInviteVisit(request: NextRequest): boolean {
   return (

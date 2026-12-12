@@ -24,7 +24,7 @@ import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type Standing
 import { stuckSaved, type StuckSaved } from "./item-now.js";
 import { stuckNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
-import { FACT_COLUMNS, factsOf, isByHand, isPriority, openBlockers, plainTitle, type FactRecord, type Label } from "./work.js";
+import { blockable, FACT_COLUMNS, factsOf, isByHand, isPriority, openBlockers, plainTitle, type FactRecord, type Label } from "./work.js";
 
 /** How far back something has to have moved for its epic to be active. */
 export const ACTIVE_DAYS = 7;
@@ -139,8 +139,10 @@ interface TreeRecord {
   closed_at: Date | string | null;
   /** Its place in its parent's sub-issue list (github-copy.ts `readOrder`); null until that was read. */
   sub_position: number | null;
+  /** Only an open issue's whose `text_blockers` is not worked out yet (#7776). */
   body: string | null;
   blocked_by: number[];
+  text_blockers: number[] | null;
 }
 
 interface PullRecord extends FactRecord {
@@ -211,9 +213,10 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
   const seenSince = now.getTime() - AGENTS_SEEN_HOURS * 3_600_000;
   const [{ rows }, { rows: pullRows }, { rows: sessionRows }, { rows: planRows }, { rows: startRows }, stalls] = await Promise.all([
     db.query<TreeRecord>(
-      "select i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.parent_number, i.created_at, i.closed_at, i.sub_position, i.blocked_by, " +
-        // Only an open issue's body is read: it is where a "Blocked by #N" line is, and only an open issue can be started.
-        "case when i.state = 'open' then i.body end as body from console.github_items i " +
+      "select i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.parent_number, i.created_at, i.closed_at, i.sub_position, i.blocked_by, i.text_blockers, " +
+        // No body is shipped (#7776): what blocks an issue is the numbers worked out when it was stored, and an open issue's body
+        // only until those are (github-copy.ts `fillTextBlockers`).
+        "case when i.state = 'open' and i.text_blockers is null then i.body end as body from console.github_items i " +
         "where not i.is_pull and (i.parent_number is not null or exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull))",
     ),
     db.query<PullRecord>(
@@ -258,7 +261,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
   // What still blocks each open issue (facts.ts `blockedBy`), read in one more query whatever the tree holds.
   const blocked = await openBlockers(
     db,
-    rows.filter((row) => row.state === "open").map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
+    rows.filter((row) => row.state === "open").map(blockable),
   );
 
   const pullsOn = new Map<number, Pull[]>();

@@ -27,6 +27,7 @@ describe('AuthService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      markFrontDoorSeen: jest.fn(),
       correctSingleChapterProfile: jest.fn(),
     };
 

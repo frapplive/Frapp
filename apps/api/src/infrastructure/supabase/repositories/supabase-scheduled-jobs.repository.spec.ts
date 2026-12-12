@@ -743,6 +743,7 @@ const tenantSeed = () => ({
       branding: { colors: { accent: '#8B0000' } },
       theme_palette: { '--accent-primary': '#8B0000' },
       theme_palette_engine_version: null,
+      synthetic: false,
     },
     {
       id: CHAPTER_B,
@@ -751,6 +752,7 @@ const tenantSeed = () => ({
       branding: { colors: { accent: '#8B0000' } },
       theme_palette: { '--accent-primary': '#8B0000' },
       theme_palette_engine_version: null,
+      synthetic: false,
     },
   ],
   events: [

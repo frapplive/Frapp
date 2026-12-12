@@ -16,6 +16,7 @@ import { EventService } from './event.service';
 import { GifService } from './gif.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { MemberService } from './member.service';
+import { NewFrappPreviewService } from './new-frapp-preview.service';
 import { NotificationService } from './notification.service';
 import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
@@ -26,6 +27,8 @@ import { UserService } from './user.service';
 interface Caller {
   userId: string;
   chapterId: string;
+  /** True when `member_roster` is in the same `load()` fan-out. */
+  shareRoster: boolean;
 }
 
 /**
@@ -41,6 +44,7 @@ interface Caller {
  */
 function sectionReaders(s: {
   users: UserService;
+  newFrappPreview: NewFrappPreviewService;
   rbac: RbacService;
   legalAcceptance: LegalAcceptanceService;
   chapters: ChapterService;
@@ -73,6 +77,8 @@ function sectionReaders(s: {
     whats_new: async ({ userId }: Caller) => ({
       seen_version: await s.users.whatsNewSeen(userId),
     }),
+    /** `GET /v1/users/me/new-frapp` */
+    new_frapp_preview: ({ userId }: Caller) => s.newFrappPreview.state(userId),
     /** `GET /v1/chapters` */
     chapters: ({ userId }: Caller) => s.chapters.listForUser(userId),
     /** `GET /v1/chapters/current` */
@@ -93,10 +99,14 @@ function sectionReaders(s: {
     channel_notification_preferences: ({ userId, chapterId }: Caller) =>
       s.chatPreferences.getChannelNotificationPreferences(chapterId, userId),
     /** `GET /v1/channels/mention-roles` */
-    mention_roles: async ({ userId, chapterId }: Caller) =>
-      (await s.mentions.listMentionRoles(chapterId, userId)).map(
-        toMentionRoleEntry,
-      ),
+    mention_roles: async ({ userId, chapterId, shareRoster }: Caller) => {
+      const roles = shareRoster
+        ? await s.mentions.listMentionRoles(chapterId, userId, undefined, {
+            useSharedRoster: true,
+          })
+        : await s.mentions.listMentionRoles(chapterId, userId);
+      return roles.map(toMentionRoleEntry);
+    },
     /** `GET /v1/chat-sidebar` */
     chat_sidebar: ({ userId, chapterId }: Caller) =>
       s.sidebar.getSidebar(chapterId, userId),
@@ -152,6 +162,7 @@ export const BOOTSTRAP_SECTION_NAMES = [
   'permissions',
   'legal_acceptance',
   'whats_new',
+  'new_frapp_preview',
   'chapters',
   'current_chapter',
   'settings',
@@ -221,6 +232,7 @@ export class BootstrapService {
 
   constructor(
     users: UserService,
+    newFrappPreview: NewFrappPreviewService,
     rbac: RbacService,
     legalAcceptance: LegalAcceptanceService,
     chapters: ChapterService,
@@ -242,6 +254,7 @@ export class BootstrapService {
   ) {
     this.readers = sectionReaders({
       users,
+      newFrappPreview,
       rbac,
       legalAcceptance,
       chapters,
@@ -276,7 +289,11 @@ export class BootstrapService {
       include === undefined
         ? [...BOOTSTRAP_SECTION_NAMES]
         : [...new Set(include)];
-    const caller: Caller = { userId, chapterId };
+    const caller: Caller = {
+      userId,
+      chapterId,
+      shareRoster: names.includes('member_roster'),
+    };
     const values = await runWithSharedReads(() =>
       Promise.all(
         names.map((name) =>

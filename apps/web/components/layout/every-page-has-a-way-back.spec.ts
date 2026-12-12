@@ -113,6 +113,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // own pane's X goes back to Messages, or to joining with no space.
   "/x/start-council":
     "Start a council, a short form outside the shell with its own close.",
+  // Joining (Cutover 4.2, #6560): before the app, outside the shell. The
+  // invite's house goes forward by signing in, Open <chapter> or a pasted
+  // link; with no chapter there is nowhere back to.
+  "/x/join": "Joining from an invite, before the app, with no shell around it.",
+  // The steps after a join: each goes forward to the chapter's channel.
+  "/x/welcome": "Your room and the front door, which lead into the chapter.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");

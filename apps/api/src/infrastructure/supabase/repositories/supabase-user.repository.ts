@@ -54,7 +54,11 @@ export class SupabaseUserRepository implements IUserRepository {
   async findDisplayIdentitiesByIds(
     ids: string[],
   ): Promise<UserDisplayIdentity[]> {
-    return this.findColumnsByIds(ids, 'id, display_name, avatar_url');
+    if (!ids.length) return [];
+    const key = `users:display:${[...new Set(ids)].sort().join(',')}`;
+    return readOnceShared(key, () =>
+      this.findColumnsByIds(ids, 'id, display_name, avatar_url'),
+    );
   }
 
   async findContactsByIds(ids: string[]): Promise<UserContact[]> {
@@ -168,6 +172,31 @@ export class SupabaseUserRepository implements IUserRepository {
     const { data, error } = await guarded.select('id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
+  }
+
+  async markFrontDoorSeen(id: string): Promise<string | null> {
+    const patch: TablesUpdate<'users'> = {
+      front_door_seen_at: new Date().toISOString(),
+    };
+    const { data, error } = await this.supabase
+      .from('users')
+      .update(patch)
+      .eq('id', id)
+      .is('deleted_at', null)
+      // Set once: a second device answers the first time, never moves it.
+      .is('front_door_seen_at', null)
+      .select('front_door_seen_at');
+    if (error) throw new SupabaseQueryError(error);
+    const written = Array.isArray(data) ? data[0]?.front_door_seen_at : null;
+    if (written) return written;
+    const { data: row, error: readError } = await this.supabase
+      .from('users')
+      .select('front_door_seen_at')
+      .eq('id', id)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (readError) throw new SupabaseQueryError(readError);
+    return row?.front_door_seen_at ?? null;
   }
 
   async correctSingleChapterProfile(

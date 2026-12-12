@@ -3,6 +3,7 @@ import {
   oldPhoneSettingsLink,
   type OldPhoneSettingsRoute,
 } from "@repo/hooks/settings-old-links";
+import { WELCOME_FLOW_PATH } from "./onboarding/join/join-paths";
 import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
@@ -116,11 +117,9 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/dues": opens(TABS.profile.path, "dues is Later: deleted at the flip"),
   "/event-details": opens(SHELL_PATHS.event),
   "/events": opens(TABS.calendar.path),
-  "/finish-profile": {
-    kind: "building",
-    issue: 6459,
-    waits: "onboarding's Your seat (Stage 4)",
-  },
+  // The welcome's Your room (Cutover 4.2, #6560): the name, the photo and
+  // the class, where joining now asks them.
+  "/finish-profile": opens(WELCOME_FLOW_PATH, "the welcome's Your room"),
   "/invite": opens(directoryPath("invited"), "the Invited list"),
   "/member": opens(SHELL_PATHS.member),
   "/member-field": opens(

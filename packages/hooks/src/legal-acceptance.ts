@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -13,7 +14,7 @@ import {
   LEGAL_ACCEPTANCE_REQUIRED_MESSAGE,
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
-import { useFrappClient } from "./use-frapp-client";
+import { useFrappClient, type FrappClient } from "./use-frapp-client";
 
 /**
  * The Terms of Service and Privacy Policy acceptance, for both apps (#2302).
@@ -33,6 +34,22 @@ export type LegalAcceptance = components["schemas"]["LegalAcceptanceDto"];
 export const legalAcceptanceQueryKey = () =>
   ["user", "me", "legal-acceptance"] as const;
 
+/** The read useLegalAcceptance makes, for prefetching (#7605). */
+export function legalAcceptanceQuery(client: FrappClient) {
+  return queryOptions({
+    queryKey: legalAcceptanceQueryKey(),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/users/me/legal-acceptance",
+        { signal },
+      );
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 300_000,
+  });
+}
+
 /**
  * Whether the viewer has accepted the Terms of Service and Privacy Policy
  * version the server enforces (#2302).
@@ -45,16 +62,7 @@ export const legalAcceptanceQueryKey = () =>
 export function useLegalAcceptance(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   return useQuery({
-    queryKey: legalAcceptanceQueryKey(),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET(
-        "/v1/users/me/legal-acceptance",
-        { signal },
-      );
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 300_000,
+    ...legalAcceptanceQuery(client),
     enabled: options?.enabled ?? true,
   });
 }

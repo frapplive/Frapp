@@ -48,7 +48,7 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
-import type { Invite } from '#domain/entities/invite.entity';
+import type { Invite, InviteShare } from '#domain/entities/invite.entity';
 import type { Role } from '#domain/entities/role.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { SystemRoleKeys } from '#domain/constants/permissions';
@@ -135,6 +135,9 @@ describe('InviteService', () => {
       markEmailFailed: jest.fn().mockResolvedValue(undefined),
       markUsedAtomically: jest.fn(),
       releaseClaim: jest.fn().mockResolvedValue(true),
+      findShareByToken: jest.fn().mockResolvedValue(null),
+      findShareById: jest.fn().mockResolvedValue(null),
+      findOrCreateShare: jest.fn(),
     };
 
     mockMemberRepo = {
@@ -231,6 +234,7 @@ describe('InviteService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      markFrontDoorSeen: jest.fn(),
       correctSingleChapterProfile: jest.fn(),
     };
     mockSchoolRepo = {
@@ -3927,6 +3931,307 @@ describe('InviteService', () => {
         ).rejects.toBeInstanceOf(NotFoundException);
         expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe("members' copies of the chapter link (#6560)", () => {
+    const memberRole = seededMemberRole();
+    const LINK_ROLE = roleFixture({
+      id: 'role-pledge',
+      chapter_id: 'ch-1',
+      name: 'New Member',
+    });
+    /** The officer's live chapter link, made by user-1, for New Member. */
+    const parent = (overrides: Partial<Invite> = {}) =>
+      inviteRow({
+        id: 'inv-link',
+        token: 'parent-token',
+        role: LINK_ROLE.name,
+        role_id: LINK_ROLE.id,
+        reusable: true,
+        ...overrides,
+      });
+    /** Jordan's (member-7's) copy of it. */
+    const share = (overrides: Partial<InviteShare> = {}): InviteShare => ({
+      id: 'share-1',
+      invite_id: 'inv-link',
+      chapter_id: 'ch-1',
+      shared_by: 'member-7',
+      token: 'share-token',
+      created_at: '2024-01-02',
+      ...overrides,
+    });
+
+    /** `share-token` resolves to `found`'s copy of `link`. */
+    function arrangeShare(link: Invite, found: InviteShare = share()) {
+      mockInviteRepo.findByToken.mockResolvedValue(null);
+      mockInviteRepo.findShareByToken.mockImplementation(async (token) =>
+        token === found.token ? found : null,
+      );
+      mockInviteRepo.findById.mockImplementation(async (id) =>
+        id === link.id ? link : null,
+      );
+    }
+
+    beforeEach(() => {
+      mockRoleRepo.findByChapter.mockResolvedValue([memberRole, LINK_ROLE]);
+      mockMemberRepo.findById.mockImplementation(async (id) =>
+        id === 'member-7'
+          ? memberFixture({ id: 'member-7', user_id: 'user-7' })
+          : null,
+      );
+    });
+
+    it("redeems a copy at its parent's role, and records the copy", async () => {
+      arrangeShare(parent());
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+      mockMemberRepo.create.mockResolvedValue(
+        memberFixture({ id: 'member-new', user_id: 'user-2' }),
+      );
+
+      await service.redeem('share-token', 'user-2');
+
+      expect(mockMemberRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          chapter_id: 'ch-1',
+          role_ids: [LINK_ROLE.id, memberRole.id],
+          joined_via_invite_id: 'inv-link',
+          joined_via_share_id: 'share-1',
+        }),
+      );
+      // A chapter link is never claimed, so its copies aren't either.
+      expect(mockInviteRepo.markUsedAtomically).not.toHaveBeenCalled();
+    });
+
+    it('a revoked or replaced parent kills every copy', async () => {
+      arrangeShare(parent({ used_at: '2024-01-03', revoked_at: '2024-01-03' }));
+
+      await expect(service.redeem('share-token', 'user-2')).rejects.toThrow(
+        GoneException,
+      );
+      await expect(
+        service.details('share-token', new Date('2024-01-05')),
+      ).resolves.toMatchObject({ state: 'off', member_count: 0 });
+      expect(mockMemberRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a copy whose parent sits in another chapter', async () => {
+      arrangeShare(parent({ chapter_id: 'ch-other' }));
+
+      await expect(service.details('share-token')).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(service.redeem('share-token', 'user-2')).rejects.toThrow(
+        GoneException,
+      );
+      expect(mockMemberRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a copy whose parent is not a chapter link', async () => {
+      arrangeShare(parent({ reusable: false }));
+
+      await expect(service.details('share-token')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('names the member who shared it as the sharer', async () => {
+      arrangeShare(parent());
+
+      const { sharerUserId, live } = await service.cardFacts('share-token');
+
+      expect(live).toBe(true);
+      expect(sharerUserId).toBe('user-7');
+    });
+
+    it('a copy from a member who has left still works, with no sharer', async () => {
+      arrangeShare(parent(), share({ shared_by: null }));
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+      mockMemberRepo.create.mockResolvedValue(
+        memberFixture({ id: 'member-new', user_id: 'user-2' }),
+      );
+
+      const { sharerUserId, details } = await service.cardFacts('share-token');
+      expect(details.state).toBe('live');
+      expect(sharerUserId).toBeNull();
+      await expect(
+        service.redeem('share-token', 'user-2'),
+      ).resolves.toMatchObject({ chapterId: 'ch-1' });
+    });
+
+    it('dates a copy from when it was shared, not from its parent', async () => {
+      // The officer made the link in January; Jordan shared his copy in
+      // March, and the link was turned off a few days later.
+      arrangeShare(
+        parent({
+          created_at: '2024-01-01T00:00:00.000Z',
+          revoked_at: '2024-03-20T00:00:00.000Z',
+        }),
+        share({ created_at: '2024-03-15T00:00:00.000Z' }),
+      );
+      const now = new Date('2024-03-25T00:00:00.000Z');
+
+      // 84 days after the parent, 10 after the copy: still answers.
+      const { details } = await service.cardFacts('share-token', now);
+      expect(details.sent_at).toBe('2024-03-15T00:00:00.000Z');
+      expect(details.state).toBe('off');
+
+      // Past the cutoff counted from the copy, it is gone.
+      await expect(
+        service.cardFacts(
+          'share-token',
+          new Date(
+            new Date('2024-03-15T00:00:00.000Z').getTime() +
+              (DEAD_INVITE_DETAILS_DAYS + 1) * 24 * 60 * 60 * 1000,
+          ),
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it("a chapter link nobody shared has no sharer; a personal invite's sender does", async () => {
+      mockInviteRepo.findByToken.mockResolvedValue(parent());
+      expect((await service.cardFacts('parent-token')).sharerUserId).toBeNull();
+
+      mockInviteRepo.findByToken.mockResolvedValue(inviteRow());
+      mockMemberRepo.findByUserAndChapter.mockImplementation(async (uid) =>
+        uid === 'user-1' ? memberFixture({ user_id: 'user-1' }) : null,
+      );
+      expect((await service.cardFacts('test-uuid')).sharerUserId).toBe(
+        'user-1',
+      );
+
+      // A sender who has left is no one's sharer.
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+      expect((await service.cardFacts('test-uuid')).sharerUserId).toBeNull();
+    });
+
+    describe('findMyChapterLinkShare', () => {
+      it("answers the caller's copy of the default role's live link", async () => {
+        chapterDefaultRoleId = LINK_ROLE.id;
+        // One row: `inviteRow`'s expiry is read off the clock.
+        const link = parent();
+        mockInviteRepo.findChapterLinks.mockResolvedValue([link]);
+        mockInviteRepo.findOrCreateShare.mockResolvedValue(share());
+
+        await expect(
+          service.findMyChapterLinkShare('ch-1', 'member-7'),
+        ).resolves.toEqual({
+          token: 'share-token',
+          role: LINK_ROLE.name,
+          expires_at: link.expires_at,
+        });
+        expect(mockInviteRepo.findOrCreateShare).toHaveBeenCalledWith(
+          'ch-1',
+          'inv-link',
+          'member-7',
+          expect.any(String),
+        );
+      });
+
+      it.each([
+        ['there is no chapter link', []],
+        [
+          'the link expired',
+          [parent({ expires_at: '2020-01-01T00:00:00.000Z' })],
+        ],
+        ["the link is another role's", [parent({ role_id: memberRole.id })]],
+      ])('answers null when %s', async (_label, links) => {
+        chapterDefaultRoleId = LINK_ROLE.id;
+        mockInviteRepo.findChapterLinks.mockResolvedValue(links);
+
+        await expect(
+          service.findMyChapterLinkShare('ch-1', 'member-7'),
+        ).resolves.toBeNull();
+        expect(mockInviteRepo.findOrCreateShare).not.toHaveBeenCalled();
+      });
+
+      it('answers null when the redeem would refuse the link', async () => {
+        chapterDefaultRoleId = LINK_ROLE.id;
+        mockInviteRepo.findChapterLinks.mockResolvedValue([parent()]);
+        // The officer who made it can no longer invite anyone.
+        mockRbac.getRankContext.mockResolvedValue({
+          reach: {
+            memberId: 'member-1',
+            rank: 5,
+            permissions: new Set<string>(),
+            wildcard: false,
+          },
+          roles: [memberRole, LINK_ROLE],
+          tiers: [],
+          positions: new Map(),
+        });
+
+        await expect(
+          service.findMyChapterLinkShare('ch-1', 'member-7'),
+        ).resolves.toBeNull();
+      });
+    });
+
+    it('tells the member who shared the copy, not the officer who made the link', async () => {
+      mockInviteRepo.findById.mockResolvedValue(parent());
+      mockInviteRepo.findShareById.mockResolvedValue(share());
+      mockMemberRepo.findByUserAndChapter.mockImplementation(async (uid) =>
+        uid === 'user-7' || uid === 'user-1'
+          ? memberFixture({ user_id: uid })
+          : null,
+      );
+      mockUserRepo.findByIds.mockResolvedValue([
+        userFixture({ id: 'user-2', display_name: 'Jordan Lee' }),
+      ]);
+      // Jordan sees the "Someone joins the chapter" switch.
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-7']);
+
+      await service.announceJoin({
+        user_id: 'user-2',
+        chapter_id: 'ch-1',
+        joined_via_invite_id: 'inv-link',
+        joined_via_share_id: 'share-1',
+        role_ids: [],
+      });
+
+      expect(mockInviteRepo.findShareById).toHaveBeenCalledWith(
+        'ch-1',
+        'share-1',
+      );
+      // The copy's check already placed the sharer in the chapter.
+      expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+        'ch-1',
+        ['user-7'],
+        expect.objectContaining({
+          title: 'Jordan Lee joined with your chapter link',
+        }),
+      );
+      expect(mockNotificationService.notifyMembers).not.toHaveBeenCalledWith(
+        'ch-1',
+        ['user-1'],
+        expect.anything(),
+      );
+    });
+
+    it('does not push a sharer who has no switch to turn the notice off', async () => {
+      mockInviteRepo.findById.mockResolvedValue(parent());
+      mockInviteRepo.findShareById.mockResolvedValue(share());
+      mockUserRepo.findByIds.mockResolvedValue([
+        userFixture({ id: 'user-2', display_name: 'Jordan Lee' }),
+      ]);
+      // Only the officer holds the members switch; Jordan (user-7) doesn't.
+      mockRbac.findUserIdsWithAnyPermissions.mockResolvedValue(['user-1']);
+
+      await service.announceJoin({
+        user_id: 'user-2',
+        chapter_id: 'ch-1',
+        joined_via_invite_id: 'inv-link',
+        joined_via_share_id: 'share-1',
+        role_ids: [],
+      });
+
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledTimes(1);
+      expect(mockNotificationService.notifyMembers).toHaveBeenCalledWith(
+        'ch-1',
+        ['user-1'],
+        expect.objectContaining({ title: 'Jordan Lee joined' }),
+      );
     });
   });
 });

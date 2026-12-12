@@ -42,6 +42,7 @@ const seed = () => ({
       subscription_id: 'sub_chapter_a',
       past_due_since: null,
       accent_color: null,
+      synthetic: false,
     },
     {
       id: CHAPTER_B,
@@ -53,6 +54,7 @@ const seed = () => ({
       subscription_id: SUBSCRIPTION_B,
       past_due_since: null,
       accent_color: null,
+      synthetic: false,
     },
   ],
 });
@@ -108,6 +110,27 @@ describe('SupabaseChapterRepository — tenant scope', () => {
           repo.isAnalyticsOptedOut(CHAPTER_B),
         ),
       ).resolves.toBe(true);
+    });
+
+    // #7640: the deploy walk's chapter is opted out whatever its column says.
+    it('reads a synthetic chapter as opted out', async () => {
+      harness = createTenantHarness({
+        tables: {
+          chapters: seed().chapters.map((row) => ({
+            ...row,
+            analytics_opt_out: false,
+            synthetic: row.id === CHAPTER_B,
+          })),
+        },
+        tenantColumns: { chapters: 'id' },
+        collisionExempt: {
+          chapters: ['stripe_customer_id', 'subscription_id', 'synthetic'],
+        },
+      });
+      repo = new SupabaseChapterRepository(harness.client);
+
+      await expect(repo.isAnalyticsOptedOut(CHAPTER_B)).resolves.toBe(true);
+      await expect(repo.isAnalyticsOptedOut(CHAPTER_A)).resolves.toBe(false);
     });
 
     it('throws on a failed read rather than answering "not opted out"', async () => {
@@ -381,6 +404,40 @@ describe('SupabaseChapterRepository — tenant scope', () => {
           name: 'Beta Chapter',
           enabled_modules: { points: false },
         },
+      ]);
+    });
+
+    // #7640: the deploy walk's chapter has no week to recap and nobody to
+    // push it to, and its birthday channel would post to no one.
+    it('findForRecapPush and findWithBirthdayChannel leave a synthetic chapter out', async () => {
+      const synthetic = createTenantHarness({
+        tables: {
+          chapters: [
+            { ...seed().chapters[0], birthday_channel_id: CHAPTER_A },
+            {
+              ...seed().chapters[1],
+              birthday_channel_id: CHAPTER_B,
+              synthetic: true,
+            },
+          ],
+        },
+        tenantColumns: { chapters: 'id' },
+        collisionExempt: {
+          chapters: [
+            'stripe_customer_id',
+            'subscription_id',
+            'synthetic',
+            'birthday_channel_id',
+          ],
+        },
+      });
+      const repoFor = new SupabaseChapterRepository(synthetic.client);
+
+      await expect(repoFor.findForRecapPush()).resolves.toEqual([
+        expect.objectContaining({ id: CHAPTER_A }),
+      ]);
+      await expect(repoFor.findWithBirthdayChannel()).resolves.toEqual([
+        expect.objectContaining({ id: CHAPTER_A }),
       ]);
     });
 

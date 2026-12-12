@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  queryOptions,
   useQuery,
   useMutation,
   useQueryClient,
@@ -8,13 +9,30 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { displayNameOrNull } from "./display-names";
 import { usePermissionPreview } from "./permission-preview";
 
 /** The key `useMyPermissions` reads, for writers and the web's shell cache. */
 export function myPermissionsQueryKey(chapterId: string | null | undefined) {
   return ["user", "me", "permissions", chapterId] as const;
+}
+
+/** The read useCurrentUser makes, for prefetching (#7605). */
+export function currentUserQuery(client: FrappClient) {
+  return queryOptions({
+    queryKey: ["user", "me"] as const,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/users/me", { signal });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 300_000,
+  });
 }
 
 /**
@@ -25,13 +43,7 @@ export function myPermissionsQueryKey(chapterId: string | null | undefined) {
 export function useCurrentUser(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   return useQuery({
-    queryKey: ["user", "me"],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/users/me", { signal });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 300_000,
+    ...currentUserQuery(client),
     enabled: options?.enabled ?? true,
   });
 }
@@ -259,6 +271,25 @@ export function useDeleteAccount() {
   });
 }
 
+/** The read useMyPermissions makes, for prefetching (#7605). */
+export function myPermissionsQuery(
+  client: FrappClient,
+  chapterId: string | null | undefined,
+) {
+  return queryOptions({
+    queryKey: myPermissionsQueryKey(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/users/me/permissions", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+    gcTime: 10 * 60_000,
+  });
+}
+
 /**
  * Load the caller's effective permission set for the active chapter.
  *
@@ -281,17 +312,8 @@ export function useMyPermissions(options?: { enabled?: boolean }) {
     [preview],
   );
   return useQuery({
-    queryKey: myPermissionsQueryKey(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/users/me/permissions", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
+    ...myPermissionsQuery(client, chapterId),
     select,
-    staleTime: 60_000,
-    gcTime: 10 * 60_000,
     enabled,
   });
 }

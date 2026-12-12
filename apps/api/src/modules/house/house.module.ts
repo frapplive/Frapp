@@ -25,5 +25,7 @@ import { MemberModule } from '../member/member.module';
     },
     { provide: INVITE_REPOSITORY, useClass: SupabaseInviteRepository },
   ],
+  // InviteCardModule draws the house on a live invite's card (#6560).
+  exports: [HouseService],
 })
 export class HouseModule {}
