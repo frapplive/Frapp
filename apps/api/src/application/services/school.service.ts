@@ -10,6 +10,8 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { normalizeIp } from '@nestjs/throttler';
+import { IPV6_BUCKET_PREFIX } from '#domain/constants/ip-bucketing';
 import {
   SCHOOL_CODE_LENGTH,
   SCHOOL_CODE_MAX_ATTEMPTS,
@@ -93,7 +95,8 @@ export function hashCodeIp(
 ): string | null {
   const value = ip?.trim();
   if (!value) return null;
-  return createHash('sha256').update(`${scope}:${value}`).digest('hex');
+  const normalized = normalizeIp(value, IPV6_BUCKET_PREFIX);
+  return createHash('sha256').update(`${scope}:${normalized}`).digest('hex');
 }
 
 function unavailable(): ConflictException {

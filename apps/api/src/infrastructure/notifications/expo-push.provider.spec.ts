@@ -711,6 +711,310 @@ describe('ExpoPushProvider', () => {
     });
   });
 
+  describe('sendBatch', () => {
+    function recordsFrom(spy: jest.SpyInstance): Record<string, unknown>[] {
+      return spy.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.startsWith('{"event":"push_delivery"'))
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    }
+
+    it('returns empty invalidTokens and emits nothing for an empty batch', async () => {
+      await expect(provider.sendBatch([])).resolves.toEqual({
+        invalidTokens: [],
+      });
+      expect(mockChunkPushNotifications).not.toHaveBeenCalled();
+      expect(mockSendPushNotificationsAsync).not.toHaveBeenCalled();
+      expect(logSpy).not.toHaveBeenCalled();
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it('sends at most ceil(T / 100) Expo HTTP calls across multiple recipients', async () => {
+      // Simulate real Expo SDK 100-message chunking.
+      mockChunkPushNotifications.mockImplementation((messages: unknown[]) => {
+        const chunks: unknown[][] = [];
+        for (let i = 0; i < messages.length; i += 100) {
+          chunks.push(messages.slice(i, i + 100));
+        }
+        return chunks;
+      });
+      mockSendPushNotificationsAsync.mockImplementation((chunk: unknown[]) =>
+        Promise.resolve(
+          chunk.map((_, idx) => ({ status: 'ok', id: `r-${idx}` })),
+        ),
+      );
+
+      // 150 recipients, 180 valid tokens total (first 30 have 2 devices).
+      const entries = Array.from({ length: 150 }, (_, i) => {
+        const targets: PushTarget[] = [
+          {
+            token: `ExponentPushToken[user-${i}-a]`,
+            drawsChatPushes: false,
+          },
+        ];
+        if (i < 30) {
+          targets.push({
+            token: `ExponentPushToken[user-${i}-b]`,
+            drawsChatPushes: false,
+          });
+        }
+        return {
+          targets,
+          payload: {
+            title: 'Sam Rivera in #general',
+            body: `Message for ${i}`,
+            category: 'chat',
+            priority: 'NORMAL' as const,
+            data: { notificationId: `n-${i}`, chapterId: 'ch-1' },
+          },
+        };
+      });
+
+      const result = await provider.sendBatch(entries);
+
+      expect(result.invalidTokens).toEqual([]);
+      expect(mockChunkPushNotifications).toHaveBeenCalledTimes(1);
+      expect(mockSendPushNotificationsAsync).toHaveBeenCalledTimes(2);
+      expect(
+        (mockSendPushNotificationsAsync.mock.calls[0][0] as unknown[]).length,
+      ).toBe(100);
+      expect(
+        (mockSendPushNotificationsAsync.mock.calls[1][0] as unknown[]).length,
+      ).toBe(80);
+      expect(recordFrom(logSpy)).toMatchObject({
+        category: 'chat',
+        priority: 'NORMAL',
+        attempted: 180,
+        accepted: 180,
+        failures: 0,
+      });
+    });
+
+    it('preserves drawnChatMessage vs standardMessage, communication, threadId, categoryId, and per-recipient data', async () => {
+      mockSendPushNotificationsAsync.mockResolvedValue([
+        { status: 'ok', id: 'r-1' },
+        { status: 'ok', id: 'r-2' },
+        { status: 'ok', id: 'r-3' },
+      ]);
+      const communication = {
+        senderId: 'u-sam',
+        senderName: 'Sam Rivera',
+        senderImageUrl: 'https://storage.example/signed/sam.jpg',
+        groupName: '#general',
+      };
+
+      await provider.sendBatch([
+        {
+          targets: [
+            { token: VALID_A, drawsChatPushes: true },
+            { token: VALID_B, drawsChatPushes: false },
+          ],
+          payload: {
+            title: 'Sam Rivera in #general',
+            body: 'Hey @alex',
+            category: 'chat',
+            priority: 'NORMAL',
+            threadId: 'chat:ch-1',
+            communication,
+            data: {
+              notificationId: 'n-1',
+              chapterId: 'chap-1',
+              messageId: 'm-1',
+              mentioned: true,
+            },
+          },
+        },
+        {
+          targets: [{ token: VALID_C, drawsChatPushes: false }],
+          payload: {
+            title: 'Excuse request',
+            body: 'Review excuse',
+            category: 'events',
+            priority: 'NORMAL',
+            categoryId: 'event-excuse',
+            data: { notificationId: 'n-2', chapterId: 'chap-1' },
+          },
+        },
+      ]);
+
+      const sent = mockSendPushNotificationsAsync.mock.calls[0][0] as Record<
+        string,
+        unknown
+      >[];
+      expect(sent).toHaveLength(3);
+      expect(sent[0]).toEqual({
+        to: VALID_A,
+        data: {
+          notificationId: 'n-1',
+          chapterId: 'chap-1',
+          messageId: 'm-1',
+          mentioned: true,
+          communication,
+          alert: { title: 'Sam Rivera in #general', body: 'Hey @alex' },
+        },
+        priority: 'high',
+      });
+      expect(sent[1]).toMatchObject({
+        to: VALID_B,
+        title: 'Sam Rivera in #general',
+        body: 'Hey @alex',
+        threadId: 'chat:ch-1',
+        mutableContent: true,
+        data: {
+          notificationId: 'n-1',
+          chapterId: 'chap-1',
+          messageId: 'm-1',
+          mentioned: true,
+          communication,
+        },
+      });
+      expect(sent[2]).toMatchObject({
+        to: VALID_C,
+        title: 'Excuse request',
+        body: 'Review excuse',
+        categoryId: 'event-excuse',
+        data: { notificationId: 'n-2', chapterId: 'chap-1' },
+      });
+    });
+
+    it('returns DeviceNotRegistered tokens and emits push_delivery grouped by (category, priority)', async () => {
+      mockChunkPushNotifications.mockImplementation((messages: unknown[]) => [
+        [messages[0], messages[1]],
+        [messages[2]],
+      ]);
+      mockSendPushNotificationsAsync
+        .mockResolvedValueOnce([
+          { status: 'ok', id: 'r-1' },
+          {
+            status: 'error',
+            message: 'not registered',
+            details: { error: 'DeviceNotRegistered' },
+          },
+        ])
+        .mockResolvedValueOnce([
+          {
+            status: 'error',
+            message: 'not registered',
+            details: { error: 'DeviceNotRegistered' },
+          },
+        ]);
+
+      const result = await provider.sendBatch([
+        {
+          targets: to(VALID_A, 'garbage-token'),
+          payload: {
+            title: 'Chat',
+            body: 'Normal',
+            category: 'chat',
+            priority: 'NORMAL',
+          },
+        },
+        {
+          targets: to(VALID_B),
+          payload: {
+            title: 'Chat',
+            body: 'Quiet',
+            category: 'chat',
+            priority: 'SILENT',
+          },
+        },
+        {
+          targets: to(VALID_C),
+          payload: {
+            title: 'Alert',
+            body: 'Urgent',
+            category: 'announcements',
+            priority: 'URGENT',
+          },
+        },
+      ]);
+
+      expect(result.invalidTokens).toEqual([VALID_B, VALID_C]);
+
+      const warnRecords = recordsFrom(warnSpy);
+      expect(warnRecords).toHaveLength(3);
+      expect(warnRecords).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            category: 'chat',
+            priority: 'NORMAL',
+            attempted: 2,
+            accepted: 1,
+            invalidTokens: 1,
+            ticketErrors: 0,
+          }),
+          expect.objectContaining({
+            category: 'chat',
+            priority: 'SILENT',
+            attempted: 1,
+            accepted: 0,
+            ticketErrors: 1,
+            errorCodes: { DeviceNotRegistered: 1 },
+          }),
+          expect.objectContaining({
+            category: 'announcements',
+            priority: 'URGENT',
+            attempted: 1,
+            accepted: 0,
+            ticketErrors: 1,
+            errorCodes: { DeviceNotRegistered: 1 },
+          }),
+        ]),
+      );
+    });
+
+    it('redacts tokens in provider error logs and attributes chunk failures per (category, priority)', async () => {
+      const uuidToken = '00000000-0000-4000-8000-000000000000';
+      mockSendPushNotificationsAsync.mockRejectedValue(
+        new TypeError(`${uuidToken} and ${VALID_A} failed`),
+      );
+
+      await provider.sendBatch([
+        {
+          targets: to(uuidToken),
+          payload: {
+            title: 'Hi',
+            body: 'One',
+            category: 'chat',
+            priority: 'NORMAL',
+          },
+        },
+        {
+          targets: to(VALID_A),
+          payload: {
+            title: 'Hi',
+            body: 'Two',
+            category: 'chat',
+            priority: 'SILENT',
+          },
+        },
+      ]);
+
+      const logged = providerErrorLines(warnSpy);
+      expect(logged).toContain('[REDACTED_PUSH_TOKEN]');
+      expect(logged).not.toContain(uuidToken);
+      expect(logged).not.toContain(VALID_A);
+
+      const warnRecords = recordsFrom(warnSpy);
+      expect(warnRecords).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            category: 'chat',
+            priority: 'NORMAL',
+            providerErrors: 1,
+            errorCodes: { 'provider:TypeError': 1 },
+          }),
+          expect.objectContaining({
+            category: 'chat',
+            priority: 'SILENT',
+            providerErrors: 1,
+            errorCodes: { 'provider:TypeError': 1 },
+          }),
+        ]),
+      );
+    });
+  });
+
   describe('redactPushTokens', () => {
     it('redacts both bracketed Expo token spellings via the fallback pattern', () => {
       expect(
