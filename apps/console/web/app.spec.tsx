@@ -113,11 +113,16 @@ describe("the sidebar", () => {
 });
 
 describe("the keyboard", () => {
+  // `drawApp` finishes its async loader outside `act()`, so `findByRole` can resolve on the MutationObserver
+  // microtask before React's passive `useEffect` in `Shell` registers its `window` `keydown` listener.
+  const flushEffects = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
   it("puts the cursor in Find's box on Ctrl+K (non-Apple), ignores bare /, Cmd+K, and Ctrl+Alt+K, and shows Ctrl+K", async () => {
     answer(READS);
     liveStream();
     drawApp("/find?q=sign-in");
     const box = await screen.findByRole("searchbox", { name: "Find" });
+    await flushEffects();
     expect(document.querySelector(".acts .kbd")?.textContent).toBe("Ctrl+K");
     box.blur();
     expect(document.activeElement).not.toBe(box);
@@ -145,6 +150,7 @@ describe("the keyboard", () => {
     liveStream();
     drawApp("/find?q=sign-in");
     const box = await screen.findByRole("searchbox", { name: "Find" });
+    await flushEffects();
     expect(document.querySelector(".acts .kbd")?.textContent).toBe("⌘K");
     // Ctrl+K inside a text field is left alone on macOS (delete to end of line).
     expect(fireEvent.keyDown(box, { key: "k", ctrlKey: true })).toBe(true);
@@ -164,6 +170,7 @@ describe("the keyboard", () => {
     liveStream();
     const { router } = drawApp("/work");
     await screen.findByRole("heading", { name: "Work" });
+    await flushEffects();
     expect(router.state.location.pathname).toBe("/work");
     expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(false);
     await waitFor(() => expect(router.state.location.pathname).toBe("/find"));
@@ -175,6 +182,7 @@ describe("the keyboard", () => {
     liveStream();
     const { router } = drawApp("/work");
     await screen.findByRole("heading", { name: "Work" });
+    await flushEffects();
     const dialog = document.createElement("dialog");
     document.body.appendChild(dialog);
     dialog.showModal();
