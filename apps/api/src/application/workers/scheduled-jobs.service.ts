@@ -1612,20 +1612,40 @@ export class ScheduledJobsService {
     const recipients = [...new Set(resolved)];
     let delivered = 0;
 
-    for (const userId of recipients) {
+    if (recipients.length > 0) {
       try {
-        await this.notificationService.notifyUser(userId, params.chapterId, {
-          title: params.title,
-          body: params.body,
-          category: params.category,
-          data: { target: params.target },
-        });
-        delivered += 1;
+        const result = await this.notificationService.notifyMembers(
+          params.chapterId,
+          recipients,
+          {
+            title: params.title,
+            body: params.body,
+            category: params.category,
+            data: { target: params.target },
+          },
+        );
+        delivered =
+          result.insertedUserIds.length +
+          result.preferenceSkippedUserIds.length;
+        if (result.failedUserIds.length > 0) {
+          const failedChunks =
+            result.failedChunks && result.failedChunks.length > 0
+              ? result.failedChunks
+              : [{ count: result.failedUserIds.length, cause: undefined }];
+          for (const chunk of failedChunks) {
+            reportCaughtFailure(this.logger, {
+              level: 'warning',
+              site: `scheduled-reminder-delivery:${sweep}`,
+              message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${chunk.count} recipient(s) failed`,
+              ...(chunk.cause !== undefined ? { error: chunk.cause } : {}),
+            });
+          }
+        }
       } catch (error) {
         reportCaughtFailure(this.logger, {
           level: 'warning',
           site: `scheduled-reminder-delivery:${sweep}`,
-          message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${userId} failed`,
+          message: `${params.entityType} ${params.entityId} (${params.threshold}): delivery to ${recipients.length} recipients failed`,
           error,
         });
       }
