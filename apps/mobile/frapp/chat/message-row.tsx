@@ -21,6 +21,11 @@ import {
   FORWARDED_ORIGINAL_DELETED,
 } from "@repo/chat-core/forwarded";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
+import {
+  auditLineText,
+  readSystemAuditPayload,
+  type SystemAuditPayload,
+} from "@repo/chat-core/cards";
 import { visibleReactions } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
@@ -42,7 +47,7 @@ import {
   type SeeReactions,
 } from "@/lib/chat/see-reactions";
 import { color, opacity, radius, size, space, text } from "../theme";
-import { Emoji } from "../ui/emoji";
+import { Emoji, emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Symbol } from "../ui/symbol";
 import { useAccent } from "../ui/provider";
@@ -122,13 +127,20 @@ function useReplyQuote(
  * pushes the thread (#6979); to a screen reader it is read in the row's
  * label and is one of the row's actions.
  *
- * An event, a poll, a task or posted minutes draws its card in place of its
- * words, minutes under the note their sender typed (`minutesCardNote`), as on
- * web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in a
- * bubble). A card's options and buttons are each their own control, so a
- * row with a card isn't one element to a screen reader: its name, time,
- * card and reactions are read in turn, and the row still offers its sheet
- * on press and hold and as an action.
+ * A message `readDrawnCard` reads draws its card in place of its words
+ * (an event, a poll, a task, posted minutes, and today's other cards,
+ * #7590), minutes under the note their sender typed (`minutesCardNote`), as
+ * on web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in
+ * a bubble). A card's options and buttons are each their own control, so a
+ * row with a card isn't one element to a screen reader: one point before
+ * the card says what the row would (who sent it and when, Edited, Pinned,
+ * that it mentions you, its replies) and carries the row's actions, its
+ * sheet among them (#7036), then the card and reactions are read in turn.
+ * Edited and Pinned are drawn on their own line under the card. An
+ * announcement's `@` chips open the profile as the words' chips do.
+ *
+ * A chapter change in the audit log is one quiet line (`AuditLine`), as on
+ * web, with the row's press-and-hold sheet and jump highlight.
  *
  * A message's photos and files sit under its words, and a GIF in their
  * place (#7570, `./message-files`; in Bubbles bare on the speaker's side,
@@ -136,14 +148,25 @@ function useReplyQuote(
  * the photo viewer, which the row hosts. To a screen reader they are read
  * in the row's label, and each is one of its actions.
  */
-export const MessageRow = memo(function MessageRow({
-  message,
-  startsRun,
-  endsRun,
-  tombstone,
-  kit,
-  lit = false,
-}: {
+export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
+  // Chapter changes in the audit log are one quiet line, as on web.
+  const audit =
+    !props.tombstone && props.message.kind === "system_audit"
+      ? readSystemAuditPayload(props.message)
+      : null;
+  if (audit)
+    return (
+      <AuditLine
+        message={props.message}
+        audit={audit}
+        kit={props.kit}
+        lit={props.lit}
+      />
+    );
+  return <SentRow {...props} />;
+});
+
+type MessageRowProps = {
   message: ChatMessage;
   /** The first of a run of one sender's messages: face and name. */
   startsRun: boolean;
@@ -154,7 +177,99 @@ export const MessageRow = memo(function MessageRow({
   kit: RowKit;
   /** A jump just landed here (#6993): lit for a moment, so the eye finds it. */
   lit?: boolean;
+};
+
+/**
+ * A chapter change the `#chapter-audit` mirror wrote (`kind:
+ * "system_audit"` with a payload): one quiet line, who did what and to
+ * which fields, then the time (`auditLineText`), web's `AuditLine` on the
+ * phone, and Pinned after it when it is. The server's other notices carry
+ * no payload and stay messages from Frapp.
+ *
+ * It is still a message: press and hold opens its sheet, where a pinned or
+ * flagged entry is unpinned or unflagged, and a screen reader finds the
+ * same sheet as the line's "Message actions". A jump that lands on it
+ * lights it, and it stays lit while its sheet is up, as any row does.
+ */
+function AuditLine({
+  message,
+  audit,
+  kit,
+  lit = false,
+}: {
+  message: ChatMessage;
+  audit: SystemAuditPayload;
+  kit: RowKit;
+  lit?: boolean;
 }) {
+  const { phrase, detail } = auditLineText(audit);
+  const actor = audit.actor_user_id ? kit.nameOf(audit.actor_user_id) : null;
+  const time = formatClockShort(message.created_at);
+  const pinned = !message.is_deleted && message.is_pinned;
+  const { openActions } = kit;
+  const opens = !!openActions && canOpenMessageActions(message, kit.viewerId);
+  const held = opens && kit.heldId === message.id;
+  const hold = useMemo(
+    () =>
+      opens
+        ? () => {
+            pressHaptic();
+            openActions?.(message);
+          }
+        : undefined,
+    [opens, openActions, message],
+  );
+  return (
+    <Pressable
+      testID="audit-line"
+      accessible
+      onPress={dismissKeyboard}
+      onLongPress={hold}
+      accessibilityLabel={[
+        actor ? `${actor} ${phrase}` : phrase,
+        detail,
+        time,
+        pinned ? MESSAGE_WORDS.pinned : null,
+      ]
+        .filter(Boolean)
+        .join(", ")}
+      accessibilityActions={opens ? [MESSAGE_ACTIONS_ACTION] : undefined}
+      onAccessibilityAction={
+        opens
+          ? (event: AccessibilityActionEvent) => {
+              if (event.nativeEvent.actionName === MESSAGE_ACTIONS_ACTION.name)
+                openActions?.(message);
+            }
+          : undefined
+      }
+      style={[
+        styles.row,
+        styles.auditRow,
+        lit && styles.lit,
+        held && styles.held,
+      ]}
+    >
+      <View style={styles.lead} />
+      <Text style={styles.audit}>
+        {emojiText(actor ? `${actor} ${phrase}` : phrase, "meta")}
+        {detail ? `: ${detail}` : null}
+        <Text style={styles.time}>{`  ${time}`}</Text>
+        {pinned ? (
+          <Text style={styles.time}>{`  ${MESSAGE_WORDS.pinned}`}</Text>
+        ) : null}
+      </Text>
+    </Pressable>
+  );
+}
+
+const SentRow = memo(function SentRow({
+  message,
+  startsRun,
+  endsRun,
+  tombstone,
+  kit,
+  lit = false,
+}: MessageRowProps) {
   const accent = useAccent();
   const failed = message._status === "failed";
   const sending = message._status === "pending";
@@ -305,7 +420,7 @@ export const MessageRow = memo(function MessageRow({
         bubbles && sending && styles.bubbleSending,
       ]}
     >
-      <MessageCard message={message} card={card} kit={kit} />
+      <MessageCard message={message} card={card} kit={kit} onChip={onChip} />
       {sending ? (
         <View
           accessible
@@ -317,11 +432,13 @@ export const MessageRow = memo(function MessageRow({
   ) : null;
   // Pinned rides the words' last line; a message with no words (a photo, a
   // GIF) says it on its own line under them instead, never in a bubble of
-  // its own.
+  // its own. A card draws in place of the words, so Edited and Pinned take
+  // that line under it (`markLine`).
+  const hidesWords = !!cardNode && !note;
   const wordless = !parsed || parsed.empty;
-  const pinnedInline = pinnedHere && !wordless;
+  const pinnedInline = pinnedHere && !wordless && !hidesWords;
   const editedMark =
-    edited || pinnedInline ? (
+    (edited && !hidesWords) || pinnedInline ? (
       <Text style={[styles.edited, ink]}>
         {[
           edited ? ` ${MESSAGE_WORDS.edited}` : "",
@@ -361,7 +478,12 @@ export const MessageRow = memo(function MessageRow({
     ) : null;
   const byline =
     startsRun && !compact ? (
-      <View style={[styles.byline, own && styles.bylineOwn]}>
+      <View
+        // A card row reads who and when from `cardSpoken` instead.
+        accessibilityElementsHidden={!!card}
+        importantForAccessibility={card ? "no-hide-descendants" : "auto"}
+        style={[styles.byline, own && styles.bylineOwn]}
+      >
         {own ? null : name(false)}
         {flair && !own ? <NameFlair candles={kit.flair.candles} /> : null}
         <Text style={styles.time}>{time}</Text>
@@ -442,10 +564,19 @@ export const MessageRow = memo(function MessageRow({
       onControl={setGifControl}
     />
   ) : null;
-  const pinnedLine =
-    pinnedHere && wordless ? (
-      <Text style={[styles.edited, own && styles.pinnedOwn]}>
-        {MESSAGE_WORDS.pinned}
+  const marks: string[] = [];
+  if (hidesWords && edited) marks.push(MESSAGE_WORDS.edited);
+  if (pinnedHere && (hidesWords || wordless)) marks.push(MESSAGE_WORDS.pinned);
+  const markLine =
+    marks.length > 0 ? (
+      <Text
+        testID="row-marks"
+        // A card row says these from `cardSpoken`, so they're read once.
+        accessibilityElementsHidden={!!card}
+        importantForAccessibility={card ? "no-hide-descendants" : "auto"}
+        style={[styles.edited, own && styles.pinnedOwn]}
+      >
+        {marks.join(" ")}
       </Text>
     ) : null;
   const summary = replies ? (
@@ -505,6 +636,99 @@ export const MessageRow = memo(function MessageRow({
       </>
     ) : null;
 
+  const onRowAction = rowActions
+    ? (event: AccessibilityActionEvent) => {
+        const name = event.nativeEvent.actionName;
+        if (name === MESSAGE_ACTIONS_ACTION.name) {
+          openActions?.(message);
+          return;
+        }
+        if (name === OPEN_PROFILE_ACTION.name) {
+          openAuthor?.();
+          return;
+        }
+        if (links?.length && runLinkAction(links, name)) return;
+        if (name === GIF_ACTION) {
+          gifControl?.toggle();
+          return;
+        }
+        if (shownFiles) {
+          const file = fileOfAction(shownFiles, name);
+          if (file) {
+            if (isViewableImage(file.content_type)) setViewing(file.id);
+            else openChatFile(file.download_url);
+            return;
+          }
+        }
+        if (name === OPEN_THREAD_ACTION) {
+          kit.openThread?.(message);
+          return;
+        }
+        if (name === PICK_REACTION_ACTION.name) {
+          pickHere?.(message.id);
+          return;
+        }
+        if (name === SEE_REACTIONS_ACTION.name) {
+          // The sheet opens on the first emoji's tab, with the rest a
+          // swipe away, as a long-press on that chip would.
+          const first = reactions[0];
+          if (first) seeReactions?.(message.id, first.action);
+          return;
+        }
+        runReactionAction(reactions, name, (emoji) =>
+          kit.toggleReaction(message, emoji),
+        );
+      }
+    : undefined;
+  // What the row says to a screen reader. A card row isn't one element (its
+  // options are each a control, and its words, quote, files and reaction
+  // chips are read in turn), so it says the rest: who and when, and what
+  // marks the message.
+  const marked = [
+    edited ? MESSAGE_WORDS.edited : null,
+    pinnedHere ? MESSAGE_WORDS.pinned : null,
+    pinged ? MESSAGE_WORDS.mentionsYou : null,
+  ];
+  const spoken = (
+    card
+      ? [author.name, time, ...marked, replies ? replies.spoken : null]
+      : [
+          author.name,
+          time,
+          quote ? MESSAGE_WORDS.replyingTo(quote.name, quote.text) : null,
+          // What is drawn, not what was typed: no marks, no task's address.
+          parsed ? parsed.spoken : words,
+          hasFiles ? spokenFiles(message, shownFiles) : null,
+          gif ? MESSAGE_WORDS.gif(gif.title) : null,
+          forward && message.forwarded_from
+            ? spokenForward(message.forwarded_from, forward)
+            : null,
+          preview?.title ?? null,
+          ...marked,
+          ...reactions.map(({ emoji, users }) =>
+            MESSAGE_WORDS.reactedWith(users.length, emoji),
+          ),
+          replies ? replies.spoken : null,
+          sending ? MESSAGE_WORDS.sending : null,
+          failed ? MESSAGE_WORDS.notSent : null,
+        ]
+  )
+    .filter(Boolean)
+    .join(", ");
+  // A card row isn't one element (its options are each a control), so what
+  // the row would say and its actions (its press-and-hold sheet among them,
+  // #7036) ride one point a screen reader lands on before the card.
+  const cardSpoken = card ? (
+    <View
+      testID="card-row-actions"
+      accessible
+      accessibilityLabel={spoken}
+      accessibilityActions={rowActions}
+      onAccessibilityAction={onRowAction}
+      style={styles.spokenOnly}
+    />
+  ) : null;
+
   let content: ReactNode;
   if (bubbles) {
     content = (
@@ -519,6 +743,7 @@ export const MessageRow = memo(function MessageRow({
         <View
           style={[styles.stack, own ? styles.stackOwn : styles.stackTheirs]}
         >
+          {cardSpoken}
           {byline}
           {quoteNode}
           {cardNode && !note ? null : drawn ? (
@@ -539,7 +764,7 @@ export const MessageRow = memo(function MessageRow({
           {extras}
           {filesNode}
           {gifNode}
-          {pinnedLine}
+          {markLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -553,6 +778,7 @@ export const MessageRow = memo(function MessageRow({
           <View style={styles.lead}>{startsRun ? face : null}</View>
         )}
         <View style={styles.words}>
+          {cardSpoken}
           {byline}
           {quoteNode}
           {/* Compact's lead rides the words' first line; a card has none,
@@ -563,7 +789,7 @@ export const MessageRow = memo(function MessageRow({
           {extras}
           {filesNode}
           {gifNode}
-          {pinnedLine}
+          {markLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -583,81 +809,9 @@ export const MessageRow = memo(function MessageRow({
       // the keyboard on a tap: it does that itself, as it did before.
       onPress={dismissKeyboard}
       onLongPress={hold}
-      accessibilityLabel={
-        card
-          ? undefined
-          : [
-              author.name,
-              time,
-              quote ? MESSAGE_WORDS.replyingTo(quote.name, quote.text) : null,
-              // What is drawn, not what was typed: no marks, no task's address.
-              parsed ? parsed.spoken : words,
-              hasFiles ? spokenFiles(message, shownFiles) : null,
-              gif ? MESSAGE_WORDS.gif(gif.title) : null,
-              forward && message.forwarded_from
-                ? spokenForward(message.forwarded_from, forward)
-                : null,
-              preview?.title ?? null,
-              edited ? MESSAGE_WORDS.edited : null,
-              pinnedHere ? MESSAGE_WORDS.pinned : null,
-              pinged ? MESSAGE_WORDS.mentionsYou : null,
-              ...reactions.map(({ emoji, users }) =>
-                MESSAGE_WORDS.reactedWith(users.length, emoji),
-              ),
-              replies ? replies.spoken : null,
-              sending ? MESSAGE_WORDS.sending : null,
-              failed ? MESSAGE_WORDS.notSent : null,
-            ]
-              .filter(Boolean)
-              .join(", ")
-      }
+      accessibilityLabel={card ? undefined : spoken}
       accessibilityActions={card ? undefined : rowActions}
-      onAccessibilityAction={
-        rowActions && !card
-          ? (event: AccessibilityActionEvent) => {
-              const name = event.nativeEvent.actionName;
-              if (name === MESSAGE_ACTIONS_ACTION.name) {
-                openActions?.(message);
-                return;
-              }
-              if (name === OPEN_PROFILE_ACTION.name) {
-                openAuthor?.();
-                return;
-              }
-              if (links?.length && runLinkAction(links, name)) return;
-              if (name === GIF_ACTION) {
-                gifControl?.toggle();
-                return;
-              }
-              if (shownFiles) {
-                const file = fileOfAction(shownFiles, name);
-                if (file) {
-                  if (isViewableImage(file.content_type)) setViewing(file.id);
-                  else openChatFile(file.download_url);
-                  return;
-                }
-              }
-              if (name === OPEN_THREAD_ACTION) {
-                kit.openThread?.(message);
-                return;
-              }
-              if (name === PICK_REACTION_ACTION.name) {
-                pickHere?.(message.id);
-                return;
-              }
-              if (name === SEE_REACTIONS_ACTION.name) {
-                // The sheet opens on the first emoji's tab, with the rest a
-                // swipe away, as a long-press on that chip would.
-                const first = reactions[0];
-                if (first) seeReactions?.(message.id, first.action);
-                return;
-              }
-              runReactionAction(reactions, name, (emoji) =>
-                kit.toggleReaction(message, emoji),
-              );
-            }
-          : undefined
-      }
+      onAccessibilityAction={card ? undefined : onRowAction}
       style={[
         styles.row,
         bubbles && styles.rowBubbles,
@@ -1057,6 +1211,8 @@ const styles = StyleSheet.create({
     borderLeftWidth: 2,
   },
   lead: { width: size.face },
+  auditRow: { paddingVertical: space[1] },
+  audit: { ...text("meta"), color: color.textMuted, flex: 1, minWidth: 0 },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },
   byline: { flexDirection: "row", alignItems: "baseline", gap: space[2] },

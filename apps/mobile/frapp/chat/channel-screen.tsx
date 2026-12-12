@@ -34,7 +34,6 @@ import {
   conversationTitle,
   movedInArrivals,
   resolveAuthorLabel,
-  useChannelMembers,
   useHouse,
   useConversationOpenMark,
   useConversationReadCursor,
@@ -102,6 +101,7 @@ import { useRosterLookups } from "./roster-lookups";
 import { TypingLine } from "./typing-line";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
+import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
 import {
@@ -336,9 +336,8 @@ function Conversation({
     actionError,
     clearActionError,
   } = chat;
-  // Who can read the conversation, for a poll's "24 of 47 voted": a
-  // channel's readers, a direct conversation's own people, as on web.
-  const members = useChannelMembers(channel.id, { enabled: !direct });
+  // Who can read the conversation, for a poll's "24 of 47 voted".
+  const memberCount = useReaderCount(channel);
   // Who moved in lately, as room tiles in the chapter's default channel
   // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
   const isDefault =
@@ -349,11 +348,6 @@ function Conversation({
       isDefault && house.data ? movedInArrivals(house.data.members) : undefined,
     [isDefault, house.data],
   );
-  const memberCount = direct
-    ? (channel.member_ids?.length ?? null)
-    : members.data
-      ? (members.data as unknown[]).length
-      : null;
 
   // A reaction the server refused is already rolled back by chat-core; say
   // so once, then clear it so the next refusal is heard too.

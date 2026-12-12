@@ -196,8 +196,63 @@ describe("readDrawnCard", () => {
     ).toBe("task");
   });
 
+  it("reads the cards today's chat draws (#7590)", () => {
+    const kinds: [string, unknown][] = [
+      ["signup", { title: "Setup crew", slots: [{ id: "s1", label: "6 PM" }] }],
+      [
+        "find_time",
+        {
+          title: "Retreat planning",
+          options: [{ id: "o1", starts_at: "2026-12-04T20:00:00.000Z" }],
+        },
+      ],
+      [
+        "form",
+        {
+          title: "Formal RSVP",
+          questions: [{ id: "q1", type: "short_answer", title: "Guest?" }],
+        },
+      ],
+      [
+        "points",
+        {
+          amount: 5,
+          actor_name: "Ben",
+          recipient_name: "Devin",
+          reason: "Setup",
+        },
+      ],
+      [
+        "hours",
+        {
+          entry_id: "h1",
+          user_id: "u1",
+          user_name: "Devin",
+          duration_minutes: 90,
+          description: "Food bank",
+          date: "2026-12-01",
+        },
+      ],
+      ["role_picker", { title: "Committees", role_ids: ["r1"] }],
+      [
+        "rush",
+        { candidate_id: "c1", display_name: "Alex", added_by_name: "Ben" },
+      ],
+    ];
+    for (const [kind, payload] of kinds) {
+      expect(readDrawnCard(row(kind, payload))?.kind).toBe(kind);
+    }
+    expect(readDrawnCard(row("announcement", null))).toEqual({
+      kind: "announcement",
+      payload: { body: "line" },
+    });
+  });
+
   it("leaves every other message to its one line", () => {
     expect(readDrawnCard(row("text", null))).toBeNull();
+    expect(readDrawnCard(row("dues", { amount: 5 }))).toBeNull();
+    expect(readDrawnCard(row("system_audit", { action: "x" }))).toBeNull();
+    expect(readDrawnCard(row("ask_answer", { nope: true }))).toBeNull();
     expect(readDrawnCard(row("signup", { slots: [] }))).toBeNull();
     expect(
       readDrawnCard(row("poll", { question: "q", options: [] })),

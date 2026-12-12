@@ -79,11 +79,14 @@ export function CardLine({
 export function CardLink({
   label,
   onPress,
+  hint,
 }: {
   label: string;
   onPress: () => void;
+  /** What a press does, for a screen reader, where the label doesn't say. */
+  hint?: string;
 }) {
-  return <LinkButton label={label} onPress={onPress} />;
+  return <LinkButton label={label} onPress={onPress} hint={hint} />;
 }
 
 const styles = StyleSheet.create({
