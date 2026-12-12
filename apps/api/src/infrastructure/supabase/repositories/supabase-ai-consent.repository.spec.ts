@@ -154,6 +154,7 @@ describe('SupabaseAiConsentRepository — tenant scope', () => {
     const NO_ROW = '66666666-6666-4666-8666-666666666666';
     const ON = '77777777-7777-4777-8777-777777777777';
     const OFF = '88888888-8888-4888-8888-888888888888';
+    const SYNTHETIC = '99999999-9999-4999-8999-999999999999';
 
     beforeEach(() => {
       const row = (chapterId: string, ask: boolean) => ({
@@ -168,7 +169,13 @@ describe('SupabaseAiConsentRepository — tenant scope', () => {
       });
       harness = createTenantHarness({
         tables: {
-          chapters: [{ id: NO_ROW }, { id: ON }, { id: OFF }],
+          chapters: [
+            { id: NO_ROW, synthetic: false },
+            { id: ON, synthetic: false },
+            { id: OFF, synthetic: false },
+            // #7640: the deploy walk's chapter, which no sweep spends on.
+            { id: SYNTHETIC, synthetic: true },
+          ],
           chapter_ai_settings: [row(ON, true), row(OFF, false)],
         },
         untenantedTables: ['chapters', 'chapter_ai_settings'],

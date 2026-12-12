@@ -99,7 +99,9 @@ export class ChatChannelOpenService {
             limit: CHANNEL_OPEN_PAGE_LIMIT,
           }),
           this.chat.listChannelMembers(channelId, chapterId, userId),
-          this.mentions.listMentionRoles(chapterId, userId, channelId),
+          this.mentions.listMentionRoles(chapterId, userId, channelId, {
+            useSharedRoster: true,
+          }),
           this.backgrounds.getForChannel(channelId, chapterId, userId),
           this.chatBlocks.listBlockedUserIds(chapterId, userId),
         ]);

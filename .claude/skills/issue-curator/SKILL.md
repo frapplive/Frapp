@@ -277,8 +277,10 @@ This runs unattended. Work through maintenance and discovery without stopping to
 offer options, and put any status note in the same message as your next tool call. End the run
 when every in-scope suggestion (in the Board Sweep, every one in this run's slice) has its
 action and discovery has used or declined its budget, or
-when nothing more can move (the GitHub MCP is unavailable, or the marker-count guard failed and
-body writes are off). This phase posts no run record of its own: the
+when nothing more can move (no GitHub route works per
+[`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)
+and [`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines),
+or the marker-count guard failed and body writes are off). This phase posts no run record of its own: the
 [`board-sweep`](../board-sweep/SKILL.md) record covers it, and a guard that turned body writes off
 makes that record `stopped`. Your section of the sweep's run report:
 

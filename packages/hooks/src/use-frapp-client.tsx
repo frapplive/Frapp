@@ -41,6 +41,16 @@ export function useFrappClient() {
 }
 
 /**
+ * The API client, or null outside a `FrappClientProvider` rather than a
+ * throw: for best-effort work (like conversation prefetch) that must not
+ * take down a surface rendered without the client.
+ */
+export function useFrappClientIfAny(): FrappClient | null {
+  const context = useContext(FrappClientContext);
+  return context?.client ?? null;
+}
+
+/**
  * The signed-in user and active chapter, or nulls outside a
  * `FrappClientProvider` rather than a throw: for state that only scopes
  * itself by them (kept form drafts) and must not take down a surface

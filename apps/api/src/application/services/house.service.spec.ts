@@ -134,6 +134,13 @@ describe('HouseService', () => {
     ).toBeNull();
   });
 
+  it('names no room for a visitor who has none yet (the invite card, #6560)', async () => {
+    members.findByChapter.mockResolvedValue([profile('a')]);
+    expect(
+      (await service.read(CHAPTER, null, NOW)).viewer_member_id,
+    ).toBeNull();
+  });
+
   it('counts only personal invites still waiting: not used, revoked, expired or a chapter link', async () => {
     invites.findByChapter.mockResolvedValue([
       invite('waiting'),

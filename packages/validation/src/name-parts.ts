@@ -30,6 +30,18 @@ export function nameParts(
 }
 
 /**
+ * The first word of a name, how the apps speak to or about someone in a
+ * short line: "Jordan" from "Jordan Reyes", "Marcus" from "Marcus H.", or
+ * null for no name (blank included). The one copy: the invite card's
+ * `inviterFirstName`, the join flow's `joinFirstName` and `JOIN_WORDS` all
+ * read it.
+ */
+export function firstNameOf(name: string | null | undefined): string | null {
+  const first = name?.trim().split(/\s+/)[0];
+  return first ? first : null;
+}
+
+/**
  * Whether the two parts joined (the name the chapter sees, `PATCH
  * /v1/users/me` joins them with one space) pass the API's cap, counted in code
  * points as the API counts them.

@@ -50,6 +50,13 @@ export interface IUserRepository {
     next: string,
   ): Promise<boolean>;
   /**
+   * Sets `front_door_seen_at` to now on a live row that has none (#6560),
+   * and answers the time it holds afterwards: the one just written, or the
+   * earlier one, which a second device never moves. Null only for a
+   * tombstone or a missing row.
+   */
+  markFrontDoorSeen(id: string): Promise<string | null>;
+  /**
    * An officer's correction of `display_name` and `graduation_year` (#4484),
    * through the `correct_single_chapter_user_profile` RPC: it locks the live
    * row, re-checks that the person belongs to no chapter but `chapterId`,

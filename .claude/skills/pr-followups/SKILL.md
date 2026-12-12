@@ -166,8 +166,10 @@ Comment on an issue only when you have something it doesn't already say
 ## How the run ends
 
 Work through all three jobs without stopping to summarize; put any status note in the same message
-as your next tool call. Stop early only if the GitHub MCP is unavailable or the marker-count guard
-fails, and report that as the finding. Otherwise the run ends when the tracking issue is
+as your next tool call. Stop early only if no GitHub route works
+([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy);
+[`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)) or
+the marker-count guard fails, and report that as the finding. Otherwise the run ends when the tracking issue is
 republished, and your final message is the run report. This phase posts no run record of its own: the
 [`board-sweep`](../board-sweep/SKILL.md) record covers it, and a failed guard makes that record `stopped`.
 

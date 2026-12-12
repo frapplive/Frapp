@@ -503,6 +503,26 @@ describe('BillingService', () => {
       );
     });
 
+    it('never makes a Stripe customer for a synthetic chapter (#7640)', async () => {
+      mockChapterRepo.findById.mockResolvedValue({
+        ...baseChapter,
+        stripe_customer_id: null,
+        subscription_status: 'incomplete',
+        synthetic: true,
+      });
+
+      await expect(
+        service.createCheckoutSession({
+          chapterId: 'ch-1',
+          customerEmail: 'admin@example.com',
+          successUrl: 'http://localhost:3000/success',
+          cancelUrl: 'http://localhost:3000/cancel',
+        }),
+      ).rejects.toThrow('This chapter cannot be billed.');
+      expect(mockBillingProvider.createCustomer).not.toHaveBeenCalled();
+      expect(mockChapterRepo.update).not.toHaveBeenCalled();
+    });
+
     it('does not log PostgREST details when persisting the Stripe customer fails', async () => {
       const chapterNoCustomer = {
         ...baseChapter,

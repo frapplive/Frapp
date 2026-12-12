@@ -1,0 +1,34 @@
+"use client";
+
+import { Link } from "lucide-react";
+import { DIRECTORY_WORDS as WORDS, useMyChapterLinkShare } from "@repo/hooks";
+import { mintJoinUrl } from "@repo/validation";
+import { copyText } from "../ui/copy";
+import { toast } from "../ui/toast";
+
+/**
+ * A member's own copy of the chapter link (#6560), for someone who can't
+ * invite: whoever opens it sees them as who saved them a seat. Officers keep
+ * the Invite dialog and its per-role links. Null when there is nothing to
+ * copy: the viewer can invite, the read is out, or the chapter has no live
+ * link (an officer makes it).
+ */
+export function useMyLinkItem(canInvite: boolean) {
+  const mine = useMyChapterLinkShare({ enabled: !canInvite });
+  const token = canInvite ? null : (mine.data?.token ?? null);
+  if (!token) return null;
+  return {
+    label: WORDS.copyLink,
+    icon: <Link />,
+    onSelect: () => {
+      let url: string;
+      try {
+        url = mintJoinUrl(window.location.origin, token);
+      } catch {
+        toast({ line: WORDS.copyLinkFailed });
+        return;
+      }
+      copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
+    },
+  };
+}

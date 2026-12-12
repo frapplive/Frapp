@@ -47,7 +47,13 @@ export const COUNCIL_ONLY_ROUTES: readonly string[] = ["/chapters"];
  */
 export const WELCOME_QUIET_ROUTES = ["/settings"] as const;
 
-/** The current app's pages a gate hands an account to (onboarding, Stage 4). */
+/**
+ * The pages a gate hands an account to (onboarding, Stage 4). Joining
+ * (`/join`) and the steps after it (`/welcome`) are the new tree's since
+ * Cutover 4.2 (#6560), outside the shell and its gate, so neither needs a
+ * line in `COUNCIL_ROUTES` or `WELCOME_QUIET_ROUTES`; `/no-access` and
+ * `/sign-in` are still today's.
+ */
 export const JOIN_PATH = "/join";
 /** Start a council (#7695): the new tree's page outside the shell, at today's address. */
 export const START_COUNCIL_PATH = "/start-council";

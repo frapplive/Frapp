@@ -10,7 +10,8 @@ description: >
 # Testing
 
 Use this to pick which checks to run for a change, run them the way CI does, and read their
-failures. `scripts/ci/lib/required-checks.mjs` is the canonical list of required checks
+failures. Where a test lives and what it mocks is stated in
+[`spec/engineering.md` § 10](../../../spec/engineering.md#10-tests). `scripts/ci/lib/required-checks.mjs` is the canonical list of required checks
 (`CI_CHECKS` for the `ci.yml` jobs below), and `.github/workflows/ci.yml` has the exact steps.
 
 ## Quick reference

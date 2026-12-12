@@ -77,11 +77,25 @@ export function withoutTlsSettings(databaseUrl: string): string {
   return url.toString();
 }
 
+/** A statement as the egress meter names it (db-egress.ts): its first words, spaces folded, worked out once per statement. */
+export const labelOf = (text: string): string => text.slice(0, 400).replace(/\s+/g, " ").trim().slice(0, 80);
+
+/** The socket a `pg` client reads from, once connected (TLS included): `pg` keeps it as `connection.stream`. */
+export const socketOf = (client: pg.ClientBase): NodeJS.EventEmitter | null => {
+  const stream = (client as unknown as { connection?: { stream?: unknown } }).connection?.stream;
+  return stream && typeof (stream as NodeJS.EventEmitter).on === "function" ? (stream as NodeJS.EventEmitter) : null;
+};
+
 /**
  * `waited` hears how long each query waited for a free connection (main.ts hands it timing.ts `poolWaited`, #7665):
  * given here rather than imported, so this file and timing.ts, which names `Db`, do not import each other.
+ * `received` hears every chunk a connection reads from the database, with the statement it was running then
+ * (db-egress.ts, #7776): the console's own count of its egress.
  */
-export function connect(databaseUrl: string, { ca = null, waited = () => {} }: { ca?: string | null; waited?: (ms: number) => void } = {}): Db {
+export function connect(
+  databaseUrl: string,
+  { ca = null, waited = () => {}, received }: { ca?: string | null; waited?: (ms: number) => void; received?: (bytes: number, statement: string | null) => void } = {},
+): Db {
   const pool = new pg.Pool({
     connectionString: withoutTlsSettings(databaseUrl),
     ssl: tlsOptions(databaseUrl, ca),
@@ -96,6 +110,13 @@ export function connect(databaseUrl: string, { ca = null, waited = () => {} }: {
   });
   // An idle connection the pooler drops must not take the process down.
   pool.on("error", (error) => console.error(`database connection lost: ${error.message}`));
+  // The statement each connection is running, so the bytes it reads are counted against it (#7776).
+  const running = new WeakMap<pg.ClientBase, string>();
+  if (received) {
+    pool.on("connect", (client) => {
+      socketOf(client)?.on("data", (chunk: Buffer) => received(chunk.length, running.get(client) ?? null));
+    });
+  }
   /** A free connection, and how long it took to get one, or to be refused one (`waited`). */
   const acquire = async () => {
     const asked = performance.now();
@@ -111,8 +132,10 @@ export function connect(databaseUrl: string, { ca = null, waited = () => {} }: {
    * listened for here until it goes back. A connection whose work failed is let go, never handed out again, as
    * `pool.query` does.
    */
-  const onConnection = async <T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+  const onConnection = async <T>(work: (client: pg.PoolClient) => Promise<T>, statement: string | null = null): Promise<T> => {
     const client = await acquire();
+    if (statement !== null && received) running.set(client, labelOf(statement));
+    else running.delete(client);
     let lost: Error | undefined;
     const heard = (error: Error) => {
       lost = error;
@@ -132,11 +155,11 @@ export function connect(databaseUrl: string, { ca = null, waited = () => {} }: {
   return {
     async query<R>(text: string, params?: readonly unknown[]) {
       // As `pool.query` does, with the wait for a free connection timed (#7665).
-      const result = await onConnection((client) => client.query(text, params as unknown[] | undefined));
+      const result = await onConnection((client) => client.query(text, params as unknown[] | undefined), text);
       return { rows: result.rows as R[] };
     },
     async exec(sql) {
-      await onConnection((client) => client.query(sql));
+      await onConnection((client) => client.query(sql), sql);
     },
     transaction<T>(work: (tx: Db) => Promise<T>) {
       return onConnection(async (client) => {
@@ -149,7 +172,7 @@ export function connect(databaseUrl: string, { ca = null, waited = () => {} }: {
           await client.query("rollback").catch(() => {});
           throw error;
         }
-      });
+      }, "(a transaction)");
     },
     async close() {
       await pool.end();

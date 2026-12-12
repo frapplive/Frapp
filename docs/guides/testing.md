@@ -1,6 +1,6 @@
 # Testing
 
-This guide documents how we test the Frapp API using Jest and NestJS testing utilities.
+This guide documents how we test the Frapp API using Jest and NestJS testing utilities. The rule for where tests live and what they mock, across every workspace, is [`spec/engineering.md` § 10](../../spec/engineering.md#10-tests).
 
 ## 1. Test types
 

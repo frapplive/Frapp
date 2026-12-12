@@ -36,6 +36,7 @@ describe('MemberController', () => {
       giveRole: jest.fn(),
       correctProfile: jest.fn(),
       updateOnboarding: jest.fn(),
+      markFrontDoorSeen: jest.fn(),
       dismissOpsNudge: jest.fn(),
       remove: jest.fn(),
     } as any;
@@ -338,6 +339,21 @@ describe('MemberController', () => {
       );
 
       expect(inviteService.announceJoin).toHaveBeenCalledWith(updatedMember);
+    });
+  });
+
+  describe('markFrontDoorSeen (#6560)', () => {
+    it("records the caller's own front door and never finishes onboarding", async () => {
+      memberService.markFrontDoorSeen.mockResolvedValue(
+        '2026-12-11T12:00:00.000Z',
+      );
+
+      await expect(controller.markFrontDoorSeen('user-1')).resolves.toEqual({
+        front_door_seen_at: '2026-12-11T12:00:00.000Z',
+      });
+      expect(memberService.markFrontDoorSeen).toHaveBeenCalledWith('user-1');
+      expect(memberService.updateOnboarding).not.toHaveBeenCalled();
+      expect(inviteService.announceJoin).not.toHaveBeenCalled();
     });
   });
 

@@ -63,10 +63,12 @@ never a session credential.
 
 ### The `api.github.com` route rule
 
-**Rewritten 2026-11-16, when `gh` stopped working from sessions.** This is why a session's `gh`,
-`curl` or script call to `api.github.com` fails, so an error is read for what it is. None of it is a
-route to use: the policy above is MCP only. Measured 2026-11-16 from a session started on the old
-repository URL:
+**Diagnostic note (measured 2026-11-16 from a session started on the old repository URL, retained
+under the 2026-11-30 policy above).** This explains why a session's `gh`, `curl` or script call to
+`api.github.com` can return proxy 403 or direct 401 errors, so an error is read for what it is
+rather than mistaken for a repository-settings verdict. Under the
+[GitHub access policy](#github-access-policy) above, sessions use whatever GitHub tools the harness
+provides (the GitHub MCP or `gh api` REST):
 
 - **`repos/pdcarlson/Frapp/...`**: GitHub answers the old name with a redirect to
   `repositories/<id>/...`, and the agent proxy refuses that: "Numeric-ID repository paths
@@ -468,6 +470,7 @@ what to use it for.
 
 | Module (one family) | Exports | Use it for |
 | --- | --- | --- |
+| `scripts/ci/lib/jwt.mjs` | `decodeJwtPayload` | A JWT's claims, unverified, or null for anything that isn't one: for reading what the access-token hook wrote into a token the job asked for. Shared by `staging-conformance.mjs` and `deploy-walk.mjs` (#7640). |
 | `scripts/ci/lib/merge-queue.mjs` | `queuePullNumber` | The PR a merge queue ref (`gh-readonly-queue/<base>/pr-<n>-<sha>`, with or without `refs/heads/`) was built for. Shared by `pr-hold-guard.mjs` and `ci-wake.mjs` (#5013), so the two read a queue ref the same way. |
 | `scripts/ci/lib/migration-snapshot.mjs` | `SNAPSHOT_SCHEMA_VERSION`, `SNAPSHOT_ARTIFACT_NAME`, `SNAPSHOT_FILE_NAME`, `SNAPSHOT_WORKFLOW`, `DEFAULT_MAX_AGE_HOURS`, `buildSnapshot`, `parseSnapshot`, `checkFreshness`, `snapshotFetch`, `loadSnapshot`, `openSnapshot`, `describeSnapshot` | The published migration snapshot the pull-request migration gates read (#2518): build, parse, check freshness, and serve it through `snapshotFetch`. |
 | `scripts/ci/lib/migration-versions.mjs` | `versionOf`, `nextVersion`, `rewriteReferences`, `freshVersion`, `planRenames` | Picking a migration version and planning a renumber: which of a branch's migrations move past the base's, to what, and how references to them are rewritten. `npm run migration:new` / `migration:renumber` (`scripts/migration.mjs`) and the base-sync sweep's renumber (`resolve-migration-order.mjs`, #4558) share it. Dependency-free, because `pr-base-sync.mjs` imports it while holding the App token. |

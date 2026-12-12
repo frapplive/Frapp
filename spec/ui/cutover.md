@@ -92,11 +92,11 @@ answers, which is a page of member data on screen first. What the gate does with
 | ---------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | A read has not answered                        | Draws nothing                                                                     | Draws nothing                                                             |
 | A read failed with nothing to go on            | An error card with Try again, in place of the app                                 | The same                                                                  |
-| In no chapter                                  | Hands the account to today's `/join`                                              | Hands the account to today's `/join`                                      |
+| In no chapter                                  | Hands the account to `/join`, the new tree's since 4.2 (#6560)                    | Hands the account to the new join, `/x/join` (4.2, #6560)                 |
 | The current Terms are not agreed to            | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms`                                     |
 | In several chapters with none chosen           | A list of them to open one; a member of one has it opened for them                | Hands the account to today's `/chapter-picker`                            |
 | Roles grant nothing in an only chapter         | Hands the account to today's `/no-access`                                         | Its own page, in place of the app: "No access yet", Check again, Sign out |
-| Joined, but the welcome was never finished     | Hands the account to today's `/welcome`, except on Settings                       | Hands the account to today's `/welcome`                                   |
+| Joined, but the welcome was never finished     | Hands the account to `/welcome`, the new tree's since 4.2, except on Settings     | Hands the account to the new welcome, `/x/welcome` (4.2, #6560)           |
 | A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
 | A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (web only: Paul, 2026-12-11, #6458)   |
 
@@ -107,7 +107,15 @@ tabs full of refusals), so the phone's gate says what is true, offers one way to
 role may have been given since, and Sign out (`apps/mobile/frapp/gate/app-gate.tsx`; Stage 4 redraws
 it). The phone has no Terms page in the new look yet either, so it hands over to today's.
 Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
-same accounts to the same screens; the gate is what keeps a new screen from drawing first. Founding a chapter (today's chapter
+same accounts to the same screens; the gate is what keeps a new screen from drawing first.
+
+Joining on the phone (Cutover 4.2, #6560) lives outside the shell and its gate, in
+`app/(auth)/(frapp)/x/` (`/x/join`, `/x/welcome`), because an invite's house shows before sign-in.
+Today's `/join`, `/join-another` and `/welcome` hand a previewer there (`app/(auth)/_layout.tsx`),
+the invite kept, so the invite link and `+native-intent` are unchanged. Signed out there is no
+switch to read, so the phone remembers the switch's last answer on the device, as web's cookie does,
+and keeps it across a sign-out; once the flow has opened in the new Frapp it stays there until the
+chapter (`frapp/onboarding/join/join-preview.ts`). Founding a chapter (today's chapter
 wizard) is onboarding's too: an account in no chapter is sent to join, where today's app takes over.
 
 ## The preview switch
@@ -540,15 +548,23 @@ ungated by `tests/proxy.spec.ts` and kept out of the shell's table and the membe
 previewing browser sees them in the new look; signing out clears the cookie, so a tester checks
 them signed in. Every prospect keeps today's `(public)` pages until the flip.
 
-Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has a page that is
-signed in but **outside the shell**: Start a council at `/start-council`, which a founder may open
-with no chapter yet. It lives in its own route group, `app/(frapp)/(standalone)/x/<route>/page.tsx`,
-under a layout with the new tree's root and the preview gate but not the app gate (which sends an
-account with no space to `/join`) and no shell; the page draws its own window. It joins through
-`NEW_FRAPP_ROUTES`, but has no line in `SHELL_PAGES`: the way-back walk names it in `NEW_TREE_OWES`,
-and the address walk in `NEW_TREE_OUTSIDE_DASHBOARD`, since today's page is an `(auth)` page the
-address table doesn't walk. The flip deletes today's `app/(auth)/start-council/` with the rest of
-today's council pages, or its address collides with this one once the `/x` prefix goes.
+Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has pages
+**outside the shell**: Start a council at `/start-council`, which a founder may open with no chapter
+yet, and, since Cutover 4.2 ([#6560](https://github.com/frapplive/Frapp/issues/6560)), joining:
+`/join`, the invite card, and `/welcome`, the steps after it. They live in their own route group,
+`app/(frapp)/(standalone)/x/<route>/page.tsx`, under a layout (`StandaloneGate`) with the new tree's
+root but not the app gate (which sends an account with no space to `/join`) and no shell; each page
+draws its own window. Signed in, the gate is the preview switch, as everywhere else. Signed out it
+draws on the cookie alone, reading nothing of an account, because the switch lives on the account:
+the one signed-out visit that reaches a page here is an invite link, which the proxy lets through to
+`/join` (`isInviteVisit`) so the invite's house shows before sign-in; every other address here signs
+in first. What that public card carries is the token-scoped `POST /v1/invites/details`: faces and
+initials, the sharer's first name and initial, no member's full name but the inviting officer's
+(`spec/behavior/onboarding.md`). These pages join through `NEW_FRAPP_ROUTES`, but have no line in
+`SHELL_PAGES`: the way-back walk names them in `NEW_TREE_OWES`, and the address walk in
+`NEW_TREE_OUTSIDE_DASHBOARD`, since today's pages are `(auth)` pages the address table doesn't walk.
+The flip deletes today's `app/(auth)/start-council/` with the rest of today's council pages, and
+today's join pages with theirs, or their addresses collide with these once the `/x` prefix goes.
 
 **On the phone, since the shell's phone half ([#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell there too, and no tab opens today's app. The new routes are one
@@ -780,7 +796,7 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `(public)` and `/dashboard`, the phone's `(auth)`), which Stage 4 (#6459) and `PUBLIC_ROUTES` own.
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
-   gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the
+   gates (web's `PreviewGate`, `NewFrappPrefetch`'s preview check, and the phone's `x/_layout.tsx`), the switch rows on both apps, the
    first-time notice on both apps (`NewFrappNotice`, `useNewFrappNotice`, `NEW_FRAPP_ROW_WORDS`,
    `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the phone's launch
    redirect, both apps' read of the switch, and this page's switch section. The notice names the way
@@ -811,9 +827,13 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
    [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
    page says the same at its own top.
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
-   is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
-   still installed needs the `GET` kept for now; if it does, the route stays and answers
-   `{ allowed: false, on: false, notice_seen: true }` without touching the table.
+   is behind them are removed, along with the `new_frapp_preview` section in `BootstrapService` (and
+   `BootstrapModule`'s import of `NewFrappPreviewModule`), the `new_frapp_preview` field on
+   `BootstrapDto` (regenerating `apps/api/openapi.json` and `packages/api-sdk/src/types.ts`), and
+   the `/v1/users/me/new-frapp` → `new_frapp_preview` mapping in `@repo/api-sdk`'s first-screen
+   batcher (`packages/api-sdk/src/first-screen-batch.ts`). `npm run check:api-breaking:shipped`
+   decides whether a phone build still installed needs the `GET` kept for now; if it does, the route
+   stays and answers `{ allowed: false, on: false, notice_seen: true }` without touching the table.
 
 ### Dropping the table
 

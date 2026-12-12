@@ -145,7 +145,7 @@ describe("the new Frapp's gate on the phone", () => {
   });
 
   it.each([
-    ["an account in no chapter", () => (state.chapters = read([])), "/join"],
+    ["an account in no chapter", () => (state.chapters = read([])), "/x/join"],
     [
       "someone who hasn't agreed to the current Terms",
       () => (state.legal = read({ required: true })),
@@ -162,7 +162,7 @@ describe("the new Frapp's gate on the phone", () => {
     [
       "a member who hasn't finished joining",
       () => (state.chapters = read([member("c1", false)])),
-      "/welcome",
+      "/x/welcome",
     ],
   ])("hands %s to today's screen, once", (_, arrange, path) => {
     arrange();

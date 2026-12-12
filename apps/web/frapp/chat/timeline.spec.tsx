@@ -1,10 +1,18 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DecoratedRow } from "@repo/chat-core/grouping";
+import {
+  dayDividerLabel,
+  decorateThread,
+  type DecoratedRow,
+} from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
-import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CHANNEL_VIEW_WORDS,
+  JOIN_WORDS,
+  MESSAGE_WORDS,
+} from "@repo/validation";
 import type { RowKit } from "./message-row";
 import { scrollWithin } from "../ui/scroll-within";
 import { Timeline } from "./timeline";
@@ -289,6 +297,115 @@ describe("Timeline's other lines", () => {
     expect(screen.getByText(CHANNEL_VIEW_WORDS.olderFailed)).toBeTruthy();
     screen.getByRole("button", { name: CHANNEL_VIEW_WORDS.tryAgain }).click();
     expect(loadOlder).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("who moved in (#6560)", () => {
+  const JORDAN = {
+    id: "m1",
+    name: "Jordan Reyes",
+    at: "2026-12-03T10:15:00Z",
+    photo: null,
+  };
+
+  it("draws a room tile where the member moved in, between the messages either side", () => {
+    draw([message("a", "10:00"), message("b", "10:30")], {
+      mark: null,
+      movedIn: [JORDAN],
+    });
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    const before = screen.getByText("words of a");
+    const after = screen.getByText("words of b");
+    expect(
+      before.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tile.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws it after the last message when nothing came since", () => {
+    draw([message("a", "10:00")], {
+      mark: null,
+      movedIn: [{ ...JORDAN, at: "2026-12-03T11:00:00Z" }],
+    });
+    expect(screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"))).toBeTruthy();
+  });
+
+  // Noon, so the viewer's local day is the date written, in any zone.
+  const on = (id: string, day: string) =>
+    message(id, "10:00", { created_at: `2026-12-${day}T12:00:00Z` });
+
+  it("shows a tile under its own day, before the next day's line", () => {
+    const messages = [on("a", "01"), on("b", "02")];
+    draw(messages, {
+      mark: null,
+      rows: decorateThread(
+        messages.map((entry) => ({
+          message: entry,
+          visibility: "visible" as const,
+        })),
+      ),
+      movedIn: [{ ...JORDAN, at: "2026-12-01T18:00:00Z" }],
+    });
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    const nextDay = screen.getByText(dayDividerLabel(messages[1]!.created_at));
+    expect(
+      tile.compareDocumentPosition(nextDay) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("gives a tile its own day line when nobody wrote that day", () => {
+    const messages = [on("a", "01"), on("b", "03")];
+    draw(messages, {
+      mark: null,
+      rows: decorateThread(
+        messages.map((entry) => ({
+          message: entry,
+          visibility: "visible" as const,
+        })),
+      ),
+      movedIn: [{ ...JORDAN, at: "2026-12-02T12:00:00Z" }],
+    });
+    const ownDay = screen.getByText(dayDividerLabel("2026-12-02T12:00:00Z"));
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    const nextDay = screen.getByText(dayDividerLabel(messages[1]!.created_at));
+    expect(
+      ownDay.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tile.compareDocumentPosition(nextDay) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("a tile on the next message's day draws that day's line once, above itself", () => {
+    const messages = [on("a", "01"), on("b", "02")];
+    draw(messages, {
+      mark: null,
+      rows: decorateThread(
+        messages.map((entry) => ({
+          message: entry,
+          visibility: "visible" as const,
+        })),
+      ),
+      movedIn: [{ ...JORDAN, at: "2026-12-02T09:00:00Z" }],
+    });
+    const lines = screen.getAllByText(dayDividerLabel(messages[1]!.created_at));
+    expect(lines).toHaveLength(1);
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    expect(
+      lines[0]!.compareDocumentPosition(tile) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("leaves it out while older history may still hold its place", () => {
+    draw([message("a", "10:30")], {
+      mark: null,
+      hasOlder: true,
+      movedIn: [JORDAN],
+    });
+    expect(screen.queryByText(JOIN_WORDS.movedIn("Jordan Reyes"))).toBeNull();
   });
 });
 
