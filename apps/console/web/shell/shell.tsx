@@ -29,6 +29,7 @@ export function Shell() {
   const read = route?.read(new URLSearchParams(search), pathname) ?? null;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       const mod = isApple() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
       const asked = event.key.toLowerCase() === "k" && mod && !event.altKey;
       if (!asked) return;
