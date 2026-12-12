@@ -726,6 +726,8 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         this.supabase
           .from('chapters')
           .select('id, enabled_modules', { count: 'exact' })
+          // Not a synthetic chapter (#7640), which no one sees.
+          .eq('synthetic', false)
           .order('id', { ascending: true })
           .range(from, to) as unknown as Promise<
           PagedQueryResult<PulseChapterRow>
