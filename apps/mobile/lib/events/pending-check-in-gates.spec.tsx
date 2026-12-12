@@ -34,6 +34,11 @@ vi.mock("@/lib/auth-session", () => ({
     isChapterResolving: false,
   }),
 }));
+// Today's join for these: the new Frapp's joining has its own spec
+// (`lib/onboarding/auth-layout.spec.tsx`).
+vi.mock("@/frapp/onboarding/join/join-preview", () => ({
+  useJoinPreview: () => "today",
+}));
 vi.mock("@/lib/current-pathname", () => ({
   useTrackCurrentPathname: () => undefined,
 }));

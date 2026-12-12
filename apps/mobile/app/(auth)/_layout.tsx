@@ -14,6 +14,13 @@ import {
   LINK_ARRIVAL_PARAM,
   LINK_ARRIVAL_VALUE,
 } from "@/lib/links/link-arrival";
+import {
+  JOIN_FLOW_PATH,
+  WELCOME_FLOW_PATH,
+  isJoinFlowPath,
+  joinFlowPath,
+} from "@/frapp/onboarding/join/join-paths";
+import { useJoinPreview } from "@/frapp/onboarding/join/join-preview";
 
 /**
  * Pin the group's anchor to sign-in.
@@ -46,6 +53,12 @@ export const unstable_settings = {
  * #957 finding). They are allowed only while the gate destination is join /
  * welcome respectively.
  */
+/**
+ * Today's joining screens a previewer is handed from (Cutover 4.2, #6560):
+ * the invite and the question, the second chapter's card, and the welcome.
+ */
+const HANDED_TO_NEW_JOIN = ["/join", "/join-another", "/welcome"];
+
 const DELIBERATE_AUTH_ROUTES = [
   "/chapter-picker",
   "/create-chapter",
@@ -57,9 +70,28 @@ export default function AuthLayout() {
   const pathname = usePathname();
   const destination = useAuthGateDestination();
   const params = useGlobalSearchParams<InviteParams>();
+  // Joining in the new Frapp (Cutover 4.2, #6560): read only on today's
+  // joining screens, which hand a previewer to it, invite and all.
+  const handsOff = HANDED_TO_NEW_JOIN.includes(pathname);
+  const joinPreview = useJoinPreview({ enabled: handsOff });
 
   if (destination === "hold") {
     return null;
+  }
+
+  if (handsOff && joinPreview === "hold") {
+    return null;
+  }
+  if (handsOff && joinPreview === "new") {
+    return (
+      <Redirect
+        href={
+          pathname === "/welcome"
+            ? WELCOME_FLOW_PATH
+            : joinFlowPath(inviteFromParams(params))
+        }
+      />
+    );
   }
 
   if (destination === "sign-in") {
@@ -67,7 +99,11 @@ export default function AuthLayout() {
   }
 
   if (destination === "join") {
-    if (pathname === "/join" || DELIBERATE_AUTH_ROUTES.includes(pathname)) {
+    if (
+      pathname === "/join" ||
+      pathname === JOIN_FLOW_PATH ||
+      DELIBERATE_AUTH_ROUTES.includes(pathname)
+    ) {
       return <Stack screenOptions={{ headerShown: false }} />;
     }
     return <Redirect href="/join" />;
@@ -82,8 +118,10 @@ export default function AuthLayout() {
     return <Redirect href="/terms" />;
   }
 
+  // The new join's arrival beat plays on `/x/join` after the join has
+  // landed, before it goes on to `/x/welcome` itself.
   if (destination === "welcome") {
-    if (pathname === "/welcome") {
+    if (pathname === "/welcome" || isJoinFlowPath(pathname)) {
       return <Stack screenOptions={{ headerShown: false }} />;
     }
     return <Redirect href="/welcome" />;
@@ -99,6 +137,12 @@ export default function AuthLayout() {
         href={{ pathname: "/join-another", params: { token: linkInvite } }}
       />
     );
+  }
+
+  // The new join handles a member's invite itself ("Open <chapter>"), and
+  // its welcome finishes onboarding before the front door opens.
+  if (isJoinFlowPath(pathname)) {
+    return <Stack screenOptions={{ headerShown: false }} />;
   }
 
   // `tabs` — bounce out of this group unless the member opened a deliberate

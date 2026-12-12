@@ -90,6 +90,14 @@ describe("useMemberInviteHandoff (#4002, #4341)", () => {
     expect(state.pushed).toEqual([]);
   });
 
+  it("leaves the new Frapp's join flow alone, which holds the invite itself (#6560)", () => {
+    state.pathname = "/x/join";
+    renderHook(() => useMemberInviteHandoff());
+    state.pathname = "/x/welcome";
+    renderHook(() => useMemberInviteHandoff());
+    expect(state.pushed).toEqual([]);
+  });
+
   it("takes the invite remembered across sign-in when no link is new", () => {
     state.url = null;
     rememberInviteToken("remembered");

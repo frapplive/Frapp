@@ -156,6 +156,9 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    // The default channel's moved-in tiles (#6560): their own spec covers them.
+    useHouse: () => ({ data: undefined }),
+    movedInArrivals: () => [],
     // The composer's plus (#6995): its own spec covers it.
     useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),

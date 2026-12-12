@@ -10,7 +10,8 @@ import type {
   EmailedInviteOutcome,
   IInviteRepository,
 } from '#domain/repositories/invite.repository.interface';
-import { Invite } from '#domain/entities/invite.entity';
+import { Invite, InviteShare } from '#domain/entities/invite.entity';
+import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { escapeLikePattern, fetchCountedPages } from '../supabase.utils';
 
@@ -202,5 +203,78 @@ export class SupabaseInviteRepository implements IInviteRepository {
       .select('id');
     if (error) throw new SupabaseQueryError(error);
     return Array.isArray(data) && data.length > 0;
+  }
+
+  async findShareByToken(token: string): Promise<InviteShare | null> {
+    // Spans chapters on purpose, as `findByToken` does: the token is the
+    // boundary, and its holder is not in the chapter yet.
+    const { data, error } = await this.supabase
+      .from('invite_shares')
+      .select('*')
+      .eq('token', token)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async findShareById(
+    chapterId: string,
+    id: string,
+  ): Promise<InviteShare | null> {
+    const { data, error } = await this.supabase
+      .from('invite_shares')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async findOrCreateShare(
+    chapterId: string,
+    inviteId: string,
+    memberId: string,
+    token: string,
+  ): Promise<InviteShare> {
+    const existing = await this.findShare(chapterId, inviteId, memberId);
+    if (existing) return existing;
+    const row: TablesInsert<'invite_shares'> = {
+      chapter_id: chapterId,
+      invite_id: inviteId,
+      shared_by: memberId,
+      token,
+    };
+    const { data, error } = await this.supabase
+      .from('invite_shares')
+      .insert(row)
+      .select()
+      .single();
+    if (error) {
+      // The same member asked twice at once (`invite_shares_one_per_member`):
+      // the other request's copy is theirs.
+      if (isUniqueViolation(error)) {
+        const raced = await this.findShare(chapterId, inviteId, memberId);
+        if (raced) return raced;
+      }
+      throw new SupabaseQueryError(error);
+    }
+    return data;
+  }
+
+  private async findShare(
+    chapterId: string,
+    inviteId: string,
+    memberId: string,
+  ): Promise<InviteShare | null> {
+    const { data, error } = await this.supabase
+      .from('invite_shares')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('invite_id', inviteId)
+      .eq('shared_by', memberId)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 }

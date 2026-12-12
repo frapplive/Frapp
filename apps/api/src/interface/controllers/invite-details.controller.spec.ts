@@ -2,7 +2,7 @@ import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
 import { VALIDATION_PIPE_OPTIONS } from '../pipes/validation-pipe.options';
 import { InviteFunnelStepDto } from '../dtos/invite.dto';
 import { InviteDetailsController } from './invite-details.controller';
-import type { InviteService } from '../../application/services/invite.service';
+import type { InviteCardService } from '../../application/services/invite-card.service';
 import type { InviteFunnelService } from '../../application/services/invite-funnel.service';
 
 /**
@@ -16,7 +16,7 @@ describe('InviteDetailsController.funnelStep', () => {
   it('records the step labelled with the app the request came from', async () => {
     const recordStep = jest.fn().mockResolvedValue(undefined);
     const controller = new InviteDetailsController(
-      {} as InviteService,
+      {} as InviteCardService,
       { recordStep } as unknown as InviteFunnelService,
     );
     const dto = {

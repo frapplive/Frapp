@@ -14,15 +14,10 @@ import {
   settingEntryById,
   settingsPageById,
   signInMethodsQueryKey,
-  useDeleteAccount,
   useSettingsPages,
   type SignInMethod,
 } from "@repo/hooks";
-import {
-  DELETE_ACCOUNT_WORDS,
-  NEW_FRAPP_ROW_WORDS,
-  TERMS_PROMPT_COPY,
-} from "@repo/validation";
+import { NEW_FRAPP_ROW_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
@@ -33,7 +28,6 @@ import { color, space } from "../theme";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
-import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -44,6 +38,7 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { useDeleteAccountDialog } from "./delete-account-dialog";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 type Method = SignInMethod<UserIdentity>;
@@ -61,30 +56,16 @@ type Method = SignInMethod<UserIdentity>;
 export function AccountScreen() {
   const router = useRouter();
   const { signOut } = useAuthSession();
-  const deleteAccount = useDeleteAccount();
   const { leave, leaving } = useLeavePreview();
   const { context } = useSettingsPages("phone");
   const chapterFeatures = !useIsCouncil();
-  const [deleting, setDeleting] = useState(false);
   const invoices = settingEntryById("my-invoices");
   const showInvoices = !!invoices && isSettingListed(invoices, context);
 
   const out = () =>
     signOut().catch(() => toast({ line: TERMS_PROMPT_COPY.signOutFailed }));
 
-  async function confirmDelete() {
-    try {
-      // `mutateAsync`: the sign-out after it runs even if this screen has
-      // gone (`lib/account/delete-account-prompt.ts` says why).
-      await deleteAccount.mutateAsync();
-      setDeleting(false);
-      await out();
-    } catch {
-      toast({
-        line: `${DELETE_ACCOUNT_WORDS.failedTitle}. ${DELETE_ACCOUNT_WORDS.failedLine}`,
-      });
-    }
-  }
+  const deleting = useDeleteAccountDialog({ onDeleted: out });
 
   return (
     <Screen
@@ -110,7 +91,7 @@ export function AccountScreen() {
               size="compact"
               danger
               title={ACCOUNT_PAGE_WORDS.deleteAccount}
-              onOpen={() => setDeleting(true)}
+              onOpen={deleting.ask}
             />
           </Group>
         </View>
@@ -152,28 +133,7 @@ export function AccountScreen() {
           ) : null}
         </Group>
       </View>
-      <Dialog
-        open={deleting}
-        title={DELETE_ACCOUNT_WORDS.title}
-        line={DELETE_ACCOUNT_WORDS.line}
-        onClose={() => setDeleting(false)}
-        actions={
-          <>
-            <Button
-              size="base"
-              label={DELETE_ACCOUNT_WORDS.cancel}
-              onPress={() => setDeleting(false)}
-            />
-            <Button
-              size="base"
-              variant="danger"
-              label={DELETE_ACCOUNT_WORDS.confirm}
-              pending={deleteAccount.isPending}
-              onPress={() => void confirmDelete()}
-            />
-          </>
-        }
-      />
+      {deleting.dialog}
     </Screen>
   );
 }

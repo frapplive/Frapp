@@ -48,9 +48,13 @@ export class HouseService {
     private readonly inviteRepo: IInviteRepository,
   ) {}
 
+  /**
+   * `userId` is the caller, whose room is by the door; null for a visitor
+   * who has none yet (the invite card, `InviteCardService`).
+   */
   async read(
     chapterId: string,
-    userId: string,
+    userId: string | null,
     now = new Date(),
   ): Promise<House> {
     const [profiles, classes, invites] = await Promise.all([
@@ -58,11 +62,15 @@ export class HouseService {
       this.pledgeClassRepo.findByChapter(chapterId),
       this.inviteRepo.findByChapter(chapterId),
     ]);
-    // Unsorted: the client orders each floor with the Directory's own
-    // comparator (`fraternalOrderComparator` in `@repo/hooks`), so the two
-    // can't disagree.
+    // Unsorted: `GET /v1/house`'s client (`useHouse`) orders each floor with
+    // the Directory's comparator (`fraternalOrderComparator` in
+    // `@repo/validation`), and the invite card, which sends no last names,
+    // sorts here with the same one (`inFraternalOrder`), so none can disagree.
     const active = profiles.filter((profile) => !profile.is_alumni);
-    const viewer = active.find((profile) => profile.user_id === userId) ?? null;
+    const viewer =
+      userId === null
+        ? null
+        : (active.find((profile) => profile.user_id === userId) ?? null);
     return {
       classes: classes.map((klass) => ({ id: klass.id, name: klass.name })),
       members: active.map((profile) => ({

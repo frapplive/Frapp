@@ -163,6 +163,8 @@
   --spacing-tab: 54px;
   --spacing-grab-width: 40px;
   --spacing-grab-height: 4px;
+  --spacing-step-dash: 24px;
+  --spacing-step-dash-height: 4px;
   --spacing-quick-action: 56px;
   --spacing-dialog-phone: 320px;
   --spacing-nav-row: 40px;
@@ -200,6 +202,7 @@
   --spacing-photo: 132px;
   --spacing-photo-alone: 320px;
   --spacing-qr-code: 264px;
+  --spacing-qr-code-small: 72px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
   --spacing-day-column: 176px;

@@ -1,0 +1,218 @@
+import { useEffect, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import {
+  ACCOUNT_PAGE_WORDS,
+  joinFirstName,
+  useCurrentUser,
+  useListChapters,
+  usePendingInvites,
+} from "@repo/hooks";
+import {
+  JOIN_WORDS,
+  SHELL_WORDS,
+  START_COUNCIL_ENTRY,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
+import { useAuthSession } from "@/lib/auth-session";
+import { consumeRememberedInviteToken } from "@/lib/onboarding/invite-token";
+import { useDeleteAccountDialog } from "../../settings/delete-account-dialog";
+import { space } from "../../theme";
+import { HOME_PATH } from "../../shell/places";
+import { Button } from "../../ui/button";
+import { Face } from "../../ui/face";
+import { Group, Row } from "../../ui/row";
+import { ErrorCard } from "../../ui/states";
+import { toast } from "../../ui/toast";
+import { House } from "../house";
+import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
+import { joinFlowPath } from "./join-paths";
+import { endJoinFlow } from "./join-preview";
+import { OtherLinkForm } from "./other-link-form";
+
+/** Today's chapter wizard, until 4.3 builds the founder's house. */
+const CREATE_CHAPTER_PATH = "/create-chapter";
+/** Today's sign-in, for a visit here with no invite and no account. */
+const SIGN_IN_PATH = "/sign-in";
+
+/**
+ * `/x/join` with no invite in hand, on the phone (`N-InviteStates`' last,
+ * "Signed in, no chapter"): web's `no-chapter.tsx`. Frapp is speaking, so
+ * the house is the gold outline. Any invite sent to the account's verified
+ * email shows first, each opening its own house; then Paste a link; then a
+ * quiet Start a chapter, so a brother can't start a second Northfield by
+ * accident, and Start a council beside it (#5933). A member here for
+ * another chapter gets "Open <chapter>" in their place. Sign out and Delete
+ * account close the page, as on today's s02: an account with no chapter
+ * can't reach Settings, and Apple asks that an account made in the app can
+ * be deleted in it (5.1.1(v), #2295). Replaces today's s02 question for a
+ * previewer.
+ */
+export function NoChapter() {
+  const router = useRouter();
+  const { status, userId, signOut } = useAuthSession();
+  const signedIn = status === "authenticated";
+  const me = useCurrentUser({ enabled: signedIn });
+  const chapters = useListChapters({ enabled: signedIn });
+  const offers = usePendingInvites(signedIn ? userId : null);
+  const [pasting, setPasting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  // The remembered invite was this account's, not the next one's.
+  const out = async () => {
+    setLeaving(true);
+    consumeRememberedInviteToken();
+    try {
+      await signOut();
+    } catch {
+      toast({ line: TERMS_PROMPT_COPY.signOutFailed });
+    } finally {
+      setLeaving(false);
+    }
+  };
+  const deleting = useDeleteAccountDialog({ onDeleted: out });
+
+  // Only an invite opens joining signed out; with none, sign in first.
+  useEffect(() => {
+    if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
+  }, [status, router]);
+
+  if (signedIn && chapters.isError) {
+    return (
+      <JoinFrame
+        label={JOIN_WORDS.noChapterEyebrow}
+        heading={null}
+        house={(width) => <House state="outline" width={width} />}
+        panel={
+          <ErrorCard
+            error={chapters.error}
+            retrying={chapters.isFetching}
+            onRetry={() => void chapters.refetch()}
+          />
+        }
+      />
+    );
+  }
+  // The offers' read is allowed to fail: Paste a link still works.
+  const settled =
+    signedIn &&
+    !chapters.isPending &&
+    !me.isPending &&
+    (!userId || !offers.isPending || offers.isError);
+  if (!settled) return <JoinHolding />;
+
+  const memberships = Array.isArray(chapters.data) ? chapters.data : [];
+  const first = joinFirstName(
+    (me.data as { display_name?: string | null } | undefined)?.display_name,
+  );
+  const current =
+    (memberships[0] as { chapter?: { name?: string | null } } | undefined)
+      ?.chapter?.name ?? null;
+  const waiting = offers.data ?? [];
+
+  return (
+    <JoinFrame
+      label={JOIN_WORDS.noChapterTitle(first)}
+      heading={
+        <JoinHeading
+          gold
+          eyebrow={JOIN_WORDS.noChapterEyebrow}
+          title={
+            current ? JOIN_WORDS.anotherTitle : JOIN_WORDS.noChapterTitle(first)
+          }
+          line={current ? JOIN_WORDS.anotherLine(current) : null}
+        />
+      }
+      house={(width) => <House state="outline" width={width} />}
+      panel={
+        <>
+          {waiting.length > 0 ? (
+            <Group>
+              {waiting.map((offer) => (
+                <Row
+                  key={offer.token}
+                  lead={<Face name={offer.chapter_name} shape="thing" />}
+                  title={offer.chapter_name}
+                  meta={JOIN_WORDS.inviteFrom(offer.invited_by ?? null)}
+                  trailing={
+                    <Button
+                      size="base"
+                      variant="main"
+                      label={JOIN_WORDS.joinInvite}
+                      onPress={() => router.push(joinFlowPath(offer.token))}
+                    />
+                  }
+                />
+              ))}
+            </Group>
+          ) : null}
+          {pasting ? (
+            <OtherLinkForm autoFocus />
+          ) : (
+            <Button
+              wide
+              label={JOIN_WORDS.pasteLink}
+              onPress={() => setPasting(true)}
+            />
+          )}
+          {current ? (
+            <Button
+              wide
+              label={JOIN_WORDS.open(current)}
+              onPress={() => {
+                endJoinFlow();
+                router.replace(HOME_PATH);
+              }}
+            />
+          ) : (
+            <>
+              <Button
+                wide
+                label={JOIN_WORDS.startChapter}
+                onPress={() => {
+                  endJoinFlow();
+                  router.push(CREATE_CHAPTER_PATH);
+                }}
+              />
+              {/* A council's officer starts it the same way (#5933). */}
+              <Button
+                wide
+                label={START_COUNCIL_ENTRY.action}
+                onPress={() => {
+                  endJoinFlow();
+                  router.push({
+                    pathname: CREATE_CHAPTER_PATH,
+                    params: { kind: "council" },
+                  });
+                }}
+              />
+            </>
+          )}
+          <View style={styles.leave}>
+            <Button
+              label={SHELL_WORDS.signOut}
+              pending={leaving}
+              onPress={() => void out()}
+            />
+            <Button
+              variant="quietDanger"
+              label={ACCOUNT_PAGE_WORDS.deleteAccount}
+              pending={leaving}
+              onPress={deleting.ask}
+            />
+          </View>
+          {deleting.dialog}
+        </>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  leave: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: space[2],
+    marginTop: space[2],
+  },
+});

@@ -146,6 +146,16 @@ export class UpdateOnboardingDto {
   has_completed_onboarding: boolean;
 }
 
+/** `PATCH /v1/members/me/onboarding/front-door` (#6560). */
+export class FrontDoorSeenDto {
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'When the caller first walked through the front door: now, or the earlier time another device recorded. It never moves.',
+  })
+  front_door_seen_at: string;
+}
+
 export class DismissOpsNudgeDto {
   @ApiProperty({
     enum: [...MEMBER_DISMISSAL_KEYS],

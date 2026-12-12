@@ -13,7 +13,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { InviteService } from '../../application/services/invite.service';
+import { InviteCardService } from '../../application/services/invite-card.service';
 import { InviteFunnelService } from '../../application/services/invite-funnel.service';
 import { ThrottlePublicTokenRead } from '../decorators/throttle-profiles.decorator';
 import {
@@ -28,6 +28,9 @@ import type { RequestContext } from '../types/request-context.types';
  * The invite routes that need no account (#5625): the card an invite link
  * opens on, before anyone signs in, so a new member sees which chapter they're
  * joining and who sent the link before they make an account.
+ *
+ * The card carries who shared the link and, for a live one, the house with
+ * its faces (#6560, `InviteCardService`), so it lives in `InviteCardModule`.
  *
  * A controller of its own because `InviteController` guards every route at
  * the class level, and one unguarded handler there would be the exception a
@@ -46,7 +49,7 @@ import type { RequestContext } from '../types/request-context.types';
 @Controller('invites')
 export class InviteDetailsController {
   constructor(
-    private readonly inviteService: InviteService,
+    private readonly inviteCard: InviteCardService,
     private readonly funnel: InviteFunnelService,
   ) {}
 
@@ -56,6 +59,8 @@ export class InviteDetailsController {
   @ApiOperation({
     summary:
       "An invite link's chapter, sender, role and whether it still works, with no account needed",
+    description:
+      "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.",
   })
   @ApiOkResponse({ type: InviteDetailsResponseDto })
   @ApiNotFoundResponse({
@@ -64,7 +69,7 @@ export class InviteDetailsController {
   async details(
     @Body() dto: PreviewInviteDto,
   ): Promise<InviteDetailsResponseDto> {
-    return this.inviteService.details(dto.token);
+    return this.inviteCard.read(dto.token);
   }
 
   /**

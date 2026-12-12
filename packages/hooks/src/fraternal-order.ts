@@ -10,93 +10,27 @@
  * name. The order number an officer once typed (`order_number`, #3939) no
  * longer decides anything.
  *
- * One definition, so every surface that sorts this way agrees: the
- * Directory's order view and its sort, Take attendance's roll call
- * (`take-attendance-page.ts`), the event's People list and Edit attendance
- * (`rollCallComparator`), and minutes marking. The database lands a member
- * who joins a class by the same last-name key
- * (`20261210234930_fraternal_order.sql`).
+ * The comparator (`fraternalOrderComparator`) is defined in
+ * `@repo/validation`, where the API reads it too; this file holds what's
+ * built on it: the roll call (`rollCallComparator`), ranks and the order
+ * view's drops.
  */
 
-import { nameParts } from "@repo/validation";
+import {
+  compareByLastName,
+  fraternalOrderComparator,
+  type FraternalOrderMember,
+} from "@repo/validation";
 import { memberLabel } from "./display-names";
 
-/** The fields of a member the sort reads. */
-export type FraternalOrderMember = {
-  pledge_class_id?: string | null;
-  /** The place inside the class (#6529), or null: unplaced. */
-  fraternal_position?: number | null;
-  display_name?: string | null;
-  first_name?: string | null;
-  last_name?: string | null;
-  /** For the name a nameless member's row shows (`memberLabel`). */
-  user_id?: string | null;
-};
+// The sort itself lives in `@repo/validation` so the API's invite card orders
+// its house by the same rule (#6560). Re-exported so web and the phone keep
+// importing it from `@repo/hooks`.
+export { compareByLastName, fraternalOrderComparator };
+export type { FraternalOrderMember };
 
 /** A pledge class as the sort reads it: the list's order is the chapter's. */
 type OrderedClass = { id: string };
-
-function numberOrNull(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-const byText = (a: string, b: string) =>
-  a.localeCompare(b, undefined, { sensitivity: "base" });
-
-/**
- * A to Z by last name (the one name a single-word member has), then by the
- * name the row shows. The row's name, not the raw column: `display_name` is
- * `NOT NULL DEFAULT ''`, so a member who never set one would otherwise sort
- * as "" and lead their group above "Aaron".
- */
-export function compareByLastName(
-  a: FraternalOrderMember,
-  b: FraternalOrderMember,
-): number {
-  const labelA = memberLabel(a.display_name, a.user_id);
-  const labelB = memberLabel(b.display_name, b.user_id);
-  const keyOf = (member: FraternalOrderMember, label: string) => {
-    const parts = nameParts(member);
-    return parts.last || parts.first || label;
-  };
-  return byText(keyOf(a, labelA), keyOf(b, labelB)) || byText(labelA, labelB);
-}
-
-/**
- * A comparator for `Array.prototype.sort`, built from the chapter's classes in
- * the order `GET /v1/pledge-classes` returns them (oldest first).
- *
- * A member pointing at a class the list doesn't hold (deleted since the member
- * read, or a list that failed to load) sorts as having no class rather than
- * ahead of everyone.
- */
-export function fraternalOrderComparator(
-  classes: readonly OrderedClass[],
-): (a: FraternalOrderMember, b: FraternalOrderMember) => number {
-  const position = new Map(classes.map((entry, index) => [entry.id, index]));
-  const classRank = (member: FraternalOrderMember) =>
-    (member.pledge_class_id
-      ? position.get(member.pledge_class_id)
-      : undefined) ?? Number.POSITIVE_INFINITY;
-
-  return (a, b) => {
-    const rankA = classRank(a);
-    const rankB = classRank(b);
-    if (rankA !== rankB) return rankA < rankB ? -1 : 1;
-
-    // A place counts only inside a class: members with no class read A to Z.
-    if (rankA !== Number.POSITIVE_INFINITY) {
-      const placeA = numberOrNull(a.fraternal_position);
-      const placeB = numberOrNull(b.fraternal_position);
-      if (placeA !== placeB) {
-        if (placeA === null) return 1;
-        if (placeB === null) return -1;
-        return placeA - placeB;
-      }
-    }
-    return compareByLastName(a, b);
-  };
-}
 
 /**
  * Whether the chapter keeps a fraternal order: it has pledge classes. A

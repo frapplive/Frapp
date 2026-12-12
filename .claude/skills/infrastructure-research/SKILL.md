@@ -33,9 +33,8 @@ it has a tool for the question:
 
 The `curl`, `gh`, and CLI recipes below are for laptops and Actions. These also work from a session:
 Infisical (which has no MCP), the local-stack Supabase commands, and the staging `/health` check
-when live-staging egress is on ([`live-verification`](../live-verification/SKILL.md)). GitHub is the
-MCP only, apart from one read-only search exception: sessions carry no GitHub token and don't use
-`gh` ([`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)).
+when live-staging egress is on ([`live-verification`](../live-verification/SKILL.md)). GitHub access
+follows [`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy).
 
 ## GitHub
 
@@ -49,8 +48,8 @@ MCP only, apart from one read-only search exception: sessions carry no GitHub to
 ### Repo settings the MCP has no tool for
 
 Branch protection, rulesets, environments and their required reviewers, repo visibility and
-`vulnerability-alerts` have no MCP tool, and a session doesn't read them over `gh` or REST. From a
-session, judge them by behaviour or ask Paul; the canonical list of signals, and why `gh` fails, is
+`vulnerability-alerts` are settings a session's GitHub tools typically cannot read. From a session,
+judge them by behaviour or ask Paul; the canonical signals and route-error diagnostics live in
 [`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy).
 Applying branch protection is a human step with a person's own admin token by policy, whatever the
 access.

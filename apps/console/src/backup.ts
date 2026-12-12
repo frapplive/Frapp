@@ -108,6 +108,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   // Stitch pull requests' paths and lanes (github-pulls.ts), and who may write to the repository (stitch.ts): read from GitHub again.
   "stitch_pulls",
   "repo_writers",
+  // The console's own count of its database egress (db-egress.ts, #7776): a restored console counts again from its first minute.
+  "db_egress_days",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

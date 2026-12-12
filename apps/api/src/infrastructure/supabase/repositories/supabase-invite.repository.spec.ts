@@ -460,3 +460,75 @@ describe('SupabaseInviteRepository — findByChapter across pages', () => {
     expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });
+
+/**
+ * Members' copies of a chapter link (#6560). Twins in both chapters share the
+ * parent id and the member, so only the tenant filter tells them apart; the
+ * token is unique, as on the invite itself.
+ */
+describe('SupabaseInviteRepository — invite shares, tenant scope', () => {
+  const SHARE_A = '0a000000-0000-4000-8000-000000000020';
+  const SHARE_B = '0b000000-0000-4000-8000-000000000020';
+  const PARENT = '0c000000-0000-4000-8000-000000000010';
+  const MEMBER = '0d000000-0000-4000-8000-000000000010';
+  let harness: TenantHarness;
+  let repo: SupabaseInviteRepository;
+
+  beforeEach(() => {
+    const share = (token: string) => ({
+      invite_id: PARENT,
+      shared_by: MEMBER,
+      token,
+      created_at: '2026-12-01T00:00:00.000Z',
+    });
+    harness = createTenantHarness({
+      tables: {
+        invite_shares: [
+          inA({ id: SHARE_A, ...share('share-a') }),
+          inB({ id: SHARE_B, ...share('share-b') }),
+        ],
+      },
+      collisionExempt: { invite_shares: ['token'] },
+    });
+    repo = new SupabaseInviteRepository(harness.client);
+  });
+
+  it('findShareByToken spans chapters: the token is the boundary', async () => {
+    await expect(repo.findShareByToken('share-a')).resolves.toMatchObject({
+      id: SHARE_A,
+      chapter_id: CHAPTER_A,
+    });
+    await expect(repo.findShareByToken('share-b')).resolves.toMatchObject({
+      id: SHARE_B,
+      chapter_id: CHAPTER_B,
+    });
+    await expect(repo.findShareByToken('nope')).resolves.toBeNull();
+  });
+
+  it("findShareById reads only the caller chapter's copy", async () => {
+    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findShareById(CHAPTER_B, SHARE_B),
+    );
+    expect(found?.id).toBe(SHARE_B);
+  });
+
+  it("findOrCreateShare answers the member's existing copy in the caller chapter", async () => {
+    const found = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findOrCreateShare(CHAPTER_B, PARENT, MEMBER, 'unused-token'),
+    );
+    expect(found.id).toBe(SHARE_B);
+  });
+
+  it('findOrCreateShare makes a copy under the caller chapter', async () => {
+    const OTHER = '0d000000-0000-4000-8000-000000000011';
+    const made = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findOrCreateShare(CHAPTER_B, PARENT, OTHER, 'fresh-share'),
+    );
+    expect(made).toMatchObject({
+      chapter_id: CHAPTER_B,
+      invite_id: PARENT,
+      shared_by: OTHER,
+      token: 'fresh-share',
+    });
+  });
+});

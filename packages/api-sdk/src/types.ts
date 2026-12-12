@@ -2547,6 +2547,26 @@ export interface paths {
         patch: operations["MemberController_updateOnboarding_v1"];
         trace?: never;
     };
+    "/v1/members/me/onboarding/front-door": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record that the caller has walked through the front door
+         * @description Sets front_door_seen_at on the account the first time and never moves it. Idempotent: answers the stored time.
+         */
+        patch: operations["MemberController_markFrontDoorSeen_v1"];
+        trace?: never;
+    };
     "/v1/members/me/ops-nudges/dismiss": {
         parameters: {
             query?: never;
@@ -2620,6 +2640,26 @@ export interface paths {
          * @description The role defaults to the chapter default invite role. 403 when the role is above the caller; 409 when another officer made a link for the same role at the same moment.
          */
         post: operations["InviteController_createChapterLink_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/chapter-link/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's own copy of the chapter link, made the first time it is asked for (#6560)
+         * @description A copy of the chapter's live link for its default invite role: it joins at that role and stops working with it. Whoever opens it sees the caller as who saved them a seat. `link` is null when there is no live link to copy.
+         */
+        get: operations["InviteController_getMyChapterLinkShare_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2800,7 +2840,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** An invite link's chapter, sender, role and whether it still works, with no account needed */
+        /**
+         * An invite link's chapter, sender, role and whether it still works, with no account needed
+         * @description Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.
+         */
         post: operations["InviteDetailsController_details_v1"];
         delete?: never;
         options?: never;
@@ -2819,6 +2862,23 @@ export interface paths {
         put?: never;
         /** Record a step of the invite card funnel (card viewed, sign-in started, and so on), with no account needed */
         post: operations["InviteDetailsController_funnelStep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/house": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The chapter's house: its classes oldest first, its active members, and how many invites wait */
+        get: operations["HouseController_read_v1"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4893,23 +4953,6 @@ export interface paths {
         head?: never;
         /** Rename a pledge class */
         patch: operations["PledgeClassController_rename_v1"];
-        trace?: never;
-    };
-    "/v1/house": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The chapter's house: its classes oldest first, its active members, and how many invites wait */
-        get: operations["HouseController_read_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/v1/groups": {
@@ -11501,6 +11544,13 @@ export interface components {
             /** @description true marks onboarding done; the first time it does, the inviter and the officers are told who joined. Finishing is one-way: false is accepted and changes nothing (#5627). */
             has_completed_onboarding: boolean;
         };
+        FrontDoorSeenDto: {
+            /**
+             * Format: date-time
+             * @description When the caller first walked through the front door: now, or the earlier time another device recorded. It never moves.
+             */
+            front_door_seen_at: string;
+        };
         DismissOpsNudgeDto: {
             /**
              * @description Module whose ops-setup nudge to dismiss for the caller in the active chapter, or `setup-checklist` for the officer setup checklist on chat home. Validated against the shared catalog rather than accepted as free text: `members.dismissed_ops_nudges` is an unconstrained `text[]`, so an unchecked value would persist forever and suppress nothing.
@@ -11543,6 +11593,21 @@ export interface components {
             /** @description The chapter's links that no officer has turned off, expired or not (status says which), at most one per role, newest first. Only those granting a role the caller could invite someone into. */
             links: components["schemas"]["InviteListItemDto"][];
         };
+        ChapterLinkShareDto: {
+            /** @description The copy's token. Clients build the join link from it, as from any invite token; whoever opens it sees who shared it. */
+            token: string;
+            /** @description The role joining with it grants. */
+            role: string;
+            /**
+             * Format: date-time
+             * @description When it stops working: the chapter link's own expiry. Turning that link off, or making a new one, stops every copy.
+             */
+            expires_at: string;
+        };
+        MyChapterLinkShareResponseDto: {
+            /** @description The caller's copy of the chapter's live link for its default invite role, or null when there is none to copy (an officer makes the link). */
+            link: components["schemas"]["ChapterLinkShareDto"] | null;
+        };
         CreateChapterLinkDto: {
             /** @description The role the link grants. Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. Making a link for a role turns off that role's old link only. */
             role?: string;
@@ -11574,7 +11639,7 @@ export interface components {
             /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
             mark_text: string | null;
             accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
+            /** @description The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it. */
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
@@ -11593,7 +11658,7 @@ export interface components {
             /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
             mark_text: string | null;
             accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
+            /** @description The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it. */
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
@@ -11652,17 +11717,66 @@ export interface components {
             /** @description Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed. */
             recent: components["schemas"]["InvitedRowDto"][];
         };
+        InviteSharerDto: {
+            /** @description Their first name, or null when they have set none. */
+            first_name: string | null;
+            /** @description Their last name's first letter, capitalised, or null for a one-word name. The sharer's full name is never sent before sign-in (the card's `invited_by` names the officer who made the invite, not the sharer). */
+            last_initial: string | null;
+            /** @description Their highest office in the chapter ("Treasurer"), or null when they hold none. */
+            role_title: string | null;
+            /** @description A short-lived signed address for their photo; null when they have none, and always null on a link that does not work. */
+            avatar_url: string | null;
+        };
+        HouseClassDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The class's name as the chapter writes it. */
+            name: string;
+        };
+        InviteHouseRoomDto: {
+            /**
+             * Format: uuid
+             * @description The membership id, so a signed-in member can find their own room.
+             */
+            id: string;
+            /** @description The letters the face shows without a photo ("EB"). No names before sign-in. */
+            initials: string;
+            /** @description A short-lived signed address for their photo, or null for initials. */
+            avatar_url: string | null;
+            /**
+             * Format: uuid
+             * @description Their class, one of `classes`, or null: they sit on the unlabelled floor.
+             */
+            pledge_class_id: string | null;
+            /**
+             * Format: date-time
+             * @description When they joined.
+             */
+            joined_at: string;
+        };
+        InviteHouseDto: {
+            /** @description The chapter's classes, oldest first. */
+            classes: components["schemas"]["HouseClassDto"][];
+            /** @description The chapter's active members in the Directory's fraternal order (the card has no last names to sort by). Alumni have moved out. */
+            members: components["schemas"]["InviteHouseRoomDto"][];
+            /** @description How many personal invites wait: one dark room each. Only a count. */
+            invited_pending: number;
+        };
         InviteDetailsResponseDto: {
             chapter_name: string;
             university: string;
             /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
             mark_text: string | null;
             accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
+            /** @description The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it. */
             invited_by: string | null;
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
             expires_at: string;
+            /** @description Who saved the visitor a seat (#6560): the member whose copy of the chapter link this is, or a personal invite's sender, while they are still in the chapter. Null for a chapter link nobody shared, or one whose sharer has left: the chapter's mark stands in. */
+            sharer: components["schemas"]["InviteSharerDto"] | null;
+            /** @description The chapter's house with its members' faces (#6560), for a live link only. Null for a link that does not work, which draws a greyed outline with no counts and no faces. */
+            house: components["schemas"]["InviteHouseDto"] | null;
             /**
              * @description Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined.
              * @enum {string}
@@ -11711,6 +11825,46 @@ export interface components {
              * @enum {string}
              */
             reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+        };
+        HouseMemberDto: {
+            /**
+             * Format: uuid
+             * @description The membership id.
+             */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            first_name: string | null;
+            /** @description For the Directory's order within a floor (A to Z by last name). */
+            last_name: string | null;
+            /** @description A signed address for their photo, or null for initials. */
+            avatar_url: string | null;
+            /**
+             * Format: uuid
+             * @description Their class, one of `classes`, or null: they sit on the unlabelled floor.
+             */
+            pledge_class_id: string | null;
+            /** @description Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order. */
+            fraternal_position: number | null;
+            /**
+             * Format: date-time
+             * @description When they joined the chapter, so a member back after time away sees who is new.
+             */
+            joined_at: string;
+        };
+        HouseDto: {
+            /** @description The chapter's classes, oldest first: the top floor first, the newest on the ground floor. */
+            classes: components["schemas"]["HouseClassDto"][];
+            /** @description The chapter's active members, in no order: a client orders each floor as the Directory does. */
+            members: components["schemas"]["HouseMemberDto"][];
+            /** @description How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who. */
+            invited_pending: number;
+            /**
+             * Format: uuid
+             * @description The caller's own membership, whose room is by the door, or null when the caller is an alumnus.
+             */
+            viewer_member_id: string | null;
         };
         EventAttendancePicksDto: {
             /** @description Role ids and `tier:<role tier id>` entries that must attend. */
@@ -14506,52 +14660,6 @@ export interface components {
             /** Format: uuid */
             pledge_class_id: string | null;
             fraternal_position: number | null;
-        };
-        HouseClassDto: {
-            /** Format: uuid */
-            id: string;
-            /** @description The class's name as the chapter writes it. */
-            name: string;
-        };
-        HouseMemberDto: {
-            /**
-             * Format: uuid
-             * @description The membership id.
-             */
-            id: string;
-            /** Format: uuid */
-            user_id: string;
-            display_name: string;
-            first_name: string | null;
-            /** @description For the Directory's order within a floor (A to Z by last name). */
-            last_name: string | null;
-            /** @description A signed address for their photo, or null for initials. */
-            avatar_url: string | null;
-            /**
-             * Format: uuid
-             * @description Their class, one of `classes`, or null: they sit on the unlabelled floor.
-             */
-            pledge_class_id: string | null;
-            /** @description Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order. */
-            fraternal_position: number | null;
-            /**
-             * Format: date-time
-             * @description When they joined the chapter, so a member back after time away sees who is new.
-             */
-            joined_at: string;
-        };
-        HouseDto: {
-            /** @description The chapter's classes, oldest first: the top floor first, the newest on the ground floor. */
-            classes: components["schemas"]["HouseClassDto"][];
-            /** @description The chapter's active members, in no order: a client orders each floor as the Directory does. */
-            members: components["schemas"]["HouseMemberDto"][];
-            /** @description How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who. */
-            invited_pending: number;
-            /**
-             * Format: uuid
-             * @description The caller's own membership, whose room is by the door, or null when the caller is an alumnus.
-             */
-            viewer_member_id: string | null;
         };
         ChapterGroupDto: {
             /** Format: uuid */
@@ -24548,6 +24656,34 @@ export interface operations {
             };
         };
     };
+    MemberController_markFrontDoorSeen_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FrontDoorSeenDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
     MemberController_dismissOpsNudge_v1: {
         parameters: {
             query?: never;
@@ -24718,6 +24854,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteListItemDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_getMyChapterLinkShare_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyChapterLinkShareResponseDto"];
                 };
             };
             /** @description Error */
@@ -25054,6 +25218,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    HouseController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseDto"];
+                };
             };
             /** @description Error */
             default: {
@@ -29631,34 +29823,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PledgeClassDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    HouseController_read_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HouseDto"];
                 };
             };
             /** @description Error */

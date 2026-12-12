@@ -754,7 +754,7 @@ describe("what is stuck, counted on the Roadmap and drawn on Work (#7181, #7646)
   it("restarts a stuck claim: gives it back and lines a fresh plan up on Work, refused first while the issue is blocked (#7181)", async () => {
     const { db, items } = await seeded();
     // #101 is blocked by #102, still open: a restart would be a new plan, which is refused before anything is given back.
-    await db.query("update console.github_items set body = 'Blocked by #102' where number = 101");
+    await db.query("update console.github_items set body = 'Blocked by #102', text_blockers = null where number = 101");
     const { browser, github } = await browserOn(db, items);
     const blocked = await pressJson(browser, "/stalls/101/restart");
     expect(blocked).toEqual({ status: 409, body: { problem: "#101 is blocked by #102, still open. It can start once it closes." } });
@@ -842,6 +842,32 @@ describe("what is stuck, counted on the Roadmap and drawn on Work (#7181, #7646)
     expect(textOf(await pressed.text())).toContain("#1 was not released: Account A is out of usage until Dec 1, 15:00, and its claim goes on from there.");
     expect(fake.sent).toHaveLength(0);
     expect(labelsOf(fake.issues.get(1))).toContain("in-progress");
+  });
+
+  it("holds a claim cut off mid-run whose account its own fresh meter calls out, with no limit said, while its agent was at work within the flag time (#7769)", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"], { title: "Cut off" }), quietIssue(2, ["in-progress", "P2"], { title: "Abandoned" })];
+    const db = await copied(items);
+    // #1's agent said working and went quiet: cut off, it never checked in limit_hit. #2's was abandoned a day before.
+    await session(db, "Account A", 1, QUIET);
+    await session(db, "Account A", 2, after(-24));
+    const reset = after(90);
+    const read = (at: Date, percent = 100) =>
+      db.query(
+        "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, 'Account A', $2, $3, $4::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
+        [OWNER.id, at, reset, JSON.stringify([{ kind: "weekly_all", percent, resetsAt: reset.toISOString(), model: null }])],
+      );
+    await read(after(2));
+    expect(await outOfUsageNow(db, after(2))).toEqual([{ number: 1, title: "Cut off", account: "Account A", until: reset, pull: null }]);
+    // Past the flag time, it holds only by its usage history: out since just after #1's agent's last call.
+    await db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, 'Account A', $2, 40, 90), ($1, 'Account A', $3, 40, 100)", [OWNER.id, after(-1), after(0, 5)]);
+    await read(after(30));
+    expect((await outOfUsageNow(db, after(30))).map((one) => one.number)).toEqual([1]);
+    expect(await sweepStalls({ db, acts: null, now: after(30) })).toEqual({ flagged: [2], released: [] });
+    await read(after(2));
+    expect((await stallCandidates(db, after(2))).find((one) => one.number === 1)?.waitsOn).toMatch(/^Account A's usage, back /);
+    // Past its stop line but not out, what runs there still works: nothing is held.
+    await read(after(2), 97);
+    expect(await outOfUsageNow(db, after(2))).toEqual([]);
   });
 
   it("holds a claim only for the limit that stopped it: not one its account reached later on other work, nor a stale mark that is cleared", async () => {
