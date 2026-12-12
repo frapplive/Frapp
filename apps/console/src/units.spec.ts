@@ -241,6 +241,7 @@ describe("migrations", () => {
         "console.speed_windows",
         "console.stalls",
         "console.tool_keys",
+        "console.tool_switches",
         "console.uptime_checks",
         "console_meta.migrations",
       ]);

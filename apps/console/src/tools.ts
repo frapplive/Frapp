@@ -31,6 +31,7 @@ import { agentTools } from "./tools-agents.js";
 import { callTools } from "./tools-calls.js";
 import { CARD_TOOLS } from "./tools-cards.js";
 import { ERROR_TOOLS } from "./tools-errors.js";
+import { READ_TOOLS } from "./tools-reads.js";
 import { waitingOnTool } from "./tools-home.js";
 import { HUB_TOOLS } from "./tools-hub.js";
 import { talkTools } from "./tools-talk.js";
@@ -581,7 +582,7 @@ const TRACKER: Tool[] = [
 ];
 
 /** Every tool the console serves, in the order a client is shown them. */
-export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...talkTools({ held: (context, number) => target(context, number, { pulls: true }) }), ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS];
+export const TOOLS: readonly Tool[] = [...TRACKER, ...PLAYBOOK, tool(waitingOnTool(rowOf)), ...talkTools({ held: (context, number) => target(context, number, { pulls: true }) }), ...HUB_TOOLS, ...callTools(tool), ...agentTools({ target: (context, number) => target(context, number), writer }), ...CARD_TOOLS, ...ERROR_TOOLS, ...READ_TOOLS];
 
 const BY_NAME = new Map(TOOLS.map((one) => [one.name, one]));
 export const toolNamed = (name: string) => BY_NAME.get(name) ?? null;
@@ -604,5 +605,5 @@ export const INSTRUCTIONS =
   "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "A plan reaches a person as a card with a few options (list_cards); answer_card passes on the answer a person gave, and is never your own yes. When a person says go in your chat, pass it on to the card (answer_card, or start_agent or queue_add with \"option\"), with \"said\": their words or a link to their message, so the card keeps whose go it was. " +
   "Any other question for a person goes with ask, as a card with 2 to 4 options: stop, or carry on with your recommended option when the step can be undone, and the answer comes to you on your next check_in under console_inbox (or get_card). If you were started by the console and have stopped when a person answers, the answer starts a session that picks your work up instead. " +
-  "New errors from Sentry are list_errors, so nobody needs to paste one. " +
+  "New errors from Sentry are list_errors, so nobody needs to paste one. One Sentry error with its stack is sentry_error, Sentry's volume is sentry_usage, PostHog's event counts are analytics_query, and the console's own audit log, meter, starts and slowest queries are console_records: use them before reporting a Sentry, PostHog or console-database gap. " +
   "Merging, production and secrets are not tools here: those stay with a person. The one exception is outside the console: a build queues its own green pull request as AGENTS.md says.";

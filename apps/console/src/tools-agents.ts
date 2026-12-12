@@ -10,7 +10,7 @@
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
 import { answerOf, aroundCardWords, askedIt, briefHasClaims, newestBrief, CHANGE_STATES, CLAIM_MOST, CLAIM_VERDICTS, CLAIMS_MOST, claimsTable, describePlanClaims, EVIDENCE_MOST, planClaims, mayAnswer, OPTIONS_MOST, recommendedBuild, relayOf, SAID_MOST, type BuildPlace, type Cards, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { goAbove, NEW_DECISION_RULE, type Go } from "./goes.js";
-import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
+import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, servedBy, servedWords, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { ACCOUNT_ORDER, ANSWER_RESERVE, DEEP_WHEN, DEPTHS, kindWord, NotStarted, notStartable, promptFields, START_KINDS, taskOf, type Account, type Depth, type Plan, type StartRow, type Starts } from "./starts.js";
@@ -841,6 +841,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue },
         context.now,
       );
+      const served = servedBy(gap.what);
       return {
         reported: true,
         gap: gap.id,
@@ -848,6 +849,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         already_flagged: already,
         person_sees: gapSentence(gap),
         fixed_in: fixPlace(gap.kind),
+        // What the console already serves (#7762): read it through these tools instead of waiting on the grant.
+        ...(served ? { use_instead: served, served: servedWords(served) } : {}),
         waits_on: waitsOn(gap.kind) === "owner" ? "the owner" : `${context.caller.login}, whose account it is`,
         next:
           (args.could_go_on

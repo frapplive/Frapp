@@ -14,6 +14,7 @@ import { NotAllowed, NotValid, type Acts, type Asker } from "./github-act.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, type Starts } from "./starts.js";
 import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
+import { SWITCHED_OFF, switchedOff, type ReadFamily } from "./tool-switches.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
 
@@ -159,6 +160,68 @@ export interface ToolContext {
   queue: Queue | null;
   /** Decision cards (cards.ts); null where this console starts no agents. */
   cards: Cards | null;
+  /** The keys the read tools read Sentry and PostHog with (tools-reads.ts), from the console's own process; absent where this console has none. */
+  reads?: ProviderReads;
+  /** Set on a bounded tool's call (`bounded`): aborts its provider calls when its time is up. */
+  signal?: AbortSignal;
+}
+
+/**
+ * What the read tools reach providers with: the console's fetch, and each key as the console's own process holds it.
+ * A key is never handed to an agent: a tool uses it and answers what it read.
+ */
+export interface ProviderReads {
+  fetch: typeof fetch;
+  /** Sentry's API token: the one kept on Health, else Infisical's; null when neither is held. */
+  sentryToken(): Promise<string | null>;
+  /** PostHog's personal API key and its region's host, as kept on Health; null when none is. */
+  posthog(): Promise<{ key: string; host: string } | null>;
+}
+
+// ── Bounds on a read (#7762) ─────────────────────────────────────────────────
+
+/** Every bounded read: done in 5 seconds, at most 200 rows, at most 20 calls a minute from one session. */
+export const BOUNDS = { ms: 5_000, rows: 200, perMinute: 20 } as const;
+
+/**
+ * A read the console would not or could not make: switched off, not connected, too many too fast, too slow, or
+ * refused by its provider. Said to the agent as the tool's answer (agent-mcp.ts), with `code` as the log's reason.
+ */
+export class ReadRefused extends Error {
+  constructor(
+    message: string,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Each session's bounded calls in the last minute, oldest first. In memory: a restart forgets them, which only lets a few more through. */
+const recentReads = new Map<string, number[]>();
+
+/** Counts one bounded call, or refuses it when its session made `perMinute` in the last minute. */
+export function countRead(who: string, at: number, perMinute: number = BOUNDS.perMinute): void {
+  const kept = (recentReads.get(who) ?? []).filter((one) => one > at - 60_000);
+  if (kept.length >= perMinute) {
+    recentReads.set(who, kept);
+    const wait = Math.max(1, Math.ceil(((kept[0] as number) + 60_000 - at) / 1000));
+    throw new ReadRefused(`Too many reads: this session made ${perMinute} in the last minute. Try again in ${wait} s.`, "rate_limited");
+  }
+  kept.push(at);
+  recentReads.set(who, kept);
+  // Sessions that went quiet are let go, so the map stays small.
+  if (recentReads.size > 1_000) for (const [key, times] of recentReads) if (!times.some((one) => one > at - 60_000)) recentReads.delete(key);
+}
+
+/** Rows cut to the most a bounded read answers, and whether any were left out. A query asks for one more than the most, so `more` is known. */
+export const capped = <T>(rows: readonly T[], most: number = BOUNDS.rows): { rows: T[]; more: boolean } => ({ rows: rows.slice(0, most), more: rows.length > most });
+
+/** One query of the console's database that gives up after the bound's time, in a transaction of its own so the limit ends with it. */
+export async function boundedQuery<R>(db: Db, sql: string, params: readonly unknown[] = [], ms: number = BOUNDS.ms): Promise<R[]> {
+  return db.transaction(async (tx) => {
+    await tx.query(`set local statement_timeout = ${Math.floor(ms)}`);
+    return (await tx.query<R>(sql, params)).rows;
+  });
 }
 
 /** A change cannot be made: the console may not write. The message is the reason, for the agent. */
@@ -205,6 +268,8 @@ export interface Tool {
   writes: boolean;
   /** True for a tool whose texts are what people wrote (the Hub's): the call log keeps none of them. */
   private?: boolean;
+  /** The read family it belongs to (tool-switches.ts): left out of the tool list of a person it is switched off for. */
+  family?: ReadFamily;
   inputSchema: ReturnType<typeof schemaOf>;
   /** The number a call is about, read from its arguments without running it. */
   targetOf(sent: unknown): number | null;
@@ -225,9 +290,33 @@ export function tool<const S extends Shape>(definition: {
   about?: keyof S & string;
   /** True for a write an agent may send again with the same `key` (tool-keys.ts): the change is made once. */
   keyed?: true;
+  /** The read family the owner can switch off for a person (tool-switches.ts). */
+  family?: ReadFamily;
+  /** True for a read held to `BOUNDS`: its time, and how many calls a session may make a minute. Its rows are cut by the tool (`capped`). */
+  bounded?: true;
   run(context: ToolContext, args: Parsed<S>): Promise<unknown>;
 }): Tool {
-  const { input: own, about, run, keyed, description, ...rest } = definition;
+  const { input: own, about, run: runOwn, keyed, bounded, description, ...rest } = definition;
+  const run = async (context: ToolContext, args: Parsed<S>): Promise<unknown> => {
+    if (definition.family && (await switchedOff(context.db, context.caller.githubId)).has(definition.family)) throw new ReadRefused(SWITCHED_OFF(definition.family), "switched_off");
+    if (!bounded) return runOwn(context, args);
+    countRead(context.session?.id ?? `connection ${context.caller.connectionId}`, context.now.getTime());
+    const signal = AbortSignal.timeout(BOUNDS.ms);
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new ReadRefused(`The read took longer than ${BOUNDS.ms / 1000} seconds, so the console stopped it. Narrow it (fewer days, one project) and try again.`, "too_slow")), BOUNDS.ms + 250);
+    });
+    try {
+      return await Promise.race([runOwn({ ...context, signal }, args), late]);
+    } catch (error) {
+      // A provider call cut by the signal says so in the same words.
+      // A database read past `statement_timeout` (57014, query_canceled) is the same.
+      if (!(error instanceof ReadRefused) && (signal.aborted || (error as { code?: unknown } | null)?.code === "57014")) throw new ReadRefused(`The read took longer than ${BOUNDS.ms / 1000} seconds, so the console stopped it. Narrow it (fewer days, one project) and try again.`, "too_slow");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
   const input = (keyed ? { ...own, key: KEY_FIELD } : own) as S;
   const targetOf = (sent: unknown): number | null => {
     const value = about && typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>)[about] : null;

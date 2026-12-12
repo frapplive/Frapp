@@ -54,6 +54,14 @@ files the issue first when a person asked for the work (`find_issues`, then `cre
 - `get_issue` is one issue or pull request with its epic, what sits under it, what is linked, and
   its newest comments.
 
+- Sentry, PostHog and the console's own records are read through the console, with its keys,
+  before you reach for a connector or report a gap: `sentry_error` (one error and its stack, by
+  short id), `sentry_usage` (errors or spans per project and day; `environment` for one
+  environment), `analytics_query` (PostHog event counts by day, by platform, app version or
+  release), `console_records` (audit log, meter readings, starts, slowest queries). Each answers in
+  5 seconds, at most 200 rows (`more` when cut), 20 calls a minute per session, and never a user,
+  a request, a person's properties or a key. When `report_gap` answers `use_instead`, use those.
+
 The console reads its own copy of GitHub, kept current by a webhook. `list_board` says when it was
 last copied; a change made on GitHub seconds ago may not be there yet.
 

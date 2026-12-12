@@ -149,6 +149,19 @@ export function refusalWords(provider: string, status: number): string {
   return status === 401 || status === 403 ? `${provider} refused the token (HTTP ${status}).` : status === 429 ? `${provider}'s rate limit is used up (HTTP 429).` : `${provider} answered HTTP ${status}.`;
 }
 
+/**
+ * One read of Sentry's API with a token: the reader here and the agents' read tools (tools-reads.ts) both go through
+ * it. Only Sentry's own host is called, a redirect is refused, and a refusal names its status, never the token.
+ */
+export async function sentryGet<T>(fetchImpl: typeof fetch, token: string, path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetchImpl(`${API}${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal });
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    throw new SentryRefused(response.status);
+  }
+  return (await response.json()) as T;
+}
+
 /** When a stored row is back: unresolved again after resolved or ignored, or newly regressed or escalating. */
 const CAME_BACK = `((e.status <> 'unresolved' and excluded.status = 'unresolved')
   or (excluded.substatus in ('regressed', 'escalating') and e.substatus is distinct from excluded.substatus))`;
@@ -314,14 +327,7 @@ export function createSentry({
   changed?: () => void;
   log?: (line: string) => void;
 }): Sentry {
-  const get = async <T>(path: string): Promise<T> => {
-    const response = await fetchImpl(`${API}${path}`, {
-      headers: { Authorization: `Bearer ${secrets.apiToken}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-    });
-    if (!response.ok) throw new SentryRefused(response.status);
-    return (await response.json()) as T;
-  };
+  const get = <T>(path: string): Promise<T> => sentryGet<T>(fetchImpl, secrets.apiToken, path, AbortSignal.timeout(READ_TIMEOUT_MS));
   const issuePath = (sentryId: string) => `/organizations/${SENTRY_ORG}/issues/${encodeURIComponent(sentryId)}/`;
 
   /** The environments an issue was seen in, of the ones members are in, as Sentry's environment tag lists them. */

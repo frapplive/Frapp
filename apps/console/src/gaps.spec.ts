@@ -121,7 +121,7 @@ describe("report_gap", () => {
 
     const browser = await signedIn();
     const [row] = await workGaps(browser);
-    expect(row).toMatchObject({ key: "gaps-connector-sentry", title: "Cannot reach Sentry", href: "/issues/11", button: { kind: "grant", gaps: [1] }, mark: { symbol: "bad", word: "Stopped an agent" }, track: [] });
+    expect(row).toMatchObject({ key: "gaps-sentry", title: "Cannot reach Sentry", href: "/issues/11", button: { kind: "grant", gaps: [1] }, mark: { symbol: "bad", word: "Stopped an agent" }, track: [] });
     expect(row?.detail).toContain("Account A");
     expect(row?.detail).toContain("Needed for: Reading the new errors for the issue.");
     expect(row?.detail).toContain("Connect it in that account's claude.ai connector settings.");
@@ -231,7 +231,7 @@ describe("report_gap", () => {
     const owner = await signedIn(OWNER);
     const rows = await workGaps(owner);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ title: "Cannot reach Comment on pull requests", button: { kind: "grant", gaps: [3, 2, 1] } });
+    expect(rows[0]).toMatchObject({ title: "Cannot reach Console comments on pull requests", button: { kind: "grant", gaps: [3, 2, 1] } });
     expect(rows[0]?.detail).toContain("3 accounts hit it");
     // Nobody else may grant it, and a press of the whole group is refused whole: nothing is marked.
     const person = await signedIn(OTHER);
@@ -254,7 +254,7 @@ describe("report_gap", () => {
     await call(agent, "report_gap", SENTRY);
     await call(agent, "report_gap", { kind: "host", what: "api.example.com", needed_for: "Its API.", could_go_on: true });
     const page = await (await (await signedIn()).get("/settings/accounts.json")).text();
-    expect(page).toContain('"/work#gaps-connector-sentry"');
+    expect(page).toContain('"/work#gaps-sentry"');
     expect(page).toContain('"/health/access#gaps-host-api-example-com"');
     expect(page).not.toContain("/inbox");
   });
@@ -328,7 +328,7 @@ describe("Granted", () => {
     expect(await workGaps(owner)).toEqual([]);
 
     const person = await signedIn(OTHER);
-    expect(await workGaps(person)).toMatchObject([{ key: "gaps-connector-sentry", button: { kind: "grant", gaps: [1] } }]);
+    expect(await workGaps(person)).toMatchObject([{ key: "gaps-sentry", button: { kind: "grant", gaps: [1] } }]);
     expect((await person.post("/gaps/1/granted", {})).status).toBe(403);
     // A form from a page drawn before #7600 still posts under /inbox/: it works, and lands on Settings → Accounts, where gaps are listed too.
     const granted = await person.post("/inbox/gaps/1/granted", { csrf: await person.csrf() });

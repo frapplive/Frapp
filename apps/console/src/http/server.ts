@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { allSwitchedOff, setSwitches } from "../tool-switches.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { audit } from "../audit.js";
@@ -48,7 +49,7 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
@@ -140,6 +141,8 @@ export interface AppOptions {
   sentryBlocked?: () => string | null;
   /** Where the Sentry reader's token came from (connections.ts `SentrySource`). Asked on each use. */
   sentrySource?: () => SentrySource;
+  /** The token the Sentry reader holds (the one kept on Health, else Infisical's), for the agents' read tools (#7762). Asked on each use. */
+  sentryToken?: () => string | null;
   /** Where the speed reader's Vercel token came from (connections.ts `KeySource`, #7401). Asked on each use. */
   vercelSource?: () => KeySource;
   /** The key provider keys are sealed with (connections.ts), or null while the console holds no secret to make it from. */
@@ -818,6 +821,7 @@ export function createApp(options: AppOptions) {
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     if (path === PACING_SETTINGS_PATH && method === "POST") return savePacingSettings(request, response, session);
+    if (path === READS_SETTINGS_PATH && method === "POST") return saveReadSettings(request, response, session);
     if (path === JOB_SETTINGS_PATH && method === "POST") return saveJobSettings(request, response, session);
     if (path === JOB_RUN_PATH && method === "POST") return runJob(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
@@ -945,15 +949,15 @@ export function createApp(options: AppOptions) {
 
   /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule, the start queue and pacing. */
   async function settingsRead(session: Session): Promise<SettingsData> {
-    const [connected, startable, stalls, atOnce, pacing, jobs] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db), pacingSettings(db), readJobs(db, now(), queue)]);
-    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, pacing, jobs, owner: personFor(config, session).owner, now: now() });
+    const [connected, startable, stalls, atOnce, pacing, readsOff, jobs] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db), pacingSettings(db), allSwitchedOff(db), readJobs(db, now(), queue)]);
+    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, pacing, readsOff, jobs, owner: personFor(config, session).owner, now: now() });
   }
 
   /**
    * One of Settings' two saves, which only the owner makes (settings.ts). The React page asks in JSON and is told in
    * place; a form sent without it lands on Settings with its line, or is told why on a page of its own.
    */
-  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue" | "pacing" | "jobs", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<string | void>) {
+  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue" | "pacing" | "reads" | "jobs", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<string | void>) {
     const form = await requireCsrf(request, session);
     const by = { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner };
     const back = `${SETTINGS_PATH}#${anchor}`;
@@ -994,6 +998,12 @@ export function createApp(options: AppOptions) {
       await setMeterStops(db, by, { session: Number(form.get("stop_session")), weekly: Number(form.get("stop_weekly")), keepRoom: parseKeepRoom(form.get("keep_room") ?? "") }, now());
       // More room may let rows in line start now.
       queue.nudge();
+    });
+
+  /** The owner switches the agents' read tools on or off, per person and family (tool-switches.ts, #7762). */
+  const saveReadSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "reads", async (form, by) => {
+      await setSwitches(db, by, config.allowlist, form, now());
     });
 
   /** The owner turns a scheduled job on or off and sets its days and time (jobs.ts, #7584). */
@@ -1270,6 +1280,17 @@ export function createApp(options: AppOptions) {
     cards,
     keptJson,
     wantsJson,
+    // The agents' read tools (tools-reads.ts, #7762): each key as this process holds it, never handed to an agent.
+    reads: {
+      fetch: fetchImpl,
+      async sentryToken() {
+        return options.sentryToken?.() ?? (await providerKeys.read("sentry"))?.key ?? null;
+      },
+      async posthog() {
+        const kept = await providerKeys.read("posthog");
+        return kept?.host ? { key: kept.key, host: kept.host } : null;
+      },
+    },
   });
 
   const playbook = createPlaybook({ db, now, json, send, keptJson, requireCsrf });

@@ -31,7 +31,7 @@ export const ERROR_TOOLS: Tool[] = [
     name: "list_errors",
     title: "The new errors from Sentry",
     description:
-      `The errors Sentry opened, or that came back, in the last ${NEW_DAYS} days in frapp-api, frapp-web and frapp-mobile (production and staging), still unresolved, newest first: short id, title, project, environment, first and last seen, how many events and people, the link to Sentry, and the GitHub issue that holds it, if one does. "new_today" true lists only the ones new today that no issue holds yet. Read the error itself with the Sentry tools. Filing one is a person's press on its row on Health, which links an issue that already names the short id instead of filing another.`,
+      `The errors Sentry opened, or that came back, in the last ${NEW_DAYS} days in frapp-api, frapp-web and frapp-mobile (production and staging), still unresolved, newest first: short id, title, project, environment, first and last seen, how many events and people, the link to Sentry, and the GitHub issue that holds it, if one does. "new_today" true lists only the ones new today that no issue holds yet. Read one error with its stack with sentry_error. Filing one is a person's press on its row on Health, which links an issue that already names the short id instead of filing another.`,
     writes: false,
     input: { new_today: { type: "boolean", description: "True for only the errors new today (Eastern) that no GitHub issue holds yet.", optional: true } },
     async run(context, args) {

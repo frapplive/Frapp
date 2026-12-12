@@ -233,6 +233,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentryBlocked: () => sentryBlocked,
       runQueue: true,
       sentrySource: () => sentrySource,
+      sentryToken: () => speedSentryToken,
       vercelSource: () => vercelSource,
       connectionKey: () => providerKey,
       // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a

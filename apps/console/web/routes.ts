@@ -1349,6 +1349,8 @@ export const STALL_SETTINGS_PATH = "/settings/stalls";
 export const QUEUE_SETTINGS_PATH = "/settings/queue";
 /** Settings › Pacing (#7467): keep room for running agents to finish, and the meter's stop lines. */
 export const PACING_SETTINGS_PATH = "/settings/pacing";
+/** Settings › Read tools (#7762): the owner switches a family of the agents' read tools off for one person. */
+export const READS_SETTINGS_PATH = "/settings/reads";
 /** Settings › Jobs (#7584): where the owner turns a scheduled job on and sets its days and time, and presses Run now. */
 export const JOB_SETTINGS_PATH = "/settings/jobs";
 export const JOB_RUN_PATH = "/settings/jobs/run";
@@ -1373,7 +1375,7 @@ export interface SettingsData {
   /** The MCP gateway and Starting agents, each with how many accounts it has. */
   agents: readonly { key: "gateway" | "accounts"; title: string; detail: string; href: string }[];
   /** The stuck rule's two times, how many agents run at once, and pacing (#7467). Only the owner saves them. */
-  forms: readonly { id: "stalls" | "queue" | "pacing"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
+  forms: readonly { id: "stalls" | "queue" | "pacing" | "reads"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
   /** The scheduled jobs (#7584): each one's switch, days and time, which only the owner saves, and how its runs went. */
   jobs: readonly SettingsJob[];
   owner: boolean;
@@ -1708,7 +1710,7 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()), budget: { queries: 4, waves: 2, github: 0 } },
   { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path), budget: { queries: 3, waves: 3, github: 0 } },
   { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path), budget: { queries: 3, waves: 3, github: 0 } },
-  { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ, budget: { queries: 9, waves: 4, github: 0 } },
+  { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ, budget: { queries: 10, waves: 4, github: 0 } },
   // Starting agents, and its dialogs over it: each reads the page's one read.
   { id: "accounts", path: ACCOUNTS_PATH, read: () => ACCOUNTS_READ, budget: { queries: 10, waves: 3, github: 0 } },
   { id: "accounts-replace", path: ACCOUNTS_REPLACE_PATH, read: () => ACCOUNTS_READ, budget: { queries: 10, waves: 3, github: 0 } },

@@ -123,15 +123,75 @@ const shortHash = (text: string) => {
 };
 
 /**
+ * The same missing thing however agents spelled it (#7762): one canonical name each, matched on the name folded by
+ * `foldOf`. The PR-comment refusal alone came in seven spellings ("console add_comment on PRs", "FrappCon add_comment
+ * on a pull request", "console GitHub App: comment on pull requests"...). A canonical name groups across kinds too (host
+ * `sentry.io` and connector `Sentry` are one row), since agents file one thing under different kinds. Read from the
+ * reports on 12-11; a new spelling that recurs is a new line here.
+ */
+const ALIASES: readonly (readonly [RegExp, string])[] = [
+  [/\b(add_comment|comment)\b.*\b(pull requests?|prs?)\b|pull requests write/, "console comments on pull requests"],
+  [/\bauto_merge\b|merge queue|\bqueue\b.*\bpr\b/, "merge queue auto_merge"],
+  [/^get_start \d+$/, "get_start of another session"],
+  [/^sentry(\.io| api)?$|^sentry org/, "sentry"],
+  [/^posthog|^(us|eu)\.posthog\.com$/, "posthog"],
+  [/coggvoqsseqvwwnushda|^(production )?database\b.*\b(audit_log|account_meter_readings|agent_starts)|^supabase( project)? console/, "console database"],
+  [/docker hub|registry|pkg-containers|public\.ecr\.aws/, "container image pulls in the cloud sandbox"],
+  [/^docker(d)?\b|docker daemon/, "docker daemon in the cloud sandbox"],
+  [/artifact|concept canvas/, "claude artifact not shared with this account"],
+];
+
+/** A name as `ALIASES` and the group key read it: `keyOf`, less punctuation, a leading "the", and a leading name of the console itself. */
+export const foldOf = (what: string) =>
+  keyOf(what)
+    .replace(/[:,()"'!?;#[\]{}]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(the )?(frapp console|frappcon|console)( github app)? /, "")
+    .replace(/^the /, "")
+    .trim();
+
+/** A canonical name as a row shows it: "Sentry", "Console: comment on pull requests". */
+const canonicalName = (what: string) => {
+  const canonical = canonicalOf(what);
+  return canonical === null ? null : canonical === "sentry" ? "Sentry" : canonical === "posthog" ? "PostHog" : canonical.charAt(0).toUpperCase() + canonical.slice(1);
+};
+
+/** The canonical name of a missing thing, or null when no alias names it. */
+export const canonicalOf = (what: string): string | null => {
+  const folded = foldOf(what);
+  return ALIASES.find(([pattern]) => pattern.test(folded))?.[1] ?? null;
+};
+
+/** What the console's read tools serve (tools-reads.ts), by canonical name: `report_gap` answers it, and the Access row says it. */
+const SERVED_BY: Readonly<Record<string, readonly string[]>> = {
+  sentry: ["sentry_error", "sentry_usage", "list_errors"],
+  posthog: ["analytics_query"],
+  "console database": ["console_records", "list_calls"],
+};
+
+/** The console's tools that serve a missing thing, or null when none does. */
+export const servedBy = (what: string): readonly string[] | null => {
+  const canonical = canonicalOf(what);
+  return canonical ? (SERVED_BY[canonical] ?? null) : null;
+};
+
+/** What a person reads beside a missing thing the console serves. */
+export const servedWords = (tools: readonly string[]) => `The console serves this: ${andList(tools)}.`;
+
+/**
  * A group's anchor and key: `gaps-connector-sentry`. Its own gap's, so a link to one gap lands on the row it is drawn in.
  * One missing thing is one `keyOf` of one kind; where the slug drops more than a dot, a dash or a space ("g++", a name in another script) a hash of
  * the whole name is added, so two things never share a row or one Granted.
  */
 export const gapGroupKey = (gap: Pick<Gap, "kind" | "what">) => {
-  const key = keyOf(gap.what);
+  // A thing with a canonical name is one row whatever kind it was filed under (#7762).
+  const canonical = canonicalOf(gap.what);
+  const key = canonical ?? foldOf(gap.what);
   const slug = key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
   // Only what a slug drops loses something: a dot, a dash or a space each becomes a dash, as a reader would expect.
-  return `gaps-${gap.kind}-${/^[a-z0-9 ._-]*$/.test(key) && slug ? slug : `${slug || "x"}-${shortHash(key)}`}`;
+  const named = /^[a-z0-9 ._-]*$/.test(key) && slug ? slug : `${slug || "x"}-${shortHash(key)}`;
+  return canonical ? `gaps-${named}` : `gaps-${gap.kind}-${named}`;
 };
 
 /**
@@ -153,7 +213,8 @@ export function gapGroups(gaps: readonly Gap[]): GapGroup[] {
     return {
       key,
       kind: newest.kind,
-      what: newest.what,
+      // A thing with a canonical name shows it, so the row reads the same whichever spelling came last.
+      what: canonicalName(newest.what) ?? newest.what,
       gaps: all,
       accounts: [...new Set(all.map((one) => one.label))],
       reports: all.reduce((sum, one) => sum + one.reports, 0),

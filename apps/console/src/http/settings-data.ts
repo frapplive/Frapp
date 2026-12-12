@@ -11,7 +11,8 @@ import type { JobState } from "../jobs.js";
 import { START_WORD } from "../facts.js";
 import type { Session } from "../sessions.js";
 import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, METER_STOP_LEAST, METER_STOP_MOST, type MeterStops, type StallSettings } from "../settings.js";
-import { ACCOUNTS_PATH, GATEWAY_PATH, PACING_SETTINGS_PATH, QUEUE_SETTINGS_PATH, STALL_SETTINGS_PATH, WORK_PATH, type SettingsData, type SettingsJob } from "../../web/routes.js";
+import { FAMILY_WORD, READ_FAMILIES, switchField, switchKey } from "../tool-switches.js";
+import { ACCOUNTS_PATH, GATEWAY_PATH, PACING_SETTINGS_PATH, QUEUE_SETTINGS_PATH, READS_SETTINGS_PATH, STALL_SETTINGS_PATH, WORK_PATH, type SettingsData, type SettingsJob } from "../../web/routes.js";
 import { ago, writtenDate } from "./pages.js";
 
 export interface SettingsInput {
@@ -23,6 +24,8 @@ export interface SettingsInput {
   stalls: StallSettings;
   atATime: number;
   pacing: MeterStops & { keepRoom: boolean };
+  /** The read tools switched off, as tool-switches.ts `switchKey`s. */
+  readsOff: ReadonlySet<string>;
   /** The scheduled jobs (jobs.ts `readJobs`). */
   jobs: readonly JobState[];
   owner: boolean;
@@ -56,7 +59,14 @@ export function jobRow(job: JobState, now: Date): SettingsJob {
 
 const accounts = (n: number, what: string) => `${n} Claude ${n === 1 ? "account" : "accounts"} ${what}`;
 
-export function settingsData({ session, config, connections, startable, stalls, atATime, pacing, jobs, owner, now }: SettingsInput): SettingsData {
+/** What each read family reads, for its switch's note. */
+const FAMILY_READS = {
+  sentry: "sentry_error and sentry_usage: one Sentry error with its stack, and Sentry's volume.",
+  analytics: "analytics_query: PostHog's event counts by day.",
+  records: "console_records: the console's audit log, meter readings, starts and slowest queries.",
+} as const;
+
+export function settingsData({ session, config, connections, startable, stalls, atATime, pacing, readsOff, jobs, owner, now }: SettingsInput): SettingsData {
   const stop = (name: string, label: string, value: number, note: string) => ({ name, label, value, least: METER_STOP_LEAST, most: METER_STOP_MOST, note });
   const hours = (name: string, label: string, value: number, note: string) => ({ name, label, value, least: HOURS_LEAST, most: HOURS_MOST, note });
   return {
@@ -113,6 +123,27 @@ export function settingsData({ session, config, connections, startable, stalls, 
           stop("stop_session", "Start nothing past, 5-hour window", pacing.session, "Percent of an account's 5-hour window. Pacing keeps what is used, still needed and the new start's use under it."),
           stop("stop_weekly", "Start nothing past, week", pacing.weekly, "Percent of an account's week. Past it, starts go to the next account."),
         ],
+        readOnly: "Only the owner changes these.",
+      },
+      {
+        id: "reads",
+        title: "Read tools",
+        path: READS_SETTINGS_PATH,
+        // One switch per person and family: every connected account of that person has the family's tools unless it is Off.
+        fields: config.allowlist.flatMap((person) =>
+          READ_FAMILIES.map((family) => ({
+            name: switchField(person.id, family),
+            label: `${person.login} · ${FAMILY_WORD[family]}`,
+            value: readsOff.has(switchKey(person.id, family)) ? 0 : 1,
+            least: 0,
+            most: 1,
+            choices: [
+              { value: 1, label: "On" },
+              { value: 0, label: "Off" },
+            ],
+            note: `Agents in ${person.login}'s Claude accounts read through the console with ${FAMILY_READS[family]} Off, the tools leave their list.`,
+          })),
+        ),
         readOnly: "Only the owner changes these.",
       },
     ],
