@@ -215,6 +215,14 @@ vi.mock("@repo/hooks", async () => {
     refetch,
   });
   return {
+    useAiSurfaces: () => ({
+      catchUp: false,
+      ask: false,
+      askAccess: "no" as const,
+      minutes: false,
+      taskDraft: false,
+    }),
+    useCurrentChapter: () => query(undefined),
     // The Now card's read (#5777): nothing on unless a test says so.
     useEventsOnNow: () => homeEventsNow.value,
     eventNowState: actual.eventNowState,

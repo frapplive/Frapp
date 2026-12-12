@@ -1781,11 +1781,11 @@ export class ScheduledJobsService {
 
           const isOfficerChannel = channel.type === 'ROLE_GATED';
           const sections: Array<{
-            key: 'events' | 'members' | 'tasks' | 'service' | 'dues';
+            key: 'events' | 'members' | 'tasks' | 'hours' | 'dues';
             label: string;
             count: number;
-            route: string;
-            cta_label: string;
+            href: string;
+            cta: string;
           }> = [];
 
           if (!isOfficerChannel) {
@@ -1804,8 +1804,8 @@ export class ScheduledJobsService {
                       ? '1 event this week'
                       : `${count} events this week`,
                   count,
-                  route: '/events',
-                  cta_label: 'View schedule',
+                  href: '/events',
+                  cta: 'View schedule',
                 });
               }
             }
@@ -1822,8 +1822,8 @@ export class ScheduledJobsService {
                       ? '1 new member joined'
                       : `${count} new members joined`,
                   count,
-                  route: '/directory',
-                  cta_label: 'View directory',
+                  href: '/directory',
+                  cta: 'View directory',
                 });
               }
             }
@@ -1841,8 +1841,8 @@ export class ScheduledJobsService {
                   label:
                     count === 1 ? '1 overdue task' : `${count} overdue tasks`,
                   count,
-                  route: '/activity',
-                  cta_label: 'Review tasks',
+                  href: '/activity',
+                  cta: 'Review tasks',
                 });
               }
             }
@@ -1856,14 +1856,14 @@ export class ScheduledJobsService {
               );
               if (count && count > 0) {
                 sections.push({
-                  key: 'service',
+                  key: 'hours',
                   label:
                     count === 1
                       ? '1 pending service log'
                       : `${count} pending service logs`,
                   count,
-                  route: '/hours',
-                  cta_label: 'Review hours',
+                  href: '/hours',
+                  cta: 'Review hours',
                 });
               }
             }
@@ -1884,8 +1884,8 @@ export class ScheduledJobsService {
                       ? '1 overdue invoice'
                       : `${count} overdue invoices`,
                   count,
-                  route: '/dues',
-                  cta_label: 'Review dues',
+                  href: '/dues',
+                  cta: 'Review dues',
                 });
               }
             }
@@ -1896,12 +1896,11 @@ export class ScheduledJobsService {
             continue;
           }
 
-          const title = isOfficerChannel ? 'Officer pulse' : 'This week';
-          const content = `${title}: ${sections.map((s) => s.label).join(' · ')}`;
+          const heading = isOfficerChannel ? 'Officer pulse' : 'This week';
+          const content = `${heading}: ${sections.map((s) => s.label).join(' · ')}`;
           const payload = {
-            title,
+            heading,
             week_of: weekOf,
-            audience: isOfficerChannel ? 'officers' : 'general',
             sections,
           };
 

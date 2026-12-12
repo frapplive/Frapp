@@ -58,7 +58,7 @@ export function PulseCard({ message }: PulseCardProps) {
             <span className="text-foreground/90">{section.label}</span>
             <Link
               href={section.href}
-              className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary/60 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{section.cta}</span>
               <ArrowRight className="h-3 w-3" aria-hidden="true" />

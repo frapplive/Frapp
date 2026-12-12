@@ -23,6 +23,10 @@ const mockBetaOff: { keys: string[] } = { keys: [] };
 jest.mock('@repo/validation', () => ({
   ...jest.requireActual<typeof import('@repo/validation')>('@repo/validation'),
   isBetaOffModule: (key: string) => mockBetaOff.keys.includes(key),
+  isModuleEnabled: (
+    enabledModules: Record<string, boolean> | null | undefined,
+    key: string,
+  ) => !mockBetaOff.keys.includes(key) && enabledModules?.[key] !== false,
 }));
 
 jest.mock('@sentry/nestjs', () => ({
@@ -2365,23 +2369,22 @@ describe('ScheduledJobsService', () => {
         content: 'This week: 3 events this week · 2 new members joined',
         client_message_id: 'pulse:ch-general:2026-08-03',
         payload: {
-          title: 'This week',
+          heading: 'This week',
           week_of: '2026-08-03',
-          audience: 'general',
           sections: [
             {
               key: 'events',
               label: '3 events this week',
               count: 3,
-              route: '/events',
-              cta_label: 'View schedule',
+              href: '/events',
+              cta: 'View schedule',
             },
             {
               key: 'members',
               label: '2 new members joined',
               count: 2,
-              route: '/directory',
-              cta_label: 'View directory',
+              href: '/directory',
+              cta: 'View directory',
             },
           ],
         },
@@ -2393,30 +2396,29 @@ describe('ScheduledJobsService', () => {
           'Officer pulse: 4 overdue tasks · 1 pending service log · 5 overdue invoices',
         client_message_id: 'pulse:ch-exec:2026-08-03',
         payload: {
-          title: 'Officer pulse',
+          heading: 'Officer pulse',
           week_of: '2026-08-03',
-          audience: 'officers',
           sections: [
             {
               key: 'tasks',
               label: '4 overdue tasks',
               count: 4,
-              route: '/activity',
-              cta_label: 'Review tasks',
+              href: '/activity',
+              cta: 'Review tasks',
             },
             {
-              key: 'service',
+              key: 'hours',
               label: '1 pending service log',
               count: 1,
-              route: '/hours',
-              cta_label: 'Review hours',
+              href: '/hours',
+              cta: 'Review hours',
             },
             {
               key: 'dues',
               label: '5 overdue invoices',
               count: 5,
-              route: '/dues',
-              cta_label: 'Review dues',
+              href: '/dues',
+              cta: 'Review dues',
             },
           ],
         },

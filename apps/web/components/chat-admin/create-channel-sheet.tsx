@@ -304,7 +304,7 @@ export function CreateChannelSheet({
                       className={
                         selected
                           ? "rounded-full border border-primary bg-primary/15 px-2.5 py-1 text-xs font-medium text-primary transition-colors"
-                          : "rounded-full border border-border bg-secondary/40 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                          : "rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-card-hover hover:text-foreground"
                       }
                     >
                       #{preset.name}

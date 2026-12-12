@@ -1380,7 +1380,7 @@ export default function ChatHomeScreen() {
                         !section.collapsed ? (
                           <PressableRow
                             accessibilityRole="button"
-                            accessibilityLabel="New channel"
+                            accessibilityLabel="Create new channel"
                             testID="channel-list-new-channel-row"
                             onPress={() =>
                               openChannelForm({
