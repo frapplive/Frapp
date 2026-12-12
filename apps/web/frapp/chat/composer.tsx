@@ -176,6 +176,8 @@ export function Composer({
   mentions,
   draftPicks,
   onDraftPicksChange,
+  onSlashCommand,
+  onAskFrapp,
 }: {
   placeholder: string;
   draft: string;
@@ -271,6 +273,10 @@ export function Composer({
    */
   draftPicks?: DraftPicks;
   onDraftPicksChange?: (picks: DraftPicks) => void;
+  /** Dispatches an implemented slash command; return `true` when handled. */
+  onSlashCommand?: (command: string, args: string) => boolean | void;
+  /** Routes an `@Frapp` question instead of posting to the channel; return `true` when handled. */
+  onAskFrapp?: (question: string) => boolean | void;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -464,9 +470,56 @@ export function Composer({
         .finally(() => setSaving(false));
       return;
     }
-    const why = heldReason(text);
+    const canSlash = Boolean(onSlashCommand || create);
+    const canAsk = Boolean(onAskFrapp);
+    const why = heldReason(text, { canSlash, canAsk });
     if (why) {
       setHeld(why);
+      return;
+    }
+    const parsedSlash = parseSlashInput(text);
+    if (
+      parsedSlash.isSlash &&
+      parsedSlash.command &&
+      getSlashCommand(parsedSlash.command)?.implemented
+    ) {
+      const handledByCallback = onSlashCommand?.(
+        parsedSlash.command,
+        parsedSlash.args ?? "",
+      );
+      if (handledByCallback) {
+        setHeld(null);
+        setSaid(null);
+        onDraftChange("");
+        mention.clearPicks();
+        return;
+      }
+      if (
+        create &&
+        (parsedSlash.command === "poll" ||
+          parsedSlash.command === "event" ||
+          parsedSlash.command === "task")
+      ) {
+        setHeld(null);
+        setSaid(null);
+        onDraftChange("");
+        mention.clearPicks();
+        create.onOpen(parsedSlash.command);
+        return;
+      }
+      setHeld(COMPOSER_WORDS.notHereYet);
+      return;
+    }
+    const askQuestion = askMentionQuestion(text);
+    if (askQuestion !== null) {
+      if (onAskFrapp?.(askQuestion)) {
+        setHeld(null);
+        setSaid(null);
+        onDraftChange("");
+        mention.clearPicks();
+        return;
+      }
+      setHeld(COMPOSER_WORDS.notHereYet);
       return;
     }
     const shown = text.trim();
@@ -703,6 +756,9 @@ export function Composer({
   const box = (
     <div
       data-part="box"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) field.current?.focus();
+      }}
       className={cn(
         "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-composer-gap fr:rounded-composer fr:border fr:bg-fill-field fr:py-composer-inset fr:pr-composer-inset fr:focus-within:border-control-mark",
         plus ? "fr:pl-composer-inset" : "fr:pl-composer-field-start",
@@ -914,20 +970,25 @@ export function Composer({
 }
 
 /**
- * Why a send is held: a slash command, or a question for Frapp, which this
- * composer can't do yet. Never posted as words, since the channel would see
- * them as a message.
+ * Why a send is held: a slash command or a question for Frapp when this
+ * composer instance has no handler for it. Never posted as words, since the
+ * channel would see them as a message.
  */
-export function heldReason(text: string): string | null {
+export function heldReason(
+  text: string,
+  options?: { canSlash?: boolean; canAsk?: boolean },
+): string | null {
   const parsed = parseSlashInput(text);
   if (
     parsed.isSlash &&
     parsed.command &&
     getSlashCommand(parsed.command)?.implemented
   ) {
-    return COMPOSER_WORDS.notHereYet;
+    return options?.canSlash ? null : COMPOSER_WORDS.notHereYet;
   }
-  if (askMentionQuestion(text) !== null) return COMPOSER_WORDS.notHereYet;
+  if (askMentionQuestion(text) !== null) {
+    return options?.canAsk ? null : COMPOSER_WORDS.notHereYet;
+  }
   return null;
 }
 

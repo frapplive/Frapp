@@ -29,7 +29,7 @@ export const CHAT_CATCH_UP_MAX_POINTS = 12;
  * A channel opened with at least this many new messages offers the summary
  * above the timeline. Fewer is quicker to read than to summarize.
  */
-export const CHAT_CATCH_UP_OFFER_AT = 20;
+export const CHAT_CATCH_UP_OFFER_AT = 8;
 /** The largest unread count a request may name. */
 export const CHAT_CATCH_UP_MAX_UNREAD = 5000;
 

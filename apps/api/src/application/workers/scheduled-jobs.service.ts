@@ -9,6 +9,7 @@ import { NotificationService } from '../services/notification.service';
 import { ChapterWorkflowsService } from '../services/chapter-workflows.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
+import { ChatService } from '../services/chat.service';
 import { TaskService } from '../services/task.service';
 import { planNextCopy } from '../services/task-series-schedule';
 import type { TaskSeries } from '#domain/entities';
@@ -39,8 +40,13 @@ import {
   rushDaysBetween,
   rushStaleOn,
 } from '@repo/validation';
-import { RbacService } from '../services/rbac.service';
+import {
+  RbacService,
+  type ChapterMemberAccess,
+} from '../services/rbac.service';
+import { toReportableError } from '../../infrastructure/observability/reportable-error';
 import { SystemPermissions } from '#domain/constants/permissions';
+import { canAccessChannel } from '#domain/utils/channel-access';
 import {
   DEFAULT_PUSH_TIME_ZONE,
   formatDueDate,
@@ -286,7 +292,13 @@ export class ScheduledJobsService {
     private readonly eventExcuses: EventExcuseService,
     private readonly taskService: TaskService,
     private readonly rbac: RbacService,
+    private readonly chatService: ChatService,
   ) {}
+
+  @ReportedCron('0 14 * * 1')
+  async handleWeeklyPulseSweep(): Promise<void> {
+    await this.sweepWeeklyPulse(new Date());
+  }
 
   @ReportedCron(CronExpression.EVERY_HOUR)
   async handleAutoAbsentSweep(): Promise<void> {
@@ -1670,5 +1682,252 @@ export class ScheduledJobsService {
       });
     }
     return true;
+  }
+
+  /**
+   * Weekly chapter pulse sweep (`spec/behavior/chat/catch-up.md`).
+   *
+   * Posts an aggregate-only `pulse` card into `#general` for chapter-wide
+   * `members:view` signals (upcoming events, new members) and into any
+   * `ROLE_GATED` officer channel whose every reader holds `members:view` and
+   * the signal's permission (`tasks:manage`, `service:approve`, `billing:view`)
+   * or `*`. Zero-count, disabled-module, and failed-read sections are omitted;
+   * channels with no qualifying section are skipped. Idempotency is enforced
+   * per `(channel_id, SYSTEM_SENDER_ID, pulse:<channel_id>:<week_of>)`.
+   */
+  async sweepWeeklyPulse(
+    now: Date,
+  ): Promise<{ posted: number; skipped: number }> {
+    const day = now.getUTCDay();
+    const diffToMonday = (day + 6) % 7;
+    const monday = new Date(
+      Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() - diffToMonday,
+      ),
+    );
+    const weekOf = toDateKey(monday);
+    const todayKey = toDateKey(now);
+    const nextWeek = addDays(now, 7);
+    const lastWeek = addDays(now, -7);
+
+    let posted = 0;
+    let skipped = 0;
+
+    const chapters = await this.repository.findChaptersForPulse();
+
+    for (const chapter of chapters) {
+      try {
+        const [channels, members] = await Promise.all([
+          this.repository.findPulseChannelsForChapter(chapter.id),
+          this.rbac.getChapterMemberAccess(chapter.id, true),
+        ]);
+
+        const eligibleChannels = channels.filter(
+          (ch) =>
+            ch.is_audit_log !== true &&
+            ((ch.type === 'PUBLIC' && ch.name === 'general') ||
+              ch.type === 'ROLE_GATED'),
+        );
+
+        if (eligibleChannels.length === 0 || members.length === 0) {
+          continue;
+        }
+
+        const counts = new Map<string, number | null>();
+        const readCount = async (
+          key: string,
+          loader: () => Promise<number>,
+        ): Promise<number | null> => {
+          if (counts.has(key)) return counts.get(key) ?? null;
+          try {
+            const value = await loader();
+            counts.set(key, value);
+            return value;
+          } catch (error) {
+            this.logger.warn(
+              `weekly-pulse sweep: ${key} read failed for chapter ${chapter.id}: ${toReportableError(error).message}`,
+            );
+            counts.set(key, null);
+            return null;
+          }
+        };
+
+        const enabledModules = chapter.enabled_modules;
+
+        for (const channel of eligibleChannels) {
+          const readers = members.filter((member: ChapterMemberAccess) =>
+            canAccessChannel({
+              channel,
+              userId: member.user_id,
+              isChapterMember: true,
+              holder: member.channel_access,
+              operation: 'read',
+            }),
+          );
+          if (readers.length === 0) {
+            skipped += 1;
+            continue;
+          }
+
+          const allReadersHold = (permission: string): boolean =>
+            readers.every(
+              (m) =>
+                m.permissions.has(SystemPermissions.WILDCARD) ||
+                (m.permissions.has(SystemPermissions.MEMBERS_VIEW) &&
+                  m.permissions.has(permission)),
+            );
+
+          const isOfficerChannel = channel.type === 'ROLE_GATED';
+          const sections: Array<{
+            key: 'events' | 'members' | 'tasks' | 'service' | 'dues';
+            label: string;
+            count: number;
+            route: string;
+            cta_label: string;
+          }> = [];
+
+          if (!isOfficerChannel) {
+            if (
+              allReadersHold(SystemPermissions.MEMBERS_VIEW) &&
+              isModuleEnabled(enabledModules, 'events')
+            ) {
+              const count = await readCount('events', () =>
+                this.repository.countUpcomingEvents(chapter.id, now, nextWeek),
+              );
+              if (count && count > 0) {
+                sections.push({
+                  key: 'events',
+                  label:
+                    count === 1
+                      ? '1 event this week'
+                      : `${count} events this week`,
+                  count,
+                  route: '/events',
+                  cta_label: 'View schedule',
+                });
+              }
+            }
+
+            if (allReadersHold(SystemPermissions.MEMBERS_VIEW)) {
+              const count = await readCount('members', () =>
+                this.repository.countNewMembers(chapter.id, lastWeek, now),
+              );
+              if (count && count > 0) {
+                sections.push({
+                  key: 'members',
+                  label:
+                    count === 1
+                      ? '1 new member joined'
+                      : `${count} new members joined`,
+                  count,
+                  route: '/directory',
+                  cta_label: 'View directory',
+                });
+              }
+            }
+          } else {
+            if (
+              allReadersHold(SystemPermissions.TASKS_MANAGE) &&
+              isModuleEnabled(enabledModules, 'tasks')
+            ) {
+              const count = await readCount('tasks', () =>
+                this.repository.countOverdueTasks(chapter.id, todayKey),
+              );
+              if (count && count > 0) {
+                sections.push({
+                  key: 'tasks',
+                  label:
+                    count === 1 ? '1 overdue task' : `${count} overdue tasks`,
+                  count,
+                  route: '/activity',
+                  cta_label: 'Review tasks',
+                });
+              }
+            }
+
+            if (
+              allReadersHold(SystemPermissions.SERVICE_APPROVE) &&
+              isModuleEnabled(enabledModules, 'hours')
+            ) {
+              const count = await readCount('service', () =>
+                this.repository.countPendingServiceEntries(chapter.id),
+              );
+              if (count && count > 0) {
+                sections.push({
+                  key: 'service',
+                  label:
+                    count === 1
+                      ? '1 pending service log'
+                      : `${count} pending service logs`,
+                  count,
+                  route: '/hours',
+                  cta_label: 'Review hours',
+                });
+              }
+            }
+
+            if (
+              allReadersHold(SystemPermissions.BILLING_VIEW) &&
+              !isBetaOffModule('dues') &&
+              isModuleEnabled(enabledModules, 'dues')
+            ) {
+              const count = await readCount('dues', () =>
+                this.repository.countOverdueInvoices(chapter.id, todayKey),
+              );
+              if (count && count > 0) {
+                sections.push({
+                  key: 'dues',
+                  label:
+                    count === 1
+                      ? '1 overdue invoice'
+                      : `${count} overdue invoices`,
+                  count,
+                  route: '/dues',
+                  cta_label: 'Review dues',
+                });
+              }
+            }
+          }
+
+          if (sections.length === 0) {
+            skipped += 1;
+            continue;
+          }
+
+          const title = isOfficerChannel ? 'Officer pulse' : 'This week';
+          const content = `${title}: ${sections.map((s) => s.label).join(' · ')}`;
+          const payload = {
+            title,
+            week_of: weekOf,
+            audience: isOfficerChannel ? 'officers' : 'general',
+            sections,
+          };
+
+          const result = await this.chatService.postPulseCard({
+            channel_id: channel.id,
+            content,
+            payload,
+            client_message_id: `pulse:${channel.id}:${weekOf}`,
+          });
+
+          if (result === 'inserted') {
+            posted += 1;
+          } else {
+            skipped += 1;
+          }
+        }
+      } catch (error) {
+        reportCaughtFailure(this.logger, {
+          level: 'warning',
+          site: 'scheduled-weekly-pulse',
+          message: `weekly-pulse sweep failed for chapter ${chapter.id}`,
+          error,
+        });
+      }
+    }
+
+    return { posted, skipped };
   }
 }

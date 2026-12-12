@@ -1,6 +1,7 @@
 "use client";
 
 import { ALWAYS_FORMAL_LABEL_WITH_HINT } from "@repo/chat-core/density";
+import { CHANNEL_STARTER_PRESETS } from "@repo/chat-core/channel-presets";
 import { useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
@@ -287,6 +288,31 @@ export function CreateChannelSheet({
               category, it starts with the category&apos;s answers and follows
               them until you change it.
             </PanelDescription>
+            <div className="grid gap-1.5" data-testid="channel-starter-presets">
+              <Label>Quick presets</Label>
+              <div className="flex flex-wrap gap-1.5">
+                {CHANNEL_STARTER_PRESETS.map((preset) => {
+                  const selected = name.trim().toLowerCase() === preset.name;
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        setName(preset.name);
+                        setDescription(preset.description);
+                      }}
+                      className={
+                        selected
+                          ? "rounded-full border border-primary bg-primary/15 px-2.5 py-1 text-xs font-medium text-primary transition-colors"
+                          : "rounded-full border border-border bg-secondary/40 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                      }
+                    >
+                      #{preset.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="grid gap-1">
               <Label htmlFor="ca-create-name">Name</Label>
               <Input

@@ -3,6 +3,7 @@ import type {
   DispatchThreshold,
 } from '../entities/scheduled-notification-dispatch.entity';
 import type { Task, TaskSeries } from '../entities/task.entity';
+import type { ChannelAccessRecord } from '../utils/channel-access';
 
 export const SCHEDULED_JOBS_REPOSITORY = 'SCHEDULED_JOBS_REPOSITORY';
 
@@ -107,6 +108,19 @@ export interface StalePaletteRow {
    * `null` when the chapter never picked an accent: the house seed.
    */
   seed: string | null;
+}
+
+/** Chapter row read by the weekly pulse sweep (`spec/behavior/chat/catch-up.md`). */
+export interface PulseChapterRow {
+  id: string;
+  enabled_modules: Record<string, boolean> | null;
+}
+
+/** Candidate channel for a weekly pulse card (`#general` or a `ROLE_GATED` channel). */
+export interface PulseChannelRow extends ChannelAccessRecord {
+  id: string;
+  chapter_id: string;
+  name: string;
 }
 
 /**
@@ -249,4 +263,21 @@ export interface IScheduledJobsRepository {
     threshold: DispatchThreshold,
     dueDate: string,
   ): Promise<void>;
+  /** All chapters with their module toggles for the weekly pulse sweep. */
+  findChaptersForPulse(): Promise<PulseChapterRow[]>;
+  /** Non-archived, non-audit-log PUBLIC and ROLE_GATED channels for a chapter. */
+  findPulseChannelsForChapter(chapterId: string): Promise<PulseChannelRow[]>;
+  /** Count of events starting in `[from, to]`. Throws on a database error. */
+  countUpcomingEvents(chapterId: string, from: Date, to: Date): Promise<number>;
+  /** Count of members who joined in `[since, until]`. Throws on a database error. */
+  countNewMembers(chapterId: string, since: Date, until: Date): Promise<number>;
+  /** Count of incomplete tasks with `due_date < todayKey`. Throws on a database error. */
+  countOverdueTasks(chapterId: string, todayKey: string): Promise<number>;
+  /** Count of service entries in `PENDING` status. Throws on a database error. */
+  countPendingServiceEntries(chapterId: string): Promise<number>;
+  /** Count of open invoices with `due_date <= cutoffDateKey`. Throws on a database error. */
+  countOverdueInvoices(
+    chapterId: string,
+    cutoffDateKey: string,
+  ): Promise<number>;
 }

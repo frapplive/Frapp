@@ -52,6 +52,14 @@ import {
   type MentionRoleRow,
 } from "./mention-picker";
 import { TaskMentionPicker } from "./task-mention-picker";
+import {
+  activeSlashQuery,
+  SlashCommandPicker,
+} from "./slash-command-picker";
+import type {
+  PlusMenuCommand,
+  PlusMenuModel,
+} from "@repo/chat-core/plus-menu";
 import { ON_MEDIA_DISC, ON_MEDIA_INK } from "./on-media";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import {
@@ -274,6 +282,13 @@ export interface ChatComposerProps {
    * (privacy policy, Frapp Intelligence), and until the channel is known.
    */
   tidyDictation?: boolean;
+  /**
+   * Plus-menu model for the docked `/` slash-command picker. Omit while
+   * editing or when the composer cannot invoke channel actions.
+   */
+  slashCommandModel?: PlusMenuModel;
+  /** Called when a member picks a command from the `/` slash-command picker. */
+  onPickSlashCommand?: (command: PlusMenuCommand) => void;
 }
 
 /** Dictation's cleanup where nothing may reach Frapp Intelligence: the words as heard. */
@@ -312,6 +327,8 @@ export function ChatComposer({
   scheduled = null,
   dictationTarget = null,
   tidyDictation = false,
+  slashCommandModel,
+  onPickSlashCommand,
 }: ChatComposerProps) {
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
@@ -552,6 +569,22 @@ export function ChatComposer({
             const next = draftWithTaskPick(value, taskQuery, pick);
             mention.write(next.text, next.caret);
             onPickTask?.(pick);
+          }}
+        />
+      ) : null}
+
+      {slashCommandModel &&
+      onPickSlashCommand &&
+      !isEditing &&
+      !mention.open &&
+      !taskQuery &&
+      activeSlashQuery(value) !== null ? (
+        <SlashCommandPicker
+          model={slashCommandModel}
+          query={activeSlashQuery(value)!}
+          onPick={(command) => {
+            onChangeText("");
+            onPickSlashCommand(command);
           }}
         />
       ) : null}

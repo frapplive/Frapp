@@ -27,11 +27,20 @@ export function AwayCard({
   sinceLabel,
   onOpen,
   onClose,
+  onCatchUp,
+  onOpenEvents,
+  onOpenTasks,
 }: {
   rows: readonly AwayRow[];
   sinceLabel: string;
   onOpen: (channelId: string) => void;
   onClose: () => void;
+  /** One-tap Catch me up on the top away channel when AI catch-up is enabled. */
+  onCatchUp?: () => void;
+  /** Quick link to upcoming chapter events when the events module is enabled. */
+  onOpenEvents?: () => void;
+  /** Quick link to chapter tasks when the tasks module is enabled. */
+  onOpenTasks?: () => void;
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -39,6 +48,10 @@ export function AwayCard({
   // row spans the card, so a slide never leaves it (`lib/swipe-claim.ts`).
   const open = useGuardedBySwipe(onOpen);
   const close = useGuardedBySwipe(onClose);
+  const catchUp = useGuardedBySwipe(onCatchUp);
+  const openEvents = useGuardedBySwipe(onOpenEvents);
+  const openTasks = useGuardedBySwipe(onOpenTasks);
+  const hasFooter = Boolean(onCatchUp || onOpenEvents || onOpenTasks);
   return (
     <View style={styles.card} testID="chat-away-card">
       <View style={styles.head}>
@@ -112,6 +125,52 @@ export function AwayCard({
           </Pressable>
         );
       })}
+      {hasFooter ? (
+        <View style={styles.footer} testID="chat-away-actions">
+          {onCatchUp ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Catch me up"
+              onPress={catchUp}
+              testID="chat-away-catch-up"
+              style={({ pressed }) => [
+                styles.catchUpPill,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.catchUpText}>Catch me up</Text>
+            </Pressable>
+          ) : null}
+          {onOpenEvents ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Upcoming events"
+              onPress={openEvents}
+              testID="chat-away-events"
+              style={({ pressed }) => [
+                styles.modulePill,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.moduleText}>Upcoming events</Text>
+            </Pressable>
+          ) : null}
+          {onOpenTasks ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tasks"
+              onPress={openTasks}
+              testID="chat-away-tasks"
+              style={({ pressed }) => [
+                styles.modulePill,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.moduleText}>Tasks</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -176,6 +235,46 @@ function createStyles(tokens: SignetTokens) {
       paddingHorizontal: 7,
       alignItems: "center",
       justifyContent: "center",
+    },
+    footer: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: tokens.spacing.xs + 2,
+      paddingHorizontal: tokens.spacing.lg,
+      paddingTop: tokens.spacing.sm,
+      borderTopWidth: 1,
+      borderTopColor: tokens.color.border.hairline,
+    },
+    catchUpPill: {
+      paddingHorizontal: tokens.spacing.sm + 4,
+      paddingVertical: tokens.spacing.xs + 2,
+      borderRadius: 999,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.color.gold.askText,
+      backgroundColor: tokens.color.surface.card,
+    },
+    catchUpText: {
+      ...typeRole({
+        ...tokens.typography.role.caption,
+        weight: tokens.typography.weight.semibold,
+      }),
+      color: tokens.color.gold.askText,
+    },
+    modulePill: {
+      paddingHorizontal: tokens.spacing.sm + 2,
+      paddingVertical: tokens.spacing.xs + 2,
+      borderRadius: 999,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.color.border.control,
+      backgroundColor: tokens.color.surface.card,
+    },
+    moduleText: {
+      ...typeRole({
+        ...tokens.typography.role.caption,
+        weight: tokens.typography.weight.semibold,
+      }),
+      color: tokens.color.text.foreground,
     },
     badgeText: {
       ...typeRole(tokens.typography.role.caption),

@@ -23,6 +23,8 @@ import type { Task, TaskSeries } from '#domain/entities';
 import type {
   IScheduledJobsRepository,
   MaterializeTaskSeriesCopyInput,
+  PulseChannelRow,
+  PulseChapterRow,
   StalePaletteRow,
   SweepEventRow,
   SweepInvoiceRow,
@@ -59,7 +61,8 @@ type SweepName =
   | 'poll-expiry'
   | 'palette'
   | 'rush-follow-up'
-  | 'rush-stale';
+  | 'rush-stale'
+  | 'weekly-pulse';
 
 interface EventCandidateRow {
   id: string;
@@ -713,6 +716,125 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         error,
       });
     }
+  }
+
+  async findChaptersForPulse(): Promise<PulseChapterRow[]> {
+    return this.fetchAllPages<PulseChapterRow>(
+      'weekly-pulse',
+      'weekly-pulse sweep: chapter lookup failed',
+      (from, to) =>
+        this.supabase
+          .from('chapters')
+          .select('id, enabled_modules', { count: 'exact' })
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as Promise<
+          PagedQueryResult<PulseChapterRow>
+        >,
+    );
+  }
+
+  async findPulseChannelsForChapter(
+    chapterId: string,
+  ): Promise<PulseChannelRow[]> {
+    const { data, error } = await this.supabase
+      .from('chat_channels')
+      .select(
+        'id, chapter_id, name, type, member_ids, who_can_see, who_can_post, archived_at, is_audit_log',
+      )
+      .eq('chapter_id', chapterId)
+      .in('type', ['PUBLIC', 'ROLE_GATED'])
+      .is('archived_at', null);
+
+    if (error) {
+      throw new SupabaseQueryError(error);
+    }
+    return ((data ?? []) as PulseChannelRow[]).filter(
+      (channel) => channel.is_audit_log !== true,
+    );
+  }
+
+  async countUpcomingEvents(
+    chapterId: string,
+    from: Date,
+    to: Date,
+  ): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('events')
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId)
+      .gte('start_time', from.toISOString())
+      .lte('start_time', to.toISOString());
+
+    if (error) {
+      throw new SupabaseQueryError(error);
+    }
+    return count ?? 0;
+  }
+
+  async countNewMembers(
+    chapterId: string,
+    since: Date,
+    until: Date,
+  ): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('members')
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId)
+      .gte('created_at', since.toISOString())
+      .lte('created_at', until.toISOString());
+
+    if (error) {
+      throw new SupabaseQueryError(error);
+    }
+    return count ?? 0;
+  }
+
+  async countOverdueTasks(
+    chapterId: string,
+    todayKey: string,
+  ): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('tasks')
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId)
+      .neq('status', TaskStatus.COMPLETED)
+      .not('due_date', 'is', null)
+      .lt('due_date', todayKey);
+
+    if (error) {
+      throw new SupabaseQueryError(error);
+    }
+    return count ?? 0;
+  }
+
+  async countPendingServiceEntries(chapterId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('service_entries')
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId)
+      .eq('status', 'PENDING');
+
+    if (error) {
+      throw new SupabaseQueryError(error);
+    }
+    return count ?? 0;
+  }
+
+  async countOverdueInvoices(
+    chapterId: string,
+    cutoffDateKey: string,
+  ): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('financial_invoices')
+      .select('id', { count: 'exact', head: true })
+      .eq('chapter_id', chapterId)
+      .eq('status', 'OPEN')
+      .lt('due_date', cutoffDateKey);
+
+    if (error) {
+      throw new SupabaseQueryError(error);
+    }
+    return count ?? 0;
   }
 
   /**

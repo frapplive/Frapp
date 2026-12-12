@@ -7,6 +7,7 @@ import { ChapterWorkflowsService } from '../services/chapter-workflows.service';
 import { ReportRetentionService } from '../services/report-retention.service';
 import { PollService } from '../services/poll.service';
 import { ChatReportService } from '../services/chat-report.service';
+import { ChatService } from '../services/chat.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { ScheduledJobsService } from './scheduled-jobs.service';
 import { EventExcuseService } from '../services/event-excuse.service';
@@ -83,6 +84,15 @@ describe('ScheduledJobsService', () => {
   let expireRushBids: jest.Mock;
   let findRushChapters: jest.Mock;
   let memberHasAnyPermission: jest.Mock;
+  let getChapterMemberAccess: jest.Mock;
+  let postPulseCard: jest.Mock;
+  let findChaptersForPulse: jest.Mock;
+  let findPulseChannelsForChapter: jest.Mock;
+  let countUpcomingEvents: jest.Mock;
+  let countNewMembers: jest.Mock;
+  let countOverdueTasks: jest.Mock;
+  let countPendingServiceEntries: jest.Mock;
+  let countOverdueInvoices: jest.Mock;
 
   const INVOICE = {
     id: 'inv-1',
@@ -184,6 +194,15 @@ describe('ScheduledJobsService', () => {
     );
     // Default: the member can still work prospects.
     memberHasAnyPermission = jest.fn().mockResolvedValue(true);
+    getChapterMemberAccess = jest.fn().mockResolvedValue([]);
+    postPulseCard = jest.fn().mockResolvedValue('inserted');
+    findChaptersForPulse = jest.fn().mockResolvedValue([]);
+    findPulseChannelsForChapter = jest.fn().mockResolvedValue([]);
+    countUpcomingEvents = jest.fn().mockResolvedValue(0);
+    countNewMembers = jest.fn().mockResolvedValue(0);
+    countOverdueTasks = jest.fn().mockResolvedValue(0);
+    countPendingServiceEntries = jest.fn().mockResolvedValue(0);
+    countOverdueInvoices = jest.fn().mockResolvedValue(0);
 
     const mod = await Test.createTestingModule({
       providers: [
@@ -209,6 +228,13 @@ describe('ScheduledJobsService', () => {
             findOwnedOpenRushCandidates,
             expireRushBids,
             findRushChapters,
+            findChaptersForPulse,
+            findPulseChannelsForChapter,
+            countUpcomingEvents,
+            countNewMembers,
+            countOverdueTasks,
+            countPendingServiceEntries,
+            countOverdueInvoices,
           },
         },
         {
@@ -232,7 +258,11 @@ describe('ScheduledJobsService', () => {
           provide: TaskService,
           useValue: { notifyAssigned, followerRecipients },
         },
-        { provide: RbacService, useValue: { memberHasAnyPermission } },
+        {
+          provide: RbacService,
+          useValue: { memberHasAnyPermission, getChapterMemberAccess },
+        },
+        { provide: ChatService, useValue: { postPulseCard } },
       ],
     }).compile();
 
@@ -2249,6 +2279,221 @@ describe('ScheduledJobsService', () => {
       findOwnedOpenRushCandidates.mockRejectedValue(new Error('read failed'));
       await service.handleRushFollowUpSweep();
       expect(expireRushBids).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('weekly pulse sweep', () => {
+    const MONDAY = new Date('2026-08-03T14:00:00Z');
+    const generalChannel = {
+      id: 'ch-general',
+      chapter_id: 'chap-1',
+      name: 'general',
+      type: 'PUBLIC',
+      member_ids: null,
+      who_can_see: null,
+      who_can_post: null,
+      is_read_only: false,
+      is_audit_log: false,
+    };
+    const officerChannel = {
+      id: 'ch-exec',
+      chapter_id: 'chap-1',
+      name: 'exec-board',
+      type: 'ROLE_GATED',
+      member_ids: null,
+      who_can_see: ['role:exec'],
+      who_can_post: null,
+      is_read_only: false,
+      is_audit_log: false,
+    };
+
+    const regularMember = {
+      user_id: 'user-regular',
+      permissions: new Set(['members:view']),
+      role_ids: ['member'],
+      top_role_rank: 2,
+      top_role: null,
+      top_tier: null,
+      channel_access: {
+        entries: new Set(['role:member']),
+        wildcard: false,
+        holdsMembersView: true,
+        alumniEntries: null,
+      },
+    };
+
+    const officerMember = {
+      user_id: 'user-exec',
+      permissions: new Set([
+        'members:view',
+        'tasks:manage',
+        'service:approve',
+        'billing:view',
+      ]),
+      role_ids: ['exec'],
+      top_role_rank: 1,
+      top_role: null,
+      top_tier: null,
+      channel_access: {
+        entries: new Set(['role:exec']),
+        wildcard: false,
+        holdsMembersView: true,
+        alumniEntries: null,
+      },
+    };
+
+    it('posts general signals to #general and officer signals to ROLE_GATED officer channels', async () => {
+      findChaptersForPulse.mockResolvedValue([
+        { id: 'chap-1', enabled_modules: null },
+      ]);
+      findPulseChannelsForChapter.mockResolvedValue([
+        generalChannel,
+        officerChannel,
+      ]);
+      getChapterMemberAccess.mockResolvedValue([regularMember, officerMember]);
+      countUpcomingEvents.mockResolvedValue(3);
+      countNewMembers.mockResolvedValue(2);
+      countOverdueTasks.mockResolvedValue(4);
+      countPendingServiceEntries.mockResolvedValue(1);
+      countOverdueInvoices.mockResolvedValue(5);
+
+      const res = await service.sweepWeeklyPulse(MONDAY);
+      expect(res).toEqual({ posted: 2, skipped: 0 });
+
+      expect(postPulseCard).toHaveBeenCalledWith({
+        channel_id: 'ch-general',
+        content: 'This week: 3 events this week · 2 new members joined',
+        client_message_id: 'pulse:ch-general:2026-08-03',
+        payload: {
+          title: 'This week',
+          week_of: '2026-08-03',
+          audience: 'general',
+          sections: [
+            {
+              key: 'events',
+              label: '3 events this week',
+              count: 3,
+              route: '/events',
+              cta_label: 'View schedule',
+            },
+            {
+              key: 'members',
+              label: '2 new members joined',
+              count: 2,
+              route: '/directory',
+              cta_label: 'View directory',
+            },
+          ],
+        },
+      });
+
+      expect(postPulseCard).toHaveBeenCalledWith({
+        channel_id: 'ch-exec',
+        content:
+          'Officer pulse: 4 overdue tasks · 1 pending service log · 5 overdue invoices',
+        client_message_id: 'pulse:ch-exec:2026-08-03',
+        payload: {
+          title: 'Officer pulse',
+          week_of: '2026-08-03',
+          audience: 'officers',
+          sections: [
+            {
+              key: 'tasks',
+              label: '4 overdue tasks',
+              count: 4,
+              route: '/activity',
+              cta_label: 'Review tasks',
+            },
+            {
+              key: 'service',
+              label: '1 pending service log',
+              count: 1,
+              route: '/hours',
+              cta_label: 'Review hours',
+            },
+            {
+              key: 'dues',
+              label: '5 overdue invoices',
+              count: 5,
+              route: '/dues',
+              cta_label: 'Review dues',
+            },
+          ],
+        },
+      });
+    });
+
+    it('never leaks an officer signal into a channel when any reader lacks that permission', async () => {
+      const partialOfficer = {
+        ...officerMember,
+        user_id: 'user-partial',
+        permissions: new Set(['members:view', 'tasks:manage']),
+      };
+      findChaptersForPulse.mockResolvedValue([
+        { id: 'chap-1', enabled_modules: null },
+      ]);
+      findPulseChannelsForChapter.mockResolvedValue([officerChannel]);
+      getChapterMemberAccess.mockResolvedValue([officerMember, partialOfficer]);
+      countOverdueTasks.mockResolvedValue(2);
+      countPendingServiceEntries.mockResolvedValue(3);
+      countOverdueInvoices.mockResolvedValue(4);
+
+      const res = await service.sweepWeeklyPulse(MONDAY);
+      expect(res).toEqual({ posted: 1, skipped: 0 });
+      expect(postPulseCard).toHaveBeenCalledWith(
+        expect.objectContaining({
+          channel_id: 'ch-exec',
+          payload: expect.objectContaining({
+            sections: [expect.objectContaining({ key: 'tasks', count: 2 })],
+          }),
+        }),
+      );
+      expect(countPendingServiceEntries).not.toHaveBeenCalled();
+      expect(countOverdueInvoices).not.toHaveBeenCalled();
+    });
+
+    it('omits zero-count, disabled-module, and failed-read sections, and skips empty channels', async () => {
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      findChaptersForPulse.mockResolvedValue([
+        {
+          id: 'chap-1',
+          enabled_modules: {
+            events: true,
+            tasks: true,
+            hours: false,
+            dues: false,
+          },
+        },
+      ]);
+      findPulseChannelsForChapter.mockResolvedValue([
+        generalChannel,
+        officerChannel,
+      ]);
+      getChapterMemberAccess.mockResolvedValue([officerMember]);
+      countUpcomingEvents.mockRejectedValue(new Error('events db timeout'));
+      countNewMembers.mockResolvedValue(0);
+      countOverdueTasks.mockResolvedValue(0);
+
+      const res = await service.sweepWeeklyPulse(MONDAY);
+      expect(res).toEqual({ posted: 0, skipped: 2 });
+      expect(postPulseCard).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('events read failed for chapter chap-1'),
+      );
+      warn.mockRestore();
+    });
+
+    it('counts duplicate idempotent posts as skipped', async () => {
+      findChaptersForPulse.mockResolvedValue([
+        { id: 'chap-1', enabled_modules: null },
+      ]);
+      findPulseChannelsForChapter.mockResolvedValue([generalChannel]);
+      getChapterMemberAccess.mockResolvedValue([regularMember]);
+      countUpcomingEvents.mockResolvedValue(1);
+      postPulseCard.mockResolvedValue('duplicate');
+
+      const res = await service.sweepWeeklyPulse(MONDAY);
+      expect(res).toEqual({ posted: 0, skipped: 1 });
     });
   });
 });

@@ -32287,7 +32287,8 @@
               "form",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "pulse"
             ],
             "description": "A `chat_messages.kind`. `imported` and `loading` are absent by design — the first is refused by the push worker before any preference is read, and the second is an internal optimistic placeholder rather than a category of message a member receives."
           },
@@ -32347,7 +32348,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "pulse"
             ],
             "description": "The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route."
           },
@@ -32890,7 +32892,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "pulse"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -33361,7 +33364,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "pulse"
             ]
           },
           "gif": {
@@ -33570,7 +33574,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "pulse"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -39443,7 +39448,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "pulse"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."

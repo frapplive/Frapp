@@ -35,6 +35,9 @@ export const CHAT_MESSAGE_KINDS = [
   // name and day, never the minutes' words. Written only by
   // `POST /v1/meetings/{id}/send` (`ChatService.sendMinutesCard`).
   'minutes',
+  // Weekly chapter pulse summary card (`spec/behavior/chat/catch-up.md`).
+  // Written only by `ScheduledJobsService.sweepWeeklyPulse`.
+  'pulse',
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 

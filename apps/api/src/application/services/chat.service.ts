@@ -40,6 +40,7 @@ import {
   CHAT_CARD_PAYLOAD_MAX_CHARS,
   CHAT_FORM_CARD_PAYLOAD_MAX_CHARS,
   MAX_GROUP_DM_MEMBERS,
+  SYSTEM_SENDER_ID,
 } from '#domain/constants/chat';
 import {
   CHAT_THREAD_REPOSITORY,
@@ -260,6 +261,10 @@ const SERVER_ONLY_KINDS: ReadonlySet<ChatMessageKind> = new Set([
   // `sendMinutesCard`, from minutes `MeetingService.channelCardFor` read under
   // their own rule, so nobody can put another name or day on a meeting.
   'minutes',
+  // Weekly chapter pulse card (`spec/behavior/chat/catch-up.md`). Written
+  // only by `ScheduledJobsService.sweepWeeklyPulse` after verifying channel
+  // audience permissions.
+  'pulse',
 ]);
 
 /**
@@ -1722,6 +1727,28 @@ export class ChatService {
       input.sender_id,
     );
     return { ...masked, deduplicated };
+  }
+
+  /**
+   * Post a server-originated weekly `pulse` card (`spec/behavior/chat/catch-up.md`)
+   * with idempotency keyed on `(channel_id, SYSTEM_SENDER_ID, client_message_id)`.
+   * Returns `'inserted'` when newly posted and `'duplicate'` when already posted
+   * for this channel and week.
+   */
+  async postPulseCard(input: {
+    channel_id: string;
+    content: string;
+    payload: Record<string, unknown>;
+    client_message_id: string;
+  }): Promise<'inserted' | 'duplicate'> {
+    return this.messageRepo.insertIdempotent({
+      channel_id: input.channel_id,
+      sender_id: SYSTEM_SENDER_ID,
+      content: input.content,
+      kind: 'pulse',
+      payload: input.payload,
+      client_message_id: input.client_message_id,
+    });
   }
 
   /** The copy a forward of `source` carries, or a 400 when it can't be forwarded. */

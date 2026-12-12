@@ -57,6 +57,7 @@ import {
   channelRowActions,
   MANAGE_CHANNELS_PERMISSION,
   useChannelAccessOptions,
+  useCurrentChapter,
   useDeleteChannel,
   useMarkChannelRead,
   usePermissionList,
@@ -66,9 +67,11 @@ import {
   resolveAuthorName,
 } from "@repo/hooks";
 import { channelPreviewLine } from "@repo/chat-core/channel-preview";
+import { useAiSurfaces } from "@/lib/ai/availability";
 import {
   can,
   canCreateChannel,
+  isModuleEnabled,
   type SidebarSectionKey,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -786,6 +789,10 @@ export default function ChatHomeScreen() {
       freezeAway(awayList.map((row) => row.channelId));
     }
   }, [awayStretch, awayList, freezeAway, endAway]);
+  const aiSurfaces = useAiSurfaces();
+  const chapterQuery = useCurrentChapter();
+  const enabledModules = chapterQuery.data?.enabled_modules;
+  const topAwayChannelId = awayList?.[0]?.channelId ?? null;
   const awayCard =
     awayStretch &&
     !awayStretch.closed &&
@@ -798,12 +805,27 @@ export default function ChatHomeScreen() {
         sinceLabel={awaySinceLabel(awayStretch.since, Date.now())}
         onOpen={(channelId) => openChannel(channelId)}
         onClose={away.close}
+        onCatchUp={
+          aiSurfaces.catchUp && topAwayChannelId
+            ? () => openChannel(topAwayChannelId, { catchUp: true })
+            : undefined
+        }
+        onOpenEvents={
+          isModuleEnabled(enabledModules, "events")
+            ? () => router.push("/events")
+            : undefined
+        }
+        onOpenTasks={
+          isModuleEnabled(enabledModules, "tasks")
+            ? () => router.push("/tasks")
+            : undefined
+        }
       />
     ) : null;
 
   function openChannel(
     channelId: string,
-    options?: { landing?: boolean; resume?: boolean },
+    options?: { landing?: boolean; resume?: boolean; catchUp?: boolean },
   ) {
     // Object form, because the route takes a param. Note this is invisible to
     // `lib/routes.spec.ts`'s literal scan — the `pathname:` matcher added
@@ -816,6 +838,7 @@ export default function ChatHomeScreen() {
         channelId,
         ...(options?.landing ? { landing: "1" } : {}),
         ...(options?.resume ? { resume: "1" } : {}),
+        ...(options?.catchUp ? { catchUp: "1" } : {}),
       },
     });
   }
@@ -1341,13 +1364,41 @@ export default function ChatHomeScreen() {
                         ) : null}
                       </View>
                     </StickyHeader>,
-                    line || section.rows.length > 0 ? (
+                    line ||
+                    section.rows.length > 0 ||
+                    (section.key === "channels" &&
+                      canCreateChannels &&
+                      !section.collapsed) ? (
                       <View
                         key={`${section.key}:rows`}
                         style={[styles.section, styles.sectionRows]}
                       >
                         {line}
                         {section.rows.map(renderChannel)}
+                        {section.key === "channels" &&
+                        canCreateChannels &&
+                        !section.collapsed ? (
+                          <PressableRow
+                            accessibilityRole="button"
+                            accessibilityLabel="New channel"
+                            testID="channel-list-new-channel-row"
+                            onPress={() =>
+                              openChannelForm({
+                                kind: "create",
+                                categoryId: null,
+                              })
+                            }
+                            style={styles.newChannelRow}
+                          >
+                            <PlusGlyph
+                              color={tokens.color.text.mutedForeground}
+                              size={16}
+                            />
+                            <Text style={styles.newChannelRowLabel}>
+                              New channel
+                            </Text>
+                          </PressableRow>
+                        ) : null}
                       </View>
                     ) : null,
                   ];
@@ -1508,6 +1559,17 @@ function createStyles(tokens: SignetTokens) {
     unreadWarning: {
       ...typeRole(tokens.typography.role.caption),
       color: tokens.color.semantic.warning,
+    },
+    newChannelRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: tokens.spacing.sm,
+      paddingHorizontal: tokens.spacing.sm,
+      minHeight: tokens.touch.minimum,
+    },
+    newChannelRowLabel: {
+      ...typeRole(tokens.typography.role.body),
+      color: tokens.color.text.mutedForeground,
     },
   });
 }

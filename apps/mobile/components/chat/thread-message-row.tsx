@@ -14,6 +14,7 @@ import {
   readSystemAuditPayload,
   readTaskPayload,
 } from "@repo/chat-core/cards";
+import { parsePulsePayload } from "@repo/chat-core/integrations";
 import {
   hiddenForwardedText,
   hiddenQuoteText,
@@ -42,6 +43,7 @@ import { MessageItem, MessageRowFrame, OwnLineMarkers } from "./message-item";
 import { ThreadChip } from "./thread-chip";
 import { PointsCard } from "./points-card";
 import { PollCard } from "./poll-card";
+import { PulseCard } from "./pulse-card";
 import { ReplyQuote } from "./reply-quote";
 import { RushCard } from "./rush-card";
 import { SignupCard } from "./signup-card";
@@ -527,6 +529,10 @@ function cardFor(
       return body ? (
         <AnnouncementCard {...frame} body={body} mentions={message.mentions} />
       ) : null;
+    }
+    case "pulse": {
+      const payload = parsePulsePayload(message.payload);
+      return payload ? <PulseCard {...frame} payload={payload} /> : null;
     }
     default:
       return null;

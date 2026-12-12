@@ -7,8 +7,7 @@ but never specified, so it has been homeless since the redesign. This file is th
 
 Not the same thing as **Catch me up**, the summary of a channel's new messages a member asks for ([`../ai.md` § Catch me up](../ai.md#catch-me-up)), whose code is named `chat-catch-up`.
 
-**Status: accepted design, unbuilt.** Nothing here ships until the follow-up issues are promoted.
-The contract below is written so an implementation PR can be reviewed against it.
+**Status: implemented.** The weekly sweep runs in `ScheduledJobsService.sweepWeeklyPulse` (`apps/api`), posting `kind: "pulse"` cards to `#general` (`members:view` signals) and qualifying `ROLE_GATED` officer channels (officer-gated signals where every channel reader holds `members:view` and the signal permission), rendered on web and mobile with one-click module links.
 
 ## The artifact
 

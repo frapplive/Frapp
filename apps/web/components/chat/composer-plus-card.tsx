@@ -3,11 +3,12 @@
 import {
   useEffect,
   useRef,
+  useState,
   type ComponentType,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { ArrowLeft, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, X } from "lucide-react";
 import {
   plusMenuShortcut,
   type PlusMenuCommand,
@@ -283,6 +284,8 @@ function PlusMenu({
   onTitle?: () => void;
   onPick: (command: PlusMenuCommand) => void;
 }) {
+  const [moreOpen, setMoreOpen] = useState(false);
+
   return (
     <div className="p-1">
       <div role="menu" aria-orientation="vertical" onKeyDown={moveFocus}>
@@ -343,6 +346,60 @@ function PlusMenu({
             </MenuRow>
           );
         })}
+        {model.moreRows.length > 0 ? (
+          <>
+            <div role="separator" className={MENU_SEPARATOR_CLASS} />
+            <button
+              type="button"
+              role="menuitem"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((open) => !open)}
+              className={cn(
+                MENU_ITEM_CLASS,
+                "w-full text-muted-foreground hover:text-foreground",
+              )}
+              data-testid="plus-more-chapter-actions"
+            >
+              {moreOpen ? (
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span className="flex-1 text-left">More chapter actions</span>
+            </button>
+            {moreOpen
+              ? model.moreRows.map((row) => {
+                  const Glyph = ROW_GLYPH[row.command];
+                  const hasDraft =
+                    row.disabledReason === null && drafts?.has(row.command);
+                  return (
+                    <MenuRow
+                      key={row.command}
+                      command={row.command}
+                      disabledReason={row.disabledReason}
+                      onSelect={() => onPick(row.command)}
+                    >
+                      <Glyph className="h-4 w-4" />
+                      <span className="flex-1">{row.label}</span>
+                      {row.disabledReason ? (
+                        <span className="text-xs">{row.disabledReason}</span>
+                      ) : null}
+                      {hasDraft ? (
+                        <span className="text-xs font-semibold text-accent-text">
+                          Draft
+                        </span>
+                      ) : null}
+                      {plusMenuShortcut(row.command) ? (
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {plusMenuShortcut(row.command)}
+                        </span>
+                      ) : null}
+                    </MenuRow>
+                  );
+                })
+              : null}
+          </>
+        ) : null}
       </div>
       <div role="separator" className={MENU_SEPARATOR_CLASS} />
       {model.footer.map((line) => (

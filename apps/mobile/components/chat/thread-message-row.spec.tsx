@@ -1171,6 +1171,22 @@ describe("ThreadMessageRow — record cards (#3383)", () => {
       payload: { title: "Pick your roles", role_ids: ["role-1"] },
       eyebrow: "Role picker",
     },
+    pulse: {
+      payload: {
+        heading: "This week",
+        week_of: "2026-04-06",
+        sections: [
+          {
+            key: "events",
+            count: 2,
+            label: "2 events in the next 7 days",
+            cta: "View events",
+            href: "/events",
+          },
+        ],
+      },
+      eyebrow: "Weekly pulse",
+    },
   };
   /**
    * Card kinds mobile draws as their text on purpose (`cardFor`). A form

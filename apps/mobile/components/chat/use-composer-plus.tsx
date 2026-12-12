@@ -8,7 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { Alert, Keyboard } from "react-native";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
   useCurrentChapter,
@@ -19,10 +19,12 @@ import {
 } from "@repo/hooks";
 import { canAll, isModuleEnabled } from "@repo/validation";
 import {
+  PLUS_MENU_COMMANDS,
   plusMenuForms,
   plusMenuModel,
   TASK_CREATE_PERMISSIONS,
   type PlusMenuCommand,
+  type PlusMenuModel,
   type PlusMenuModuleStatus,
 } from "@repo/chat-core/plus-menu";
 import {
@@ -44,14 +46,6 @@ import { NewTaskSheet } from "@/components/tasks/new-task-sheet";
 import { SheetBoundary } from "@/components/quick-actions/quick-actions-host";
 import { CHAT_PHOTO_LIMIT } from "@/lib/chat/attachment-upload";
 import type { UseChatChannelResult } from "@/lib/chat/use-chat-channel";
-
-/**
- * The forms the phone's + offers, in the menu's order (#5772): Poll, Event,
- * Find a time (#6335) and Task, as on web. The phone has no typed shortcuts,
- * so Service hours and Points, which web keeps for a bare `/hours` or
- * `/points`, aren't here.
- */
-const PHONE_PLUS_COMMANDS = ["poll", "event", "find_time", "task"] as const;
 
 /** The forms mounted on first use, since each reads its own data. */
 type ChannelForm = "event" | "task";
@@ -156,7 +150,13 @@ export function useComposerPlus({
    * `toggleTitleLine`); left out, the row is too.
    */
   draft?: { value: string; onChangeText: (next: string) => void };
-}): { openPlus: () => void; sheets: ReactNode } {
+}): {
+  openPlus: () => void;
+  openForm: (command: PlusMenuCommand) => void;
+  model: PlusMenuModel;
+  sheets: ReactNode;
+} {
+  const router = useRouter();
   const permissionsQuery = useMyPermissions();
   const chapterQuery = useCurrentChapter();
   const granted = permissionsQuery.data?.permissions;
@@ -171,7 +171,7 @@ export function useComposerPlus({
     () =>
       plusMenuModel({
         forms: plusMenuForms(
-          PHONE_PLUS_COMMANDS,
+          PLUS_MENU_COMMANDS,
           Array.isArray(granted) ? granted : undefined,
           permissionsFailed,
         ),
@@ -282,10 +282,19 @@ export function useComposerPlus({
         taskLinkRef.current?.present();
         return;
       }
-      if (command === "event") presentForm("event");
-      // Hours and points aren't offered on the phone (`PHONE_PLUS_COMMANDS`).
+      if (command === "event") {
+        presentForm("event");
+        return;
+      }
+      if (command === "hours") {
+        router.push("/service-hours");
+        return;
+      }
+      if (command === "points") {
+        router.push("/points");
+      }
     },
-    [presentForm],
+    [presentForm, router],
   );
 
   const openPlus = useCallback(() => {
@@ -453,5 +462,5 @@ export function useComposerPlus({
     </>
   );
 
-  return { openPlus, sheets };
+  return { openPlus, openForm, model, sheets };
 }
