@@ -1,5 +1,7 @@
 "use client";
 
+import { MORE_CARD_WORDS } from "@repo/validation";
+
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import { cardFacts } from "@repo/chat-core/card-lines";
@@ -15,7 +17,6 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useFrappClient, useNow } from "@repo/hooks";
 import { EmojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
-import { OTHER_CARD_WORDS } from "./card-words";
 
 /**
  * A form posted in a conversation (#3926 step 3, #7590): Form, its title and
@@ -46,7 +47,7 @@ export function FormCard({
 
   return (
     <CardShell>
-      <CardType>{OTHER_CARD_WORDS.form}</CardType>
+      <CardType>{MORE_CARD_WORDS.form}</CardType>
       <CardTitle text={payload.title} />
       {description ? (
         <CardLine className="fr:mt-1 fr:line-clamp-3 fr:whitespace-pre-wrap fr:break-words">
@@ -62,7 +63,7 @@ export function FormCard({
       {answered ? (
         <CardLine className="fr:mt-1.5 fr:flex fr:items-center fr:gap-1 fr:font-semibold fr:text-text">
           <Check aria-hidden="true" className="fr:size-icon-small" />
-          {OTHER_CARD_WORDS.formAnswered}
+          {MORE_CARD_WORDS.formAnswered}
         </CardLine>
       ) : null}
       {/* #7590 part 3b: Fill and Responses open the form screens */}

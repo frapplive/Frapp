@@ -1,10 +1,10 @@
+import { MORE_CARD_WORDS } from "@repo/validation";
 import { StyleSheet, Text } from "react-native";
 import { pointsChange, type PointsPayload } from "@repo/chat-core/cards";
 import { color, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { CardShell, CardType } from "../ui/message-card";
 import { CardQuote } from "./card-quote";
-import { MORE_CARD_WORDS } from "./card-words";
 
 /**
  * A points change in a conversation (`kind: "points"`, #3383), today's phone

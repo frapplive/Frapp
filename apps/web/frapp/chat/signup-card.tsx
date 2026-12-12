@@ -25,7 +25,10 @@ import {
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { cardFacts } from "@repo/chat-core/card-lines";
-import { SIGNUP_ANSWER_NOTE_MAX_LENGTH } from "@repo/validation";
+import {
+  SIGNUP_ANSWER_NOTE_MAX_LENGTH,
+  MORE_CARD_WORDS,
+} from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -33,7 +36,6 @@ import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
-import { OTHER_CARD_WORDS } from "./card-words";
 import type { RowKit } from "./row-kit";
 
 /** A slot row, drawn as the poll card draws an option (`poll-card.tsx`). */
@@ -136,7 +138,7 @@ export function SignupCard({
               <button
                 type="button"
                 aria-pressed={action.held}
-                aria-label={OTHER_CARD_WORDS.slotSpoken(
+                aria-label={MORE_CARD_WORDS.slotSpoken(
                   action.label,
                   slot.label,
                 )}
@@ -199,7 +201,7 @@ export function SignupCard({
             className="fr:mb-1"
             onClick={() => setNoteDraft(myNote)}
           >
-            {myNote ? OTHER_CARD_WORDS.editNote : OTHER_CARD_WORDS.addNote}
+            {myNote ? MORE_CARD_WORDS.editNote : MORE_CARD_WORDS.addNote}
           </LinkButton>
         ) : (
           <form
@@ -218,15 +220,15 @@ export function SignupCard({
                 if (event.key === "Escape") setNoteDraft(null);
               }}
               maxLength={SIGNUP_ANSWER_NOTE_MAX_LENGTH}
-              placeholder={OTHER_CARD_WORDS.notePlaceholder}
-              aria-label={OTHER_CARD_WORDS.noteLabel}
+              placeholder={MORE_CARD_WORDS.notePlaceholder}
+              aria-label={MORE_CARD_WORDS.noteLabel}
               className="fr:min-w-0 fr:flex-1"
             />
             <Button type="submit" size="small" variant="main">
-              {OTHER_CARD_WORDS.save}
+              {MORE_CARD_WORDS.saveNote}
             </Button>
             <Button size="small" onClick={() => setNoteDraft(null)}>
-              {OTHER_CARD_WORDS.cancel}
+              {MORE_CARD_WORDS.cancel}
             </Button>
           </form>
         )

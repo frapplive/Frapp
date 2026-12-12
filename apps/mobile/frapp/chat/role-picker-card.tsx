@@ -8,7 +8,7 @@ import {
 import { usePickableRoles, useRoles, useSetPickedRole } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { CHAT_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -16,7 +16,6 @@ import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { LinkButton } from "../ui/section-header";
 import { toast } from "../ui/toast";
-import { MORE_CARD_WORDS } from "./card-words";
 
 /**
  * A role picker in a conversation (#4958), today's phone card in the new

@@ -25,7 +25,7 @@ import {
 } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
-import { eventWebHref } from "@repo/validation";
+import { eventWebHref, MORE_CARD_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import {
@@ -35,7 +35,6 @@ import {
   CardTitle,
   CardType,
 } from "../ui/message-card";
-import { OTHER_CARD_WORDS } from "./card-words";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -111,14 +110,14 @@ export function FindTimeCard({
                 {scheduled?.id === option.id ? (
                   <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:text-meta fr:font-semibold fr:text-text">
                     <Check aria-hidden="true" className="fr:size-icon-small" />
-                    {OTHER_CARD_WORDS.scheduled}
+                    {MORE_CARD_WORDS.scheduled}
                   </span>
                 ) : null}
               </div>
               <CardLine>{findTimeCountsLine(counts)}</CardLine>
               <div
                 role="group"
-                aria-label={OTHER_CARD_WORDS.yourAnswerFor(label)}
+                aria-label={MORE_CARD_WORDS.yourAnswerFor(label)}
                 className="fr:flex fr:flex-wrap fr:gap-1.5"
               >
                 {FIND_TIME_ANSWERS.map((value) => {
@@ -144,7 +143,7 @@ export function FindTimeCard({
                 return (
                   <CardLine key={value} className="fr:line-clamp-2">
                     <EmojiText
-                      text={OTHER_CARD_WORDS.answerNames(
+                      text={MORE_CARD_WORDS.answerNames(
                         FIND_TIME_ANSWER_LABELS[value],
                         findTimeNamesLine(members, viewerId, kit.nameOf),
                       )}

@@ -633,3 +633,71 @@ export const SIDE_PANE_WORDS = {
   andMore: (count: number) => `and ${count} more`,
   seeAll: "See all",
 } as const;
+
+/**
+ * The words of the cards the new look took over from today's chat (#7590):
+ * sign-ups, Find a time, forms, points, hours, role pickers, rush and
+ * announcements, for web and the phone alike. Each is today's card's own
+ * wording, carried over, except where a line says it is new.
+ */
+export const MORE_CARD_WORDS = {
+  /** Each card's type line. */
+  form: "Form",
+  points: "Points",
+  hours: "Service hours",
+  rolePicker: "Role picker",
+  announcement: "Announcement",
+  /**
+   * New: a form's line once the viewer's answers are in. Today's card says
+   * it on its button ("Edit your answers"), which waits for the form's
+   * screens (#7590 part 3b).
+   */
+  formAnswered: "You answered",
+  /** A Find a time's time that was scheduled. */
+  scheduled: "Scheduled",
+  /** "Yes: You, Ryan Castellano". */
+  answerNames: (answer: string, names: string) => `${answer}: ${names}`,
+  /** A Find a time option's answers, for a screen reader. */
+  yourAnswerFor: (label: string) => `Your answer for ${label}`,
+  /** A slot button's name: "Sign up: Friday 6 PM". */
+  slotSpoken: (action: string, slot: string) => `${action}: ${slot}`,
+  /** A headcount's note on the viewer's own answer. */
+  addNote: "Add a note",
+  editNote: "Edit your note",
+  notePlaceholder: "Running late, bringing a friend…",
+  noteLabel: "Note on your answer",
+  saveNote: "Save",
+  cancel: "Cancel",
+  /** A sign-up's list, shared as a spreadsheet by its organizer. */
+  exportList: "Export",
+  exporting: "Exporting…",
+  exportHint: "Shares who signed up as a spreadsheet file.",
+  exportTitle: "Export sign-ups",
+  exportFailed: "Couldn't export. Try again in a moment.",
+  /** A sign-up holder the roster can't name. */
+  aMember: "A member",
+  /** The service-hours sentence: "Maya logged 2h on Dec 3, 2026". */
+  logged: "logged",
+  on: "on",
+  /** A role picker's rows. */
+  join: "Join",
+  leave: "Leave",
+  joinRole: (name: string) => `Join ${name}`,
+  leaveRole: (name: string) => `Leave ${name}`,
+  joinFailed: (name: string) => `Couldn't join ${name}. Try again.`,
+  leaveFailed: (name: string) => `Couldn't leave ${name}. Try again.`,
+  rolesLoading: "Loading roles…",
+  rolesFailed: "Couldn't load these roles.",
+  rolesGone: "These roles are gone.",
+  tryAgain: "Try again",
+  /** A rush card's controls. */
+  vote: "Vote",
+  voted: "Voted",
+  extendBid: "Extend bid",
+  voteFailed: "Couldn't record that vote.",
+  bidFailed: "Couldn't extend that bid.",
+  /** The phone's line: "Added by Sam Abernathy · 3 votes". */
+  addedBy: (name: string) => `Added by ${name}`,
+  /** Web's, after the candidate: "Jordan Ellis · added by Sam Abernathy". */
+  addedByAfter: (name: string) => `added by ${name}`,
+} as const;

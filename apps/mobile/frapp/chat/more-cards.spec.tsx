@@ -96,9 +96,12 @@ import type { BlockState } from "@repo/chat-core/blocks";
 import { FIND_TIME_ANSWER_LABELS } from "@repo/chat-core/find-times";
 import { ROLE_PICKER_CLOSED_CAPTION } from "@repo/chat-core/role-pickers";
 import { RUSH_BID_WORDS, SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
-import { ASK_POST_COPY, recordMentionToken } from "@repo/validation";
+import {
+  ASK_POST_COPY,
+  recordMentionToken,
+  MORE_CARD_WORDS,
+} from "@repo/validation";
 import { drawnText, screenText } from "@/test/screen-text";
-import { MORE_CARD_WORDS } from "./card-words";
 import { MessageRow, type RowKit } from "./message-row";
 
 const VIEWER = "viewer-1";

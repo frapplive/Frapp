@@ -10,13 +10,12 @@ import {
 import { cardFacts } from "@repo/chat-core/card-lines";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
-import { CHAT_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useOwnFormResponse } from "@/lib/chat/use-own-form-response";
 import { color, space } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
-import { MORE_CARD_WORDS } from "./card-words";
 
 /**
  * A form in a conversation (`kind: "form"`, #3926 step 3), today's phone

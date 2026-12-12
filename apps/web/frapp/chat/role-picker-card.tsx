@@ -1,5 +1,7 @@
 "use client";
 
+import { MORE_CARD_WORDS } from "@repo/validation";
+
 import { useMemo, useState } from "react";
 import {
   ROLE_PICKER_CLOSED_CAPTION,
@@ -15,7 +17,6 @@ import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
-import { OTHER_CARD_WORDS } from "./card-words";
 
 /**
  * A role picker in a conversation (#4958, #7590): an officer's list of
@@ -65,8 +66,8 @@ export function RolePickerCard({
         text: errorCopy(
           error,
           join
-            ? OTHER_CARD_WORDS.joinFailed(row.name)
-            : OTHER_CARD_WORDS.leaveFailed(row.name),
+            ? MORE_CARD_WORDS.joinFailed(row.name)
+            : MORE_CARD_WORDS.leaveFailed(row.name),
         ),
       });
     } finally {
@@ -78,21 +79,19 @@ export function RolePickerCard({
   let body;
   if (pickable.isLoading || (heldUnknown && !pickable.isError)) {
     body = (
-      <CardLine className="fr:mt-2">{OTHER_CARD_WORDS.rolesLoading}</CardLine>
+      <CardLine className="fr:mt-2">{MORE_CARD_WORDS.rolesLoading}</CardLine>
     );
   } else if (pickable.isError && (rows.length === 0 || heldUnknown)) {
     body = (
       <CardLine className="fr:mt-2">
-        {OTHER_CARD_WORDS.rolesFailed}{" "}
+        {MORE_CARD_WORDS.rolesFailed}{" "}
         <LinkButton size="meta" onClick={pickable.refetch}>
-          {OTHER_CARD_WORDS.tryAgain}
+          {MORE_CARD_WORDS.tryAgain}
         </LinkButton>
       </CardLine>
     );
   } else if (rows.length === 0) {
-    body = (
-      <CardLine className="fr:mt-2">{OTHER_CARD_WORDS.rolesGone}</CardLine>
-    );
+    body = <CardLine className="fr:mt-2">{MORE_CARD_WORDS.rolesGone}</CardLine>;
   } else {
     body = (
       <ul className="fr:m-0 fr:mt-2 fr:flex fr:list-none fr:flex-col fr:divide-y fr:divide-line fr:p-0">
@@ -115,16 +114,16 @@ export function RolePickerCard({
                   variant={row.action === "join" ? "quiet" : "quietOn"}
                   aria-label={
                     row.action === "join"
-                      ? OTHER_CARD_WORDS.joinRole(row.name)
-                      : OTHER_CARD_WORDS.leaveRole(row.name)
+                      ? MORE_CARD_WORDS.joinRole(row.name)
+                      : MORE_CARD_WORDS.leaveRole(row.name)
                   }
                   disabled={!confirmed}
                   pending={pendingId !== null}
                   onClick={() => void press(row)}
                 >
                   {row.action === "join"
-                    ? OTHER_CARD_WORDS.join
-                    : OTHER_CARD_WORDS.leave}
+                    ? MORE_CARD_WORDS.join
+                    : MORE_CARD_WORDS.leave}
                 </Button>
               )}
             </div>
@@ -144,7 +143,7 @@ export function RolePickerCard({
 
   return (
     <CardShell>
-      <CardType>{OTHER_CARD_WORDS.rolePicker}</CardType>
+      <CardType>{MORE_CARD_WORDS.rolePicker}</CardType>
       <CardTitle text={payload.title} />
       {body}
     </CardShell>

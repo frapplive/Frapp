@@ -18,14 +18,13 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
-import { CHAT_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { space } from "../theme";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { MORE_CARD_WORDS } from "./card-words";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
 /**

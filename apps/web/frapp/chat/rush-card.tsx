@@ -19,12 +19,11 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
-import { CHAT_CARD_WORDS } from "@repo/validation";
+import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
 import { toast } from "../ui/toast";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
-import { OTHER_CARD_WORDS } from "./card-words";
 import { useChapterModules, usePaidWriteHold } from "./chapter-modules";
 
 /**
@@ -88,7 +87,7 @@ export function RushCard({
       </CardType>
       <CardTitle text={live?.display_name ?? payload.display_name} />
       <CardLine>
-        <EmojiText text={OTHER_CARD_WORDS.addedBy(payload.added_by_name)} />
+        <EmojiText text={MORE_CARD_WORDS.addedByAfter(payload.added_by_name)} />
         {tally ? ` · ${tally}` : null}
       </CardLine>
       {controls.length > 0 ? (
@@ -101,18 +100,18 @@ export function RushCard({
               onClick={() =>
                 vote.mutate(
                   payload.candidate_id,
-                  onFailure(OTHER_CARD_WORDS.voteFailed),
+                  onFailure(MORE_CARD_WORDS.voteFailed),
                 )
               }
             >
-              {OTHER_CARD_WORDS.vote}
+              {MORE_CARD_WORDS.vote}
             </Button>
           ) : null}
           {controls.includes("voted") ? (
             // What the viewer did, not an action: there is no unvote.
             <Button size="small" variant="quietOn" disabled>
               <Check aria-hidden="true" className="fr:size-icon-small" />
-              {OTHER_CARD_WORDS.voted}
+              {MORE_CARD_WORDS.voted}
             </Button>
           ) : null}
           {controls.includes("bid") ? (
@@ -123,11 +122,11 @@ export function RushCard({
               onClick={() =>
                 bid.mutate(
                   payload.candidate_id,
-                  onFailure(OTHER_CARD_WORDS.bidFailed),
+                  onFailure(MORE_CARD_WORDS.bidFailed),
                 )
               }
             >
-              {OTHER_CARD_WORDS.extendBid}
+              {MORE_CARD_WORDS.extendBid}
             </Button>
           ) : null}
         </div>

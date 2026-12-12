@@ -22,7 +22,11 @@ import {
 } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
-import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
+import {
+  CHAT_CARD_WORDS,
+  recordMentionToken,
+  MORE_CARD_WORDS,
+} from "@repo/validation";
 import { color, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
 import {
@@ -33,7 +37,6 @@ import {
   CardType,
 } from "../ui/message-card";
 import { Choice, type SegmentOption } from "../ui/segments";
-import { MORE_CARD_WORDS } from "./card-words";
 import { openBodyLink } from "./open-link";
 import type { RowKit } from "./row-kit";
 

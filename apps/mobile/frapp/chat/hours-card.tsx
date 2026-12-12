@@ -9,12 +9,11 @@ import {
   useServiceEntry,
   type ServiceEntryStatus,
 } from "@repo/hooks";
-import { can } from "@repo/validation";
+import { can, MORE_CARD_WORDS } from "@repo/validation";
 import { color, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
 import { CardShell, CardType } from "../ui/message-card";
 import { CardQuote } from "./card-quote";
-import { MORE_CARD_WORDS } from "./card-words";
 import type { RowKit } from "./row-kit";
 
 /** Each review status's colour: never the chapter's (a status isn't a pick). */

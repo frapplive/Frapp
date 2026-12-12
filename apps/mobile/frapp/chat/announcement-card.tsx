@@ -1,8 +1,8 @@
+import { MORE_CARD_WORDS } from "@repo/validation";
 import { useMemo } from "react";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { CardShell, CardType } from "../ui/message-card";
-import { MORE_CARD_WORDS } from "./card-words";
 import { MessageBody, parseMessageBody } from "./message-body";
 
 /**

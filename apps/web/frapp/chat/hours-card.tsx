@@ -9,10 +9,9 @@ import {
   useMyPermissions,
   useServiceEntry,
 } from "@repo/hooks";
-import { can, CHAT_CARD_WORDS } from "@repo/validation";
+import { can, CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { EmojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardType } from "../ui/message-card";
-import { OTHER_CARD_WORDS } from "./card-words";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -53,20 +52,20 @@ export function HoursCard({
       <CardType>
         {live
           ? CHAT_CARD_WORDS.typed(
-              OTHER_CARD_WORDS.serviceHours,
+              MORE_CARD_WORDS.hours,
               SERVICE_ENTRY_CARD_LABELS[live.status],
             )
-          : OTHER_CARD_WORDS.serviceHours}
+          : MORE_CARD_WORDS.hours}
       </CardType>
       <p className="fr:m-0 fr:text-body fr:break-words fr:text-text-muted">
         <span className="fr:font-semibold fr:text-text">
           <EmojiText text={payload.user_name} />
         </span>{" "}
-        {OTHER_CARD_WORDS.logged}{" "}
+        {MORE_CARD_WORDS.logged}{" "}
         <span className="fr:font-semibold fr:text-text">
           {formatMinutesExact(payload.duration_minutes)}
         </span>{" "}
-        {OTHER_CARD_WORDS.on}{" "}
+        {MORE_CARD_WORDS.on}{" "}
         <span className="fr:font-semibold fr:text-text">
           {formatBareDateMedium(payload.date)}
         </span>

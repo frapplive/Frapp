@@ -25,7 +25,11 @@ import {
 } from "@repo/chat-core/signups";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMyPermissions, useNow } from "@repo/hooks";
-import { can, SIGNUP_ANSWER_NOTE_MAX_LENGTH } from "@repo/validation";
+import {
+  can,
+  SIGNUP_ANSWER_NOTE_MAX_LENGTH,
+  MORE_CARD_WORDS,
+} from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { color, radius, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
@@ -39,7 +43,6 @@ import {
 } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { MORE_CARD_WORDS } from "./card-words";
 import type { RowKit } from "./row-kit";
 
 /**
