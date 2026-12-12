@@ -166,6 +166,23 @@ describe("compare pages", () => {
     expect(text(body)).not.toMatch(/desktop|mac|windows/i);
     for (const row of p.rows) expect(text(body)).toContain(row.label);
   });
+
+  it.each(Object.entries(COMPARE_PAGES))(
+    "%s exposes Yes/No via .sr-only without roleless aria-label or role=img on ticks",
+    (_key, p) => {
+      const html = page(_key === "groupme" ? ROUTES.compareGroupMe : ROUTES.compareDiscord);
+      const body = html.slice(html.indexOf("<tbody"), html.indexOf("</tbody>"));
+      expect(body).not.toContain("aria-label=");
+      expect(body).not.toContain('role="img"');
+
+      const expectedYes = p.rows.reduce((n, r) => n + (r.other ? 1 : 0) + (r.frapp ? 1 : 0), 0);
+      const expectedNo = p.rows.length * 2 - expectedYes;
+      expect(body.match(/<span class="sr-only">Yes<\/span>/g) ?? []).toHaveLength(expectedYes);
+      expect(body.match(/<span class="sr-only">No<\/span>/g) ?? []).toHaveLength(expectedNo);
+      expect(body.match(/<span aria-hidden="true">–<\/span>/g) ?? []).toHaveLength(expectedNo);
+      expect(body.match(/<span class="ok" aria-hidden="true">/g) ?? []).toHaveLength(expectedYes);
+    },
+  );
 });
 
 describe("/joined", () => {

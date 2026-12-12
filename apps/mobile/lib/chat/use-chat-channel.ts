@@ -582,7 +582,18 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     // Chat home reads ahead into this same key with the same life
     // (`prefetch-channel.ts`, #3699).
     gcTime: CHANNEL_MESSAGES_GC_TIME,
-    queryFn: () => (channelId ? pager.readNewest(channelId) : emptyCache()),
+    queryFn: async () => {
+      if (!channelId) return emptyCache();
+      const read = chatRealtime.beginNewestRead(channelId);
+      try {
+        const newest = await pager.readNewest(channelId);
+        read.complete(newestConfirmed(newest)?.id ?? null);
+        return newest;
+      } catch (error) {
+        read.fail();
+        throw error;
+      }
+    },
   });
 
   const { refetch } = query;

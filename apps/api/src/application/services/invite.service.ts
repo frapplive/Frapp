@@ -1699,7 +1699,7 @@ export class InviteService {
           .catch(() => false));
       inviterId = stillIn ? sender : null;
     }
-    const sends: Promise<void>[] = [];
+    const sends: Promise<unknown>[] = [];
     if (inviterId) {
       sends.push(
         this.notificationService.notifyMembers(chapterId, [inviterId], {
