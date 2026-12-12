@@ -12,6 +12,10 @@
  * - it merged at least `MERGE_GRACE_MINUTES` ago, so GitHub's own close has
  *   had its turn first.
  *
+ * An issue a review filed for a Stitch pull request (#7758, stitch_reviews.issue) counts as one that pull request closes,
+ * since Stitch may rewrite the body's "Fixes" line on its next push. Such an issue is filed to triage, so it closes
+ * whether or not it is in review.
+ *
  * The act reads the issue from GitHub again before it closes anything
  * (github-act.ts `closeForMerge`), so a second pass, or GitHub closing it in
  * the meantime, closes nothing twice. Anything else stays open, and its page
@@ -37,16 +41,20 @@ export interface ToClose {
  * never takes a place in a pass.
  */
 export async function mergedToClose(db: Db, now: Date): Promise<ToClose[]> {
+  // The pull requests that close an issue: by their body's "Fixes", or by a Stitch review that filed it.
+  const closes = (p: string, i: string) =>
+    `(${p}.closes @> to_jsonb(array[${i}.number]) or exists (select 1 from console.stitch_reviews r where r.pull = ${p}.number and r.issue = ${i}.number and r.verdict is distinct from 'issue'))`;
+  const stitched = "exists (select 1 from console.stitch_reviews r where r.pull = p.number and r.issue = i.number and r.verdict is distinct from 'issue')";
   const { rows } = await db.query<{ issue: number; pull: number }>(
     "select i.number as issue, p.number as pull from console.github_items i " +
-      "join console.github_items p on p.is_pull and p.closes @> to_jsonb(array[i.number]) " +
+      `join console.github_items p on p.is_pull and ${closes("p", "i")} ` +
       "join console.github_pulls d on d.number = p.number and d.base_ref = 'main' " +
-      "where not i.is_pull and i.state = 'open' and i.labels @> '[{\"name\": \"in-review\"}]'::jsonb " +
+      `where not i.is_pull and i.state = 'open' and (i.labels @> '[{"name": "in-review"}]'::jsonb or ${stitched}) ` +
       "and not i.labels @> '[{\"name\": \"incident\"}]'::jsonb and not i.labels @> '[{\"name\": \"parked\"}]'::jsonb " +
       "and p.merged_at is not null and p.merged_at <= $1 " +
       // "Part of #12" (and not "part of #123"): the pull request did only some of it.
       "and coalesce(p.body, '') !~* ('\\mpart of\\s+#' || i.number::text || '\\M') " +
-      "and (select count(*) from console.github_items x where x.is_pull and x.closes @> to_jsonb(array[i.number])) = 1 " +
+      `and (select count(*) from console.github_items x where x.is_pull and ${closes("x", "i")}) = 1 ` +
       `order by p.merged_at limit ${PASS_MOST}`,
     [new Date(now.getTime() - MERGE_GRACE_MINUTES * 60_000)],
   );

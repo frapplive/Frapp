@@ -22,6 +22,7 @@
 
 import type { Db } from "./db.js";
 import { GithubRefused, isGone, type GithubApp } from "./github-app.js";
+import { laneOf, pinOnly, STITCH_LOGIN } from "./stitch-lanes.js";
 
 /** The most pull requests one pass reads. The rest wait for the next, the longest unread first. */
 export const DUE_AT_MOST = 40;
@@ -31,6 +32,34 @@ const FAILED_NAMES_MOST = 10;
 const PAGES_MOST = 5;
 /** The most pull requests whose read failed that are remembered for the next pass. */
 const OWED_AT_MOST = 200;
+/** A Stitch pull request's files are read a hundred at a time, this many times at most: GitHub lists no more than 3,000. */
+const FILE_PAGES_MOST = 30;
+
+/** `GET /pulls/{n}/files`, as far as it is read. */
+export interface GithubPullFile {
+  filename?: string | null;
+  /** Left out when the change is too large for GitHub to show. */
+  patch?: string | null;
+}
+
+/**
+ * What the console keeps of a Stitch pull request's files (#7758): its paths, the workflow files whose change only
+ * moves pins, and the lane they put it in (stitch-lanes.ts). `partial` when GitHub listed as many files as the
+ * console reads, so some may be missing: the lane is then never below Core.
+ */
+export function stitchFilesOf(files: readonly (GithubPullFile | null)[], partial: boolean) {
+  const paths: string[] = [];
+  const pins = new Set<string>();
+  for (const file of files) {
+    const path = typeof file?.filename === "string" ? file.filename.replaceAll("\u0000", "").slice(0, 500) : null;
+    if (!path) continue;
+    paths.push(path);
+    if (pinOnly(file?.patch)) pins.add(path);
+  }
+  const of = laneOf(paths, pins);
+  const lane = partial && of.lane === "fast" ? "core" : of.lane;
+  return { paths, pinOnly: [...pins], lane, deciding: of.deciding.slice(0, 50), groups: of.groups, partial };
+}
 
 /** `GET /pulls/{n}`, as far as it is read. */
 export interface GithubPull {
@@ -151,6 +180,9 @@ const DUE =
 
 interface Held {
   item_updated_at: Date | string;
+  author_login: string | null;
+  /** The head the Stitch row was read at, for a Stitch pull request; null when there is none. */
+  stitch_sha: string | null;
   head_sha: string | null;
   mergeable: boolean | null;
   mergeable_state: string | null;
@@ -200,6 +232,29 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
     return checksOf(runs);
   };
 
+  /**
+   * A Stitch pull request's files, read only when its head moved since they were last read (#7758): every other pull
+   * request costs no extra read. Stored with the lane they put it in.
+   */
+  const readStitch = async (number: number, sha: string): Promise<void> => {
+    const files: (GithubPullFile | null)[] = [];
+    let partial = false;
+    for (let page = 1; page <= FILE_PAGES_MOST; page += 1) {
+      const { body } = await app.get<unknown>(`/pulls/${number}/files?per_page=100&page=${page}`);
+      const got = Array.isArray(body) ? (body as (GithubPullFile | null)[]) : [];
+      files.push(...got);
+      if (got.length < 100) break;
+      if (page === FILE_PAGES_MOST) partial = true;
+    }
+    const kept = stitchFilesOf(files, partial);
+    await db.query(
+      "insert into console.stitch_pulls (number, head_sha, paths, pin_only, lane, deciding, groups, partial, read_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) " +
+        "on conflict (number) do update set head_sha = excluded.head_sha, paths = excluded.paths, pin_only = excluded.pin_only, lane = excluded.lane, " +
+        "deciding = excluded.deciding, groups = excluded.groups, partial = excluded.partial, read_at = excluded.read_at",
+      [number, sha, kept.paths, kept.pinOnly, kept.lane, kept.deciding, kept.groups, kept.partial, now()],
+    );
+  };
+
   /** Its reviews, oldest first as GitHub lists them, so the newest verdict of each reviewer is read last. */
   const readReviews = async (number: number): Promise<Review> => {
     const reviews: (GithubReview | null)[] = [];
@@ -219,7 +274,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
    */
   const read = async (number: number, light = false): Promise<string | null> => {
     const { rows } = await db.query<Held>(
-      "select i.updated_at as item_updated_at, p.head_sha, p.mergeable, p.mergeable_state, p.checks_total, p.checks_passed, p.checks_failed, p.checks_running, p.failed_checks, p.review " +
+      "select i.updated_at as item_updated_at, i.author_login, (select s.head_sha from console.stitch_pulls s where s.number = i.number) as stitch_sha, p.head_sha, p.mergeable, p.mergeable_state, p.checks_total, p.checks_passed, p.checks_failed, p.checks_running, p.failed_checks, p.review " +
         "from console.github_items i left join console.github_pulls p on p.number = i.number where i.number = $1 and i.is_pull and i.state = 'open'",
       [number],
     );
@@ -256,6 +311,13 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         review = await readReviews(number);
       } catch (error) {
         trouble ??= `Reviews were not read: ${refusal(error)}`;
+      }
+    }
+    if (held.author_login === STITCH_LOGIN && held.stitch_sha !== sha) {
+      try {
+        await readStitch(number, sha);
+      } catch (error) {
+        trouble ??= `Stitch files were not read: ${refusal(error)}`;
       }
     }
 

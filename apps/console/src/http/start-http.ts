@@ -58,6 +58,8 @@ import {
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { startFix } from "../fixes.js";
+import { refusalWords, type Acts } from "../github-act.js";
+import { startReview, stitchInput, turnIntoIssue } from "../stitch.js";
 import { pressesOn } from "../presses.js";
 import { chipOf, placedWords, WAITS_READ, workData, type MergedPull } from "./work-data.js";
 import { CARDS_MOST } from "./card-http.js";
@@ -100,6 +102,12 @@ export interface StartHost {
   openPulls(at: Date): Promise<{ pulls: readonly PullRow[]; fixes: ReadonlyMap<number, NonNullable<FixView>>; readAt: Date | null }>;
   /** Whether this GitHub account is the owner (home.ts `personFor`): a gap's row links to Work or Health › Access only for whoever it waits on. */
   isOwner(githubId: number): boolean;
+  /**
+   * What the Stitch track's presses need (#7758): the acts Turn into issue files and comments with (null while the console
+   * is not connected to GitHub), the presser's name as the tracker knows it, and a read of whether each account's login may
+   * write (stitch-record.ts `refreshWriters`). Left out, both presses are refused.
+   */
+  stitch?: { acts(): Pick<Acts, "createIssue" | "comment"> | null; askerName(session: Session): Promise<string>; refreshWriters(): Promise<unknown> };
 }
 
 /** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
@@ -254,7 +262,7 @@ export function createStartRoutes(host: StartHost) {
     ]);
     const waiting = waitingCut(new Set(cards.map((card) => card.issue)));
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
-    const titles = await titlesOf(waitedOn);
+    const [titles, stitch] = await Promise.all([titlesOf(waitedOn), stitchInput(db, open.pulls)]);
     return workData({
       now: at,
       owner,
@@ -274,6 +282,7 @@ export function createStartRoutes(host: StartHost) {
       titles,
       readAt: open.readAt,
       goes,
+      stitch,
     });
   }
 
@@ -440,6 +449,45 @@ export function createStartRoutes(host: StartHost) {
           // One Anthropic refused is on the page as a row: this person's newest test in that account.
           const row = await starts.lastTest(session, label, depth);
           await ended(request, response, back, "test_failed", row ? { start: row.id } : {}, 201);
+        }
+        return true;
+      }
+
+      // Review and Turn into issue on a Stitch pull request's row of Work (#7758): the press is the yes. JSON only, from the React page.
+      const stitching = posting ? /^\/pulls\/(\d{1,9})\/stitch-(review|issue)$/.exec(path) : null;
+      if (stitching) {
+        await host.requireCsrf(request, session);
+        const number = Number(stitching[1]);
+        const stitch = host.stitch;
+        if (!stitch) {
+          host.json(response, 503, { problem: "The console cannot start Stitch reviews here." });
+          return true;
+        }
+        try {
+          if (stitching[2] === "review") {
+            const placed = await startReview(db, queue, number, session, () => stitch.refreshWriters());
+            const notice = placed.already
+              ? `A review of #${number} was already ${placed.state === "started" ? "running" : "in line"}, so no second one was started.`
+              : placed.state === "started"
+                ? `Review of #${number} started in ${placed.started.account}.`
+                : `Review of #${number} waits in line${placed.reason ? `: ${placed.reason}` : "."}`;
+            host.json(response, 200, { notice });
+          } else {
+            const acts = stitch.acts();
+            if (!acts) {
+              host.json(response, 403, { problem: "The console is not connected to GitHub, so nothing can be filed from here." });
+              return true;
+            }
+            const filed = await turnIntoIssue(db, acts, number, { githubId: session.githubId, login: session.login, name: await stitch.askerName(session) }, now());
+            host.json(response, 200, { notice: filed.already ? `#${number} was already turned into #${filed.issue}.` : `Filed #${filed.issue} from #${number}, in triage.` });
+          }
+        } catch (error) {
+          if (error instanceof NotStarted) host.json(response, error.failed ? 502 : 409, { problem: error.message });
+          else if (error instanceof NotValid || error instanceof NotAllowed) host.json(response, 422, { problem: error.message });
+          else if (stitching[2] === "issue") {
+            host.log?.(JSON.stringify({ event: "write_failed", what: "stitch_issue", number, reason: (error as Error).message }));
+            host.json(response, 502, { problem: refusalWords(error) });
+          } else throw error;
         }
         return true;
       }

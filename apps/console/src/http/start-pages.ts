@@ -18,7 +18,7 @@ import { agentRow } from "./issue-agents.js";
 import { agoInline, emptyRow, escapeHtml, icon, post, startLead, status, type Symbol } from "./pages.js";
 
 /** Each kind of start in a word: on a start's row, here and on Starting agents (accounts-data.ts). */
-export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate", resume: "Resume", job: "Job" };
+export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate", resume: "Resume", job: "Job", review: "Review" };
 /** "Deep · " before a deep start's account (#7010); a standard start says nothing, as every start did before depths. */
 export const depthLead = (start: Pick<StartRow, "depth">) => (start.depth === "deep" ? "Deep · " : "");
 

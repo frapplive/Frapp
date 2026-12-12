@@ -36,6 +36,7 @@ import { NEW_DECISION_RULE } from "./go-rule.js";
 import { sessionIdIn } from "./session-key.js";
 import { SESSION_OF, WORK_NOT_OVER } from "./session-ties.js";
 import { STARTS_AN_HOUR } from "./settings.js";
+import { readWriters, recordReview, reviewFacts } from "./stitch-record.js";
 import { hasRoom, nextRoom, noRoomWords, paceKey, paceKind, readPacing, soonWords, type NoRoom, type Pace } from "./pacing.js";
 import { ACCOUNTS_PATH, GATEWAY_PATH, replaceHref, setupHref } from "../web/routes.js";
 
@@ -320,15 +321,15 @@ export type StartKind = (typeof START_KINDS)[number];
  * Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer
  * to a Hub message, a mechanical job on a pull request (fixes.ts), and a resume (#6887): a session that picks up the
  * work of one that stopped before a person answered its question (cards.ts `resume`). A job (#7584) is a run of one
- * of the console's scheduled jobs (job-list.ts), on no issue.
+ * of the console's scheduled jobs (job-list.ts), on no issue. A review (#7758) reviews one Stitch pull request (stitch.ts).
  */
-export type AnyKind = "test" | "answer" | "chore" | "investigate" | "resume" | "job" | StartKind;
+export type AnyKind = "test" | "answer" | "chore" | "investigate" | "resume" | "job" | "review" | StartKind;
 
 /** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
 export const kindWord = (kind: AnyKind) => (kind === "chore" ? "fix" : kind === "investigate" ? "investigation" : kind);
 
 /** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
-export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate" || kind === "resume" || kind === "job";
+export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate" || kind === "resume" || kind === "job" || kind === "review";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -491,6 +492,17 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     '1. Call check_in with state "working" and no issue. Read the skill at `.claude/skills/<skill>/SKILL.md` on main and do what it says. Make each tracker change through the console\'s tools where one exists (so it is logged), and through `gh api` only for what they have no tool for, as AGENTS.md § Work tracking says.',
     '2. When you are done: if you left a question on a card (`ask`) that a person has not answered, call check_in with state "waiting_for_review", so the card stays open for them (a "done" check-in withdraws it); otherwise call check_in with state "done". Then stop. Never check in "blocked" to wait for an answer: the run counts as stopped.',
     "The console records the run on the heartbeat issue itself: post no run record. Never merge, never touch production or secrets, start no agent, and never close or move an incident.",
+  ].join("\n"),
+  review: [
+    'This is a review start: a person pressed "Review" on a pull request Google\'s Stitch opened, and that press is the yes to review it, not to change it. There is no plan. The answer names the pull request ("pull"), the head commit to review ("head_sha"), its lane ("lane": fast or core), the paths that decided the lane ("deciding"), and the skills to load ("skills"). The lane rule is docs/ci-cd/stitch-review.md.',
+    '1. Call check_in with state "working" and the pull request as the issue. Call get_issue for it and read its description and comments. Fetch its head and diff it against main: `git fetch origin pull/<n>/head && git diff origin/main...FETCH_HEAD`. If the head is no longer "head_sha", review the new head and say so.',
+    "2. Read each skill named in \"skills\" at `.claude/skills/<skill>/SKILL.md` before you judge the diff.",
+    "3. Review it with `/diff-review` at the lane's depth: for fast, one pass of the diff (the review gate's single-agent round); for core, the full run, finders and verifiers. Run the tests of what it touches where you can. For core, also say whether it needs a staging check (realtime or stored data), and what that check is.",
+    "4. List the open pull requests (`gh api 'repos/frapplive/Frapp/pulls?state=open&per_page=100'`) and name any that touch the same screen (AGENTS.md § Autonomous PR lifecycle: its web page, its phone screen, the DTO and service behind it, its spec section).",
+    '5. For core, file the issue for the work with create_issue: a title naming the change (never the pull request\'s own title when it describes a weakness production still has), a body that links the pull request and says what the review found, `triage: true`. Its "Asked by:" line is written by the console. Then add "Fixes #<issue>" to the end of the pull request\'s body with `gh api -X PATCH repos/frapplive/Frapp/pulls/<n> -f body=...` (keep the body as it is otherwise).',
+    "6. Post your findings as ONE comment on the pull request with `gh api repos/frapplive/Frapp/issues/<n>/comments -f body=...`, so Stitch reads it: each finding with its file and line, what fails and how to fix it, and the overlaps from step 4. End the comment with the line `<!-- frapp-stitch-review sha=<head you reviewed> verdict=<clean|changes> -->`.",
+    '7. Call check_in with state "done", "verdict": "clean" when nothing needs changing, else "changes", and for core "filed": the issue you filed in step 5. Then stop.',
+    "Never approve, never queue, never merge, never push to a `stitch/` branch, never close the pull request, and change no file in the repository. If the account cannot comment on the pull request, call report_gap and stop.",
   ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
@@ -722,7 +734,7 @@ export interface StartAsk {
 }
 
 /** The kinds the start queue takes (queue.ts): every kind but a test. */
-export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate" | "resume" | "job";
+export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate" | "resume" | "job" | "review";
 
 /** A start asked of the start queue: a start, with what it waits for. */
 export interface QueueAsk extends StartAsk {
@@ -780,6 +792,11 @@ export interface StartSteps {
   branch?: string | null;
   /** For a build that took over one moved off its account (#7732): the start it came from. */
   moved_from?: number;
+  /** For a review (#7758): the head commit to review, its lane, the paths that decided it, and the skills to load. `pull` is its number. */
+  head_sha?: string | null;
+  lane?: string;
+  deciding?: string[];
+  skills?: string[];
 }
 
 /** What a job's agent reads with get_start (#7584): the kind's steps, then the job's own: its name and its skill. */
@@ -1325,8 +1342,11 @@ export function createStarts({
       }
       return named;
     }
+    // A review comments where Stitch reads it, and Stitch answers only people with write access (#7758): it goes only to an account whose login may write.
+    const writers = ask.kind === "review" ? await readWriters(from) : null;
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
     const startable = all.filter((account) => {
+      if (writers && !writers.has(account.login.toLowerCase())) return false;
       const facts = task(account);
       // A build moved off its account never goes back there (#7732).
       if (ask.avoid && account.githubId === ask.avoid.githubId && account.label === ask.avoid.label) return false;
@@ -1341,6 +1361,8 @@ export function createStarts({
             : "No Claude account can be started yet. A start address is stored in Settings.";
       // A resume hands over a person's answer (#6887): it waits in line until an account runs the current prompt, rather than being lost.
       // A build moved off its account (#7732) waits too: the one account it left may be the only one there is today.
+      // A review waits for an account whose login may write (#7758): the next press, or the daily read, may find one.
+      if (writers) throw noRoom(`No Claude account whose GitHub login may write to the repository can be started: Stitch answers only those. ${words}`);
       throw ask.kind === "resume" || ask.avoid ? noRoom(words) : new NotStarted(words);
     }
     const ready = startable.filter((account) => !limited(account) && (ask.kind === "test" || !notPickingUp(account)));
@@ -1424,6 +1446,7 @@ export function createStarts({
         if (rows.length) throw new NotStarted(`An answer was asked for that message in the last ${SAME_START_MINUTES} minutes.`);
       }
       if (ask.kind === "chore" && (ask.issue === null || !ask.job)) throw new NotStarted("A fix is started for one pull request, with its job.");
+      if (ask.kind === "review" && ask.issue === null) throw new NotStarted("A review is started for one Stitch pull request.");
       if (ask.kind === "investigate" && ask.issue === null) throw new NotStarted("An investigation is started for one incident.");
       if (ask.kind === "job" && (ask.issue !== null || !scheduledJobOf(ask.scheduledJob))) throw new NotStarted("A job is started for one of the console's scheduled jobs, and no issue.");
       let resumes: AnyKind | null = null;
@@ -1506,6 +1529,8 @@ export function createStarts({
         ],
       );
       const id = Number(made[0]?.id);
+      // A review is recorded on its pull request with the head and lane it was started for (#7758): its verdict lands on this row.
+      if (ask.kind === "review" && ask.issue !== null) await recordReview(tx, ask.issue, id, ask.by.login, now());
       // At most one resume per card: the card names its start, and a second start for it is refused here, in the same step.
       if (resumes) {
         const { rows: took } = await tx.query(`update console.agent_cards c set resume_start = $2 where c.id = $1 and not ${RESUME_HELD} returning c.id`, [ask.card, id]);
@@ -1721,7 +1746,7 @@ export function createStarts({
         // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
         // records nothing. No other reader of bound_session looks at these kinds.
         // A test records it too (#7010): its session's model is the first word on what a task runs on (health.ts `taskModels`).
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume" || row.kind === "job" || row.kind === "test") && session && session !== row.by_session && row.bound_session !== session) {
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "review" || row.kind === "resume" || row.kind === "job" || row.kind === "test") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
@@ -1746,6 +1771,7 @@ export function createStarts({
         const resumed = row.kind === "resume" && row.card !== null && row.resumes !== null && row.resumes_start !== null ? await resumeFacts(tx, Number(row.card), row.resumes, Number(row.resumes_start), row.issue, now()) : null;
         // A build that took over a moved one (#7732) carries its branch, and its pull request, to pick the work up from.
         const took = row.kind === "build" && row.moved_from !== null ? await movedFacts(tx, Number(row.moved_from)) : null;
+        const reviewed = row.kind === "review" && row.issue !== null ? await reviewFacts(tx, row.issue, id) : null;
         return {
           start: id,
           kind: row.kind,
@@ -1758,6 +1784,7 @@ export function createStarts({
           ...(resumed ? resumed.facts : {}),
           ...(took ?? {}),
           ...(job ? { scheduled_job: job.slug, skill: job.skill } : {}),
+          ...(reviewed ?? {}),
         };
       });
     },
