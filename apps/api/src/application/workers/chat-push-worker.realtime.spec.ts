@@ -109,6 +109,7 @@ interface ChannelStub {
 describe('ChatPushWorkerService — recipient filter over the Realtime payload path', () => {
   let service: ChatPushWorkerService;
   let notifyUser: jest.Mock;
+  let notifyMembers: jest.Mock;
   let findByChapter: jest.Mock;
   let findForUsers: jest.Mock;
   let getEffectivePermissions: jest.Mock;
@@ -225,11 +226,16 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
   }
 
   function notifiedUsers(): string[] {
-    return notifyUser.mock.calls.map((call) => call[0] as string);
+    return notifyMembers.mock.calls.flatMap((call) => call[1] as string[]);
   }
 
   beforeEach(async () => {
     notifyUser = jest.fn().mockResolvedValue(undefined);
+    notifyMembers = jest.fn(async (_chapterId: string, userIds: string[]) => ({
+      insertedUserIds: [...userIds],
+      preferenceSkippedUserIds: [],
+      failedUserIds: [],
+    }));
     // Defaulted, unlike a bare `jest.fn()`: without it a case that forgets
     // `setMembers` resolves `undefined`, `members.map()` throws, and the outer
     // try/catch swallows it — so a `not.toHaveBeenCalled()` assertion would
@@ -321,7 +327,10 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
           useValue: { channel: channelSpy, removeChannel },
         },
         { provide: MEMBER_REPOSITORY, useValue: { findByChapter } },
-        { provide: NotificationService, useValue: { notifyUser } },
+        {
+          provide: NotificationService,
+          useValue: { notifyUser, notifyMembers },
+        },
         {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
           useValue: { findForUsers },
@@ -626,6 +635,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
         mentions: [],
       });
 
+      expect(notifyMembers).not.toHaveBeenCalled();
       expect(notifyUser).not.toHaveBeenCalled();
     });
 
@@ -804,6 +814,7 @@ describe('ChatPushWorkerService — recipient filter over the Realtime payload p
         mentions: null,
       });
 
+      expect(notifyMembers).not.toHaveBeenCalled();
       expect(notifyUser).not.toHaveBeenCalled();
     });
   });

@@ -80,9 +80,16 @@ export interface SendToUserResult {
   invalidTokens: string[];
 }
 
+/** One recipient's devices and payload within a multi-recipient push batch. */
+export interface PushBatchEntry {
+  targets: PushTarget[];
+  payload: PushPayload;
+}
+
 export interface INotificationProvider {
   sendToUser(
     targets: PushTarget[],
     payload: PushPayload,
   ): Promise<SendToUserResult>;
+  sendBatch(entries: readonly PushBatchEntry[]): Promise<SendToUserResult>;
 }
