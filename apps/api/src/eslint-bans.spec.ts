@@ -57,6 +57,46 @@ function frappReports(
   return byLine;
 }
 
+/**
+ * Every `frapp/*` report for each `{ asPath, text }`, by line, from one ESLint
+ * process: `lintText` with each fixture's `filePath`, through the real
+ * config. Throws on a parse failure.
+ */
+function frappReportsBatch(
+  cases: Array<{ asPath: string; text: string }>,
+): Array<Map<number, string[]>> {
+  const script = `
+    const { ESLint } = require(${JSON.stringify(require.resolve('eslint'))});
+    let input = '';
+    process.stdin.on('data', (c) => (input += c));
+    process.stdin.on('end', async () => {
+      const eslint = new ESLint({ cwd: process.cwd() });
+      const out = [];
+      for (const { asPath, text } of JSON.parse(input)) {
+        const [result] = await eslint.lintText(text, { filePath: asPath });
+        out.push(result.messages);
+      }
+      process.stdout.write(JSON.stringify(out));
+    });`;
+  const run = spawnSync(process.execPath, ['-e', script], {
+    cwd: API_ROOT,
+    input: JSON.stringify(cases),
+    encoding: 'utf8',
+    maxBuffer: 1 << 26,
+  });
+  if (!run.stdout) throw new Error(`eslint produced no output: ${run.stderr}`);
+  return (JSON.parse(run.stdout) as LintMessage[][]).map((messages) => {
+    const fatal = messages.find((m) => m.fatal);
+    if (fatal) throw new Error(`fixture did not parse: ${fatal.message}`);
+    const byLine = new Map<number, string[]>();
+    for (const { ruleId, line } of messages) {
+      if (!ruleId?.startsWith('frapp/')) continue;
+      byLine.set(line, [...(byLine.get(line) ?? []), ruleId]);
+    }
+    return byLine;
+  });
+}
+
 const LOGGER_EXTRA = 'frapp/no-throwable-logger-extra';
 const WARN_STACK = 'frapp/no-logger-warn-stack';
 const COERCION = 'frapp/no-hand-rolled-error-coercion';
@@ -267,19 +307,36 @@ describe('frapp/* lint bans still fire (#3269)', () => {
     expect(rules).toContain(AUDIT_WRITER);
   });
 
-  it.each(ERRORS_MUST_FIRE)(
-    '%s fires in %s (#7760)',
-    (rule, asPath, text, line) => {
-      expect(frappReports(text, asPath).get(line) ?? []).toContain(rule);
-    },
-  );
+  describe('the errors bans (#7760)', () => {
+    // One ESLint process for every fixture: a typed lint run costs a second
+    // or more of memory and start-up each, and twenty of them beside the
+    // other suites starved CI's jest workers.
+    let fired: Array<Map<number, string[]>>;
+    let passed: Array<Map<number, string[]>>;
+    beforeAll(() => {
+      const all = frappReportsBatch([
+        ...ERRORS_MUST_FIRE.map(([, asPath, text]) => ({ asPath, text })),
+        ...ERRORS_MUST_PASS.map(([asPath, text]) => ({ asPath, text })),
+      ]);
+      fired = all.slice(0, ERRORS_MUST_FIRE.length);
+      passed = all.slice(ERRORS_MUST_FIRE.length);
+    });
 
-  it.each(ERRORS_MUST_PASS)(
-    'the errors bans leave %s alone: %s',
-    (asPath, text) => {
-      expect([...frappReports(text, asPath).values()].flat()).toEqual([]);
-    },
-  );
+    it('fire on every banned shape, in every scope they cover', () => {
+      const missed = ERRORS_MUST_FIRE.filter(
+        ([rule, , , line], i) => !(fired[i].get(line) ?? []).includes(rule),
+      ).map(([rule, asPath, text]) => `${rule} in ${asPath}: ${text}`);
+      expect(missed).toEqual([]);
+    });
+
+    it('leave the edge and legitimate files alone', () => {
+      const flagged = ERRORS_MUST_PASS.flatMap(([asPath, text], i) => {
+        const rules = [...passed[i].values()].flat();
+        return rules.length ? [`${asPath}: ${text} (${rules.join(', ')})`] : [];
+      });
+      expect(flagged).toEqual([]);
+    });
+  });
 });
 
 /**
