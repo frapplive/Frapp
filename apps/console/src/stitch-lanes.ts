@@ -25,7 +25,7 @@ export const LANE_WORD: Record<Lane, string> = { fast: "Fast", core: "Core", hol
 
 /** What a lane needs before a merge, in one line: the chip's title, and the doc's table. */
 export const LANE_NEEDS: Record<Lane, string> = {
-  fast: "One review pass and green checks.",
+  fast: "One review pass and green CI.",
   core: "A full /diff-review, an issue for the work, and a staging check when realtime or stored data is involved.",
   hold: "Never merged from Stitch: it becomes an issue for the team's own agents.",
 };
@@ -33,7 +33,20 @@ export const LANE_NEEDS: Record<Lane, string> = {
 /** The paths that are never merged from Stitch, by what they are. */
 export const HOLD_GLOBS: readonly { group: string; globs: readonly string[] }[] = [
   { group: "database", globs: ["supabase/**", "**/*.sql", "docs/ops/database/migrations/**", "scripts/pglite/**"] },
-  { group: "access", globs: ["apps/api/src/interface/guards/**", "apps/api/src/**/*guard*", "apps/api/src/**/*access*", "apps/api/src/**/*policy*", "apps/api/src/**/*rls*", "apps/api/src/**/auth/**"] },
+  {
+    group: "access",
+    globs: [
+      "apps/api/src/interface/guards/**",
+      "apps/api/src/**/*guard*",
+      "apps/api/src/**/*access*",
+      "apps/api/src/**/*policy*",
+      "apps/api/src/**/*rls*",
+      "apps/api/src/**/auth/**",
+      "apps/api/src/**/*permission*",
+      "apps/api/src/**/*role-tier*",
+      "apps/api/src/**/*tenant*",
+    ],
+  },
   { group: "billing", globs: ["apps/api/src/**/billing/**", "**/*stripe*"] },
   { group: "legacy screens", globs: ["apps/web/app/**", "apps/web/components/**", "apps/mobile/app/**", "apps/mobile/components/**"] },
   { group: "new-look screens", globs: ["apps/web/frapp/**", "apps/mobile/frapp/**", "spec/ui/**"] },
@@ -81,18 +94,24 @@ const groupOf = (path: string, groups: ReturnType<typeof compiled>) => groups.fi
 
 /**
  * Whether a workflow file's patch only moves action pins: every added or removed line is a `uses:` line (a trailing
- * `# v4.2.1` comment allowed). A patch GitHub left out (a file too large to show) is not pin-only.
+ * `# v4.2.1` comment allowed), and the actions removed are the actions added, each as many times, so only their refs
+ * moved. A new step, a dropped one, or one action swapped for another (`someone-else/checkout@main`) is not a pin move.
+ * A patch GitHub left out (a file too large to show) is not pin-only.
  */
 export function pinOnly(patch: string | null | undefined): boolean {
   if (!patch) return false;
+  const moved = new Map<string, number>();
   let changed = 0;
   for (const line of patch.split("\n")) {
     if (line.startsWith("@@") || line.startsWith("+++") || line.startsWith("---") || line.startsWith("\\")) continue;
     if (!line.startsWith("+") && !line.startsWith("-")) continue;
-    if (!/^\s*(?:-\s+)?uses:\s*[\w./-]+@[\w.-]+\s*(?:#.*)?$/.test(line.slice(1))) return false;
+    const found = /^\s*(?:-\s+)?uses:\s*([\w./-]+)@[\w.-]+\s*(?:#.*)?$/.exec(line.slice(1));
+    if (!found) return false;
+    const action = found[1]!.toLowerCase();
+    moved.set(action, (moved.get(action) ?? 0) + (line.startsWith("+") ? 1 : -1));
     changed += 1;
   }
-  return changed > 0;
+  return changed > 0 && [...moved.values()].every((count) => count === 0);
 }
 
 /** One path's lane, and the group of globs that decided it ("unnamed" for a path no rule names, which is Core). */

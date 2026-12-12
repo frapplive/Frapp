@@ -494,10 +494,10 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "The console records the run on the heartbeat issue itself: post no run record. Never merge, never touch production or secrets, start no agent, and never close or move an incident.",
   ].join("\n"),
   review: [
-    'This is a review start: a person pressed "Review" on a pull request Google\'s Stitch opened, and that press is the yes to review it, not to change it. There is no plan. The answer names the pull request ("pull"), the head commit to review ("head_sha"), its lane ("lane": fast or core), the paths that decided the lane ("deciding"), and the skills to load ("skills"). The lane rule is docs/ci-cd/stitch-review.md.',
+    'This is a review start: a person pressed "Review" on a pull request Google\'s Stitch opened, and that press is the yes to review it, not to change it. There is no plan. The answer names the pull request ("pull"), the head commit to review ("head_sha"), its lane ("lane": fast or core), the paths that decided the lane ("deciding"), and the skills to load ("skills"). The lane rules are apps/console/src/stitch-lanes.ts, explained in docs/ci-cd/stitch-review.md.',
     '1. Call check_in with state "working" and the pull request as the issue. Call get_issue for it and read its description and comments. Fetch its head and diff it against main: `git fetch origin pull/<n>/head && git diff origin/main...FETCH_HEAD`. If the head is no longer "head_sha", review the new head and say so.',
     "2. Read each skill named in \"skills\" at `.claude/skills/<skill>/SKILL.md` before you judge the diff.",
-    "3. Review it with `/diff-review` at the lane's depth: for fast, one pass of the diff (the review gate's single-agent round); for core, the full run, finders and verifiers. Run the tests of what it touches where you can. For core, also say whether it needs a staging check (realtime or stored data), and what that check is.",
+    "3. Review it with `/diff-review` at the lane's depth: for fast, one pass of the diff (the review gate's single-agent round); for core, the full run, finders and verifiers. Read only: never run, install, build or test the pull request's code, and tell every finder so (no worktree finder that checks it out to run tests). Its author is outside the team, and this session holds the team's credentials (fixes.ts: an outside pull request's code is never run from one press). Judge its tests by reading them. For core, also say whether it needs a staging check (realtime or stored data), and what that check is.",
     "4. List the open pull requests (`gh api 'repos/frapplive/Frapp/pulls?state=open&per_page=100'`) and name any that touch the same screen (AGENTS.md § Autonomous PR lifecycle: its web page, its phone screen, the DTO and service behind it, its spec section).",
     '5. For core, file the issue for the work with create_issue: a title naming the change (never the pull request\'s own title when it describes a weakness production still has), a body that links the pull request and says what the review found, `triage: true`. Its "Asked by:" line is written by the console. Then add "Fixes #<issue>" to the end of the pull request\'s body with `gh api -X PATCH repos/frapplive/Frapp/pulls/<n> -f body=...` (keep the body as it is otherwise).',
     "6. Post your findings as ONE comment on the pull request with `gh api repos/frapplive/Frapp/issues/<n>/comments -f body=...`, so Stitch reads it: each finding with its file and line, what fails and how to fix it, and the overlaps from step 4. End the comment with the line `<!-- frapp-stitch-review sha=<head you reviewed> verdict=<clean|changes> -->`.",
@@ -1361,7 +1361,7 @@ export function createStarts({
             : "No Claude account can be started yet. A start address is stored in Settings.";
       // A resume hands over a person's answer (#6887): it waits in line until an account runs the current prompt, rather than being lost.
       // A build moved off its account (#7732) waits too: the one account it left may be the only one there is today.
-      // A review waits for an account whose login may write (#7758): the next press, or the daily read, may find one.
+      // A review waits for an account whose login may write (#7758): the next Review press reads who may write again.
       if (writers) throw noRoom(`No Claude account whose GitHub login may write to the repository can be started: Stitch answers only those. ${words}`);
       throw ask.kind === "resume" || ask.avoid ? noRoom(words) : new NotStarted(words);
     }
@@ -1714,9 +1714,10 @@ export function createStarts({
           if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // An investigation's session is the only one that posts a plan on its incident, so it is bound the same way (#7059).
-        if (row.kind === "investigate") {
+        // A Stitch review is bound the same way (#7758): only its own session's verdict and filed issue are kept, and a filed issue closes on the merge.
+        if (row.kind === "investigate" || row.kind === "review") {
           // Unbound, its finding could never be posted (post_plan on an incident takes only the bound session), so it is refused now, not at the end.
-          if (!session) throw new NotValid("This call carries no session, so it cannot take an investigation. Start the connection again.");
+          if (!session) throw new NotValid(`This call carries no session, so it cannot take ${row.kind === "review" ? "a review" : "an investigation"}. Start the connection again.`);
           // Sessions are told apart by the `session_…` id their checked-in links carry, as the queue's tie does (queue.ts
           // OTHER_SESSION): a console session id changes when its MCP connection starts over, a Claude session's id does not.
           const { rows: links } = await tx.query<{ id: string; link: string | null }>(
@@ -1746,7 +1747,7 @@ export function createStarts({
         // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
         // records nothing. No other reader of bound_session looks at these kinds.
         // A test records it too (#7010): its session's model is the first word on what a task runs on (health.ts `taskModels`).
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "review" || row.kind === "resume" || row.kind === "job" || row.kind === "test") && session && session !== row.by_session && row.bound_session !== session) {
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume" || row.kind === "job" || row.kind === "test") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.

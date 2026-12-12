@@ -297,6 +297,10 @@ describe("a Stitch pull request's files (#7758)", () => {
     expect((await github.db.query<{ lane: string }>("select lane from console.stitch_pulls where number = 50")).rows[0]?.lane).toBe("hold");
   });
 
+  it("count a renamed file's old path, so moving a held file out of its folder is still held", () => {
+    expect(stitchFilesOf([{ filename: "apps/api/src/util/chapter-check.ts", previous_filename: "apps/api/src/interface/guards/chapter.guard.ts" }], false)).toMatchObject({ lane: "hold", groups: ["access"] });
+  });
+
   it("are never Fast when GitHub listed more than the console reads", () => {
     expect(stitchFilesOf([{ filename: "docs/a.md" }], false).lane).toBe("fast");
     expect(stitchFilesOf([{ filename: "docs/a.md" }], true).lane).toBe("core");

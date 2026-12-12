@@ -5,8 +5,8 @@
  */
 
 import type { Db } from "./db.js";
-import { SESSION_OF } from "./session-ties.js";
-import { LANES, skillsFor, type Lane } from "./stitch-lanes.js";
+import { LANES, skillsFor, STITCH_LOGIN, type Lane } from "./stitch-lanes.js";
+import { item } from "./work.js";
 
 /** How long whether a login may write is trusted before it is read from GitHub again. */
 export const WRITERS_HOURS = 24;
@@ -100,12 +100,13 @@ export const VERDICTS = ["clean", "changes"] as const;
 export type Verdict = (typeof VERDICTS)[number];
 
 /**
- * The review start this session is tied to (session-ties.ts `SESSION_OF`), the newest: what check_in's `verdict` and
- * `filed` are kept on. Null when the session is no review's, so check_in refuses them.
+ * The review start this session took with get_start (bound to it alone, as an investigation is: starts.ts `steps`), the
+ * newest: what check_in's `verdict` and `filed` are kept on. Null when the session took no review, so check_in refuses
+ * them. Not the looser ties a slot is freed by: a person's own chat checked in on the pull request is not its review.
  */
 export async function reviewStartOf(db: Db, session: string): Promise<number | null> {
   const { rows } = await db.query<{ id: string | number }>(
-    `select s.id from console.agent_starts s join console.agent_sessions g on g.id = $1 and ${SESSION_OF} where s.kind = 'review' order by s.id desc limit 1`,
+    "select s.id from console.agent_starts s where s.kind = 'review' and s.bound_session = $1 order by s.id desc limit 1",
     [session],
   );
   return rows[0] ? Number(rows[0].id) : null;
@@ -140,4 +141,21 @@ export async function recordVerdict(db: Db, start: number, said: { verdict?: Ver
     "update console.stitch_reviews set verdict = coalesce($2, verdict), verdict_at = case when $2::text is null then verdict_at else $4::timestamptz end, issue = coalesce($3, issue) where start_id = $1",
     [start, said.verdict ?? null, said.filed ?? null, at],
   );
+}
+
+/**
+ * Why no review starts on this pull request, as a sentence, or null when one may: it is an open Stitch pull request
+ * whose files the console has read, and its lane is not Hold. Read at the press and again when its row reaches the top
+ * of the line (queue.ts `noLonger`).
+ */
+export async function reviewRefusal(db: Db, number: number): Promise<string | null> {
+  const found = await item(db, number);
+  if (!found?.isPull) return `#${number} is not a pull request the console holds.`;
+  if (found.state === "merged" || found.state === "closed") return `#${number} is ${found.state === "merged" ? "merged" : "closed"}.`;
+  const { rows } = await db.query<{ author_login: string | null }>("select author_login from console.github_items where number = $1", [number]);
+  if (rows[0]?.author_login !== STITCH_LOGIN) return `#${number} was not opened by Stitch: the Review press is only for Stitch's pull requests.`;
+  const held = (await stitchPulls(db, [number])).get(number);
+  if (!held) return `The console has not read #${number}'s files yet, so its lane is not known. It reads them within a few minutes.`;
+  if (held.lane === "hold") return `#${number} is in the Hold lane (${held.groups.join(", ")}): it is never merged from Stitch. Turn it into an issue instead.`;
+  return null;
 }

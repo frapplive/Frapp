@@ -38,6 +38,8 @@ create table console.stitch_reviews (
 );
 create index stitch_reviews_pull on console.stitch_reviews (pull, created_at desc);
 create unique index stitch_reviews_start on console.stitch_reviews (start_id) where start_id is not null;
+-- One Turn into issue per pull request: a second press racing the first finds its issue (stitch.ts `turnIntoIssue`).
+create unique index stitch_reviews_one_issue on console.stitch_reviews (pull) where verdict = 'issue';
 alter table console.stitch_reviews enable row level security;
 revoke all on console.stitch_reviews from public;
 

@@ -47,7 +47,7 @@ import { answerLine, cardView, resumeLine, saidOf } from "./card-data.js";
 import { agoInline } from "./pages.js";
 import { count, ordinal } from "./text.js";
 import type { Placed } from "../starts.js";
-import { STITCH_LOGIN, stitchRows, type StitchInput } from "../stitch.js";
+import { STITCH_LOGIN, STOP_WORD, stitchRows, type StitchInput } from "../stitch.js";
 
 export const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
 
@@ -133,7 +133,6 @@ export const WORK_SYMBOL_WORD: Record<WorkSymbol, string> = {
   agent: "Agent working",
 };
 
-const STOP_WORD: Record<StopState, string> = { done: "done", now: "now", yours: "waits on you", broken: "broken", ahead: "ahead" };
 
 /** One piece of work, as its sources are gathered before it becomes a row. */
 export interface Piece {
@@ -620,14 +619,18 @@ function answeredRow(card: Card, now: Date): WorkRow {
 
 /** `GET /work.json`: every piece of work in its section, with every word it shows. */
 export function workData(whole: WorkInput): WorkData {
-  // A Stitch pull request, and a review in line or running on one, is a row of the Stitch section alone (#7758).
+  // A Stitch pull request, and a review in line or running on one, is a row of the Stitch section alone (#7758). A review
+  // goes to the front of the line, so the places Up next numbers are counted without the reviews ahead of them.
+  const reviewPlaces = whole.line.flatMap((row) => (row.kind === "review" && row.place !== null ? [row.place] : []));
   const input: WorkInput = {
     ...whole,
     pulls: whole.pulls.filter((pull) => pull.author !== STITCH_LOGIN),
-    line: whole.line.filter((row) => row.kind !== "review"),
+    line: whole.line
+      .filter((row) => row.kind !== "review")
+      .map((row) => (row.place !== null && reviewPlaces.some((place) => place < (row.place as number)) ? { ...row, place: row.place - reviewPlaces.filter((place) => place < (row.place as number)).length } : row)),
     running: whole.running.filter((start) => start.start.kind !== "review"),
   };
-  const stitch = stitchRows(whole.pulls, whole.stitch ?? { held: new Map(), reviews: new Map() }, { line: whole.line, running: whole.running.map((one) => one.start) }, whole.owner, whole.now);
+  const stitch = stitchRows(whole.pulls, whole.stitch ?? { held: new Map(), reviews: new Map() }, { line: whole.line, running: whole.running.map((one) => one.start) }, whole.owner, whole.now, whole.reader);
   const pieces = new Map<string, Piece>();
   const take = (key: string, number: number | null, isPull: boolean) => {
     const found = pieces.get(key);

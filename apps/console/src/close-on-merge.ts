@@ -41,24 +41,41 @@ export interface ToClose {
  * never takes a place in a pass.
  */
 export async function mergedToClose(db: Db, now: Date): Promise<ToClose[]> {
-  // The pull requests that close an issue: by their body's "Fixes", or by a Stitch review that filed it.
-  const closes = (p: string, i: string) =>
-    `(${p}.closes @> to_jsonb(array[${i}.number]) or exists (select 1 from console.stitch_reviews r where r.pull = ${p}.number and r.issue = ${i}.number and r.verdict is distinct from 'issue'))`;
-  const stitched = "exists (select 1 from console.stitch_reviews r where r.pull = p.number and r.issue = i.number and r.verdict is distinct from 'issue')";
-  const { rows } = await db.query<{ issue: number; pull: number }>(
-    "select i.number as issue, p.number as pull from console.github_items i " +
-      `join console.github_items p on p.is_pull and ${closes("p", "i")} ` +
+  const since = new Date(now.getTime() - MERGE_GRACE_MINUTES * 60_000);
+  // Two narrow reads rather than one join that OR's them: each starts from the few rows that can match (issues in review;
+  // Stitch reviews that filed an issue), so neither pairs every open issue with every merged pull request.
+  const { rows } = await db.query<{ issue: number; pull: number; merged_at: Date | string }>(
+    "select i.number as issue, p.number as pull, p.merged_at from console.github_items i " +
+      "join console.github_items p on p.is_pull and p.closes @> to_jsonb(array[i.number]) " +
       "join console.github_pulls d on d.number = p.number and d.base_ref = 'main' " +
-      `where not i.is_pull and i.state = 'open' and (i.labels @> '[{"name": "in-review"}]'::jsonb or ${stitched}) ` +
+      "where not i.is_pull and i.state = 'open' and i.labels @> '[{\"name\": \"in-review\"}]'::jsonb " +
       "and not i.labels @> '[{\"name\": \"incident\"}]'::jsonb and not i.labels @> '[{\"name\": \"parked\"}]'::jsonb " +
       "and p.merged_at is not null and p.merged_at <= $1 " +
       // "Part of #12" (and not "part of #123"): the pull request did only some of it.
       "and coalesce(p.body, '') !~* ('\\mpart of\\s+#' || i.number::text || '\\M') " +
-      `and (select count(*) from console.github_items x where x.is_pull and ${closes("x", "i")}) = 1 ` +
+      "and (select count(*) from console.github_items x where x.is_pull and x.closes @> to_jsonb(array[i.number])) = 1 " +
       `order by p.merged_at limit ${PASS_MOST}`,
-    [new Date(now.getTime() - MERGE_GRACE_MINUTES * 60_000)],
+    [since],
   );
-  return rows.map(({ issue, pull }) => ({ issue, pull }));
+  // An issue a Stitch review filed for its pull request (#7758) closes on that merge, in review or not (it was filed to
+  // triage), when no other pull request says it closes it.
+  const { rows: stitched } = await db.query<{ issue: number; pull: number; merged_at: Date | string }>(
+    "select i.number as issue, p.number as pull, p.merged_at from console.stitch_reviews r " +
+      "join console.github_items i on i.number = r.issue and not i.is_pull and i.state = 'open' " +
+      "join console.github_items p on p.number = r.pull and p.is_pull and p.merged_at is not null and p.merged_at <= $1 " +
+      "join console.github_pulls d on d.number = p.number and d.base_ref = 'main' " +
+      "where r.issue is not null and r.verdict is distinct from 'issue' " +
+      "and not i.labels @> '[{\"name\": \"incident\"}]'::jsonb and not i.labels @> '[{\"name\": \"parked\"}]'::jsonb " +
+      "and not exists (select 1 from console.github_items x where x.is_pull and x.number <> p.number and x.closes @> to_jsonb(array[i.number])) " +
+      `order by p.merged_at limit ${PASS_MOST}`,
+    [since],
+  );
+  const seen = new Set<number>();
+  return [...rows, ...stitched]
+    .sort((a, b) => new Date(a.merged_at).getTime() - new Date(b.merged_at).getTime())
+    .filter((row) => !seen.has(row.issue) && (seen.add(row.issue), true))
+    .slice(0, PASS_MOST)
+    .map(({ issue, pull }) => ({ issue, pull }));
 }
 
 /** One pass: closes what `mergedToClose` names. Returns the issues it closed. One that fails is logged and left for the next pass. */

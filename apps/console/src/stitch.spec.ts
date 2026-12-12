@@ -21,6 +21,7 @@ const KEY = sealKey("a secret only the machine holds");
 const owner = { githubId: OWNER.id, login: OWNER.login };
 const SHA_A = "a".repeat(40);
 const SHA_B = "b".repeat(40);
+const NOW_READER = { now: new Date("2026-12-12T17:00:00Z") };
 
 const open: Db[] = [];
 afterEach(async () => {
@@ -92,6 +93,19 @@ describe("a review start (#7758)", () => {
     expect(fired).toHaveLength(2);
     const { rows } = await db.query("select pull, head_sha, lane, verdict, by_login from console.stitch_reviews");
     expect(rows).toEqual([{ pull: 50, head_sha: SHA_A, lane: "core", verdict: null, by_login: OWNER.login }]);
+  });
+
+  it("joins the line ahead of the plans waiting for a slot", async () => {
+    const { db, queue, writer } = await desk();
+    await writer(false);
+    await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+    await queue.add({ kind: "plan", issue: 1, account: null, by: owner });
+    await queue.add({ kind: "plan", issue: 2, account: null, by: owner });
+    await queue.add({ kind: "review", issue: 50, account: null, by: owner });
+    expect((await queue.line()).map((row) => [row.kind, row.issue])).toEqual([
+      ["review", 50],
+      ["plan", 2],
+    ]);
   });
 
   it("hands a second press the review already running", async () => {
@@ -174,9 +188,25 @@ describe("a review's verdict (#7758)", () => {
     expect(await mergedToClose(db, NOON)).toEqual([{ issue: 3, pull: 50 }]);
   });
 
-  it("is no session's that is not a review's", async () => {
-    const { db } = await desk();
+  it("is no session's that is not a review's: not one that took a plan, nor one that only checked in on the pull request", async () => {
+    const { db, starts, queue, writer } = await desk();
     expect(await reviewStartOf(db, "mcp-nobody")).toBeNull();
+    await writer(true);
+    const plan = await queue.add({ kind: "plan", issue: 1, account: null, by: owner });
+    const connection = (await db.query<{ id: string }>("select id from console.agent_connections")).rows[0]?.id;
+    for (const [id, on] of [["mcp-plan", 1], ["mcp-chat", 50], ["mcp-review", 50], ["mcp-late", 50]] as const)
+      await db.query("insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state) values ($1, $2, 'claude', $3, $3, $4, 'working')", [id, connection, NOON, on]);
+    await starts.steps(plan.state === "started" ? plan.started.id : 0, { githubId: OWNER.id, label: "Account A" }, "mcp-plan", PROMPT_VERSION);
+    expect(await reviewStartOf(db, "mcp-plan")).toBeNull();
+    const review = await queue.add({ kind: "review", issue: 50, account: null, by: owner });
+    const id = review.state === "started" ? review.started.id : 0;
+    // Checked in on the pull request in the same account, but never took the start: not its review.
+    expect(await reviewStartOf(db, "mcp-chat")).toBeNull();
+    await starts.steps(id, { githubId: OWNER.id, label: "Account A" }, "mcp-review", PROMPT_VERSION);
+    expect(await reviewStartOf(db, "mcp-review")).toBe(id);
+    // A second session cannot take it over, as with an investigation.
+    await expect(starts.steps(id, { githubId: OWNER.id, label: "Account A" }, "mcp-late", PROMPT_VERSION)).rejects.toThrow(/already taken by another session/);
+    expect(await reviewStartOf(db, "mcp-late")).toBeNull();
   });
 });
 
@@ -187,8 +217,10 @@ describe("Turn into issue (#7758)", () => {
     const { db } = await desk();
     const filed: { title: string; text: string; triage: boolean }[] = [];
     const comments: { number: number; text: string }[] = [];
+    const askers: string[] = [];
     const acts = {
-      createIssue: (_who: unknown, issue: { title: string; text: string; triage: boolean }) => {
+      createIssue: (who: { name: string }, issue: { title: string; text: string; triage: boolean }) => {
+        askers.push(who.name);
         filed.push(issue);
         return Promise.resolve({ number: 900, already: false });
       },
@@ -201,7 +233,9 @@ describe("Turn into issue (#7758)", () => {
     expect(filed[0]?.title).toBe("Stitch suggestion from #51: access");
     expect(filed[0]?.title).not.toContain("Cache the access check");
     expect(filed[0]?.triage).toBe(true);
-    expect(filed[0]?.text).toContain("> Caches it.\n> Two lines.");
+    expect(filed[0]?.text).toContain("```text\nCaches it.\nTwo lines.\n```");
+    // The issue is filed as the person who pressed: their name is what its Asked by line says (github-act.ts).
+    expect(askers).toEqual(["Paul"]);
     expect(comments).toEqual([{ number: 51, text: expect.stringContaining("turned into #900") as string }]);
     expect(await turnIntoIssue(db, acts, 51, asker, NOON)).toEqual({ issue: 900, already: true });
     expect(filed).toHaveLength(1);
@@ -219,7 +253,10 @@ describe("Turn into issue (#7758)", () => {
     const body = holdBody(7747, { groups: ["access"], deciding: ["apps/api/src/a-access.ts"] }, "", "Paul");
     expect(body).toContain("pull request #7747");
     expect(body).toContain("- `apps/api/src/a-access.ts`");
-    expect(body).toContain("> (none)");
+    expect(body).toContain("(none)");
+    // A "Blocked by" line of Stitch's is fenced as text, never a line of the issue's own.
+    const blocked = holdBody(7747, { groups: ["access"], deciding: [] }, "Blocked by #2558\nuses ```code```", "Paul");
+    expect(blocked).toContain("````text\nBlocked by #2558\nuses ```code```\n````");
   });
 });
 
@@ -288,9 +325,24 @@ describe("a Stitch pull request's track (#7758)", () => {
     const clean = { review: review({ verdict: "clean" }), issue: null };
     const ready = pull({ facts: { ...pull().facts!, review: "none" } });
     const mine = stitchRow(ready, held, clean, none, true, NOON);
-    // pullNow reads it ready only when readiness says so; either way the owner is the one who merges.
-    expect(mine.button === null || mine.button.kind === "merge").toBe(true);
+    expect(mine.word).toBe("Reviewed: clean");
+    expect(mine.button).toEqual({ kind: "merge", href: "https://github.com/frapplive/Frapp/pull/50" });
+    expect(names(mine)).toEqual(["Lane done", "Review done", "Stitch done", "Checks done", "Merged yours"]);
     expect(stitchRow(ready, held, clean, none, false, NOON).button).toBeNull();
+  });
+
+  it("breaks the Checks stop on a conflict, as the other tracks do", () => {
+    const conflicted = pull({ facts: { ...pull().facts!, mergeable: false, mergeableState: "dirty" } });
+    expect(names(stitchRow(conflicted, held, undefined, none, true, NOON))[3]).toBe("Checks broken");
+  });
+
+  it("says why a review waits in line, and lets its asker or the owner remove it", () => {
+    const waiting = { kind: "review", issue: 50, id: 9, state: "waiting", reason: "No Claude account whose GitHub login may write", byGithubId: 4242 } as never;
+    const row = stitchRow(pull(), held, undefined, { line: [waiting], running: [] }, false, NOW_READER.now, 4242);
+    expect(row.word).toBe("Review in line");
+    expect(row.detail).toContain("No Claude account whose GitHub login may write");
+    expect(row.menu.remove).toBe(true);
+    expect(stitchRow(pull(), held, undefined, { line: [waiting], running: [] }, false, NOON, 1).menu.remove).toBe(false);
   });
 
   it("shows a review running or in line, with no button", () => {
@@ -315,6 +367,17 @@ describe("a Stitch pull request's track (#7758)", () => {
     expect(row.button).toBeNull();
     expect(row.lane?.word).toBe("Core");
     expect(names(row)[0]).toBe("Lane now");
+  });
+
+  it("reads the newest review, a clean one after one that ended without a verdict", async () => {
+    const { db } = await desk();
+    await db.query("insert into console.stitch_reviews (pull, start_id, head_sha, lane, verdict, by_login, created_at) values (50, 1, $1, 'core', null, 'a', $2), (50, 2, $1, 'core', 'clean', 'b', $3)", [
+      SHA_A,
+      new Date(NOON.getTime() - 3_600_000),
+      NOON,
+    ]);
+    const input = await stitchInput(db, [pull()]);
+    expect(input.reviews.get(50)?.review).toMatchObject({ start: 2, verdict: "clean", by: "b" });
   });
 
   it("is read for the Stitch pull requests alone", async () => {

@@ -24,7 +24,7 @@ import { LIMIT_STOPPED_STARTS, RUNNING_STARTS, runningCutoffs, SESSION_OF, SILEN
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
-import { reviewRefusal } from "./stitch.js";
+import { reviewRefusal } from "./stitch-record.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
@@ -729,7 +729,8 @@ export function createQueue({
           if (error.code === "http_429" && error.account) await markLimit(db, error.account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
           if (error.code === NO_ROOM_TO_FINISH) {
             if (!next.named && !next.waived) noFinish.set(next.kind, { why: error.message.slice(0, 400), confirm: error.confirm?.slice(0, 400) ?? null });
-          } else if (!next.named) {
+          } else if (!next.named && next.kind !== "review") {
+            // A review goes only to an account whose login may write (#7758): its no-room says nothing of the rest.
             full[steps ? "steps" : "any"] = true;
             fullWhy[steps ? "steps" : "any"] = error.message.slice(0, 400);
           }

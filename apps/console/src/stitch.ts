@@ -15,11 +15,14 @@
 
 import type { Asker, Acts } from "./github-act.js";
 import type { Db } from "./db.js";
-import { pullNow } from "./facts.js";
+import { conflictsOf, pullNow } from "./facts.js";
+import { agoInline } from "./http/pages.js";
 import { githubUrl } from "./github.js";
 import { NotStarted, type Placed, type QueueAsk } from "./starts.js";
 import { LANE_NEEDS, LANE_WORD, STITCH_LOGIN, type Lane } from "./stitch-lanes.js";
-import { stitchPulls, type StitchPull, type Verdict } from "./stitch-record.js";
+import { reviewRefusal, stitchPulls, type StitchPull, type Verdict } from "./stitch-record.js";
+
+export { reviewRefusal };
 import { item, type PullRow } from "./work.js";
 import type { QueueRow, RunningStart } from "./queue.js";
 import type { StopState, WorkButton, WorkRow, WorkSymbol } from "../web/routes.js";
@@ -44,8 +47,9 @@ export async function stitchReviews(db: Db, pulls: readonly number[]): Promise<M
   const out = new Map<number, { review: StitchReview | null; issue: number | null }>();
   if (!pulls.length) return out;
   const { rows } = await db.query<{ pull: number; start_id: string | number | null; head_sha: string | null; lane: Lane; verdict: StitchReview["verdict"]; issue: number | null; by_login: string; created_at: Date | string }>(
-    "select distinct on (pull, verdict = 'issue') pull, start_id, head_sha, lane, verdict, issue, by_login, created_at from console.stitch_reviews " +
-      "where pull = any($1::int[]) order by pull, verdict = 'issue', created_at desc, id desc",
+    // `is not distinct from`, never `=`: a review with no verdict yet is a review, not a third group of its own.
+    "select distinct on (pull, verdict is not distinct from 'issue') pull, start_id, head_sha, lane, verdict, issue, by_login, created_at from console.stitch_reviews " +
+      "where pull = any($1::int[]) order by pull, verdict is not distinct from 'issue', created_at desc, id desc",
     [[...pulls]],
   );
   for (const row of rows) {
@@ -80,23 +84,6 @@ export interface StitchInput {
 }
 
 /**
- * Why no review starts on this pull request, as a sentence, or null when one may: it is an open Stitch pull request
- * whose files the console has read, and its lane is not Hold. Read at the press and again when its row reaches the top
- * of the line (queue.ts `noLonger`).
- */
-export async function reviewRefusal(db: Db, number: number): Promise<string | null> {
-  const found = await item(db, number);
-  if (!found?.isPull) return `#${number} is not a pull request the console holds.`;
-  if (found.state === "merged" || found.state === "closed") return `#${number} is ${found.state === "merged" ? "merged" : "closed"}.`;
-  const { rows } = await db.query<{ author_login: string | null }>("select author_login from console.github_items where number = $1", [number]);
-  if (rows[0]?.author_login !== STITCH_LOGIN) return `#${number} was not opened by Stitch: the Review press is only for Stitch's pull requests.`;
-  const held = (await stitchPulls(db, [number])).get(number);
-  if (!held) return `The console has not read #${number}'s files yet, so its lane is not known. It reads them within a few minutes.`;
-  if (held.lane === "hold") return `#${number} is in the Hold lane (${held.groups.join(", ")}): it is never merged from Stitch. Turn it into an issue instead.`;
-  return null;
-}
-
-/**
  * Review on a Stitch pull request: whether each account's login may write is read again first (`refresh`, at most once
  * a day per login), then the start joins the line at its front. A review already in line or running is handed back
  * (`already`), never a second one.
@@ -107,10 +94,12 @@ export async function startReview(
   number: number,
   by: { githubId: number; login: string },
   refresh: () => Promise<unknown>,
+  log: (line: string) => void = () => {},
 ): Promise<Placed> {
   const refusal = await reviewRefusal(db, number);
   if (refusal) throw new NotStarted(refusal);
-  await refresh().catch(() => undefined);
+  // What was known stands when the read fails: the review is placed, and waits for a writer if none is known.
+  await refresh().catch((error: unknown) => log(JSON.stringify({ event: "repo_writers_not_read", reason: error instanceof Error ? error.message : String(error) })));
   return queue.add({ kind: "review", issue: number, account: null, by });
 }
 
@@ -123,7 +112,9 @@ const QUOTED_MOST = 20_000;
 /** The issue's body: where it came from, why it was held, and the pull request's description, quoted. */
 export function holdBody(number: number, held: Pick<StitchPull, "groups" | "deciding">, description: string, presser: string): string {
   const trimmed = description.trim().slice(0, QUOTED_MOST);
-  const quoted = trimmed ? trimmed.split("\n").map((line) => `> ${line}`).join("\n") : "> (none)";
+  // Fenced, not quoted: a line of Stitch's text ("Blocked by #12") is never read as the issue's own (facts.ts `blockersNamed`).
+  const fence = "`".repeat(Math.max(3, ...[...trimmed.matchAll(/`+/g)].map((run) => run[0].length + 1)));
+  const quoted = trimmed ? `${fence}text\n${trimmed}\n${fence}` : "(none)";
   return [
     `Source: Stitch suggestion, pull request #${number} (${githubUrl(number, true)}); turned into an issue by ${presser} from the Frapp console's Stitch track.`,
     "",
@@ -144,7 +135,7 @@ export function holdBody(number: number, held: Pick<StitchPull, "groups" | "deci
  */
 export async function turnIntoIssue(db: Db, acts: Pick<Acts, "createIssue" | "comment">, number: number, asker: Asker, now: Date): Promise<{ issue: number; already: boolean }> {
   const found = await item(db, number);
-  if (!found?.isPull || found.state !== "open") throw new NotStarted(`#${number} is not an open pull request the console holds.`);
+  if (!found?.isPull || (found.state !== "open" && found.state !== "draft")) throw new NotStarted(`#${number} is not an open pull request the console holds.`);
   const { rows } = await db.query<{ author_login: string | null; body: string | null }>("select author_login, body from console.github_items where number = $1", [number]);
   if (rows[0]?.author_login !== STITCH_LOGIN) throw new NotStarted(`#${number} was not opened by Stitch.`);
   const held = (await stitchPulls(db, [number])).get(number);
@@ -153,7 +144,12 @@ export async function turnIntoIssue(db: Db, acts: Pick<Acts, "createIssue" | "co
   const before = (await stitchReviews(db, [number])).get(number)?.issue ?? null;
   if (before !== null) return { issue: before, already: true };
   const filed = await acts.createIssue(asker, { title: holdTitle(number, held.groups), text: holdBody(number, held, rows[0]?.body ?? "", asker.name), priority: null, triage: true, area: null, kind: null, epic: null });
-  await db.query("insert into console.stitch_reviews (pull, lane, verdict, issue, by_login, created_at) values ($1, 'hold', 'issue', $2, $3, $4)", [number, filed.number, asker.login, now]);
+  // One record per pull request (a unique index): a second press racing the first finds its issue, and posts no second comment.
+  const { rows: kept } = await db.query<{ issue: number }>(
+    "insert into console.stitch_reviews (pull, lane, verdict, issue, by_login, created_at) values ($1, 'hold', 'issue', $2, $3, $4) on conflict (pull) where verdict = 'issue' do nothing returning issue",
+    [number, filed.number, asker.login, now],
+  );
+  if (!kept.length) return { issue: (await stitchReviews(db, [number])).get(number)?.issue ?? filed.number, already: true };
   await acts.comment(asker, number, `This touches paths that are never merged from Stitch (${held.groups.join(", ")}), so it was turned into #${filed.number} for the team's own agents. Closing this pull request is left to a person.`);
   return { issue: filed.number, already: filed.already };
 }
@@ -164,7 +160,8 @@ export async function turnIntoIssue(db: Db, acts: Pick<Acts, "createIssue" | "co
 export const REVIEW_STOPS = ["Lane", "Review", "Stitch", "Checks", "Merged"] as const;
 export const HOLD_STOPS = ["Lane", "Issue", "Closed"] as const;
 
-const STOP_WORD: Record<StopState, string> = { done: "done", now: "now", yours: "waits on you", broken: "broken", ahead: "ahead" };
+/** A stop's state in words, for a screen reader: the Work page's other tracks say theirs with the same words (work-data.ts). */
+export const STOP_WORD: Record<StopState, string> = { done: "done", now: "now", yours: "waits on you", broken: "broken", ahead: "ahead" };
 
 /** Where a review stands, in a few words: the row's word. */
 export type ReviewState = "none" | "waiting" | "running" | "clean" | "changes" | "unsaid" | "pushed";
@@ -196,8 +193,9 @@ const symbolOf = (pull: PullRow): WorkSymbol => {
   return now === "needs_fix" ? "pr_bad" : now === "merge_queue" ? "pr_queue" : "pr_open";
 };
 
-/** The Checks stop: broken when a check failed, now while they run, done once they passed, ahead before any. */
+/** The Checks stop: broken when it conflicts with its base or a check failed (as the other tracks read it), now while they run, done once they passed, ahead before any. */
 const checksStop = (pull: PullRow): StopState => {
+  if (pull.facts && conflictsOf(pull.facts)) return "broken";
   const checks = pull.facts?.checks;
   if (!checks || checks.total === 0) return "ahead";
   if (checks.failed > 0) return "broken";
@@ -206,9 +204,18 @@ const checksStop = (pull: PullRow): StopState => {
 };
 
 /** One Stitch pull request's row: its lane chip, its track, and its one button. */
-export function stitchRow(pull: PullRow, held: StitchPull | null, said: { review: StitchReview | null; issue: number | null } | undefined, work: { line: readonly QueueRow[]; running: readonly RunningStart[] }, owner: boolean, now: Date): WorkRow {
+export function stitchRow(
+  pull: PullRow,
+  held: StitchPull | null,
+  said: { review: StitchReview | null; issue: number | null } | undefined,
+  work: { line: readonly QueueRow[]; running: readonly RunningStart[] },
+  owner: boolean,
+  now: Date,
+  reader = 0,
+): WorkRow {
   const lane: Lane = held?.lane ?? "core";
-  const inLine = work.line.some((row) => row.kind === "review" && row.issue === pull.number);
+  const lineRow = work.line.find((row) => row.kind === "review" && row.issue === pull.number);
+  const inLine = lineRow !== undefined;
   const running = work.running.some((start) => start.kind === "review" && start.issue === pull.number);
   const review = said?.review ?? null;
   const stops: { name: string; state: StopState }[] = [{ name: "Lane", state: held ? "done" : "now" }];
@@ -230,7 +237,9 @@ export function stitchRow(pull: PullRow, held: StitchPull | null, said: { review
     if (held && (state === "none" || state === "pushed" || state === "unsaid")) button = { kind: "stitch_review", pull: pull.number, again: state !== "none" };
     else if (state === "clean" && ready && owner) button = { kind: "merge", href: githubUrl(pull.number, true) };
   }
-  const who = review ? ` · reviewed for ${review.by} ${agoShort(review.at, now)}` : "";
+  const who = review ? ` · reviewed for ${review.by} ${agoInline(review.at, now)}` : "";
+  // A review waiting in line says why (no account whose login may write, no room to finish), as an Up next row would.
+  const why = lineRow?.reason ? ` · ${lineRow.reason}` : "";
   const deciding = held?.deciding.length ? held.deciding.slice(0, 3).join(", ") + (held.deciding.length > 3 ? ` and ${held.deciding.length - 3} more` : "") : "files not read yet";
   return {
     key: `stitch-${pull.number}`,
@@ -240,17 +249,18 @@ export function stitchRow(pull: PullRow, held: StitchPull | null, said: { review
     symbol: symbolOf(pull),
     mark: null,
     word,
-    detail: `Stitch · ${LANE_WORD[lane]} lane: ${deciding}${who}`,
+    detail: `Stitch · ${LANE_WORD[lane]} lane: ${deciding}${who}${why}`,
     track: stops as WorkRow["track"],
     trackWords: stops.map((stop) => `${stop.name} ${STOP_WORD[stop.state]}`).join(", "),
     button,
     chip: null,
     place: null,
-    row: work.line.find((row) => row.kind === "review" && row.issue === pull.number)?.id ?? null,
+    row: lineRow?.id ?? null,
     start: work.running.find((start) => start.kind === "review" && start.issue === pull.number)?.start ?? null,
     pull: { number: pull.number, href: `/pulls/${pull.number}`, githubHref: githubUrl(pull.number, true) },
     agentHref: null,
-    menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
+    // A review waiting in line is removed from its ⋮ menu by its asker or the owner, as an Up next row is.
+    menu: { move: false, startNow: false, confirm: null, remove: lineRow !== undefined && lineRow.state !== "starting" && (owner || lineRow.byGithubId === reader), release: false },
     parent: null,
     chips: [],
     run: null,
@@ -259,18 +269,10 @@ export function stitchRow(pull: PullRow, held: StitchPull | null, said: { review
   };
 }
 
-/** "3h ago", "2d ago": the detail line's short age. */
-function agoShort(at: Date, now: Date): string {
-  const minutes = Math.max(0, Math.round((now.getTime() - at.getTime()) / 60_000));
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
-}
-
 /** The Stitch section's rows, newest pull request first. */
-export function stitchRows(pulls: readonly PullRow[], input: StitchInput, work: { line: readonly QueueRow[]; running: readonly RunningStart[] }, owner: boolean, now: Date): WorkRow[] {
+export function stitchRows(pulls: readonly PullRow[], input: StitchInput, work: { line: readonly QueueRow[]; running: readonly RunningStart[] }, owner: boolean, now: Date, reader = 0): WorkRow[] {
   return pulls
     .filter((pull) => pull.author === STITCH_LOGIN)
     .sort((a, b) => b.number - a.number)
-    .map((pull) => stitchRow(pull, input.held.get(pull.number) ?? null, input.reviews.get(pull.number), work, owner, now));
+    .map((pull) => stitchRow(pull, input.held.get(pull.number) ?? null, input.reviews.get(pull.number), work, owner, now, reader));
 }

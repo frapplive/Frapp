@@ -38,6 +38,8 @@ const FILE_PAGES_MOST = 30;
 /** `GET /pulls/{n}/files`, as far as it is read. */
 export interface GithubPullFile {
   filename?: string | null;
+  /** A renamed file's old path: moving a held file out of its folder still touches what it was. */
+  previous_filename?: string | null;
   /** Left out when the change is too large for GitHub to show. */
   patch?: string | null;
 }
@@ -55,6 +57,8 @@ export function stitchFilesOf(files: readonly (GithubPullFile | null)[], partial
     if (!path) continue;
     paths.push(path);
     if (pinOnly(file?.patch)) pins.add(path);
+    const before = typeof file?.previous_filename === "string" ? file.previous_filename.replaceAll("\u0000", "").slice(0, 500) : null;
+    if (before && before !== path) paths.push(before);
   }
   const of = laneOf(paths, pins);
   const lane = partial && of.lane === "fast" ? "core" : of.lane;

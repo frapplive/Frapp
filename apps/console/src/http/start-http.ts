@@ -465,7 +465,7 @@ export function createStartRoutes(host: StartHost) {
         }
         try {
           if (stitching[2] === "review") {
-            const placed = await startReview(db, queue, number, session, () => stitch.refreshWriters());
+            const placed = await startReview(db, queue, number, session, () => stitch.refreshWriters(), (line) => host.log?.(line));
             const notice = placed.already
               ? `A review of #${number} was already ${placed.state === "started" ? "running" : "in line"}, so no second one was started.`
               : placed.state === "started"

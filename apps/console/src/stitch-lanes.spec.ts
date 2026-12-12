@@ -108,6 +108,12 @@ describe("pathLane", () => {
     expect(pathLane("apps/landing/app/pages.spec.ts").lane).toBe("hold");
   });
 
+  it("holds the API's permission matrix and tenant rules", () => {
+    expect(pathLane("apps/api/src/domain/constants/permissions.ts")).toEqual({ lane: "hold", group: "access" });
+    expect(pathLane("apps/api/src/application/services/role-tier.service.ts").lane).toBe("hold");
+    expect(pathLane("apps/api/src/application/services/tenant.service.ts").lane).toBe("hold");
+  });
+
   it("takes docs and tests as Fast, even inside a package", () => {
     expect(pathLane("docs/ci-cd/x.md")).toEqual({ lane: "fast", group: "docs" });
     expect(pathLane("packages/chat-core/src/cache.spec.ts")).toEqual({ lane: "fast", group: "tests" });
@@ -141,6 +147,12 @@ describe("pinOnly", () => {
       "+        uses: actions/setup-node@v5",
     ].join("\n");
     expect(pinOnly(patch)).toBe(true);
+  });
+
+  it("is false when an action is swapped for another, added or dropped: only refs may move", () => {
+    expect(pinOnly("@@ -1 +1 @@\n-      - uses: actions/checkout@v4\n+      - uses: someone-else/checkout@main")).toBe(false);
+    expect(pinOnly("@@ -1 +1,2 @@\n+      - uses: thirdparty/action@v1")).toBe(false);
+    expect(pinOnly("@@ -1,2 +1 @@\n-      - uses: actions/cache@v4")).toBe(false);
   });
 
   it("is false for any other change, an empty patch, or none", () => {
