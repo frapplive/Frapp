@@ -27,7 +27,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 1. Client reads and caching
 
-**Rule.** A screen reads and writes server data only through a hook in `@repo/hooks`, never `useQuery`, `useMutation`, `fetch` or `client.GET` in the app. Every query key comes from `createChapterQueryKeys` ([`packages/hooks/src/chapter-query-keys.ts:21`](../packages/hooks/src/chapter-query-keys.ts)), so a key cannot miss its chapter. After a write, update the cache with `setQueryData` when the response carries the new row, or invalidate by the key's prefix when it doesn't; never `refetch()` on mount. A shared read costs one database trip ([#7604](https://github.com/frapplive/Frapp/issues/7604)).
+**Rule.** A screen reads and writes server data only through a hook in `@repo/hooks`, never `useQuery`, `useMutation`, `fetch` or `client.GET` in the app. Every query key comes from `createChapterQueryKeys` ([`packages/hooks/src/chapter-query-keys.ts:21`](../packages/hooks/src/chapter-query-keys.ts)), so a key cannot miss its chapter. After a write, update the cache with `setQueryData` when the response carries the new row, or invalidate by the key's prefix when it doesn't; never `refetch()` on mount. A shared read costs one database trip ([#7604](https://github.com/frapplive/Frapp/issues/7604)). Chat is the one place a client touches a table: `@repo/chat-core` reads chat over Realtime and the client, and `unreact` deletes the viewer's own reaction under RLS ([ADR-05](architecture/adr/adr-05.md); the policy is `supabase/migrations/20261112280000_chat_message_actions_client_writes.sql`). Every other write goes through the API.
 
 **Today.** New-tree files that import `@repo/hooks`: 438; that call `useQuery` or `useMutation` themselves: 2 (`apps/web/frapp/settings/account-page.tsx:124`, `apps/mobile/frapp/settings/account-screen.tsx:189`). In `packages/hooks`, 26 files build keys with the factory and 50 still write `queryKey: [...]` by hand; one new-tree screen does too (`apps/mobile/frapp/chat/pinned-screen.tsx`), and so do 5 `@repo/chat-core` files, which step 4 has to account for.
 
@@ -149,7 +149,6 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 These habits exist in the code and are not the standard. Each is fixed in a convergence step or filed on its own:
 
-- **A client write that skips the API.** `packages/chat-core/src/chat-client.ts` deletes a reaction straight from `chat_message_actions` while adding one goes through the API. It touches RLS, so it is its own bug.
 - **SecureStore for a preference** ([§ 8](#8-client-state)).
 - **A test suite no CI job runs** ([§ 10](#10-tests)).
 - **A doc that points new code at a fenced legacy file**, such as web error helpers in `apps/web/lib/utils.ts`.
