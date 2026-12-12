@@ -1,6 +1,163 @@
 # Engineering Principles
 
-This document is the canonical statement of Frapp's engineering standard: first the stance to take when changing existing code, then the correctness rules every part of the codebase must honor. The correctness rules exist because several recurring defect classes — hardcoded identities, unguarded lookups, shared mutable seeds, NaN-prone inputs, missing empty states, non-semantic interactives — are easy to introduce and expensive to find later. Each rule below names the failure mode and the required correction. Treat the rules as a checklist when writing or reviewing code, and this document as the source of truth when a feature spec is ambiguous about correctness or about how far a change should go.
+This document is the canonical statement of Frapp's engineering standard: first how each kind of code is built here, one way per concern, then the stance to take when changing existing code, then the correctness rules every part of the codebase must honor. The correctness rules exist because several recurring defect classes — hardcoded identities, unguarded lookups, shared mutable seeds, NaN-prone inputs, missing empty states, non-semantic interactives — are easy to introduce and expensive to find later. Each rule below names the failure mode and the required correction. Treat the rules as a checklist when writing or reviewing code, and this document as the source of truth when a feature spec is ambiguous about correctness or about how far a change should go.
+
+## How Frapp is built: one way per concern
+
+This part is the one place an agent looks up *how* a kind of code is written here: the rule, where it comes from, what checks it, and one file to copy. Skills and guides keep the how-to (commands, gotchas, worked steps) and link here for the rule. When a skill and this part disagree, this part wins, and the skill is the bug ([§ Spec vs code](../AGENTS.md#spec-vs-code)).
+
+Each concern says what the code does today, counted by `npm run count:conventions` ([`scripts/conventions-count.mjs`](../scripts/conventions-count.mjs)). A count is a file that matches, specs excluded, in one of five scopes: **new** (`apps/web/frapp`, `apps/mobile/frapp`), **legacy** (the rest of `apps/web` and `apps/mobile`), **API** (`apps/api/src`), **packages** (`packages/*/src`) and **console** (`apps/console/src`). The numbers below were measured on 2026-12-12; re-run the script for today's. Legacy is never the standard: it is frozen and the cutover deletes it ([#6440](https://github.com/frapplive/Frapp/issues/6440)), so a pattern only legacy uses is not followed, and legacy code is not converged.
+
+"Enforced by" names the check that fails when the rule is broken. "Not yet" names the step of [#7760](https://github.com/frapplive/Frapp/issues/7760) that adds it; until then the rule is held by review. A rule nothing can check is a weaker rule, so prefer adding a check to adding a sentence.
+
+| # | Concern | The one way | Enforced by |
+|---|---|---|---|
+| 1 | [Client reads and caching](#1-client-reads-and-caching) | Shared hooks in `@repo/hooks`; keys from `createChapterQueryKeys` | Not yet (#7760 step 4) |
+| 2 | [Server reads and repositories](#2-server-reads-and-repositories) | A repository per table; one database trip per read | dependency-cruiser layers; `.from` boundary not yet (step 5) |
+| 3 | [Errors and result shapes](#3-errors-and-result-shapes) | Nest HTTP exceptions from services; one global filter | `api-error-codes.spec.ts`; bare `Error` ban not yet (step 3) |
+| 4 | [Access checks](#4-access-checks) | The guard chain and `@RequirePermissions` on every chapter route | Review; a route-decision test is its own issue |
+| 5 | [Input validation and DTOs](#5-input-validation-and-dtos) | class-validator DTOs, limits from `@repo/validation` | `dto-constraint-coverage.spec.ts` and friends |
+| 6 | [Realtime](#6-realtime) | Only through `@repo/chat-core` | `realtime-resilience` skill; `.channel(` boundary not yet (step 5) |
+| 7 | [Forms](#7-forms) | A pure draft-and-check model, held in screen state | Not yet (step 6) |
+| 8 | [Client state](#8-client-state) | Server state in Query, UI state local, navigable state in the URL | Not yet (step 6) |
+| 9 | [File layout and naming](#9-file-layout-and-naming) | kebab-case, named exports, no barrels in apps | `package-barrels.test.mjs`; the rest not yet (step 2) |
+| 10 | [Tests](#10-tests) | A spec beside its source, mocked at the edge you own | CI's test jobs; integration suite in CI not yet (step 7) |
+| 11 | [Background jobs](#11-background-jobs) | `@ReportedCron` plus database row claims | `reported-cron.decorator.spec.ts` |
+| 12 | [Logging and tracing](#12-logging-and-tracing) | Nest `Logger`; `reportCaughtFailure` for caught failures | Not yet (`no-console`, step 2) |
+
+### 1. Client reads and caching
+
+**Rule.** A screen reads and writes server data only through a hook in `@repo/hooks`, never `useQuery`, `useMutation`, `fetch` or `client.GET` in the app. Every query key comes from `createChapterQueryKeys` ([`packages/hooks/src/chapter-query-keys.ts:21`](../packages/hooks/src/chapter-query-keys.ts)), so a key cannot miss its chapter. After a write, update the cache with `setQueryData` when the response carries the new row, or invalidate by the key's prefix when it doesn't; never `refetch()` on mount. A shared read costs one database trip ([#7604](https://github.com/frapplive/Frapp/issues/7604)).
+
+**Today.** New-tree files that import `@repo/hooks`: 438; with `useQuery` written in the app: 2 (`apps/web/frapp/settings/account-page.tsx:124`, `apps/mobile/frapp/settings/account-screen.tsx:189`). In `packages/hooks`, 26 files build keys with the factory and 55 still write `queryKey: [...]` by hand.
+
+**Source.** TanStack Query's docs on query keys and the key-factory pattern ("Effective React Query Keys"), and on updating from mutation responses.
+
+**Enforced by.** Not yet: step 4 moves every hook onto the factory and adds a lint rule that bans `useQuery`/`useMutation` outside `packages/hooks` and a hand-written `queryKey:` array. How to write a hook: [`ui-development` § Data layer for UI](../.claude/skills/ui-development/SKILL.md#data-layer-for-ui).
+
+### 2. Server reads and repositories
+
+**Rule.** The API reads and writes the database only through a repository class in `apps/api/src/infrastructure/supabase/repositories/`, one per table or aggregate, injected by its token. Guards, health checks and services do not call `.from()` themselves. A shared read is one database trip; *how* it is one trip (an RPC, or the pooled `pg` reader) is decided on [#7606](https://github.com/frapplive/Frapp/issues/7606), not here. Reads that loop `await` over a repository go to [#7608](https://github.com/frapplive/Frapp/issues/7608). Batched reads carry the parent's scope, because the API's client bypasses RLS ([`api-architecture.md` § Independent reads in loops](../docs/guides/api-architecture.md#independent-reads-in-loops)).
+
+**Today.** 119 repository classes; 57 of the repository files also call `.rpc`. `.from(` outside a repository: 8 files (guards, health, scripts). One raw `pg` reader, behind a flag (#7606).
+
+**Source.** NestJS's providers and custom-provider docs; the owner's read rule (2026-12-10, #7606).
+
+**Enforced by.** dependency-cruiser's `api-*` layer rules ([`scripts/dependency-cruiser.cjs`](../scripts/dependency-cruiser.cjs)), `no-as-never.spec.ts` and `tenant-scope-coverage.spec.ts`. Not yet: a boundary that allows `.from(`/`.rpc(` only in repositories (step 5). How to write one: [`api-development` § Repository conventions](../.claude/skills/api-development/SKILL.md#repository-conventions).
+
+### 3. Errors and result shapes
+
+**Rule.** Two layers, two jobs. A **repository** that gets a database error throws `new SupabaseQueryError(error)` ([`supabase-query-error.ts`](../apps/api/src/infrastructure/supabase/supabase-query-error.ts)), so it logs with a stack. A **service** that refuses a request throws a Nest HTTP exception (`BadRequestException`, `ForbiddenException`, …), with `{ code, message }` when a client must tell the refusal apart ([`spec/architecture/README.md` § Error responses](architecture/README.md#error-responses)). Anything else bubbles to the one global `AllExceptionsFilter`, which writes the only error shape and reports 5xx to Sentry. Services and controllers never throw a bare `Error`: it reaches a member as a 500 with no code. A success returns the DTO itself, with no envelope. Clients read errors with `codeOf`, `statusOf` and `serverMessageOf` from `@repo/api-sdk`, never `instanceof Error`.
+
+**Today.** 154 API files throw a Nest HTTP exception. Bare `throw new Error(`: 52 files across the API, of which 16 files (23 throws) are in `application/` and `interface/`, where the rule bites; most of the rest are repositories guarding an impossible state.
+
+**Source.** NestJS's "Exception filters" docs (throw `HttpException` and its subclasses; one filter shapes the response). Card 316 on #7760 put this choice to the owner, with this as the recommendation; it is built on that recommendation while the card waits.
+
+**Enforced by.** `api-error-codes.spec.ts` (every code classified) and `supabase-query-error-throws.spec.ts` (no raw Supabase error thrown). Not yet: a lint rule that bans `throw new Error` in `apps/api/src/{application,interface}` (step 3).
+
+### 4. Access checks
+
+**Rule.** The guards are the API's access boundary. The API's database client uses the service-role key, so RLS does not protect an API read; a route is safe only if its guards say so. Every route that returns or touches chapter data carries the chain `SupabaseAuthGuard` → `ChapterGuard` → `PermissionsGuard` and a `@RequirePermissions` (or `@RequireAnyOfPermissions`) decorator, reads included. A route without that chain is one of the named special cases ([`api-development` § Special cases](../.claude/skills/api-development/SKILL.md#special-cases)) and says why in a comment. Writes take the actor from the session ([§ Identity and ownership](#identity-and-ownership)).
+
+**Today.** 98 of 108 controllers apply `@UseGuards`; `@RequirePermissions` appears 319 times. The 10 controllers without one (15 routes) are public by design: health, the Stripe webhook, the client policy, desktop downloads and updates, the calendar feed, the Google callback, invite and bid links opened by token, and the waitlist. None carries an explicit public marker, so a reader cannot tell a deliberate public route from a forgotten guard.
+
+**Source.** NestJS's "Guards" and "Authorization" docs.
+
+**Enforced by.** Review only. A test that walks every route and fails on one with neither a permission nor an explicit public marker is a security change, so it is filed as its own issue for the owner and not built in this series ([§ ADR discipline](../AGENTS.md#adr-discipline)). The chain and its order: [`api-development` § Auth and guard chain](../.claude/skills/api-development/SKILL.md#auth-and-guard-chain).
+
+### 5. Input validation and DTOs
+
+**Rule.** Request input is validated by class-validator DTOs under the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`; [`validation-pipe.options.ts`](../apps/api/src/interface/pipes/validation-pipe.options.ts)). The OpenAPI contract and the SDK are generated from those DTOs. A limit both the API and a client enforce lives once, in `@repo/validation`, and the DTO imports it. Zod schemas in `@repo/validation` are for clients only: a curl request never runs them, so a rule that matters on the server must be on the DTO.
+
+**Today.** 93 DTO files; 82 import class-validator directly (the rest re-export or extend other DTOs) and 63 import from `@repo/validation`. No API request input is parsed with Zod.
+
+**Source.** NestJS's "Validation" docs. Card 317 on #7760 put class-validator against moving to shared Zod schemas; this is the recommended answer, built on while the card waits.
+
+**Enforced by.** `dto-constraint-coverage.spec.ts` (a real constraint behind every optional gate, an `@Max` on every int), `boolean-dto-fields.spec.ts` (`@IsStrictBoolean`), and `check:api-contract`. Not yet: a spec that fails a DTO hard-coding a limit `@repo/validation` owns (step 5). Writing a DTO: [`api-architecture.md` § Never trust the client](../docs/guides/api-architecture.md#never-trust-the-client).
+
+### 6. Realtime
+
+**Rule.** Only `@repo/chat-core` opens a Supabase Realtime channel (`attachTopicChannel`, [`topic-attach.ts`](../packages/chat-core/src/topic-attach.ts)); an app subscribes through it or through one hook built on it. A new-tree screen never calls `.channel(` and never polls where a ping exists. Teardown before reopen, one connection state, and the rest are the invariants in [`realtime-resilience`](../.claude/skills/realtime-resilience/SKILL.md).
+
+**Today.** `.channel(` in the new tree: 0; in packages: 3 files (chat-core); in the API: 7 (its Realtime workers). `refetchInterval` in the new tree: 1 (`apps/web/frapp/shell/restart-to-update.tsx`, which polls a file host with no ping).
+
+**Source.** Supabase Realtime's docs (one channel per topic, removed on unmount).
+
+**Enforced by.** The `realtime-resilience` invariants and their specs. Not yet: a boundary that allows `.channel(` only in `packages/chat-core` and the API's workers (step 5).
+
+### 7. Forms
+
+**Rule.** A form's rules live in a pure draft-and-check model in a shared package (`packages/chat-core/src/event-form.ts`, `task-form.ts` and `poll-draft.ts` are the precedent), so web and phone check the same way and the rules are unit-tested without a renderer. The screen holds the draft in its own state and submits through a hook mutation. No react-hook-form, and no `validateX()` helper written in an app folder.
+
+**Today.** react-hook-form: 0 files. Zod in app code: 0. Hand-written `validateX()` in the new tree: 0 (3 in legacy).
+
+**Source.** This repo's own precedent; web and phone must behave the same. Card 318 on #7760 put this against react-hook-form with Zod; this is the recommended answer, built on while the card waits.
+
+**Enforced by.** A spec per model. Not yet: a lint rule against `validate*` helpers in app folders (step 6).
+
+### 8. Client state
+
+**Rule.** Server state lives in TanStack Query and nowhere else. UI state lives in the component, or in a context for a subtree. Navigable state (a tab, a filter, a selected row) lives in the URL or the route params, so it survives a reload and a share. Device-saved preferences use `localStorage` on web and AsyncStorage on the phone. SecureStore holds secrets only (tokens, keys), never a preference.
+
+**Today.** `createContext` in the new tree: 22 files; `useSyncExternalStore` module stores: 11. zustand: legacy only (the chapter store, which the new tree reaches through the fence's plumbing list). SecureStore in the new tree: 1, and it is a UI preference (`apps/mobile/frapp/shape.ts:26`), which this rule refuses.
+
+**Source.** TanStack Query's "Does this replace client state?" (Query is the server-state store); Expo's SecureStore docs (for sensitive values, with a size limit).
+
+**Enforced by.** Not yet: a lint rule that allows `expo-secure-store` only in the phone's auth modules, and the move of `shape.ts` to AsyncStorage (step 6).
+
+### 9. File layout and naming
+
+**Rule.** File names are kebab-case. Exports are named; a default export only where a framework requires one (a Next.js route file, an Expo Router screen). No barrel `index.ts` in an app; a package's single root barrel stays sorted. The new tree is grouped by feature (`apps/web/frapp/events/`), the API by layer ([`api-development` § Architecture](../.claude/skills/api-development/SKILL.md#architecture)).
+
+**Today.** Files not kebab-case: 0 in every scope. Default exports outside route folders in the new tree and the API: 0. Barrels in the new tree: 0.
+
+**Source.** Already the house style everywhere; the rule only writes it down.
+
+**Enforced by.** `scripts/ci/__tests__/package-barrels.test.mjs` (sorted package barrels) and dependency-cruiser's layer rules. Not yet: lint rules for file names, default exports and app barrels (step 2). Nothing breaks them today, so they are pure enforcement.
+
+### 10. Tests
+
+**Rule.** A unit test is a `.spec.ts(x)` file beside its source: vitest in every workspace except the API, which uses Jest. Test behaviour at the edge you own: a new-tree screen mocks `@repo/hooks` and uses the shared fixtures; a service mocks its repositories; a repository gets a tenant-scope spec. A test that needs the real database runs against local Supabase and must run in CI, or it proves nothing on a pull request. Never skip, disable or quarantine a test to get green.
+
+**Today.** Spec files: 289 in the new tree, 701 in the API, 641 in packages. The API's live-database suite (`apps/api/test/integration`, `npm run test:integration -w apps/api`) runs in no CI workflow.
+
+**Source.** Vitest's and Testing Library's docs; NestJS's "Testing" docs.
+
+**Enforced by.** CI's lint, type and test jobs ([`testing`](../.claude/skills/testing/SKILL.md) skill has the commands and the parity checklist); `tenant-scope-coverage.spec.ts`. Not yet: a CI job for the integration suite (step 7). Writing tests: [`docs/guides/testing.md`](../docs/guides/testing.md).
+
+### 11. Background jobs
+
+**Rule.** API work on a schedule is a `@ReportedCron` handler in `apps/api/src/application/workers/` ([`reported-cron.decorator.ts`](../apps/api/src/application/workers/reported-cron.decorator.ts)), which reports a failure instead of losing it, and claims its rows in the database so two instances never do the same work. pg_cron only wakes the API. A scheduled GitHub workflow is for repository jobs, not product work.
+
+**Today.** 42 `@ReportedCron` handlers; bare `@Cron(`: 0. `setInterval` in the API: 2 files.
+
+**Source.** NestJS's "Task scheduling" docs.
+
+**Enforced by.** `reported-cron.decorator.spec.ts` fails a bare `@Cron`.
+
+### 12. Logging and tracing
+
+**Rule.** The API logs through Nest's `Logger`, which `RequestContextLogger` writes as JSON with the request id. A caught failure that is swallowed goes to `reportCaughtFailure`, so it still reaches Sentry. No `console.*` in API, app or console server code (a CLI script may print). No member text goes in a log line ([`api-architecture.md` § Calling a model](../docs/guides/api-architecture.md#7-calling-a-model)). Where each signal goes: [`spec/behavior/observability.md`](behavior/observability.md).
+
+**Today.** `new Logger(` in 171 API files; `reportCaughtFailure` in 102. `console.*`: new tree 0, API 5 (CLI scripts), legacy 7, console 5.
+
+**Source.** NestJS's "Logger" docs; Sentry's docs on capturing handled errors.
+
+**Enforced by.** Not yet: `no-console` as an error in `apps/api/src`, the new tree and `apps/console/src` (step 2).
+
+### What the guide refuses
+
+These habits exist in the code and are not the standard. Each is fixed in a convergence step or filed on its own:
+
+- **A route with no guard and no explicit public marker.** Security, so it goes to the owner first, as its own issue.
+- **A client write that skips the API.** `packages/chat-core/src/chat-client.ts` deletes a reaction straight from `chat_message_actions` while adding one goes through the API. It touches RLS, so it is its own bug.
+- **SecureStore for a preference** ([§ 8](#8-client-state)).
+- **A test suite no CI job runs** ([§ 10](#10-tests)).
+- **A doc that points new code at a fenced legacy file**, such as web error helpers in `apps/web/lib/utils.ts`.
+
+### Watching for drift
+
+`npm run count:conventions -- --json` prints every count with a timestamp. A console job may run it weekly, keep the numbers, and file an issue when a count that should fall rises (a new `useQuery` in the new tree, a new bare `Error` in a service). That job measures and reports only. It never chooses or changes a pattern, edits this guide, or opens a convergence pull request: the guide is the owner's.
 
 ## Changing existing code
 
@@ -33,7 +190,7 @@ This document is the canonical statement of Frapp's engineering standard: first 
 ## Input handling
 
 - **Numeric input change handlers guard-parse.** Replace `+e.target.value` with a check that the parsed value is a finite number (`Number.isFinite(parsed)`) before calling the setter. On invalid intermediate state, preserve the previous value rather than storing `NaN`. This applies to every numeric form field — dues amounts (active / new-member / alumni), installment counts, grace days, late-fee cents, scholarship-pool cents, workflow thresholds, poll-option counts, and any slash-command argument that takes a number.
-- **Validation schemas reject `NaN` and negative amounts** for any cents column (`active_amount_cents`, `late_fee_cents`, …). Use `z.number().int().nonnegative()` rather than `z.number()` so input that would have produced `NaN` is rejected at the boundary, on both the API and any edge surface that shares the schema.
+- **Validation schemas reject `NaN` and negative amounts** for any cents column (`active_amount_cents`, `late_fee_cents`, …). On the API that is the DTO's `@IsInt()` with `@Min(0)`, which is the enforcement ([§ 5](#5-input-validation-and-dtos)); a client schema in `@repo/validation` uses `z.number().int().nonnegative()` rather than `z.number()`, so the form rejects the same input before it is sent.
 - **Renderers that divide guard the denominator.** Progress bars, completion percentages, and similar widgets compute `denominator > 0 ? numerator / denominator : 0` before producing CSS or display values. A check-in progress bar of the form `checkedIds.size / attendees.length` with no zero guard is the canonical anti-pattern.
 - **`find` / `first` lookups treat `undefined` as a real state.** Components reading `EVENTS_SEED.find(...)`, `messages.find(...)`, etc. render an explicit fallback UI (empty state, "no upcoming events", "no matching item") when the result is `undefined` rather than dereferencing properties on it. This covers jump-to-reply, mention previews, and pinned-message popovers where the target may have been deleted or not yet loaded.
 
@@ -57,4 +214,4 @@ This document is the canonical statement of Frapp's engineering standard: first 
 
 ## How to use this document
 
-Read § Changing existing code when you are deciding *how far* a change should go — before you start, while the scope is still yours to set, rather than after the diff has grown into the question. It governs refactors, infrastructure and tooling work as much as feature code. Read the correctness rules below it when you start a feature, when you write a verification checklist for a PR, and whenever you find yourself porting prototype or mock-up code one-to-one. Visual prototypes and design mock-ups routinely contain hardcoded ids, missing fallbacks, non-semantic interactives, and NaN-prone inputs because they were static. Do not reproduce those defects in the real implementation; those rules are the canonical statement of the corrections.
+Read § How Frapp is built when you start any code: it names the one way each concern is done here, the file to copy, and the check that will hold you to it. Read § Changing existing code when you are deciding *how far* a change should go — before you start, while the scope is still yours to set, rather than after the diff has grown into the question. It governs refactors, infrastructure and tooling work as much as feature code. Read the correctness rules below it when you start a feature, when you write a verification checklist for a PR, and whenever you find yourself porting prototype or mock-up code one-to-one. Visual prototypes and design mock-ups routinely contain hardcoded ids, missing fallbacks, non-semantic interactives, and NaN-prone inputs because they were static. Do not reproduce those defects in the real implementation; those rules are the canonical statement of the corrections.

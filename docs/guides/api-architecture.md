@@ -1,6 +1,6 @@
 # API Architecture
 
-This guide explains the NestJS architecture used by the Frapp API and how to add new modules safely.
+This guide explains the NestJS architecture used by the Frapp API and how to add new modules safely. The rule for each concern (reads, errors, access, validation, jobs, logging) is stated once in [`spec/engineering.md` § How Frapp is built](../../spec/engineering.md#how-frapp-is-built-one-way-per-concern); this guide is the how-to behind it.
 
 ## 1. Layered architecture
 
@@ -230,10 +230,9 @@ We use a global `AllExceptionsFilter` to normalize error responses:
 
 Clients must not use `instanceof Error` to read this body. `openapi-fetch` throws the parsed JSON, which is a plain object, so `instanceof Error` always misses and the UI shows a generic fallback. Two helpers own that read:
 
-- Web toasts: `getErrorMessage` in `apps/web/lib/utils.ts` — string `message`, otherwise the caller-supplied fallback.
-- Status / structured code / array `message`: `statusOf`, `serverMessageOf`, and `codeOf` from `@repo/api-sdk` (hand-written `src/api-error.ts`; survives OpenAPI codegen, which overwrites only `src/types.ts`). Covered by `packages/api-sdk/src/api-error.spec.ts` (`npm run test -w @repo/api-sdk`); the suite uses the hoisted workspace vitest rather than a new lockfile dependency.
+- Status / structured code / message: `statusOf`, `serverMessageOf`, and `codeOf` from `@repo/api-sdk`, which web and phone both use. Legacy web's `getErrorMessage` (`apps/web/lib/utils.ts`) is frozen with the rest of legacy UI and fenced from the new tree; new code never imports it (hand-written `src/api-error.ts`; survives OpenAPI codegen, which overwrites only `src/types.ts`). Covered by `packages/api-sdk/src/api-error.spec.ts` (`npm run test -w @repo/api-sdk`); the suite uses the hoisted workspace vitest rather than a new lockfile dependency.
 
-When adding new modules:
+When adding new modules (the rule, and why a repository throws `SupabaseQueryError` while a service throws an HTTP exception: [`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)):
 
 - Throw Nest's `HttpException` (e.g. `BadRequestException`, `ForbiddenException`) for expected errors.
 - When a client needs to tell this refusal apart from others with the same status, throw
@@ -252,7 +251,7 @@ The API surface is instrumented for observability:
 When you add new modules:
 
 - Reuse existing logging patterns in services and repositories.
-- Do not add ad-hoc `console.log` — use the injected logger or rely on the interceptors.
+- Do not add ad-hoc `console.log` — use the injected logger or rely on the interceptors ([`spec/engineering.md` § 12](../../spec/engineering.md#12-logging-and-tracing)).
 
 ## 6. Performance patterns for services
 

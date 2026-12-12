@@ -9,9 +9,11 @@ description: >
 
 # API Development
 
-The rules and gotchas for `apps/api` that the code alone won't show you. For depth (error
-handling, observability, performance patterns, DTO validation rules), see
-[`docs/guides/api-architecture.md`](../../../docs/guides/api-architecture.md).
+The rules and gotchas for `apps/api` that the code alone won't show you. The one way each concern
+is done (repositories, errors, access, DTOs, jobs, logging) is stated in
+[`spec/engineering.md` § How Frapp is built](../../../spec/engineering.md#how-frapp-is-built-one-way-per-concern);
+this skill is the how-to. For depth (error handling, observability, performance patterns, DTO
+validation rules), see [`docs/guides/api-architecture.md`](../../../docs/guides/api-architecture.md).
 
 ## Architecture
 
@@ -73,7 +75,9 @@ Use the `task` feature as the reference, since it follows every convention below
 
 - Use `.maybeSingle()` for a lookup that may miss, because it returns `null` where `.single()`
   throws. `.single()` is fine after an insert or update that `.select()`s its row.
-- Always `if (error) throw new SupabaseQueryError(error);`
+- Always `if (error) throw new SupabaseQueryError(error);` That is the repository's job; a service
+  that refuses a request throws a Nest HTTP exception instead
+  ([`spec/engineering.md` § 3](../../../spec/engineering.md#3-errors-and-result-shapes)).
   (`infrastructure/supabase/supabase-query-error.ts`), never the raw `error`. That value is a plain
   object at runtime, whatever supabase-js's type says, so thrown bare it has no stack and logs as
   `[object Object]`. Read `error.code` (or `message`, as `parseArchiveQuotaError` does) before
