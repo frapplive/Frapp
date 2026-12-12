@@ -150,5 +150,34 @@ describe('ChatLinkPreviewService (#4806)', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(previews.findImages).not.toHaveBeenCalled();
     });
+
+    it('reuses cached signed URLs across repeated calls while still enforcing access and block masks', async () => {
+      const { service, previews, chatBlocks, channelAccess, storage } = build();
+      previews.findImages.mockResolvedValue([
+        { message_id: 'm1', image_path: 'p1', sender_id: 'sender' },
+      ]);
+
+      const first = await service.imageUrls('c1', 'chapter', 'viewer', ['m1']);
+      const second = await service.imageUrls('c1', 'chapter', 'viewer', ['m1']);
+
+      expect(first).toEqual({ m1: 'signed:p1' });
+      expect(second).toEqual(first);
+      expect(storage.getSignedDownloadUrls).toHaveBeenCalledTimes(1);
+
+      // Block mask still withholds the image even though its URL is cached.
+      chatBlocks.listBlockedUserIds.mockResolvedValue(['sender']);
+      await expect(
+        service.imageUrls('c1', 'chapter', 'viewer', ['m1']),
+      ).resolves.toEqual({ m1: null });
+      expect(storage.getSignedDownloadUrls).toHaveBeenCalledTimes(1);
+
+      // Channel access is still enforced on cached images.
+      channelAccess.assertChannelAccess.mockRejectedValue(
+        new NotFoundException(),
+      );
+      await expect(
+        service.imageUrls('c1', 'chapter', 'viewer', ['m1']),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
   });
 });

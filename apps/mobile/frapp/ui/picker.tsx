@@ -1,10 +1,11 @@
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
+import { Beside, type Box, openBeside } from "./beside";
 import { SearchField, useFieldControl } from "./field";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
@@ -150,13 +151,15 @@ type PickerProps<T extends string> = {
 
 /**
  * Picks one value from a list (rulebook § 9): the pill shows the current
- * value, and its sheet lists the choices with a check on the current one
- * (R8Phones, "The sort picker"). Picking is the commit: the sheet closes,
- * with no Save and no Cancel. Past eight options a search line appears, so
- * a long list (roles, members, channels) is never a flat list to scroll
- * (P5.6). Never the system's picker wheel.
+ * value, and its choices list with a check on the current one. Picking is
+ * the commit: the list closes, with no Save and no Cancel. Never the
+ * system's picker wheel.
  *
- * It is web's `Picker`, as a sheet where web opens a list under the pill.
+ * Up to eight choices open in a bubble right under the pill, as web's list
+ * opens under its pill and Expedia's sort opens under its own (Paul,
+ * 2026-12-11: short pickers open beside the pill, not in a sheet). Past
+ * eight a search line comes with them, so a long list (roles, members,
+ * channels) opens in a sheet with room to type and scroll (P5.6).
  */
 export function Picker<T extends string>({
   value,
@@ -169,28 +172,41 @@ export function Picker<T extends string>({
   says,
 }: PickerProps<T>) {
   const [open, setOpen] = useState(false);
+  const pill = useRef<View>(null);
+  const [beside, setBeside] = useState<Box | null>(null);
+  const short = options.length <= PICKER_SEARCH_PAST;
   const current = options.find((option) => option.value === value) ?? null;
+  const pick = (next: T) => {
+    setOpen(false);
+    setBeside(null);
+    if (next !== value) onChange(next);
+  };
   return (
     <>
-      <PickerPill
-        shown={current ? (says?.(current) ?? current.label) : null}
-        placeholder={placeholder}
-        label={label}
-        size={step}
-        lead={current?.lead}
-        held={open}
-        disabled={disabled}
-        onPress={() => setOpen(true)}
-      />
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        <PickerList
-          value={value}
-          options={options}
-          onPick={(next) => {
-            setOpen(false);
-            if (next !== value) onChange(next);
-          }}
+      <View ref={pill} collapsable={false} style={styles.anchor}>
+        <PickerPill
+          shown={current ? (says?.(current) ?? current.label) : null}
+          placeholder={placeholder}
+          label={label}
+          size={step}
+          lead={current?.lead}
+          held={open || beside !== null}
+          disabled={disabled}
+          onPress={() =>
+            short ? openBeside(pill.current, setBeside) : setOpen(true)
+          }
         />
+      </View>
+      <Beside
+        at={beside}
+        label={label}
+        onClose={() => setBeside(null)}
+        style={styles.besideList}
+      >
+        <PickerList value={value} options={options} onPick={pick} beside />
+      </Beside>
+      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+        <PickerList value={value} options={options} onPick={pick} />
       </Sheet>
     </>
   );
@@ -201,10 +217,13 @@ export function PickerList<T extends string>({
   value,
   options,
   onPick,
+  beside = false,
 }: {
   value: T | null;
   options: readonly PickerOption<T>[];
   onPick: (value: T) => void;
+  /** In a pill's bubble: menu-sized rows, inset from the bubble's edge. */
+  beside?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const searches = options.length > PICKER_SEARCH_PAST;
@@ -212,6 +231,48 @@ export function PickerList<T extends string>({
     () => matchingOptions(options, query),
     [options, query],
   );
+  const row = (item: PickerOption<T>) => {
+    const picked = item.value === value;
+    return (
+      <Pressable
+        key={item.value}
+        accessibilityRole="radio"
+        accessibilityLabel={
+          item.detail ? `${item.label}. ${item.detail}` : item.label
+        }
+        accessibilityState={{ checked: picked }}
+        onPress={() => {
+          selectionHaptic();
+          onPick(item.value);
+        }}
+        style={({ pressed }) => [
+          styles.option,
+          beside && styles.optionBeside,
+          pressed && styles.optionHeld,
+        ]}
+      >
+        {item.lead}
+        <View style={beside ? styles.optionWordsBeside : styles.optionWords}>
+          <Text
+            numberOfLines={1}
+            style={picked ? styles.optionPicked : styles.optionLabel}
+          >
+            {item.label}
+          </Text>
+          {item.detail ? (
+            <Text numberOfLines={1} style={styles.optionDetail}>
+              {item.detail}
+            </Text>
+          ) : null}
+        </View>
+        {picked ? <Symbol name="check" size="small" tint={color.text} /> : null}
+      </Pressable>
+    );
+  };
+  if (beside) {
+    // Eight rows at most, so a plain list: nothing to scroll or search.
+    return <View accessibilityRole="radiogroup">{options.map(row)}</View>;
+  }
   return (
     <>
       {searches ? (
@@ -231,47 +292,11 @@ export function PickerList<T extends string>({
             data={shown}
             keyExtractor={(option) => option.value}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             indicatorStyle={scrollbar.indicatorOnPhone}
             accessibilityRole="radiogroup"
             initialNumToRender={12}
-            renderItem={({ item }) => {
-              const picked = item.value === value;
-              return (
-                <Pressable
-                  accessibilityRole="radio"
-                  accessibilityLabel={
-                    item.detail ? `${item.label}. ${item.detail}` : item.label
-                  }
-                  accessibilityState={{ checked: picked }}
-                  onPress={() => {
-                    selectionHaptic();
-                    onPick(item.value);
-                  }}
-                  style={({ pressed }) => [
-                    styles.option,
-                    pressed && styles.optionHeld,
-                  ]}
-                >
-                  {item.lead}
-                  <View style={styles.optionWords}>
-                    <Text
-                      numberOfLines={1}
-                      style={picked ? styles.optionPicked : styles.optionLabel}
-                    >
-                      {item.label}
-                    </Text>
-                    {item.detail ? (
-                      <Text numberOfLines={1} style={styles.optionDetail}>
-                        {item.detail}
-                      </Text>
-                    ) : null}
-                  </View>
-                  {picked ? (
-                    <Symbol name="check" size="small" tint={color.text} />
-                  ) : null}
-                </Pressable>
-              );
-            }}
+            renderItem={({ item }) => row(item)}
           />
         )}
       </View>
@@ -320,6 +345,9 @@ const styles = StyleSheet.create({
   // sheet's edge, as the options do.
   none: { marginLeft: -size.controlInset, paddingLeft: size.screenInset },
   listSearched: { height: size.pickerList },
+  // The pill keeps its own width; the view only gives the bubble a place.
+  anchor: { alignSelf: "flex-start" },
+  besideList: { minWidth: size.menu },
   option: {
     flexDirection: "row",
     alignItems: "center",
@@ -329,7 +357,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
     paddingVertical: space[1.5],
   },
+  // In a pill's bubble the rows are a menu's: shorter, inset, rounded.
+  optionBeside: {
+    minHeight: size.controlLarge,
+    paddingHorizontal: space[3.5],
+    borderRadius: radius.group,
+  },
   optionHeld: { backgroundColor: color.fillHover },
+  // Grows and shrinks from its own width, so the bubble sizes to its rows.
+  optionWordsBeside: { flexGrow: 1, flexShrink: 1 },
   optionWords: { flex: 1 },
   optionLabel: { ...text("bodyLarge", "medium"), color: color.text },
   optionPicked: { ...text("bodyLarge", "semibold"), color: color.text },

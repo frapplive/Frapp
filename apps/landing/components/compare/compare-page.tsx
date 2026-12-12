@@ -62,23 +62,33 @@ const PAGES: Record<Other, { name: string; title: string; lead: string; rows: Ro
 export const COMPARE_PAGES = PAGES;
 
 function Tick({ on }: { on: boolean }) {
-  if (!on) return <span aria-label="No">&ndash;</span>;
+  if (!on) {
+    return (
+      <>
+        <span aria-hidden="true">&ndash;</span>
+        <span className="sr-only">No</span>
+      </>
+    );
+  }
   return (
-    <span className="ok" role="img" aria-label="Yes">
-      <svg
-        viewBox="0 0 16 16"
-        width="12"
-        height="12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M3.5 8.5l3 3 6-7" />
-      </svg>
-    </span>
+    <>
+      <span className="ok" aria-hidden="true">
+        <svg
+          viewBox="0 0 16 16"
+          width="12"
+          height="12"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3.5 8.5l3 3 6-7" />
+        </svg>
+      </span>
+      <span className="sr-only">Yes</span>
+    </>
   );
 }
 

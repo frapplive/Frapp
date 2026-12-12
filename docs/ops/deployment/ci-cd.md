@@ -20,6 +20,8 @@
    10. **Upload** web and landing (`DEPLOY_PHASE=upload`) when the plan says so, then alias `app.staging.frapp.live` and `staging.frapp.live` to the new deployments.
    11. **Check the source maps** (`verify-sentry-sourcemaps.mjs`): ask Sentry whether each project this run built has its maps for the commit. It reports and never fails the job; see [§ Source maps](#source-maps).
 
+   When `Deploy staging` finishes, **API watch (staging)** ([`api-watch.yml`](../../../.github/workflows/api-watch.yml), [#7641](https://github.com/frapplive/Frapp/issues/7641)) watches the revision it moved traffic to for ten minutes, outside the deploy's concurrency slot, and moves traffic back to the last proven revision by itself if it fails ([`cloud-run.md` § Watching a new revision, and rolling back](cloud-run.md#watching-a-new-revision-and-rolling-back)).
+
    After a successful `deploy` job, a separate `prune-vercel-staging` job (`prune-vercel-staging.mjs`, checked out at `main`) deletes all but the newest `KEEP_PREVIEWS` preview deployments of each project, never a production deployment or one a staging hostname serves. Vercel counts every retained deployment against the Hobby team's Function Storage, which production shares (#2865). A failure there fails that job only, not the deploy, and raises no alert.
 
    Each step runs only when the ones before it passed. So a failed build, migration, API verify or client check ships no frontend, and new frontends never go live before the migration and API they call. A run that isn't `main`'s tip never rolls anything back: the API plans `stale` when nothing moves it forward, and web and landing upload only over hosts serving older commits. The job holds the `db-migrate-staging` concurrency group with `cancel-in-progress: false`, so one staging deploy runs at a time and a running one is never cancelled. GitHub still replaces a *pending* run when a third arrives; that run ends `cancelled` before running a step, and the next run carries its changes, so the alert reports it as superseded and raises nothing ([#2828](https://github.com/frapplive/Frapp/issues/2828)). A `deploy-outcome` job then raises or closes the P1 staging alert ([`alert-routing.md`](../alert-routing.md#automated-github-issue-alerts)). Production runs the same job, with its own layers (steps 4 to 7 below).
@@ -58,7 +60,9 @@ layers are that job's steps named `inputs.environment == 'production'`:
    update screen, the copy function accepts the API's key; [§ Deploy verification](#deploy-verification)) →
    **Vercel production uploads** (each stash restored and
    shipped with `vercel deploy --prebuilt --prod`) → **source-map check** ([§ Source maps](#source-maps);
-   reports, never fails) → **tag**. A failure after the approval opens the
+   reports, never fails) → **the API watch**: ten minutes of probes and Sentry's new issues, and
+   traffic back to the last proven revision if they fail, which fails the job
+   ([`cloud-run.md` § Watching a new revision, and rolling back](cloud-run.md#watching-a-new-revision-and-rolling-back), #7641) → **tag**. A failure after the approval opens the
    P1 *Deploy production failed* alert issue ([`alert-routing.md`](../alert-routing.md#automated-github-issue-alerts)).
 8. **Store builds and OTA updates, only when asked** — with `mobile_build` set to `ios`,
    `android`, `all` or `auto`, and only after a `full` ship and its tag succeed, `mobile-plan`

@@ -451,6 +451,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
 - **One field.**
   A question and a request are typed in the same field.
   There are no Ask and Do sides.
+  Under it, on the start view and under a conversation, one centred muted line reads "Frapp Intelligence is AI and can make mistakes." (`ASK_COPY.disclaimer`), as ChatGPT, Claude and Gemini each put a line under their field (asked by Paul 2026-12-11, #7739; built in the new tree only, so it reaches members at the cutover's flip).
   Frapp works out which it is: a member who may have Frapp act gets a card to confirm when what they typed asks for something it can do, and an answer otherwise.
   Everyone else gets answers only, from the same field.
 - **Every turn stays.**

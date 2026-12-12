@@ -86,6 +86,8 @@ export interface WorkInput {
   stuck: readonly StuckItem[];
   /** The claims that wait only on their account's usage coming back (stalls.ts `outOfUsageNow`): quiet rows of Running. Left out, none. */
   paused?: readonly OutOfUsage[];
+  /** The builds Move to another account may move (queue.ts `movableStarts`, #7732). Left out, none. */
+  movable?: readonly RunningStart[];
   /** The cards answered since the day began, newest first: Done today lists them. */
   answered: readonly Card[];
   /** The open pull requests, drafts among them. */
@@ -205,10 +207,21 @@ const trackWords = (track: Record<TrackStop, StopState>) => TRACK_STOPS.map((sto
 const releasableOf = (one: Piece, input: Pick<WorkInput, "owner" | "reader">) =>
   one.starts.find((start) => start.said.actions.includes("release") && (input.owner || start.start.byGithubId === input.reader));
 
-/** What a waiting row offers this reader, from the first row of it in line, and Release from its running start. */
-function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader">): WorkMenu {
+/**
+ * The build on an issue this reader may move to another account (#7732): one paused at its account's limit, or stopped
+ * there by its own check-in (queue.ts `movableStarts`), theirs or any for the owner.
+ */
+const movableOn = (number: number | null, input: Pick<WorkInput, "owner" | "reader" | "movable">) =>
+  number === null ? undefined : (input.movable ?? []).find((start) => start.issue === number && (input.owner || start.byGithubId === input.reader));
+const movableOf = (one: Piece, input: Pick<WorkInput, "owner" | "reader" | "movable">) => (one.isPull ? undefined : movableOn(one.number, input));
+/** What the Move dialog names as the account a build is paused in. */
+const moveFrom = (start: RunningStart | undefined) => (start ? { account: start.account, person: start.accountLogin ?? null } : null);
+
+/** What a waiting row offers this reader, from the first row of it in line, and Release or Move to another account from its running start. */
+function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader" | "movable">): WorkMenu {
   const row = one.rows[0];
   const releasable = releasableOf(one, input);
+  const movable = movableOf(one, input);
   const startNow = row !== undefined && input.owner && row.state === "waiting";
   return {
     move: row !== undefined && input.owner && row.state !== "starting",
@@ -216,6 +229,7 @@ function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader">): WorkMen
     confirm: startNow && row ? startNowConfirm(row) : null,
     remove: row !== undefined && (input.owner || row.byGithubId === input.reader) && row.state !== "starting",
     release: releasable !== undefined,
+    moveAccount: moveFrom(movable),
   };
 }
 
@@ -508,7 +522,7 @@ function stallRow(claim: Extract<StuckItem, { kind: "claim" }>, now: Date): Work
 }
 
 /** A claim that waits only on its account's usage (#7646): a quiet row of Running that says when it carries on, with nothing to press. */
-function pausedRow(one: OutOfUsage): WorkRow {
+function pausedRow(one: OutOfUsage, movable?: RunningStart): WorkRow {
   const row = waitRow(`paused-${one.number}`, {
     number: one.number,
     title: one.title,
@@ -517,7 +531,9 @@ function pausedRow(one: OutOfUsage): WorkRow {
     detail: [`#${one.number}`, one.account, ...(one.pull !== null ? [`Pull request #${one.pull}`] : [])].join(" · "),
     button: null,
   });
-  return { ...row, run: { mark: "paused", word: `Paused at ${one.account}'s limit`, step: null, where: one.account, continuesAt: one.until.toISOString(), checks: null } };
+  // Its build can go on in another account now (#7732): the one thing this row offers.
+  const moving = movable ? { start: movable.start, menu: { ...row.menu, moveAccount: moveFrom(movable) } } : {};
+  return { ...row, ...moving, run: { mark: "paused", word: `Paused at ${one.account}'s limit`, step: null, where: one.account, continuesAt: one.until.toISOString(), checks: null } };
 }
 
 /** A row that is no piece of work: drawn with a status mark and no track, nothing in its menu. */
@@ -735,7 +751,8 @@ export function workData(input: WorkInput): WorkData {
       place: section === "up_next" ? (firstRow?.place ?? null) : null,
       row: firstRow?.id ?? start?.start.row ?? null,
       // The start Release frees: the stuck one this reader may release, so the start checked is the start sent.
-      start: (releasableOf(one, input) ?? start)?.start.start ?? null,
+      // Move to another account sends the paused one (#7732).
+      start: releasableOf(one, input)?.start.start ?? movableOf(one, input)?.start ?? start?.start.start ?? null,
       agentHref: agentOf(one),
       pull: one.pull ? { number: one.pull.number, href: hrefOf({ isPull: true, number: one.pull.number }), githubHref: githubUrl(one.pull.number, true) } : one.merged ? { number: one.merged.number, href: hrefOf({ isPull: true, number: one.merged.number }), githubHref: githubUrl(one.merged.number, true) } : null,
       menu: menuOf(one, input),
@@ -754,7 +771,7 @@ export function workData(input: WorkInput): WorkData {
   const other = [
     ...waitRows(waitsOf(input.cards, input.waiting, stuckClaimsOf(input.stuck)), input).map((row) => ({ row, section: "needs_you" as WorkSection, at: 0 })),
     ...stalled.map((claim) => ({ row: stallRow(claim, input.now), section: "needs_you" as WorkSection, at: 0 })),
-    ...paused.map((one) => ({ row: pausedRow(one), section: "running" as WorkSection, at: 0 })),
+    ...paused.map((one) => ({ row: pausedRow(one, movableOn(one.number, input)), section: "running" as WorkSection, at: 0 })),
     ...input.answered.map((card) => ({ row: answeredRow(card, input.now), section: "done" as WorkSection, at: card.answeredAt?.getTime() ?? 0 })),
   ];
 

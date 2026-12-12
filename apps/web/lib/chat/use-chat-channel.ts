@@ -475,7 +475,15 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     staleTime: Infinity,
     queryFn: async () => {
       if (!channelId) return emptyCache();
-      const newest = await pager.readNewest(channelId);
+      const read = chatRealtime.beginNewestRead(channelId);
+      let newest: ChannelCache;
+      try {
+        newest = await pager.readNewest(channelId);
+      } catch (error) {
+        read.fail();
+        throw error;
+      }
+      read.complete(newestConfirmed(newest)?.id ?? null);
       // Re-merge the viewer's persisted heavy-command rows: `recorded`
       // (#1789), and `unconfirmed` with its Retry (#1909). The server never
       // wrote either, so the page never carries them, and the rebuild that

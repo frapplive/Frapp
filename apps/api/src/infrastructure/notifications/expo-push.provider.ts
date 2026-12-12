@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import Expo, { ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
 import type {
   INotificationProvider,
+  PushBatchEntry,
   PushPayload,
   PushTarget,
   SendToUserResult,
@@ -226,74 +227,130 @@ export class ExpoPushProvider implements INotificationProvider {
     targets: PushTarget[],
     payload: PushPayload,
   ): Promise<SendToUserResult> {
-    const pushTokens = targets.map((target) => target.token);
-    const tally: DeliveryTally = {
-      attempted: pushTokens.length,
-      invalidTokens: 0,
-      accepted: 0,
-      ticketErrors: 0,
-      providerErrors: 0,
-      errorCodes: {},
+    return this.sendBatch([{ targets, payload }]);
+  }
+
+  async sendBatch(
+    entries: readonly PushBatchEntry[],
+  ): Promise<SendToUserResult> {
+    if (entries.length === 0) return { invalidTokens: [] };
+
+    const tallies = new Map<
+      string,
+      {
+        category: string;
+        priority: NonNullable<PushPayload['priority']>;
+        tally: DeliveryTally;
+      }
+    >();
+    const tallyFor = (
+      category: string,
+      priority: NonNullable<PushPayload['priority']>,
+    ): DeliveryTally => {
+      const key = `${category}\0${priority}`;
+      let group = tallies.get(key);
+      if (!group) {
+        group = {
+          category,
+          priority,
+          tally: {
+            attempted: 0,
+            invalidTokens: 0,
+            accepted: 0,
+            ticketErrors: 0,
+            providerErrors: 0,
+            errorCodes: {},
+          },
+        };
+        tallies.set(key, group);
+      }
+      return group.tally;
     };
+
+    const messages: ExpoPushMessage[] = [];
+    const tallyByMessage = new Map<ExpoPushMessage, DeliveryTally>();
+    const reportedBlanks = new Set<string>();
+
+    for (const entry of entries) {
+      const category = entry.payload.category ?? 'default';
+      const priority = entry.payload.priority ?? 'NORMAL';
+      const tally = tallyFor(category, priority);
+
+      const validTargets = entry.targets.filter((target) =>
+        Expo.isExpoPushToken(target.token),
+      );
+      tally.attempted += entry.targets.length;
+      tally.invalidTokens += entry.targets.length - validTargets.length;
+
+      if (validTargets.length === 0) continue;
+
+      const copy = completePushCopy(entry.payload);
+      if (copy.blank) {
+        const blankKey = `${category}\0${copy.blank}`;
+        if (!reportedBlanks.has(blankKey)) {
+          reportedBlanks.add(blankKey);
+          // Category and which half was blank only: never the text itself, which
+          // may be a member's message. The category is in the site, so each
+          // sender's blanks are their own Sentry issue and throttle slot.
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: `expo-push-blank-copy:${siteSafe(category)}`,
+            message: `push sent with a blank ${copy.blank} (category ${category}); filled with a fallback`,
+            tags: { category, blank: copy.blank },
+          });
+        }
+      }
+
+      for (const { token, drawsChatPushes } of validTargets) {
+        const message =
+          drawsChatPushes && entry.payload.communication
+            ? drawnChatMessage(token, entry.payload, copy)
+            : standardMessage(token, entry.payload, copy);
+        messages.push(message);
+        tallyByMessage.set(message, tally);
+      }
+    }
+
     // Populated by `recordTickets` below. A plain array pushed to from inside
     // `Promise.allSettled`'s callbacks is safe here — JS has no thread
     // preemption mid-synchronous-block, so two chunks' `push` calls can never
     // interleave even though the chunks run concurrently.
     const invalidTokens: string[] = [];
 
-    const validTargets = targets.filter((target) =>
-      Expo.isExpoPushToken(target.token),
-    );
-    tally.invalidTokens = pushTokens.length - validTargets.length;
+    if (messages.length > 0) {
+      const chunks = this.expo.chunkPushNotifications(messages);
 
-    if (validTargets.length === 0) {
-      // Emit before returning. A send that reaches nobody is exactly the
-      // outage this instrumentation exists to surface, and it used to return
-      // silently — indistinguishable from "nothing to do".
-      this.emit(tally, payload);
-      return { invalidTokens };
+      await Promise.allSettled(
+        chunks.map(async (chunk) => {
+          try {
+            const tickets = await this.expo.sendPushNotificationsAsync(chunk);
+            this.recordTickets(tickets, chunk, tallyByMessage, invalidTokens);
+          } catch (error) {
+            // The whole chunk is unaccounted for: Expo never returned per-message
+            // tickets, so every message in it counts as a provider failure. The
+            // SDK guarantees this is the only way a message goes unaccounted —
+            // it throws when the ticket count doesn't match the messages sent.
+            const affectedTallies = new Set<DeliveryTally>();
+            const chunkTokens: string[] = [];
+            for (const message of chunk) {
+              const tally = tallyByMessage.get(message);
+              if (tally) {
+                tally.providerErrors += 1;
+                affectedTallies.add(tally);
+              }
+              if (typeof message.to === 'string') {
+                chunkTokens.push(message.to);
+              }
+            }
+            this.recordProviderError(error, affectedTallies, chunkTokens);
+          }
+        }),
+      );
     }
 
-    const copy = completePushCopy(payload);
-    if (copy.blank) {
-      // Category and which half was blank only: never the text itself, which
-      // may be a member's message. The category is in the site, so each
-      // sender's blanks are their own Sentry issue and throttle slot.
-      const category = payload.category ?? 'default';
-      reportCaughtFailure(this.logger, {
-        level: 'warning',
-        site: `expo-push-blank-copy:${siteSafe(category)}`,
-        message: `push sent with a blank ${copy.blank} (category ${category}); filled with a fallback`,
-        tags: { category, blank: copy.blank },
-      });
+    for (const { category, priority, tally } of tallies.values()) {
+      this.emit(tally, { category, priority });
     }
-
-    const messages: ExpoPushMessage[] = validTargets.map(
-      ({ token, drawsChatPushes }) =>
-        drawsChatPushes && payload.communication
-          ? drawnChatMessage(token, payload, copy)
-          : standardMessage(token, payload, copy),
-    );
-
-    const chunks = this.expo.chunkPushNotifications(messages);
-
-    await Promise.allSettled(
-      chunks.map(async (chunk) => {
-        try {
-          const tickets = await this.expo.sendPushNotificationsAsync(chunk);
-          this.recordTickets(tickets, chunk, tally, invalidTokens);
-        } catch (error) {
-          // The whole chunk is unaccounted for: Expo never returned per-message
-          // tickets, so every message in it counts as a provider failure. The
-          // SDK guarantees this is the only way a message goes unaccounted —
-          // it throws when the ticket count doesn't match the messages sent.
-          tally.providerErrors += chunk.length;
-          this.recordProviderError(error, tally, pushTokens);
-        }
-      }),
-    );
-
-    this.emit(tally, payload);
     return { invalidTokens };
   }
 
@@ -319,19 +376,23 @@ export class ExpoPushProvider implements INotificationProvider {
   private recordTickets(
     tickets: ExpoPushTicket[],
     chunkMessages: readonly ExpoPushMessage[],
-    tally: DeliveryTally,
+    tallyByMessage: ReadonlyMap<ExpoPushMessage, DeliveryTally>,
     invalidTokens: string[],
   ): void {
     tickets.forEach((ticket, index) => {
+      const message = chunkMessages[index];
+      const tally = message ? tallyByMessage.get(message) : undefined;
       if (ticket.status === 'ok') {
-        tally.accepted += 1;
+        if (tally) tally.accepted += 1;
         return;
       }
-      tally.ticketErrors += 1;
       const code = ticket.details?.error ?? 'unknown';
-      this.countCode(tally, code);
+      if (tally) {
+        tally.ticketErrors += 1;
+        this.countCode(tally, code);
+      }
       if (code === 'DeviceNotRegistered') {
-        const token = chunkMessages[index]?.to;
+        const token = message?.to;
         if (typeof token === 'string') {
           invalidTokens.push(token);
         }
@@ -346,11 +407,13 @@ export class ExpoPushProvider implements INotificationProvider {
    */
   private recordProviderError(
     error: unknown,
-    tally: DeliveryTally,
+    tallies: ReadonlySet<DeliveryTally>,
     tokens: readonly string[],
   ): void {
     const name = error instanceof Error ? error.name : 'UnknownError';
-    this.countCode(tally, `provider:${name}`);
+    for (const tally of tallies) {
+      this.countCode(tally, `provider:${name}`);
+    }
 
     // Message only, never the error object: a stack would re-embed the raw
     // message (and any token in it), and during an outage every chunk fails at
@@ -373,21 +436,25 @@ export class ExpoPushProvider implements INotificationProvider {
   }
 
   /**
-   * Emit exactly one structured `push_delivery` record per send, following the
-   * repo's structured-log convention (`LoggingInterceptor` does the same
-   * `JSON.stringify` of a flat object). Failures go out at `warn` so a level
-   * filter is a usable coarse alert signal on top of the field-level rate.
+   * Emit exactly one structured `push_delivery` record per `(category, priority)`
+   * group, following the repo's structured-log convention (`LoggingInterceptor`
+   * does the same `JSON.stringify` of a flat object). Failures go out at `warn`
+   * so a level filter is a usable coarse alert signal on top of the field-level
+   * rate.
    *
    * Canonical shape: `spec/behavior/observability.md` (#push-delivery).
    */
-  private emit(tally: DeliveryTally, payload: PushPayload): void {
+  private emit(
+    tally: DeliveryTally,
+    meta: { category?: string; priority?: PushPayload['priority'] },
+  ): void {
     const failures =
       tally.invalidTokens + tally.ticketErrors + tally.providerErrors;
 
     const line = JSON.stringify({
       event: 'push_delivery',
-      priority: payload.priority ?? 'NORMAL',
-      category: payload.category ?? 'default',
+      priority: meta.priority ?? 'NORMAL',
+      category: meta.category ?? 'default',
       attempted: tally.attempted,
       accepted: tally.accepted,
       invalidTokens: tally.invalidTokens,
@@ -412,8 +479,8 @@ export class ExpoPushProvider implements INotificationProvider {
       body: 'push_delivery',
       severity: failures > 0 ? 'WARN' : 'INFO',
       attributes: {
-        priority: payload.priority ?? 'NORMAL',
-        category: payload.category ?? 'default',
+        priority: meta.priority ?? 'NORMAL',
+        category: meta.category ?? 'default',
         attempted: tally.attempted,
         accepted: tally.accepted,
         invalid_tokens: tally.invalidTokens,

@@ -1,0 +1,88 @@
+name: API watch drill
+
+# Prove the API watch rolls a broken build back by itself (#7641), on a
+# throwaway Cloud Run service in the staging project that no member's traffic
+# reaches: `frapp-api-drill`, running a stand-in with no secret and no
+# database (scripts/ci/drill/). Never against staging's live API, which
+# serves a real chapter. What it checks: the header of
+# scripts/ci/api-watch-drill.mjs. Dispatch it by hand; its step summary is the
+# proof. It runs the watch twice (2 minutes each) and takes about 10 minutes.
+#
+# `environment: staging`, because Google signs a job in as the staging
+# deployer only from that environment (scripts/gcp/lib.sh). It reads no
+# Infisical secret.
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-watch-drill
+  cancel-in-progress: false
+
+jobs:
+  drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: ./.github/actions/node-setup
+        with:
+          install: none
+
+      - name: Read the provider ids
+        id: ids
+        env:
+          TARGET_ENVIRONMENT: staging
+        run: node scripts/ci/provider-ids.mjs
+
+      # The stand-in, pushed beside the API's image in staging's registry, as
+      # `api-drill`, and taken by digest.
+      - name: Build and push the drill's stand-in
+        id: image
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          CLOUD_RUN_IMAGE: ${{ steps.ids.outputs.cloud_run_image }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+        run: |
+          set -euo pipefail
+          DRILL_IMAGE="${CLOUD_RUN_IMAGE}-drill"
+          REGISTRY_HOST="${CLOUD_RUN_IMAGE%%/*}"
+          TOKEN_FILE="$(mktemp)"
+          trap 'rm -f "$TOKEN_FILE"; docker logout "$REGISTRY_HOST" >/dev/null 2>&1 || true' EXIT
+          TOKEN_FILE="$TOKEN_FILE" node scripts/ci/gcp-access-token.mjs
+          docker login --username oauth2accesstoken --password-stdin "$REGISTRY_HOST" < "$TOKEN_FILE"
+          rm -f "$TOKEN_FILE"
+          docker build --quiet -t "$DRILL_IMAGE:$DEPLOY_SHA" scripts/ci/drill
+          timeout 5m docker push --quiet "$DRILL_IMAGE:$DEPLOY_SHA"
+          REF="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$DRILL_IMAGE:$DEPLOY_SHA" \
+            | grep -m1 -xE "${DRILL_IMAGE//./\\.}@sha256:[0-9a-f]{64}" || true)"
+          if [ -z "$REF" ]; then
+            echo "::error::Pushed the stand-in, but docker reports no $DRILL_IMAGE digest for it."
+            exit 1
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy a good and a broken build, and let the watch roll the broken one back
+        env:
+          DEPLOY_SHA: ${{ github.sha }}
+          TRUSTED_SHA: ${{ github.sha }}
+          DRILL_IMAGE: ${{ steps.image.outputs.ref }}
+          GCP_PROJECT_ID: ${{ steps.ids.outputs.gcp_project_id }}
+          GCP_REGION: ${{ steps.ids.outputs.gcp_region }}
+          CLOUD_RUN_RUNTIME: ${{ steps.ids.outputs.cloud_run_runtime }}
+          CLOUD_RUN_DEPLOYER: ${{ steps.ids.outputs.cloud_run_deployer }}
+          CLOUD_RUN_PROVIDER: ${{ steps.ids.outputs.cloud_run_provider }}
+        run: node scripts/ci/api-watch-drill.mjs
