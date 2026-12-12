@@ -937,3 +937,99 @@ describe("single-pass batch merges", () => {
     expect(next.byId["m3-unheld"]).toBeUndefined();
   });
 });
+
+describe("mergeHeldPage (#6862, #2315)", () => {
+  test("preserves live pin and reply count when a stale page read supplies block evaluation", () => {
+    const base: RawChatMessage = {
+      id: "m1",
+      channel_id: "c1",
+      sender_id: "u1",
+      content: "hello",
+      kind: "text",
+      created_at: "2026-12-10T00:00:01Z",
+      client_message_id: "cm1",
+    };
+    let c = mergeServerRow(emptyCache(), { ...base }); // live INSERT echo
+    c = mergeServerRow(c, {
+      // live UPDATE echo: pinned + replies
+      ...base,
+      is_pinned: true,
+      pinned_at: "2026-12-10T00:05:00Z",
+      thread_reply_count: 3,
+    });
+    const after = mergeHeldPage(c, [
+      // stale page read from before the pin
+      {
+        ...base,
+        is_pinned: false,
+        thread_reply_count: 0,
+        sender_blocked: false,
+      },
+    ]);
+
+    const held = after.byId["m1"]!;
+    expect(held.is_pinned).toBe(true);
+    expect(held.pinned_at).toBe("2026-12-10T00:05:00Z");
+    expect(held.thread?.reply_count).toBe(3);
+    expect(held._blockEvaluated).toBe(true);
+    expect(held.sender_blocked).toBe(false);
+    expect(held.content).toBe("hello");
+  });
+
+  test("applies server block mask without dropping live pin or reply count", () => {
+    const base: RawChatMessage = {
+      id: "m1",
+      channel_id: "c1",
+      sender_id: "u1",
+      content: "raw words",
+      kind: "text",
+      created_at: "2026-12-10T00:00:01Z",
+      client_message_id: "cm1",
+    };
+    let c = mergeServerRow(emptyCache(), { ...base });
+    c = mergeServerRow(c, {
+      ...base,
+      is_pinned: true,
+      pinned_at: "2026-12-10T00:05:00Z",
+      thread_reply_count: 2,
+    });
+    const after = mergeHeldPage(c, [
+      {
+        ...base,
+        content: "[masked by the server]",
+        is_pinned: false,
+        thread_reply_count: 0,
+        sender_blocked: true,
+      },
+    ]);
+
+    const held = after.byId["m1"]!;
+    expect(held.is_pinned).toBe(true);
+    expect(held.thread?.reply_count).toBe(2);
+    expect(held._blockEvaluated).toBe(true);
+    expect(held.sender_blocked).toBe(true);
+    expect(held.content).toBe("[masked by the server]");
+  });
+
+  test("does not overwrite a held row when the page read is behind a live edit", () => {
+    const base: RawChatMessage = {
+      id: "m1",
+      channel_id: "c1",
+      sender_id: "u1",
+      content: "original",
+      kind: "text",
+      created_at: "2026-12-10T00:00:01Z",
+      client_message_id: "cm1",
+    };
+    let c = mergeServerRow(emptyCache(), { ...base });
+    c = mergeServerRow(c, {
+      ...base,
+      content: "edited live",
+      edited_at: "2026-12-10T00:02:00Z",
+    });
+    const after = mergeHeldPage(c, [{ ...base, sender_blocked: false }]);
+
+    expect(after.byId["m1"]!.content).toBe("edited live");
+    expect(after.byId["m1"]!._blockEvaluated).toBe(false);
+  });
+});

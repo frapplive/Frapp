@@ -412,6 +412,43 @@ describe("what was the Inbox's, on Work's Needs you (#7600)", () => {
     expect(rowEl("answered-7").textContent).toContain("Said: “Go ahead”");
   });
 
+  it("draws the Stitch section's lane chips and presses Review and Turn into issue, each saying what came of it on its row (#7758)", async () => {
+    const stitchTrack = (states: WorkStop["state"][], names: readonly WorkStop["name"][]): WorkStop[] => names.map((name, index) => ({ name, state: states[index] ?? "ahead" }));
+    const data: WorkData = {
+      ...DATA,
+      sections: [
+        ...DATA.sections.filter((section) => section.key !== "done"),
+        {
+          key: "stitch",
+          title: "Stitch",
+          empty: "No pull request from Stitch is open.",
+          folded: false,
+          rows: [
+            row("stitch-70", { number: 70, title: "Batch cache merges", symbol: "pr_open", word: "Not reviewed", button: { kind: "stitch_review", pull: 70, again: false }, lane: { word: "Core", title: "A full /diff-review. Decided by: packages/chat-core/src/cache.ts" }, track: stitchTrack(["done", "yours"], ["Lane", "Review", "Stitch", "Checks", "Merged"]) }),
+            row("stitch-71", { number: 71, title: "Cache the access check", symbol: "pr_open", word: "Held · turn it into an issue", button: { kind: "stitch_issue", pull: 71 }, lane: { word: "Hold", title: "Never merged from Stitch." }, track: stitchTrack(["done", "yours"], ["Lane", "Issue", "Closed"]) }),
+          ],
+        },
+      ],
+    };
+    const { asked } = await opened(
+      "/work",
+      (path) => {
+        if (path === "/pulls/70/stitch-review") return { status: 200, body: { notice: "Review of #70 started in Account A." } };
+        if (path === "/pulls/71/stitch-issue") return { status: 200, body: { notice: "Filed #900 from #71, in triage." } };
+        return { status: 404, body: { problem: "No such press." } };
+      },
+      data,
+    );
+    expect(screen.getByRole("region", { name: "Stitch" })).toBeTruthy();
+    expect(within(rowEl("stitch-70")).getByText("Core").getAttribute("title")).toContain("packages/chat-core/src/cache.ts");
+    expect(within(rowEl("stitch-71")).getByText("Hold")).toBeTruthy();
+    fireEvent.click(within(rowEl("stitch-70")).getByRole("button", { name: "Review: #70 Batch cache merges" }));
+    expect(await within(rowEl("stitch-70")).findByText("Review of #70 started in Account A.")).toBeTruthy();
+    fireEvent.click(within(rowEl("stitch-71")).getByRole("button", { name: "Turn into issue: #71 Cache the access check" }));
+    expect(await within(rowEl("stitch-71")).findByText("Filed #900 from #71, in triage.")).toBeTruthy();
+    expect(posts(asked)).toEqual(["POST /pulls/70/stitch-review", "POST /pulls/71/stitch-issue"]);
+  });
+
   it("presses every button it added, each landing or posting where its label says", async () => {
     const { asked, router } = await opened(
       "/work",

@@ -315,6 +315,18 @@ export function AskAnswerCards({
             />
           );
         }
+        // What the server said became of it (#7740), whatever the others
+        // are doing.
+        const why = cards.ends.get(id);
+        if (why) {
+          return (
+            <AskCardFold
+              key={id}
+              headline={null}
+              resolution={{ kind: "gone", why }}
+            />
+          );
+        }
         if (!cards.settled) {
           // Not read yet, or the read failed: the card may well still be
           // waiting, so it is never called gone here.
@@ -326,6 +338,11 @@ export function AskAnswerCards({
               >
                 {ASK_CARDS_COPY.unread}
               </p>
+              <div>
+                <Button size="small" onClick={cards.retry}>
+                  {ASK_CARDS_COPY.retry}
+                </Button>
+              </div>
             </div>
           ) : (
             <div

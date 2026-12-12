@@ -374,8 +374,6 @@ export function ThreadPane({
       forwardOf,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
-      // A thread holds no quotes: a reply answers the thread.
-      quoteOf: () => null,
       menuOf,
       canReply: false,
       startReply: () => undefined,
@@ -399,9 +397,7 @@ export function ThreadPane({
           ),
           { block: "center", container: list.current },
         ),
-      receiptOf: () => null,
       flagOf: tools.flagOf,
-      albumOfferOf: () => null,
       act: act
         ? (message, actionType, payload) =>
             void settle(

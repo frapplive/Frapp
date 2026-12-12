@@ -591,7 +591,7 @@ function AccountsView({ over }: { over: "replace" | "remove" | null }) {
         <h1>Starting agents</h1>
         <span className="fx" />
       </header>
-      <div className="col acc" aria-hidden={account ? true : undefined}>
+      <div className="col acc">
         <Failed failed={isError} />
         <Notice line={shown} />
         {data ? (

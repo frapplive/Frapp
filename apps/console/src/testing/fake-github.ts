@@ -5,7 +5,7 @@
 
 import { GithubRefused, type GithubApp, type Granted } from "../github-app.js";
 import type { GithubIssue } from "../github-copy.js";
-import type { GithubCheckRun, GithubPull, GithubReview } from "../github-pulls.js";
+import type { GithubCheckRun, GithubPull, GithubPullFile, GithubReview } from "../github-pulls.js";
 
 export type Stored = GithubIssue & { id: number };
 
@@ -127,7 +127,7 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
 }
 
 /** A pull request as `GET /pulls/{n}` answers, with the check runs on its head commit and its reviews. */
-export type PullFixture = GithubPull & { runs?: GithubCheckRun[]; reviews?: GithubReview[] };
+export type PullFixture = GithubPull & { runs?: GithubCheckRun[]; reviews?: GithubReview[]; files?: GithubPullFile[] };
 
 export const SHA = (letter: string) => letter.repeat(40);
 
@@ -169,7 +169,13 @@ export function pullAnswers(pulls: Map<number, PullFixture>, state: { queue: num
       const pull = structuredClone(found);
       delete pull.runs;
       delete pull.reviews;
+      delete pull.files;
       return pull;
+    }
+    const files = /^\/pulls\/(\d+)\/files\?per_page=100&page=(\d+)$/.exec(path);
+    if (files) {
+      const page = Number(files[2]);
+      return structuredClone((pulls.get(Number(files[1]))?.files ?? []).slice((page - 1) * 100, page * 100));
     }
     const reviews = /^\/pulls\/(\d+)\/reviews\?per_page=100&page=(\d+)$/.exec(path);
     if (reviews) {

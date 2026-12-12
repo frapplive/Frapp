@@ -173,6 +173,8 @@ jobs:
               - 'scripts/ci/lib/invoked-directly.mjs'
               - 'scripts/storage-backup.mjs'
               - '.github/environments.json'
+              # The console_reader tier checks every grant against this rule (#7764).
+              - 'scripts/console-reader-rule.mjs'
               # The search-column landmark reads the API's search repository.
               - 'apps/api/src/infrastructure/supabase/repositories/supabase-search.repository.ts'
               # The default-channel-descriptions tier checks its lines against the seeder.

@@ -55,7 +55,11 @@ import { isUnsafeStoragePath } from '#domain/utils/storage-path';
 import { channelAllowsThreads } from '#domain/utils/channel-access';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
-import { objectKey, signForcedDownloads } from './signed-objects';
+import {
+  objectKey,
+  signDownloadUrls,
+  signForcedDownloads,
+} from './signed-objects';
 import { keptPhotoEdge, keptThumbhash } from './photo-metadata';
 import { isFromBlockedSender } from './chat-block-mask';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
@@ -897,24 +901,26 @@ export class ChatAttachmentService {
     );
     if (paths.length === 0) return {};
 
-    try {
-      return await this.storageProvider.getSignedDownloadUrls(
-        CHAT_ARCHIVE_BUCKET,
-        paths,
-        AUTHOR_AVATAR_URL_TTL_SECONDS,
+    const urls = await signDownloadUrls(
+      this.storageProvider,
+      paths.map((storage_path) => ({
+        bucket: CHAT_ARCHIVE_BUCKET,
+        storage_path,
+      })),
+      AUTHOR_AVATAR_URL_TTL_SECONDS,
+      this.logger,
+      { channelId, chapterId },
+      { many: 'author avatars', one: 'author avatar' },
+      { forceDownload: false },
+    );
+    const result: Record<string, string> = {};
+    for (const storagePath of paths) {
+      const url = urls.get(
+        objectKey({ bucket: CHAT_ARCHIVE_BUCKET, storage_path: storagePath }),
       );
-    } catch (error) {
-      // A whole-batch failure must not 500 the request — every message just
-      // degrades to its initials fallback, same as an avatar that was never
-      // requested.
-      logThrowable(
-        this.logger,
-        'warn',
-        `Could not sign a batch of author avatars for channel ${channelId} in chapter ${chapterId}; omitting them`,
-        error,
-      );
-      return {};
+      if (url) result[storagePath] = url;
     }
+    return result;
   }
 
   // ── Purge ─────────────────────────────────────────────────────────────

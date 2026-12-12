@@ -15,6 +15,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { Response } from 'express';
 import type { JWK, JwtPayload } from '@supabase/supabase-js';
 import { getHeaderValue } from '../types/request-context.types';
+import { IPV6_BUCKET_PREFIX } from '#domain/constants/ip-bucketing';
 import { constantTimeEquals } from '#domain/utils/constant-time';
 import {
   decodeJwtSegment,
@@ -104,14 +105,7 @@ export const UNVERIFIED_BEARER_TTL_MS = 60_000;
  */
 export const UNVERIFIED_LIMIT_AUTH_CODE = 'unverified_limit';
 
-/**
- * IPv6 addresses are bucketed by their /64. A home or campus network is
- * handed at least a whole /64, and any device on it may pick a fresh address
- * inside it at will (privacy addresses), so keying on the full address would
- * give one caller a new bucket per request. A /64 is the unit providers
- * assign per subscriber, so it is still one network. IPv4 is unchanged.
- */
-export const IPV6_BUCKET_PREFIX = 64;
+export { IPV6_BUCKET_PREFIX };
 
 /**
  * The `message` every 429 from the throttler carries (#3142).

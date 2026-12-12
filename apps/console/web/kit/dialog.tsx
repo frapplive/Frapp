@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 
 import { Icon } from "./icon.js";
 
@@ -9,15 +9,21 @@ import { Icon } from "./icon.js";
  */
 export function Dialog({ title, onClose, unsaved = null, children }: { title: string; onClose: () => void; unsaved?: string | null; children: ReactNode }) {
   const id = useId();
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
+  const backdropDown = useRef(false);
+  const [ready, setReady] = useState(false);
+  // Capture the trigger before child autoFocus runs during commit so focus returns to it on close.
+  const [prior] = useState<HTMLElement | null>(() => (typeof document !== "undefined" && document.activeElement instanceof HTMLElement ? document.activeElement : null));
   // Something typed that is kept nowhere (a token Claude shows once) asks before the dialog closes, and the browser asks before the page is left.
-  const leave = () => {
-    if (!unsaved || window.confirm(unsaved)) onClose();
+  const leave = (): boolean => {
+    if (unsaved && !window.confirm(unsaved)) return false;
+    onClose();
+    return true;
   };
-  // Esc closes with the newest `leave`, without listening again on every draw.
-  const close = useRef(leave);
+  // Esc, cancel, and native close use the newest `leave` without reopening the modal on every render.
+  const closeRef = useRef(leave);
   useEffect(() => {
-    close.current = leave;
+    closeRef.current = leave;
   });
   useEffect(() => {
     if (!unsaved) return;
@@ -25,30 +31,74 @@ export function Dialog({ title, onClose, unsaved = null, children }: { title: st
     window.addEventListener("beforeunload", asking);
     return () => window.removeEventListener("beforeunload", asking);
   }, [unsaved]);
-  useEffect(() => {
-    // The dialog takes the focus, unless a field in it asked for it (autoFocus).
-    if (box.current && !box.current.contains(document.activeElement)) box.current.focus();
-    const keys = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+  useLayoutEffect(() => {
+    const dialog = box.current;
+    if (!dialog) return;
+    if (!dialog.open) dialog.showModal();
+    dialog.focus();
+    setReady(true);
+    let unmounting = false;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
-      close.current();
+      closeRef.current();
     };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
-  }, []);
+    const onCancel = (event: Event) => {
+      if (!event.cancelable) return;
+      event.preventDefault();
+      closeRef.current();
+    };
+    const onNativeClose = () => {
+      if (unmounting) return;
+      if (!closeRef.current() && dialog.isConnected && !dialog.open) {
+        dialog.showModal();
+        if (!dialog.contains(document.activeElement)) dialog.focus();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    dialog.addEventListener("cancel", onCancel);
+    dialog.addEventListener("close", onNativeClose);
+    return () => {
+      unmounting = true;
+      document.removeEventListener("keydown", onKeyDown);
+      dialog.removeEventListener("cancel", onCancel);
+      dialog.removeEventListener("close", onNativeClose);
+      if (dialog.open) dialog.close();
+      if (prior && prior !== document.body && prior.isConnected) {
+        prior.focus();
+      } else {
+        const fallback = document.querySelector<HTMLElement>("main h1") ?? document.querySelector<HTMLElement>("h1") ?? document.querySelector<HTMLElement>("main");
+        if (fallback) {
+          if (!fallback.hasAttribute("tabindex")) fallback.tabIndex = -1;
+          fallback.focus();
+        }
+      }
+    };
+  }, [prior]);
+  const isBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    const dialog = box.current;
+    if (!dialog || event.target !== dialog) return false;
+    const rect = dialog.getBoundingClientRect();
+    return (rect.width === 0 && rect.height === 0) || event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  };
+  const onBackdropPointerDown = (event: PointerEvent<HTMLDialogElement>) => {
+    backdropDown.current = isBackdrop(event);
+  };
+  const onBackdropClick = (event: MouseEvent<HTMLDialogElement>) => {
+    const fromBackdrop = backdropDown.current;
+    backdropDown.current = false;
+    if (fromBackdrop && isBackdrop(event)) leave();
+  };
   return (
-    <>
-      <div className="scrim" aria-hidden="true" onClick={leave} />
-      <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={id} ref={box} tabIndex={-1}>
-        <div className="dlh">
-          <h2 id={id}>{title}</h2>
-          <button type="button" className="ib" aria-label="Close" title="Close" onClick={leave}>
-            <Icon name="close" />
-          </button>
-        </div>
-        {children}
+    <dialog className="dlg" aria-labelledby={id} ref={box} tabIndex={-1} onPointerDown={onBackdropPointerDown} onClick={onBackdropClick}>
+      <div className="dlh">
+        <h2 id={id}>{title}</h2>
+        <button type="button" className="ib" aria-label="Close" title="Close" onClick={leave}>
+          <Icon name="close" />
+        </button>
       </div>
-    </>
+      {ready ? children : null}
+    </dialog>
   );
 }
 

@@ -10,7 +10,8 @@ import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
 import { accountNames, connections } from "../agent-door.js";
 import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
-import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
+import { GithubRefused, signedByGithub, type GithubApp, type Granted } from "../github-app.js";
+import { mayWrite, refreshWriters } from "../stitch-record.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
 import { announce, AREAS, onAnnounce, parseFacts, type Area } from "../changes.js";
@@ -21,6 +22,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
+import type { StagingReader } from "../staging-read.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
 /** How often scheduled jobs are checked for a due run, and ended runs recorded (jobs.ts, #7584). */
@@ -160,6 +162,8 @@ export interface AppOptions {
   roundTripEveryMs?: number;
   /** The React pages' bundle (app-shell.ts), read from the build at boot. Without it a moved route says the build has no pages. */
   web?: WebAssets | null;
+  /** The reader of the staging database for `staging_query` (staging-read.ts, #7764), or null while its connection string is not stored. Asked on each use. */
+  staging?: () => StagingReader | null;
 }
 
 /**
@@ -1268,6 +1272,7 @@ export function createApp(options: AppOptions) {
     starts,
     queue,
     cards,
+    staging: options.staging,
     keptJson,
     wantsJson,
   });
@@ -1382,6 +1387,35 @@ export function createApp(options: AppOptions) {
       return { pulls: [...board.open, ...board.drafts], fixes: await fixesWithPresses(board.open.map(fixPullOf), at), readAt: board.readAt };
     },
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
+    // The Stitch track's presses (#7758): Turn into issue files through the App, and a review goes only to an account whose
+    // login may write, read from GitHub at most once a day per login.
+    stitch: {
+      acts: () => {
+        const connected = options.copy?.() ?? null;
+        return connected ? actsOf(connected.app) : null;
+      },
+      askerName,
+      refreshWriters: async () => {
+        const connected = options.copy?.() ?? null;
+        if (!connected) return;
+        const logins = (await starts.accounts()).map((account) => account.login);
+        await refreshWriters(
+          db,
+          logins,
+          async (login) => {
+            try {
+              return mayWrite((await connected.app.get<{ permission?: string; role_name?: string }>(`/collaborators/${encodeURIComponent(login)}/permission`)).body);
+            } catch (error) {
+              // Not a collaborator at all: GitHub answers 404.
+              if (error instanceof GithubRefused && error.status === 404) return false;
+              throw error;
+            }
+          },
+          now(),
+          log,
+        );
+      },
+    },
   });
 
   const cardRoutes = createCardRoutes({

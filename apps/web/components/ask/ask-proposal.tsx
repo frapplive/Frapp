@@ -497,6 +497,17 @@ export function AskAnswerCards({
             />
           );
         }
+        // What the server said became of it (#7740).
+        const why = cards.ends.get(id);
+        if (why) {
+          return (
+            <FinishedCard
+              key={id}
+              headline={null}
+              resolution={{ kind: "gone", why }}
+            />
+          );
+        }
         if (!cards.settled) {
           // The list could not be read: the card may well still be waiting,
           // so it is not called gone. It comes back when the list is read.
@@ -505,6 +516,15 @@ export function AskAnswerCards({
               <p role="alert" className="text-sm text-muted-foreground">
                 {ASK_CARDS_COPY.unread}
               </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="mt-2"
+                onClick={cards.retry}
+              >
+                {ASK_CARDS_COPY.retry}
+              </Button>
             </section>
           ) : (
             <section

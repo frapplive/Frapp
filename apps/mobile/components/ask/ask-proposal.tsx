@@ -607,6 +607,19 @@ export function AskAnswerCards({
             />
           );
         }
+        // What the server said became of it (#7740).
+        const why = cards.ends.get(id);
+        if (why) {
+          return (
+            <FinishedCard
+              key={id}
+              headline={null}
+              resolution={{ kind: "gone", why }}
+              onOpen={onOpen}
+              styles={styles}
+            />
+          );
+        }
         if (!cards.settled) {
           // The list could not be read: the card may well still be waiting,
           // so it is not called gone. It comes back when the list is read.
@@ -615,6 +628,15 @@ export function AskAnswerCards({
               <Text accessibilityRole="alert" style={styles.muted}>
                 {ASK_CARDS_COPY.unread}
               </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={ASK_CARDS_COPY.retry}
+                hitSlop={12}
+                onPress={cards.retry}
+                style={({ pressed }) => (pressed ? styles.pressed : null)}
+              >
+                <Text style={styles.headLink}>{ASK_CARDS_COPY.retry}</Text>
+              </Pressable>
             </View>
           ) : (
             <View

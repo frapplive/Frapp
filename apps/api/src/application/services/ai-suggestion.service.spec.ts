@@ -1,4 +1,10 @@
+import * as Sentry from '@sentry/nestjs';
 import { parseAiTextKeyRing, openAiText } from '#domain/utils/ai-text-cipher';
+
+jest.mock('@sentry/nestjs', () => ({
+  ...jest.requireActual<object>('@sentry/nestjs'),
+  captureMessage: jest.fn(() => 'event-message'),
+}));
 import {
   AiSuggestionChangeLogService,
   aiSuggestionChangeContext,
@@ -197,6 +203,23 @@ class FakeRepo implements IAiSuggestionRepository {
     const row = this.find(chapterId, id);
     return row ? { ...row } : null;
   });
+
+  findForSource = jest.fn(
+    async (
+      chapterId: string,
+      source: { type: string; id: string },
+      ids: readonly string[],
+    ) =>
+      this.rows
+        .filter(
+          (r) =>
+            r.chapter_id === chapterId &&
+            r.source_type === source.type &&
+            r.source_id === source.id &&
+            ids.includes(r.id),
+        )
+        .map((r) => ({ ...r })),
+  );
 
   listPending = jest.fn(
     async (
@@ -1712,6 +1735,135 @@ describe("a member's own request as a source (#718)", () => {
     expect(
       await service.withdrawSource(CHAPTER, { type: 'request', id: OFFICER }),
     ).toBe(0);
+  });
+});
+
+describe('askCardStates (#7740)', () => {
+  const OTHER = '88888888-8888-4888-8888-888888888888';
+
+  function build(held: string[] = ['members:view', 'tasks:manage']) {
+    const repo = new FakeRepo();
+    const rbac = {
+      getEffectivePermissions: jest.fn(async () => held),
+      memberHasAnyPermission: jest.fn(async () => true),
+    };
+    const service = new AiSuggestionService(
+      repo,
+      [new TaskSuggestionKind({} as never, {} as never, {} as never)],
+      [new RequestSuggestionSource()],
+      rbac as never,
+      { notifyMembers: jest.fn(async () => undefined) } as never,
+      {
+        track: jest.fn(async () => undefined),
+        trackForChapter: jest.fn(async () => undefined),
+      } as never,
+      {
+        findById: jest.fn(async () => ({ id: CHAPTER, enabled_modules: {} })),
+      } as never,
+    );
+    service.now = () => NOW;
+    return { service, repo, rbac };
+  }
+
+  // One answer, two cards: what Paul's two-card ask made.
+  const askTwo = (service: AiSuggestionService, userId: string) =>
+    service.proposeBatch({
+      chapterId: CHAPTER,
+      batchId: BATCH,
+      requestedFor: userId,
+      source: { type: 'request', id: userId, title: 'Frapp Intelligence' },
+      proposals: [taskProposal('Cabinet meeting'), taskProposal('Academy')],
+      notify: [],
+      expiresWithinDays: 1,
+    });
+
+  const states = (
+    service: AiSuggestionService,
+    userId: string,
+    ids: string[],
+  ) => service.askCardStates(CHAPTER, userId, ids, enabledModules);
+
+  beforeEach(() => jest.mocked(Sentry.captureMessage).mockClear());
+
+  it("keeps both of an answer's cards on the asker's list until decided", async () => {
+    const { service } = build();
+    const { created } = await askTwo(service, OFFICER);
+    expect(created).toHaveLength(2);
+    const list = await service.listForUser(CHAPTER, OFFICER, {
+      enabledModules,
+      source: { type: 'request', id: OFFICER },
+    });
+    expect(list.items.map((row) => row.id).sort()).toEqual(
+      created.map((row) => row.id).sort(),
+    );
+  });
+
+  it('hands back a waiting card whole, so it is drawn live, and reports the miss by kind alone', async () => {
+    const { service } = build();
+    const { created } = await askTwo(service, OFFICER);
+    const answer = await states(
+      service,
+      OFFICER,
+      created.map((row) => row.id),
+    );
+    expect(answer.map(({ id, state }) => ({ id, state }))).toEqual(
+      created.map((row) => ({ id: row.id, state: 'pending' })),
+    );
+    expect(answer.map((item) => item.suggestion?.id)).toEqual(
+      created.map((row) => row.id),
+    );
+    expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      'Waiting Ask card missing from the asker’s list',
+      expect.objectContaining({
+        tags: { kind: 'task' },
+        fingerprint: ['ai-ask-card-missing-from-list'],
+      }),
+    );
+  });
+
+  it('says how each card ended: decided, run out, or out of reach', async () => {
+    const { service, repo, rbac } = build();
+    const { created } = await askTwo(service, OFFICER);
+    const [first, second] = created;
+    repo.rows[0].status = 'dismissed';
+    repo.rows[1].expires_at = new Date(NOW.getTime() - 1).toISOString();
+    expect(await states(service, OFFICER, [first.id, second.id])).toEqual([
+      { id: first.id, state: 'dismissed', suggestion: null },
+      { id: second.id, state: 'expired', suggestion: null },
+    ]);
+
+    repo.rows[0].status = 'accepted';
+    repo.rows[1].expires_at = created[1].expires_at;
+    rbac.getEffectivePermissions.mockResolvedValue(['members:view']);
+    expect(await states(service, OFFICER, [first.id, second.id])).toEqual([
+      { id: first.id, state: 'accepted', suggestion: null },
+      { id: second.id, state: 'unavailable', suggestion: null },
+    ]);
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it('calls a card being confirmed waiting, even past its day, without the card or a report', async () => {
+    const { service, repo } = build();
+    const { created } = await askTwo(service, OFFICER);
+    repo.rows[0].status = 'accepting';
+    repo.rows[0].expires_at = new Date(NOW.getTime() - 1).toISOString();
+    expect(await states(service, OFFICER, [created[0].id])).toEqual([
+      { id: created[0].id, state: 'pending', suggestion: null },
+    ]);
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+  });
+
+  it("tells nothing about another member's cards", async () => {
+    const { service } = build();
+    const { created } = await askTwo(service, OFFICER);
+    expect(
+      await states(
+        service,
+        OTHER,
+        created.map((row) => row.id),
+      ),
+    ).toEqual([]);
   });
 });
 

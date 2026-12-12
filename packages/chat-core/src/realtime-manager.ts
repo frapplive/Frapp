@@ -362,6 +362,15 @@ interface PerChannelState {
    */
   initialJoin: boolean;
   /**
+   * True after an initial `SUBSCRIBED` skipped its backfill based on
+   * `INBOX_TOPIC` continuity. Because the channel and inbox topics are
+   * independent `postgres_changes` streams, an inbox event for a commit in the
+   * open gap can arrive after `SUBSCRIBED`; while this is true, an inbox
+   * INSERT/UPDATE whose row the channel cache does not hold (or holds older)
+   * clears the flag and triggers `runBackfill`.
+   */
+  skippedInitialBackfill: boolean;
+  /**
    * The thread may hold rows changed while nothing here was listening, so the
    * next join's backfill reads the held rows again too (#6862, `refreshHeld`).
    * True from the first join on, since every later one is a rejoin; and from
@@ -699,6 +708,7 @@ class ChatRealtimeManager {
       channel: null,
       status: "joining",
       initialJoin: true,
+      skippedInitialBackfill: false,
       backoffStep: 0,
       retryTimer: null,
       typingUsers: new Map(),
@@ -765,10 +775,16 @@ class ChatRealtimeManager {
           const zeroGap =
             read.inboxLive &&
             read.subscribedInboxLive &&
+            this.inboxLive &&
             read.subscribedInboxEpoch === read.inboxEpoch &&
-            read.subscribedActivityEpoch === read.activityEpoch;
+            this.inboxEpoch === read.inboxEpoch &&
+            read.subscribedActivityEpoch === read.activityEpoch &&
+            (this.channelActivityEpoch.get(channelId) ?? 0) ===
+              read.activityEpoch;
           if (!zeroGap) {
             void this.runBackfill(channelId, { held: false });
+          } else {
+            state.skippedInitialBackfill = true;
           }
           return;
         }
@@ -852,12 +868,14 @@ class ChatRealtimeManager {
     }
     for (const state of this.channels.values()) {
       if (state.status === "live") {
+        state.skippedInitialBackfill = false;
         void this.runBackfill(state.channelId, { held });
       }
       // A refused join isn't something coming back to the app fixes (#5765).
       else if (state.status !== "unavailable") {
         // The app was away, whether or not this channel ever joined.
         state.initialJoin = false;
+        state.skippedInitialBackfill = false;
         state.heldUnseen = true;
         this.reopenChannel(state);
       }
@@ -1044,6 +1062,7 @@ class ChatRealtimeManager {
       // Refused for access, not for the network (#5765).
       if (state.status === "unavailable") continue;
       state.initialJoin = false;
+      state.skippedInitialBackfill = false;
       state.heldUnseen = true;
       this.reopenChannel(state);
     }
@@ -1411,11 +1430,14 @@ class ChatRealtimeManager {
         const held = !wasInitialJoin || state.heldUnseen;
         state.heldUnseen = true;
         if (wasInitialJoin) {
-          const skip = this.handleInitialSubscribed(state.channelId);
-          if (!skip) {
+          const decision = this.handleInitialSubscribed(state.channelId);
+          if (decision === "backfill") {
             void this.runBackfill(state.channelId, { held });
+          } else if (decision === "skip") {
+            state.skippedInitialBackfill = true;
           }
         } else {
+          state.skippedInitialBackfill = false;
           void this.runBackfill(state.channelId, { held });
         }
         this.emitStatus();
@@ -1431,6 +1453,7 @@ class ChatRealtimeManager {
         subscribeStatus === "CLOSED"
       ) {
         state.initialJoin = false;
+        state.skippedInitialBackfill = false;
         state.heldUnseen = true;
         state.status = "reconnecting";
         this.scheduleReconnect(state);
@@ -1479,6 +1502,7 @@ class ChatRealtimeManager {
     }
     state.channel = null;
     state.initialJoin = false;
+    state.skippedInitialBackfill = false;
     state.heldUnseen = true;
     state.status = "unavailable";
     state.backoffStep = 0;
@@ -1747,16 +1771,18 @@ class ChatRealtimeManager {
    * interleave, and contain any failure in the backoff.
    */
   /**
-   * Decides whether an initial `SUBSCRIBED` can skip `runBackfill` (or defer
-   * it to an in-flight `beginNewestRead` completion). Returns `true` when
-   * `SUBSCRIBED` should not fire `runBackfill` now.
+   * Decides whether an initial `SUBSCRIBED` can skip `runBackfill`, defer the
+   * decision to an in-flight `beginNewestRead` completion, or run `runBackfill`
+   * immediately.
    */
-  private handleInitialSubscribed(channelId: string): boolean {
+  private handleInitialSubscribed(
+    channelId: string,
+  ): "skip" | "defer" | "backfill" {
     const read = this.newestReads.get(channelId);
     if (read) {
       if (read.startedWhileLive) {
         this.newestReads.delete(channelId);
-        return true;
+        return "skip";
       }
       if (read.status === "in-flight") {
         read.subscribedDuringRead = true;
@@ -1764,7 +1790,7 @@ class ChatRealtimeManager {
         read.subscribedInboxEpoch = this.inboxEpoch;
         read.subscribedActivityEpoch =
           this.channelActivityEpoch.get(channelId) ?? 0;
-        return true;
+        return "defer";
       }
       this.newestReads.delete(channelId);
       const zeroGap =
@@ -1772,17 +1798,17 @@ class ChatRealtimeManager {
         this.inboxLive &&
         this.inboxEpoch === read.inboxEpoch &&
         (this.channelActivityEpoch.get(channelId) ?? 0) === read.activityEpoch;
-      return zeroGap;
+      return zeroGap ? "skip" : "backfill";
     }
 
     const witness = this.cleanExitWitnesses.get(channelId);
-    if (!witness) return false;
+    if (!witness) return "backfill";
     this.cleanExitWitnesses.delete(channelId);
-    return (
+    const zeroGap =
       this.inboxLive &&
       this.inboxEpoch === witness.inboxEpoch &&
-      (this.channelActivityEpoch.get(channelId) ?? 0) === witness.activityEpoch
-    );
+      (this.channelActivityEpoch.get(channelId) ?? 0) === witness.activityEpoch;
+    return zeroGap ? "skip" : "backfill";
   }
 
   private bumpChannelActivity(channelId: string): void {
@@ -1790,6 +1816,60 @@ class ChatRealtimeManager {
       channelId,
       (this.channelActivityEpoch.get(channelId) ?? 0) + 1,
     );
+  }
+
+  /**
+   * Self-heals a skipped initial backfill when an inbox event for a commit in
+   * the open gap lands after `SUBSCRIBED`. Deferred by a microtask so a normal
+   * live frame delivered on the channel topic in the same turn lands first; if
+   * the channel cache still lacks the inserted row (or holds an older
+   * edit/delete for an updated row), clears `skippedInitialBackfill` and runs
+   * `runBackfill`.
+   */
+  private healSkippedBackfill(
+    channelId: string,
+    row: RawChatMessage,
+    event: "INSERT" | "UPDATE",
+  ): void {
+    const state = this.channels.get(channelId);
+    if (!state || state.status !== "live" || !state.skippedInitialBackfill) {
+      return;
+    }
+    if (row.thread_root_id) return;
+    const ctx = this.ctx;
+    queueMicrotask(() => {
+      if (this.ctx !== ctx) return;
+      const current = this.channels.get(channelId);
+      if (
+        !current ||
+        current !== state ||
+        current.status !== "live" ||
+        !current.skippedInitialBackfill
+      ) {
+        return;
+      }
+      const cache = ctx?.queryClient.getQueryData<ChannelCache>(
+        chatMessagesKey(channelId),
+      );
+      if (event === "INSERT") {
+        if (holdsServerRow(cache, row)) return;
+        current.skippedInitialBackfill = false;
+        void this.runBackfill(channelId, { held: false });
+        return;
+      }
+      const held = cache?.byId[row.id];
+      if (!held) return;
+      const rowDeleted = Boolean(row.is_deleted) || row.deleted_at != null;
+      const rowAhead =
+        !held.is_deleted &&
+        (rowDeleted ||
+          (row.edited_at != null &&
+            (!held.edited_at ||
+              compareInstants(row.edited_at, held.edited_at) > 0)));
+      if (!rowAhead) return;
+      current.skippedInitialBackfill = false;
+      void this.runBackfill(channelId, { held: true });
+    });
   }
 
   private async attachInboxChannel(): Promise<void> {
@@ -1829,6 +1909,7 @@ class ChatRealtimeManager {
         // handler); an import is not traffic anyone should be told about.
         if (row.kind === "imported") return;
         this.bumpChannelActivity(row.channel_id);
+        if (row.id) this.healSkippedBackfill(row.channel_id, row, "INSERT");
         this.reportActivity({
           type: "message",
           channelId: row.channel_id,
@@ -1843,6 +1924,7 @@ class ChatRealtimeManager {
         const row = payload.new as RawChatMessage | undefined;
         if (!row?.channel_id || !row.id || row.kind === "imported") return;
         this.bumpChannelActivity(row.channel_id);
+        this.healSkippedBackfill(row.channel_id, row, "UPDATE");
         // An edit or a soft delete can change a channel's latest line and its
         // unread count (#4442). Default replica identity sends no `old`, so an
         // UPDATE can't say what changed: any UPDATE of an edited or deleted row

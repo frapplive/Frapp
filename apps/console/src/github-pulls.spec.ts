@@ -4,7 +4,7 @@ import type { Db } from "./db.js";
 import type { WorkData, WorkSection } from "../web/routes.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { copyState, createGithubCopy, type GithubIssue } from "./github-copy.js";
-import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
+import { checksOf, DUE_AT_MOST, queuedIn, reviewOf, stitchFilesOf } from "./github-pulls.js";
 import { copyLines as copyLinesData } from "./http/health-lines.js";
 import { shown } from "./testing/lines.js";
 
@@ -83,6 +83,7 @@ async function copying(items: GithubIssue[], fixtures: Record<number, PullFixtur
             .replace(/\?.*$/, "")
             .replace(/^\/commits\/(.)[0-9a-f]+\/check-runs$/, "checks $1")
             .replace(/^\/pulls\/(\d+)\/reviews$/, "reviews $1")
+            .replace(/^\/pulls\/(\d+)\/files$/, "files $1")
             .replace(/^\/pulls\/(\d+)$/, "pull $1")
             .replace(/^\/git\/.*$/, "queue"),
         );
@@ -270,6 +271,40 @@ describe("whether a pull request can merge", () => {
     expect(readinessOf(facts({ checks: null, mergeableState: "unstable" })).state).toBe("not_ready");
     expect(readinessOf(facts({ review: null })).reasons).toEqual(["Its review was not read"]);
     expect(readinessOf(null)).toEqual({ state: "not_ready", reasons: ["Not read from GitHub yet"], stopped: false });
+  });
+});
+
+describe("a Stitch pull request's files (#7758)", () => {
+  it("are read once per head, only for Stitch, and kept with the lane they put it in", async () => {
+    const stitch = { user: { login: "google-labs-stitch[bot]" } };
+    const github = await copying([pull(50, stitch), pull(51)], {
+      50: pullFixture("a", { files: [{ filename: "packages/chat-core/src/cache.ts" }, { filename: "packages/chat-core/src/cache.spec.ts" }] }),
+      51: pullFixture("b", { files: [{ filename: `docs/a.md` }] }),
+    });
+    await github.copy.refresh();
+    expect(github.taken()).toEqual(["pull 50", "checks a", "reviews 50", "files 50", "pull 51", "checks b", "reviews 51", "queue"]);
+    const { rows } = await github.db.query<{ number: number; lane: string; paths: string[]; deciding: string[]; groups: string[] }>("select number, lane, paths, deciding, groups from console.stitch_pulls");
+    expect(rows).toEqual([{ number: 50, lane: "core", paths: ["packages/chat-core/src/cache.ts", "packages/chat-core/src/cache.spec.ts"], deciding: ["packages/chat-core/src/cache.ts"], groups: ["packages"] }]);
+    // The same head is not read again; a new head is.
+    github.at(later(60 * 25));
+    await github.copy.refresh();
+    expect(github.taken().filter((one) => one.startsWith("files"))).toEqual([]);
+    github.pulls.set(50, pullFixture("c", { files: [{ filename: "apps/web/components/x.tsx" }] }));
+    github.touch(50, later(60 * 25));
+    github.at(later(60 * 26));
+    await github.copy.refresh();
+    expect(github.taken().filter((one) => one.startsWith("files"))).toEqual(["files 50"]);
+    expect((await github.db.query<{ lane: string }>("select lane from console.stitch_pulls where number = 50")).rows[0]?.lane).toBe("hold");
+  });
+
+  it("count a renamed file's old path, so moving a held file out of its folder is still held", () => {
+    expect(stitchFilesOf([{ filename: "apps/api/src/util/chapter-check.ts", previous_filename: "apps/api/src/interface/guards/chapter.guard.ts" }], false)).toMatchObject({ lane: "hold", groups: ["access"] });
+  });
+
+  it("are never Fast when GitHub listed more than the console reads", () => {
+    expect(stitchFilesOf([{ filename: `docs/a.md` }], false).lane).toBe("fast");
+    expect(stitchFilesOf([{ filename: `docs/a.md` }], true).lane).toBe("core");
+    expect(stitchFilesOf([{ filename: ".github/workflows/ci.yml", patch: "@@ -1 +1 @@\n-      - uses: a/b@v1\n+      - uses: a/b@v2" }], false)).toMatchObject({ lane: "fast", pinOnly: [".github/workflows/ci.yml"] });
   });
 });
 
