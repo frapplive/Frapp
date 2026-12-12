@@ -227,7 +227,7 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  const weekResetsAt = new Date(Date.now() + 48 * 3_600_000).toISOString();
+  const weekResetsAt = new Date(Date.now() + 2 * 86_400_000).toISOString();
   const meterAnswer = (async () =>
     new Response(JSON.stringify({ limits: [{ kind: "session", percent: 8, resets_at: "2026-12-09T07:09:59Z" }, { kind: "weekly_all", percent: 93, resets_at: weekResetsAt }] }), { status: 200 })) as unknown as typeof fetch;
 
