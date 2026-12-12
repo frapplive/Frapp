@@ -15,7 +15,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 | 1 | [Client reads and caching](#1-client-reads-and-caching) | Shared hooks in `@repo/hooks`; keys from `createChapterQueryKeys` | Not yet (#7760 step 4) |
 | 2 | [Server reads and repositories](#2-server-reads-and-repositories) | A repository per table; one database trip per read | dependency-cruiser layers; `.from` boundary not yet (step 5) |
 | 3 | [Errors and result shapes](#3-errors-and-result-shapes) | Nest HTTP exceptions from services; one global filter | `api-error-codes.spec.ts`; bare `Error` ban not yet (step 3) |
-| 4 | [Access checks](#4-access-checks) | The guard chain and `@RequirePermissions` on every chapter route | Review; a route-decision test is its own issue |
+| 4 | [Access checks](#4-access-checks) | Every route in one written-down tier; chapter routes declare a permission | `route-access-ledger.spec.ts` |
 | 5 | [Input validation and DTOs](#5-input-validation-and-dtos) | class-validator DTOs, limits from `@repo/validation` | `dto-constraint-coverage.spec.ts` and friends |
 | 6 | [Realtime](#6-realtime) | Only through `@repo/chat-core` | `realtime-resilience` skill; `.channel(` boundary not yet (step 5) |
 | 7 | [Forms](#7-forms) | A pure draft-and-check model, held in screen state | Not yet (step 6) |
@@ -29,7 +29,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 **Rule.** A screen reads and writes server data only through a hook in `@repo/hooks`, never `useQuery`, `useMutation`, `fetch` or `client.GET` in the app. Every query key comes from `createChapterQueryKeys` ([`packages/hooks/src/chapter-query-keys.ts:21`](../packages/hooks/src/chapter-query-keys.ts)), so a key cannot miss its chapter. After a write, update the cache with `setQueryData` when the response carries the new row, or invalidate by the key's prefix when it doesn't; never `refetch()` on mount. A shared read costs one database trip ([#7604](https://github.com/frapplive/Frapp/issues/7604)).
 
-**Today.** New-tree files that import `@repo/hooks`: 438; with `useQuery` written in the app: 2 (`apps/web/frapp/settings/account-page.tsx:124`, `apps/mobile/frapp/settings/account-screen.tsx:189`). In `packages/hooks`, 26 files build keys with the factory and 55 still write `queryKey: [...]` by hand.
+**Today.** New-tree files that import `@repo/hooks`: 438; that call `useQuery` or `useMutation` themselves: 2 (`apps/web/frapp/settings/account-page.tsx:124`, `apps/mobile/frapp/settings/account-screen.tsx:189`). In `packages/hooks`, 26 files build keys with the factory and 50 still write `queryKey: [...]` by hand; one new-tree screen does too (`apps/mobile/frapp/chat/pinned-screen.tsx`), and so do 5 `@repo/chat-core` files, which step 4 has to account for.
 
 **Source.** TanStack Query's docs on query keys and the key-factory pattern ("Effective React Query Keys"), and on updating from mutation responses.
 
@@ -39,7 +39,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 **Rule.** The API reads and writes the database only through a repository class in `apps/api/src/infrastructure/supabase/repositories/`, one per table or aggregate, injected by its token. Guards, health checks and services do not call `.from()` themselves. A shared read is one database trip; *how* it is one trip (an RPC, or the pooled `pg` reader) is decided on [#7606](https://github.com/frapplive/Frapp/issues/7606), not here. Reads that loop `await` over a repository go to [#7608](https://github.com/frapplive/Frapp/issues/7608). Batched reads carry the parent's scope, because the API's client bypasses RLS ([`api-architecture.md` § Independent reads in loops](../docs/guides/api-architecture.md#independent-reads-in-loops)).
 
-**Today.** 119 repository classes; 57 of the repository files also call `.rpc`. `.from(` outside a repository: 8 files (guards, health, scripts). One raw `pg` reader, behind a flag (#7606).
+**Today.** 119 repository classes; 57 of the repository files also call `.rpc`. `.from('table')` outside a repository: 5 files, the two guards (`chapter.guard.ts`, `school.guard.ts`), the health controller, and two backfill scripts. One raw `pg` reader, behind a flag (#7606).
 
 **Source.** NestJS's providers and custom-provider docs; the owner's read rule (2026-12-10, #7606).
 
@@ -47,7 +47,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 3. Errors and result shapes
 
-**Rule.** Two layers, two jobs. A **repository** that gets a database error throws `new SupabaseQueryError(error)` ([`supabase-query-error.ts`](../apps/api/src/infrastructure/supabase/supabase-query-error.ts)), so it logs with a stack. A **service** that refuses a request throws a Nest HTTP exception (`BadRequestException`, `ForbiddenException`, …), with `{ code, message }` when a client must tell the refusal apart ([`spec/architecture/README.md` § Error responses](architecture/README.md#error-responses)). Anything else bubbles to the one global `AllExceptionsFilter`, which writes the only error shape and reports 5xx to Sentry. Services and controllers never throw a bare `Error`: it reaches a member as a 500 with no code. A success returns the DTO itself, with no envelope. Clients read errors with `codeOf`, `statusOf` and `serverMessageOf` from `@repo/api-sdk`, never `instanceof Error`.
+**Rule.** Two layers, two jobs. A **repository** that gets a database error throws `new SupabaseQueryError(error)` ([`supabase-query-error.ts`](../apps/api/src/infrastructure/supabase/supabase-query-error.ts)), so it logs with a stack. A **service** that refuses a request throws a Nest HTTP exception (`BadRequestException`, `ForbiddenException`, …), with `{ code, message }` when a client must tell the refusal apart ([`spec/architecture/README.md` § Error responses](architecture/README.md#error-responses)). Anything else bubbles to the one global `AllExceptionsFilter`, which writes the only error shape and reports 5xx to Sentry. Services and controllers never throw a bare `Error`: it reaches a member as a 500 with no code. A success returns the DTO itself, with no envelope. A client turns a failed call into words for a member only through `errorCopy` in `@repo/hooks`, never the server's own text ([`writing.md`](ui/design-system/writing.md)); it branches on a refusal with `codeOf` and `statusOf` from `@repo/api-sdk`, never `instanceof Error`.
 
 **Today.** 154 API files throw a Nest HTTP exception. Bare `throw new Error(`: 52 files across the API, of which 16 files (23 throws) are in `application/` and `interface/`, where the rule bites; most of the rest are repositories guarding an impossible state.
 
@@ -57,19 +57,19 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 4. Access checks
 
-**Rule.** The guards are the API's access boundary. The API's database client uses the service-role key, so RLS does not protect an API read; a route is safe only if its guards say so. Every route that returns or touches chapter data carries the chain `SupabaseAuthGuard` → `ChapterGuard` → `PermissionsGuard` and a `@RequirePermissions` (or `@RequireAnyOfPermissions`) decorator, reads included. A route without that chain is one of the named special cases ([`api-development` § Special cases](../.claude/skills/api-development/SKILL.md#special-cases)) and says why in a comment. Writes take the actor from the session ([§ Identity and ownership](#identity-and-ownership)).
+**Rule.** The guards are the API's access boundary. The API's database client uses the service-role key, so RLS does not protect an API read; a route is safe only if its guards say so. Every route sits in one tier: **chapter-scoped** (`SupabaseAuthGuard` → `ChapterGuard` → `PermissionsGuard`, with at least one permission declared, reads included) is the default; **membership-only**, **user-scoped**, **school-scoped** and **public** routes are each listed by name, with the reason, in the ledger below. A new route outside the default tier is a line in that ledger, which is where a reviewer sees the decision. Writes take the actor from the session ([§ Identity and ownership](#identity-and-ownership)).
 
-**Today.** 98 of 108 controllers apply `@UseGuards`; `@RequirePermissions` appears 319 times. The 10 controllers without one (15 routes) are public by design: health, the Stripe webhook, the client policy, desktop downloads and updates, the calendar feed, the Google callback, invite and bid links opened by token, and the waitlist. None carries an explicit public marker, so a reader cannot tell a deliberate public route from a forgotten guard.
+**Today.** 98 of 108 controllers apply `@UseGuards`; `@RequirePermissions` appears 318 times. The ledger names every route outside the default tier with its reason (public, user-scoped, school-scoped and membership-only lists).
 
 **Source.** NestJS's "Guards" and "Authorization" docs.
 
-**Enforced by.** Review only. A test that walks every route and fails on one with neither a permission nor an explicit public marker is a security change, so it is filed as its own issue for the owner and not built in this series ([§ ADR discipline](../AGENTS.md#adr-discipline)). The chain and its order: [`api-development` § Auth and guard chain](../.claude/skills/api-development/SKILL.md#auth-and-guard-chain).
+**Enforced by.** [`route-access-ledger.spec.ts`](../apps/api/src/interface/controllers/route-access-ledger.spec.ts): it reads every controller's decorators and fails a route that answers without a signed-in user unless `PUBLIC_ROUTES` lists it, a chapter route without `PermissionsGuard` unless `MEMBERSHIP_ONLY_ROUTES` lists it, a `PermissionsGuard` route that declares no permission, and guards out of order. The chain and the decorators: [`api-development` § Auth and guard chain](../.claude/skills/api-development/SKILL.md#auth-and-guard-chain).
 
 ### 5. Input validation and DTOs
 
 **Rule.** Request input is validated by class-validator DTOs under the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`; [`validation-pipe.options.ts`](../apps/api/src/interface/pipes/validation-pipe.options.ts)). The OpenAPI contract and the SDK are generated from those DTOs. A limit both the API and a client enforce lives once, in `@repo/validation`, and the DTO imports it. Zod schemas in `@repo/validation` are for clients only: a curl request never runs them, so a rule that matters on the server must be on the DTO.
 
-**Today.** 93 DTO files; 82 import class-validator directly (the rest re-export or extend other DTOs) and 63 import from `@repo/validation`. No API request input is parsed with Zod.
+**Today.** 93 DTO files; 82 import class-validator, and the other 11 are response or shape DTOs (`chapter-response.dto.ts`, `health.dto.ts`, `api-error.dto.ts`, …) that carry `@ApiProperty` and validate nothing, because nothing is sent in them. 63 import from `@repo/validation`. No API request input is parsed with Zod.
 
 **Source.** NestJS's "Validation" docs. Card 317 on #7760 put class-validator against moving to shared Zod schemas; this is the recommended answer, built on while the card waits.
 
@@ -77,13 +77,13 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 6. Realtime
 
-**Rule.** Only `@repo/chat-core` opens a Supabase Realtime channel (`attachTopicChannel`, [`topic-attach.ts`](../packages/chat-core/src/topic-attach.ts)); an app subscribes through it or through one hook built on it. A new-tree screen never calls `.channel(` and never polls where a ping exists. Teardown before reopen, one connection state, and the rest are the invariants in [`realtime-resilience`](../.claude/skills/realtime-resilience/SKILL.md).
+**Rule.** Only `@repo/chat-core` opens a Supabase Realtime channel (`attachTopicChannel`, [`topic-attach.ts`](../packages/chat-core/src/topic-attach.ts)); an app subscribes through it or through one hook built on it. A new-tree screen never calls `.channel(` and never polls where a ping exists. The API's own subscribers (`application/workers/worker-subscription.ts`, `chat-push-worker.service.ts`, `chapter-presence-reader.service.ts`) are server-side and open their channels themselves. Teardown before reopen, one connection state, and the rest are the invariants in [`realtime-resilience`](../.claude/skills/realtime-resilience/SKILL.md).
 
-**Today.** `.channel(` in the new tree: 0; in packages: 3 files (chat-core); in the API: 7 (its Realtime workers). `refetchInterval` in the new tree: 1 (`apps/web/frapp/shell/restart-to-update.tsx`, which polls a file host with no ping).
+**Today.** A Supabase `.channel(` in the new tree: 0; in legacy: 0; in packages: 2 files (`topic-attach.ts`, `realtime-manager.ts` in chat-core); in the API: 3 (the subscribers above). `refetchInterval` in the new tree: 1 (`apps/web/frapp/shell/restart-to-update.tsx`, which polls a file host with no ping).
 
 **Source.** Supabase Realtime's docs (one channel per topic, removed on unmount).
 
-**Enforced by.** The `realtime-resilience` invariants and their specs. Not yet: a boundary that allows `.channel(` only in `packages/chat-core` and the API's workers (step 5).
+**Enforced by.** The `realtime-resilience` invariants and their specs. Not yet: a boundary that allows a Supabase `.channel(` only in `packages/chat-core` and the three API subscribers named above (step 5).
 
 ### 7. Forms
 
@@ -99,7 +99,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 **Rule.** Server state lives in TanStack Query and nowhere else. UI state lives in the component, or in a context for a subtree. Navigable state (a tab, a filter, a selected row) lives in the URL or the route params, so it survives a reload and a share. Device-saved preferences use `localStorage` on web and AsyncStorage on the phone. SecureStore holds secrets only (tokens, keys), never a preference.
 
-**Today.** `createContext` in the new tree: 22 files; `useSyncExternalStore` module stores: 11. zustand: legacy only (the chapter store, which the new tree reaches through the fence's plumbing list). SecureStore in the new tree: 1, and it is a UI preference (`apps/mobile/frapp/shape.ts:26`), which this rule refuses.
+**Today.** `createContext` in the new tree: 22 files; `useSyncExternalStore` module stores: 11 (a store module that outlives one screen, such as a draft or a dismissal, is UI state held outside React, and is allowed). zustand: legacy only, two web stores the new tree reaches through the fence's plumbing list (`apps/web/lib/stores/chapter-store.ts` and `role-preview-store.ts`). SecureStore in the new tree: 1, and it is a UI preference (`apps/mobile/frapp/shape.ts:26`), which this rule refuses.
 
 **Source.** TanStack Query's "Does this replace client state?" (Query is the server-state store); Expo's SecureStore docs (for sensitive values, with a size limit).
 
@@ -137,19 +137,18 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 12. Logging and tracing
 
-**Rule.** The API logs through Nest's `Logger`, which `RequestContextLogger` writes as JSON with the request id. A caught failure that is swallowed goes to `reportCaughtFailure`, so it still reaches Sentry. No `console.*` in API, app or console server code (a CLI script may print). No member text goes in a log line ([`api-architecture.md` § Calling a model](../docs/guides/api-architecture.md#7-calling-a-model)). Where each signal goes: [`spec/behavior/observability.md`](behavior/observability.md).
+**Rule.** The API logs through Nest's `Logger`, which `RequestContextLogger` writes as JSON with the request id. A caught failure that is swallowed goes to `reportCaughtFailure`, so it still reaches Sentry. No `console.*` in API, app or console server code. Two exceptions: a CLI script may print, and `RequestContextLogger` itself writes its JSON line through `console` when `forceConsole` is set, because it is the sink. No member text goes in a log line ([`api-architecture.md` § Calling a model](../docs/guides/api-architecture.md#7-calling-a-model)). Where each signal goes: [`spec/behavior/observability.md`](behavior/observability.md).
 
-**Today.** `new Logger(` in 171 API files; `reportCaughtFailure` in 102. `console.*`: new tree 0, API 5 (CLI scripts), legacy 7, console 5.
+**Today.** `new Logger(` in 170 API files; `reportCaughtFailure` in 102. `console.*`: new tree 0, API 5 (4 CLI scripts and `request-context-logger.ts`), legacy 7, console 5.
 
 **Source.** NestJS's "Logger" docs; Sentry's docs on capturing handled errors.
 
-**Enforced by.** Not yet: `no-console` as an error in `apps/api/src`, the new tree and `apps/console/src` (step 2).
+**Enforced by.** Not yet: `no-console` as an error in `apps/api/src`, the new tree and `apps/console/src`, with the CLI scripts and the logger exempt by name (step 2).
 
 ### What the guide refuses
 
 These habits exist in the code and are not the standard. Each is fixed in a convergence step or filed on its own:
 
-- **A route with no guard and no explicit public marker.** Security, so it goes to the owner first, as its own issue.
 - **A client write that skips the API.** `packages/chat-core/src/chat-client.ts` deletes a reaction straight from `chat_message_actions` while adding one goes through the API. It touches RLS, so it is its own bug.
 - **SecureStore for a preference** ([§ 8](#8-client-state)).
 - **A test suite no CI job runs** ([§ 10](#10-tests)).
@@ -157,7 +156,7 @@ These habits exist in the code and are not the standard. Each is fixed in a conv
 
 ### Watching for drift
 
-`npm run count:conventions -- --json` prints every count with a timestamp. A console job may run it weekly, keep the numbers, and file an issue when a count that should fall rises (a new `useQuery` in the new tree, a new bare `Error` in a service). That job measures and reports only. It never chooses or changes a pattern, edits this guide, or opens a convergence pull request: the guide is the owner's.
+`npm run count:conventions -- --json` prints every count with a timestamp, each under a stable `id`. A console job may run it weekly, keep the numbers, and file an issue when a count that should fall rises (a new `useQuery` in the new tree, a new bare `Error` in a service). That job measures and reports only. It never chooses or changes a pattern, edits this guide, or opens a convergence pull request: the guide is the owner's.
 
 ## Changing existing code
 

@@ -17,7 +17,7 @@
 //   con  apps/console/src
 // A metric lists only the scopes it means; the others print as "-".
 
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,12 +38,9 @@ const TEST =
   /(\.spec\.|\.test\.|\.e2e-spec\.|\.integration-spec\.|\/test\/|\/__tests__\/|\/e2e\/|\.d\.ts$)/;
 
 function walk(dir, out = []) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
+  // A missing directory throws: a scope that moved must fail loudly, never
+  // read as a count that fell to 0, which would look like convergence.
+  const entries = readdirSync(dir, { withFileTypes: true });
   for (const e of entries) {
     if (SKIP_DIRS.has(e.name)) continue;
     const p = path.join(dir, e.name);
@@ -51,6 +48,13 @@ function walk(dir, out = []) {
     else if (SOURCE.test(e.name)) out.push(p);
   }
   return out;
+}
+
+/** The source with block and line comments blanked, so a pattern named in a comment is not a site. */
+function code(text) {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
 }
 
 function rel(p) {
@@ -65,7 +69,7 @@ function corpus() {
       const r = rel(f);
       if (TEST.test(r)) continue;
       const scope = scopeOf(r);
-      if (scope) files.push({ path: r, scope, text: readFileSync(f, "utf8") });
+      if (scope) files.push({ path: r, scope, text: code(readFileSync(f, "utf8")) });
     }
   };
   const ui = (r) =>
@@ -74,8 +78,10 @@ function corpus() {
   add("apps/mobile", ui);
   add("apps/api/src", () => "api");
   add("apps/console/src", () => "con");
-  for (const pkg of readdirSync(path.join(ROOT, "packages"))) {
-    add(`packages/${pkg}/src`, () => "pkg");
+  for (const pkg of readdirSync(path.join(ROOT, "packages"), { withFileTypes: true })) {
+    if (!pkg.isDirectory()) continue;
+    if (!existsSync(path.join(ROOT, "packages", pkg.name, "src"))) continue;
+    add(`packages/${pkg.name}/src`, () => "pkg");
   }
   return files;
 }
@@ -90,15 +96,16 @@ const UI = ["new", "leg", "con"];
 const METRICS = [
   // 1 Client reads and caching
   [1, "imports @repo/hooks", /from ["']@repo\/hooks/, UI],
-  [1, "useQuery/useInfiniteQuery inside app code", /\buse(Infinite)?Query\(/, UI],
+  [1, "TanStack useQuery/useMutation called in app code", /\buse(Query|Queries|InfiniteQuery|SuspenseQuery|SuspenseInfiniteQuery|Mutation)\s*[<(]/, UI],
   [1, "api-sdk client.GET/POST in app code", /\bclient\.(GET|POST|PATCH|PUT|DELETE)\(/, UI],
   [1, "query keys from createChapterQueryKeys", /createChapterQueryKeys\(/, ["pkg"]],
-  [1, "inline queryKey: [ arrays", /queryKey:\s*\[/, ["pkg", "new", "leg"]],
+  [1, "inline queryKey: [ arrays (packages/hooks, apps)", /queryKey:\s*\[/, ["pkg", "new", "leg"], (r) => !r.startsWith("packages/") || r.startsWith("packages/hooks/")],
   [1, "invalidateQueries after a write", /\.invalidateQueries\(/, ["pkg", "new", "leg"]],
   [1, "setQueryData after a write", /\.setQueryData\(/, ["pkg", "new", "leg"]],
   // 2 Server reads and repositories
   [2, "repository classes", /class \w+Repository\b/, ["api"]],
-  [2, ".from( outside a repository", /\.from\(["'`]/, ["api"], (r) => !/repositor/.test(r)],
+  // A table name is a lowercase literal: Buffer.from(`...`) and Uint8Array.from('eXIf', ...) are not.
+  [2, ".from('table') outside a repository", /\.from\(\s*["'`][a-z_]+["'`]\s*\)/, ["api"], (r) => !/repositor/.test(r) && !/-check\.ts$/.test(r)],
   [2, ".rpc( in a repository", /\.rpc\(/, ["api"], (r) => /repositor/.test(r)],
   [2, "raw pg Pool", /from ["']pg["']/, ["api"]],
   // 3 Errors and result shapes
@@ -117,7 +124,8 @@ const METRICS = [
   [5, "DTO files importing @repo/validation", /from ["']@repo\/validation/, ["api"], (r) => /\.dto\.ts$/.test(r)],
   [5, "zod in API request input", /from ["']zod["']/, ["api"], (r) => /\/interface\//.test(r)],
   // 6 Realtime
-  [6, "opens a channel with .channel(", /\.channel\(/, ["new", "leg", "pkg", "api"]],
+  // Supabase clients only: Discord's Routes.channel( and resolver.channel( are not Realtime.
+  [6, "opens a Supabase channel", /\b(supabase|client)\.channel\(/, ["new", "leg", "pkg", "api"]],
   [6, "useRealtimeTable", /useRealtimeTable\(/, ["new", "leg"]],
   [6, "chat-core attachTopicChannel / chatRealtime", /\b(attachTopicChannel|chatRealtime)\b/, ["new", "leg", "pkg"]],
   [6, "polls with refetchInterval", /refetchInterval/, ["new", "leg", "pkg"]],
@@ -171,6 +179,11 @@ function countSpecs() {
   return out;
 }
 
+/** A stable id per metric, so a job that stores the counts can compare runs. */
+function idOf(concern, label) {
+  return `${concern}.${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+}
+
 function run() {
   const files = corpus();
   const rows = METRICS.map(([concern, label, re, scopes, extra, occurrences]) => {
@@ -190,9 +203,9 @@ function run() {
         counts[f.scope]++;
       }
     }
-    return { concern, label, counts, unit: occurrences ? "occurrences" : "files" };
+    return { id: idOf(concern, label), concern, label, counts, unit: occurrences ? "occurrences" : "files" };
   });
-  rows.push({ concern: 10, label: "spec files", counts: countSpecs(), unit: "files" });
+  rows.push({ id: idOf(10, "spec files"), concern: 10, label: "spec files", counts: countSpecs(), unit: "files" });
   rows.sort((a, b) => a.concern - b.concern);
   return rows;
 }
@@ -207,9 +220,8 @@ if (process.argv.includes("--json")) {
   console.log("| # | Metric | new | leg | api | pkg | con |");
   console.log("|---|---|---|---|---|---|---|");
   for (const r of rows) {
-    const label = r.label;
     console.log(
-      `| ${r.concern} | ${label} | ${SCOPES.map((s) => cell(r.counts[s])).join(" | ")} |`,
+      `| ${r.concern} | ${r.label} | ${SCOPES.map((s) => cell(r.counts[s])).join(" | ")} |`,
     );
   }
 }

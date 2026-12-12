@@ -264,15 +264,14 @@ this section is the how-to.
   theme provider.
 - **Forms:** a form's rules live in a pure draft-and-check model in a shared package
   (`packages/chat-core/src/event-form.ts` is the one to copy), held in screen state and submitted
-  through a hook mutation; no React Hook Form ([`spec/engineering.md` § 7](../../../spec/engineering.md#7-forms)).
-  Shared Zod schemas in `@repo/validation` are UX only, because the API DTOs are the enforcement. The same package
+  through a hook mutation; no React Hook Form ([`spec/engineering.md` § 7](../../../spec/engineering.md#7-forms)). The same package
   owns the client gates (`can`/`canAll`/`canAny`, `isModuleEnabled`, `subscriptionWriteState`,
   `isAnalyticsOptedOut`), so use them rather than re-deriving permission or module state.
 - **State:** server state lives in TanStack Query; UI state in the component or a subtree's context;
   navigable state in the URL ([`spec/engineering.md` § 8](../../../spec/engineering.md#8-client-state)).
-  The web's active chapter is the one global store, a legacy Zustand store
-  (`apps/web/lib/stores/chapter-store.ts`, persisted to localStorage) that the new tree reaches
-  through the fence's plumbing list. Don't add another.
+  The web has two global stores, both legacy Zustand stores the new tree reaches through the
+  fence's plumbing list: the active chapter (`apps/web/lib/stores/chapter-store.ts`, persisted to
+  localStorage) and role preview (`role-preview-store.ts`). Don't add a third.
 
 ## Proposing a UI change
 

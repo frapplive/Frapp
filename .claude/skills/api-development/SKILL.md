@@ -64,8 +64,8 @@ Use the `task` feature as the reference, since it follows every convention below
    `@IsOptional()`/`@ValidateIf()` gate, because `dto-constraint-coverage.spec.ts` fails otherwise.
    The same spec fails an `@IsInt()` property with no `@Max` at or below `INT4_MAX`, unless its
    `UNBOUNDED_INTS` entry says why it needs none.
-   Zod schemas in `@repo/validation` are client UX, not enforcement, so a rule that matters
-   server-side must also be on the DTO.
+   A rule that matters server-side is on the DTO, whatever the client's Zod schema says
+   ([`spec/engineering.md` § 5](../../../spec/engineering.md#5-input-validation-and-dtos)).
 6. Add the controller with the guard chain below. When spreading a DTO into a write, put
    server-owned keys (`chapter_id`, `created_by`) last so they win.
 7. Wire the module and import it in `app.module.ts`.
@@ -75,9 +75,7 @@ Use the `task` feature as the reference, since it follows every convention below
 
 - Use `.maybeSingle()` for a lookup that may miss, because it returns `null` where `.single()`
   throws. `.single()` is fine after an insert or update that `.select()`s its row.
-- Always `if (error) throw new SupabaseQueryError(error);` That is the repository's job; a service
-  that refuses a request throws a Nest HTTP exception instead
-  ([`spec/engineering.md` § 3](../../../spec/engineering.md#3-errors-and-result-shapes)).
+- Always `if (error) throw new SupabaseQueryError(error);`
   (`infrastructure/supabase/supabase-query-error.ts`), never the raw `error`. That value is a plain
   object at runtime, whatever supabase-js's type says, so thrown bare it has no stack and logs as
   `[object Object]`. Read `error.code` (or `message`, as `parseArchiveQuotaError` does) before
@@ -85,7 +83,9 @@ Use the `task` feature as the reference, since it follows every convention below
   `supabase-query-error-throws.spec.ts` fails on the usual raw-throw shapes; it is a syntax scan,
   and its docblock lists the ones it can't see (a helper that throws an `error` passed into it is
   one), so don't write those. Storage-js and auth-js errors are real `Error`s already and are thrown
-  as they are. Return `data ?? []` for lists.
+  as they are. Return `data ?? []` for lists. This is the repository's half of the error rule; a
+  service that refuses a request throws a Nest HTTP exception instead
+  ([`spec/engineering.md` § 3](../../../spec/engineering.md#3-errors-and-result-shapes)).
 - Write methods take `TablesInsert<'table'>` / `TablesUpdate<'table'>` and pass them to
   `.insert()` / `.update()` with no cast and no `@ts-expect-error`. `as never`, `as any`,
   `as unknown as …` and the expanded `Database['public']['Tables'][…]['Insert']` all erase the
