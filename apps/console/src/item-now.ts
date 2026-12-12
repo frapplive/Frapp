@@ -14,11 +14,14 @@
  * When the rows are written: after every change announced in this process
  * (changes.ts `onAnnounce`, the one place every change passes), and on a
  * minute's tick for rows whose state the clock alone can change (`stale_at`).
- * A refresh works out every row and writes only the ones that changed, so a
- * check-in on one issue rewrites that issue's rows alone.
+ * A change that names items works out only those and what moves with them;
+ * one that names none, and every fifteenth tick, works out every row (#7776:
+ * a full read of every open item on each CI check was most of the console's
+ * database egress). Either way only rows that changed are written, and this
+ * process, their only writer, keeps what it wrote instead of reading it back.
  */
 
-import type { Area, Change } from "./changes.js";
+import { itemOf, type Area, type Change } from "./changes.js";
 import type { Db } from "./db.js";
 import { LIVE_MINUTES, openPullState, PULL_SYMBOL, pullNow, pullStateOf, STATE_SYMBOL, stateOf, type Label, type PullNow, type StuckFix, type Symbol, type WorkState } from "./facts.js";
 import { fixPullOf, fixViews } from "./fixes.js";
@@ -54,15 +57,27 @@ interface ItemRecord extends FactRecord {
   author_login: string | null;
 }
 
-/** Every row as facts.ts and the Stuck list say it now: open issues and pull requests, and closed ones changed in the last day. */
-export async function itemsNow(db: Db, now: Date): Promise<ItemNow[]> {
+const ITEM_SELECT = `select i.number, i.is_pull, i.title, i.state, i.state_reason, i.labels, i.draft, i.closes, i.merged_at, i.author_login, ${FACT_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number where (i.state = 'open' or i.updated_at > $1)`;
+
+/**
+ * Every row as facts.ts and the Stuck list say it now: open issues and pull requests, and closed ones changed in the
+ * last day. With `numbers`, only those and what moves with them (#7776): the pull requests that close them, and the
+ * issues a named pull request closes, since who is on one is read across the pair (fixes.ts `fixViews`). `fixes` is
+ * the Stuck list's fix of each, when the caller already read it.
+ */
+export async function itemsNow(db: Db, now: Date, { numbers = null, fixes: given }: { numbers?: readonly number[] | null; fixes?: Map<number, StuckFix> } = {}): Promise<ItemNow[]> {
+  const since = new Date(now.getTime() - CLOSED_KEPT_MS);
+  if (numbers !== null && numbers.length === 0) return [];
   const [{ rows }, fixes] = await Promise.all([
-    db.query<ItemRecord>(
-      `select i.number, i.is_pull, i.title, i.state, i.state_reason, i.labels, i.draft, i.closes, i.merged_at, i.author_login, ${FACT_COLUMNS} ` +
-        "from console.github_items i left join console.github_pulls p on p.number = i.number where i.state = 'open' or i.updated_at > $1",
-      [new Date(now.getTime() - CLOSED_KEPT_MS)],
-    ),
-    stuckFixes(db, now),
+    numbers === null
+      ? db.query<ItemRecord>(ITEM_SELECT, [since])
+      : db.query<ItemRecord>(
+          `${ITEM_SELECT} and (i.number = any($2::int[]) ` +
+            "or i.number in (select c.n::int from console.github_items n, jsonb_array_elements_text(n.closes) c(n) where n.number = any($2::int[]) and n.is_pull) " +
+            "or (i.is_pull and i.closes <> '[]'::jsonb and exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($2::int[]))))",
+          [since, [...new Set(numbers)]],
+        ),
+    given ? Promise.resolve(given) : stuckFixes(db, now),
   ]);
   // Who is on each red pull request now (fixes.ts `fixViews`): one someone is live on, or a fix is on its way to, turns
   // stuck by the clock alone once they go quiet, so its row says so.
@@ -88,6 +103,16 @@ export async function itemsNow(db: Db, now: Date): Promise<ItemNow[]> {
   });
 }
 
+/** A saved row as this process holds it: what it last wrote to `console.item_now`. */
+interface Saved {
+  isPull: boolean;
+  state: string;
+  symbol: string;
+  stuckFix: string | null;
+  reasons: string[];
+  staleAt: number | null;
+}
+
 interface SavedRecord {
   number: number;
   is_pull: boolean;
@@ -99,31 +124,65 @@ interface SavedRecord {
 }
 
 /** What a reader sees of a row; `stale_at` moving alone is not a change. */
-const sameAs = (saved: SavedRecord, item: ItemNow) =>
-  saved.is_pull === item.isPull &&
+const sameAs = (saved: Saved, item: ItemNow) =>
+  saved.isPull === item.isPull &&
   saved.state === item.state &&
   saved.symbol === item.symbol &&
-  saved.stuck_fix === item.stuckFix &&
+  saved.stuckFix === item.stuckFix &&
   JSON.stringify(saved.reasons) === JSON.stringify(item.reasons) &&
-  (saved.stale_at === null) === (item.staleAt === null);
+  (saved.staleAt === null) === (item.staleAt === null);
+
+const savedOf = (item: ItemNow): Saved => ({
+  isPull: item.isPull,
+  state: item.state,
+  symbol: item.symbol,
+  stuckFix: item.stuckFix,
+  reasons: item.reasons,
+  staleAt: item.staleAt?.getTime() ?? null,
+});
+
+/** The rows as stored: read once when this process first refreshes, then kept as it writes them (it is their only writer, #7776). */
+export async function readSaved(db: Db): Promise<Map<number, Saved>> {
+  const { rows } = await db.query<SavedRecord>("select number, is_pull, state, symbol, stuck_fix, reasons, stale_at from console.item_now");
+  return new Map(
+    rows.map((row) => [
+      row.number,
+      { isPull: row.is_pull, state: row.state, symbol: row.symbol, stuckFix: row.stuck_fix, reasons: row.reasons, staleAt: row.stale_at === null ? null : new Date(row.stale_at).getTime() },
+    ]),
+  );
+}
 
 /**
- * Works every row out again and writes the ones that changed: a new or
- * different state, or a `stale_at` that has passed. Rows that left the set
- * (closed more than a day ago) are removed. Returns the numbers written.
+ * Works rows out again and writes the ones that changed: a new or different state, or a `stale_at` that has passed.
+ * Rows that left the set (closed more than a day ago) are removed. Returns the numbers written.
+ *
+ * `saved` is what the table holds, kept by the caller and brought up to date here, so the table is never read back
+ * (#7776). Without `numbers` every row is worked out. With them only those, what moves with them (`itemsNow`), the
+ * rows whose `stale_at` has passed and the rows whose Stuck fix changed: the rest are as they were, since a row is
+ * worked out from its own facts, its pair's sessions and the Stuck list alone.
  */
-export async function refreshItems(db: Db, now: Date): Promise<number[]> {
-  const [items, { rows: saved }] = await Promise.all([
-    itemsNow(db, now),
-    db.query<SavedRecord>("select number, is_pull, state, symbol, stuck_fix, reasons, stale_at from console.item_now"),
-  ]);
-  const before = new Map(saved.map((row) => [row.number, row]));
+export async function refreshItems(db: Db, now: Date, { saved: kept, numbers = null }: { saved?: Map<number, Saved>; numbers?: readonly number[] | null } = {}): Promise<number[]> {
+  const saved = kept ?? (await readSaved(db));
+  const fixes = await stuckFixes(db, now);
+  let wanted: number[] | null = null;
+  if (numbers !== null) {
+    const due = new Set(numbers);
+    for (const [number, row] of saved) {
+      if ((row.staleAt !== null && row.staleAt <= now.getTime()) || row.stuckFix !== (fixes.get(number) ?? null)) due.add(number);
+    }
+    // A stuck item the table does not hold yet is worked out too.
+    for (const number of fixes.keys()) if (!saved.has(number)) due.add(number);
+    wanted = [...due];
+  }
+  const items = await itemsNow(db, now, { numbers: wanted, fixes });
   const changed = items.filter((item) => {
-    const was = before.get(item.number);
-    return !was || !sameAs(was, item) || (was.stale_at !== null && new Date(was.stale_at).getTime() <= now.getTime());
+    const was = saved.get(item.number);
+    return !was || !sameAs(was, item) || (was.staleAt !== null && was.staleAt <= now.getTime());
   });
-  const kept = new Set(items.map((item) => item.number));
-  const gone = saved.filter((row) => !kept.has(row.number)).map((row) => row.number);
+  const found = new Set(items.map((item) => item.number));
+  const asked = wanted === null ? null : new Set(wanted);
+  // A full refresh drops every row it did not work out; a targeted one only those it asked for and did not find.
+  const gone = [...saved.keys()].filter((number) => !found.has(number) && (asked === null || asked.has(number)));
   if (changed.length) {
     const rows = changed.map((item) => ({
       number: item.number,
@@ -145,8 +204,12 @@ export async function refreshItems(db: Db, now: Date): Promise<number[]> {
         "is not distinct from (excluded.state, excluded.symbol, excluded.stuck_fix, excluded.reasons) then 0 else 1 end",
       [JSON.stringify(rows), now],
     );
+    for (const item of changed) saved.set(item.number, savedOf(item));
   }
-  if (gone.length) await db.query("delete from console.item_now where number = any($1::int[])", [gone]);
+  if (gone.length) {
+    await db.query("delete from console.item_now where number = any($1::int[])", [gone]);
+    for (const number of gone) saved.delete(number);
+  }
   return [...changed.map((item) => item.number), ...gone];
 }
 
@@ -182,7 +245,8 @@ const NOW_AND_THEN: readonly Area[] = ["agents", "plans"];
 const NOW_AND_THEN_MS = 5_000;
 /** The tick: rows whose `stale_at` passed are written again, and every row at least every few ticks. */
 const TICK_MS = 60_000;
-const FULL_EVERY_TICKS = 5;
+/** Every row is worked out in full this often (was every five ticks): what no change named is caught here (#7776). */
+const FULL_EVERY_TICKS = 15;
 
 export interface SavedState {
   /** Called from `onAnnounce` for every change. */
@@ -206,28 +270,41 @@ export function createSavedState({ db, now, log }: { db: Db; now: () => Date; lo
   const failed = (what: string) => (error: unknown) => log(JSON.stringify({ event: "saved_state_failed", what, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
 
   let trusted = false;
-  // Whether the last refresh that landed left a row waiting on the clock.
-  let clock = true;
+  // What the table holds, as this process last wrote it (#7776): read once, then kept. Null until read, and after a
+  // write failed, since what landed is then not known.
+  let saved: Map<number, Saved> | null = null;
   // Changes heard that could move a row, and how many of them the last refresh that landed had seen.
   let owed = 0;
   let landed = -1;
+  // What the next refresh works out: every row, or the items the changes named.
+  let full = true;
+  const named = new Set<number>();
   let running: Promise<void> | null = null;
   let again = false;
   let later: NodeJS.Timeout | undefined;
   let lastRun = 0;
 
+  const clock = () => !saved || [...saved.values()].some((row) => row.staleAt !== null);
+
   const once = async () => {
     lastRun = Date.now();
     const through = owed;
+    const whole = full || !trusted || saved === null;
+    const numbers = whole ? null : [...named];
+    full = false;
+    named.clear();
     try {
-      await refreshItems(db, now());
-      const { rows } = await db.query<{ waits: boolean }>("select exists (select 1 from console.item_now where stale_at is not null) as waits");
-      clock = rows[0]?.waits !== false;
+      // A whole refresh reads the table again (every fifteen minutes, about 100 KB), so what this process holds of it
+      // can never drift from it for long, whatever wrote it.
+      if (whole || saved === null) saved = await readSaved(db);
+      await refreshItems(db, now(), { saved, numbers });
       trusted = true;
       landed = through;
     } catch (error) {
-      // Readers work it out on read until a refresh lands again.
+      // Readers work it out on read until a refresh lands again, which works every row out from the table as it stands.
       trusted = false;
+      saved = null;
+      full = true;
       failed("items")(error);
     }
   };
@@ -260,14 +337,22 @@ export function createSavedState({ db, now, log }: { db: Db; now: () => Date; lo
     );
     later.unref();
   };
+  /** What a change names for the next refresh: its items, or every row when it names none. */
+  const take = (change: Change) => {
+    const items = change.facts.flatMap((fact) => {
+      const number = itemOf(fact);
+      return number === null ? [] : [number];
+    });
+    if (items.length === 0) full = true;
+    for (const number of items) named.add(number);
+  };
 
   let ticks = 0;
   const tick = setInterval(() => {
     ticks += 1;
-    void behind(async () => {
-      const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.item_now where stale_at <= $1", [now()]);
-      if (Number(rows[0]?.n ?? 0) > 0 || ticks % FULL_EVERY_TICKS === 0 || !trusted) await runSoon();
-    }).catch(failed("tick"));
+    const due = saved !== null && [...saved.values()].some((row) => row.staleAt !== null && row.staleAt <= now().getTime());
+    if (ticks % FULL_EVERY_TICKS === 0) full = true;
+    if (due || full || !trusted) void runSoon().catch(failed("tick"));
   }, TICK_MS);
   tick.unref();
 
@@ -275,15 +360,20 @@ export function createSavedState({ db, now, log }: { db: Db; now: () => Date; lo
     heard(change) {
       if (change.areas.some((area) => AT_ONCE.includes(area))) {
         owed += 1;
+        take(change);
         void runSoon();
       } else if (change.areas.some((area) => NOW_AND_THEN.includes(area))) {
         owed += 1;
+        take(change);
         runLater();
       }
     },
-    refresh: runSoon,
+    refresh: () => {
+      full = true;
+      return runSoon();
+    },
     settled: () => Promise.resolve(trusted && landed === owed),
-    stuckSettled: () => Promise.resolve(trusted && landed === owed && !clock),
+    stuckSettled: () => Promise.resolve(trusted && landed === owed && !clock()),
     stop() {
       clearInterval(tick);
       clearTimeout(later);

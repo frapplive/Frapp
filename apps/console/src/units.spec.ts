@@ -215,6 +215,7 @@ describe("migrations", () => {
         "console.agent_starts",
         "console.agent_tokens",
         "console.audit_log",
+        "console.db_egress_days",
         "console.epic_goes",
         "console.form_once",
         "console.github_deliveries",

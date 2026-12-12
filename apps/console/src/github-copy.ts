@@ -28,6 +28,7 @@
 import type { Db } from "./db.js";
 import { GithubRefused, isGone, type GithubApp } from "./github-app.js";
 import { issueNumberAtEnd } from "./github-http.js";
+import { textBlockers } from "./facts.js";
 import { createPullDetails } from "./github-pulls.js";
 
 export const PAGE = 100;
@@ -37,6 +38,14 @@ export const FULL_COPY_HOURS = 24;
 const FULL_COPY_RETRY_MINUTES = 60;
 /** Deliveries are remembered this long, to tell a repeat from a new one. */
 const DELIVERY_DAYS = 7;
+/**
+ * A pull request's checks, reviews and place in the queue are read at most once in this window (#7776): the first
+ * delivery of a burst at once, the rest together when it ends. CI sends ~30 check deliveries for one push, and each
+ * read was a write and an announce that made every open page and the saved state read the database again.
+ */
+export const DETAILS_EVERY_MS = 15_000;
+/** `github_sync.last_delivery_at` is written at most this often (#7776): every delivery queued on that one row in a CI burst. */
+const DELIVERY_NOTED_EVERY = "30 seconds";
 /**
  * The most rows one whole copy may drop for being missing from GitHub's
  * list. Deleting an issue is rare, so a list missing more than this is taken
@@ -87,6 +96,8 @@ interface ItemRow {
   body: string | null;
   asked_by: string | null;
   closes: number[];
+  /** facts.ts `textBlockers` of its title and body, so what blocks it is read without its body (#7776). */
+  text_blockers: number[];
   created_at: string;
   updated_at: string;
   closed_at: string | null;
@@ -139,6 +150,7 @@ export function toRow(issue: GithubIssue): ItemRow {
     body: issue.body ?? null,
     asked_by: askedByLine(issue.body),
     closes: issue.pull_request != null ? [...new Set(closedBy(issue.body))] : [],
+    text_blockers: textBlockers(issue.title, issue.body ?? null),
     created_at: issue.created_at,
     updated_at: issue.updated_at,
     closed_at: issue.closed_at ?? null,
@@ -146,10 +158,10 @@ export function toRow(issue: GithubIssue): ItemRow {
 }
 
 const COLUMNS =
-  "number, is_pull, title, state, state_reason, draft, merged_at, author_login, assignees, labels, parent_number, comments, body, asked_by, closes, created_at, updated_at, closed_at";
+  "number, is_pull, title, state, state_reason, draft, merged_at, author_login, assignees, labels, parent_number, comments, body, asked_by, closes, text_blockers, created_at, updated_at, closed_at";
 const RECORD =
   "number integer, is_pull boolean, title text, state text, state_reason text, draft boolean, merged_at timestamptz, author_login text, " +
-  "assignees jsonb, labels jsonb, parent_number integer, comments integer, body text, asked_by text, closes jsonb, created_at timestamptz, updated_at timestamptz, closed_at timestamptz";
+  "assignees jsonb, labels jsonb, parent_number integer, comments integer, body text, asked_by text, closes jsonb, text_blockers jsonb, created_at timestamptz, updated_at timestamptz, closed_at timestamptz";
 const UPDATES = COLUMNS.split(", ")
   .filter((column) => column !== "number")
   .map((column) => `${column} = excluded.${column}`)
@@ -217,6 +229,25 @@ export async function storeItems(
     if (refused.length === rows.size) throw error;
     for (const { number, error: one } of refused) skipped(number, reasonOf(one));
     return written;
+  }
+}
+
+/**
+ * Works out `text_blockers` for rows stored before it was (#7776), a few hundred at a time; the console runs it once at
+ * boot. Returns how many were filled. Until a row is, its readers read its body instead (work.ts `BLOCK_COLUMNS`).
+ */
+export async function fillTextBlockers(db: Db): Promise<number> {
+  let filled = 0;
+  for (;;) {
+    const { rows } = await db.query<{ number: number; title: string; body: string | null }>(
+      "select number, title, body from console.github_items where text_blockers is null order by number limit 200",
+    );
+    if (rows.length === 0) return filled;
+    await db.query(
+      "update console.github_items i set text_blockers = x.named from jsonb_to_recordset($1::jsonb) as x(number integer, named jsonb) where i.number = x.number",
+      [JSON.stringify(rows.map((row) => ({ number: row.number, named: textBlockers(row.title, row.body) })))],
+    );
+    filled += rows.length;
   }
 }
 
@@ -411,11 +442,14 @@ export function createGithubCopy({
   now = () => new Date(),
   log = (line: string) => console.log(line),
   changed = () => {},
+  detailsEveryMs = DETAILS_EVERY_MS,
 }: {
   db: Db;
   app: GithubApp;
   now?: () => Date;
   log?: (line: string) => void;
+  /** How long a burst of check deliveries is gathered before the pull requests it named are read together (`DETAILS_EVERY_MS`). */
+  detailsEveryMs?: number;
   /**
    * Called once what a delivery or a refresh read has been stored, so the
    * pages that show it fetch themselves again and find it (changes.ts).
@@ -631,7 +665,7 @@ export function createGithubCopy({
    * the delivery is forgotten, so sending it again from the App's page is
    * taken as new.
    */
-  const apply = (id: string, event: string, { read, gone, pulls, shas, queue }: Named) =>
+  const apply = (id: string, event: string, { read, gone }: Pick<Named, "read" | "gone">) =>
     inTurn(async () => {
       const left = new Set(read);
       try {
@@ -648,15 +682,54 @@ export function createGithubCopy({
         tell({ items: true });
         return;
       }
-      const items = read.length + gone.length > 0;
       // Told as soon as the item is stored, so a page does not wait on its details to show it.
-      if (items) tell({ items: true, numbers: [...read, ...gone] });
-      // The item first: details are stored only for a pull request the copy holds as open.
-      if (pulls.length + shas.length > 0 || queue) {
-        allowanceBack(await details.readNamed(pulls, shas, queue));
-        tell({ items: false });
-      }
+      if (read.length + gone.length > 0) tell({ items: true, numbers: [...read, ...gone] });
     });
+
+  // Pull request details a delivery named, gathered for the next read (#7776). The first of a burst is read at once; the
+  // rest wait for the window to end and are read together, each pull request once.
+  const pending = { pulls: new Set<number>(), shas: new Set<string>(), queue: false };
+  let detailsReadAt = -Infinity;
+  let detailsLater: { timer: NodeJS.Timeout; done: Promise<void> } | null = null;
+  const readPending = () =>
+    inTurn(async () => {
+      const pulls = [...pending.pulls];
+      const shas = [...pending.shas];
+      const queue = pending.queue;
+      pending.pulls.clear();
+      pending.shas.clear();
+      pending.queue = false;
+      if (pulls.length + shas.length === 0 && !queue) return;
+      detailsReadAt = performance.now();
+      const { retryAt, changed: moved } = await details.readNamed(pulls, shas, queue);
+      allowanceBack(retryAt);
+      // Only what a page would draw differently is news: a check delivery that confirms what is stored tells nobody.
+      if (moved.length) tell({ items: false, numbers: moved });
+    });
+  /** Gathers what a delivery named, and settles when it has been read. */
+  const readDetails = ({ pulls, shas, queue }: Pick<Named, "pulls" | "shas" | "queue">): Promise<void> => {
+    for (const number of pulls) pending.pulls.add(number);
+    for (const sha of shas) pending.shas.add(sha);
+    pending.queue ||= queue;
+    if (detailsLater) return detailsLater.done;
+    const wait = detailsReadAt + detailsEveryMs - performance.now();
+    if (wait <= 0) {
+      // Marked read now, so a delivery arriving while this one waits its turn is gathered for the window's end.
+      detailsReadAt = performance.now();
+      return readPending();
+    }
+    let finish = () => {};
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const timer = setTimeout(() => {
+      detailsLater = null;
+      void readPending().finally(finish);
+    }, wait);
+    timer.unref();
+    detailsLater = { timer, done };
+    return done;
+  };
 
   return {
     refresh,
@@ -664,15 +737,19 @@ export function createGithubCopy({
       // One statement, so a delivery is never remembered without being counted.
       const { rows } = await db.query<{ id: string }>(
         "with taken as (insert into console.github_deliveries (id, event, received_at) values ($1, $2, $3) on conflict (id) do nothing returning id), " +
-          "noted as (update console.github_sync set last_delivery_at = $3 where exists (select 1 from taken)) " +
+          // Throttled (#7776, the 12-12 outage): a row that fails the test takes no lock, so in a CI burst at most one
+          // delivery every few seconds waits on this one row instead of all of them holding a connection in line for it.
+          `noted as (update console.github_sync set last_delivery_at = $3 where exists (select 1 from taken) and (last_delivery_at is null or last_delivery_at < $3::timestamptz - interval '${DELIVERY_NOTED_EVERY}')) ` +
           "select id from taken",
         [id, event, now()],
       );
       if (rows.length === 0) return { taken: false, settled: Promise.resolve() };
       if (event === "ping") log(JSON.stringify({ event: "github_ping", delivery: id }));
       const named = namedIn(event, payload);
-      const settled = named.read.length + named.gone.length + named.pulls.length + named.shas.length > 0 || named.queue ? apply(id, event, named) : Promise.resolve();
-      return { taken: true, settled };
+      // The items first: details are stored only for a pull request the copy holds as open, and the read of them waits its turn behind this one.
+      const items = named.read.length + named.gone.length > 0 ? apply(id, event, named) : Promise.resolve();
+      const pulls = named.pulls.length + named.shas.length > 0 || named.queue ? readDetails(named) : Promise.resolve();
+      return { taken: true, settled: Promise.all([items, pulls]).then(() => {}) };
     },
   };
 }

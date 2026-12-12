@@ -11,10 +11,11 @@ import { closeOnMerge } from "./close-on-merge.js";
 import { sweepHolds } from "./holds.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
+import { createEgressMeter, pruneEgress } from "./db-egress.js";
 import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
 import { backfillJourneys, keepJourneys } from "./journeys.js";
-import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
+import { createGithubCopy, fillTextBlockers, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { BOOT_WAIT_MS, createGithubLink } from "./github-link.js";
 import { drainable } from "./drain.js";
 import { sweepKeys } from "./tool-keys.js";
@@ -48,10 +49,18 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const secrets = await loadSecrets({ projectId: config.gcpProjectId, env });
   const caPath = join(here, "supabase-ca.crt");
   const ca = existsSync(caPath) ? readFileSync(caPath, "utf8") : null;
-  const db = connect(secrets.databaseUrl, { ca, waited: poolWaited });
+  // What the console reads from its database, counted here (#7776): Health shows it against the free plan's allowance.
+  const egress = createEgressMeter();
+  const db = connect(secrets.databaseUrl, { ca, waited: poolWaited, received: egress.received });
 
   const applied = await migrate(db, readMigrations(env.CONSOLE_MIGRATIONS ?? join(here, "migrations")));
   console.log(JSON.stringify({ event: "migrated", applied }));
+  // What blocks each issue, worked out once for rows stored before the copy kept it (#7776); readers read the body until then.
+  const filled = await fillTextBlockers(db).catch((error: unknown) => {
+    console.error(JSON.stringify({ event: "text_blockers_failed", reason: error instanceof Error ? error.message : String(error) }));
+    return 0;
+  });
+  if (filled) console.log(JSON.stringify({ event: "text_blockers_filled", filled }));
 
   const store = storeFor({ bucket: config.backupsBucket, directory: env.CONSOLE_BACKUP_DIR });
   // A restore is a run of its own: fill the empty database from one backup, say so, and stop.
@@ -240,6 +249,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentrySource: () => sentrySource,
       vercelSource: () => vercelSource,
       staging: () => staging,
+      egress,
       connectionKey: () => providerKey,
       // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a
       // speed pass now, so it shows "read just now" without waiting for the five-minute mark. Only Vercel's: a pass
@@ -276,6 +286,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepKeys(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneUptime(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await pruneEgress(db, new Date()).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;
     try {
@@ -286,6 +297,11 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     }
   };
   setTimeout(() => void hourly(), 60_000).unref();
+  // Every minute: add what was read from the database into today's count (db-egress.ts, #7776).
+  setInterval(
+    () => void egress.flush(db, new Date()).catch((error: unknown) => console.error(JSON.stringify({ event: "egress_flush_failed", reason: reason(error) }))),
+    60_000,
+  ).unref();
   setInterval(() => void hourly(), 3_600_000).unref();
   // A build that never checked in gives its plan back within a few minutes of GIVE_BACK_MINUTES (#7087), not at the next hour.
   const giveBackNow = () =>
@@ -512,7 +528,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));
     // Calls in flight are answered; new ones wait at Caddy for the next process (drain.ts).
-    stopping.drain({ before: () => live.close(), after: () => db.close(), exit: (code) => process.exit(code) });
+    stopping.drain({ before: () => live.close(), after: () => egress.flush(db, new Date()).catch(() => {}).then(() => db.close()), exit: (code) => process.exit(code) });
   };
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));

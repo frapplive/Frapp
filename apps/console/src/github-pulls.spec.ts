@@ -50,7 +50,11 @@ const merged = (number: number, at: Date) => pull(number, { state: "closed", clo
  * console copying it. `asked` is the reads made for details since it was last
  * taken, shortened to what was asked about.
  */
-async function copying(items: GithubIssue[], fixtures: Record<number, PullFixture> = {}) {
+async function copying(
+  items: GithubIssue[],
+  fixtures: Record<number, PullFixture> = {},
+  { detailsEveryMs = 0, changed }: { detailsEveryMs?: number; changed?: (what: { items: boolean; numbers?: readonly number[] }) => void } = {},
+) {
   const db = await testDatabase();
   open.push(db);
   const issues = new Map(items.map((one) => [one.number, one]));
@@ -106,7 +110,7 @@ async function copying(items: GithubIssue[], fixtures: Record<number, PullFixtur
     },
   };
   const logs: string[] = [];
-  const copy = createGithubCopy({ db, app, now: () => clock, log: (line) => logs.push(line) });
+  const copy = createGithubCopy({ db, app, now: () => clock, log: (line) => logs.push(line), detailsEveryMs, ...(changed ? { changed } : {}) });
   const facts = async (number: number): Promise<PullFacts | null> => (await item(db, number))?.facts ?? null;
   return {
     db,
@@ -856,5 +860,41 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect((await page("/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
     expect((await page("/pulls/41")).text).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
     expect((await page("/pulls/42")).text).toMatch(/Into main GitHub has not said whether it conflicts/);
+  });
+});
+
+describe("a burst of check deliveries (#7776)", () => {
+  it("reads a pull request once at the burst's start and once at its end, and tells the pages only what changed", async () => {
+    const told: { items: boolean; numbers?: readonly number[] }[] = [];
+    const github = await copying([pull(40)], { 40: pullFixture("a") }, { detailsEveryMs: 200, changed: (what) => told.push(what) });
+    await github.copy.refresh();
+    github.taken();
+    told.length = 0;
+
+    // Nothing changed on GitHub: a check finishing again names #40's commit, its read finds what is stored, and nobody is told.
+    await github.deliver("check_run", { action: "completed", check_run: { head_sha: SHA("a") } });
+    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40"]);
+    expect(told).toEqual([]);
+
+    // A check fails, and CI sends thirty deliveries for the push within the window: one read at the start (the one above
+    // already started the window), then one when it ends, for all of them.
+    github.pulls.set(40, pullFixture("a", { runs: [{ name: "lint-and-typecheck", status: "completed", conclusion: "failure" }] }));
+    const deliveries = await Promise.all(
+      Array.from({ length: 30 }, (_, index) => github.copy.deliver({ id: `burst-${index}`, event: "check_run", payload: { action: "completed", check_run: { head_sha: SHA("a") } } })),
+    );
+    await Promise.all(deliveries.map((one) => one.settled));
+    expect(github.taken().filter((path) => path === "pull 40")).toHaveLength(1);
+    expect(told).toEqual([{ items: false, numbers: [40] }]);
+    expect((await github.facts(40))?.checks?.failed).toBe(1);
+  });
+
+  it("reads the first delivery after a quiet window at once", async () => {
+    const github = await copying([pull(40)], { 40: pullFixture("a") }, { detailsEveryMs: 60_000 });
+    await github.copy.refresh();
+    github.taken();
+    const started = performance.now();
+    await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("a"), pull_requests: [{ number: 40 }] } });
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(github.taken()).toContain("pull 40");
   });
 });

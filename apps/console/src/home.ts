@@ -167,9 +167,19 @@ export function waitingLater(db: Db, person: Person, now: Date, alone?: WaitingK
 /** Every row of every kind, before a caller's cards are left out and its kinds cut to length. */
 type AllWaiting = Pick<Waiting, "copied" | "readAt" | "anyIncident" | "stoppedGaps"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
 
+/**
+ * The open issues that could wait on `person` (#7776), and every open incident (the sidebar's red dot is for any): an
+ * incident, one done by hand or one in triage, assigned to them or, for the owner, to nobody. A superset of what
+ * `theirs` and the kinds below keep, read instead of every open issue; the same rules then decide on what comes back,
+ * so it cannot change a row.
+ */
+const MIGHT_WAIT =
+  "i.labels @> '[{\"name\": \"incident\"}]'::jsonb or ((i.labels @> '[{\"name\": \"human\"}]'::jsonb or i.labels @> '[{\"name\": \"triage\"}]'::jsonb " +
+  "or i.title ilike '%[human]%') and (exists (select 1 from jsonb_array_elements_text(i.assignees) a where lower(a) = $1) or ($2 and i.assignees = '[]'::jsonb)))";
+
 async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
   const [issues, pulls, agents, read, gaps, stalls, errors, accounts] = await Promise.all([
-    openIssues(db),
+    openIssues(db, { where: MIGHT_WAIT, params: [person.login.toLowerCase(), person.owner] }),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter(isReadyToMerge)) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),

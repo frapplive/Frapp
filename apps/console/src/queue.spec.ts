@@ -491,7 +491,7 @@ describe("the start queue", () => {
 
   it("holds a plan or a build whose issue is blocked until its blockers close, and says what it waits for (#7181)", async () => {
     const { db, queue, plan, fired } = await desk();
-    await db.query("update console.github_items set body = 'Blocked by #2, #3' where number = 1");
+    await db.query("update console.github_items set body = 'Blocked by #2, #3', text_blockers = null where number = 1");
     expect(await plan(1)).toMatchObject({ state: "waiting" });
     expect(fired).toHaveLength(0);
     // Later rows are not held up behind it.

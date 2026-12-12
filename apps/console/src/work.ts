@@ -108,10 +108,12 @@ const ISSUE_FROM = "console.github_items i left join console.github_items p on p
 const OWN_NAME_SAMPLES = 10;
 const OWN_NAME_SHARE = 0.5;
 // The names change only when the copy is written, so they are worked out once for each state of the copy, not on every page.
+// Keyed on the copy's own reads (every five minutes), not on each delivery (#7776): CI sends ~30,000 deliveries a day, and a
+// name needs ten items of one account to change, so one delivery's item waits at most one read to move it.
 const namesKept = new WeakMap<Db, { stamp: string; names: Map<string, string> }>();
 async function ownNames(db: Db): Promise<Map<string, string>> {
   const { rows: sync } = await db.query<{ stamp: string | null }>(
-    "select concat_ws(' ', last_read_at, last_delivery_at, full_copy_at) as stamp from console.github_sync",
+    "select concat_ws(' ', last_read_at, full_copy_at) as stamp from console.github_sync",
   );
   const stamp = sync[0]?.stamp ?? "";
   const kept = namesKept.get(db);
@@ -290,10 +292,14 @@ export async function underEpic(db: Db, epic: number): Promise<number[]> {
   return [epic, ...under(epic, rows)];
 }
 
-/** Every open issue that is work, as a row. The board and what waits on a person (home.ts) both start here. */
-export async function openIssues(db: Db): Promise<IssueRow[]> {
+/**
+ * Every open issue that is work, as a row. The board starts here. `where` narrows what is read (a SQL condition on
+ * `i`, with `params` from `$1`): what waits on a person (home.ts) reads only the few that could (#7776), and decides by
+ * the same rules on what comes back.
+ */
+export async function openIssues(db: Db, { where = null, params = [] }: { where?: string | null; params?: readonly unknown[] } = {}): Promise<IssueRow[]> {
   const [{ rows: records }, pulls, own] = await Promise.all([
-    db.query<IssueRecord>(`select ${ISSUE_COLUMNS} from ${ISSUE_FROM} where not i.is_pull and i.state = 'open'`),
+    db.query<IssueRecord>(`select ${ISSUE_COLUMNS} from ${ISSUE_FROM} where not i.is_pull and i.state = 'open'${where ? ` and (${where})` : ""}`, params),
     openPullsByIssue(db),
     ownNames(db),
   ]);
@@ -666,9 +672,10 @@ export async function item(db: Db, number: number): Promise<Item | null> {
       updated_at: Date | string;
       closed_at: Date | string | null;
       blocked_by: number[];
+      text_blockers: number[] | null;
     }
   >(
-    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, i.blocked_by, ` +
+    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, i.blocked_by, i.text_blockers, ` +
       `i.created_at, i.updated_at, i.closed_at, ${FACT_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number where i.number = $1`,
     [number],
   );
@@ -688,7 +695,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
         ]),
     row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
-  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by }]);
+  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by, named: row.text_blockers }]);
   const labels = names(row.labels);
   const held = !row.is_pull && labels.includes("parked");
   const hold = held ? await holdOf(db, number) : null;
@@ -728,6 +735,25 @@ export async function item(db: Db, number: number): Promise<Item | null> {
 type Blockable = Parameters<typeof blockersNamed>[0];
 
 /**
+ * The columns `blockable` reads (#7776): the stored links and the numbers its words name, and its body only for a row
+ * whose `text_blockers` is not worked out yet (github-copy.ts `fillTextBlockers`), so a page never ships bodies to find
+ * "Blocked by" lines. Unqualified; a query on `console.github_items i` may use them as they are.
+ */
+export const BLOCK_COLUMNS = "blocked_by, text_blockers, case when text_blockers is null then body end as body";
+
+/** One row read with `BLOCK_COLUMNS`. */
+export interface BlockRecord {
+  number: number;
+  title: string;
+  body: string | null;
+  blocked_by: number[];
+  text_blockers: number[] | null;
+}
+
+/** A row read with `BLOCK_COLUMNS`, as `openBlockers` takes it. */
+export const blockable = (row: BlockRecord): Blockable => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by, named: row.text_blockers });
+
+/**
  * The open blockers of each of these issues (facts.ts `blockedBy`'s rule, applied to the copy's open issues), in one
  * query however many there are. An issue nothing blocks has no entry.
  */
@@ -748,14 +774,10 @@ export async function openBlockers(db: Db, issues: readonly Blockable[]): Promis
 /** The open blockers of these issues, read from the copy (their titles, bodies and dependency links) in two queries. */
 export async function blockersOfNumbers(db: Db, numbers: readonly number[]): Promise<Map<number, number[]>> {
   if (numbers.length === 0) return new Map();
-  const { rows } = await db.query<{ number: number; title: string; body: string | null; blocked_by: number[] }>(
-    "select number, title, body, blocked_by from console.github_items where number = any($1::int[]) and not is_pull and state = 'open'",
-    [[...new Set(numbers)]],
-  );
-  return openBlockers(
-    db,
-    rows.map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
-  );
+  const { rows } = await db.query<BlockRecord>(`select number, title, ${BLOCK_COLUMNS} from console.github_items where number = any($1::int[]) and not is_pull and state = 'open'`, [
+    [...new Set(numbers)],
+  ]);
+  return openBlockers(db, rows.map(blockable));
 }
 
 /** What an agent's row needs of the item it works on: the item, the epic above it (itself, when it is one), and its pull request. */
@@ -774,8 +796,8 @@ export interface WorkOn {
 export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<number, WorkOn>> {
   const found = new Map<number, WorkOn>();
   if (numbers.length === 0) return found;
-  const { rows } = await db.query<LinkedRecord & { parent_number: number | null; is_epic: boolean; body: string | null; blocked_by: number[] }>(
-    `select ${LINKED_COLUMNS}, parent_number, body, blocked_by, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
+  const { rows } = await db.query<LinkedRecord & BlockRecord & { parent_number: number | null; is_epic: boolean }>(
+    `select ${LINKED_COLUMNS}, parent_number, ${BLOCK_COLUMNS}, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
       "from console.github_items i where number = any($1::int[])",
     [[...numbers]],
   );
@@ -790,10 +812,7 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
           [issues],
         )
       : Promise.resolve({ rows: [] as (LinkedRecord & { closes: number[] })[] }),
-    openBlockers(
-      db,
-      rows.filter((row) => !row.is_pull && row.state === "open").map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
-    ),
+    openBlockers(db, rows.filter((row) => !row.is_pull && row.state === "open").map(blockable)),
   ]);
   const epics = new Map(above.rows.map((row) => [row.number, toLinked(row)]));
   for (const row of rows) {

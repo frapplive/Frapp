@@ -5,7 +5,7 @@ import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { personFor } from "./home.js";
 import { readSidebar } from "./http/sidebar.js";
-import { createSavedState, itemsNow, readyToMergeSaved, refreshItems, stuckSaved, type SavedState } from "./item-now.js";
+import { createSavedState, itemsNow, readSaved, readyToMergeSaved, refreshItems, stuckSaved, type SavedState } from "./item-now.js";
 import { createQueue } from "./queue.js";
 import { roadmap } from "./roadmap.js";
 import { noteRuleArrived } from "./settings.js";
@@ -155,6 +155,44 @@ describe("saved state", () => {
     expect((await db.query<{ stuck_fix: string | null }>("select stuck_fix from console.item_now where number = 402")).rows[0]?.stuck_fix).toBe("fix_checks");
     expect((await versions(db)).get(402)).toBe((now.get(402) ?? 0) + 1);
     expect(await stuckSaved(db)).not.toBeNull();
+  });
+
+  it("works out only the named items and what moves with them, and ends where a full refresh would (#7776)", async () => {
+    const db = await seeded();
+    const saved = await readSaved(db);
+    await refreshItems(db, after(4), { saved });
+    const table = async () =>
+      (await db.query<{ number: number; state: string; symbol: string; stuck_fix: string | null; stale_at: Date | null }>("select number, state, symbol, stuck_fix, stale_at from console.item_now order by number")).rows;
+    const full = async (now: Date) => (await itemsNow(db, now)).sort((a, b) => a.number - b.number).map(({ number, state, symbol, stuckFix }) => ({ number, state, symbol, stuck_fix: stuckFix }));
+    const same = async (now: Date) => {
+      expect((await table()).map(({ number, state, symbol, stuck_fix }) => ({ number, state, symbol, stuck_fix }))).toEqual(await full(now));
+      // What this process holds is what the table holds: it never reads it back.
+      expect([...saved.keys()].sort((a, b) => a - b)).toEqual((await table()).map((row) => row.number));
+      for (const row of await table()) expect(saved.get(row.number)?.state, `#${row.number}`).toBe(row.state);
+    };
+
+    // A pull request's checks turn green: naming it rewrites it alone.
+    await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 402");
+    expect(await refreshItems(db, after(4, 1), { saved, numbers: [402] })).toEqual([402]);
+    await same(after(4, 1));
+
+    // An agent turns up on #300: naming the issue reworks #400, the pull request that closes it, which nobody is stuck on now.
+    await session(db, 300, after(4, 2));
+    expect((await refreshItems(db, after(4, 2), { saved, numbers: [300] })).sort()).toEqual([300, 400]);
+    await same(after(4, 2));
+
+    // A label moves on #500, and #102 moves to review, named together.
+    await storeItems(db, [issue(500, { labelled: ["P1"], updated_at: "2026-12-10T00:00:00Z" }), issue(102, { parent: 100, labelled: ["P2", "in-review"], updated_at: "2026-12-10T00:00:00Z" })], after(4, 3));
+    expect((await refreshItems(db, after(4, 3), { saved, numbers: [500, 102] })).sort()).toEqual([102, 500]);
+    await same(after(4, 3));
+
+    // Nothing named: only what the clock moved. The agent on #300 has been gone the live time, so #400 is worked out again.
+    await refreshItems(db, after(4, 30), { saved, numbers: [] });
+    await same(after(4, 30));
+
+    // A day on, a targeted refresh naming the closed #501 drops it, as a full one would.
+    expect(await refreshItems(db, after(30), { saved, numbers: [501] })).toContain(501);
+    await same(after(30));
   });
 
   it("moves the ready-to-merge count when a pull request's checks turn green, and drops a row closed more than a day ago", async () => {
