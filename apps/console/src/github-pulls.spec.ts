@@ -4,7 +4,7 @@ import type { Db } from "./db.js";
 import type { WorkData, WorkSection } from "../web/routes.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { copyState, createGithubCopy, type GithubIssue } from "./github-copy.js";
-import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
+import { checksOf, DUE_AT_MOST, queuedIn, reviewOf, stitchFilesOf } from "./github-pulls.js";
 import { copyLines as copyLinesData } from "./http/health-lines.js";
 import { shown } from "./testing/lines.js";
 
@@ -50,7 +50,11 @@ const merged = (number: number, at: Date) => pull(number, { state: "closed", clo
  * console copying it. `asked` is the reads made for details since it was last
  * taken, shortened to what was asked about.
  */
-async function copying(items: GithubIssue[], fixtures: Record<number, PullFixture> = {}) {
+async function copying(
+  items: GithubIssue[],
+  fixtures: Record<number, PullFixture> = {},
+  { detailsEveryMs = 0, changed }: { detailsEveryMs?: number; changed?: (what: { items: boolean; numbers?: readonly number[] }) => void } = {},
+) {
   const db = await testDatabase();
   open.push(db);
   const issues = new Map(items.map((one) => [one.number, one]));
@@ -83,6 +87,7 @@ async function copying(items: GithubIssue[], fixtures: Record<number, PullFixtur
             .replace(/\?.*$/, "")
             .replace(/^\/commits\/(.)[0-9a-f]+\/check-runs$/, "checks $1")
             .replace(/^\/pulls\/(\d+)\/reviews$/, "reviews $1")
+            .replace(/^\/pulls\/(\d+)\/files$/, "files $1")
             .replace(/^\/pulls\/(\d+)$/, "pull $1")
             .replace(/^\/git\/.*$/, "queue"),
         );
@@ -105,7 +110,7 @@ async function copying(items: GithubIssue[], fixtures: Record<number, PullFixtur
     },
   };
   const logs: string[] = [];
-  const copy = createGithubCopy({ db, app, now: () => clock, log: (line) => logs.push(line) });
+  const copy = createGithubCopy({ db, app, now: () => clock, log: (line) => logs.push(line), detailsEveryMs, ...(changed ? { changed } : {}) });
   const facts = async (number: number): Promise<PullFacts | null> => (await item(db, number))?.facts ?? null;
   return {
     db,
@@ -270,6 +275,40 @@ describe("whether a pull request can merge", () => {
     expect(readinessOf(facts({ checks: null, mergeableState: "unstable" })).state).toBe("not_ready");
     expect(readinessOf(facts({ review: null })).reasons).toEqual(["Its review was not read"]);
     expect(readinessOf(null)).toEqual({ state: "not_ready", reasons: ["Not read from GitHub yet"], stopped: false });
+  });
+});
+
+describe("a Stitch pull request's files (#7758)", () => {
+  it("are read once per head, only for Stitch, and kept with the lane they put it in", async () => {
+    const stitch = { user: { login: "google-labs-stitch[bot]" } };
+    const github = await copying([pull(50, stitch), pull(51)], {
+      50: pullFixture("a", { files: [{ filename: "packages/chat-core/src/cache.ts" }, { filename: "packages/chat-core/src/cache.spec.ts" }] }),
+      51: pullFixture("b", { files: [{ filename: `docs/a.md` }] }),
+    });
+    await github.copy.refresh();
+    expect(github.taken()).toEqual(["pull 50", "checks a", "reviews 50", "files 50", "pull 51", "checks b", "reviews 51", "queue"]);
+    const { rows } = await github.db.query<{ number: number; lane: string; paths: string[]; deciding: string[]; groups: string[] }>("select number, lane, paths, deciding, groups from console.stitch_pulls");
+    expect(rows).toEqual([{ number: 50, lane: "core", paths: ["packages/chat-core/src/cache.ts", "packages/chat-core/src/cache.spec.ts"], deciding: ["packages/chat-core/src/cache.ts"], groups: ["packages"] }]);
+    // The same head is not read again; a new head is.
+    github.at(later(60 * 25));
+    await github.copy.refresh();
+    expect(github.taken().filter((one) => one.startsWith("files"))).toEqual([]);
+    github.pulls.set(50, pullFixture("c", { files: [{ filename: "apps/web/components/x.tsx" }] }));
+    github.touch(50, later(60 * 25));
+    github.at(later(60 * 26));
+    await github.copy.refresh();
+    expect(github.taken().filter((one) => one.startsWith("files"))).toEqual(["files 50"]);
+    expect((await github.db.query<{ lane: string }>("select lane from console.stitch_pulls where number = 50")).rows[0]?.lane).toBe("hold");
+  });
+
+  it("count a renamed file's old path, so moving a held file out of its folder is still held", () => {
+    expect(stitchFilesOf([{ filename: "apps/api/src/util/chapter-check.ts", previous_filename: "apps/api/src/interface/guards/chapter.guard.ts" }], false)).toMatchObject({ lane: "hold", groups: ["access"] });
+  });
+
+  it("are never Fast when GitHub listed more than the console reads", () => {
+    expect(stitchFilesOf([{ filename: `docs/a.md` }], false).lane).toBe("fast");
+    expect(stitchFilesOf([{ filename: `docs/a.md` }], true).lane).toBe("core");
+    expect(stitchFilesOf([{ filename: ".github/workflows/ci.yml", patch: "@@ -1 +1 @@\n-      - uses: a/b@v1\n+      - uses: a/b@v2" }], false)).toMatchObject({ lane: "fast", pinOnly: [".github/workflows/ci.yml"] });
   });
 });
 
@@ -821,5 +860,53 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect((await page("/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
     expect((await page("/pulls/41")).text).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
     expect((await page("/pulls/42")).text).toMatch(/Into main GitHub has not said whether it conflicts/);
+  });
+});
+
+describe("a burst of check deliveries (#7776)", () => {
+  it("reads a pull request once at the burst's start and once at its end, and tells the pages only what changed", async () => {
+    const told: { items: boolean; numbers?: readonly number[] }[] = [];
+    const github = await copying([pull(40)], { 40: pullFixture("a") }, { detailsEveryMs: 200, changed: (what) => told.push(what) });
+    await github.copy.refresh();
+    github.taken();
+    told.length = 0;
+
+    // Nothing changed on GitHub: a check finishing again names #40's commit, its read finds what is stored, and nobody is told.
+    await github.deliver("check_run", { action: "completed", check_run: { head_sha: SHA("a") } });
+    expect(github.taken()).toEqual(["pull 40", "checks a", "reviews 40"]);
+    expect(told).toEqual([]);
+
+    // A check fails, and CI sends thirty deliveries for the push within the window: one read at the start (the one above
+    // already started the window), then one when it ends, for all of them.
+    github.pulls.set(40, pullFixture("a", { runs: [{ name: "lint-and-typecheck", status: "completed", conclusion: "failure" }] }));
+    const deliveries = await Promise.all(
+      Array.from({ length: 30 }, (_, index) => github.copy.deliver({ id: `burst-${index}`, event: "check_run", payload: { action: "completed", check_run: { head_sha: SHA("a") } } })),
+    );
+    await Promise.all(deliveries.map((one) => one.settled));
+    expect(github.taken().filter((path) => path === "pull 40")).toHaveLength(1);
+    expect(told).toEqual([{ items: false, numbers: [40] }]);
+    expect((await github.facts(40))?.checks?.failed).toBe(1);
+  });
+
+  it("reads the first delivery after a quiet window at once", async () => {
+    const github = await copying([pull(40)], { 40: pullFixture("a") }, { detailsEveryMs: 60_000 });
+    await github.copy.refresh();
+    github.taken();
+    const started = performance.now();
+    await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("a"), pull_requests: [{ number: 40 }] } });
+    expect(performance.now() - started).toBeLessThan(5_000);
+    expect(github.taken()).toContain("pull 40");
+  });
+
+  it("reads the first delivery of a later burst at once, once the window before it has passed", async () => {
+    const github = await copying([pull(40)], { 40: pullFixture("a") }, { detailsEveryMs: 300 });
+    await github.copy.refresh();
+    await github.deliver("check_run", { action: "completed", check_run: { head_sha: SHA("a") } });
+    github.taken();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const started = performance.now();
+    await github.deliver("check_run", { action: "completed", check_run: { head_sha: SHA("a") } });
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(github.taken()).toContain("pull 40");
   });
 });

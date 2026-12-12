@@ -43,7 +43,7 @@ Still per replica: the push worker's presence subscriptions: every replica joins
 
 This is the deliberate default for now per [**ADR-09**](../../../spec/architecture/adr/adr-09.md) (Push worker host = in-process API). The workers should be split into a service of their own when **either** condition is sustained:
 
-- `p99 fanout latency > 1s` (from the `chat_messages` INSERT to `notifyUser` returning), **or**
+- `p99 fanout latency > 1s` (from the `chat_messages` INSERT to `notifyMembers` returning), **or**
 - `worker-loop CPU > 40%` of the API instance over a 10-minute window.
 
 The latency half is the `chat.push.fanout` Sentry transaction (op `chat.push`): one per message the replica claimed, from the row's `created_at` to the end of its fan-out, so it includes Realtime's delivery lag. It carries three counts: `chat.push.recipients`, `chat.push.sent` and `chat.push.presence_channels` (the open presence channels at that moment). Read the watermark over transactions with `chat.push.sent` above 0: a message that pushed nobody (no audience, everyone muted or reading) is a transaction too, and a fast one. The span starts on arrival instead of `created_at` when that timestamp is unreadable, in the future, or more than 10 minutes old (a redelivery after a long reconnect), so those late messages read short. It is sampled at `SENTRY_TRACES_SAMPLE_RATE` like every other transaction, and nothing alerts on it yet (#2507). The CPU half has no measure.

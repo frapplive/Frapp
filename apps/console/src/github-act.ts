@@ -394,7 +394,11 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
 
     async closeForMerge(number, pull) {
       const { issue, labels } = await issueNow(number);
-      if (issue.state !== "open" || !labels.includes(STATE_LABEL.in_review) || labels.includes(INCIDENT) || labels.includes(PARKED)) {
+      // An issue a Stitch review filed for this pull request (#7758) was filed to triage: it closes on the merge without being in review.
+      const stitched =
+        !labels.includes(STATE_LABEL.in_review) &&
+        (await db.query("select 1 from console.stitch_reviews where pull = $1 and issue = $2 and verdict is distinct from 'issue' limit 1", [pull, number])).rows.length > 0;
+      if (issue.state !== "open" || !(labels.includes(STATE_LABEL.in_review) || stitched) || labels.includes(INCIDENT) || labels.includes(PARKED)) {
         // The copy was behind: what GitHub says now goes into it, so the next pass does not ask again.
         await keep(issue);
         return false;

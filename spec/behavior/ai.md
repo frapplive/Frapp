@@ -321,11 +321,10 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
   Where the member asked from is read on a server that answers through the tool loop (#4899, 2026-11-13): the app may send the id of the channel, event or task they had open (no app build sends one yet;
   that is #4904's), the server looks it up as the asker and drops one they cannot open, and Frapp is told its name (and when an event or a task is), so "this channel", "here" and "this event" mean something.
   It is not a source: anything Frapp says about that channel, event or task it reads with a tool and cites.
-- **Live data is read through tools, never the index:** the roster (names and roles, no contact details), upcoming events, the backwork catalog (never a file's contents, [Live structured data](#live-structured-data-tool-called-never-embedded); #5209, 2026-11-16), the asker's own points and the leaderboard, the asker's own dues, and the asker's own unfinished tasks (added in #4700 by pdcarlson, 2026-11-13: what is assigned to them, when each is due, and whether it is past due, sent back or waiting on an officer;
-  an officer asking gets their own tasks, not the chapter's).
+- **Live data is read through tools, never the index:** the authoritative tool lists live in `apps/api/src/application/services/ask/agent/tools-chapter/index.ts` (`CHAPTER_AGENT_TOOLS`) and `apps/api/src/application/services/ask/agent/tools-conversations/index.ts` (`CONVERSATION_AGENT_TOOLS`), covering the roster (names and roles, no contact details to the model; contact cards via `MemberContactAgentTool`), events, attendance (`MyAttendanceAgentTool`, `EventAttendanceAgentTool`, `AttendanceSummaryAgentTool`), the backwork catalog (never a file's contents, [Live structured data](#live-structured-data-tool-called-never-embedded); #5209, 2026-11-16), points and standings, service hours, the asker's own dues (`MyDuesAgentTool`), and tasks — both the asker's own unfinished tasks (`MyTasksAgentTool`, added in #4700 by pdcarlson, 2026-11-13) and chapter-wide task queries (`ChapterTasksAgentTool`).
   Each tool mirrors a route, needs that route's permission and module, and only reads.
   A tool that would change something is never offered to the call that answers; a member who may have Frapp act gets a card to confirm instead, worked out apart from the answer ([Asking Frapp to do something](#asking-frapp-to-do-something)).
-  Attendance and "who is behind on dues" have no tool yet.
+  Chapter-wide dues ("who is behind on dues") still has no tool.
 - **No answer without a source.**
   The server checks every quote against its source ([Citation requirement](#citation-requirement)).
   An answer left with no checked citation is not shown: the member reads "I couldn't find that in your chapter's documents, minutes or records."
@@ -388,7 +387,7 @@ It is off unless the server has `AI_ENABLED` on and the chapter's president has 
 > **Changed in #4899 by pdcarlson, 2026-11-13 (Paul: "feels like working with GPT 2"; "we're building essentially an agentic harness").**
 > Ask is being rebuilt so that Frapp decides what to read and reads in several steps, in place of one search and one writing call (epic #4898).
 > The loop is built, and on everywhere but production since 2026-11-15 (staging is where it is tested). Production answers through it only with `ASK_AGENT=on`, and "How an answer is made" above describes what members get until the one-shot path is deleted.
-> Through the loop, the model is offered the reads this member may use (since 2026-11-13: seven that find and read channels, documents and minutes, #4900, and fifteen that read people, tasks, events, attendance, points, hours and dues, #4901), calls them with arguments, and may read again on what it found: at most six model calls and ten reads a turn, or ten and sixteen, with longer to read and the model working harder, when the member asks Frapp to think harder (`effort: more`, read since 2026-11-13;
+> Through the loop, the model is offered the reads this member may use from the conversation and record registry (`apps/api/src/application/services/ask/agent/tools-conversations/index.ts`, #4900) and the chapter data registry (`apps/api/src/application/services/ask/agent/tools-chapter/index.ts`, #4901), calls them with arguments, and may read again on what it found: at most six model calls and ten reads a turn, or ten and sixteen, with longer to read and the model working harder, when the member asks Frapp to think harder (`effort: more`, read since 2026-11-13;
 > the button is #4904's).
 > The working turn says "Thinking", then how long it thought, and opens onto what it read (#5427, #6287).
 > Through the loop a card can also come from what Frapp read (built 2026-11-13, [Asking Frapp to do something](#asking-frapp-to-do-something)).
@@ -472,9 +471,9 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   When channel messages were among the sources an earlier answer was written from, whether or not it cited one, only the member's question from that turn is carried forward, never the answer's text, so words from members' chat are not sent to the provider a second time ([Chat as a source](#chat-as-a-source)).
   A refusal, a miss and a card carry the question only, too.
   The question is always kept, so "it" in the next one still has something to point at.
-- **The conversation is this sitting's.**
-  It is held on the member's device, survives closing and reopening Ask, and is gone when the page reloads or the app restarts.
-  The server keeps nothing between questions that it did not keep before ([Stored AI text](#stored-ai-text)): keeping conversations on the server waits on consent, privacy and store wording Paul has not approved yet.
+- **A sitting without Ask History stays on the device.**
+  When a client does not ask to save (such as legacy `/ask`, or a turn asked from a channel), the conversation is held on the member's device, survives closing and reopening Ask, and is gone when the page reloads or the app restarts.
+  When a client asks to save, the server keeps the chat in Ask History as the next point and [Stored AI text](#stored-ai-text) describe (operational details in [`docs/ops/ai-stored-text.md`](../../docs/ops/ai-stored-text.md#ask-history)).
   _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: Paul approved keeping chats on 2026-11-16 and their wording and keep period on 2026-11-22 (#4704); the server now keeps them, as the next point says. The screens that open and list them come in 3E4 and 3E8 (#6455); until a client asks to save, a conversation is still this sitting's.)_
   _(Changed in #7369 by shawnatomklein-eng, 2026-12-11: the new tree's Ask page on web and the phone is the first client that asks to save, so a conversation there is kept in History and can be reopened; a turn asked from a channel still isn't. Legacy `/ask` stays frozen and keeps nothing.)_
 - **Chats are kept, for their member only (Ask History).**
@@ -484,7 +483,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   A chat the member asks in that is no longer there (deleted on another device, or past its 90 days) is not an error: the turn starts a new chat.
   A question asked from a channel is never kept: History is Ask's own ([Asking from a channel](#asking-from-a-channel)).
   What is kept is the question and the answer as it was shown, with its source chips, its citations and the ids of any cards; not the report receipt, contact cards, card notes or the ask's id, which are live only.
-  A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, or "No longer waiting" when it is gone.
+  A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, folded with what became of it as [Both clients draw the cards an answer comes with](#asking-frapp-to-do-something) says (#7740).
   Only the member sees their chats, on any device they sign in on: `GET /v1/ai/ask/conversations` lists theirs in this chapter, newest opened first, and `GET /v1/ai/ask/conversations/{id}` opens one, which restarts its 90 days.
   `PATCH` renames one; `DELETE` deletes one, or, without an id, all of theirs in the chapter, and the two deletes work whether or not AI is on or the member still holds `ai:use`.
   A chat goes 90 days after it was last opened or asked in, when the member deletes it, answers No on the AI sheet (every chat in every chapter), leaves the chapter or deletes their account ([Stored AI text](#stored-ai-text)).
@@ -508,7 +507,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   _(Changed in #7369 by shawnatomklein-eng, 2026-12-11: Paul's #4704 pick grouped History as Today / This week / Earlier; this builds the picked board R11History's Today / Yesterday / weekday / date instead, as plan 172 proposed; pending Paul's review.)_
   With none: "No conversations yet", and the same kept line.
   Each row's ··· on the web, and pressing and holding it on the phone, offers Rename, then Delete conversation, last. Rename takes up to 80 characters: on the web it edits the name in the row, and on the phone it opens a short dialog with the name, Cancel and Save. Delete asks first: "Delete this conversation?", then "“<name>” leaves your History. Anything Frapp made for you stays.", with Cancel and Delete. Deleting the chat on screen starts a new conversation.
-  Opening a row reads the chat and puts it on screen in place of the conversation, to carry on in: answers come back finished, with no thumbs, report or Think harder (those belong to the live turn); an answer taken out reads "This answer used something you can no longer open."; a card reads as it now stands, or as no longer waiting. A chat that couldn't be read says so with Try again; one deleted elsewhere says "This conversation is no longer here." and leaves the list.
+  Opening a row reads the chat and puts it on screen in place of the conversation, to carry on in: answers come back finished, with no thumbs, report or Think harder (those belong to the live turn); an answer taken out reads "This answer used something you can no longer open."; a card reads as it now stands, live or folded with what became of it ([§ Asking Frapp to do something](#asking-frapp-to-do-something), #7740). A chat that couldn't be read says so with Try again; one deleted elsewhere says "This conversation is no longer here." and leaves the list.
   Meet Frapp Intelligence draws `FRAPP_AI_COPY.history` under its disclosure.
 - **New conversation** in Ask's header clears the thread.
   Cards still waiting are not cancelled by it; they expire in a day like any other.
@@ -969,11 +968,15 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A card that ended becomes one line in its place saying what happened, as a turn's single card does, and still says what it was about.
   _(Changed in #5148 by pdcarlson, 2026-11-16: an ended card now stays drawn, greyed, under that line.)_
   _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app it folds to that one line, with a link, as a turn's single card does.)_
-  The cards are read from the asker's own waiting requests; one that is no longer among them (decided on another device, or its day passed) reads "No longer waiting.
-  Ask again to redo it." in the card's place.
+  The cards are read from the asker's own waiting requests.
+  A card missing from that list is never called gone from the list alone (#7740, 2026-12-11: two fresh cards folded to "No longer waiting" right after the answer; the cause was not proven, and a list read cut short, which puts the old list back, is one way it happens).
+  The client asks the server where each missing card stands (`GET /v1/ai/suggestions/states`, which answers only for the asker's own cards).
+  A card still waiting that the asker can act on comes back whole and is drawn live, with its Confirm and Edit, whatever the list said; the server reports each such read to Sentry by the card's kind alone, since that card belonged on the list.
+  Any other card's place says what became of it: "Already confirmed.", "Already dismissed.", "Expired after a day. Ask again to redo it.", "You can't confirm this any more. Nothing was changed." (its module was turned off or the member lost the permission it needs), or "No longer waiting. Ask again to redo it." when the server no longer holds it for them at all.
+  A card being confirmed on another device at that moment is asked about again a few times, and the list read once more; still unsettled, its place reads as unread (below).
   An answer that is cards and nothing else draws the cards with no words above them.
-  When the list of waiting requests cannot be read, the card's place says "Couldn't load this.
-  It may still be waiting." and the card is drawn once the list is read; a card is called gone only after a read that worked.
+  When the list of waiting requests or a card's state cannot be read, the card's place says "Couldn't load this.
+  It may still be waiting." with Try again, which reads both again, and the card is drawn once it is read; a card is folded only on what the server said of it.
   A card the member confirmed or cancelled is counted against the answer ([§ Feedback on an answer](#feedback-on-an-answer)); one found already decided, or no longer in the list, is not.
   Think harder is not offered on an answer that came with cards: asking again would make them a second time while the first still wait.
   A card under an answer carries the same notes a typed request's single card does: a name that matched no one, or that could be two members, is named on that card above the control that adds members, as are a role read as its holders and the officer left off their own points (`answer.proposal_notes`, #6645; until then a card under an answer showed no notes, so a dropped name went unsaid).

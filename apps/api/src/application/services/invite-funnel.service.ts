@@ -11,6 +11,7 @@ import {
 import type { Invite } from '#domain/entities/invite.entity';
 import { AnalyticsService, type TrackOptions } from './analytics.service';
 import { DEAD_INVITE_DETAILS_DAYS } from './invite.service';
+import { resolveInviteToken } from './invite-token';
 
 /** Which app sent the step and its build, as the request carries them. */
 type RequestLabel = Pick<TrackOptions, 'app' | 'appVersion'>;
@@ -64,7 +65,11 @@ export class InviteFunnelService {
     label: RequestLabel,
     now = new Date(),
   ): Promise<void> {
-    const invite = await this.inviteRepo.findByToken(token).catch(() => null);
+    // A member's copy of a chapter link counts as its parent (#6560).
+    const resolved = await resolveInviteToken(this.inviteRepo, token).catch(
+      () => null,
+    );
+    const invite = resolved?.invite;
     if (!invite || !cardCanShow(invite, now)) return;
     await this.analytics.trackInviteVisit(
       inviteFunnelEventName(input.step),

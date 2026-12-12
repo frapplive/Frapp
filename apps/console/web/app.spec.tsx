@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { leave } from "./api.js";
 import { resetOpens, send } from "./opens.js";
 import { kindOf } from "./link.js";
-import type { FindData, ShellData } from "./routes.js";
+import type { FindData, ShellData, WorkData } from "./routes.js";
 import { BAR_AFTER_MS } from "./shell/top-bar.js";
 import { answer, drawApp, liveStream } from "./testing/render.js";
 
@@ -13,8 +13,10 @@ const AGENT = { id: "a1", label: "Frapp Devs Admin", on: "#7176 Console rebuild 
 const found = (...titles: string[]): FindData => ({
   results: titles.map((title, index) => ({ number: 12 + index, title, pull: index % 2 === 1, word: index % 2 === 1 ? "Draft" : "In review", symbol: "wt", href: index % 2 === 1 ? `/pulls/${12 + index}` : `/issues/${12 + index}` })),
 });
+const EMPTY_WORK: WorkData = { atATime: 3, running: 0, owner: true, startAll: null, synced: "Copied from GitHub 1m ago", sections: [] };
 const READS = {
   "/shell.json": SHELL,
+  "/work.json": EMPTY_WORK,
   "/find.json?q=&kind=all": found(),
   "/find.json?q=sign-in&kind=all": found("Sign-in page", "The sign-in page"),
   "/find.json?q=sign-in&kind=issues": found("Sign-in page"),
@@ -111,20 +113,87 @@ describe("the sidebar", () => {
 });
 
 describe("the keyboard", () => {
-  it("puts the cursor in Find's box on / or Ctrl+K, and leaves a / typed into a field alone", async () => {
+  // `drawApp` finishes its async loader outside `act()`, so `findByRole` can resolve on the MutationObserver
+  // microtask before React's passive `useEffect` in `Shell` registers its `window` `keydown` listener.
+  const flushEffects = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+  it("puts the cursor in Find's box on Ctrl+K (non-Apple), ignores bare /, Cmd+K, and Ctrl+Alt+K, and shows Ctrl+K", async () => {
     answer(READS);
     liveStream();
     drawApp("/find?q=sign-in");
     const box = await screen.findByRole("searchbox", { name: "Find" });
+    await flushEffects();
+    expect(document.querySelector(".acts .kbd")?.textContent).toBe("Ctrl+K");
     box.blur();
     expect(document.activeElement).not.toBe(box);
-    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(false);
+    // Bare "/" no longer opens or focuses Find.
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // AltGr combinations do not misfire.
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true, altKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // Cmd+K is ignored on non-Apple platforms.
+    expect(fireEvent.keyDown(document.body, { key: "k", metaKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // Ctrl+K focuses Find and prevents the browser's own shortcut.
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(false);
     expect(document.activeElement).toBe(box);
-    // Typed into the box, a slash is a slash.
-    expect(fireEvent.keyDown(box, { key: "/" })).toBe(true);
     box.blur();
-    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    // Uppercase K (Caps Lock) works too.
+    expect(fireEvent.keyDown(document.body, { key: "K", ctrlKey: true })).toBe(false);
     expect(document.activeElement).toBe(box);
+  });
+
+  it("uses Cmd+K and shows ⌘K on Apple devices without hijacking Ctrl+K", async () => {
+    vi.stubGlobal("navigator", { ...navigator, platform: "MacIntel" });
+    answer(READS);
+    liveStream();
+    drawApp("/find?q=sign-in");
+    const box = await screen.findByRole("searchbox", { name: "Find" });
+    await flushEffects();
+    expect(document.querySelector(".acts .kbd")?.textContent).toBe("⌘K");
+    // Ctrl+K inside a text field is left alone on macOS (delete to end of line).
+    expect(fireEvent.keyDown(box, { key: "k", ctrlKey: true })).toBe(true);
+    box.blur();
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // Cmd+Alt+K does not misfire.
+    expect(fireEvent.keyDown(document.body, { key: "k", metaKey: true, altKey: true })).toBe(true);
+    expect(document.activeElement).not.toBe(box);
+    // Cmd+K (including uppercase under Caps Lock) focuses Find.
+    expect(fireEvent.keyDown(document.body, { key: "K", metaKey: true })).toBe(false);
+    expect(document.activeElement).toBe(box);
+  });
+
+  it("navigates to /find on Ctrl+K from another React page such as /work", async () => {
+    answer(READS);
+    liveStream();
+    const { router } = drawApp("/work");
+    await screen.findByRole("heading", { name: "Work" });
+    await flushEffects();
+    expect(router.state.location.pathname).toBe("/work");
+    expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(false);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/find"));
+    expect(await screen.findByRole("searchbox", { name: "Find" })).toBeTruthy();
+  });
+
+  it("ignores Ctrl+K and Cmd+K while a modal dialog is open", async () => {
+    answer(READS);
+    liveStream();
+    const { router } = drawApp("/work");
+    await screen.findByRole("heading", { name: "Work" });
+    await flushEffects();
+    const dialog = document.createElement("dialog");
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    try {
+      expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(document.body, { key: "k", metaKey: true })).toBe(true);
+      expect(router.state.location.pathname).toBe("/work");
+    } finally {
+      dialog.close();
+      dialog.remove();
+    }
   });
 });
 

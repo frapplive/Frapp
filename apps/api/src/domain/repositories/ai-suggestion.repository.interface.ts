@@ -143,6 +143,17 @@ export interface IAiSuggestionRepository {
   findById(chapterId: string, id: string): Promise<AiSuggestion | null>;
 
   /**
+   * These rows of one requester's source, whatever their status, for the
+   * states of their own Ask cards (#7740). Ids not in the chapter or not of
+   * that source are absent.
+   */
+  findForSource(
+    chapterId: string,
+    source: { type: AiSuggestionSourceType; id: string },
+    ids: readonly string[],
+  ): Promise<AiSuggestion[]>;
+
+  /**
    * Waiting suggestions, filtered as the query says: newest first, or, for
    * one source, in the source's order (`source_position`) and then newest
    * first.

@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   AccessibilityInfo,
   FlatList,
@@ -10,12 +17,15 @@ import {
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import {
+  arrivalDays,
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
   newMessagesPillLabel,
+  placeMovedIn,
   uncountedMessage,
   useNewMessages,
+  type MovedIn,
   type NewMessagesMark,
   type NewMessagesRow,
 } from "@repo/hooks";
@@ -41,6 +51,7 @@ import { Symbol } from "../ui/symbol";
 import { useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
+import { MovedInTile } from "./moved-in-tile";
 
 type Item = DecoratedRow<ThreadRow>;
 
@@ -92,6 +103,7 @@ export function Timeline({
   landing = null,
   jumping = false,
   resume = false,
+  movedIn,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -132,9 +144,28 @@ export function Timeline({
   jumping?: boolean;
   /** Brought back by the swipe: opens at the member's place, if one is kept. */
   resume?: boolean;
+  /**
+   * The members who moved in lately, each drawn as a room tile where they
+   * arrived (`placeMovedIn`); the chapter's default channel passes them
+   * (Cutover 4.2, #6560).
+   */
+  movedIn?: readonly MovedIn[];
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
+  // Drawn, never stored: no message row is written for a move-in. Placed by
+  // the oldest-first index, as web's timeline places them.
+  const tiles = useMemo(
+    () =>
+      movedIn?.length
+        ? placeMovedIn(
+            rows.map(({ row }) => row.message.created_at),
+            movedIn,
+            { hasOlder },
+          )
+        : null,
+    [rows, movedIn, hasOlder],
+  );
   const { listRef, jumpToMessage, onScrollToIndexFailed } = useJumpToMessage<
     FlatList<Item>
   >(
@@ -272,6 +303,31 @@ export function Timeline({
   const heldId = kit.heldId ?? null;
   const { wrap, heldRow, room } = useHeldInView(heldId, jumpToMessage);
 
+  // Each tile under its own day: before the row's day line when it moved
+  // in on the day above, with a day line of its own when its day is new.
+  // `index` is oldest-first, as `placeMovedIn` places them.
+  const movedInBefore = useCallback(
+    (index: number) => {
+      const placed = tiles?.get(index);
+      if (!placed) return { tiles: null, rowDayDrawn: false };
+      const { tiles: drawn, rowDayDrawn } = arrivalDays(
+        placed,
+        rows[index - 1]?.row.message.created_at,
+        rows[index]?.row.message.created_at,
+      );
+      return {
+        rowDayDrawn,
+        tiles: drawn.map(({ arrival, dayLine }) => (
+          <Fragment key={`moved-in:${arrival.id}`}>
+            {dayLine ? <DayLine label={dayLine} /> : null}
+            <MovedInTile arrival={arrival} />
+          </Fragment>
+        )),
+      };
+    },
+    [tiles, rows],
+  );
+
   const dividerKey = unread.dividerKey;
   const renderItem = useCallback(
     ({ item, index }: { item: Item; index: number }) => {
@@ -284,9 +340,11 @@ export function Timeline({
         (newer !== undefined &&
           newer.row.message.client_message_id === dividerKey);
       const held = item.row.message.id === heldId;
+      const arrivals = movedInBefore(items.length - 1 - index);
       return (
         <View ref={held ? heldRow : undefined} collapsable={false}>
-          {item.startsDay ? (
+          {arrivals.tiles}
+          {item.startsDay && !arrivals.rowDayDrawn ? (
             <DayLine label={dayDividerLabel(item.row.message.created_at)} />
           ) : null}
           {dividerKey === key ? <NewLine /> : null}
@@ -301,7 +359,7 @@ export function Timeline({
         </View>
       );
     },
-    [dividerKey, items, kit, landingId, heldId, heldRow],
+    [dividerKey, items, kit, landingId, heldId, heldRow, movedInBefore],
   );
 
   // The member sent: back to the newest, at once, before their message
@@ -363,7 +421,12 @@ export function Timeline({
         // The foot of the inverted list: room for the sheet while a
         // message is held.
         ListHeaderComponent={
-          room > 0 ? <View style={{ height: room }} testID="held-room" /> : null
+          <>
+            {movedInBefore(rows.length).tiles}
+            {room > 0 ? (
+              <View style={{ height: room }} testID="held-room" />
+            ) : null}
+          </>
         }
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}

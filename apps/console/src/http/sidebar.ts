@@ -17,6 +17,7 @@ import { waitingLater, type Person } from "../home.js";
 import { stalledNow } from "../stalls.js";
 import { once } from "../timing.js";
 import { pullBoard } from "../work.js";
+import { STITCH_LOGIN } from "../stitch-lanes.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
 import { stuckRowsOf, WAITS_READ, waitsCount, waitsOf } from "./work-data.js";
 
@@ -38,15 +39,16 @@ const LINE_STATES = "('needs_yes', 'waiting', 'held', 'starting')";
 async function pullsNeedingYou(db: Db, now: Date, saved: SidebarSource["saved"]): Promise<{ number: number; closes: readonly number[] }[]> {
   if (saved && (await saved())) {
     const { rows } = await db.query<{ number: number; is_pull: boolean; closes: number[] | null }>(
+      // A Stitch pull request is no row of Needs you (#7758): its own section of Work shows it, so the badge leaves it out too.
       "select n.number, n.is_pull, i.closes from console.item_now n join console.github_items i on i.number = n.number " +
-        "where (n.is_pull and n.state = 'ready_to_merge') or (n.stuck_fix in ('fix_conflicts', 'fix_checks') and not exists (" +
+        `where not (n.is_pull and i.author_login is not distinct from '${STITCH_LOGIN}') and ((n.is_pull and n.state = 'ready_to_merge') or (n.stuck_fix in ('fix_conflicts', 'fix_checks') and not exists (` +
         // A fix already pressed and waiting in line draws its chip, not Fix: it needs nobody.
-        `select 1 from console.agent_queue q where q.kind = 'chore' and q.issue = n.number and q.state in ${LINE_STATES}))`,
+        `select 1 from console.agent_queue q where q.kind = 'chore' and q.issue = n.number and q.state in ${LINE_STATES})))`,
     );
     // A red pull request that closes a claimed issue is saved as that issue's fix (stalls.ts): it counts once, under the issue.
     return rows.map((row) => ({ number: row.number, closes: row.is_pull ? (row.closes ?? []) : [row.number] }));
   }
-  const open = (await pullBoard(db, now)).open;
+  const open = (await pullBoard(db, now)).open.filter((pull) => pull.author !== STITCH_LOGIN);
   const needing = open.filter((pull) => jobOf(pull) !== null).map(fixPullOf);
   const { held, live } = needing.length ? await fixFacts(db, needing, now) : { held: new Map(), live: new Map() };
   const inLine = needing.length

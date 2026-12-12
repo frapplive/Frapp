@@ -19,6 +19,7 @@ import {
 import { ChatSidebarDto } from './chat-sidebar.dto';
 import { GifAvailabilityDto } from './gif.dto';
 import { MemberRosterEntryDto } from './member-profile.dto';
+import { NewFrappPreviewDto } from './new-frapp-preview.dto';
 import { UserSettingsDto } from './notification.dto';
 import {
   LegalAcceptanceDto,
@@ -106,6 +107,13 @@ export class BootstrapDto {
     description: 'As `GET /v1/users/me/whats-new`.',
   })
   whats_new?: WhatsNewSeenDto | null;
+
+  @ApiPropertyOptional({
+    type: NewFrappPreviewDto,
+    nullable: true,
+    description: 'As `GET /v1/users/me/new-frapp`.',
+  })
+  new_frapp_preview?: NewFrappPreviewDto | null;
 
   @ApiPropertyOptional({
     type: 'array',

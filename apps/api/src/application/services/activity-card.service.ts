@@ -10,6 +10,7 @@ import {
   type NudgeItem,
 } from '#domain/utils/member-nudge-items';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { runWithSharedReads } from '../../infrastructure/supabase/request-reads';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { ActivityService } from './activity.service';
 import { RbacService } from './rbac.service';
@@ -64,55 +65,67 @@ export class ActivityCardService {
     const { chapterId, userId, enabledModules, timeZone } = input;
     const on = (key: string) => isModuleEnabled(enabledModules, key);
 
-    // Read once, for the chat cards' list and the unread channels both.
-    let channelRead: ReturnType<ChatService['getChannels']> | null = null;
-    const channels = () =>
-      (channelRead ??= this.chat.getChannels(chapterId, userId));
+    const [aiUse, activity, study, chat, minutes] = await runWithSharedReads(
+      () => {
+        // Read once, for the chat cards' list and the unread channels both.
+        let channelRead: ReturnType<ChatService['getChannels']> | null = null;
+        const channels = () =>
+          (channelRead ??= this.chat.getChannels(chapterId, userId));
 
-    // Resolved once, for the AI answer and Activity's lists both.
-    const permissions = this.rbac.getEffectivePermissions(chapterId, userId);
+        // Resolved once, for the AI answer and Activity's lists both.
+        const permissions = this.rbac.getEffectivePermissions(
+          chapterId,
+          userId,
+        );
 
-    const [aiUse, activity, standing, chat, minutes] = await Promise.all([
-      permissions
-        .then((held) => can(SystemPermissions.AI_USE, held))
-        .catch(() => false),
-      // Only the lists the pick reads, not Activity's whole view (#5483).
-      this.read('activity', () =>
-        this.activity.cardSources(chapterId, userId, enabledModules, {
-          now,
-          channels,
-          permissions,
-        }),
-      ),
-      on('study')
-        ? this.read('standing', () =>
-            this.standing.getStanding(chapterId, userId, enabledModules, {
+        return Promise.all([
+          permissions
+            .then((held) => can(SystemPermissions.AI_USE, held))
+            .catch(() => false),
+          // Only the lists the pick reads, not Activity's whole view (#5483).
+          this.read('activity', () =>
+            this.activity.cardSources(chapterId, userId, enabledModules, {
               now,
+              channels,
+              permissions,
             }),
-          )
-        : null,
-      this.read('chat', async () => {
-        const [channelList, unread, latest] = await Promise.all([
-          channels(),
-          this.chat.getUnreadCounts(chapterId, userId),
-          this.chat.getLatestMessages(chapterId, userId),
+          ),
+          on('study')
+            ? this.read('standing', () =>
+                this.standing.getStudyStanding(
+                  chapterId,
+                  userId,
+                  enabledModules,
+                  {
+                    now,
+                  },
+                ),
+              )
+            : null,
+          this.read('chat', async () => {
+            const [channelList, unread, latest] = await Promise.all([
+              channels(),
+              this.chat.getUnreadCounts(chapterId, userId),
+              this.chat.getLatestMessages(chapterId, userId),
+            ]);
+            return { channels: channelList, unread, latest };
+          }),
+          on('meetings')
+            ? this.read('minutes', () =>
+                this.meetings.listPostedSince(
+                  chapterId,
+                  userId,
+                  // This reads by when the meeting was held, and minutes are often
+                  // posted days later: a wider stretch, then `minutesItems` keeps
+                  // what was posted in the last three days.
+                  new Date(now.getTime() - MINUTES_HELD_WINDOW_MS),
+                  MINUTES_LIMIT,
+                ),
+              )
+            : null,
         ]);
-        return { channels: channelList, unread, latest };
-      }),
-      on('meetings')
-        ? this.read('minutes', () =>
-            this.meetings.listPostedSince(
-              chapterId,
-              userId,
-              // This reads by when the meeting was held, and minutes are often
-              // posted days later: a wider stretch, then `minutesItems` keeps
-              // what was posted in the last three days.
-              new Date(now.getTime() - MINUTES_HELD_WINDOW_MS),
-              MINUTES_LIMIT,
-            ),
-          )
-        : null,
-    ]);
+      },
+    );
 
     const items: NudgeItem[] = [];
     if (activity) {
@@ -143,9 +156,9 @@ export class ActivityCardService {
       );
     }
     if (minutes) items.push(...minutesItems(minutes, userId, now, timeZone));
-    if (standing?.study) {
-      const study = studyItem(standing.study, now);
-      if (study) items.push(study);
+    if (study) {
+      const studyCard = studyItem(study, now);
+      if (studyCard) items.push(studyCard);
     }
 
     return this.nudges.card(

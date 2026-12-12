@@ -440,18 +440,45 @@ export function holdsServerRow(
  * gives, so this never widens the window. A row that is neither is left as the
  * cache has it: the read can come back behind a live echo that landed while
  * it was out, and merged anyway it would undo that echo's pin, reply count,
- * edit or delete. A row still settling under its `client_message_id` has no
- * server state to be behind, so it lands.
+ * edit or delete. When the held copy came from an unevaluated echo and the
+ * read is not behind it, only the server's block evaluation (`sender_blocked`,
+ * `_blockEvaluated`, and the masked body when blocked) is folded onto it,
+ * leaving every other field untouched (#2315). A row still settling under its
+ * `client_message_id` has no server state to be behind, so it lands.
  */
 export function mergeHeldPage(
   cache: ChannelCache,
   rows: readonly RawChatMessage[],
 ): ChannelCache {
-  return mergeServerRowsBatch(cache, rows, (row, byId) => {
+  const result = mergeServerRowsBatch(cache, rows, (row, byId) => {
     const held = byId[row.id];
     if (held && !isAhead(row, held)) return false;
     return hasRowKey(byId, row);
   }).cache;
+
+  let nextById: Record<string, ChatMessage> | null = null;
+  for (const row of rows) {
+    const currentById = nextById ?? result.byId;
+    const held = currentById[row.id];
+    if (
+      !held ||
+      held._blockEvaluated ||
+      typeof row.sender_blocked !== "boolean" ||
+      isBehind(row, held)
+    ) {
+      continue;
+    }
+    nextById ??= { ...result.byId };
+    nextById[row.id] = {
+      ...held,
+      sender_blocked: row.sender_blocked,
+      _blockEvaluated: true,
+      ...(row.sender_blocked && typeof row.content === "string"
+        ? { content: row.content }
+        : {}),
+    };
+  }
+  return nextById ? { ...result, byId: nextById } : result;
 }
 
 /**
@@ -461,13 +488,6 @@ export function mergeHeldPage(
 function isAhead(row: RawChatMessage, held: ChatMessage): boolean {
   if (held.is_deleted) return false;
   if (row.is_deleted || row.deleted_at != null) return true;
-  if (
-    !held._blockEvaluated &&
-    "sender_blocked" in row &&
-    !isBehind(row, held)
-  ) {
-    return true;
-  }
   if (!row.edited_at) return false;
   return !held.edited_at || compareInstants(row.edited_at, held.edited_at) > 0;
 }

@@ -187,7 +187,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // above); Uptime the session and its one query; Agents the session, the accounts, the line and `accountFacts`' one query.
   // Two more for Overview's account lines (#7467 step 3): `accountFacts`' meter read and its models read, the same reads
   // as Agents, kept under "meters" so a second load reads neither.
-  "/health.json": 10,
+  // One more for the "Database egress" line (#7776, db-egress.ts `egressDays`), read beside the others.
+  "/health.json": 11,
   "/health/uptime.json": 2,
   // Two more (#7467 step 3): `accountFacts`' models read (#7129) and the running starts, for each row's paused count.
   // Four more with pacing (#7467): the room each row says (pacing.ts `readPacing`: the fresh readings with the setting,

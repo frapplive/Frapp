@@ -32,7 +32,9 @@ import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
+  movedInArrivals,
   resolveAuthorLabel,
+  useHouse,
   useConversationOpenMark,
   useConversationReadCursor,
   useMemberDisplayNames,
@@ -336,6 +338,16 @@ function Conversation({
   } = chat;
   // Who can read the conversation, for a poll's "24 of 47 voted".
   const memberCount = useReaderCount(channel);
+  // Who moved in lately, as room tiles in the chapter's default channel
+  // (Cutover 4.2, #6560): drawn from the house's `joined_at`, never stored.
+  const isDefault =
+    (channel as { is_default?: boolean | null }).is_default === true;
+  const house = useHouse({ enabled: isDefault });
+  const movedIn = useMemo(
+    () =>
+      isDefault && house.data ? movedInArrivals(house.data.members) : undefined,
+    [isDefault, house.data],
+  );
 
   // A reaction the server refused is already rolled back by chat-core; say
   // so once, then clear it so the next refusal is heard too.
@@ -812,6 +824,7 @@ function Conversation({
               landing={jumping.landing}
               jumping={jumping.active}
               resume={resume}
+              movedIn={movedIn}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>

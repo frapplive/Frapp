@@ -1,10 +1,18 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DecoratedRow } from "@repo/chat-core/grouping";
+import {
+  dayDividerLabel,
+  decorateThread,
+  type DecoratedRow,
+} from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { NEW_MESSAGES_DIVIDER_LABEL, type NewMessagesMark } from "@repo/hooks";
-import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CHANNEL_VIEW_WORDS,
+  JOIN_WORDS,
+  MESSAGE_WORDS,
+} from "@repo/validation";
 import type { RowKit } from "./message-row";
 import { scrollWithin } from "../ui/scroll-within";
 import { Timeline } from "./timeline";
@@ -81,7 +89,6 @@ const KIT: RowKit = {
   forwardOf: () => null,
   nameOf: () => "Jordan Hale",
   reactionsOf: (message) => message.reactions,
-  quoteOf: () => null,
   menuOf: () => [],
   canReply: false,
   startReply: vi.fn(),
@@ -91,8 +98,6 @@ const KIT: RowKit = {
   retry: vi.fn(),
   discard: vi.fn(),
   jumpTo: vi.fn(),
-  receiptOf: () => null,
-  albumOfferOf: () => null,
   act: null,
   memberCount: null,
 };
@@ -295,6 +300,115 @@ describe("Timeline's other lines", () => {
   });
 });
 
+describe("who moved in (#6560)", () => {
+  const JORDAN = {
+    id: "m1",
+    name: "Jordan Reyes",
+    at: "2026-12-03T10:15:00Z",
+    photo: null,
+  };
+
+  it("draws a room tile where the member moved in, between the messages either side", () => {
+    draw([message("a", "10:00"), message("b", "10:30")], {
+      mark: null,
+      movedIn: [JORDAN],
+    });
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    const before = screen.getByText("words of a");
+    const after = screen.getByText("words of b");
+    expect(
+      before.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tile.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("draws it after the last message when nothing came since", () => {
+    draw([message("a", "10:00")], {
+      mark: null,
+      movedIn: [{ ...JORDAN, at: "2026-12-03T11:00:00Z" }],
+    });
+    expect(screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"))).toBeTruthy();
+  });
+
+  // Noon, so the viewer's local day is the date written, in any zone.
+  const on = (id: string, day: string) =>
+    message(id, "10:00", { created_at: `2026-12-${day}T12:00:00Z` });
+
+  it("shows a tile under its own day, before the next day's line", () => {
+    const messages = [on("a", "01"), on("b", "02")];
+    draw(messages, {
+      mark: null,
+      rows: decorateThread(
+        messages.map((entry) => ({
+          message: entry,
+          visibility: "visible" as const,
+        })),
+      ),
+      movedIn: [{ ...JORDAN, at: "2026-12-01T18:00:00Z" }],
+    });
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    const nextDay = screen.getByText(dayDividerLabel(messages[1]!.created_at));
+    expect(
+      tile.compareDocumentPosition(nextDay) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("gives a tile its own day line when nobody wrote that day", () => {
+    const messages = [on("a", "01"), on("b", "03")];
+    draw(messages, {
+      mark: null,
+      rows: decorateThread(
+        messages.map((entry) => ({
+          message: entry,
+          visibility: "visible" as const,
+        })),
+      ),
+      movedIn: [{ ...JORDAN, at: "2026-12-02T12:00:00Z" }],
+    });
+    const ownDay = screen.getByText(dayDividerLabel("2026-12-02T12:00:00Z"));
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    const nextDay = screen.getByText(dayDividerLabel(messages[1]!.created_at));
+    expect(
+      ownDay.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tile.compareDocumentPosition(nextDay) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("a tile on the next message's day draws that day's line once, above itself", () => {
+    const messages = [on("a", "01"), on("b", "02")];
+    draw(messages, {
+      mark: null,
+      rows: decorateThread(
+        messages.map((entry) => ({
+          message: entry,
+          visibility: "visible" as const,
+        })),
+      ),
+      movedIn: [{ ...JORDAN, at: "2026-12-02T09:00:00Z" }],
+    });
+    const lines = screen.getAllByText(dayDividerLabel(messages[1]!.created_at));
+    expect(lines).toHaveLength(1);
+    const tile = screen.getByText(JOIN_WORDS.movedIn("Jordan Reyes"));
+    expect(
+      lines[0]!.compareDocumentPosition(tile) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("leaves it out while older history may still hold its place", () => {
+    draw([message("a", "10:30")], {
+      mark: null,
+      hasOlder: true,
+      movedIn: [JORDAN],
+    });
+    expect(screen.queryByText(JOIN_WORDS.movedIn("Jordan Reyes"))).toBeNull();
+  });
+});
+
 describe("a jump's landing (#6450)", () => {
   const MESSAGES = [
     message("a", "10:00"),
@@ -363,5 +477,91 @@ describe("a jump's landing (#6450)", () => {
         row.className.includes("fr:bg-fill-active"),
       ),
     ).toBe(false);
+  });
+});
+
+describe("reply quotes", () => {
+  const quoteKit = (names: Record<string, string>): RowKit => ({
+    ...KIT,
+    quoteFor: (parent) => ({
+      name: (parent.sender_id && names[parent.sender_id]) || "Unknown",
+      text: parent.is_deleted ? "Message deleted" : parent.content,
+    }),
+  });
+
+  it("shows the quote once the parent loads, updates on edit or delete, and shows a renamed parent author's new name", () => {
+    const reply = {
+      ...message("m-reply", "10:15"),
+      sender_id: "member-3",
+      reply_to_id: "m-parent",
+      content: "sounds good",
+    };
+    const parent = {
+      ...message("m-parent", "10:10"),
+      sender_id: "member-2",
+      content: "bring chairs to the hall",
+    };
+
+    const { redraw } = draw([reply], {
+      mark: null,
+      byId: new Map([[reply.id, reply]]),
+      kit: quoteKit({ "member-2": "Maya Kim" }),
+    });
+    expect(screen.getByText("Original message not loaded")).toBeInTheDocument();
+
+    // Parent arrives via loadOlder
+    redraw({
+      rows: rows([parent, reply]),
+      byId: new Map([
+        [parent.id, parent],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Kim" }),
+    });
+    expect(screen.queryByText("Original message not loaded")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Maya Kim.*bring chairs to the hall/ }),
+    ).toBeInTheDocument();
+
+    // Parent author is renamed while message objects stay identical
+    redraw({
+      rows: rows([parent, reply]),
+      byId: new Map([
+        [parent.id, parent],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Park" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Maya Park.*bring chairs to the hall/ }),
+    ).toBeInTheDocument();
+
+    // Parent is edited
+    const edited = { ...parent, content: "bring tables instead" };
+    redraw({
+      rows: rows([edited, reply]),
+      byId: new Map([
+        [edited.id, edited],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Park" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Maya Park.*bring tables instead/ }),
+    ).toBeInTheDocument();
+
+    // Parent is deleted
+    const deleted = { ...edited, is_deleted: true, content: "" };
+    redraw({
+      rows: rows([deleted, reply]),
+      byId: new Map([
+        [deleted.id, deleted],
+        [reply.id, reply],
+      ]),
+      kit: quoteKit({ "member-2": "Maya Park" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Maya Park.*Message deleted/ }),
+    ).toBeInTheDocument();
   });
 });

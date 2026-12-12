@@ -537,6 +537,53 @@ export const LANDMARKS = [
       Number(rows[0].trig) === 1,
   },
   {
+    // Hot-path composite and partial indexes for chapter bootstrap and core
+    // list endpoints (`notifications`, `chat_messages` pins, `tasks`).
+    // Losing any of them silently returns the corresponding list view to a
+    // heap scan + in-memory sort as multi-semester history grows, while
+    // keeping the covered initial-schema prefixes (`idx_notifications_user_chapter`,
+    // `idx_tasks_chapter`) forces redundant index maintenance on writes.
+    // The partial predicate on `idx_chat_messages_channel_pinned` is asserted
+    // alongside existence so the planner can prove reachability for
+    // pinned-message queries without scanning non-pinned or deleted rows.
+    name: "hot-path list views carry composite and partial indexes on notifications, chat_messages, and tasks without redundant prefixes",
+    sql: `select indexname, indexdef from pg_indexes
+           where schemaname = 'public'
+             and indexname in (
+               'idx_notifications_user_chapter_created_id',
+               'idx_chat_messages_channel_pinned',
+               'idx_tasks_chapter_created_id',
+               'idx_notifications_user_chapter',
+               'idx_tasks_chapter'
+             )
+           order by indexname`,
+    ok: (rows) => {
+      if (rows.length !== 3) return false;
+      const byName = Object.fromEntries(
+        rows.map((r) => [r.indexname, r.indexdef ?? ""]),
+      );
+      if (
+        "idx_notifications_user_chapter" in byName ||
+        "idx_tasks_chapter" in byName
+      ) {
+        return false;
+      }
+      const pinned = byName.idx_chat_messages_channel_pinned ?? "";
+      return (
+        /\(user_id, chapter_id, created_at DESC, id DESC\)/i.test(
+          byName.idx_notifications_user_chapter_created_id ?? "",
+        ) &&
+        /\(channel_id, pinned_at DESC\)/i.test(pinned) &&
+        /WHERE/i.test(pinned) &&
+        /is_pinned\s*=\s*true/i.test(pinned) &&
+        /is_deleted\s*=\s*false/i.test(pinned) &&
+        /\(chapter_id, created_at DESC, id DESC\)/i.test(
+          byName.idx_tasks_chapter_created_id ?? "",
+        )
+      );
+    },
+  },
+  {
     // Capability landmark, not a schema landmark: nothing creates the extension
     // yet (the AI corpus migrations are still ahead of us — FRA-309). It pins the
     // FRA-308 decision that pgvector clears this gate by registration alone, so

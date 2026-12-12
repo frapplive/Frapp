@@ -192,6 +192,14 @@ export class BillingService {
       );
     }
 
+    // A synthetic chapter (#7640) is never billed. The database refuses it a
+    // `stripe_customer_id` too, but only after Stripe made the customer, so
+    // this stops it first, and outside the `try` below, whose catch answers
+    // every error as a Stripe outage.
+    if (chapter.synthetic) {
+      throw new BadRequestException('This chapter cannot be billed.');
+    }
+
     let checkoutUrl: string;
     try {
       // Resolve the customer *before* the session and always pass it down. The

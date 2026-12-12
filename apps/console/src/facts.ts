@@ -90,9 +90,29 @@ export const STATE_SYMBOL: Record<WorkState, Symbol> = {
 export interface BlockFacts {
   number: number;
   title: string;
+  /** Read only when `textBlockers` is not stored yet: what blocks an issue is read without its body (#7776). */
   body: string | null;
   /** The issues GitHub's issue-dependency "blocked by" links name (the copy's `blocked_by`). */
   links: readonly number[];
+  /** `textBlockers` of its title and body as the copy stored them (`text_blockers`); null or left out works them out from `body`. */
+  named?: readonly number[] | null;
+}
+
+/**
+ * The issues an item's own words name as blocking it, in order: each `#N` on a body line that starts "Blocked by", then
+ * the `#N` of a title that starts "After #N". Worked out when the copy stores an item (`text_blockers`, #7776).
+ */
+export function textBlockers(title: string, body: string | null): number[] {
+  const found: number[] = [];
+  for (const line of (body ?? "").split("\n")) {
+    // A list mark, a quote or bold around the words may come first: "- **Blocked by:** #1, #2".
+    if (!/^[\s>*_\-+]*blocked by\b/i.test(line)) continue;
+    // "owner/repo#12" is another repository's issue, whose number here would name something else.
+    for (const match of line.matchAll(/(?<![\w./-])#(\d+)\b/g)) found.push(Number(match[1]));
+  }
+  const after = /^\s*(?:\[[^\]]*\]\s*)?after\s+#(\d+)\b/i.exec(title);
+  if (after) found.push(Number(after[1]));
+  return [...new Set(found)];
 }
 
 /**
@@ -101,16 +121,8 @@ export interface BlockFacts {
  * that starts "Blocked by", then the `#N` of a title that starts "After #N".
  */
 export function blockersNamed(issue: BlockFacts): number[] {
-  const found = [...issue.links];
-  for (const line of (issue.body ?? "").split("\n")) {
-    // A list mark, a quote or bold around the words may come first: "- **Blocked by:** #1, #2".
-    if (!/^[\s>*_\-+]*blocked by\b/i.test(line)) continue;
-    // "owner/repo#12" is another repository's issue, whose number here would name something else.
-    for (const match of line.matchAll(/(?<![\w./-])#(\d+)\b/g)) found.push(Number(match[1]));
-  }
-  const after = /^\s*(?:\[[^\]]*\]\s*)?after\s+#(\d+)\b/i.exec(issue.title);
-  if (after) found.push(Number(after[1]));
-  return [...new Set(found)].filter((number) => number !== issue.number);
+  const text = issue.named ?? textBlockers(issue.title, issue.body);
+  return [...new Set([...issue.links, ...text])].filter((number) => number !== issue.number);
 }
 
 /**
@@ -843,7 +855,8 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
   // No account has room for it to finish (pacing.ts): the reason after it says when one is likely to.
   if (row.roomConfirm) return "Waiting";
   // A fix starts past At a time (#7417): only an account with room holds it back, and the reason after it says which.
-  if (row.kind === "chore") return "Waiting for an account with room.";
+  // A Stitch review (#7758) goes past At a time too.
+  if (row.kind === "chore" || row.kind === "review") return "Waiting for an account with room.";
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
 }
 

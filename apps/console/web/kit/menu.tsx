@@ -68,6 +68,10 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
       close(true);
       return;
     }
+    if (event.key === "Tab") {
+      close(false);
+      return;
+    }
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Home" && event.key !== "End") return;
     event.preventDefault();
     const all = entries();
@@ -102,6 +106,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
               key={item.label}
               type="button"
               role="menuitem"
+              tabIndex={-1}
               disabled={item.disabled}
               onClick={() => {
                 close(true);

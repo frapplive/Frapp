@@ -30,15 +30,15 @@ const systemAvatar = () => SYSTEM_AVATAR_SRC;
 export function useRowPeople(input: {
   channelId: string;
   messages: readonly ChatMessage[];
-  /** The loaded messages by id, for a reply's quote. */
-  byId: ReadonlyMap<string, ChatMessage>;
   blockState: BlockState;
   viewerId: string | null;
 }): Pick<
   RowKit,
-  "authorOf" | "nameOf" | "faceOf" | "mentionedIn" | "forwardOf" | "quoteOf"
-> {
-  const { channelId, messages, byId, blockState, viewerId } = input;
+  "authorOf" | "nameOf" | "faceOf" | "mentionedIn" | "forwardOf"
+> & {
+  quoteFor: NonNullable<RowKit["quoteFor"]>;
+} {
+  const { channelId, messages, blockState, viewerId } = input;
   const { nameFor, avatarFor, avatarTintFor, roleColorFor } =
     useMemberDisplayNames();
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
@@ -57,14 +57,8 @@ export function useRowPeople(input: {
     return {
       ...people,
       forwardOf: (message: ChatMessage) => forwardOf(message, blockState),
-      quoteOf: (message: ChatMessage) => {
-        const parent = message.reply_to_id
-          ? byId.get(message.reply_to_id)
-          : undefined;
-        return parent
-          ? replyQuote(parent, nameFor, blockState, viewerId)
-          : null;
-      },
+      quoteFor: (parent: ChatMessage) =>
+        replyQuote(parent, nameFor, blockState, viewerId),
     };
   }, [
     nameFor,
@@ -73,7 +67,6 @@ export function useRowPeople(input: {
     roleColorFor,
     imported,
     channels,
-    byId,
     blockState,
     viewerId,
   ]);

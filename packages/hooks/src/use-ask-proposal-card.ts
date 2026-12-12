@@ -76,7 +76,19 @@ export function askCardResolutionLine(
   resolution: AskProposalResolution,
 ): string {
   if (resolution.kind === "done") return resolution.line;
-  return resolution.kind === "gone" ? ACT_COPY.gone : ACT_COPY.cancelled;
+  if (resolution.kind === "cancelled") return ACT_COPY.cancelled;
+  switch (resolution.why) {
+    case "accepted":
+      return ACT_COPY.gone_accepted;
+    case "dismissed":
+      return ACT_COPY.gone_dismissed;
+    case "expired":
+      return ACT_COPY.gone_expired;
+    case "unavailable":
+      return ACT_COPY.gone_unavailable;
+    default:
+      return ACT_COPY.gone;
+  }
 }
 
 /** Where each kind of change can be opened, by the screen's own routes. */

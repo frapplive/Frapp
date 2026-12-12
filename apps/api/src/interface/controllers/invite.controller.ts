@@ -36,6 +36,7 @@ import {
 import {
   CurrentUser,
   CurrentChapterId,
+  CurrentMember,
   CurrentVerifiedEmail,
 } from '../decorators/current-user.decorator';
 import {
@@ -52,6 +53,7 @@ import {
   InvitableRolesDto,
   ChapterLinkResponseDto,
   CreateChapterLinkDto,
+  MyChapterLinkShareResponseDto,
 } from '../dtos/invite.dto';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
@@ -104,6 +106,36 @@ export class InviteController {
     const { link, links, defaultRole } =
       await this.inviteService.findChapterLinkView(chapterId, userId);
     return { link, links, default_role: defaultRole };
+  }
+
+  /**
+   * Any member's own copy of the chapter link (#6560): passing the link on
+   * from the house, so whoever opens it sees who saved them a seat.
+   * `members:view`, the floor every member holds, like the house itself.
+   * Writes the caller's copy the first time, which is why it isn't
+   * `@GraceBlocked()`: it mints no new way in, only a second name for a link
+   * an officer already made.
+   */
+  @Get('chapter-link/mine')
+  @UseGuards(ChapterGuard, PermissionsGuard)
+  @RequirePermissions(SystemPermissions.MEMBERS_VIEW)
+  @ApiOperation({
+    summary:
+      "The caller's own copy of the chapter link, made the first time it is asked for (#6560)",
+    description:
+      "A copy of the chapter's live link for its default invite role: it joins at that role and stops working with it. Whoever opens it sees the caller as who saved them a seat. `link` is null when there is no live link to copy.",
+  })
+  @ApiOkResponse({ type: MyChapterLinkShareResponseDto })
+  async getMyChapterLinkShare(
+    @CurrentChapterId() chapterId: string,
+    @CurrentMember() member: { id: string },
+  ): Promise<MyChapterLinkShareResponseDto> {
+    return {
+      link: await this.inviteService.findMyChapterLinkShare(
+        chapterId,
+        member.id,
+      ),
+    };
   }
 
   @Post('chapter-link')

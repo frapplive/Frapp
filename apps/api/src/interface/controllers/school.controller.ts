@@ -23,6 +23,7 @@ import { SchoolService } from '../../application/services/school.service';
 import type { SchoolMember } from '#domain/entities/school.entity';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
 import { SchoolGuard, SCHOOL_HEADER } from '../guards/school.guard';
+import { clientAddress } from '../guards/custom-throttler.guard';
 import { AuthSyncInterceptor } from '../interceptors/auth-sync.interceptor';
 import {
   CurrentSchoolMember,
@@ -93,7 +94,7 @@ export class SchoolController {
       userId,
       schoolId,
       body.email,
-      request.ip,
+      clientAddress(request),
     );
   }
 

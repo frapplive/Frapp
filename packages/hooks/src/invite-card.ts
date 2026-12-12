@@ -1,5 +1,5 @@
 import { codeOf, serverMessageOf, type components } from "@repo/api-sdk";
-import { POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
+import { firstNameOf, POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
 
 /**
  * The invite card's words, shared by web `/join` and the phone's join screen
@@ -12,12 +12,11 @@ import { POSSIBLE_EXISTING_MEMBER_CODE } from "@repo/validation";
 export type InviteDetails = components["schemas"]["InviteDetailsResponseDto"];
 export type InviteLinkState = InviteDetails["state"];
 
-/** The sender's first name, for "Ask Paul for a new link". */
+/** The sender's first name, for "Ask Paul for a new link" (`firstNameOf`). */
 export function inviterFirstName(
   details: Pick<InviteDetails, "invited_by">,
 ): string | null {
-  const first = details.invited_by?.trim().split(/\s+/)[0];
-  return first ? first : null;
+  return firstNameOf(details.invited_by);
 }
 
 /**
@@ -40,9 +39,11 @@ export function inviteCardLine(
 }
 
 /**
- * A written-out date, the way dates read across the apps: "Friday, November
- * 14". The one copy for the invite surfaces: the dead card's "sent it on" and
- * the chapter link's "Works until" (`chapterLinkExpiryLabel`).
+ * A written-out date with its weekday: "Friday, November 14". The dead
+ * card's "sent it on" and the chapter link's "Works until"
+ * (`chapterLinkExpiryLabel`) read it. The join flow's lines use the shorter
+ * "November 14" instead (`joinShortDate` in `@repo/validation`), as its
+ * boards write it.
  */
 export function inviteLongDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", {

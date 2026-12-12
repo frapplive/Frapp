@@ -101,8 +101,9 @@ export type AskConversationListItem = z.infer<
 
 /**
  * A card a turn ended in, by its suggestion id when one was saved. Reading
- * it back, a client lists the member's waiting requests and shows the card
- * when it is still there, and "No longer waiting" when it is not.
+ * it back, a client shows it as it stands now: live when it is still
+ * waiting, else folded with what the server says became of it
+ * (`GET /v1/ai/suggestions/states`, #7740), never from the waiting list alone.
  */
 export const AskConversationCardSchema = z.object({
   status: z.string(),
@@ -152,8 +153,7 @@ export type AskConversationRename = z.infer<typeof AskConversationRenameSchema>;
 /** The words web and the phone share for History (R11History, R15Ask). */
 export const ASK_HISTORY_COPY = {
   /** In place of an answer taken out (`removed`). */
-  removedAnswer:
-    "This answer used something you can no longer open.",
+  removedAnswer: "This answer used something you can no longer open.",
   /** The page's title, and the header button's name. */
   title: "History",
   /** Under the list, and under the empty state. */

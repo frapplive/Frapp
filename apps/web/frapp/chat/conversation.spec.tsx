@@ -126,6 +126,7 @@ const page = vi.hoisted(() => ({
     landing: unknown;
     jumping: boolean;
     hasOlder?: boolean;
+    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
   },
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
@@ -135,6 +136,10 @@ const page = vi.hoisted(() => ({
   ),
   offline: false,
   setQueryData: vi.fn(),
+  /** The house's read, for "moved in" tiles, and whether it was asked. */
+  house: undefined as unknown,
+  houseAsked: [] as boolean[],
+  movedIn: undefined as unknown,
   /** The channel's next meeting, and whether its read was asked for. */
   meeting: null as null | Record<string, unknown>,
   meetingAsked: [] as boolean[],
@@ -193,6 +198,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     roleColorFor: () => null,
   }),
   useAuthorAvatars: () => ({ data: undefined }),
+  useHouse: (options?: { enabled?: boolean }) => {
+    page.houseAsked.push(options?.enabled !== false);
+    return { data: options?.enabled === false ? undefined : page.house };
+  },
   useChannels: () => ({ data: [] }),
   useChapterRoster: () => ({ data: page.roster }),
   useMentionRoles: () => ({ data: page.mentionRoles }),
@@ -372,15 +381,19 @@ vi.mock("./timeline", () => ({
     landing: unknown;
     jumping: boolean;
     hasOlder: boolean;
+    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
     footer?: ReactNode;
+    movedIn?: unknown;
   }) => {
     page.kit = props.kit;
+    page.movedIn = props.movedIn;
     // What a row of this timeline would read its `@` words against.
     page.chips = useMentionChips({ mentions: ["u2"] });
     page.timeline = {
       landing: props.landing,
       jumping: props.jumping,
       hasOlder: props.hasOlder,
+      albumOffer: props.albumOffer,
     };
     return <div data-testid="timeline">{props.footer}</div>;
   },
@@ -489,6 +502,9 @@ beforeEach(() => {
   page.typingUsers = [];
   page.meeting = null;
   page.meetingAsked = [];
+  page.house = undefined;
+  page.houseAsked = [];
+  page.movedIn = undefined;
   page.album = undefined;
   page.albumAsked = [];
   page.keepAlbum = vi.fn();
@@ -1723,8 +1739,10 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     following: false,
     album: null,
   };
-  const offerOf = (message: ChatMessage) =>
-    (page.kit as RowKit).albumOfferOf(message);
+  const offerOf = (message: ChatMessage) => {
+    const offer = page.timeline?.albumOffer;
+    return offer && offer.anchorId === message.id ? offer.kit : null;
+  };
 
   it("is offered under the last message of the burst, in an open channel that keeps no album", () => {
     const first = photos(2);
@@ -1928,5 +1946,72 @@ describe("the channel's next meeting in its header (#7689)", () => {
     page.modules = { events: false };
     render(<Conversation channel={CHANNEL} />);
     expect(page.meetingAsked.every((asked) => !asked)).toBe(true);
+  });
+
+  it("stops offering Add to agenda in the message menu once the meeting has ended", () => {
+    const menuLabels = (entries: readonly MenuEntry[]): string[] =>
+      entries.flatMap((entry) =>
+        entry === "separator"
+          ? []
+          : [entry.label, ...menuLabels(entry.submenu ?? [])],
+      );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2099-01-02T23:00:00.000Z"));
+      page.meeting = MEETING;
+      render(<Conversation channel={CHANNEL} />);
+      const entry = message("m1");
+      expect(
+        menuLabels((page.kit as RowKit).menuOf(entry)),
+      ).toContain(MESSAGE_MENU_WORDS.addToAgenda);
+      vi.setSystemTime(new Date("2099-01-03T00:35:00.000Z"));
+      expect(
+        menuLabels((page.kit as RowKit).menuOf(entry)),
+      ).not.toContain(MESSAGE_MENU_WORDS.addToAgenda);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("who moved in, in the chapter's default channel (#6560)", () => {
+  const RECENT = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+  const HOUSE = {
+    classes: [],
+    invited_pending: 0,
+    viewer_member_id: "m1",
+    members: [
+      {
+        id: "m1",
+        user_id: "u9",
+        display_name: "Jordan Reyes",
+        avatar_url: null,
+        pledge_class_id: null,
+        joined_at: RECENT,
+      },
+      {
+        id: "m2",
+        user_id: "u8",
+        display_name: "Old Hand",
+        avatar_url: null,
+        pledge_class_id: null,
+        joined_at: "2020-01-01T00:00:00.000Z",
+      },
+    ],
+  };
+
+  it("hands the timeline the members who moved in lately, drawn from joined_at", () => {
+    page.house = HOUSE;
+    render(<Conversation channel={{ ...CHANNEL, is_default: true }} />);
+    expect(page.movedIn).toEqual([
+      { id: "m1", name: "Jordan Reyes", at: RECENT, photo: null },
+    ]);
+  });
+
+  it("never reads the house in any other channel", () => {
+    page.house = HOUSE;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.houseAsked.every((asked) => !asked)).toBe(true);
+    expect(page.movedIn).toBeUndefined();
   });
 });

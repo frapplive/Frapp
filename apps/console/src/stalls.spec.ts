@@ -754,7 +754,7 @@ describe("what is stuck, counted on the Roadmap and drawn on Work (#7181, #7646)
   it("restarts a stuck claim: gives it back and lines a fresh plan up on Work, refused first while the issue is blocked (#7181)", async () => {
     const { db, items } = await seeded();
     // #101 is blocked by #102, still open: a restart would be a new plan, which is refused before anything is given back.
-    await db.query("update console.github_items set body = 'Blocked by #102' where number = 101");
+    await db.query("update console.github_items set body = 'Blocked by #102', text_blockers = null where number = 101");
     const { browser, github } = await browserOn(db, items);
     const blocked = await pressJson(browser, "/stalls/101/restart");
     expect(blocked).toEqual({ status: 409, body: { problem: "#101 is blocked by #102, still open. It can start once it closes." } });

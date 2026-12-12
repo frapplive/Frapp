@@ -22,6 +22,7 @@
 
 import type { Db } from "./db.js";
 import { GithubRefused, isGone, type GithubApp } from "./github-app.js";
+import { laneOf, pinOnly, STITCH_LOGIN } from "./stitch-lanes.js";
 
 /** The most pull requests one pass reads. The rest wait for the next, the longest unread first. */
 export const DUE_AT_MOST = 40;
@@ -31,6 +32,38 @@ const FAILED_NAMES_MOST = 10;
 const PAGES_MOST = 5;
 /** The most pull requests whose read failed that are remembered for the next pass. */
 const OWED_AT_MOST = 200;
+/** A Stitch pull request's files are read a hundred at a time, this many times at most: GitHub lists no more than 3,000. */
+const FILE_PAGES_MOST = 30;
+
+/** `GET /pulls/{n}/files`, as far as it is read. */
+export interface GithubPullFile {
+  filename?: string | null;
+  /** A renamed file's old path: moving a held file out of its folder still touches what it was. */
+  previous_filename?: string | null;
+  /** Left out when the change is too large for GitHub to show. */
+  patch?: string | null;
+}
+
+/**
+ * What the console keeps of a Stitch pull request's files (#7758): its paths, the workflow files whose change only
+ * moves pins, and the lane they put it in (stitch-lanes.ts). `partial` when GitHub listed as many files as the
+ * console reads, so some may be missing: the lane is then never below Core.
+ */
+export function stitchFilesOf(files: readonly (GithubPullFile | null)[], partial: boolean) {
+  const paths: string[] = [];
+  const pins = new Set<string>();
+  for (const file of files) {
+    const path = typeof file?.filename === "string" ? file.filename.replaceAll("\u0000", "").slice(0, 500) : null;
+    if (!path) continue;
+    paths.push(path);
+    if (pinOnly(file?.patch)) pins.add(path);
+    const before = typeof file?.previous_filename === "string" ? file.previous_filename.replaceAll("\u0000", "").slice(0, 500) : null;
+    if (before && before !== path) paths.push(before);
+  }
+  const of = laneOf(paths, pins);
+  const lane = partial && of.lane === "fast" ? "core" : of.lane;
+  return { paths, pinOnly: [...pins], lane, deciding: of.deciding.slice(0, 50), groups: of.groups, partial };
+}
 
 /** `GET /pulls/{n}`, as far as it is read. */
 export interface GithubPull {
@@ -151,7 +184,16 @@ const DUE =
 
 interface Held {
   item_updated_at: Date | string;
+  author_login: string | null;
+  /** The head the Stitch row was read at, for a Stitch pull request; null when there is none. */
+  stitch_sha: string | null;
   head_sha: string | null;
+  head_ref: string | null;
+  base_ref: string | null;
+  additions: number | null;
+  deletions: number | null;
+  changed_files: number | null;
+  auto_merge: boolean | null;
   mergeable: boolean | null;
   mergeable_state: string | null;
   checks_total: number | null;
@@ -169,9 +211,34 @@ export interface PullDetails {
    * that is what stopped it.
    */
   pass(): Promise<Date | null>;
-  /** Reads these pull requests now, by number or by the commit their branch ends at, and the merge queue when `queue`. As `pass` otherwise. */
-  readNamed(numbers: readonly number[], shas: readonly string[], queue: boolean): Promise<Date | null>;
+  /**
+   * Reads these pull requests now, by number or by the commit their branch ends at, and the merge queue when `queue`. As
+   * `pass` otherwise, and also says which pull requests a page would now draw differently (`changed`, #7776): a check
+   * delivery that only confirms what is stored names none, so nothing is announced for it.
+   */
+  readNamed(numbers: readonly number[], shas: readonly string[], queue: boolean): Promise<{ retryAt: Date | null; changed: number[]; health: boolean }>;
 }
+
+/** What one stored row says that a page draws (#7776): the facts `read` compares before and after, so an unchanged read is no news. */
+type PullShown = Omit<Held, "item_updated_at" | "author_login" | "stitch_sha">;
+
+/** True when two stored rows would be drawn the same. */
+const sameShown = (a: PullShown, b: PullShown): boolean =>
+  a.head_sha === b.head_sha &&
+  a.head_ref === b.head_ref &&
+  a.base_ref === b.base_ref &&
+  a.additions === b.additions &&
+  a.deletions === b.deletions &&
+  a.changed_files === b.changed_files &&
+  a.auto_merge === b.auto_merge &&
+  a.mergeable === b.mergeable &&
+  a.mergeable_state === b.mergeable_state &&
+  a.checks_total === b.checks_total &&
+  a.checks_passed === b.checks_passed &&
+  a.checks_failed === b.checks_failed &&
+  a.checks_running === b.checks_running &&
+  JSON.stringify(a.failed_checks ?? []) === JSON.stringify(b.failed_checks ?? []) &&
+  a.review === b.review;
 
 export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubApp; now: () => Date; log: (line: string) => void }): PullDetails {
   /** Pull requests a delivery named whose read failed; the next pass reads them first. */
@@ -200,6 +267,29 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
     return checksOf(runs);
   };
 
+  /**
+   * A Stitch pull request's files, read only when its head moved since they were last read (#7758): every other pull
+   * request costs no extra read. Stored with the lane they put it in.
+   */
+  const readStitch = async (number: number, sha: string): Promise<void> => {
+    const files: (GithubPullFile | null)[] = [];
+    let partial = false;
+    for (let page = 1; page <= FILE_PAGES_MOST; page += 1) {
+      const { body } = await app.get<unknown>(`/pulls/${number}/files?per_page=100&page=${page}`);
+      const got = Array.isArray(body) ? (body as (GithubPullFile | null)[]) : [];
+      files.push(...got);
+      if (got.length < 100) break;
+      if (page === FILE_PAGES_MOST) partial = true;
+    }
+    const kept = stitchFilesOf(files, partial);
+    await db.query(
+      "insert into console.stitch_pulls (number, head_sha, paths, pin_only, lane, deciding, groups, partial, read_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) " +
+        "on conflict (number) do update set head_sha = excluded.head_sha, paths = excluded.paths, pin_only = excluded.pin_only, lane = excluded.lane, " +
+        "deciding = excluded.deciding, groups = excluded.groups, partial = excluded.partial, read_at = excluded.read_at",
+      [number, sha, kept.paths, kept.pinOnly, kept.lane, kept.deciding, kept.groups, kept.partial, now()],
+    );
+  };
+
   /** Its reviews, oldest first as GitHub lists them, so the newest verdict of each reviewer is read last. */
   const readReviews = async (number: number): Promise<Review> => {
     const reviews: (GithubReview | null)[] = [];
@@ -214,23 +304,24 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
 
   /**
    * Reads one open pull request and stores the answer. Returns what GitHub
-   * refused of it, if anything. A pull request the copy does not hold as
-   * open, or that GitHub no longer has, is left alone.
+   * refused of it, if anything, and whether what a page draws of it changed.
+   * A pull request the copy does not hold as open, or that GitHub no longer
+   * has, is left alone.
    */
-  const read = async (number: number, light = false): Promise<string | null> => {
+  const readShown = async (number: number, light = false): Promise<{ trouble: string | null; changed: boolean }> => {
     const { rows } = await db.query<Held>(
-      "select i.updated_at as item_updated_at, p.head_sha, p.mergeable, p.mergeable_state, p.checks_total, p.checks_passed, p.checks_failed, p.checks_running, p.failed_checks, p.review " +
+      "select i.updated_at as item_updated_at, i.author_login, (select s.head_sha from console.stitch_pulls s where s.number = i.number) as stitch_sha, p.head_sha, p.head_ref, p.base_ref, p.additions, p.deletions, p.changed_files, p.auto_merge, p.mergeable, p.mergeable_state, p.checks_total, p.checks_passed, p.checks_failed, p.checks_running, p.failed_checks, p.review " +
         "from console.github_items i left join console.github_pulls p on p.number = i.number where i.number = $1 and i.is_pull and i.state = 'open'",
       [number],
     );
     const held = rows[0];
-    if (!held) return null;
+    if (!held) return { trouble: null, changed: false };
     let pull: GithubPull;
     try {
       pull = (await app.get<GithubPull>(`/pulls/${number}`)).body;
     } catch (error) {
       // Gone from this repository. Its row in the copy is the item's own reading to drop.
-      if (isGone(error)) return null;
+      if (isGone(error)) return { trouble: null, changed: false };
       throw error;
     }
     const sha = pull?.head?.sha;
@@ -258,6 +349,16 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         trouble ??= `Reviews were not read: ${refusal(error)}`;
       }
     }
+    // A Stitch lane stored now is news to the page that shows it, whatever else moved.
+    let laneRead = false;
+    if (held.author_login === STITCH_LOGIN && held.stitch_sha !== sha) {
+      try {
+        await readStitch(number, sha);
+        laneRead = true;
+      } catch (error) {
+        trouble ??= `Stitch files were not read: ${refusal(error)}`;
+      }
+    }
 
     // GitHub works out whether a pull request merges cleanly only once asked, and answers null until it has.
     // The answer before stands meanwhile when the head is the same, so a merge elsewhere does not blank every row.
@@ -267,6 +368,26 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
     const itemAt = new Date(held.item_updated_at);
     const pullAt = new Date(pull.updated_at ?? Number.NaN);
     const natural = (value: number | null | undefined) => (typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0);
+    const failedNames = (checks?.failedNames ?? []).map((name) => name.replaceAll("\u0000", "").slice(0, 120));
+    const shown: PullShown = {
+      head_sha: sha,
+      head_ref: typeof pull.head?.ref === "string" ? pull.head.ref.slice(0, 255) : null,
+      base_ref: typeof pull.base?.ref === "string" ? pull.base.ref.slice(0, 255) : null,
+      additions: natural(pull.additions),
+      deletions: natural(pull.deletions),
+      changed_files: natural(pull.changed_files),
+      auto_merge: pull.auto_merge != null,
+      mergeable: mergeable ?? null,
+      mergeable_state: state.slice(0, 40),
+      checks_total: checks?.total ?? null,
+      checks_passed: checks?.passed ?? null,
+      checks_failed: checks?.failed ?? null,
+      checks_running: checks?.running ?? null,
+      failed_checks: failedNames,
+      review,
+    };
+    // A row that was never stored has its head null, so its first read is always news.
+    const changed = laneRead || !sameShown(held, shown);
 
     await db.query(
       "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, mergeable_pending, auto_merge, " +
@@ -284,41 +405,50 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
       [
         number,
         sha,
-        typeof pull.head?.ref === "string" ? pull.head.ref.slice(0, 255) : null,
-        typeof pull.base?.ref === "string" ? pull.base.ref.slice(0, 255) : null,
-        natural(pull.additions),
-        natural(pull.deletions),
-        natural(pull.changed_files),
+        shown.head_ref,
+        shown.base_ref,
+        shown.additions,
+        shown.deletions,
+        shown.changed_files,
         mergeable,
-        state.slice(0, 40),
+        shown.mergeable_state,
         !answered,
-        pull.auto_merge != null,
-        checks?.total ?? null,
-        checks?.passed ?? null,
-        checks?.failed ?? null,
-        checks?.running ?? null,
-        JSON.stringify((checks?.failedNames ?? []).map((name) => name.replaceAll("\u0000", "").slice(0, 120))),
+        shown.auto_merge,
+        shown.checks_total,
+        shown.checks_passed,
+        shown.checks_failed,
+        shown.checks_running,
+        JSON.stringify(failedNames),
         review,
         !Number.isNaN(pullAt.getTime()) && pullAt > itemAt ? pullAt : itemAt,
         now(),
       ],
     );
-    return trouble;
+    return { trouble, changed };
   };
+  const read = async (number: number, light = false): Promise<string | null> => (await readShown(number, light)).trouble;
 
-  /** One request for the whole queue. When it is refused nothing is known, and every row says so by holding null. */
-  const readQueue = async (): Promise<string | null> => {
+  /**
+   * One request for the whole queue. When it is refused nothing is known, and every row says so by holding null.
+   * `moved` hears the pull requests whose place in the queue changed (#7776).
+   */
+  const readQueue = async (moved: (numbers: readonly number[]) => void = () => {}): Promise<string | null> => {
     let refs: unknown;
     try {
       refs = (await app.get<unknown>("/git/matching-refs/heads/gh-readonly-queue?per_page=100")).body;
     } catch (error) {
       const words = `The merge queue was not read: ${refusal(error)}`;
-      await db.query("update console.github_pulls set in_queue = null where in_queue is not null");
+      const { rows } = await db.query<{ number: number }>("update console.github_pulls set in_queue = null where in_queue is not null returning number");
+      moved(rows.map((row) => row.number));
       return words;
     }
     if (!Array.isArray(refs)) throw new Error("GitHub's list of merge queue branches was not a list.");
     const queued = [...queuedIn(refs.map((ref) => (ref as { ref?: unknown } | null)?.ref))];
-    await db.query("update console.github_pulls set in_queue = (number = any($1::int[])) where in_queue is distinct from (number = any($1::int[]))", [queued]);
+    const { rows } = await db.query<{ number: number }>(
+      "update console.github_pulls set in_queue = (number = any($1::int[])) where in_queue is distinct from (number = any($1::int[])) returning number",
+      [queued],
+    );
+    moved(rows.map((row) => row.number));
     return null;
   };
 
@@ -340,9 +470,15 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
   };
 
   /** Runs `work`, and writes how it went where Health reads it. */
+  // What Health's "Pull request details" line said after the last read, so a read that changes it is told (#7776).
+  let lastSaid: string | null = null;
+  const said = (words: string | null) => {
+    lastSaid = words;
+  };
   const recorded = async (what: string, work: () => Promise<string | null>): Promise<Date | null> => {
     try {
       const trouble = await work();
+      said(trouble?.slice(0, 500) ?? null);
       await db.query(
         "update console.github_sync set pulls_read_at = $1::timestamptz, pulls_error = $2::text, pulls_error_at = case when $2::text is null then null else $1::timestamptz end",
         [now(), trouble?.slice(0, 500) ?? null],
@@ -351,6 +487,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       log(JSON.stringify({ event: "github_pulls_failed", what, reason }));
+      said(`${what}: ${reason}`.slice(0, 500));
       await db.query("update console.github_sync set pulls_error = $1, pulls_error_at = $2", [`${what}: ${reason}`.slice(0, 500), now()]).catch(() => {});
       return error instanceof GithubRefused ? error.retryAt : null;
     }
@@ -376,8 +513,10 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         for (const row of pending) trouble = (await readOne(row.number, true)) ?? trouble;
         return (await readQueue()) ?? trouble;
       }),
-    readNamed: (numbers, shas, queue) =>
-      recorded("Reading a pull request after a delivery", async () => {
+    readNamed: async (numbers, shas, queue) => {
+      const changed = new Set<number>();
+      const saidBefore = lastSaid;
+      const retryAt = await recorded("Reading a pull request after a delivery", async () => {
         const named = new Set(numbers);
         if (shas.length > 0) {
           const { rows } = await db.query<{ number: number }>("select number from console.github_pulls where head_sha = any($1::text[])", [shas]);
@@ -391,7 +530,9 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
         try {
           for (const number of named) {
             try {
-              trouble = (await read(number)) ?? trouble;
+              const answer = await readShown(number);
+              trouble = answer.trouble ?? trouble;
+              if (answer.changed) changed.add(number);
             } catch (error) {
               // One that fails is owed to the next pass and the rest are read; a spent allowance owes them all.
               if (error instanceof GithubRefused && error.retryAt) throw error;
@@ -406,7 +547,10 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
           for (const number of left) owe(number);
           throw error;
         }
-        return (queue ? await readQueue() : null) ?? trouble;
-      }),
+        return (queue ? await readQueue((moved) => moved.forEach((number) => changed.add(number))) : null) ?? trouble;
+      });
+      const health = lastSaid !== saidBefore;
+      return { retryAt, changed: [...changed].sort((a, b) => a - b), health };
+    },
   };
 }

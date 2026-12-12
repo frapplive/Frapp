@@ -1,0 +1,146 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { JOIN_WORDS, SHELL_WORDS, START_COUNCIL_ENTRY } from "@repo/validation";
+
+/**
+ * Signed in with no chapter (Cutover 4.2, #6560; `N-InviteStates`' last):
+ * the gold outline, invites to the account's email first, Paste a link,
+ * then a quiet Start a chapter.
+ */
+const state = vi.hoisted(() => ({
+  memberships: [] as unknown[],
+  offers: [] as unknown[],
+  permissions: ["chat:view"] as string[],
+  params: new URLSearchParams(),
+  replace: vi.fn(),
+  push: vi.fn(),
+  signOut: vi.fn(async () => undefined),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: state.replace, push: state.push }),
+  useSearchParams: () => state.params,
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCurrentUser: () => ({ data: { display_name: "Jordan Reyes" } }),
+  useAccessibleChapters: () => ({ data: state.memberships, isLoading: false }),
+  useMyPermissions: () => ({
+    data: { permissions: state.permissions },
+    isLoading: false,
+  }),
+  usePendingInvites: () => ({ data: state.offers, isLoading: false }),
+}));
+vi.mock("./join-session", () => ({
+  useJoinSession: () => ({
+    state: "signed-in",
+    user: { id: "u1" },
+    recheck: vi.fn(),
+  }),
+}));
+
+vi.mock("../../gate/use-leave-account", () => ({
+  useLeaveAccount: () => ({
+    signOut: state.signOut,
+    askToDelete: vi.fn(),
+    leaving: null,
+    confirmDialog: null,
+  }),
+}));
+
+const { NoChapter } = await import("./no-chapter");
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.memberships = [];
+  state.offers = [];
+  state.params = new URLSearchParams();
+});
+afterEach(cleanup);
+
+describe("NoChapter", () => {
+  it("speaks in Frapp's gold with the outline, Paste a link, and a quiet Start a chapter", () => {
+    render(<NoChapter />);
+    expect(
+      screen.getByRole("heading", { name: "No room yet, Jordan." }),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-house-state="outline"]'),
+    ).not.toBeNull();
+    expect(
+      screen.getByRole("button", { name: JOIN_WORDS.pasteLink }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: JOIN_WORDS.startChapter }),
+    ).toHaveAttribute("href", "/chat?setup=chapter");
+  });
+
+  it("shows an invite sent to the account's email first, opening its own house", async () => {
+    state.offers = [
+      { token: "tok-9", chapter_name: "Northfield", invited_by: "Marcus Hale" },
+    ];
+    render(<NoChapter />);
+    expect(screen.getByText("Invite from Marcus Hale")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.joinInvite }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/join?token=tok-9");
+  });
+
+  it("opens a pasted link here", async () => {
+    render(<NoChapter />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.pasteLink }),
+    );
+    await userEvent.type(
+      screen.getByRole("textbox", { name: JOIN_WORDS.pasteLabel }),
+      "https://app.frapp.live/join?token=abc123",
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.pasteOpen }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/join?token=abc123");
+  });
+
+  it("offers a member here for another chapter the way back to theirs", () => {
+    state.memberships = [
+      { chapter_id: "ch1", chapter: { name: "Northfield" } },
+    ];
+    render(<NoChapter />);
+    expect(
+      screen.getByRole("heading", { name: JOIN_WORDS.anotherTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: JOIN_WORDS.open("Northfield") }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: JOIN_WORDS.startChapter }),
+    ).toBeNull();
+  });
+
+  it("sends a member who came from sign-in with nothing waiting to their chapter", async () => {
+    state.params = new URLSearchParams("from=sign-in");
+    state.memberships = [
+      { chapter_id: "ch1", chapter: { name: "Northfield" } },
+    ];
+    render(<NoChapter />);
+    await waitFor(() =>
+      expect(state.replace).toHaveBeenCalledWith("/messages"),
+    );
+  });
+  it("offers Start a council beside Start a chapter (#5933)", () => {
+    render(<NoChapter />);
+    expect(
+      screen.getByRole("link", { name: START_COUNCIL_ENTRY.action }),
+    ).toHaveAttribute("href", "/start-council");
+  });
+
+  it("signs out, for an account signed in as the wrong person", async () => {
+    render(<NoChapter />);
+    await userEvent.click(
+      screen.getByRole("button", { name: SHELL_WORDS.signOut }),
+    );
+    expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+});

@@ -350,7 +350,7 @@ The developer console is the one Google Cloud alert that script does not own. `s
 
 ### Push notification delivery
 
-Source: the `push_delivery` structured log records the API emits once per push attempt. Field-by-field shape: [`spec/behavior/observability.md`](../../spec/behavior/observability.md#push-delivery).
+Source: the `push_delivery` structured log records the API emits once per `(category, priority)` group per batch (or once per single-recipient send). Field-by-field shape: [`spec/behavior/observability.md`](../../spec/behavior/observability.md#push-delivery).
 
 | Alert | Condition | Routing |
 | ------------------------------ | ------------------------------------------------------------------------------------------ | ------------ |

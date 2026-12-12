@@ -68,8 +68,9 @@ export const workIssueHref = (issue: number): string => `${WORK_PATH}#issue-${is
 /**
  * The Work page's sections, in order: what moves on its own first, then what needs the reader, then Done today, folded
  * (Paul, 2026-12-11, #7646: "Running and Up Next should live at the top now, and Needs You should live below that").
+ * Stitch (#7758) holds the pull requests Google's Stitch opened, each with its lane and its review: only when there is one.
  */
-export const WORK_SECTIONS = ["running", "up_next", "needs_you", "done"] as const;
+export const WORK_SECTIONS = ["running", "up_next", "needs_you", "stitch", "done"] as const;
 export type WorkSection = (typeof WORK_SECTIONS)[number];
 
 /**
@@ -82,8 +83,10 @@ export type WorkSymbol = "plan" | "pr_open" | "pr_draft" | "pr_bad" | "pr_queue"
 export type StopState = "done" | "now" | "yours" | "broken" | "ahead";
 export const TRACK_STOPS = ["Plan", "Yes", "Build", "PR", "Checks", "Merged"] as const;
 export type TrackStop = (typeof TRACK_STOPS)[number];
+/** A Stitch pull request's track (#7758): Lane · Review · Stitch · Checks · Merged, or Lane · Issue · Closed for one held. */
+export type StitchStop = "Lane" | "Review" | "Stitch" | "Issue" | "Closed";
 export interface WorkStop {
-  name: TrackStop;
+  name: TrackStop | StitchStop;
   state: StopState;
 }
 
@@ -118,6 +121,10 @@ export type WorkButton =
   | { kind: "restart"; issue: number }
   | { kind: "give_back"; issue: number }
   | { kind: "open"; label: string; href: string }
+  /** A Stitch pull request in the Fast or Core lane (#7758): starts its review; `again` once Stitch pushed since the last one. */
+  | { kind: "stitch_review"; pull: number; again: boolean }
+  /** A Stitch pull request in the Hold lane: files an issue from it for the team's own agents. */
+  | { kind: "stitch_issue"; pull: number }
   | null;
 
 /** Something else a row waits on, drawn as a small chip: its number, its title on hover, and where it opens. */
@@ -200,7 +207,14 @@ export interface WorkRow {
    * whether this reader may Hold it (the go's giver or the owner, while it has no pull request). Null for any other row.
    */
   go: { words: string; card: number; hold: boolean } | null;
+  /** A Stitch pull request's lane (#7758), drawn as a chip: Fast, Core or Hold, with what it needs and the paths that decided it on hover. Absent elsewhere. */
+  lane?: { word: string; title: string } | null;
 }
+
+/** Review on a Stitch pull request's row (#7758): starts its review. Answers `{ notice }` or `{ problem }`. */
+export const stitchReviewPath = (pull: number): string => `/pulls/${pull}/stitch-review`;
+/** Turn into issue on a held Stitch pull request's row (#7758). Answers `{ notice }` or `{ problem }`. */
+export const stitchIssuePath = (pull: number): string => `/pulls/${pull}/stitch-issue`;
 
 export interface WorkSectionData {
   key: WorkSection;
@@ -1686,7 +1700,8 @@ export const ROUTES: readonly MovedRoute[] = [
     read: metricsRead,
     budget: { queries: 10, waves: 2, github: 0 },
   },
-  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ, budget: { queries: 10, waves: 2, github: 2 } },
+  // One more for the console's own database egress (#7776, db-egress.ts `egressDays`), read beside the rest.
+  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ, budget: { queries: 11, waves: 2, github: 2 } },
   { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ, budget: { queries: 10, waves: 2, github: 0 } },

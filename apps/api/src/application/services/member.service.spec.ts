@@ -114,6 +114,7 @@ describe('MemberService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      markFrontDoorSeen: jest.fn(),
       correctSingleChapterProfile: jest.fn(),
     };
 
@@ -1143,6 +1144,38 @@ describe('MemberService', () => {
     });
     expect(mockRepo.update).not.toHaveBeenCalled();
     expect(mockRepo.completeOnboarding).not.toHaveBeenCalled();
+  });
+
+  describe('markFrontDoorSeen (#6560)', () => {
+    it("records the door on the caller's account and answers the stored time", async () => {
+      mockUserRepo.markFrontDoorSeen.mockResolvedValue(
+        '2026-12-11T12:00:00.000Z',
+      );
+
+      await expect(service.markFrontDoorSeen('user-1')).resolves.toBe(
+        '2026-12-11T12:00:00.000Z',
+      );
+      expect(mockUserRepo.markFrontDoorSeen).toHaveBeenCalledWith('user-1');
+    });
+
+    it('leaves has_completed_onboarding alone: only leaving the last step sets it (#5815)', async () => {
+      mockUserRepo.markFrontDoorSeen.mockResolvedValue(
+        '2026-12-11T12:00:00.000Z',
+      );
+
+      await service.markFrontDoorSeen('user-1');
+
+      expect(mockRepo.completeOnboarding).not.toHaveBeenCalled();
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('is a 404 for an account that is gone', async () => {
+      mockUserRepo.markFrontDoorSeen.mockResolvedValue(null);
+
+      await expect(service.markFrontDoorSeen('user-1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
   });
 
   // #4071: the rank rules on giving and taking roles, over a chapter with a

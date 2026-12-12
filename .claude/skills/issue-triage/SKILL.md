@@ -196,8 +196,11 @@ judgment-laden drift gets a `suggestion` (`area:docs`).
 
 This runs unattended. Work through your passes without stopping to summarize or offer options,
 and put any status note in the same message as your next tool call. End the run when the inbox,
-and the Backlog batch when this run has Pass B, are done, or when nothing more can move (the GitHub MCP is unavailable, or
-the marker-count guard failed and body writes are off). A run that only organizes and holds is
+and the Backlog batch when this run has Pass B, are done, or when nothing more can move (no GitHub
+route works per
+[`agent-infra.md` § GitHub access policy](../../../docs/ci-cd/agent-infra.md#github-access-policy)
+and [`routines.md` rule 4](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines),
+or the marker-count guard failed and body writes are off). A run that only organizes and holds is
 still a success. This phase posts no run record of its own: the
 [`board-sweep`](../board-sweep/SKILL.md) record covers it, and a guard that turned body writes off
 makes that record `stopped` (as a console job, by the check-in `board-sweep` says). This report is your section of the sweep's run report:

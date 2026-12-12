@@ -10,7 +10,8 @@ import type { Db } from "../db.js";
 import { lastBackupAt } from "../backup.js";
 import { accountNames, connections } from "../agent-door.js";
 import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
-import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
+import { GithubRefused, signedByGithub, type GithubApp, type Granted } from "../github-app.js";
+import { mayWrite, refreshWriters } from "../stitch-record.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
 import { announce, AREAS, onAnnounce, parseFacts, type Area } from "../changes.js";
@@ -21,6 +22,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
+import type { StagingReader } from "../staging-read.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
 /** How often scheduled jobs are checked for a due run, and ended runs recorded (jobs.ts, #7584). */
@@ -41,7 +43,7 @@ import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
 import { accessData } from "./access-data.js";
 import { openGaps } from "../gaps.js";
-import { messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
+import { messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Sidebar, type Viewer } from "./pages.js";
 import { settingsData } from "./settings-data.js";
 import { parseClock, parseWeekdays, readJobs, recordRuns, recordSchedules, runJobNow, setJob, tickJobs } from "../jobs.js";
 import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
@@ -49,7 +51,8 @@ import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
 import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
-import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
+import { backupLine, copyLines, egressLine, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
+import { egressDays, type EgressMeter } from "../db-egress.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
@@ -160,6 +163,10 @@ export interface AppOptions {
   roundTripEveryMs?: number;
   /** The React pages' bundle (app-shell.ts), read from the build at boot. Without it a moved route says the build has no pages. */
   web?: WebAssets | null;
+  /** The reader of the staging database for `staging_query` (staging-read.ts, #7764), or null while its connection string is not stored. Asked on each use. */
+  staging?: () => StagingReader | null;
+  /** The console's own count of what it reads from its database (db-egress.ts, #7776): Health's "Database egress" line. */
+  egress?: EgressMeter;
 }
 
 /**
@@ -269,10 +276,20 @@ const COMMENTS_WAIT_MS = 600;
 /** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's, Health's or the call log's drops it. */
 const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health" && area !== "calls");
 /**
- * The sidebar is kept a few seconds at most, as before #7177: an agent's running symbol lapses with the clock alone
- * (pages.ts `SidebarAgent.until`), and the page that draws itself again at that moment must not get the old one back.
+ * The sidebar is kept until a fact it reads changes (`SIDEBAR_DROPS`), or until the soonest moment one of its agents'
+ * symbols lapses with the clock alone (pages.ts `SidebarAgent.until`), so the page that draws itself again then never gets
+ * the old one back; and this long at most, for what else the clock moves (a claim turning stuck). It was a flat 5 s, and
+ * read every open issue each time (#7776).
  */
-const SIDEBAR_KEPT_MS = 5_000;
+const SIDEBAR_KEPT_MS = 30_000;
+/** The shortest a sidebar is kept, so an agent whose symbol has just lapsed does not make every request read it again. */
+const SIDEBAR_KEPT_LEAST_MS = 1_000;
+
+/** How long an answer kept at `from` may stand: until the soonest agent symbol lapses, at least a second, at most `ceiling` (#7776). */
+export function sidebarCeiling(agents: readonly { until?: Date | null }[], from: number, ceiling: number): number {
+  const lapses = agents.flatMap((agent) => (agent.until ? [agent.until.getTime() - from] : []));
+  return lapses.length ? Math.min(ceiling, Math.max(SIDEBAR_KEPT_LEAST_MS, Math.min(...lapses))) : ceiling;
+}
 /**
  * What an item's page shows changes with: the copy's issues and pull requests, a stall, a start or a queue row, and any agent's
  * or note's change, since an agent leaving it, a note on an epic's child or a start being picked up name another issue or none.
@@ -781,7 +798,7 @@ export function createApp(options: AppOptions) {
     if (reading && path === SHELL_READ.url) {
       const person = personFor(config, found.session);
       // Its ETag follows the sidebar's own read, which every change but the playbook's or Health's drops.
-      return keptJson(request, response, SHELL_READ, `${person.githubId}:${person.owner}`, () => shellData(found.session), SIDEBAR_KEPT_BY);
+      return keptJson(request, response, SHELL_READ, `${person.githubId}:${person.owner}`, () => shellData(found.session), sidebarKeptBy(sidebarKey(person), `json:${person.githubId}:${person.owner}:${SHELL_READ.url}`));
     }
     // How a write ended, for a React page that a server write redirected to (notice.ts; Health › Overview after Disconnect).
     if (reading && path === "/notice.json") return json(response, 200, { notice: await noticeOf(db, url.searchParams) });
@@ -908,7 +925,7 @@ export function createApp(options: AppOptions) {
     const sentry = options.sentry?.() ?? null;
     // Each time this read is worked out again (keptJson keeps it at most HEALTH_KEPT_MS), it takes a fresh round trip beside the ones sampled between, and counts the sessions.
     // It waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
-    const [reachable, sessions, repo, lastBackup, copied, granted, spend, state, accounts, uptime, keys, speed, meters] = await Promise.all([
+    const [reachable, sessions, repo, lastBackup, copied, granted, spend, state, accounts, uptime, keys, speed, meters, egress] = await Promise.all([
       databaseReachable(true),
       countSessions(db, now()),
       healthSoon(),
@@ -922,6 +939,7 @@ export function createApp(options: AppOptions) {
       healthKept("keys", ["health"], () => providerKeys.status()),
       healthKept("speed", ["health"], () => speedReads(db)),
       healthKept("meters", ["agents"], () => accountFacts(db, now())),
+      healthKept("egress", ["health"], () => egressDays(db, now())),
     ]);
     const incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
     // Every open incident the copy holds can be investigated from its row (#7059).
@@ -932,6 +950,7 @@ export function createApp(options: AppOptions) {
       databaseVerified ? healthLine("ok", "Verified", "Database connection", "Encrypted, server verified") : healthLine("wt", "Not verified", "Database connection", "Encrypted, server not verified"),
       healthLine("ok", "Running", "Running since", writtenDate(startedAt)),
       backupLine(lastBackup, now()),
+      egressLine(egress, options.egress?.top() ?? [], now()),
       ...copyLines(copied, now(), connected ? null : (options.copyBlocked?.() ?? null)),
       ...(connected ? [grantedLine(granted)] : []),
       managerLine(spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked }),
@@ -1166,9 +1185,21 @@ export function createApp(options: AppOptions) {
    */
   const sidebarKey = (person: Person) => `sidebar:${person.githubId}:${person.owner}`;
   const SIDEBAR_KEPT_BY: KeptBy = { areas: SIDEBAR_DROPS, maxMs: Math.min(SIDEBAR_KEPT_MS, options.keptMs ?? KEPT_MS) };
+  /**
+   * How long an answer made from the sidebar last read for `key` stands: until its soonest agent's symbol lapses (pages.ts
+   * `SidebarAgent.until`), within the ceiling. `held` is the kept answer this ceiling is for (the sidebar itself, or the
+   * shell's JSON made from it), whose own moment it is counted from.
+   */
+  const sidebarKeptBy = (key: string, held = key): KeptBy => {
+    const last = cache.peek<Sidebar>(key);
+    const ceiling = SIDEBAR_KEPT_BY.maxMs ?? KEPT_MS;
+    if (!last || ceiling <= 0) return SIDEBAR_KEPT_BY;
+    return { ...SIDEBAR_KEPT_BY, maxMs: sidebarCeiling(last.value.agents, cache.peek(held)?.at ?? last.at, ceiling) };
+  };
   const sidebar = (session: Session) => {
     const person = personFor(config, session);
-    return cache.kept(sidebarKey(person), SIDEBAR_KEPT_BY, () => readSidebar({ db, cards, ...(saved ? { saved: saved.settled } : {}) }, person, now()));
+    const key = sidebarKey(person);
+    return cache.kept(key, sidebarKeptBy(key), () => readSidebar({ db, cards, ...(saved ? { saved: saved.settled } : {}) }, person, now()));
   };
 
   /** `GET /shell.json`: what the React sidebar shows (web/shell/sidebar.tsx), from the same kept read as the server pages' sidebar. */
@@ -1268,6 +1299,7 @@ export function createApp(options: AppOptions) {
     starts,
     queue,
     cards,
+    staging: options.staging,
     keptJson,
     wantsJson,
   });
@@ -1382,6 +1414,35 @@ export function createApp(options: AppOptions) {
       return { pulls: [...board.open, ...board.drafts], fixes: await fixesWithPresses(board.open.map(fixPullOf), at), readAt: board.readAt };
     },
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
+    // The Stitch track's presses (#7758): Turn into issue files through the App, and a review goes only to an account whose
+    // login may write, read from GitHub at most once a day per login.
+    stitch: {
+      acts: () => {
+        const connected = options.copy?.() ?? null;
+        return connected ? actsOf(connected.app) : null;
+      },
+      askerName,
+      refreshWriters: async () => {
+        const connected = options.copy?.() ?? null;
+        if (!connected) return;
+        const logins = (await starts.accounts()).map((account) => account.login);
+        await refreshWriters(
+          db,
+          logins,
+          async (login) => {
+            try {
+              return mayWrite((await connected.app.get<{ permission?: string; role_name?: string }>(`/collaborators/${encodeURIComponent(login)}/permission`)).body);
+            } catch (error) {
+              // Not a collaborator at all: GitHub answers 404.
+              if (error instanceof GithubRefused && error.status === 404) return false;
+              throw error;
+            }
+          },
+          now(),
+          log,
+        );
+      },
+    },
   });
 
   const cardRoutes = createCardRoutes({

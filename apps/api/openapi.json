@@ -8270,6 +8270,44 @@
         ]
       }
     },
+    "/v1/members/me/onboarding/front-door": {
+      "patch": {
+        "description": "Sets front_door_seen_at on the account the first time and never moves it. Idempotent: answers the stored time.",
+        "operationId": "MemberController_markFrontDoorSeen_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FrontDoorSeenDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record that the caller has walked through the front door",
+        "tags": [
+          "Members"
+        ]
+      }
+    },
     "/v1/members/me/ops-nudges/dismiss": {
       "patch": {
         "operationId": "MemberController_dismissOpsNudge_v1",
@@ -8533,6 +8571,44 @@
           }
         ],
         "summary": "Make a shareable invite link for a role, turning off that role's link before it (#3353, #5633)",
+        "tags": [
+          "Invites"
+        ]
+      }
+    },
+    "/v1/invites/chapter-link/mine": {
+      "get": {
+        "description": "A copy of the chapter's live link for its default invite role: it joins at that role and stops working with it. Whoever opens it sees the caller as who saved them a seat. `link` is null when there is no live link to copy.",
+        "operationId": "InviteController_getMyChapterLinkShare_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyChapterLinkShareResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The caller's own copy of the chapter link, made the first time it is asked for (#6560)",
         "tags": [
           "Invites"
         ]
@@ -8911,6 +8987,7 @@
     },
     "/v1/invites/details": {
       "post": {
+        "description": "Takes an invite's token or a member's copy of a chapter link (#6560). Carries who shared it (`sharer`: first name and last initial only) and, for a live link only, the chapter's house with its members' faces and initials (`house`). Neither carries a full name; `invited_by` still does (the officer who made the invite, as their display name reads), because shipped builds read it.",
         "operationId": "InviteDetailsController_details_v1",
         "parameters": [],
         "requestBody": {
@@ -8986,6 +9063,43 @@
         "summary": "Record a step of the invite card funnel (card viewed, sign-in started, and so on), with no account needed",
         "tags": [
           "Invites"
+        ]
+      }
+    },
+    "/v1/house": {
+      "get": {
+        "operationId": "HouseController_read_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The chapter's house: its classes oldest first, its active members, and how many invites wait",
+        "tags": [
+          "House"
         ]
       }
     },
@@ -15125,6 +15239,55 @@
         ]
       }
     },
+    "/v1/ai/suggestions/states": {
+      "get": {
+        "description": "For a card an Ask answer named that the waiting list lacks (#7740): whether it is still waiting, was decided, ran out, or can no longer be acted on. Only cards the caller asked for are answered; any other id is left out.",
+        "operationId": "AiSuggestionController_askCardStates_v1",
+        "parameters": [
+          {
+            "name": "ids",
+            "required": true,
+            "in": "query",
+            "description": "Comma-separated suggestion ids, at most 20",
+            "schema": {
+              "example": "3f0c1d9e-0000-4000-8000-000000000001,3f0c1d9e-0000-4000-8000-000000000002",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskCardStatesDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Where each of the caller's own Ask cards stands now",
+        "tags": [
+          "AI suggestions"
+        ]
+      }
+    },
     "/v1/ai/suggestions/{id}/accept": {
       "post": {
         "operationId": "AiSuggestionController_accept_v1",
@@ -15977,43 +16140,6 @@
         "summary": "Delete a pledge class; its members keep their order number and lose the class",
         "tags": [
           "Pledge classes"
-        ]
-      }
-    },
-    "/v1/house": {
-      "get": {
-        "operationId": "HouseController_read_v1",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HouseDto"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "The chapter's house: its classes oldest first, its active members, and how many invites wait",
-        "tags": [
-          "House"
         ]
       }
     },
@@ -36413,6 +36539,19 @@
           "has_completed_onboarding"
         ]
       },
+      "FrontDoorSeenDto": {
+        "type": "object",
+        "properties": {
+          "front_door_seen_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the caller first walked through the front door: now, or the earlier time another device recorded. It never moves."
+          }
+        },
+        "required": [
+          "front_door_seen_at"
+        ]
+      },
       "DismissOpsNudgeDto": {
         "type": "object",
         "properties": {
@@ -36543,6 +36682,47 @@
           "links"
         ]
       },
+      "ChapterLinkShareDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The copy's token. Clients build the join link from it, as from any invite token; whoever opens it sees who shared it."
+          },
+          "role": {
+            "type": "string",
+            "description": "The role joining with it grants."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it stops working: the chapter link's own expiry. Turning that link off, or making a new one, stops every copy."
+          }
+        },
+        "required": [
+          "token",
+          "role",
+          "expires_at"
+        ]
+      },
+      "MyChapterLinkShareResponseDto": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "nullable": true,
+            "description": "The caller's copy of the chapter's live link for its default invite role, or null when there is none to copy (an officer makes the link).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChapterLinkShareDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "link"
+        ]
+      },
       "CreateChapterLinkDto": {
         "type": "object",
         "properties": {
@@ -36642,7 +36822,7 @@
           "invited_by": {
             "type": "string",
             "nullable": true,
-            "description": "The inviter's display name, or null when it can't be read."
+            "description": "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it."
           },
           "role": {
             "type": "string",
@@ -36703,7 +36883,7 @@
           "invited_by": {
             "type": "string",
             "nullable": true,
-            "description": "The inviter's display name, or null when it can't be read."
+            "description": "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it."
           },
           "role": {
             "type": "string",
@@ -36855,6 +37035,119 @@
           "recent"
         ]
       },
+      "InviteSharerDto": {
+        "type": "object",
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their first name, or null when they have set none."
+          },
+          "last_initial": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their last name's first letter, capitalised, or null for a one-word name. The sharer's full name is never sent before sign-in (the card's `invited_by` names the officer who made the invite, not the sharer)."
+          },
+          "role_title": {
+            "type": "string",
+            "nullable": true,
+            "description": "Their highest office in the chapter (\"Treasurer\"), or null when they hold none."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A short-lived signed address for their photo; null when they have none, and always null on a link that does not work."
+          }
+        },
+        "required": [
+          "first_name",
+          "last_initial",
+          "role_title",
+          "avatar_url"
+        ]
+      },
+      "HouseClassDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The class's name as the chapter writes it."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "InviteHouseRoomDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The membership id, so a signed-in member can find their own room."
+          },
+          "initials": {
+            "type": "string",
+            "description": "The letters the face shows without a photo (\"EB\"). No names before sign-in."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A short-lived signed address for their photo, or null for initials."
+          },
+          "pledge_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Their class, one of `classes`, or null: they sit on the unlabelled floor."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they joined."
+          }
+        },
+        "required": [
+          "id",
+          "initials",
+          "avatar_url",
+          "pledge_class_id",
+          "joined_at"
+        ]
+      },
+      "InviteHouseDto": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "description": "The chapter's classes, oldest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseClassDto"
+            }
+          },
+          "members": {
+            "description": "The chapter's active members in the Directory's fraternal order (the card has no last names to sort by). Alumni have moved out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InviteHouseRoomDto"
+            }
+          },
+          "invited_pending": {
+            "type": "number",
+            "description": "How many personal invites wait: one dark room each. Only a count."
+          }
+        },
+        "required": [
+          "classes",
+          "members",
+          "invited_pending"
+        ]
+      },
       "InviteDetailsResponseDto": {
         "type": "object",
         "properties": {
@@ -36876,7 +37169,7 @@
           "invited_by": {
             "type": "string",
             "nullable": true,
-            "description": "The inviter's display name, or null when it can't be read."
+            "description": "The display name of the officer who made the invite (for a member's copy, the chapter link's maker, not the sharer), in full as they set it, or null when it can't be read. Sent before sign-in; shipped builds read it."
           },
           "role": {
             "type": "string",
@@ -36885,6 +37178,26 @@
           },
           "expires_at": {
             "type": "string"
+          },
+          "sharer": {
+            "nullable": true,
+            "description": "Who saved the visitor a seat (#6560): the member whose copy of the chapter link this is, or a personal invite's sender, while they are still in the chapter. Null for a chapter link nobody shared, or one whose sharer has left: the chapter's mark stands in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteSharerDto"
+              }
+            ]
+          },
+          "house": {
+            "nullable": true,
+            "description": "The chapter's house with its members' faces (#6560), for a live link only. Null for a link that does not work, which draws a greyed outline with no counts and no faces.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteHouseDto"
+              }
+            ]
           },
           "state": {
             "type": "string",
@@ -36921,6 +37234,8 @@
           "invited_by",
           "role",
           "expires_at",
+          "sharer",
+          "house",
           "state",
           "chapter_id",
           "member_count",
@@ -36993,6 +37308,99 @@
           "token",
           "visit_id",
           "step"
+        ]
+      },
+      "HouseMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The membership id."
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "For the Directory's order within a floor (A to Z by last name)."
+          },
+          "avatar_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A signed address for their photo, or null for initials."
+          },
+          "pledge_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Their class, one of `classes`, or null: they sit on the unlabelled floor."
+          },
+          "fraternal_position": {
+            "type": "number",
+            "nullable": true,
+            "description": "Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order."
+          },
+          "joined_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they joined the chapter, so a member back after time away sees who is new."
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "display_name",
+          "first_name",
+          "last_name",
+          "avatar_url",
+          "pledge_class_id",
+          "fraternal_position",
+          "joined_at"
+        ]
+      },
+      "HouseDto": {
+        "type": "object",
+        "properties": {
+          "classes": {
+            "description": "The chapter's classes, oldest first: the top floor first, the newest on the ground floor.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseClassDto"
+            }
+          },
+          "members": {
+            "description": "The chapter's active members, in no order: a client orders each floor as the Directory does.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HouseMemberDto"
+            }
+          },
+          "invited_pending": {
+            "type": "number",
+            "description": "How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who."
+          },
+          "viewer_member_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The caller's own membership, whose room is by the door, or null when the caller is an alumnus."
+          }
+        },
+        "required": [
+          "classes",
+          "members",
+          "invited_pending",
+          "viewer_member_id"
         ]
       },
       "EventAttendancePicksDto": {
@@ -43599,6 +44007,56 @@
           "has_more"
         ]
       },
+      "AskCardStateDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "dismissed",
+              "expired",
+              "unavailable"
+            ],
+            "description": "`pending` still waiting; `accepted` or `dismissed` decided; `expired` ran out; `unavailable` waiting but the caller can no longer act on it."
+          },
+          "suggestion": {
+            "nullable": true,
+            "description": "The card itself, when it is still waiting and the caller can act on it; null otherwise (and while it is being confirmed).",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AiSuggestionDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "suggestion"
+        ]
+      },
+      "AskCardStatesDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "One per id that is one of the caller's own Ask cards; any other id is left out.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AskCardStateDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "AiSuggestionGuessDto": {
         "type": "object",
         "properties": {
@@ -44616,116 +45074,6 @@
           "member_id",
           "pledge_class_id",
           "fraternal_position"
-        ]
-      },
-      "HouseClassDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "name": {
-            "type": "string",
-            "description": "The class's name as the chapter writes it."
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
-      "HouseMemberDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "The membership id."
-          },
-          "user_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "display_name": {
-            "type": "string"
-          },
-          "first_name": {
-            "type": "string",
-            "nullable": true
-          },
-          "last_name": {
-            "type": "string",
-            "nullable": true,
-            "description": "For the Directory's order within a floor (A to Z by last name)."
-          },
-          "avatar_url": {
-            "type": "string",
-            "nullable": true,
-            "description": "A signed address for their photo, or null for initials."
-          },
-          "pledge_class_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "Their class, one of `classes`, or null: they sit on the unlabelled floor."
-          },
-          "fraternal_position": {
-            "type": "number",
-            "nullable": true,
-            "description": "Their place inside their class (#6529), or null: a floor reads in the Directory's fraternal order."
-          },
-          "joined_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When they joined the chapter, so a member back after time away sees who is new."
-          }
-        },
-        "required": [
-          "id",
-          "user_id",
-          "display_name",
-          "first_name",
-          "last_name",
-          "avatar_url",
-          "pledge_class_id",
-          "fraternal_position",
-          "joined_at"
-        ]
-      },
-      "HouseDto": {
-        "type": "object",
-        "properties": {
-          "classes": {
-            "description": "The chapter's classes, oldest first: the top floor first, the newest on the ground floor.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HouseClassDto"
-            }
-          },
-          "members": {
-            "description": "The chapter's active members, in no order: a client orders each floor as the Directory does.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HouseMemberDto"
-            }
-          },
-          "invited_pending": {
-            "type": "number",
-            "description": "How many people hold a personal invite that is not used, revoked or expired: one dark room each. A chapter link names no one, so it counts no one. Only a count, never who."
-          },
-          "viewer_member_id": {
-            "type": "string",
-            "format": "uuid",
-            "nullable": true,
-            "description": "The caller's own membership, whose room is by the door, or null when the caller is an alumnus."
-          }
-        },
-        "required": [
-          "classes",
-          "members",
-          "invited_pending",
-          "viewer_member_id"
         ]
       },
       "ChapterGroupDto": {
@@ -55820,6 +56168,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/WhatsNewSeenDto"
+              }
+            ]
+          },
+          "new_frapp_preview": {
+            "nullable": true,
+            "description": "As `GET /v1/users/me/new-frapp`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NewFrappPreviewDto"
               }
             ]
           },

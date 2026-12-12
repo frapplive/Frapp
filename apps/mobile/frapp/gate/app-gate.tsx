@@ -17,6 +17,10 @@ import {
   isTenantKind,
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
+import {
+  JOIN_FLOW_PATH,
+  WELCOME_FLOW_PATH,
+} from "../onboarding/join/join-paths";
 import { CHAPTER_ONLY_PATHS, HOME_PATH } from "../shell/places";
 import { LoadingScreen } from "../shell/loading-screen";
 import { LeavePreviewButton } from "../shell/leave-preview-button";
@@ -26,16 +30,16 @@ import { ErrorCard } from "../ui/states";
 import { GateFrame } from "./gate-frame";
 
 /**
- * Where today's app takes an account the new tree will not show a page to.
- * Joining, the Terms prompt, choosing a chapter and the welcome are
- * onboarding's screens (Stage 4, #6440) and the phone has each of them, so
- * the gate hands the account over and draws none of its own, as web's does.
+ * Where an account the new tree will not show a page to is taken. Joining
+ * and the welcome are the new Frapp's own since Cutover 4.2 (#6560), outside
+ * this gate (`onboarding/join/`); the Terms prompt and choosing a chapter
+ * are still today's screens (Stage 4, #6440). The gate draws none of them.
  */
 const LEAVES_TO: Partial<Record<AppGateVerdict, string>> = {
-  "no-chapter": "/join",
+  "no-chapter": JOIN_FLOW_PATH,
   terms: "/terms",
   "choose-chapter": "/chapter-picker",
-  welcome: "/welcome",
+  welcome: WELCOME_FLOW_PATH,
 };
 
 /**

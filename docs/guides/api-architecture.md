@@ -1,6 +1,6 @@
 # API Architecture
 
-This guide explains the NestJS architecture used by the Frapp API and how to add new modules safely.
+This guide explains the NestJS architecture used by the Frapp API and how to add new modules safely. The rule for each concern (reads, errors, access, validation, jobs, logging) is stated once in [`spec/engineering.md` § How Frapp is built](../../spec/engineering.md#how-frapp-is-built-one-way-per-concern); this guide is the how-to behind it.
 
 ## 1. Layered architecture
 
@@ -33,7 +33,7 @@ Whitelisting already blocks a hostile `chapter_id` today, so the ordering is a s
 
 The two halves need two different tests, because the ordering is **unreachable over HTTP**: whitelisting rejects a colliding key before the controller runs, so an end-to-end request cannot tell `{ ...dto, chapter_id }` from `{ chapter_id, ...dto }`. `apps/api/test/mass-assignment.e2e-spec.ts` covers the whitelisting half (and imports `VALIDATION_PIPE_OPTIONS` from `apps/api/src/interface/pipes/validation-pipe.options.ts`, the same object `configureApp()` uses, so loosening a flag there fails that suite rather than a local copy of it). `apps/api/src/interface/controllers/write-payload-ordering.spec.ts` covers the ordering half by calling the controller methods directly with a DTO that carries the hostile key — the shape a future DTO change would produce. Both were verified to fail when their respective regression is reintroduced.
 
-Zod schemas in `packages/validation` are shared with the web and mobile forms for UX. They are **not** enforcement — a curl request never runs them — so any rule that matters server-side must also exist on the DTO. The package is on Zod 4; `z.record` takes a key schema and a value schema (`z.record(z.string(), z.boolean())`). The one-argument form was Zod 3 and does not type-check. The same package also owns the four shared **client gates** — `can` / `canAll` / `canAny` (`src/permissions.ts`), `isModuleEnabled` (`src/module-enablement.ts`), `subscriptionWriteState` (`src/subscription.ts`), and `isAnalyticsOptedOut` (`src/analytics-opt-out.ts`) — so a surface cannot drift from the server's permission, module, subscription, or analytics-opt-out rules. The gates are UX only; the API remains the trust boundary.
+Zod schemas in `packages/validation` are client UX, not enforcement ([`spec/engineering.md` § 5](../../spec/engineering.md#5-input-validation-and-dtos)). The package is on Zod 4; `z.record` takes a key schema and a value schema (`z.record(z.string(), z.boolean())`). The one-argument form was Zod 3 and does not type-check. The same package also owns the four shared **client gates** — `can` / `canAll` / `canAny` (`src/permissions.ts`), `isModuleEnabled` (`src/module-enablement.ts`), `subscriptionWriteState` (`src/subscription.ts`), and `isAnalyticsOptedOut` (`src/analytics-opt-out.ts`) — so a surface cannot drift from the server's permission, module, subscription, or analytics-opt-out rules. The gates are UX only; the API remains the trust boundary.
 
 Every boolean **body** field uses `@IsStrictBoolean()` from `apps/api/src/interface/decorators/is-strict-boolean.decorator.ts`, never a bare `@IsBoolean()`. The pipe's `enableImplicitConversion` turns a `boolean`-typed field's `"false"` into `true` (#2612); the decorator validates the value as sent, so only a JSON `true` or `false` passes. `apps/api/src/interface/dtos/boolean-dto-fields.spec.ts` finds every validated `boolean` field in any `*.dto.ts` under `apps/api/src` and fails on one that still takes a string.
 
@@ -228,12 +228,12 @@ We use a global `AllExceptionsFilter` to normalize error responses:
 - All unhandled exceptions are logged with the request ID.
 - 5xx errors are reported to Sentry with full context.
 
-Clients must not use `instanceof Error` to read this body. `openapi-fetch` throws the parsed JSON, which is a plain object, so `instanceof Error` always misses and the UI shows a generic fallback. Two helpers own that read:
+Clients must not use `instanceof Error` to read this body. `openapi-fetch` throws the parsed JSON, which is a plain object, so `instanceof Error` always misses and the UI shows a generic fallback. Two layers own that read ([`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)):
 
-- Web toasts: `getErrorMessage` in `apps/web/lib/utils.ts` — string `message`, otherwise the caller-supplied fallback.
-- Status / structured code / array `message`: `statusOf`, `serverMessageOf`, and `codeOf` from `@repo/api-sdk` (hand-written `src/api-error.ts`; survives OpenAPI codegen, which overwrites only `src/types.ts`). Covered by `packages/api-sdk/src/api-error.spec.ts` (`npm run test -w @repo/api-sdk`); the suite uses the hoisted workspace vitest rather than a new lockfile dependency.
+- Words for a member: `errorCopy` in `@repo/hooks`, the one shared map from a failure to copy, on web and phone ([`writing.md`](../../spec/ui/design-system/writing.md)). Legacy web's `getErrorMessage` (`apps/web/lib/utils.ts`) wraps it, and is frozen and fenced from the new tree.
+- Status / structured code / array `message`: `statusOf`, `serverMessageOf`, and `codeOf` from `@repo/api-sdk` (hand-written `src/api-error.ts`; survives OpenAPI codegen, which overwrites only `src/types.ts`). `errorCopy` is built on them; a screen branches on `codeOf` and `statusOf`, never shows `serverMessageOf` as copy. Covered by `packages/api-sdk/src/api-error.spec.ts` (`npm run test -w @repo/api-sdk`); the suite uses the hoisted workspace vitest rather than a new lockfile dependency.
 
-When adding new modules:
+When adding new modules (the rule, and why a repository throws `SupabaseQueryError` while a service throws an HTTP exception: [`spec/engineering.md` § 3](../../spec/engineering.md#3-errors-and-result-shapes)):
 
 - Throw Nest's `HttpException` (e.g. `BadRequestException`, `ForbiddenException`) for expected errors.
 - When a client needs to tell this refusal apart from others with the same status, throw
@@ -252,7 +252,7 @@ The API surface is instrumented for observability:
 When you add new modules:
 
 - Reuse existing logging patterns in services and repositories.
-- Do not add ad-hoc `console.log` — use the injected logger or rely on the interceptors.
+- Do not add ad-hoc `console.log` — use the injected logger or rely on the interceptors ([`spec/engineering.md` § 12](../../spec/engineering.md#12-logging-and-tracing)).
 
 ## 6. Performance patterns for services
 
@@ -304,7 +304,7 @@ await repo.createMany(items);
 Every model call goes through `AiGatewayService` (`application/services/ai/ai-gateway.service.ts`, [ADR-28](../../spec/architecture/adr/adr-28.md)). A feature module imports `AiModule` and injects the gateway. It never imports a provider SDK (the `ai-provider-sdks-only-in-adapters` dependency-cruiser rule fails the build) and never injects an adapter.
 
 - **Name a task, not a model.** Add the task to `domain/constants/ai-model-catalog.ts` with its kind, model, output ceiling and prices. Changing a feature's model is an edit to that file, and the bake-off says whether the edit is safe: `npm run ai:bake-off -w apps/api` runs a task's eval cases against any candidate model ([`test/ai-evals/README.md`](../../apps/api/test/ai-evals/README.md#the-bake-off-4311)).
-- **Pick the call by what comes back.** `generateObject(task, { schema, ... })` returns a value parsed by your zod schema. `generateCited(task, { sources, ... })` and `streamCited` return prose plus citations, and only the citations whose quote is word for word in the source they name. A provider cannot do both in one request, so a feature that needs both makes two calls. A quote inside a structured result is checked by the caller with `isQuoteGrounded` (`#domain/utils/quote-grounding`). `embed` returns vectors at the catalog's width.
+- **Pick the call by what comes back.** `generateObject(task, { schema, ... })` returns a value parsed by your zod schema. `generateCited(task, { sources, ... })` and `streamCited` return prose plus citations, and only the citations whose quote is word for word in the source they name. `streamAgentRound(task, prompt, context)` runs one round of a caller-owned multi-round tool loop (`#4899`): the gateway never executes tools itself, enforces consent and spend caps independently on every round, and keeps only citations whose quote appears word for word in a source returned by some round's tool results. A provider cannot do both structured output and native citations in one request, so a feature that needs both makes two calls. A quote inside a structured result is checked by the caller with `isQuoteGrounded` (`#domain/utils/quote-grounding`). `embed` returns vectors at the catalog's width.
 - **Handle every result.** `unavailable` (the server switch, no credential, consent, a spend cap), `refused` and `invalid_output` are ordinary results with something to show the member. Only a provider failure throws, as a `LanguageModelError` with a `retryable` flag and no provider text. A consent refusal (`reason: 'consent'`) is answered with `aiConsentRefusal(detail)` (`application/services/ai/ai-consent-refusal.ts`), so every route says `ai.consent.required` (show the AI sheet) or `ai.chapter_off` (hide the feature) the same way.
 - **Put `AiEnabledGuard` first on every AI route**, ahead of authentication, so a server with `AI_ENABLED` off answers `404 ai.not_available`.
 - **Log no text.** No prompt, source or answer goes in a log line, an error message, a span attribute or an analytics property. The gateway's own telemetry is described in [`observability.md` § AI call telemetry](../../spec/behavior/observability.md#ai-call-telemetry).
