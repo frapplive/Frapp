@@ -226,6 +226,7 @@ const READS = {
   chat_sidebar_pins: 1,
   chat_sidebar_preferences: 1,
   events: 1,
+  new_frapp_preview: 1,
   notifications: 1,
   role_tiers: 1,
   roles: 1,
@@ -241,7 +242,7 @@ async function boot(options: Partial<TenantHarnessOptions> = {}) {
   const harness = createTenantHarness({
     tables: seed(),
     tenantColumns: { chapters: 'id' },
-    untenantedTables: ['users'],
+    untenantedTables: ['users', 'new_frapp_preview'],
     collisionExempt: {
       members: ['user_id'],
       roles: ['id'],

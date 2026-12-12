@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { SquarePen } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -24,6 +25,7 @@ import {
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
+  useFrappClientIfAny,
   useMemberDisplayNames,
   useReopenConversation,
   useSidebarPreferences,
@@ -74,6 +76,10 @@ import {
   subscribeNewMessageDrafts,
 } from "@repo/chat-core/first-message";
 import { NewMessagePane } from "./new-message-pane";
+import {
+  isCandidateChannelId,
+  prefetchConversationMessages,
+} from "./prefetch-conversation";
 import { withMessage, withThread } from "./side-pane";
 import { ReadCheck } from "./read-check";
 
@@ -557,7 +563,10 @@ function useNamedConversation(
   const named = params.get(CHANNEL_PARAM);
   const viewerId = useChatViewerId();
   const chapterId = useActiveChapterId();
+  const queryClient = useContext(QueryClientContext);
+  const apiClient = useFrappClientIfAny();
   const { show } = useOpenChannel();
+  const last = viewerId ? readLastChannel(viewerId, chapterId, view) : undefined;
   // The name the list was last read again for (`conversationState`).
   const [verified, setVerified] = useState<string | null>(null);
   const state = conversationState({
@@ -567,9 +576,29 @@ function useNamedConversation(
     land,
     candidates,
     all,
-    last: viewerId ? readLastChannel(viewerId, chapterId, view) : undefined,
+    last,
     verified: named !== null && verified === named,
   });
+  const prefetchId =
+    state.kind === "land" || state.kind === "move"
+      ? state.channelId
+      : state.kind === "checking"
+        ? isCandidateChannelId(named)
+          ? named
+          : null
+        : state.kind === "waiting"
+          ? isCandidateChannelId(named)
+            ? named
+            : land && isCandidateChannelId(last)
+              ? last
+              : null
+          : null;
+  useEffect(() => {
+    if (!queryClient || !apiClient || !chapterId || !viewerId || !prefetchId) {
+      return;
+    }
+    prefetchConversationMessages(queryClient, apiClient, prefetchId, viewerId);
+  }, [chapterId, prefetchId, queryClient, apiClient, viewerId]);
   const checking = state.kind === "checking";
   useEffect(() => {
     if (!checking || !named) return;

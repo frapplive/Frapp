@@ -15,6 +15,7 @@ import type { EventService } from './event.service';
 import type { GifService } from './gif.service';
 import type { LegalAcceptanceService } from './legal-acceptance.service';
 import type { MemberService } from './member.service';
+import type { NewFrappPreviewService } from './new-frapp-preview.service';
 import type { NotificationService } from './notification.service';
 import type { NotificationActionService } from './notification-action.service';
 import type { RbacService } from './rbac.service';
@@ -28,6 +29,13 @@ function build() {
   const users = {
     findProfile: jest.fn().mockResolvedValue({ id: USER }),
     whatsNewSeen: jest.fn().mockResolvedValue('2026.11.12'),
+  };
+  const newFrappPreview = {
+    state: jest.fn().mockResolvedValue({
+      allowed: true,
+      on: true,
+      notice_seen: false,
+    }),
   };
   const rbac = {
     getEffectivePermissions: jest.fn().mockResolvedValue(['members:view']),
@@ -112,6 +120,7 @@ function build() {
   };
   const service = new BootstrapService(
     users as unknown as UserService,
+    newFrappPreview as unknown as NewFrappPreviewService,
     rbac as unknown as RbacService,
     legalAcceptance as unknown as LegalAcceptanceService,
     chapters as unknown as ChapterService,
@@ -134,6 +143,7 @@ function build() {
   return {
     service,
     users,
+    newFrappPreview,
     rbac,
     legalAcceptance,
     chapters,
@@ -172,6 +182,7 @@ describe('BootstrapService', () => {
       permissions: { permissions: ['members:view'] },
       legal_acceptance: { accepted: true },
       whats_new: { seen_version: '2026.11.12' },
+      new_frapp_preview: { allowed: true, on: true, notice_seen: false },
       chapters: [{ chapter_id: CHAPTER }],
       current_chapter: { id: CHAPTER, logo_url: null },
       settings: { theme: 'dark' },
@@ -218,6 +229,7 @@ describe('BootstrapService', () => {
 
     expect(m.users.findProfile).toHaveBeenCalledWith(USER);
     expect(m.users.whatsNewSeen).toHaveBeenCalledWith(USER);
+    expect(m.newFrappPreview.state).toHaveBeenCalledWith(USER);
     expect(m.rbac.getEffectivePermissions).toHaveBeenCalledWith(CHAPTER, USER);
     expect(m.legalAcceptance.status).toHaveBeenCalledWith(USER);
     expect(m.chapters.listForUser).toHaveBeenCalledWith(USER);
@@ -287,6 +299,28 @@ describe('BootstrapService', () => {
     expect(sections.notifications).toBeNull();
     expect(sections.channels).toEqual([{ id: 'c-1' }]);
     expect(sections.user).toEqual({ id: USER });
+    expect(Logger.prototype.warn).toHaveBeenCalled();
+  });
+
+  it('answers null only for new_frapp_preview when its reader throws', async () => {
+    const m = build();
+    m.newFrappPreview.state.mockRejectedValue(new Error('preview db error'));
+
+    const sections = await m.service.load(USER, CHAPTER, [
+      'new_frapp_preview',
+      'chapters',
+      'legal_acceptance',
+      'permissions',
+      'current_chapter',
+    ]);
+
+    expect(sections).toEqual({
+      new_frapp_preview: null,
+      chapters: [{ chapter_id: CHAPTER }],
+      legal_acceptance: { accepted: true },
+      permissions: { permissions: ['members:view'] },
+      current_chapter: { id: CHAPTER, logo_url: null },
+    });
     expect(Logger.prototype.warn).toHaveBeenCalled();
   });
 

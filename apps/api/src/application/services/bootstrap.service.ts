@@ -16,6 +16,7 @@ import { EventService } from './event.service';
 import { GifService } from './gif.service';
 import { LegalAcceptanceService } from './legal-acceptance.service';
 import { MemberService } from './member.service';
+import { NewFrappPreviewService } from './new-frapp-preview.service';
 import { NotificationService } from './notification.service';
 import { NotificationActionService } from './notification-action.service';
 import { RbacService } from './rbac.service';
@@ -41,6 +42,7 @@ interface Caller {
  */
 function sectionReaders(s: {
   users: UserService;
+  newFrappPreview: NewFrappPreviewService;
   rbac: RbacService;
   legalAcceptance: LegalAcceptanceService;
   chapters: ChapterService;
@@ -73,6 +75,8 @@ function sectionReaders(s: {
     whats_new: async ({ userId }: Caller) => ({
       seen_version: await s.users.whatsNewSeen(userId),
     }),
+    /** `GET /v1/users/me/new-frapp` */
+    new_frapp_preview: ({ userId }: Caller) => s.newFrappPreview.state(userId),
     /** `GET /v1/chapters` */
     chapters: ({ userId }: Caller) => s.chapters.listForUser(userId),
     /** `GET /v1/chapters/current` */
@@ -152,6 +156,7 @@ export const BOOTSTRAP_SECTION_NAMES = [
   'permissions',
   'legal_acceptance',
   'whats_new',
+  'new_frapp_preview',
   'chapters',
   'current_chapter',
   'settings',
@@ -221,6 +226,7 @@ export class BootstrapService {
 
   constructor(
     users: UserService,
+    newFrappPreview: NewFrappPreviewService,
     rbac: RbacService,
     legalAcceptance: LegalAcceptanceService,
     chapters: ChapterService,
@@ -242,6 +248,7 @@ export class BootstrapService {
   ) {
     this.readers = sectionReaders({
       users,
+      newFrappPreview,
       rbac,
       legalAcceptance,
       chapters,
