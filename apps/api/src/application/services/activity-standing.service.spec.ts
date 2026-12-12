@@ -171,6 +171,7 @@ function build(
     serviceEntryService,
     studyService,
     eventService,
+    rbacService,
     attendanceRepo,
     excuseRepo,
     goalService,
@@ -819,6 +820,154 @@ describe('ActivityStandingService', () => {
       expect(standing.service).toBeNull();
       expect(standing.unavailable).toEqual(['required_events', 'service']);
       expect(standing.study).not.toBeNull();
+    });
+  });
+
+  describe('getStudyStanding', () => {
+    it('matches getStanding().study and never calls points, events, or service dependencies', async () => {
+      const weekStart = new Date('2026-11-08T05:00:00.000Z');
+      const options = {
+        roleIds: [PLEDGE_ROLE],
+        sessions: [
+          session({ id: 'in-week', total_foreground_minutes: 50 }),
+          session({
+            id: 'expired',
+            status: 'EXPIRED',
+            total_foreground_minutes: 25,
+          }),
+          session({
+            id: 'running',
+            status: 'ACTIVE',
+            total_foreground_minutes: 30,
+          }),
+        ],
+        goals: { points: 40, service: 600, study: 360 },
+      };
+
+      const full = await read(build(options).service, null, weekStart);
+      const ctx = build(options);
+      const study = await ctx.service.getStudyStanding(CHAPTER, ME, null, {
+        now: NOW,
+        weekStart,
+      });
+
+      expect(study).toEqual(full.study);
+      expect(study).toEqual({
+        minutes: 75,
+        week_start: weekStart.toISOString(),
+        goal_minutes: 360,
+      });
+      expect(ctx.studyService.listSessionsStartedSince).toHaveBeenCalledWith(
+        ME,
+        CHAPTER,
+        weekStart,
+      );
+      expect(ctx.memberRepo.findByUserAndChapter).toHaveBeenCalledWith(
+        ME,
+        CHAPTER,
+      );
+      expect(ctx.goalService.goalsForMember).toHaveBeenCalledWith(CHAPTER, [
+        PLEDGE_ROLE,
+      ]);
+      expect(ctx.pointsService.getActiveSemesterSince).not.toHaveBeenCalled();
+      expect(ctx.pointsService.getLeaderboard).not.toHaveBeenCalled();
+      expect(ctx.eventService.findByChapter).not.toHaveBeenCalled();
+      expect(ctx.attendanceRepo.findByUserForEvents).not.toHaveBeenCalled();
+      expect(ctx.excuseRepo.findPendingEventIdsByUser).not.toHaveBeenCalled();
+      expect(ctx.rbacService.getAlumniRoleId).not.toHaveBeenCalled();
+      expect(
+        ctx.serviceEntryService.findByChapterFiltered,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('returns null and reads nothing when the hours module is off', async () => {
+      const ctx = build({
+        sessions: [session({ total_foreground_minutes: 45 })],
+        goals: { points: null, service: null, study: 300 },
+      });
+      const study = await ctx.service.getStudyStanding(
+        CHAPTER,
+        ME,
+        { hours: false },
+        { now: NOW },
+      );
+
+      expect(study).toBeNull();
+      expect(ctx.studyService.listSessionsStartedSince).not.toHaveBeenCalled();
+      expect(ctx.memberRepo.findByUserAndChapter).not.toHaveBeenCalled();
+      expect(ctx.goalService.goalsForMember).not.toHaveBeenCalled();
+      expect(ctx.pointsService.getActiveSemesterSince).not.toHaveBeenCalled();
+      expect(ctx.pointsService.getLeaderboard).not.toHaveBeenCalled();
+      expect(ctx.eventService.findByChapter).not.toHaveBeenCalled();
+      expect(
+        ctx.serviceEntryService.findByChapterFiltered,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('degrades gracefully to goal_minutes: null when goals cannot be read', async () => {
+      const ctx = build({
+        sessions: [session({ total_foreground_minutes: 90 })],
+      });
+      ctx.goalService.goalsForMember.mockRejectedValue(new Error('db'));
+
+      const study = await ctx.service.getStudyStanding(CHAPTER, ME, null, {
+        now: NOW,
+      });
+
+      expect(study).toEqual({
+        minutes: 90,
+        week_start: defaultWeekStart(NOW).toISOString(),
+        goal_minutes: null,
+      });
+      expect(reportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'activity-standing:goals' }),
+      );
+    });
+
+    it('degrades gracefully to goal_minutes: null when the member row cannot be read', async () => {
+      const ctx = build({
+        sessions: [session({ total_foreground_minutes: 40 })],
+      });
+      ctx.memberRepo.findByUserAndChapter.mockRejectedValue(
+        new Error('timeout'),
+      );
+
+      const study = await ctx.service.getStudyStanding(CHAPTER, ME, null, {
+        now: NOW,
+      });
+
+      expect(study).toEqual({
+        minutes: 40,
+        week_start: defaultWeekStart(NOW).toISOString(),
+        goal_minutes: null,
+      });
+      expect(reportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'activity-standing:member' }),
+      );
+    });
+
+    it('returns null and reports activity-standing:study at error level when the study read fails', async () => {
+      const ctx = build({
+        goals: { points: null, service: null, study: 600 },
+      });
+      ctx.studyService.listSessionsStartedSince.mockRejectedValue(
+        new Error('study db down'),
+      );
+
+      const study = await ctx.service.getStudyStanding(CHAPTER, ME, null, {
+        now: NOW,
+      });
+
+      expect(study).toBeNull();
+      expect(reportSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          level: 'error',
+          site: 'activity-standing:study',
+        }),
+      );
     });
   });
 });

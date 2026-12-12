@@ -185,6 +185,103 @@ describe('ChatAttachmentService', () => {
       ).rejects.toThrow('down');
       expect(mockStorageProvider.getSignedDownloadUrls).not.toHaveBeenCalled();
     });
+
+    it('reuses cached signed URLs across repeated channel reads while still enforcing access and block masks', async () => {
+      jest.useFakeTimers({ now: new Date('2026-12-11T12:00:00Z') });
+      try {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockChatBlocks.listBlockedUserIds.mockResolvedValue([]);
+        const a = rowFor('msg-1', 'user-2', 'a.png');
+        const b = rowFor('msg-2', 'user-3', 'b.png');
+        mockAttachmentRepo.findByMessages.mockResolvedValue([a, b]);
+        let signCount = 0;
+        mockStorageProvider.getSignedDownloadUrls.mockImplementation(
+          async (_bucket, paths) => {
+            signCount += 1;
+            return Object.fromEntries(
+              paths.map((p) => [p, `https://signed/${p}?v=${signCount}`]),
+            );
+          },
+        );
+
+        // Simulate 5 repeated reads of the same channel within 30 minutes.
+        const first = await attachments.listAttachmentsForMessages(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          ['msg-1', 'msg-2'],
+        );
+        for (let i = 0; i < 4; i += 1) {
+          jest.advanceTimersByTime(5 * 60_000);
+          const repeated = await attachments.listAttachmentsForMessages(
+            'ch-chan-1',
+            'ch-1',
+            'user-1',
+            ['msg-1', 'msg-2'],
+          );
+          expect(repeated['msg-1'][0].download_url).toBe(
+            first['msg-1'][0].download_url,
+          );
+          expect(repeated['msg-2'][0].download_url).toBe(
+            first['msg-2'][0].download_url,
+          );
+        }
+        // Only one Storage signing call across all 5 channel reads within 30m.
+        expect(mockStorageProvider.getSignedDownloadUrls).toHaveBeenCalledTimes(
+          1,
+        );
+
+        // Block mask is still enforced on cached objects.
+        mockChatBlocks.listBlockedUserIds.mockResolvedValue(['user-2']);
+        const masked = await attachments.listAttachmentsForMessages(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          ['msg-1', 'msg-2'],
+        );
+        expect(masked['msg-1']).toEqual([]);
+        expect(masked['msg-2'][0].download_url).toBe(
+          first['msg-2'][0].download_url,
+        );
+        expect(mockStorageProvider.getSignedDownloadUrls).toHaveBeenCalledTimes(
+          1,
+        );
+
+        // Channel access is still enforced on cached objects.
+        mockChannelRepo.findById.mockResolvedValue({
+          ...baseChannel,
+          type: 'PRIVATE',
+          member_ids: ['someone-else'],
+        });
+        await expect(
+          attachments.listAttachmentsForMessages(
+            'ch-chan-1',
+            'ch-1',
+            'user-1',
+            ['msg-1', 'msg-2'],
+          ),
+        ).rejects.toThrow(ForbiddenException);
+
+        // Past the 30-minute reuse window, Storage is called once more to re-sign.
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockChatBlocks.listBlockedUserIds.mockResolvedValue([]);
+        jest.advanceTimersByTime(11 * 60_000);
+        const refreshed = await attachments.listAttachmentsForMessages(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          ['msg-1', 'msg-2'],
+        );
+        expect(refreshed['msg-1'][0].download_url).not.toBe(
+          first['msg-1'][0].download_url,
+        );
+        expect(mockStorageProvider.getSignedDownloadUrls).toHaveBeenCalledTimes(
+          2,
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe('listMessageAttachments', () => {
@@ -590,6 +687,89 @@ describe('ChatAttachmentService', () => {
 
       expect(result).toEqual({});
       expect(mockStorageProvider.getSignedDownloadUrls).not.toHaveBeenCalled();
+    });
+
+    it('reuses cached avatar URLs across repeated calls while still enforcing channel access', async () => {
+      mockMessageRepo.findAuthorAvatarPaths.mockResolvedValue([validPath]);
+      mockStorageProvider.getSignedDownloadUrls.mockResolvedValue({
+        [validPath]: 'https://signed/avatar.png',
+      });
+
+      const first = await attachments.resolveAuthorAvatars(
+        CHANNEL,
+        CHAPTER,
+        USER,
+        ['msg-1'],
+      );
+      const second = await attachments.resolveAuthorAvatars(
+        CHANNEL,
+        CHAPTER,
+        USER,
+        ['msg-1'],
+      );
+
+      expect(first).toEqual({ [validPath]: 'https://signed/avatar.png' });
+      expect(second).toEqual(first);
+      expect(mockStorageProvider.getSignedDownloadUrls).toHaveBeenCalledTimes(
+        1,
+      );
+
+      // Channel access is still enforced even when the avatar URL is cached.
+      mockChannelRepo.findById.mockResolvedValue(null);
+      await expect(
+        attachments.resolveAuthorAvatars(CHANNEL, CHAPTER, USER, ['msg-1']),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('still rejects soft-deleted messages even after listMessageAttachments cached their URLs', async () => {
+      const attachmentRow = {
+        id: 'att-1',
+        message_id: 'msg-1',
+        channel_id: CHANNEL,
+        bucket: 'chat',
+        storage_path: 'chapters/ch-1/chat/ch-chan-1/msg-1/minutes.pdf',
+        filename: 'minutes.pdf',
+        content_type: 'application/pdf',
+        byte_size: 2048,
+        width: null,
+        height: null,
+        thumbhash: null,
+        preview_storage_path: null,
+        duration_seconds: null,
+        external_url: null,
+        created_at: '2026-01-01T00:00:00.000Z',
+      };
+      mockMessageRepo.findById.mockResolvedValue(baseMessage);
+      mockAttachmentRepo.findByMessage.mockResolvedValue([attachmentRow]);
+      mockStorageProvider.getSignedDownloadUrls.mockResolvedValue({
+        [attachmentRow.storage_path]: 'https://signed/minutes.pdf',
+      });
+
+      const first = await attachments.listMessageAttachments(
+        CHANNEL,
+        CHAPTER,
+        USER,
+        'msg-1',
+      );
+      const second = await attachments.listMessageAttachments(
+        CHANNEL,
+        CHAPTER,
+        USER,
+        'msg-1',
+      );
+      expect(second[0].download_url).toBe(first[0].download_url);
+      expect(mockStorageProvider.getSignedDownloadUrls).toHaveBeenCalledTimes(
+        1,
+      );
+
+      // Soft-deleting the message must still return 404 despite the warm cache.
+      mockMessageRepo.findById.mockResolvedValue({
+        ...baseMessage,
+        is_deleted: true,
+      });
+      await expect(
+        attachments.listMessageAttachments(CHANNEL, CHAPTER, USER, 'msg-1'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 

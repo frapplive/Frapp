@@ -52,6 +52,7 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
   let realtime: ReturnType<typeof fakeRealtime>;
   let claim: jest.Mock;
   let notifyUser: jest.Mock;
+  let notifyMembers: jest.Mock;
   let findByChapter: jest.Mock;
   let worker: ChatPushWorkerService;
   let warn: jest.SpyInstance;
@@ -78,6 +79,11 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
     realtime = fakeRealtime();
     claim = jest.fn().mockResolvedValue('taken');
     notifyUser = jest.fn().mockResolvedValue(undefined);
+    notifyMembers = jest.fn(async (_chapterId: string, userIds: string[]) => ({
+      insertedUserIds: [...userIds],
+      preferenceSkippedUserIds: [],
+      failedUserIds: [],
+    }));
     findByChapter = jest.fn().mockResolvedValue([]);
     jest.mocked(Sentry.captureMessage).mockClear();
     jest.mocked(Sentry.startSpan).mockReset();
@@ -117,7 +123,10 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
           },
         },
         { provide: MEMBER_REPOSITORY, useValue: { findByChapter } },
-        { provide: NotificationService, useValue: { notifyUser } },
+        {
+          provide: NotificationService,
+          useValue: { notifyUser, notifyMembers },
+        },
         {
           provide: CHAT_NOTIFICATION_PREFERENCE_REPOSITORY,
           useValue: { findForUsers: jest.fn().mockResolvedValue(new Map()) },
@@ -535,12 +544,17 @@ describe('ChatPushWorkerService — presence channels and the fan-out span', () 
     });
 
     it('records the audience and the pushes that went out, as counts only', async () => {
-      notifyUser.mockImplementation(async (userId: string) => {
-        if (userId === 'c') throw new Error('push provider down');
-      });
+      notifyMembers.mockImplementation(
+        async (_chapterId: string, userIds: string[]) => ({
+          insertedUserIds: userIds.filter((id) => id !== 'c'),
+          preferenceSkippedUserIds: [],
+          failedUserIds: userIds.filter((id) => id === 'c'),
+        }),
+      );
 
       await worker.handleMessage(message(CHANNEL.id));
 
+      expect(notifyUser).not.toHaveBeenCalled();
       expect(spans[0].setAttributes).toHaveBeenCalledWith({
         'chat.push.recipients': 3,
         'chat.push.sent': 2,
