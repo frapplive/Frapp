@@ -8,11 +8,13 @@ import {
   type ComponentPropsWithRef,
   type MouseEvent,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
+import { usePaneHeaderFold } from "./narrow";
 
 /**
  * A button, sized to its words: never stretched across a pane (principle 12).
@@ -33,6 +35,11 @@ import { HoverWord } from "./hover-word";
  * the button's description for a screen reader whether or not it shows.
  * `pending` dims it in place while its work is in flight: no spinner, and
  * nothing moves (principle 14).
+ *
+ * A pane header's main action passes `glyph`: when the header has folded
+ * to its tight form (#7670) the button is that symbol alone, square, its
+ * words kept as its name and shown on hover. Without a glyph, a button in a
+ * tight header truncates its words rather than run past the pane's edge.
  */
 const BUTTON_BASE_CLASS =
   "fr:inline-flex fr:shrink-0 fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
@@ -95,7 +102,18 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
   pending?: boolean;
   /** Draw the one child (a link) as the button. */
   asChild?: boolean;
+  /**
+   * The symbol it folds to in a tight pane header: a main action's own
+   * (a plus for New). Its words stay its accessible name.
+   */
+  glyph?: ReactNode;
 };
+
+/** In a tight header: the glyph alone, a square as tall as the button. */
+const BUTTON_GLYPH_SIZE_CLASSES = {
+  base: "fr:size-control fr:px-0",
+  small: "fr:size-control-small fr:px-0",
+} as const satisfies Record<ButtonSize, string>;
 
 export function Button({
   variant = "quiet",
@@ -103,7 +121,9 @@ export function Button({
   unmet,
   pending = false,
   asChild = false,
+  glyph,
   className,
+  children,
   onClick,
   onPointerDown,
   type,
@@ -112,12 +132,20 @@ export function Button({
 }: ButtonProps) {
   const Element = asChild ? Slot : "button";
   const held = Boolean(unmet) || pending;
+  const tight = usePaneHeaderFold() === "tight" && !asChild;
+  const folded = tight && glyph !== undefined;
+  // Folded, the words are the name, and the word on hover unless a reason
+  // is showing instead.
+  const foldedWord =
+    folded && typeof children === "string" ? children : undefined;
   const reasonId = useId();
   // Whether the word shows. It is ours, not the tooltip's, so a press can
   // open it: a tap in Safari brings no hover and no focus, only a click.
   const [saying, setSaying] = useState(false);
   // Met, then unmet again later: the old press doesn't show the new reason.
-  if (saying && !unmet) setSaying(false);
+  // A folded button's own word stays, shown on hover as an icon button's is.
+  if (saying && !unmet && !foldedWord) setSaying(false);
+
   // The tooltip closes on a press; a press on a greyed button is asking for
   // the reason, so that one close is not taken. Only the close the press
   // itself makes, in the same event, is skipped.
@@ -134,12 +162,12 @@ export function Button({
   return (
     <>
       <HoverWord
-        word={unmet}
+        word={unmet ?? foldedWord}
         open={saying}
         onOpenChange={sayingChange}
         // A button that can be greyed keeps one tree, met or not; one that
         // never can carries no tooltip at all.
-        steady={unmet !== undefined}
+        steady={unmet !== undefined || foldedWord !== undefined}
       >
         <Element
           type={asChild ? undefined : (type ?? "button")}
@@ -153,7 +181,8 @@ export function Button({
             held
               ? BUTTON_HELD_CLASSES[variant]
               : BUTTON_VARIANT_CLASSES[variant],
-            BUTTON_SIZE_CLASSES[size],
+            folded ? BUTTON_GLYPH_SIZE_CLASSES[size] : BUTTON_SIZE_CLASSES[size],
+            tight && !folded && "fr:min-w-0 fr:shrink",
             FOCUS_CLASS,
             className,
           )}
@@ -174,7 +203,18 @@ export function Button({
             onClick?.(event);
           }}
           {...props}
-        />
+        >
+          {folded ? (
+            <>
+              {glyph}
+              <span className="fr:sr-only">{children}</span>
+            </>
+          ) : tight && typeof children === "string" ? (
+            <span className="fr:min-w-0 fr:truncate">{children}</span>
+          ) : (
+            children
+          )}
+        </Element>
       </HoverWord>
       {unmet && !describedBy ? (
         // Hidden, and still read as the description it is named by.

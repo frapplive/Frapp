@@ -1,13 +1,25 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
-import { PaneHeader } from "./pane-header";
+import { Button } from "./button";
+import { HoverWords } from "./hover-word";
+import { NewButton, PaneHeader } from "./pane-header";
+import { ViewSwitch } from "./segments";
+
+/** The width the header is measured at; `null` is jsdom's, unmeasured. */
+const width = vi.hoisted(() => ({ current: null as number | null }));
+vi.mock("./element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: width.current }),
+}));
 
 /**
  * The quiet line beside or under a page's title (`meta`) carries a person's
  * name in a direct conversation, so its emoji draw as Noto's (#6796).
  */
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  width.current = null;
+});
 
 describe("a pane header's meta line", () => {
   it.each([
@@ -29,5 +41,72 @@ describe("a pane header whose page draws its own title", () => {
       name: "Cole Hartman",
     });
     expect(heading).toHaveClass("fr:sr-only");
+  });
+});
+
+/**
+ * Beside a side pane in a narrow window the header is about 360 wide
+ * (#7670): the main action drops to its glyph, a two-view switch folds to
+ * its picker, and the quiet line gives way before the title.
+ */
+describe("a pane header folded tight", () => {
+  const views = [
+    { value: "actives", label: "Actives", count: 23 },
+    { value: "invited", label: "Invited" },
+  ] as const;
+  const header = () => (
+    <HoverWords>
+      <PaneHeader
+        title="Directory"
+        meta="64 open"
+        views={
+          <ViewSwitch
+            label="Lists"
+            views={views}
+            value="actives"
+            onChange={() => {}}
+          />
+        }
+        action={
+          <>
+            <NewButton thing="prospect" />
+            <Button variant="main" glyph={<span data-testid="glyph" />}>
+              Invite
+            </Button>
+          </>
+        }
+      />
+    </HoverWords>
+  );
+
+  it("draws the main actions as their glyphs, still named by their words", () => {
+    width.current = 360;
+    render(header());
+    const create = screen.getByRole("button", { name: "New prospect" });
+    expect(create.querySelector("svg")).not.toBeNull();
+    expect(create).toHaveClass("fr:size-control");
+    expect(screen.getByRole("button", { name: "Invite" })).toContainElement(
+      screen.getByTestId("glyph"),
+    );
+    // Two views fold to the picker, so no tab list is drawn.
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
+  });
+
+  it("keeps the words and the switch in a wide header", () => {
+    width.current = 1000;
+    render(header());
+    expect(screen.getByRole("button", { name: "New prospect" })).not.toHaveClass(
+      "fr:size-control",
+    );
+    expect(screen.queryByTestId("glyph")).toBeNull();
+    expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
+  });
+
+  it("keeps a two-view switch in a header that is only narrow", () => {
+    width.current = 600;
+    render(header());
+    expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
+    expect(screen.queryByTestId("glyph")).toBeNull();
   });
 });

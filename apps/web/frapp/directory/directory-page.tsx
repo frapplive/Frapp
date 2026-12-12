@@ -202,6 +202,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
                 <Button
                   variant="main"
                   size="small"
+                  glyph={<UserPlus aria-hidden="true" />}
                   onClick={() => setInviting(true)}
                 >
                   {WORDS.invite}

@@ -187,6 +187,7 @@ export function ProspectPane({
             <Button
               variant="main"
               unmet={hold.hold}
+              glyph={<ArrowRight aria-hidden="true" />}
               onClick={() => onMove(candidate, [next])}
             >
               {WORDS.moveTo(next.label)}

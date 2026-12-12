@@ -58,7 +58,7 @@ describe("the window's title strip", () => {
       expect(fit).toHaveBeenCalledTimes(2);
     });
 
-    it.each(["resize", "maximize", "unmaximize", "restore", "show", "moved", "leave-full-screen"])(
+    it.each(["ready-to-show", "resize", "maximize", "unmaximize", "restore", "show", "moved", "leave-full-screen"])(
       "fits again on %s, not only on resize",
       (event) => {
         const { win, fit, settle } = setUp();
@@ -79,6 +79,16 @@ describe("the window's title strip", () => {
       stop();
       displays.emit("display-metrics-changed");
       expect(fit).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("rounds a fractional content size up, so no strip of the window shows past the view (#7671)", () => {
+    // 1,750 px at 125 %: 1,400 DIPs wide; 1,001 px tall: 800.8 DIPs.
+    expect(appViewBounds({ width: 1399.2, height: 800.8 })).toEqual({
+      x: 0,
+      y: TITLE_STRIP_HEIGHT,
+      width: 1400,
+      height: Math.ceil(800.8 - TITLE_STRIP_HEIGHT),
     });
   });
 

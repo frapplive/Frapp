@@ -98,6 +98,7 @@ export function titleStripWindowOptions(platform: NodeJS.Platform): {
  * themselves rather than trusting a `resize` to follow.
  */
 export const VIEW_LAYOUT_EVENTS = [
+  "ready-to-show",
   "resize",
   "resized",
   "moved",
@@ -138,7 +139,15 @@ export function keepViewFitted(
   };
 }
 
-/** Where the web app's view sits in a window whose content is this size. */
+/**
+ * Where the web app's view sits in a window whose content is this size.
+ *
+ * The size is the window's content view's own bounds, in DIPs, which on a
+ * fractional display scale (125 %, 150 %) can come out fractional. Rounding
+ * down there leaves a pixel or more of the window uncovered at the right
+ * and the bottom (#7671), so each edge rounds up: a view a fraction too
+ * big is clipped by its window, where one too small shows what is behind.
+ */
 export function appViewBounds(content: { width: number; height: number }): {
   x: number;
   y: number;
@@ -148,8 +157,8 @@ export function appViewBounds(content: { width: number; height: number }): {
   return {
     x: 0,
     y: TITLE_STRIP_HEIGHT,
-    width: Math.max(0, content.width),
-    height: Math.max(0, content.height - TITLE_STRIP_HEIGHT),
+    width: Math.max(0, Math.ceil(content.width)),
+    height: Math.max(0, Math.ceil(content.height - TITLE_STRIP_HEIGHT)),
   };
 }
 

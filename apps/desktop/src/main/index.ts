@@ -205,7 +205,10 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   win.contentView.addChildView(view);
   const fit = (): void => {
     if (win.isDestroyed()) return;
-    const [width = 0, height = 0] = win.getContentSize();
+    // The content view the app's view sits in, rather than
+    // `getContentSize()`, which Windows rounds from the frame and can leave
+    // short of what is drawn on a maximized or scaled window (#7671).
+    const { width, height } = win.contentView.getBounds();
     view.setBounds(appViewBounds({ width, height }));
   };
   // The view is refitted on every event that can change the content size,
