@@ -1,4 +1,4 @@
-# 20261211203019_users_front_door_seen_at.sql
+# 20261212030512_users_front_door_seen_at.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure
