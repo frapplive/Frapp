@@ -4,6 +4,11 @@ import { createChapterGroupRepoMock } from '#test/helpers/chapter-group-repo.moc
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { Role } from '#domain/entities/role.entity';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
+import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import {
+  readOnceShared,
+  runWithSharedReads,
+} from '../../infrastructure/supabase/request-reads';
 import {
   ChatMentionService,
   canPingAnyRole,
@@ -110,6 +115,22 @@ function noSets(): [IRoleTierRepository, IChapterGroupRepository] {
     } as unknown as IRoleTierRepository,
     createChapterGroupRepoMock(),
   ];
+}
+
+function userRepoFrom(
+  identities: readonly { user_id: string; display_name: string }[] = members,
+): IUserRepository {
+  return {
+    findDisplayIdentitiesByIds: jest.fn(async (ids: string[]) =>
+      identities
+        .filter((m) => ids.includes(m.user_id))
+        .map((m) => ({
+          id: m.user_id,
+          display_name: m.display_name,
+          avatar_url: null,
+        })),
+    ),
+  } as unknown as IUserRepository;
 }
 
 describe('mentionRoleViews', () => {
@@ -623,6 +644,7 @@ describe('ChatMentionService.listMentionRoles', () => {
     } as unknown as RbacService;
     return new ChatMentionService(
       memberRepo,
+      userRepoFrom(members),
       rbac,
       presenceOf().reader,
       ...noSets(),
@@ -719,6 +741,227 @@ describe('ChatMentionService.listMentionRoles', () => {
     );
     expect(list.every((view) => view.mentionable)).toBe(true);
   });
+
+  it('keeps the single joined query by default and reuses the shared roster only when useSharedRoster is set', async () => {
+    const rawFindByChapter = jest.fn().mockResolvedValue(
+      members.map((m, i) => ({
+        id: `m-${i + 1}`,
+        chapter_id: 'ch-1',
+        user_id: m.user_id,
+        role_ids: m.role_ids,
+      })),
+    );
+    const memberRepo = {
+      findByChapter: jest.fn((chapterId: string) =>
+        readOnceShared(`members:chapter:${chapterId}`, () =>
+          rawFindByChapter(chapterId),
+        ),
+      ),
+      findChapterMemberIdentities: jest.fn().mockResolvedValue(members),
+    } as unknown as IMemberRepository;
+    const rawFindDisplay = jest.fn(async (ids: string[]) =>
+      members
+        .filter((m) => ids.includes(m.user_id))
+        .map((m) => ({
+          id: m.user_id,
+          display_name: m.display_name,
+          avatar_url: null,
+        })),
+    );
+    const userRepo = {
+      findDisplayIdentitiesByIds: jest.fn((ids: string[]) =>
+        readOnceShared(
+          `users:display:${[...new Set(ids)].sort().join(',')}`,
+          () => rawFindDisplay(ids),
+        ),
+      ),
+    } as unknown as IUserRepository;
+    const rbac = {
+      findByChapter: jest.fn().mockResolvedValue(roles),
+      getEffectivePermissions: jest.fn().mockResolvedValue(['members:view']),
+    } as unknown as RbacService;
+    const channelAccess = {
+      assertChannelAccess: jest.fn().mockResolvedValue(CHANNEL),
+      readersOf: jest.fn(async (chapterId: string) => {
+        // Mirrors ChannelAccessService.readersOf -> RbacService.getChapterMemberAccess
+        await memberRepo.findByChapter(chapterId);
+        return new Map([[CHANNEL.id, new Set(['u1', 'u2', 'u3', 'u4'])]]);
+      }),
+    } as unknown as ChannelAccessService;
+    const mentions = new ChatMentionService(
+      memberRepo,
+      userRepo,
+      rbac,
+      presenceOf().reader,
+      ...noSets(),
+      channelAccess,
+    );
+
+    // 1. Standalone without channel_id: single joined query (1 trip), no roster/users split.
+    await mentions.listMentionRoles('ch-1', 'u2');
+    expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
+    expect(rawFindByChapter).not.toHaveBeenCalled();
+    expect(rawFindDisplay).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 2. Standalone with channel_id: keeps findChapterMemberIdentities in parallel
+    // with readersOf so there is no extra sequential members -> users wait.
+    await mentions.listMentionRoles('ch-1', 'u2', CHANNEL.id);
+    expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
+    expect(rawFindByChapter).toHaveBeenCalledTimes(1); // from readersOf only
+    expect(rawFindDisplay).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 3. Inside runWithSharedReads WITHOUT useSharedRoster (e.g. partial bootstrap
+    // without member_roster): still takes the single joined query.
+    await runWithSharedReads(() => mentions.listMentionRoles('ch-1', 'u2'));
+    expect(memberRepo.findChapterMemberIdentities).toHaveBeenCalledTimes(1);
+    expect(rawFindByChapter).not.toHaveBeenCalled();
+    expect(rawFindDisplay).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 4. Inside runWithSharedReads WITH useSharedRoster: true (e.g. ChatChannelOpenService):
+    // reuses the shared roster and display-identity reads, skipping findChapterMemberIdentities.
+    await runWithSharedReads(async () => {
+      const roster = await memberRepo.findByChapter('ch-1');
+      await userRepo.findDisplayIdentitiesByIds(roster.map((m) => m.user_id));
+      await mentions.listMentionRoles('ch-1', 'u2', CHANNEL.id, {
+        useSharedRoster: true,
+      });
+    });
+    expect(rawFindByChapter).toHaveBeenCalledTimes(1);
+    expect(rawFindDisplay).toHaveBeenCalledTimes(1);
+    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+
+    jest.clearAllMocks();
+
+    // 5. Inside runWithSharedReads WITH useSharedRoster: true when a sibling fan-out
+    // branch awaits before starting its own roster read (no promise-scheduling dependency):
+    // still shares the single roster and display-identity reads.
+    await runWithSharedReads(async () => {
+      await Promise.all([
+        mentions.listMentionRoles('ch-1', 'u2', undefined, {
+          useSharedRoster: true,
+        }),
+        (async () => {
+          await Promise.resolve();
+          await Promise.resolve();
+          const roster = await memberRepo.findByChapter('ch-1');
+          await userRepo.findDisplayIdentitiesByIds(
+            roster.map((m) => m.user_id),
+          );
+        })(),
+      ]);
+    });
+    expect(rawFindByChapter).toHaveBeenCalledTimes(1);
+    expect(rawFindDisplay).toHaveBeenCalledTimes(1);
+    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+  });
+
+  it('preserves namesAutomaticGroupsGiveWayTo collisions on member display_name and drops orphaned members on the shared-roster path', async () => {
+    const rawRoster = [
+      {
+        id: 'm-1',
+        chapter_id: 'ch-1',
+        user_id: 'u1',
+        role_ids: ['member', 'officers', 42],
+      },
+      // Orphaned member: no matching row in users.
+      {
+        id: 'm-2',
+        chapter_id: 'ch-1',
+        user_id: 'u-orphan',
+        role_ids: ['member', 'officers'],
+      },
+      // Member whose display_name is null / non-string.
+      {
+        id: 'm-3',
+        chapter_id: 'ch-1',
+        user_id: 'u-noname',
+        role_ids: ['member'],
+      },
+    ];
+    const memberRepo = {
+      findByChapter: jest.fn((chapterId: string) =>
+        readOnceShared(`members:chapter:${chapterId}`, async () => rawRoster),
+      ),
+      findChapterMemberIdentities: jest.fn(),
+    } as unknown as IMemberRepository;
+    const userRepo = {
+      findDisplayIdentitiesByIds: jest.fn().mockResolvedValue([
+        { id: 'u1', display_name: 'Art Vandelay', avatar_url: null },
+        { id: 'u-noname', display_name: null, avatar_url: null },
+      ]),
+    } as unknown as IUserRepository;
+    const rbac = {
+      findByChapter: jest.fn().mockResolvedValue(roles),
+      getEffectivePermissions: jest.fn().mockResolvedValue(['members:view']),
+    } as unknown as RbacService;
+    const tierRepo = {
+      findByChapter: jest.fn().mockResolvedValue([]),
+    } as unknown as IRoleTierRepository;
+    const groupRepo = createChapterGroupRepoMock();
+    groupRepo.findByChapter.mockResolvedValue([
+      {
+        id: 'g-art',
+        chapter_id: 'ch-1',
+        kind: 'major',
+        name: 'Art',
+        color: null,
+        mentionable: true,
+        pledge_class_id: null,
+        class_year: null,
+        major_key: 'art',
+        created_at: '2026-11-06T00:00:00Z',
+        updated_at: '2026-11-06T00:00:00Z',
+      },
+      {
+        id: 'g-cs',
+        chapter_id: 'ch-1',
+        kind: 'major',
+        name: 'Computer Science',
+        color: null,
+        mentionable: true,
+        pledge_class_id: null,
+        class_year: null,
+        major_key: 'computer_science',
+        created_at: '2026-11-06T00:00:00Z',
+        updated_at: '2026-11-06T00:00:00Z',
+      },
+    ]);
+    groupRepo.findMemberships.mockResolvedValue([
+      { group_id: 'g-art', user_id: 'u1', kind: 'major' },
+      { group_id: 'g-cs', user_id: 'u1', kind: 'major' },
+    ]);
+    const mentions = new ChatMentionService(
+      memberRepo,
+      userRepo,
+      rbac,
+      presenceOf().reader,
+      tierRepo,
+      groupRepo,
+      readersStub(),
+    );
+
+    const list = await runWithSharedReads(async () =>
+      (
+        await mentions.listMentionRoles('ch-1', 'u1', undefined, {
+          useSharedRoster: true,
+        })
+      ).map(toMentionRoleEntry),
+    );
+    expect(memberRepo.findChapterMemberIdentities).not.toHaveBeenCalled();
+    // "Art" major gives way to member "Art Vandelay"; "Computer Science" stays.
+    // Orphaned member and non-string display_name member are omitted from counts.
+    expect(list.map(({ name, member_count }) => [name, member_count])).toEqual([
+      ['Officers', 1],
+      ['everyone', 1],
+      ['Computer Science', 1],
+    ]);
+  });
 });
 
 describe('ChatMentionService.resolveForSend', () => {
@@ -740,6 +983,7 @@ describe('ChatMentionService.resolveForSend', () => {
     return {
       mentions: new ChatMentionService(
         memberRepo,
+        userRepoFrom(chapterMembers),
         rbac,
         presence.reader,
         ...noSets(),
@@ -778,6 +1022,7 @@ describe('ChatMentionService.resolveForSend', () => {
       groupRepo.findMemberships.mockResolvedValue(memberships);
       return new ChatMentionService(
         memberRepo,
+        userRepoFrom(members),
         rbac,
         presenceOf().reader,
         tierRepo,
@@ -1192,6 +1437,7 @@ describe('ChatMentionService.resolveForSend', () => {
       const presence = presenceOf(['u3']);
       const mentions = new ChatMentionService(
         memberRepo,
+        userRepoFrom(members),
         rbac,
         presence.reader,
         ...noSets(),
@@ -1215,6 +1461,7 @@ describe('ChatMentionService.resolveForSend', () => {
     } as unknown as RbacService;
     const mentions = new ChatMentionService(
       memberRepo,
+      userRepoFrom(members),
       rbac,
       presenceOf().reader,
       ...noSets(),
@@ -1248,6 +1495,7 @@ describe('ChatMentionService.resolveForSend', () => {
     } as unknown as RbacService;
     const mentions = new ChatMentionService(
       memberRepo,
+      userRepoFrom(members),
       rbac,
       presenceOf().reader,
       ...noSets(),
@@ -1285,6 +1533,7 @@ describe('ChatMentionService role picks (#7612)', () => {
     } as unknown as RbacService;
     return new ChatMentionService(
       memberRepo,
+      userRepoFrom(members),
       rbac,
       presenceOf(['u2']).reader,
       ...noSets(),
@@ -1388,6 +1637,7 @@ describe('ChatMentionService role picks (#7612)', () => {
     await expect(
       new ChatMentionService(
         memberRepo,
+        userRepoFrom(members),
         rbac,
         presenceOf().reader,
         ...noSets(),

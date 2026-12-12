@@ -26,6 +26,7 @@ import {
   olderHistoryView,
   readNewestPage,
   readOlderPage,
+  recordHistoryStart,
   type FetchHistoryPage,
   type HistoryPageQuery,
 } from "./history";
@@ -625,5 +626,35 @@ describe("createHistoryPager", () => {
     fail = false;
     expect(await pager.loadOlder(CHANNEL)).toBe("loaded");
     expect(pager.getSnapshot().older.has(CHANNEL)).toBe(false);
+  });
+
+  test("shares recorded history starts across a QueryClient before and after pager creation", async () => {
+    const OTHER = "channel-other";
+    const shortCache = mergeServerRows(emptyCache(), rows(1, 3));
+    queryClient.setQueryData(KEY, shortCache);
+    recordHistoryStart(queryClient, CHANNEL, "m1");
+
+    const pager = createHistoryPager(queryClient, fakeServer(rows(1, 3)).fetchPage);
+    expect(
+      olderHistoryView(pager.getSnapshot(), CHANNEL, shortCache).hasOlder,
+    ).toBe(false);
+
+    // A start recorded after a pager subscribes notifies its listener.
+    const onUpdate = vi.fn();
+    const unsub = pager.subscribe(onUpdate);
+    const otherCache = mergeServerRows(
+      emptyCache(),
+      rows(1, 2).map((r) => ({ ...r, id: `o${r.id}`, channel_id: OTHER })),
+    );
+    expect(
+      olderHistoryView(pager.getSnapshot(), OTHER, otherCache).hasOlder,
+    ).toBe(true);
+
+    recordHistoryStart(queryClient, OTHER, "om1");
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    expect(
+      olderHistoryView(pager.getSnapshot(), OTHER, otherCache).hasOlder,
+    ).toBe(false);
+    unsub();
   });
 });

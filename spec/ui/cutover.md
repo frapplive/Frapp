@@ -780,7 +780,7 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `(public)` and `/dashboard`, the phone's `(auth)`), which Stage 4 (#6459) and `PUBLIC_ROUTES` own.
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
-   gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the
+   gates (web's `PreviewGate`, `NewFrappPrefetch`'s preview check, and the phone's `x/_layout.tsx`), the switch rows on both apps, the
    first-time notice on both apps (`NewFrappNotice`, `useNewFrappNotice`, `NEW_FRAPP_ROW_WORDS`,
    `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the phone's launch
    redirect, both apps' read of the switch, and this page's switch section. The notice names the way
@@ -811,9 +811,13 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
    [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
    page says the same at its own top.
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
-   is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
-   still installed needs the `GET` kept for now; if it does, the route stays and answers
-   `{ allowed: false, on: false, notice_seen: true }` without touching the table.
+   is behind them are removed, along with the `new_frapp_preview` section in `BootstrapService` (and
+   `BootstrapModule`'s import of `NewFrappPreviewModule`), the `new_frapp_preview` field on
+   `BootstrapDto` (regenerating `apps/api/openapi.json` and `packages/api-sdk/src/types.ts`), and
+   the `/v1/users/me/new-frapp` → `new_frapp_preview` mapping in `@repo/api-sdk`'s first-screen
+   batcher (`packages/api-sdk/src/first-screen-batch.ts`). `npm run check:api-breaking:shipped`
+   decides whether a phone build still installed needs the `GET` kept for now; if it does, the route
+   stays and answers `{ allowed: false, on: false, notice_seen: true }` without touching the table.
 
 ### Dropping the table
 

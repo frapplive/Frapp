@@ -129,6 +129,7 @@ describe('ChatChannelOpenService (#7465)', () => {
       CHAPTER,
       VIEWER,
       CHANNEL,
+      { useSharedRoster: true },
     );
     expect(backgrounds.getForChannel).toHaveBeenCalledWith(
       CHANNEL,

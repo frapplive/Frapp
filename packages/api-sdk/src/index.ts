@@ -4,6 +4,7 @@ export * from "./api-error";
 export * from "./random-id";
 export {
   CHANNEL_OPEN_HEADER,
+  CHANNEL_OPEN_HOLD_MS,
   CHANNEL_OPEN_PAGE_LIMIT,
   takeChannelOpenActions,
   type ChannelOpen,

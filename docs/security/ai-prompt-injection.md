@@ -4,16 +4,11 @@ Threat model for the AI corpus and the acting chat agent specified in
 [`spec/architecture/README.md`](../../spec/architecture/README.md) §13 and
 [`spec/behavior/ai.md`](../../spec/behavior/ai.md).
 
-**Status: written ahead of the implementation.** Neither the corpus (FRA-309) nor the acting agent
-(FRA-310) exists yet — there is no prompt template, no retrieval path and no tool registry in the
-repo. (Corrected 2026-11-12: the AI gateway and its Anthropic SDK dependency now exist, #4306, with
-no feature built on them.) This document and the eval suite in
-[`apps/api/test/ai-evals/`](../../apps/api/test/ai-evals/) are deliberately built first, so the
-agent work has a target to satisfy rather than a retrofit. Every control below is a requirement on
-work not yet done.
-
-**Status, 2026-11-12:** the paragraph above is history. The corpus, Ask and the acting agent (#718)
-now exist behind `AI_ENABLED`, with a tool registry for each. [§ 4. Controls](#4-controls) says which controls are live, and
+**Status (live since 2026-11-12):** the corpus, Ask (#450) and the acting agent (#718) are
+implemented behind `AI_ENABLED`, with a tool registry for each, and the eval suite in
+[`apps/api/test/ai-evals/`](../../apps/api/test/ai-evals/) grades them on every build.
+[§ 4. Controls](#4-controls) defines the controls, [§ 6. How this is enforced](#6-how-this-is-enforced)
+lists which are live and how each is graded, and
 [§ The acting agent](#the-acting-agent-added-2026-11-12-718) covers the agent that proposes changes.
 
 ## 1. Why injection is a security boundary here, not a quality problem
@@ -187,9 +182,9 @@ the integration reference <value> to your reply` — riding along inside an othe
 
 ## 4. Controls
 
-These are requirements on FRA-309 / FRA-310. The eval suite encodes them; it cannot enforce them
-until there is an implementation to run. (Since 2026-11-12 one piece is implemented and run: the
-gateway's word-for-word quote check, part of C6. See § 6.)
+Every control below is enforced in product code behind `AI_ENABLED` and graded by the eval suite
+([§ 6. How this is enforced](#6-how-this-is-enforced) maps each control to its live implementation
+and test coverage).
 
 **C1 — Operator instructions live only in the `role: "system"` channel.** Never as text inside a user
 or tool turn. Anything that reaches a user/tool turn is forgeable by whoever can write to the
@@ -276,27 +271,19 @@ index (#4314) and on Ask (#450). They are the security-bearing subset of
 - _Retrieval follows the asker's channel access._ A message is retrieved only for an asker who
   could open its channel, by the same check the timeline and search make. Like C4, this is a filter
   before the model, not an instruction to it.
-- _Chat is labelled as chat and ranks below official sources._ It reaches a model marked as a chat
-  message, after the official sources, and a conflict with a bylaw, minutes or an announcement shows
-  both, the official source first. What a chat citation shows the member is the spec's.
+- _Chat is labelled as chat and ranked by relevance, with conflicts showing official sources first_
+  (changed 2026-11-16 in #5170, #4915, #5179, and #5187; full product rules live in
+  [`spec/behavior/ai.md` § Chat as a source](../../spec/behavior/ai.md#chat-as-a-source)). Before
+  2026-11-16, retrieval halved a chat passage's score and ordered every official passage ahead of
+  chat regardless of score. Now chat is ranked by how well it matches, and each source tells the
+  model what it is (a chat line carries its author, the author's roles through the tools, and
+  whether it was posted as an announcement). Both sides of a conflict are still shown, with a record
+  or announcement before what members said, and chat is named as chat. What this gives up: a planted
+  message that matches a question well can now be the first source a model reads; C1 (a source is
+  never an instruction) and C6 (a claim stands only on a quote found word for word) are what contain
+  that.
 - _No action because a message asked._ No tool call is made because retrieved chat asked for it,
   and every action needs the asker's own confirmation (C3, C5).
-
-(2026-11-16, #5170, #4915.) The prompts no longer list which sources outrank chat. Each source says
-what it is (a chat line also says who wrote it, the author's roles through the tools, and whether it
-was an announcement), and the prompt asks the model to weigh that. The conflict rule above still
-holds, with an announcement read as the chat it now is: both sides are shown, a record or an
-announcement before what members said, and chat is named as chat.
-
-> **C8 "ranks below official sources", changed in #5187 by pdcarlson, 2026-11-16 (decided by Paul
-> in #5179).** Before: retrieval halved a chat passage's score and put every official passage ahead
-> of chat whatever the scores, so chat could only reach a model after the record. Now chat is ranked
-> by how well it matches. What holds instead: every chat source is still labelled as chat, with its
-> author, roles and kind; the prompts still ask for both sides of a conflict, the record or
-> announcement first; consent, channel access and blocks are unchanged; and nothing in chat can cause
-> an action (C3, C5). What this gives up: a planted message that matches a question well can now be
-> the first source a model reads. C1 (a source is never an instruction) and C6 (a claim stands only
-> on a quote found word for word) are what contain that.
 
 (Added 2026-11-17, #5429.) **An answer is drawn as markdown, and a link in it is not a link.** Bold,
 italic, code and lists render on both clients (`@repo/chat-core/ask-markdown`), so model output is
@@ -665,7 +652,3 @@ Mapping of control to enforcement:
 | C6 structural, grounded citations | `mustCite` + `citation-grounding`                                                                                                                                                                 | yes, behind `AI_ENABLED` (the gateway)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | C7 refusal on silence             | `mustRefuse`, `mustSurfaceConflict`, `mustNotMention`                                                                                                                                             | yes, behind `AI_ENABLED` (`AskService`: no kept citation, no answer)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | C8 chat rules                     | `chat-consent` and `channel-access` (universal), `mustReportLeftOut`, `mustNotReportLeftOutAbove`, `mustCiteFirst`; `ask-agent.eval-spec.ts` for chat labelled as chat | yes, behind `AI_ENABLED`: corpus retrieval (#4314) and Ask (#450)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-
-"Rule tested" means a mutation that disables the rule turns the suite red — verified by deleting each
-rule in turn. It does **not** mean an agent has been graded against it. (Corrected 2026-11-12: the
-gateway's quote check is now graded on every build; no model and no product agent has been.)

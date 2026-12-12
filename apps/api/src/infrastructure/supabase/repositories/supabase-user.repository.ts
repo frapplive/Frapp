@@ -54,7 +54,11 @@ export class SupabaseUserRepository implements IUserRepository {
   async findDisplayIdentitiesByIds(
     ids: string[],
   ): Promise<UserDisplayIdentity[]> {
-    return this.findColumnsByIds(ids, 'id, display_name, avatar_url');
+    if (!ids.length) return [];
+    const key = `users:display:${[...new Set(ids)].sort().join(',')}`;
+    return readOnceShared(key, () =>
+      this.findColumnsByIds(ids, 'id, display_name, avatar_url'),
+    );
   }
 
   async findContactsByIds(ids: string[]): Promise<UserContact[]> {
