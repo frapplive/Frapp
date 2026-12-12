@@ -1679,4 +1679,28 @@ describe("move_start, the agent door's Move to another account (#7732)", () => {
     expect((await db.query("select state, decided_by_login from console.agent_plans where id = $1", [posted.plan])).rows[0]).toEqual({ state: "built", decided_by_login: OWNER.login });
     expect(await run("queue_list", "hub")).toMatchObject({ paused_builds: [] });
   });
+
+  it("lists a build cut off mid-run in an account its own meter calls out, with no limit said (#7769)", async () => {
+    const { db, run, cards } = await desk();
+    await run("post_plan", "planner", { issue: 1, plan: "Change the one line." });
+    const [card] = await cards.open();
+    await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true });
+    const build = Number((await db.query<{ id: string | number }>("select id from console.agent_starts where kind = 'build'")).rows[0]?.id);
+    const connection = Number((await db.query<{ id: string | number }>("select id from console.agent_connections where label = 'Account A'")).rows[0]?.id);
+    // Its session works on #1 and goes quiet, cut off: it never checks in limit_hit.
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, session_link, state, checked_in_at) values ('cut', $1, 'claude', $2, $2, 1, 'https://claude.ai/code/session_01', 'working', $2)",
+      [connection, NOON],
+    );
+    clock = new Date(NOON.getTime() + 4 * 3_600_000);
+    expect(await run("queue_list", "hub")).toMatchObject({ paused_builds: [] });
+    const reset = new Date(clock.getTime() + 3 * 86_400_000);
+    // Its account ran out as it worked: the usage history reads 100% from just after its last call.
+    await db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, 'Account A', $2, 20, 100)", [OWNER.id, new Date(NOON.getTime() + 60_000)]);
+    await db.query(
+      "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, 'Account A', $2, $3, $4::jsonb)",
+      [OWNER.id, clock, reset, JSON.stringify([{ kind: "weekly_all", percent: 100, resetsAt: reset.toISOString(), model: null }])],
+    );
+    expect(await run("queue_list", "hub")).toMatchObject({ paused_builds: [{ start: build, issue: 1, account: "Account A", until: reset.toISOString() }] });
+  });
 });

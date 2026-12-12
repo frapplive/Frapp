@@ -29,13 +29,12 @@ import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
-import { atATime } from "./settings.js";
+import { atATime, stallSettings } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, type Depth, keptBy, METER_FRESH_MINUTES, PLAN_OF_START, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
+import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, type Depth, keptBy, PLAN_OF_START, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
 import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
-import { outUntil } from "./meter.js";
-import type { MeterLimit } from "./claude-cli.js";
+import { holdKey, laterOf, meterHolds, meterStopped } from "./account-hold.js";
 import { onAnnounce } from "./changes.js";
 import { jobName } from "./job-list.js";
 import type { Live } from "./live.js";
@@ -141,8 +140,9 @@ export interface Queue {
   moveStart(start: number, who: { githubId: number; login: string; owner: boolean }, to: { githubId: number; label: string } | null): Promise<Moved | NotMoved>;
   /**
    * The builds Move to another account may move (#7732): each running build paused at its account's limit (`isPaused`),
-   * and each build whose session stopped itself at its limit (`limit_hit`, session-ties.ts `LIMIT_STOPPED_STARTS`), which
-   * holds no slot and is in no running list, oldest first.
+   * and each build stopped at its limit (session-ties.ts `LIMIT_STOPPED_STARTS`): its session checked in `limit_hit`, or
+   * went silent without stopping while its account is out, said or by its meter (#7769). Such a build holds no slot and
+   * is in no running list. Oldest first.
    */
   movableStarts(): Promise<RunningStart[]>;
   /** Only the second half of `movableStarts`: a page that has read the running starts already reads only these. */
@@ -259,7 +259,6 @@ export interface RunningStart {
 }
 
 const clock = (at: Date) => `${at.toISOString().slice(11, 16)}Z`;
-const laterOf = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : (a ?? b));
 
 /** A row's `after` has happened: the issue is closed, or a pull request that closes it merged. */
 const AFTER_MET = afterMet("q");
@@ -429,19 +428,31 @@ export function createQueue({
       resumes?: AnyKind | null;
   };
   const runningStarts = async (): Promise<RunningStart[]> => toRunning((await db.query<StartRecord>(RUNNING_STARTS, runningCutoffs(now()))).rows);
-  /** A build its session stopped at its account's limit (#7732), read as a running start is. */
-  const stoppedAtLimit = async (): Promise<RunningStart[]> => toRunning((await db.query<StartRecord>(LIMIT_STOPPED_STARTS, [runningCutoffs(now())[1], now()])).rows);
+  /**
+   * A build stopped at its account's limit (#7732), read as a running start is: one whose session checked in `limit_hit`,
+   * or one silent without stopping while its account is out now, said or by its meter (#7769: an agent cut off mid-run).
+   */
+  const stoppedAtLimit = async (): Promise<RunningStart[]> => {
+    const at = now();
+    const [silent, days] = runningCutoffs(at);
+    const rows = (await db.query<StartRecord>(LIMIT_STOPPED_STARTS, [days, silent])).rows;
+    if (rows.length === 0) return [];
+    const [meter, { flagHours }] = await Promise.all([meterHolds(db, at), stallSettings(db)]);
+    // Silent: stopped by a limit someone said that still holds, or by its meter when it was at work as the account ran
+    // out (account-hold.ts `meterStopped`, the rule Work's paused claims read too), not one abandoned before.
+    const stopped = (row: StartRecord) => {
+      if (row.state === "limit_hit") return true;
+      if (row.limit_until !== null && new Date(row.limit_until).getTime() > at.getTime()) return true;
+      const hold = meter.get(holdKey(row.account_github_id, row.account_label));
+      return hold !== undefined && meterStopped(hold, row.last_seen_at === null ? null : new Date(row.last_seen_at), flagHours, at);
+    };
+    const kept = rows.filter(stopped);
+    return kept.length ? toRunning(kept) : [];
+  };
   const toRunning = async (rows: StartRecord[]): Promise<RunningStart[]> => {
     // An account out of usage by its own fresh meter reading (a window at 100%, not only past its stop line, where what
-    // runs still works) pauses what runs in it, as a limit someone said does (#7467).
-    const at = now();
-    const { rows: read } = rows.length
-      ? await db.query<{ github_id: string | number; label: string; limits: MeterLimit[] }>(
-          "select github_id, label, limits from console.account_meters where read_at > $1",
-          [new Date(at.getTime() - METER_FRESH_MINUTES * 60_000)],
-        )
-      : { rows: [] };
-    const meterHeld = new Map(read.map((one) => [`${Number(one.github_id)}:${one.label}`, outUntil(one.limits, at)]));
+    // runs still works) pauses what runs in it, as a limit someone said (each row's `limit_until`) does (#7467, account-hold.ts).
+    const held = rows.length ? await meterHolds(db, now()) : new Map<string, { until: Date }>();
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
@@ -459,7 +470,7 @@ export function createQueue({
         ...(row.resumes ? { resumes: row.resumes } : {}),
         byGithubId: Number(row.by_github_id),
         startedAt,
-        limitUntil: laterOf(row.limit_until === null ? null : new Date(row.limit_until), meterHeld.get(`${Number(row.account_github_id)}:${row.account_label}`) ?? null),
+        limitUntil: laterOf(row.limit_until === null ? null : new Date(row.limit_until), held.get(holdKey(row.account_github_id, row.account_label))?.until ?? null),
         row: num(row.queue_row),
         session,
         until,
