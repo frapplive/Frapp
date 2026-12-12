@@ -14,11 +14,11 @@ Each concern says what the code does today, counted by `npm run count:convention
 |---|---|---|---|
 | 1 | [Client reads and caching](#1-client-reads-and-caching) | Shared hooks in `@repo/hooks`; keys from `createChapterQueryKeys` | Not yet (#7760 step 4) |
 | 2 | [Server reads and repositories](#2-server-reads-and-repositories) | A repository per table; one database trip per read | dependency-cruiser layers; `.from` boundary not yet (step 5) |
-| 3 | [Errors and result shapes](#3-errors-and-result-shapes) | Nest HTTP exceptions from services; one global filter | `api-error-codes.spec.ts`; bare `Error` ban not yet (step 3) |
+| 3 | [Errors and result shapes](#3-errors-and-result-shapes) | Domain errors from services, mapped to HTTP in the one global filter | `api-error-codes.spec.ts`; bare `Error` ban not yet (step 3) |
 | 4 | [Access checks](#4-access-checks) | Every route in one written-down tier; chapter routes declare a permission | `route-access-ledger.spec.ts` |
 | 5 | [Input validation and DTOs](#5-input-validation-and-dtos) | class-validator DTOs, limits from `@repo/validation` | `dto-constraint-coverage.spec.ts` and friends |
 | 6 | [Realtime](#6-realtime) | Only through `@repo/chat-core` | `realtime-resilience` skill; `.channel(` boundary not yet (step 5) |
-| 7 | [Forms](#7-forms) | A pure draft-and-check model, held in screen state | Not yet (step 6) |
+| 7 | [Forms](#7-forms) | A pure draft-and-check model, held in screen state; no form library | Not yet (step 6) |
 | 8 | [Client state](#8-client-state) | Server state in Query, UI state local, navigable state in the URL | Not yet (step 6) |
 | 9 | [File layout and naming](#9-file-layout-and-naming) | kebab-case, named exports, no barrels in apps | `package-barrels.test.mjs`; the rest not yet (step 2) |
 | 10 | [Tests](#10-tests) | A spec beside its source, mocked at the edge you own | CI's test jobs; integration suite in CI not yet (step 7) |
@@ -47,13 +47,13 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 3. Errors and result shapes
 
-**Rule.** Two layers, two jobs. A **repository** that gets a database error throws `new SupabaseQueryError(error)` ([`supabase-query-error.ts`](../apps/api/src/infrastructure/supabase/supabase-query-error.ts)), so it logs with a stack. A **service** that refuses a request throws a Nest HTTP exception (`BadRequestException`, `ForbiddenException`, …), with `{ code, message }` when a client must tell the refusal apart ([`spec/architecture/README.md` § Error responses](architecture/README.md#error-responses)). Anything else bubbles to the one global `AllExceptionsFilter`, which writes the only error shape and reports 5xx to Sentry. Services and controllers never throw a bare `Error`: it reaches a member as a 500 with no code. A success returns the DTO itself, with no envelope. A client turns a failed call into words for a member only through `errorCopy` in `@repo/hooks`, never the server's own text ([`writing.md`](ui/design-system/writing.md)); it branches on a refusal with `codeOf` and `statusOf` from `@repo/api-sdk`, never `instanceof Error`.
+**Rule.** Two layers, two jobs. A **repository** that gets a database error throws `new SupabaseQueryError(error)` ([`supabase-query-error.ts`](../apps/api/src/infrastructure/supabase/supabase-query-error.ts)), so it logs with a stack. A **service** (and a controller, a repository, domain code) that refuses a request throws a domain error, one class per kind of refusal (not allowed, not found, conflict, invalid input, …), with `{ code, message }` when a client must tell the refusal apart ([`spec/architecture/README.md` § Error responses](architecture/README.md#error-responses)); it never imports Nest's HTTP exceptions, because the domain knows no transport. The one global `AllExceptionsFilter` maps each domain error to its status through one table, writes the only error shape, and reports 5xx to Sentry. Guards, pipes and middleware are Nest's own edge and keep Nest's exceptions. Anything else bubbles to the filter as a 500. Services and controllers never throw a bare `Error`: it reaches a member as a 500 with no code. A success returns the DTO itself, with no envelope. A client turns a failed call into words for a member only through `errorCopy` in `@repo/hooks`, never the server's own text ([`writing.md`](ui/design-system/writing.md)); it branches on a refusal with `codeOf` and `statusOf` from `@repo/api-sdk`, never `instanceof Error`.
 
-**Today.** 154 API files throw a Nest HTTP exception. Bare `throw new Error(`: 52 files across the API, of which 16 files (23 throws) are in `application/` and `interface/`, where the rule bites; most of the rest are repositories guarding an impossible state.
+**Today.** The code has not moved yet: 154 API files throw a Nest HTTP exception, about 1,350 throws in services alone, and 32 domain `Error` subclasses are caught in services and rethrown as Nest errors. Bare `throw new Error(`: 52 files across the API, of which 16 files (23 throws) are in `application/` and `interface/`, where the rule bites; most of the rest are repositories guarding an impossible state. Until a service is converted, follow the rule for new code and leave a Nest throw in old code to the conversion.
 
-**Source.** NestJS's "Exception filters" docs (throw `HttpException` and its subclasses; one filter shapes the response). Card 316 on #7760 put this choice to the owner, with this as the recommendation; it is built on that recommendation while the card waits.
+**Source.** Clean or hexagonal layering (the domain knows no transport), and NestJS's "Exception filters" docs (a global filter that maps custom exceptions). The owner chose this on card 316 of #7760 (2026-12-12), over keeping Nest's exceptions in services, and asked that the move finish: no Nest HTTP exception is left in services at the end, so two styles never stand side by side for good.
 
-**Enforced by.** `api-error-codes.spec.ts` (every code classified) and `supabase-query-error-throws.spec.ts` (no raw Supabase error thrown). Not yet: a lint rule that bans `throw new Error` in `apps/api/src/{application,interface}` (step 3).
+**Enforced by.** `api-error-codes.spec.ts` (every code classified) and `supabase-query-error-throws.spec.ts` (no raw Supabase error thrown). Not yet: the domain error classes, the filter's table and a parity spec, then a lint rule that bans `throw new Error` in `apps/api/src/{application,interface}` and bans Nest's exception classes outside the HTTP edge, with a baseline that only shrinks until the conversion empties it (#7760, the domain-errors series that replaces step 3).
 
 ### 4. Access checks
 
@@ -69,9 +69,9 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 **Rule.** Request input is validated by class-validator DTOs under the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`; [`validation-pipe.options.ts`](../apps/api/src/interface/pipes/validation-pipe.options.ts)). The OpenAPI contract and the SDK are generated from those DTOs. A limit both the API and a client enforce lives once, in `@repo/validation`, and the DTO imports it. Zod schemas in `@repo/validation` are for clients only: a curl request never runs them, so a rule that matters on the server must be on the DTO.
 
-**Today.** 93 DTO files; 82 import class-validator, and the other 11 are response or shape DTOs (`chapter-response.dto.ts`, `health.dto.ts`, `api-error.dto.ts`, …) that carry `@ApiProperty` and validate nothing, because nothing is sent in them. 63 import from `@repo/validation`. No API request input is parsed with Zod.
+**Today.** 93 DTO files; 82 import class-validator, and the other 11 are response or shape DTOs (`chapter-response.dto.ts`, `health.dto.ts`, `api-error.dto.ts`, …) that carry `@ApiProperty` and validate nothing, because nothing is sent in them. 63 import from `@repo/validation`. No API request input is parsed with Zod; Zod in the API describes model tool and output schemas (Ask, Act and the AI gateway), and stays there.
 
-**Source.** NestJS's "Validation" docs. Card 317 on #7760 put class-validator against moving to shared Zod schemas; this is the recommended answer, built on while the card waits.
+**Source.** NestJS's "Validation" docs. The owner chose this on card 317 of #7760 (2026-12-12), over moving to shared Zod schemas: all DTOs stay, and Zod on the API is only for AI tool schemas.
 
 **Enforced by.** `dto-constraint-coverage.spec.ts` (a real constraint behind every optional gate, an `@Max` on every int), `boolean-dto-fields.spec.ts` (`@IsStrictBoolean`), and `check:api-contract`. Not yet: a spec that fails a DTO hard-coding a limit `@repo/validation` owns (step 5). Writing a DTO: [`api-architecture.md` § Never trust the client](../docs/guides/api-architecture.md#never-trust-the-client).
 
@@ -87,13 +87,13 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 7. Forms
 
-**Rule.** A form's rules live in a pure draft-and-check model in a shared package (`packages/chat-core/src/event-form.ts`, `task-form.ts` and `poll-draft.ts` are the precedent), so web and phone check the same way and the rules are unit-tested without a renderer. The screen holds the draft in its own state and submits through a hook mutation. No react-hook-form, and no `validateX()` helper written in an app folder.
+**Rule.** A form's rules live in a pure draft-and-check model in a shared package (`packages/chat-core/src/event-form.ts`, `task-form.ts` and `poll-draft.ts` are the precedent), so web and phone check the same way and the rules are unit-tested without a renderer. The screen holds the draft in its own state and submits through a hook mutation. No form library (react-hook-form, Formik or the like), and no `validateX()` helper written in an app folder.
 
 **Today.** react-hook-form: 0 files. Zod in app code: 0. Hand-written `validateX()` in the new tree: 0 (3 in legacy).
 
-**Source.** This repo's own precedent; web and phone must behave the same. Card 318 on #7760 put this against react-hook-form with Zod; this is the recommended answer, built on while the card waits.
+**Source.** This repo's own precedent; web and phone must behave the same. The owner chose this on card 318 of #7760 (2026-12-12), over react-hook-form with Zod, and asked for a lint rule that bans form libraries so it stays one way.
 
-**Enforced by.** A spec per model. Not yet: a lint rule against `validate*` helpers in app folders (step 6).
+**Enforced by.** A spec per model. Not yet: a lint rule that bans importing a form library anywhere in the apps, and `validate*` helpers in app folders (step 6).
 
 ### 8. Client state
 
