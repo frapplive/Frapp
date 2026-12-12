@@ -1,4 +1,5 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
+import { ExpoPushProvider } from '../../infrastructure/notifications/expo-push.provider';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
@@ -117,6 +118,7 @@ describe('NotificationService', () => {
     };
     mockPushProvider = {
       sendToUser: jest.fn().mockResolvedValue({ invalidTokens: [] }),
+      sendBatch: jest.fn().mockResolvedValue({ invalidTokens: [] }),
     };
     // Default: the caller has blocked nobody.
     listBlockedUserIds = jest.fn().mockResolvedValue([]);
@@ -229,6 +231,15 @@ describe('NotificationService', () => {
       [basePushTarget],
       expect.objectContaining({ priority: 'SILENT' }),
     );
+  };
+
+  const expectSilentBatchPush = () => {
+    expect(mockPushProvider.sendBatch).toHaveBeenCalledWith([
+      {
+        targets: [basePushTarget],
+        payload: expect.objectContaining({ priority: 'SILENT' }),
+      },
+    ]);
   };
 
   const stubChapterNotify = ({
@@ -1135,7 +1146,7 @@ describe('NotificationService', () => {
         ],
         createManyImpl: echoCreateMany,
       });
-      mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendBatch.mockResolvedValue({ invalidTokens: [] });
 
       await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
         title: 'fallback',
@@ -1160,18 +1171,24 @@ describe('NotificationService', () => {
           body: 'zone Europe/London',
         }),
       ]);
-      expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushTarget],
-        expect.objectContaining({
-          title: 'for u-1',
-          body: 'zone America/Chicago',
-        }),
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          {
+            targets: [basePushTarget],
+            payload: expect.objectContaining({
+              title: 'for u-1',
+              body: 'zone America/Chicago',
+            }),
+          },
+        ]),
       );
     });
 
     it('reads settings for zones even for an URGENT personalized send', async () => {
       stubChapterNotify({ userIds: ['u-1'], createManyImpl: echoCreateMany });
-      mockPushProvider.sendToUser.mockResolvedValue({ invalidTokens: [] });
+      mockPushProvider.sendBatch.mockResolvedValue({ invalidTokens: [] });
 
       await service.notifyMembers('ch-1', ['u-1'], {
         title: 'fallback',
@@ -1251,10 +1268,13 @@ describe('NotificationService', () => {
         expect.objectContaining({ user_id: 'u-2' }),
       ]);
       expect(mockNotificationRepo.create).not.toHaveBeenCalled();
-      expect(mockPushProvider.sendToUser).toHaveBeenCalledTimes(2);
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      const [entries] = mockPushProvider.sendBatch.mock.calls[0];
+      expect(entries).toHaveLength(2);
       // Each push names the chapter its row is in (#3805).
-      for (const [, message] of mockPushProvider.sendToUser.mock.calls) {
-        expect(message.data).toEqual(
+      for (const entry of entries) {
+        expect(entry.payload.data).toEqual(
           expect.objectContaining({ chapterId: 'ch-1' }),
         );
       }
@@ -1277,7 +1297,9 @@ describe('NotificationService', () => {
       expect(mockNotificationRepo.createMany).toHaveBeenCalledWith([
         expect.objectContaining({ user_id: 'u-2' }),
       ]);
-      expect(mockPushProvider.sendToUser).toHaveBeenCalledTimes(1);
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      expect(mockPushProvider.sendBatch.mock.calls[0][0]).toHaveLength(1);
     });
 
     it('reads no preference for a category without a member switch', async () => {
@@ -1357,7 +1379,7 @@ describe('NotificationService', () => {
         priority: 'NORMAL',
       });
 
-      expectSilentPush();
+      expectSilentBatchPush();
       expect(mockNotificationRepo.createMany).toHaveBeenCalledWith([
         expect.objectContaining({
           data: { priority: 'SILENT', quieted: true },
@@ -1385,7 +1407,7 @@ describe('NotificationService', () => {
         priority: 'NORMAL',
       });
 
-      expectSilentPush();
+      expectSilentBatchPush();
     });
 
     it('still rings URGENT for a member with DND on, on the batched path (#3845)', async () => {
@@ -1406,10 +1428,12 @@ describe('NotificationService', () => {
         priority: 'URGENT',
       });
 
-      expect(mockPushProvider.sendToUser).toHaveBeenCalledWith(
-        [basePushTarget],
-        expect.objectContaining({ priority: 'URGENT' }),
-      );
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledWith([
+        {
+          targets: [basePushTarget],
+          payload: expect.objectContaining({ priority: 'URGENT' }),
+        },
+      ]);
     });
 
     it('reports a failed insert chunk once and still delivers the surviving chunk', async () => {
@@ -1430,7 +1454,9 @@ describe('NotificationService', () => {
       await service.notifyChapter('ch-1', { title: 'Test', body: 'Body' });
 
       expect(mockNotificationRepo.createMany).toHaveBeenCalledTimes(2);
-      expect(mockPushProvider.sendToUser).toHaveBeenCalledTimes(50);
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      expect(mockPushProvider.sendBatch.mock.calls[0][0]).toHaveLength(50);
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('insert failed for 100 of 150'),
       );
@@ -1484,7 +1510,9 @@ describe('NotificationService', () => {
           .slice(100)
           .map((userId) => expect.objectContaining({ user_id: userId })),
       );
-      expect(mockPushProvider.sendToUser).toHaveBeenCalledTimes(50);
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      expect(mockPushProvider.sendBatch.mock.calls[0][0]).toHaveLength(50);
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining('preference lookup failed for 100 of 150'),
       );
@@ -1539,6 +1567,376 @@ describe('NotificationService', () => {
       ).not.toHaveBeenCalled();
       expect(mockSettingsRepo.findByUser).not.toHaveBeenCalled();
       expect(mockPushTokenRepo.findByUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      expect(mockPushProvider.sendBatch.mock.calls[0][0]).toHaveLength(200);
+    });
+  });
+
+  describe('notifyMembers per-recipient overrides, summary, and batching', () => {
+    it('applies per-recipient mentioned and withheldPreview overrides, cleans U+FFFC, and returns delivery summary', async () => {
+      stubChapterNotify({
+        userIds: ['u-plain', 'u-mentioned', 'u-withheld', 'u-skipped'],
+        prefs: [{ ...basePreference, user_id: 'u-skipped', is_enabled: false }],
+        settings: [
+          {
+            ...baseSettings,
+            user_id: 'u-mentioned',
+            quiet_hours_start: null,
+            quiet_hours_end: null,
+            status: 'dnd',
+          },
+        ],
+        createManyImpl: echoCreateMany,
+        tokens: tokensFor(['u-plain', 'u-mentioned', 'u-withheld']),
+      });
+
+      const overridesByUser = new Map([
+        ['u-mentioned', { data: { mentioned: true } }],
+        ['u-withheld', { body: 'Forwarded a message\uFFFC' }],
+      ]);
+
+      const result = await service.notifyMembers(
+        'ch-1',
+        ['u-plain', 'u-mentioned', 'u-withheld', 'u-skipped'],
+        {
+          title: 'Sam in #general',
+          body: 'Original preview',
+          category: 'events',
+          priority: 'NORMAL',
+          chatMessageId: 'msg-1',
+          data: { target: { screen: 'chat', channelId: 'c-1' } },
+        },
+        { overridesByUser },
+      );
+
+      expect(result).toEqual({
+        insertedUserIds: ['u-plain', 'u-mentioned', 'u-withheld'],
+        preferenceSkippedUserIds: ['u-skipped'],
+        failedUserIds: [],
+        failedChunks: [],
+      });
+
+      expect(mockNotificationRepo.createMany).toHaveBeenCalledWith([
+        expect.objectContaining({
+          user_id: 'u-plain',
+          body: 'Original preview',
+          chat_message_id: 'msg-1',
+          data: {
+            target: { screen: 'chat', channelId: 'c-1' },
+            priority: 'NORMAL',
+          },
+        }),
+        expect.objectContaining({
+          user_id: 'u-mentioned',
+          body: 'Original preview',
+          data: {
+            target: { screen: 'chat', channelId: 'c-1' },
+            mentioned: true,
+            priority: 'SILENT',
+            quieted: true,
+          },
+        }),
+        expect.objectContaining({
+          user_id: 'u-withheld',
+          body: 'Forwarded a message',
+          data: {
+            target: { screen: 'chat', channelId: 'c-1' },
+            priority: 'NORMAL',
+          },
+        }),
+      ]);
+
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).toHaveBeenCalledTimes(1);
+      const [entries] = mockPushProvider.sendBatch.mock.calls[0];
+      expect(entries).toHaveLength(3);
+      expect(entries[1].payload).toMatchObject({
+        priority: 'SILENT',
+        data: expect.objectContaining({
+          mentioned: true,
+          notificationId: 'n-u-mentioned',
+          chapterId: 'ch-1',
+          messageId: 'msg-1',
+        }),
+      });
+      expect(entries[2].payload).toMatchObject({
+        body: 'Forwarded a message',
+        data: expect.objectContaining({
+          notificationId: 'n-u-withheld',
+          chapterId: 'ch-1',
+          messageId: 'msg-1',
+        }),
+      });
+    });
+
+    it('drops rows silently with no pushes or errors when notifications_skip_deleted_message returns empty', async () => {
+      stubChapterNotify({
+        userIds: ['u-1', 'u-2'],
+        created: [],
+      });
+
+      const result = await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Sam in #general',
+        body: 'deleted message',
+        category: 'chat',
+        chatMessageId: 'msg-deleted',
+      });
+
+      expect(result).toEqual({
+        insertedUserIds: [],
+        preferenceSkippedUserIds: [],
+        failedUserIds: [],
+        failedChunks: [],
+      });
+      expect(mockPushTokenRepo.findByUserIds).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendBatch).not.toHaveBeenCalled();
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+    });
+
+    it('deduplicates invalid tokens returned by sendBatch before pruning', async () => {
+      stubChapterNotify({
+        userIds: ['u-1', 'u-2'],
+        createManyImpl: echoCreateMany,
+        tokens: tokensFor(['u-1', 'u-2']),
+      });
+      mockPushProvider.sendBatch.mockResolvedValue({
+        invalidTokens: [
+          'ExponentPushToken[dead-1]',
+          'ExponentPushToken[dead-1]',
+          'ExponentPushToken[dead-2]',
+        ],
+      });
+      mockPushTokenRepo.deleteByToken.mockResolvedValue(undefined);
+
+      await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Hi',
+        body: 'There',
+      });
+
+      expect(mockPushTokenRepo.deleteByToken).toHaveBeenCalledTimes(2);
+      expect(mockPushTokenRepo.deleteByToken).toHaveBeenCalledWith(
+        'ExponentPushToken[dead-1]',
+      );
+      expect(mockPushTokenRepo.deleteByToken).toHaveBeenCalledWith(
+        'ExponentPushToken[dead-2]',
+      );
+    });
+
+    it('never rejects notifyMembers when sendBatch throws after in-app rows commit', async () => {
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      stubChapterNotify({
+        userIds: ['u-1', 'u-2'],
+        createManyImpl: echoCreateMany,
+        tokens: tokensFor(['u-1', 'u-2']),
+      });
+      mockPushProvider.sendBatch.mockRejectedValue(new Error('expo down'));
+
+      const result = await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Hi',
+        body: 'There',
+      });
+
+      expect(result).toEqual({
+        insertedUserIds: ['u-1', 'u-2'],
+        preferenceSkippedUserIds: [],
+        failedUserIds: [],
+        failedChunks: [],
+      });
+      errorSpy.mockRestore();
+    });
+
+    it('records failedChunks with chunk count and cause when an insert chunk fails', async () => {
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const cause = new Error('insert timeout');
+      stubChapterNotify({
+        userIds: ['u-1', 'u-2'],
+        createManyImpl: () => Promise.reject(cause),
+      });
+
+      const result = await service.notifyMembers('ch-1', ['u-1', 'u-2'], {
+        title: 'Hi',
+        body: 'There',
+        category: 'chat',
+      });
+
+      expect(result).toEqual({
+        insertedUserIds: [],
+        preferenceSkippedUserIds: [],
+        failedUserIds: ['u-1', 'u-2'],
+        failedChunks: [{ count: 2, cause }],
+      });
+      errorSpy.mockRestore();
+      warnSpy.mockRestore();
+    });
+
+    it('benchmark: 150-recipient (180-token) fan-out drops DB calls from 600+ to <15 and Expo HTTP calls from 150 to 2', async () => {
+      const recipients = Array.from({ length: 150 }, (_, i) => `u-${i}`);
+      const allTokens: PushToken[] = [];
+      const tokensByUserId = new Map<string, PushToken[]>();
+      for (let i = 0; i < recipients.length; i++) {
+        const userId = recipients[i];
+        const userTokens: PushToken[] = [
+          {
+            ...basePushToken,
+            id: `pt-${i}-a`,
+            user_id: userId,
+            token: `ExponentPushToken[user-${i}-a]`,
+          },
+        ];
+        if (i < 30) {
+          userTokens.push({
+            ...basePushToken,
+            id: `pt-${i}-b`,
+            user_id: userId,
+            token: `ExponentPushToken[user-${i}-b]`,
+          });
+        }
+        tokensByUserId.set(userId, userTokens);
+        allTokens.push(...userTokens);
+      }
+      expect(allTokens).toHaveLength(180);
+
+      // Stub a real ExpoPushProvider with a 100-message chunker and a counted
+      // `sendPushNotificationsAsync` transport so we measure actual Expo HTTP calls.
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined);
+      const expoProvider = new ExpoPushProvider();
+      const sendPushNotificationsAsync = jest.fn(async (chunk: unknown[]) =>
+        chunk.map((_, idx) => ({ status: 'ok' as const, id: `ticket-${idx}` })),
+      );
+      const chunkPushNotifications = jest.fn((messages: unknown[]) => {
+        const chunks: unknown[][] = [];
+        for (let i = 0; i < messages.length; i += 100) {
+          chunks.push(messages.slice(i, i + 100));
+        }
+        return chunks;
+      });
+      (
+        expoProvider as unknown as {
+          expo: {
+            chunkPushNotifications: typeof chunkPushNotifications;
+            sendPushNotificationsAsync: typeof sendPushNotificationsAsync;
+          };
+        }
+      ).expo = { chunkPushNotifications, sendPushNotificationsAsync };
+
+      const benchService = new NotificationService(
+        mockNotificationRepo,
+        mockPushTokenRepo,
+        mockPreferenceRepo,
+        mockSettingsRepo,
+        mockMemberRepo,
+        expoProvider,
+        { listBlockedUserIds } as unknown as ChatBlockService,
+      );
+
+      // --- Baseline: sequential notifyUser per recipient ---
+      mockPreferenceRepo.findByUserChapterCategory.mockResolvedValue(null);
+      mockSettingsRepo.findByUser.mockResolvedValue(null);
+      mockNotificationRepo.create.mockImplementation(async (row) => ({
+        ...baseNotification,
+        id: `n-${row.user_id}`,
+        user_id: row.user_id ?? 'u',
+      }));
+      mockPushTokenRepo.findByUser.mockImplementation(
+        async (userId) => tokensByUserId.get(userId) ?? [],
+      );
+
+      for (const userId of recipients) {
+        await benchService.notifyUser(userId, 'ch-1', {
+          title: 'Event starting soon',
+          body: 'Chapter meeting in 1 hour',
+          category: 'events',
+        });
+      }
+
+      const baselineCounts = {
+        preferenceRepo:
+          mockPreferenceRepo.findByUserChapterCategory.mock.calls.length +
+          mockPreferenceRepo.findByUsersChapterCategory.mock.calls.length,
+        settingsRepo:
+          mockSettingsRepo.findByUser.mock.calls.length +
+          mockSettingsRepo.findByUserIds.mock.calls.length,
+        notificationRepo:
+          mockNotificationRepo.create.mock.calls.length +
+          mockNotificationRepo.createMany.mock.calls.length,
+        pushTokenRepo:
+          mockPushTokenRepo.findByUser.mock.calls.length +
+          mockPushTokenRepo.findByUserIds.mock.calls.length,
+        expoHttpCalls: sendPushNotificationsAsync.mock.calls.length,
+      };
+      const baselineDbCalls =
+        baselineCounts.preferenceRepo +
+        baselineCounts.settingsRepo +
+        baselineCounts.notificationRepo +
+        baselineCounts.pushTokenRepo;
+
+      expect(baselineCounts).toEqual({
+        preferenceRepo: 150,
+        settingsRepo: 150,
+        notificationRepo: 150,
+        pushTokenRepo: 150,
+        expoHttpCalls: 150,
+      });
+      expect(baselineDbCalls).toBe(600);
+
+      // --- Post-fix: batched notifyMembers + ExpoPushProvider.sendBatch ---
+      jest.clearAllMocks();
+      mockPreferenceRepo.findByUsersChapterCategory.mockResolvedValue([]);
+      mockSettingsRepo.findByUserIds.mockResolvedValue([]);
+      mockNotificationRepo.createMany.mockImplementation(echoCreateMany);
+      mockPushTokenRepo.findByUserIds.mockImplementation(async (ids) =>
+        ids.flatMap((id) => tokensByUserId.get(id) ?? []),
+      );
+
+      const summary = await benchService.notifyMembers('ch-1', recipients, {
+        title: 'Event starting soon',
+        body: 'Chapter meeting in 1 hour',
+        category: 'events',
+      });
+
+      const postFixCounts = {
+        preferenceRepo:
+          mockPreferenceRepo.findByUserChapterCategory.mock.calls.length +
+          mockPreferenceRepo.findByUsersChapterCategory.mock.calls.length,
+        settingsRepo:
+          mockSettingsRepo.findByUser.mock.calls.length +
+          mockSettingsRepo.findByUserIds.mock.calls.length,
+        notificationRepo:
+          mockNotificationRepo.create.mock.calls.length +
+          mockNotificationRepo.createMany.mock.calls.length,
+        pushTokenRepo:
+          mockPushTokenRepo.findByUser.mock.calls.length +
+          mockPushTokenRepo.findByUserIds.mock.calls.length,
+        expoHttpCalls: sendPushNotificationsAsync.mock.calls.length,
+      };
+      const postFixDbCalls =
+        postFixCounts.preferenceRepo +
+        postFixCounts.settingsRepo +
+        postFixCounts.notificationRepo +
+        postFixCounts.pushTokenRepo;
+
+      expect(summary.insertedUserIds).toHaveLength(150);
+      expect(postFixCounts).toEqual({
+        preferenceRepo: 2,
+        settingsRepo: 2,
+        notificationRepo: 2,
+        pushTokenRepo: 2,
+        expoHttpCalls: 2,
+      });
+      expect(postFixDbCalls).toBe(8);
+      expect(postFixDbCalls).toBeLessThan(15);
+
+      logSpy.mockRestore();
     });
   });
 

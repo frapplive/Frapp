@@ -246,4 +246,78 @@ describe("ChatRealtimeManager — SUBSCRIBED means streaming (#5022)", () => {
       "reported after",
     ]);
   });
+
+  test("cold open skips backfill when inbox is streaming and no message lands before channel starts streaming", async () => {
+    const backfill = vi.fn(async (channelId: string) =>
+      server.rows.filter((r) => r.channel_id === channelId),
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    chatRealtime.destroy();
+    chatRealtime.configure({
+      queryClient,
+      supabase: server.supabase,
+      backfill,
+      onMessageActivity: activity,
+    });
+    await flush();
+
+    server.join(INBOX_TOPIC);
+    server.startStreaming(INBOX_TOPIC);
+    await flush();
+
+    const read = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    await flush();
+    const topic = "chat:channel:c1";
+    server.join(topic);
+    server.startStreaming(topic);
+    await flush();
+
+    read.complete(null);
+    await flush();
+
+    expect(backfill).not.toHaveBeenCalled();
+
+    // Messages arriving after streaming starts are delivered live.
+    server.insert(message("after", "c1"));
+    await flush();
+    const cache = queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"));
+    expect(Object.keys(cache?.byId ?? {})).toEqual(["after"]);
+  });
+
+  test("cold open runs gap-recovery backfill when a message lands on the streaming inbox before the channel starts streaming", async () => {
+    const backfill = vi.fn(async (channelId: string) =>
+      server.rows.filter((r) => r.channel_id === channelId),
+    ) as ReturnType<typeof vi.fn> & BackfillFetcher;
+    chatRealtime.destroy();
+    chatRealtime.configure({
+      queryClient,
+      supabase: server.supabase,
+      backfill,
+      onMessageActivity: activity,
+    });
+    await flush();
+
+    server.join(INBOX_TOPIC);
+    server.startStreaming(INBOX_TOPIC);
+    await flush();
+
+    const read = chatRealtime.beginNewestRead("c1");
+    chatRealtime.subscribe("c1");
+    await flush();
+    const topic = "chat:channel:c1";
+    server.join(topic);
+    await flush();
+
+    // A message lands after beginNewestRead and before c1's stream is live.
+    server.insert(message("in-the-gap", "c1"));
+    server.startStreaming(topic);
+    await flush();
+
+    read.complete(null);
+    await flush();
+
+    expect(backfill).toHaveBeenCalledTimes(1);
+    const cache = queryClient.getQueryData<ChannelCache>(chatMessagesKey("c1"));
+    expect(Object.keys(cache?.byId ?? {})).toEqual(["in-the-gap"]);
+  });
 });

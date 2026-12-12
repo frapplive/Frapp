@@ -130,6 +130,7 @@ vi.mock("@repo/chat-core/realtime-manager", () => ({
   chatRealtime: {
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
+    beginNewestRead: vi.fn(() => ({ complete: vi.fn(), fail: vi.fn() })),
     subscribeStatus: mocks.subscribeStatus,
     getTypingUsers: mocks.getTypingUsers,
     isUnavailable: mocks.isUnavailable,

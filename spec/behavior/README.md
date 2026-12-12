@@ -153,12 +153,12 @@ Writes that reach people outside the chapter also have a rolling 24-hour ceiling
 
 ### School-email codes
 
-The one-time code that proves a school address (#5929, [`school-layer.md`](../architecture/school-layer.md) § 2.2) has its own ceilings, per mailbox, per IP and per account, over a rolling hour. The database counts and writes under a lock on each (`start_school_email_verification`), so they hold across API replicas, and the numbers live in `@repo/validation`'s `school-verification.ts`, which the API passes to it. The IP is stored as an unkeyed hash, which keeps the raw address out of the table but isn't anonymous: anyone with the table could work an IPv4 address back out. Code rows older than a day are deleted when the next code is asked for, by anyone; nothing deletes them on a schedule.
+The one-time code that proves a school address (#5929, [`school-layer.md`](../architecture/school-layer.md) § 2.2) has its own ceilings, per mailbox, per IP and per account, over a rolling hour. The database counts and writes under a lock on each (`start_school_email_verification`), so they hold across API replicas, and the numbers live in `@repo/validation`'s `school-verification.ts`, which the API passes to it. The IP is stored as an unkeyed hash (an IPv6 address reduced to its `/64`, matching the general throttler), which keeps the raw address out of the table but isn't anonymous: anyone with the table could work an IPv4 address back out. Code rows older than a day are deleted when the next code is asked for, by anyone; nothing deletes them on a schedule.
 
 | What | Ceiling | Refusal |
 | --- | --- | --- |
 | Codes to one mailbox, from any account (a `+tag` counts as the same mailbox) | 5 an hour | `429 school.code.rate_limited` |
-| Codes from one IP, across accounts and addresses | 20 an hour (a campus network shares one) | `429 school.code.rate_limited` |
+| Codes from one IP (an IPv6 address by its `/64`), across accounts and addresses | 20 an hour (a campus network behind one IPv4 address or one `/64` shares a count) | `429 school.code.rate_limited` |
 | Codes one account asks for, across addresses and schools | 10 an hour | `429 school.code.rate_limited` |
 | Another code from the same account to the same school | one a minute | `429 school.code.cooldown` |
 | Wrong tries on one code | 5, then the code stops working | `429 school.code.too_many_attempts` |

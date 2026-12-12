@@ -318,6 +318,29 @@ function asEcho(row: RawChatMessage): RawChatMessage {
   return echo;
 }
 
+export interface NewestReadHandle {
+  complete: (newestMessageId: string | null) => void;
+  fail: () => void;
+}
+
+interface NewestReadState {
+  seq: number;
+  status: "in-flight" | "completed";
+  inboxLive: boolean;
+  inboxEpoch: number;
+  activityEpoch: number;
+  startedWhileLive: boolean;
+  subscribedDuringRead: boolean;
+  subscribedInboxLive: boolean;
+  subscribedInboxEpoch: number;
+  subscribedActivityEpoch: number;
+}
+
+interface CleanExitWitness {
+  inboxEpoch: number;
+  activityEpoch: number;
+}
+
 interface PerChannelState {
   channelId: string;
   refCount: number;
@@ -332,6 +355,12 @@ interface PerChannelState {
    * thread is opened again.
    */
   status: "joining" | "live" | "reconnecting" | "unavailable";
+  /**
+   * True until this subscription's first `SUBSCRIBED` or first disconnect /
+   * reopen. Only a clean first join may skip backfill via `beginNewestRead`
+   * coordination or a clean-exit witness.
+   */
+  initialJoin: boolean;
   /**
    * The thread may hold rows changed while nothing here was listening, so the
    * next join's backfill reads the held rows again too (#6862, `refreshHeld`).
@@ -468,6 +497,23 @@ class ChatRealtimeManager {
   private inboxChannel: RealtimeChannel | null = null;
   private inboxAttachSeq = 0;
   private inboxLive = false;
+  /**
+   * Increments whenever `INBOX_TOPIC` disconnects, reopens, rejoins, or
+   * `resume()` runs, invalidating any zero-gap witness captured before that.
+   */
+  private inboxEpoch = 0;
+  /**
+   * Per-channel counter incremented on every non-imported `INSERT` or `UPDATE`
+   * handled by `INBOX_TOPIC`.
+   */
+  private channelActivityEpoch = new Map<string, number>();
+  /** In-flight or just-completed newest-page reads, keyed by channel id. */
+  private newestReads = new Map<string, NewestReadState>();
+  private newestReadSeq = 0;
+  /** Clean-exit witnesses recorded when a live channel detaches while inbox is live. */
+  private cleanExitWitnesses = new Map<string, CleanExitWitness>();
+  /** Last message id written to `lastSeen` by a live `INSERT` echo per channel. */
+  private liveLastSeen = new Map<string, string>();
   /**
    * Set by the first SUBSCRIBED or the first failure, whichever comes first:
    * every SUBSCRIBED after either follows a gap and owes a resync.
@@ -621,6 +667,11 @@ class ChatRealtimeManager {
       this.inboxChannel = null;
     }
     this.inboxLive = false;
+    this.inboxEpoch = 0;
+    this.channelActivityEpoch.clear();
+    this.newestReads.clear();
+    this.cleanExitWitnesses.clear();
+    this.liveLastSeen.clear();
     this.inboxOwesResync = false;
     this.viewerBound = false;
     this.inboxBackoffStep = 0;
@@ -647,6 +698,7 @@ class ChatRealtimeManager {
       refCount: 1,
       channel: null,
       status: "joining",
+      initialJoin: true,
       backoffStep: 0,
       retryTimer: null,
       typingUsers: new Map(),
@@ -671,11 +723,84 @@ class ChatRealtimeManager {
     this.emitStatus();
   }
 
+  /**
+   * Coordinates an opening newest-page read (`pager.readNewest`) with the
+   * channel's initial `SUBSCRIBED` event so a cold open that stays gap-free
+   * under a continuously live `INBOX_TOPIC` skips the redundant REST backfill.
+   */
+  beginNewestRead(channelId: string): NewestReadHandle {
+    this.cleanExitWitnesses.delete(channelId);
+    const seq = (this.newestReadSeq += 1);
+    const read: NewestReadState = {
+      seq,
+      status: "in-flight",
+      inboxLive: this.inboxLive,
+      inboxEpoch: this.inboxEpoch,
+      activityEpoch: this.channelActivityEpoch.get(channelId) ?? 0,
+      startedWhileLive: this.channels.get(channelId)?.status === "live",
+      subscribedDuringRead: false,
+      subscribedInboxLive: false,
+      subscribedInboxEpoch: 0,
+      subscribedActivityEpoch: 0,
+    };
+    this.newestReads.set(channelId, read);
+    let settled = false;
+
+    return {
+      complete: (newestMessageId: string | null) => {
+        if (settled) return;
+        settled = true;
+        this.advanceLastSeen(channelId, newestMessageId);
+        const state = this.channels.get(channelId);
+        if (state) state.heldUnseen = false;
+
+        if (this.newestReads.get(channelId) !== read) return;
+        if (read.startedWhileLive) {
+          this.newestReads.delete(channelId);
+          return;
+        }
+        if (read.subscribedDuringRead) {
+          this.newestReads.delete(channelId);
+          if (!state || state.status !== "live") return;
+          const zeroGap =
+            read.inboxLive &&
+            read.subscribedInboxLive &&
+            read.subscribedInboxEpoch === read.inboxEpoch &&
+            read.subscribedActivityEpoch === read.activityEpoch;
+          if (!zeroGap) {
+            void this.runBackfill(channelId, { held: false });
+          }
+          return;
+        }
+        read.status = "completed";
+      },
+      fail: () => {
+        if (settled) return;
+        settled = true;
+        if (this.newestReads.get(channelId) !== read) return;
+        this.newestReads.delete(channelId);
+        if (read.startedWhileLive || !read.subscribedDuringRead) return;
+        const state = this.channels.get(channelId);
+        if (state && state.status === "live") {
+          void this.runBackfill(channelId, { held: false });
+        }
+      },
+    };
+  }
+
   unsubscribe(channelId: string): void {
     const state = this.channels.get(channelId);
     if (!state) return;
     state.refCount -= 1;
     if (state.refCount > 0) return;
+    if (state.status === "live" && this.inboxLive) {
+      this.cleanExitWitnesses.set(channelId, {
+        inboxEpoch: this.inboxEpoch,
+        activityEpoch: this.channelActivityEpoch.get(channelId) ?? 0,
+      });
+    } else {
+      this.cleanExitWitnesses.delete(channelId);
+    }
     if (state.retryTimer) clearTimeout(state.retryTimer);
     if (state.channel) void this.ctx?.supabase.removeChannel(state.channel);
     this.channels.delete(channelId);
@@ -714,6 +839,7 @@ class ChatRealtimeManager {
    */
   resume(): void {
     if (!this.ctx || this.offline) return;
+    this.inboxEpoch += 1;
     const realtime = this.ctx.supabase.realtime;
     // A socket known to be down rejoins every channel, and each rejoin reads
     // its held rows; reading them here too would be the same read twice.
@@ -731,6 +857,7 @@ class ChatRealtimeManager {
       // A refused join isn't something coming back to the app fixes (#5765).
       else if (state.status !== "unavailable") {
         // The app was away, whether or not this channel ever joined.
+        state.initialJoin = false;
         state.heldUnseen = true;
         this.reopenChannel(state);
       }
@@ -916,6 +1043,8 @@ class ChatRealtimeManager {
     for (const state of this.channels.values()) {
       // Refused for access, not for the network (#5765).
       if (state.status === "unavailable") continue;
+      state.initialJoin = false;
+      state.heldUnseen = true;
       this.reopenChannel(state);
     }
     // Its SUBSCRIBED reports the resync that catches the channel summaries up
@@ -996,6 +1125,31 @@ class ChatRealtimeManager {
       // Storage unavailable. This session's copy (`lastSeen`) still holds the
       // cursor; after a restart the next backfill reads the newest page.
     }
+  }
+
+  /**
+   * Advances `lastSeen` for `channelId` without moving backward behind a
+   * newer live `INSERT` echo that already landed in this session.
+   */
+  private advanceLastSeen(channelId: string, messageId: string | null): void {
+    const current = this.readLastSeen(channelId);
+    const liveId = this.liveLastSeen.get(channelId);
+    if (current && liveId === current) {
+      if (!messageId || messageId === current) return;
+      const cache = this.ctx?.queryClient.getQueryData<ChannelCache>(
+        chatMessagesKey(channelId),
+      );
+      const currentRow = cache?.byId[current];
+      const nextRow = cache?.byId[messageId];
+      if (
+        !currentRow ||
+        !nextRow ||
+        compareInstants(nextRow.created_at, currentRow.created_at) <= 0
+      ) {
+        return;
+      }
+    }
+    this.writeLastSeen(channelId, messageId);
   }
 
   /**
@@ -1197,7 +1351,10 @@ class ChatRealtimeManager {
           this.patchCache(state.channelId, (cache) =>
             mergeServerRow(cache, echo),
           );
-          if (!isUpdate) this.writeLastSeen(state.channelId, next.id);
+          if (!isUpdate) {
+            this.liveLastSeen.set(state.channelId, next.id);
+            this.writeLastSeen(state.channelId, next.id);
+          }
           return;
         }
         // DELETE — default replica identity gives us only `old.id`, so we
@@ -1240,6 +1397,8 @@ class ChatRealtimeManager {
       // reconnect against the channel that superseded it.
       if (state.channel !== channel) return;
       if (subscribeStatus === "SUBSCRIBED") {
+        const wasInitialJoin = state.initialJoin;
+        state.initialJoin = false;
         state.status = "live";
         state.backoffStep = 0;
         state.firstRefusedAt = null;
@@ -1249,13 +1408,16 @@ class ChatRealtimeManager {
           state.retryTimer = null;
         }
         this.trackViewer(channel);
-        // Single gate for backfill — runs on both the initial join's first
-        // SUBSCRIBED and every subsequent SUBSCRIBED after reconnect. A
-        // rejoin, or a thread opened onto rows it already held, also reads
-        // those rows again.
-        const held = state.heldUnseen;
+        const held = !wasInitialJoin || state.heldUnseen;
         state.heldUnseen = true;
-        void this.runBackfill(state.channelId, { held });
+        if (wasInitialJoin) {
+          const skip = this.handleInitialSubscribed(state.channelId);
+          if (!skip) {
+            void this.runBackfill(state.channelId, { held });
+          }
+        } else {
+          void this.runBackfill(state.channelId, { held });
+        }
         this.emitStatus();
       } else if (
         subscribeStatus === "CHANNEL_ERROR" &&
@@ -1268,6 +1430,8 @@ class ChatRealtimeManager {
         subscribeStatus === "TIMED_OUT" ||
         subscribeStatus === "CLOSED"
       ) {
+        state.initialJoin = false;
+        state.heldUnseen = true;
         state.status = "reconnecting";
         this.scheduleReconnect(state);
         this.emitStatus();
@@ -1314,6 +1478,8 @@ class ChatRealtimeManager {
       state.retryTimer = null;
     }
     state.channel = null;
+    state.initialJoin = false;
+    state.heldUnseen = true;
     state.status = "unavailable";
     state.backoffStep = 0;
     state.typingUsers.clear();
@@ -1580,11 +1746,58 @@ class ChatRealtimeManager {
    * realtime-resilience skill), take a ticket so overlapping reopens can't
    * interleave, and contain any failure in the backoff.
    */
+  /**
+   * Decides whether an initial `SUBSCRIBED` can skip `runBackfill` (or defer
+   * it to an in-flight `beginNewestRead` completion). Returns `true` when
+   * `SUBSCRIBED` should not fire `runBackfill` now.
+   */
+  private handleInitialSubscribed(channelId: string): boolean {
+    const read = this.newestReads.get(channelId);
+    if (read) {
+      if (read.startedWhileLive) {
+        this.newestReads.delete(channelId);
+        return true;
+      }
+      if (read.status === "in-flight") {
+        read.subscribedDuringRead = true;
+        read.subscribedInboxLive = this.inboxLive;
+        read.subscribedInboxEpoch = this.inboxEpoch;
+        read.subscribedActivityEpoch =
+          this.channelActivityEpoch.get(channelId) ?? 0;
+        return true;
+      }
+      this.newestReads.delete(channelId);
+      const zeroGap =
+        read.inboxLive &&
+        this.inboxLive &&
+        this.inboxEpoch === read.inboxEpoch &&
+        (this.channelActivityEpoch.get(channelId) ?? 0) === read.activityEpoch;
+      return zeroGap;
+    }
+
+    const witness = this.cleanExitWitnesses.get(channelId);
+    if (!witness) return false;
+    this.cleanExitWitnesses.delete(channelId);
+    return (
+      this.inboxLive &&
+      this.inboxEpoch === witness.inboxEpoch &&
+      (this.channelActivityEpoch.get(channelId) ?? 0) === witness.activityEpoch
+    );
+  }
+
+  private bumpChannelActivity(channelId: string): void {
+    this.channelActivityEpoch.set(
+      channelId,
+      (this.channelActivityEpoch.get(channelId) ?? 0) + 1,
+    );
+  }
+
   private async attachInboxChannel(): Promise<void> {
     if (!this.ctx) return;
     const seq = (this.inboxAttachSeq += 1);
     this.inboxChannel = null;
     this.inboxLive = false;
+    this.inboxEpoch += 1;
     try {
       if (this.isTopicOccupied(INBOX_TOPIC)) {
         await this.releaseTopic(INBOX_TOPIC);
@@ -1615,6 +1828,7 @@ class ChatRealtimeManager {
         // RLS already keeps archive rows off the wire (see the per-channel
         // handler); an import is not traffic anyone should be told about.
         if (row.kind === "imported") return;
+        this.bumpChannelActivity(row.channel_id);
         this.reportActivity({
           type: "message",
           channelId: row.channel_id,
@@ -1628,6 +1842,7 @@ class ChatRealtimeManager {
       (payload: RealtimePostgresChangesPayload<RawChatMessage>) => {
         const row = payload.new as RawChatMessage | undefined;
         if (!row?.channel_id || !row.id || row.kind === "imported") return;
+        this.bumpChannelActivity(row.channel_id);
         // An edit or a soft delete can change a channel's latest line and its
         // unread count (#4442). Default replica identity sends no `old`, so an
         // UPDATE can't say what changed: any UPDATE of an edited or deleted row
@@ -1650,6 +1865,7 @@ class ChatRealtimeManager {
       if (this.inboxChannel !== channel) return;
       if (status === "SUBSCRIBED") {
         this.inboxLive = true;
+        if (this.inboxOwesResync) this.inboxEpoch += 1;
         this.inboxBackoffStep = 0;
         if (this.inboxRetryTimer) {
           clearTimeout(this.inboxRetryTimer);
@@ -1669,6 +1885,7 @@ class ChatRealtimeManager {
         status === "CLOSED"
       ) {
         this.inboxLive = false;
+        this.inboxEpoch += 1;
         this.inboxOwesResync = true;
         this.scheduleInboxReconnect();
       }
@@ -1870,43 +2087,117 @@ class ChatRealtimeManager {
   }
 
   /**
-   * `held` also reads the rows the thread already holds again (`refreshHeld`):
-   * for a client that may not have been live (`resume()`, a rejoin), never for
-   * a poll tick.
+   * `held` also refreshes edits and deletes on rows the thread already holds
+   * (`resume()`, a rejoin, a dirty warm switch), never for a poll tick or
+   * cold-open gap recovery. When the cache holds rows, `held` collapses both
+   * gap recovery and held-row refresh into a single newest-page request.
    */
   private async runBackfill(
     channelId: string,
     options: { held?: boolean } = {},
   ): Promise<void> {
-    const newestRead = await this.mergeBackfill(channelId);
-    // A backfill that read the newest page merged every row of it already
-    // (`mergeSincePage`, which keeps a newer held row the same way).
-    if (options.held && !newestRead) await this.refreshHeld(channelId);
+    if (options.held && this.holdsRows(channelId)) {
+      await this.mergeHeldBackfill(channelId);
+      return;
+    }
+    await this.mergeBackfill(channelId);
   }
 
   /**
-   * An edit or a delete made while this client wasn't live never arrives: its
-   * echo is gone, and the backfill reads only rows newer than the cursor. So
-   * the thread stayed as it was, a deleted message still in it, until it was
-   * read from scratch (#6862). This reads the newest page and folds it into
-   * the rows the thread holds (`mergeHeldPage`): only a row now deleted or
-   * edited since changes, no row is added, the cursor doesn't move, and a
-   * thread that holds nothing isn't read. A held message older than that page
-   * keeps its old state until its own page is read.
+   * Single-request backfill for a channel with cached rows when edits/deletes
+   * on held rows may also have been missed (#6862). Reads one newest page
+   * (`limit: FIRST_PAGE_LIMIT`):
+   * - If `since` is in the page, merges rows newer than `since` without
+   *   trimming older history and folds rows at or older than `since` through
+   *   `mergeHeldPage`.
+   * - If `since` is absent and the page is short, `since` was purged: drops
+   *   the cursor (unless replaced by a live row), calls `dropPurged`, and
+   *   merges the remaining rows.
+   * - If `since` is absent and the page is full, merges with `mergeSincePage`
+   *   at `FIRST_PAGE_LIMIT` so holes trim as before.
    */
-  private async refreshHeld(channelId: string): Promise<void> {
+  private async mergeHeldBackfill(channelId: string): Promise<void> {
     const ctx = this.ctx;
-    if (!ctx || !this.holdsRows(channelId)) return;
-    const key = chatMessagesKey(channelId);
+    if (!ctx) return;
+    const since = this.readLastSeen(channelId);
+    if (!since) {
+      await this.mergeBackfill(channelId);
+      return;
+    }
     try {
       const rows = await ctx.backfill(channelId, { limit: FIRST_PAGE_LIMIT });
-      if (this.ctx !== ctx || rows.length === 0) return;
-      ctx.queryClient.setQueryData<ChannelCache>(key, (cache) =>
-        cache ? mergeHeldPage(cache, rows) : cache,
+      if (this.ctx !== ctx) return;
+
+      const sinceIdx = rows.findIndex((row) => row.id === since);
+      if (sinceIdx !== -1) {
+        const sinceRow = rows[sinceIdx]!;
+        const newer: RawChatMessage[] = [];
+        const olderOrEqual: RawChatMessage[] = [];
+        for (let i = 0; i < rows.length; i += 1) {
+          const row = rows[i]!;
+          if (i === sinceIdx) {
+            olderOrEqual.push(row);
+            continue;
+          }
+          const cmp = compareInstants(row.created_at, sinceRow.created_at);
+          if (cmp > 0 || (cmp === 0 && i < sinceIdx)) {
+            newer.push(row);
+          } else {
+            olderOrEqual.push(row);
+          }
+        }
+        ctx.queryClient.setQueryData<ChannelCache>(
+          chatMessagesKey(channelId),
+          (cache) => {
+            if (!cache) return cache;
+            const afterHeld = mergeHeldPage(cache, olderOrEqual);
+            if (newer.length === 0) return afterHeld;
+            return mergeSincePage(afterHeld, newer, Number.POSITIVE_INFINITY);
+          },
+        );
+        if (rows.length > 0) this.settleNotices(channelId, rows);
+        const newestId = this.newestRowId(newer);
+        if (newestId) this.advanceLastSeen(channelId, newestId);
+        return;
+      }
+
+      // `since` is absent from the newest page.
+      if (rows.length < FIRST_PAGE_LIMIT) {
+        if (this.readLastSeen(channelId) === since) {
+          this.writeLastSeen(channelId, null);
+        }
+        this.dropPurged(channelId, since, rows);
+        if (rows.length === 0) return;
+        this.patchCache(channelId, (cache) =>
+          mergeSincePage(cache, rows, FIRST_PAGE_LIMIT),
+        );
+        this.settleNotices(channelId, rows);
+        const newestId = this.newestRowId(rows);
+        if (newestId) this.advanceLastSeen(channelId, newestId);
+        return;
+      }
+
+      // Full newest page without `since`: trim older history beyond the page
+      // so a hole does not render as silence.
+      this.patchCache(channelId, (cache) =>
+        mergeSincePage(cache, rows, FIRST_PAGE_LIMIT),
       );
+      this.settleNotices(channelId, rows);
+      const newestId = this.newestRowId(rows);
+      if (newestId) this.advanceLastSeen(channelId, newestId);
     } catch {
       // Non-fatal, like the backfill: the next return or rejoin reads again.
     }
+  }
+
+  private newestRowId(rows: readonly RawChatMessage[]): string | null {
+    let newest: RawChatMessage | null = null;
+    for (const row of rows) {
+      if (!newest || compareInstants(row.created_at, newest.created_at) > 0) {
+        newest = row;
+      }
+    }
+    return newest?.id ?? null;
   }
 
   /** Whether the thread's cache holds any row. False before `configure`. */
