@@ -130,6 +130,8 @@ type LinkButtonProps = {
    * unread): it stays where it is, greyed, and a press does nothing.
    */
   disabled?: boolean;
+  /** What a press does, for a screen reader, where the label doesn't say. */
+  hint?: string;
 };
 
 /**
@@ -142,6 +144,7 @@ export function LinkButton({
   onPress,
   size: role = "label",
   disabled = false,
+  hint,
 }: LinkButtonProps) {
   const accent = useAccent();
   // Inside a screen-wide swipe, a slide that starts on the link is the
@@ -151,6 +154,7 @@ export function LinkButton({
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       hitSlop={LINK_REACH[role]}
