@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
@@ -64,15 +70,11 @@ import {
   useNotificationLevel,
 } from "@repo/hooks";
 import {
-  agendaOfferFor,
   canAddMessageToAgenda,
-  dismissAgendaOffer,
   useChannelMeeting,
-  useDismissedAgendaOffers,
   useMessageToAgenda,
 } from "@repo/hooks/channel-meeting";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { useNowDate } from "@repo/hooks/use-now";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
@@ -420,15 +422,22 @@ export function Conversation({
     meeting,
     toast,
   });
-  const offerDismissed = useDismissedAgendaOffers();
-  const clock = useNowDate();
-  // Only a channel with a meeting follows the clock, so the rest of the
-  // conversations don't redraw their rows as it ticks.
-  const meetingNow = meeting ? clock : null;
   const addToAgenda = useCallback(
     (message: ChatMessage) =>
       addMessageToAgenda(message, copyableText(message)),
     [addMessageToAgenda],
+  );
+  const openMeeting = useCallback(() => setAsked("meeting"), [setAsked]);
+  const agenda = useMemo(
+    () =>
+      meeting
+        ? {
+            meeting,
+            onAdd: addToAgenda,
+            onOpen: openMeeting,
+          }
+        : null,
+    [meeting, addToAgenda, openMeeting],
   );
   const [reporting, setReporting] = useState<string | null>(null);
   const [reminding, setReminding] = useState<string | null>(null);
@@ -716,10 +725,11 @@ export function Conversation({
           }),
         canForward: actions.canForward,
         // The channel's next meeting takes any message that has words and
-        // isn't on its agenda yet, until the meeting is over (#7689).
+        // isn't on its agenda yet, until the meeting is over (#7689). Read
+        // the clock lazily when the menu opens so 30s ticks never rebuild kit.
         canAddToAgenda:
-          !!meetingNow &&
-          canAddMessageToAgenda(meeting, meetingNow, message, copyText),
+          !!meeting &&
+          canAddMessageToAgenda(meeting, new Date(), message, copyText),
         on: {
           ...more.on,
           addToAgenda: () => addToAgenda(message),
@@ -750,7 +760,6 @@ export function Conversation({
     },
     [
       meeting,
-      meetingNow,
       addToAgenda,
       extrasFor,
       startForward,
@@ -864,7 +873,6 @@ export function Conversation({
   const people = useRowPeople({
     channelId,
     messages: chat.messages,
-    byId,
     blockState,
     viewerId,
   });
@@ -898,8 +906,6 @@ export function Conversation({
       discard: (message) => void discard(message.client_message_id),
       openThread: threads ? openThread : null,
       jumpTo,
-      receiptOf: (message) =>
-        message.id === receipt?.messageId ? receipt.status : null,
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
       act:
@@ -908,37 +914,12 @@ export function Conversation({
           : (message, actionType, payload) =>
               void answer(message.id, actionType, payload),
       memberCount: readers,
-      albumOfferOf: (message) =>
-        message.id === albumOffer?.anchorId ? albumOffer.kit : null,
-      agendaOfferOf: (message) => {
-        if (!meeting || !meetingNow) return null;
-        const offer = agendaOfferFor(message, {
-          meeting,
-          viewerId,
-          now: meetingNow,
-          dismissed: offerDismissed,
-        });
-        return offer
-          ? {
-              ...offer,
-              pending: addingFrom === message.id,
-              onAdd: () => addToAgenda(message),
-              onDismiss: () => dismissAgendaOffer(message.id),
-              onOpen: () => setAsked("meeting"),
-            }
-          : null;
-      },
+      agenda,
       flagOf,
     }),
     [
-      meeting,
-      meetingNow,
-      offerDismissed,
-      addingFrom,
-      addToAgenda,
-      setAsked,
+      agenda,
       flagOf,
-      albumOffer,
       viewerId,
       blockState,
       menuOf,
@@ -951,7 +932,6 @@ export function Conversation({
       threads,
       openThread,
       jumpTo,
-      receipt,
       isAuditLog,
       takesAnswers,
       answer,
@@ -1373,6 +1353,10 @@ export function Conversation({
             rows={rows}
             heldCount={thread.heldCount}
             kit={kit}
+            byId={byId}
+            receipt={receipt}
+            albumOffer={albumOffer}
+            addingAgendaId={addingFrom}
             mark={mark}
             onMarkRead={markRead}
             hasOlder={chat.hasOlder}
