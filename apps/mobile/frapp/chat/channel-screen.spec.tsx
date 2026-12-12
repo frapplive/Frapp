@@ -2792,6 +2792,11 @@ describe("a channel on the phone", () => {
       tree!.root
         .findAll(
           (node) =>
+            // The row itself, not the sent message it draws inside it.
+            [
+              (node.type as { name?: string }).name,
+              (node.type as { type?: { name?: string } }).type?.name,
+            ].includes("MessageRow") &&
             node.props.lit === true &&
             (node.props.message as ChatMessage | undefined)?.id !== undefined,
         )

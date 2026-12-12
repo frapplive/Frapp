@@ -33,7 +33,6 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
   resolveAuthorLabel,
-  useChannelMembers,
   useConversationOpenMark,
   useConversationReadCursor,
   useMemberDisplayNames,
@@ -100,6 +99,7 @@ import { useRosterLookups } from "./roster-lookups";
 import { TypingLine } from "./typing-line";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
+import { useReaderCount } from "./reader-count";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
 import {
@@ -334,14 +334,8 @@ function Conversation({
     actionError,
     clearActionError,
   } = chat;
-  // Who can read the conversation, for a poll's "24 of 47 voted": a
-  // channel's readers, a direct conversation's own people, as on web.
-  const members = useChannelMembers(channel.id, { enabled: !direct });
-  const memberCount = direct
-    ? (channel.member_ids?.length ?? null)
-    : members.data
-      ? (members.data as unknown[]).length
-      : null;
+  // Who can read the conversation, for a poll's "24 of 47 voted".
+  const memberCount = useReaderCount(channel);
 
   // A reaction the server refused is already rolled back by chat-core; say
   // so once, then clear it so the next refusal is heard too.

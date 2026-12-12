@@ -89,6 +89,7 @@ import type { BlockState } from "@repo/chat-core/blocks";
 import { TASK_ACTION_LABELS } from "@repo/hooks";
 import {
   CHAT_CARD_WORDS,
+  MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   MINUTES_CARD_WORDS,
   minutesCardLine,
@@ -857,6 +858,59 @@ describe("a card in the row", () => {
     expect(row!.props.accessibilityLabel).toBeUndefined();
     expect(row!.props.accessibilityActions).toBeUndefined();
     expect(controls("button", /, \d+ votes?$/)).toHaveLength(3);
+  });
+
+  it("gives a screen reader the row's sheet on a card row, before the card (#7036)", () => {
+    const openActions = vi.fn();
+    const openProfile = vi.fn();
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }), {
+      openActions,
+      openProfile,
+      authorOf: () => ({
+        name: "Elias Brandt",
+        src: null,
+        tint: null,
+        roleColor: null,
+        flair: true,
+        profileId: "member-2",
+      }),
+    });
+    const [carrier] = tree!.root.findAllByProps({
+      testID: "card-row-actions",
+    });
+    expect(carrier!.props.accessible).toBe(true);
+    expect(carrier!.props.accessibilityLabel).toMatch(/^Elias Brandt, /);
+    const names = (
+      carrier!.props.accessibilityActions as { name: string; label: string }[]
+    ).map((action) => action.label);
+    expect(names).toContain(MESSAGE_MENU_WORDS.menuLabel);
+    expect(names).toContain(MESSAGE_WORDS.openProfileAction);
+    act(() =>
+      carrier!.props.onAccessibilityAction({
+        nativeEvent: { actionName: "message-actions" },
+      }),
+    );
+    expect(openActions).toHaveBeenCalledTimes(1);
+    act(() =>
+      carrier!.props.onAccessibilityAction({
+        nativeEvent: { actionName: "open-profile" },
+      }),
+    );
+    expect(openProfile).toHaveBeenCalledWith("member-2");
+    // Read once: the byline it stands for is hidden from a screen reader.
+    const hidden = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.importantForAccessibility === "no-hide-descendants",
+    );
+    expect(hidden.length).toBeGreaterThan(0);
+  });
+
+  it("draws no carrier on a row that isn't a card", () => {
+    draw(message({ content: "plain words" }));
+    expect(tree!.root.findAllByProps({ testID: "card-row-actions" })).toEqual(
+      [],
+    );
   });
 
   it("sits on the speaker's side in Bubbles, not in a bubble", () => {

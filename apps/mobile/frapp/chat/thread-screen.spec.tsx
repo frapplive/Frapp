@@ -12,6 +12,10 @@ const state = vi.hoisted(() => ({
   toasts: [] as string[],
   writes: {} as Record<string, unknown>,
   viewerId: "u2" as string | null,
+  /** The chapter as read, for a card's module gate (#7036). */
+  chapter: undefined as unknown,
+  /** Who can read the channel, for a poll's "of 47". */
+  channelMembers: [] as unknown[],
   blocked: new Set<string>(),
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
@@ -64,10 +68,21 @@ vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
   >("@repo/hooks/display-names");
+  const gates = await vi.importActual<
+    typeof import("@repo/hooks/chapter-gates")
+  >("@repo/hooks/chapter-gates");
   return {
     ...names,
+    ...gates,
     useChapterAccent: () => null,
-    useCurrentChapter: () => ({ data: undefined }),
+    useCurrentChapter: () => ({
+      data: state.chapter,
+      isError: false,
+      isPending: state.chapter === undefined,
+      fetchStatus: "idle",
+      refetch: vi.fn(),
+    }),
+    useNow: () => Date.parse("2026-12-05T12:00:00Z"),
     // The press-and-hold sheet a thread gained (#7590), and the reads its
     // rows and closed forms make.
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -144,7 +159,7 @@ vi.mock("@repo/hooks", async () => {
       members: state.pickerMembers,
       roles: [],
     }),
-    useChannelMembers: () => ({ data: [] }),
+    useChannelMembers: () => ({ data: state.channelMembers }),
     useRecordMentionsOn: () => ({
       tasks: false,
       events: false,
@@ -198,6 +213,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 }));
 
 import {
+  CHAT_CARD_WORDS,
   CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
   GIF_PICKER_WORDS,
@@ -259,6 +275,8 @@ describe("a thread on the phone", () => {
     ];
     state.held = null;
     state.viewerId = "u2";
+    state.chapter = undefined;
+    state.channelMembers = [];
     state.blocked = new Set();
     state.offline = false;
     state.reported = [];
@@ -742,5 +760,84 @@ describe("a thread on the phone", () => {
     state.gifsAvailable = false;
     await draw();
     expect(labelled(COMPOSER_WORDS.sendGif)).toHaveLength(0);
+  });
+  it("answers a card in the thread through the channel's act, and counts its readers (#7036)", async () => {
+    const actOnCard = vi.fn(async () => undefined);
+    state.writes = { ...state.writes, act: actOnCard };
+    state.chapter = { enabled_modules: {}, subscription_status: "active" };
+    state.channelMembers = Array.from({ length: 47 }, (_, index) => ({
+      user_id: `p${index}`,
+    }));
+    state.thread = {
+      ...state.thread,
+      root: message("u1", "formal date", {
+        kind: "poll",
+        payload: {
+          question: "formal date",
+          options: [
+            { id: "a", label: "april 11" },
+            { id: "b", label: "april 18" },
+          ],
+          closes_at: "2026-12-07T21:00:00Z",
+        },
+        actions: [
+          {
+            id: "v1",
+            message_id: "m4",
+            user_id: "u1",
+            action_type: "vote",
+            payload: { option_id: "a" },
+            created_at: "2026-12-04T18:00:00Z",
+          },
+        ],
+        thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+      } as Partial<ChatMessage>),
+    };
+    await draw((state.thread.root as ChatMessage).id);
+    expect(screenText(tree!)).toContain("1 of 47 voted");
+    await press(CHAT_CARD_WORDS.option("april 18", 0));
+    const rootId = (state.thread.root as ChatMessage).id;
+    expect(actOnCard).toHaveBeenCalledWith(rootId, "vote", {
+      option_id: "b",
+    });
+  });
+
+  it("answers nothing in an archived channel's thread", async () => {
+    const actOnCard = vi.fn(async () => undefined);
+    state.writes = { ...state.writes, act: actOnCard };
+    state.chapter = { enabled_modules: {}, subscription_status: "active" };
+    state.channels = [
+      {
+        id: "ch1",
+        name: "general",
+        type: "TEXT",
+        can_post: true,
+        archived_at: "2026-12-01T00:00:00Z",
+      },
+    ];
+    state.thread = {
+      ...state.thread,
+      root: message("u1", "formal date", {
+        kind: "poll",
+        payload: {
+          question: "formal date",
+          options: [
+            { id: "a", label: "april 11" },
+            { id: "b", label: "april 18" },
+          ],
+        },
+        actions: [],
+      } as Partial<ChatMessage>),
+    };
+    await draw((state.thread.root as ChatMessage).id);
+    const option = tree!.root
+      .findAll((each) => (each.type as unknown) === "Pressable")
+      .find(
+        (each) =>
+          each.props.accessibilityLabel ===
+          CHAT_CARD_WORDS.option("april 11", 0),
+      );
+    expect(option?.props.disabled).toBe(true);
+    expect(actOnCard).not.toHaveBeenCalled();
   });
 });
