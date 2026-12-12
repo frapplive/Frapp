@@ -117,8 +117,8 @@ describe("an account's usage", () => {
 
     const usage = await accountUsage(db, NOON);
     const accountA = usage.get(usageKey({ githubId: OWNER.id, label: "Account A" }));
-    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, failed: 1, deep: 1 }, sessions: 2, calls: 4, hours: 1.5 });
-    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, failed: 1, deep: 1 }, sessions: 3, calls: 7, hours: 4.5 });
+    expect(accountA?.today).toEqual({ starts: { plan: 1, build: 1, test: 0, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, review: 0, failed: 1, deep: 1 }, sessions: 2, calls: 4, hours: 1.5 });
+    expect(accountA?.lastSevenDays).toEqual({ starts: { plan: 1, build: 1, test: 1, answer: 1, chore: 0, investigate: 0, resume: 0, job: 0, review: 0, failed: 1, deep: 1 }, sessions: 3, calls: 7, hours: 4.5 });
     expect(accountA?.days.map((day) => [day.day, day.calls])).toEqual([
       ["2026-11-28", 0],
       ["2026-11-29", 0],

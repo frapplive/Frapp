@@ -24,6 +24,7 @@ import { LIMIT_STOPPED_STARTS, RUNNING_STARTS, runningCutoffs, SESSION_OF, SILEN
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
+import { reviewRefusal } from "./stitch-record.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
@@ -538,6 +539,7 @@ export function createQueue({
       const checked = await fixRefusal(db, await fixTarget(db, row.issue), row.issue, now(), row.by_session);
       return "refusal" in checked ? checked.refusal : null;
     }
+    if (row.kind === "review") return reviewRefusal(db, row.issue);
     if (row.kind === "investigate") return investigateRefusal(db, await incidentTarget(db, row.issue), row.issue, now(), row.by_session);
     const found = await readItem(db, row.issue);
     return found ? notStartable(found, row.kind) : `The console's copy of GitHub has no #${row.issue}.`;
@@ -688,7 +690,8 @@ export function createQueue({
       }
       // At a time stops plans, builds, answers and investigations, never a fix (#7417): a conflicted or red pull request
       // blocks what is stacked on it or waits after it, so a fix starts at once even past the cap. It still counts as running.
-      if (running >= cap && next.kind !== "chore") {
+      // A Stitch review (#7758) never waits behind the build queue either: it is one short read, and its pull request waits on it.
+      if (running >= cap && next.kind !== "chore" && next.kind !== "review") {
         await notForRoom(next.id);
         continue;
       }
@@ -726,7 +729,8 @@ export function createQueue({
           if (error.code === "http_429" && error.account) await markLimit(db, error.account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
           if (error.code === NO_ROOM_TO_FINISH) {
             if (!next.named && !next.waived) noFinish.set(next.kind, { why: error.message.slice(0, 400), confirm: error.confirm?.slice(0, 400) ?? null });
-          } else if (!next.named) {
+          } else if (!next.named && next.kind !== "review") {
+            // A review goes only to an account whose login may write (#7758): its no-room says nothing of the rest.
             full[steps ? "steps" : "any"] = true;
             fullWhy[steps ? "steps" : "any"] = error.message.slice(0, 400);
           }
@@ -890,8 +894,8 @@ export function createQueue({
         }
       }
       // An answer goes first (#7024: answers before plans); a build said yes to with no row of its own goes first too, as its row would have been;
-      // and a fix goes first (#7417), since what is stacked on its pull request waits on it.
-      const position = await edge(tx, ask.kind === "answer" || ask.kind === "build" || ask.kind === "chore");
+      // and a fix goes first (#7417), since what is stacked on its pull request waits on it; so does a Stitch review (#7758).
+      const position = await edge(tx, ask.kind === "answer" || ask.kind === "build" || ask.kind === "chore" || ask.kind === "review");
       const { rows } = await tx.query<{ id: string | number }>(
         "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at, resume_card, resumes_start, scheduled_job, due_at, depth) " +
           "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18, $19, $20, $21, $22, $23) returning id",
