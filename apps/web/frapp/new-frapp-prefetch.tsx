@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
+import { QueryClientContext, useQueryClient } from "@tanstack/react-query";
 import {
   accessibleChaptersQuery,
   channelsQuery,
@@ -15,6 +15,7 @@ import {
   myPermissionsQuery,
   notificationsQuery,
   useFrappClient,
+  useFrappClientIfAny,
   useNewFrappPreview,
   useViewerUserId,
   whatsNewSeenQuery,
@@ -38,6 +39,15 @@ import { PUBLIC_ROUTES, realPathFor } from "./preview.js";
  */
 export function NewFrappPrefetch() {
   const pathname = usePathname();
+  const client = useFrappClientIfAny();
+  const queryClient = useContext(QueryClientContext);
+
+  if (!pathname || !client || !queryClient) return null;
+
+  return <NewFrappPrefetchActive pathname={pathname} />;
+}
+
+function NewFrappPrefetchActive({ pathname }: { pathname: string }) {
   const realPath = realPathFor(pathname);
   const isPublic = PUBLIC_ROUTES.some((route) => isUnderRoute(realPath, route));
 
