@@ -10,14 +10,25 @@
 -- `scripts/pglite/tiers/console-reader.mjs` checks every column the role holds
 -- passes that rule.
 --
--- How it is kept to reading, three ways over:
+-- How it is kept to reading:
 -- 1. Grants: USAGE on `public`, then column-level SELECT only. No table-level
 --    grant, no view (a view that is not security_invoker reads as its owner),
 --    no function, no sequence. Default deny: a table or column added later is
---    unreadable until a migration grants it by the same rule. It gets nothing
---    in auth, storage, vault, net or any other schema.
+--    unreadable until a migration grants it by the same rule. Nothing is
+--    granted in auth, storage, vault or any other schema.
 -- 2. The role's sessions are read-only by default, with a 5 s statement limit.
--- 3. The console opens every read as `begin read only` and rolls it back.
+--    These are defaults the role could change in a session of its own; they
+--    are not what keeps it to reading.
+-- 3. The console (apps/console/src/staging-read.ts) runs every read in
+--    `begin read only`, and first checks the statement's plan: it must reach
+--    only public, pg_catalog and information_schema.
+--
+-- What this role gets that no grant here gave: PUBLIC's rights. Supabase grants
+-- PUBLIC every right on pg_net's `net.http_request_queue` and
+-- `net._http_response` (granted by supabase_admin, so a migration run as
+-- postgres cannot revoke it). Through the console, (3) refuses both. A direct
+-- login with the stored string could read and write them, as it could any
+-- PUBLIC object; the string is a secret only the owner holds, for that reason.
 --
 -- BYPASSRLS: the role has no `auth.uid()`, so under row-level security it
 -- would see no row; column grants still bind it. The other way, a
@@ -68,7 +79,7 @@ grant select (id, chapter_id, department_id, created_at, updated_at) on public.b
 grant select (id, chapter_id, created_at) on public.backwork_departments to console_reader;
 grant select (id, chapter_id, created_at) on public.backwork_professors to console_reader;
 grant select (id, chapter_id, department_id, professor_id, uploader_id, year, assignment_type, assignment_number, is_redacted, created_at, ai_fill_started_at) on public.backwork_resources to console_reader;
-grant select (chapter_id, user_id, local_date, created_at) on public.birthday_posts to console_reader;
+-- public.birthday_posts: no column passes the rule.
 grant select (id, user_id, chapter_id, created_at, revoked_at) on public.calendar_feeds to console_reader;
 grant select (id, channel_id, user_id, last_read_at, updated_at, hidden_at) on public.channel_read_receipts to console_reader;
 grant select (id, chapter_id, occurred_at) on public.chapter_activation_milestones to console_reader;
@@ -81,7 +92,7 @@ grant select (id, chapter_id, requested_by, founded_year, status, created_at) on
 grant select (id, chapter_id, sort_order, created_at, pinned_at, who_can_see) on public.chapter_document_folders to console_reader;
 grant select (id, user_id, chapter_id, folder_id, document_id, created_at) on public.chapter_document_stars to console_reader;
 grant select (id, chapter_id, sort_order, created_at) on public.chapter_document_types to console_reader;
-grant select (id, chapter_id, uploaded_by, created_at, content_type, byte_size, document_type, effective_date, pinned_at, drive_modified_at, who_can_see, drive_held_folder_id, drive_link_status, drive_synced_at, meeting_id) on public.chapter_documents to console_reader;
+grant select (id, chapter_id, uploaded_by, created_at, content_type, byte_size, effective_date, pinned_at, drive_modified_at, who_can_see, drive_held_folder_id, drive_link_status, drive_synced_at, meeting_id) on public.chapter_documents to console_reader;
 grant select (id, chapter_id, connected_by, status, sync_due_at, sync_lease_until, last_synced_at, synced_count, skipped_count, created_at, who_can_see, folders_left_out) on public.chapter_drive_connections to console_reader;
 grant select (id, chapter_id, document_id, linked_by, proven, sync_due_at, sync_lease_until, created_at) on public.chapter_drive_links to console_reader;
 grant select (chapter_id, cadence, active_amount_cents, new_member_amount_cents, alumni_amount_cents, installments_allowed, late_fee_cents, grace_days, scholarship_pool_cents, created_at, updated_at, installment_count) on public.chapter_dues_config to console_reader;
@@ -144,7 +155,7 @@ grant select (id, chapter_id, user_id, status, sync_due_at, sync_lease_until, la
 grant select (id, chapter_id, user_id, created_at, expires_at, consumed_at) on public.google_calendar_oauth_states to console_reader;
 grant select (id, form_id, chapter_id, pnm_id, candidate_id, class_year, referrer_user_id, link_candidate_id, consent_version, withdraw_expires_at, consented_at, created_at) on public.interest_form_submissions to console_reader;
 grant select (id, form_id, attempts, expires_at, closed_at, outcome, proof_expires_at, created_at) on public.interest_form_verifications to console_reader;
-grant select (id, chapter_id, role, expires_at, created_by, used_at, created_at, revoked_at, reusable, role_id) on public.invites to console_reader;
+grant select (id, chapter_id, expires_at, created_by, used_at, created_at, revoked_at, reusable, role_id) on public.invites to console_reader;
 grant select (meeting_id, chapter_id, channel_id, message_id, sent_by, created_at) on public.meeting_action_item_messages to console_reader;
 grant select (meeting_id, chapter_id, task_id, task_group_id, created_by, created_at) on public.meeting_action_item_tasks to console_reader;
 grant select (id, user_id, chapter_id, meeting_id, day, remind_at, created_at, updated_at) on public.meeting_date_reminders to console_reader;

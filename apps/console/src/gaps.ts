@@ -76,11 +76,14 @@ export interface Gap {
 /**
  * The console's own read tool that covers what a gap names, or null: a
  * staging database read is `staging_query` (#7764), so an agent that
- * reported it hears it can read through the console instead.
+ * reported it hears it can read through the console instead. Only while that
+ * tool can read (`stagingReady`), and never for the tool's own secret, which
+ * is what an agent reports when `staging_query` could not connect.
  */
-export function readToolFor(report: { what: string; neededFor: string }): { tool: string; say: string } | null {
+export function readToolFor(report: { kind: GapKind; what: string; neededFor: string }, stagingReady: boolean): { tool: string; say: string } | null {
+  if (!stagingReady || report.kind === "secret" || /STAGING_READ_DATABASE_URL/i.test(report.what)) return null;
   const words = `${report.what} ${report.neededFor}`;
-  if (/staging/i.test(words) && /\b(database|db|sql|postgres|supabase|rows?|tables?|query|queries|count)\b/i.test(words)) {
+  if (/staging/i.test(words) && /\b(database|db|sql|postgres|supabase)\b/i.test(words)) {
     return { tool: "staging_query", say: "Read staging through the console's staging_query tool: one read-only statement, ids, times, numbers and status codes, never a member's names or words." };
   }
   return null;

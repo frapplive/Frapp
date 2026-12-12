@@ -7,7 +7,7 @@
  */
 
 import { NotValid } from "./github-act.js";
-import { createPace, PACE_CALLS, PACE_WINDOW_MS, refusalOf, ROWS_MOST, SETUP_ISSUE, SQL_MOST, StagingRefused, StagingUnreachable, TIMEOUT_MS } from "./staging-read.js";
+import { createPace, PACE_CALLS, PACE_WINDOW_MS, refusalOf, ROW_BYTES_MOST, ROWS_MOST, SETUP_ISSUE, SQL_MOST, StagingRefused, StagingUnreachable, TIMEOUT_MS } from "./staging-read.js";
 import { tool, type Tool } from "./tool-kit.js";
 
 const pace = createPace();
@@ -21,7 +21,7 @@ export const STAGING_TOOLS: Tool[] = [
     name: "staging_query",
     title: "Read the staging database",
     description:
-      `One read-only SQL statement on the staging database (Postgres, schema public), for counts, ids, timestamps and status codes: a bug's root cause, a scale check. It runs as a role that may read only columns that cannot hold what a member wrote: ids, times, numbers, true/false and codes such as status or kind. Names, emails, phones, message and comment text, file names, any other text and all jsonb are refused by the database ("permission denied for table ..."), so name the columns you want; select * on a table with any private column is refused. To see which columns of a table you may read: ${WHAT_IS_READABLE}. One select, with, table, values or explain (not explain analyze); ${TIMEOUT_MS / 1000} seconds at most; the first ${ROWS_MOST} rows come back, with "cut" true when there were more. Auth, storage and vault are out of reach. ${PACE_CALLS} reads per session in ${PACE_WINDOW_MS / 60_000} minutes. Staging holds a real chapter: never paste a row's ids into a public issue or pull request with what they identify.`,
+      `One read-only SQL statement on the staging database (Postgres, schema public), for counts, ids, timestamps and status codes: a bug's root cause, a scale check. It runs as a role that may read only columns that cannot hold what a member wrote: ids, times, numbers, true/false and codes such as status or kind. Names, emails, phones, message and comment text, file names, any other text and all jsonb are refused by the database ("permission denied for table ..."), so name the columns you want; select * on a table with any private column is refused. To see which columns of a table you may read: ${WHAT_IS_READABLE}. One select, with, table or values (no explain, no /* */ comments); only the public schema; ${TIMEOUT_MS / 1000} seconds at most; the first ${ROWS_MOST} rows come back, with "cut" true when there were more, and a row over ${ROW_BYTES_MOST / 1024} KB is left out. ${PACE_CALLS} reads per session in ${PACE_WINDOW_MS / 60_000} minutes. Staging holds a real chapter: never paste a row's ids into a public issue or pull request with what they identify.`,
     writes: false,
     input: {
       sql: { type: "string", description: "One read statement.", max: SQL_MOST },
@@ -51,7 +51,8 @@ export const STAGING_TOOLS: Tool[] = [
           return { unreachable: true, why: error.message, next: 'Carry on without it, and call report_gap with kind "secret" and what "STAGING_READ_DATABASE_URL", so the owner is told.' };
         }
         if (!(error instanceof StagingRefused)) throw error;
-        // The database's own words: a private column, a write, the time limit. Not a failure of the console's.
+        // The database's own words (a private column, the time limit), or the console's check of what Postgres planned
+        // (another schema, a banned function). Not a failure of the console's.
         return {
           refused: true,
           error: error.message.slice(0, 500),

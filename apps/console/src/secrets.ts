@@ -101,6 +101,19 @@ async function loadOptional<const N extends readonly string[]>(
 /** A developer or a test passes everything in the environment, and is never sent to Google. */
 const fromEnvironment = (env: NodeJS.ProcessEnv) => Boolean(env.DATABASE_URL && env.SUPABASE_PUBLISHABLE_KEY);
 
+/** Where an optional secret is read from: the console's Google project, or the environment a developer or a test passes. */
+interface Where {
+  projectId: string;
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+}
+
+/** One optional value that stands alone, or null while it is not stored: from the environment where everything is, else Secret Manager. */
+async function loadOne(name: string, { projectId, env = process.env, fetchImpl = fetch }: Where): Promise<string | null> {
+  if (fromEnvironment(env)) return env[name] || null;
+  return (await loadOptional(projectId, [name], fetchImpl))?.[name] ?? null;
+}
+
 /**
  * The GitHub App's three values, or null while they are not stored: the
  * console runs without them and says its copy of GitHub is not connected.
@@ -129,18 +142,7 @@ export async function loadGithubSecrets({
  * made for this use only, with the month's limit set on Anthropic's side
  * too. Named apart from the member API's `ANTHROPIC_API_KEY` on purpose.
  */
-export async function loadManagerKey({
-  projectId,
-  env = process.env,
-  fetchImpl = fetch,
-}: {
-  projectId: string;
-  env?: NodeJS.ProcessEnv;
-  fetchImpl?: typeof fetch;
-}): Promise<string | null> {
-  if (fromEnvironment(env)) return env.MANAGER_ANTHROPIC_API_KEY || null;
-  return (await loadOptional(projectId, ["MANAGER_ANTHROPIC_API_KEY"] as const, fetchImpl))?.MANAGER_ANTHROPIC_API_KEY ?? null;
-}
+export const loadManagerKey = (where: Where): Promise<string | null> => loadOne("MANAGER_ANTHROPIC_API_KEY", where);
 
 /**
  * What reads Sentry (sentry.ts), or null while its token is not stored: the
@@ -179,35 +181,13 @@ export async function loadSentrySecrets({
  * reading, so it can do in the team what its maker can, and the console
  * sends it only to `POST /v2/observability/query`.
  */
-export async function loadVercelToken({
-  projectId,
-  env = process.env,
-  fetchImpl = fetch,
-}: {
-  projectId: string;
-  env?: NodeJS.ProcessEnv;
-  fetchImpl?: typeof fetch;
-}): Promise<string | null> {
-  if (fromEnvironment(env)) return env.VERCEL_READ_TOKEN || null;
-  return (await loadOptional(projectId, ["VERCEL_READ_TOKEN"] as const, fetchImpl))?.VERCEL_READ_TOKEN ?? null;
-}
+export const loadVercelToken = (where: Where): Promise<string | null> => loadOne("VERCEL_READ_TOKEN", where);
 
 /**
  * The connection string `staging_query` reads staging with (#7764,
  * staging-read.ts), or null while none is stored: the tool then answers that
  * it is not set up. It logs in as `console_reader`, the role that reads only
  * ids, times, numbers and codes; the owner gives that role its password on
- * staging and stores this string by hand (developer-console.md § Secrets).
+ * staging and stores this string by hand (developer-console.md § Reading staging).
  */
-export async function loadStagingReadUrl({
-  projectId,
-  env = process.env,
-  fetchImpl = fetch,
-}: {
-  projectId: string;
-  env?: NodeJS.ProcessEnv;
-  fetchImpl?: typeof fetch;
-}): Promise<string | null> {
-  if (fromEnvironment(env)) return env.STAGING_READ_DATABASE_URL || null;
-  return (await loadOptional(projectId, ["STAGING_READ_DATABASE_URL"] as const, fetchImpl))?.STAGING_READ_DATABASE_URL ?? null;
-}
+export const loadStagingReadUrl = (where: Where): Promise<string | null> => loadOne("STAGING_READ_DATABASE_URL", where);

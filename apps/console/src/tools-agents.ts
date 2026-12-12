@@ -841,7 +841,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         { kind: args.kind, what: args.what, neededFor: args.needed_for, couldGoOn: args.could_go_on, issue },
         context.now,
       );
-      const covered = readToolFor({ what: args.what, neededFor: args.needed_for });
+      const covered = readToolFor({ kind: args.kind, what: args.what, neededFor: args.needed_for }, Boolean(context.staging?.()));
       return {
         reported: true,
         ...(covered ? { use_instead: covered.tool, use_instead_why: covered.say } : {}),

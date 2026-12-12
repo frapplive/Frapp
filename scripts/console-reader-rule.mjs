@@ -135,19 +135,41 @@ const DENIED_PATTERNS = [
 const isCodeName = (name) =>
   !name.startsWith("custom_") &&
   (CODE_NAMES.has(name) || CODE_PATTERNS.some((pattern) => pattern.test(name)));
+/**
+ * Tables none of whose columns is read, whatever their types: a row's mere
+ * dates say something private. `birthday_posts` holds one row per member and
+ * birthday (`local_date` is the member's own birthday in their time zone).
+ */
+const TABLES_LEFT_OUT = new Set(["birthday_posts"]);
+
+/**
+ * Text columns whose name reads as a code but which hold words a member or an
+ * officer typed, with no check constraint to keep them to codes:
+ * `chapter_documents.document_type` is the type's name (deliberately free
+ * text, 20260831220000), and `invites.role` the invited role's name, which a
+ * chapter may have made up. A new code-named text column without a check
+ * constraint is worth the same look before it is granted.
+ */
+const COLUMNS_LEFT_OUT = new Set([
+  "chapter_documents.document_type",
+  "invites.role",
+]);
+
 const isDenied = (name) =>
   DENIED_PATTERNS.some((pattern) => pattern.test(name));
 
 /**
  * Whether `console_reader` may read a column. `column` is a row of
- * `information_schema.columns`' `column_name`, `data_type` and `udt_name`,
+ * `information_schema.columns`' `table_name`, `column_name`, `data_type` and `udt_name`,
  * with `is_enum` true when its type is an enum.
  *
- * @param {{ column_name: string, data_type: string, udt_name: string, is_enum?: boolean }} column
+ * @param {{ table_name: string, column_name: string, data_type: string, udt_name: string, is_enum?: boolean }} column
  * @returns {boolean}
  */
 export function mayRead(column) {
   const name = column.column_name;
+  if (TABLES_LEFT_OUT.has(column.table_name)) return false;
+  if (COLUMNS_LEFT_OUT.has(`${column.table_name}.${name}`)) return false;
   if (isDenied(name)) return false;
   const type = column.data_type;
   if (SAFE_TYPES.has(type)) return true;

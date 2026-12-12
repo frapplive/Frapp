@@ -159,6 +159,15 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
         "user_settings.custom_status",
         "select custom_status from user_settings limit 1",
       ],
+      [
+        "birthday_posts (members' birthdays)",
+        "select count(*) from birthday_posts",
+      ],
+      [
+        "chapter_documents.document_type (typed names)",
+        "select document_type from chapter_documents limit 1",
+      ],
+      ["invites.role (a role's name)", "select role from invites limit 1"],
     ]) {
       const read = await asReader(sql);
       check(
