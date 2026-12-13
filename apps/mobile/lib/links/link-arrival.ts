@@ -159,11 +159,11 @@ const one = (raw: RouteParam): string | null => {
 
 /**
  * Activity's arrivals (`(tabs)/activity.tsx`), as web's `/activity` goes to
- * Calendar (`frapp/preview.js`): a task, its review or its request for more
- * time opens the task's screen, where the new Frapp reviews and decides
- * them; a posting up for grabs Calendar's Tasks on Whole chapter with it
- * held (#7713); New task Calendar's New task; anything else, a feed item
- * among them, the bare Tasks view.
+ * Calendar (`frapp/preview.js`), first match wins: a posting up for grabs
+ * opens Calendar's Tasks on Whole chapter with it held (#7713); a task, its
+ * review or its request for more time the task's screen, where the new
+ * Frapp reviews and decides them; New task Calendar's New task; anything
+ * else, a feed item among them, the bare Tasks view.
  */
 export function activityHandoff(params: {
   task?: RouteParam;
@@ -173,10 +173,11 @@ export function activityHandoff(params: {
   item?: RouteParam;
   new?: RouteParam;
 }): Handoff {
-  const task = taskHandoff(params.task ?? params.review ?? params.extension);
-  if (task) return task;
+  // A posting first, as web's `/activity` rules take it (`preview.js`).
   const posting = postingHandoff(params.posting);
   if (posting) return posting;
+  const task = taskHandoff(params.task ?? params.review ?? params.extension);
+  if (task) return task;
   if (one(params.new)) return { path: SHELL_PATHS.taskNew, subject: null };
   return { path: CALENDAR_TASKS_PATH, subject: null };
 }

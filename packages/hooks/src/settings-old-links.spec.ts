@@ -152,16 +152,21 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     expect(web(search)).toBe(path);
   });
 
+  // #7713: New's mark is retired, so the rest of the query decides.
+  it("opens the page the rest of the query names when it carries New's mark", () => {
+    expect(web("tab=roles&new=1")).toBe(web("tab=roles"));
+    expect(web("tab=roles&new=1")).not.toBe("today");
+  });
+
   it.each([
-    // Only today's page opens one channel's settings, a study zone's
-    // editor, the ledger on one member and New.
+    // Only today's page opens one channel's settings, and the ledger on one
+    // member (which the switch sends to the Directory first, #7713).
     "tab=chat&page=chat-admin&channel=c1",
     // A tool address carrying anything the view doesn't read.
     "tab=chat&tool=discord-import&channel=c1",
     // A zone on a page other than Study zones.
     "tab=chat&page=chat-admin&zone=z1",
     "tab=points&page=points-ledger&member=m1",
-    "tab=roles&new=1",
     // Stripe's return names Plan and billing's wait, and no other page's.
     "tab=roles&checkout=success",
     "tab=billing&page=invoices&checkout=success",

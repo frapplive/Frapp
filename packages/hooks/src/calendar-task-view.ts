@@ -104,6 +104,43 @@ export const TASK_VIEW_WORDS = {
 /** How many rows a section shows before "Show all". */
 export const TASK_VIEW_SECTION_ROWS = 8;
 
+/**
+ * Whether a row is the open task up for grabs an address holds
+ * (`posting=`, #7713): web's `/events?…&posting=` and the phone's
+ * Calendar route, where today's Activity opened it.
+ */
+export function isHeldPosting(
+  row: { kind: string; openTaskId?: string },
+  posting: string | undefined,
+): boolean {
+  return (
+    posting !== undefined && row.kind === "open" && row.openTaskId === posting
+  );
+}
+
+/**
+ * The rows a section draws: the first few, or all of them when the viewer
+ * asked (`showAll`) or the held posting sits past the first few. Worked out
+ * from the rows each render, so a posting a refetch adds after the section
+ * first drew still opens it whole (#7713 review).
+ */
+export function shownTaskViewRows<
+  Row extends { kind: string; openTaskId?: string },
+>(
+  rows: readonly Row[],
+  { showAll, posting }: { showAll: boolean; posting: string | undefined },
+): { rows: readonly Row[]; many: boolean; whole: boolean; holds: boolean } {
+  const heldAt = rows.findIndex((row) => isHeldPosting(row, posting));
+  const many = rows.length > TASK_VIEW_SECTION_ROWS;
+  const whole = showAll || heldAt >= TASK_VIEW_SECTION_ROWS;
+  return {
+    rows: many && !whole ? rows.slice(0, TASK_VIEW_SECTION_ROWS) : rows,
+    many,
+    whole,
+    holds: heldAt !== -1,
+  };
+}
+
 export type TaskViewRow =
   | {
       kind: "task";

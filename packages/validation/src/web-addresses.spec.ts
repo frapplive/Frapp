@@ -276,6 +276,19 @@ describe("new-look phone screens (#7609)", () => {
     expect(frappPathForLink(`${OWN}${address}`, [OWN])).toBeNull();
   });
 
+  // #7713: a posting opens the new Calendar's Tasks with it held.
+  it("opens a posting up for grabs on the new Calendar", () => {
+    for (const [path, search] of [
+      ["/events", "?view=tasks&whose=chapter&posting=p1"],
+      ["/activity", "?posting=p1"],
+    ] as const) {
+      expect(frappAddressFor(path, search)).toEqual({
+        pathname: "/x/calendar",
+        params: { posting: "p1" },
+      });
+    }
+  });
+
   it("reads only the build's own origin", () => {
     expect(
       frappPathForLink(`https://app.frapp.live/documents?document=${ID}`, [

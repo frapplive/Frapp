@@ -8,8 +8,9 @@ import {
   useMemberDisplayNames,
 } from "@repo/hooks";
 import {
-  TASK_VIEW_SECTION_ROWS,
   TASK_VIEW_WORDS,
+  isHeldPosting,
+  shownTaskViewRows,
   type CalendarTaskViewData,
   type TaskViewRow,
   type TaskViewScope,
@@ -103,17 +104,11 @@ export function TasksView({
   );
 }
 
-/** Whether a row is the posting the address holds. */
-function heldPosting(row: TaskViewRow, posting: string | undefined): boolean {
-  return (
-    posting !== undefined && row.kind === "open" && row.openTaskId === posting
-  );
-}
-
 /**
  * One section: its title and count, a few rows, and Show all past them. A
  * held posting past the first few opens the section whole, and the list
- * scrolls to it once (`scrollWithin`, so only the pane's list moves).
+ * scrolls to it once it is drawn (`scrollWithin`, so only the pane's list
+ * moves).
  */
 function TasksSection({
   section,
@@ -122,21 +117,21 @@ function TasksSection({
   section: TaskViewSection;
   posting?: string;
 }) {
-  const heldAt = section.rows.findIndex((row) => heldPosting(row, posting));
-  const [all, setAll] = useState(heldAt >= TASK_VIEW_SECTION_ROWS);
+  const [showAll, setShowAll] = useState(false);
+  const shown = shownTaskViewRows(section.rows, { showAll, posting });
+  const all = shown.whole;
   const box = useRef<HTMLElement>(null);
   const scrolled = useRef(false);
-  const holds = heldAt !== -1;
   useEffect(() => {
-    if (!holds || scrolled.current) return;
+    if (!shown.holds || scrolled.current) return;
+    const row = box.current?.querySelector('[aria-current="true"]');
+    // Not drawn yet: try again on the next render that holds it.
+    if (!row) return;
     scrolled.current = true;
-    scrollWithin(box.current?.querySelector('[aria-current="true"]'), {
-      block: "center",
-    });
-  }, [holds]);
-  const many = section.rows.length > TASK_VIEW_SECTION_ROWS;
-  const rows =
-    many && !all ? section.rows.slice(0, TASK_VIEW_SECTION_ROWS) : section.rows;
+    scrollWithin(row, { block: "center" });
+  });
+  const many = shown.many;
+  const rows = shown.rows;
   return (
     <section ref={box} className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
@@ -144,7 +139,7 @@ function TasksSection({
         count={section.count}
         action={
           many ? (
-            <LinkButton onClick={() => setAll(!all)}>
+            <LinkButton onClick={() => setShowAll(!all)}>
               {all
                 ? TASK_VIEW_WORDS.showFewer
                 : TASK_VIEW_WORDS.showAll(section.rows.length)}
@@ -157,7 +152,7 @@ function TasksSection({
           <TaskViewRowView
             key={row.key}
             row={row}
-            held={heldPosting(row, posting)}
+            held={isHeldPosting(row, posting)}
           />
         ))}
       </Group>

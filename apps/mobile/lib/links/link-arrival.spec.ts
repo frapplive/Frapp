@@ -238,9 +238,10 @@ describe("where an old route hands off (3A10)", () => {
       path: "/x/task-new",
       subject: null,
     });
-    // A task named beside them is still the task's screen.
+    // A posting named beside a task wins, as web's `/activity` rules take
+    // it (#7713 review), so one old link lands alike on both apps.
     expect(activityHandoff({ task: "t1", posting: "p" }).path).toBe(
-      "/x/task?id=t1",
+      "/x/calendar?view=tasks&posting=p",
     );
   });
 

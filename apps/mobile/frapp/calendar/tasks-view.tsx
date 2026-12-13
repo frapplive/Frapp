@@ -3,8 +3,9 @@ import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
 import {
-  TASK_VIEW_SECTION_ROWS,
   TASK_VIEW_WORDS,
+  isHeldPosting,
+  shownTaskViewRows,
   type CalendarTaskViewData,
   type TaskViewRow,
   type TaskViewScope,
@@ -107,13 +108,6 @@ export function TasksView({
   );
 }
 
-/** Whether a row is the posting the address holds. */
-function heldPosting(row: TaskViewRow, posting: string | undefined): boolean {
-  return (
-    posting !== undefined && row.kind === "open" && row.openTaskId === posting
-  );
-}
-
 function TasksSection({
   section,
   posting,
@@ -121,12 +115,13 @@ function TasksSection({
   section: TaskViewSection;
   posting?: string;
 }) {
-  const heldAt = section.rows.findIndex((row) => heldPosting(row, posting));
-  // A held posting past the first few opens the section whole.
-  const [all, setAll] = useState(heldAt >= TASK_VIEW_SECTION_ROWS);
-  const many = section.rows.length > TASK_VIEW_SECTION_ROWS;
-  const rows =
-    many && !all ? section.rows.slice(0, TASK_VIEW_SECTION_ROWS) : section.rows;
+  // A held posting past the first few opens the section whole, worked out
+  // each render, so one a refetch adds later is still shown.
+  const [showAll, setShowAll] = useState(false);
+  const shown = shownTaskViewRows(section.rows, { showAll, posting });
+  const all = shown.whole;
+  const many = shown.many;
+  const rows = shown.rows;
   return (
     <View>
       <SectionHeader
@@ -140,7 +135,7 @@ function TasksSection({
                   ? TASK_VIEW_WORDS.showFewer
                   : TASK_VIEW_WORDS.showAll(section.rows.length)
               }
-              onPress={() => setAll(!all)}
+              onPress={() => setShowAll(!all)}
             />
           ) : undefined
         }
@@ -150,7 +145,7 @@ function TasksSection({
           <TaskViewRowView
             key={row.key}
             row={row}
-            held={heldPosting(row, posting)}
+            held={isHeldPosting(row, posting)}
           />
         ))}
       </Group>

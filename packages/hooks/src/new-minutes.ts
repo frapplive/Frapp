@@ -89,7 +89,10 @@ export function newMinutesChoices({
       return at >= from && at <= to;
     })
     .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
-  const byEvent = new Map<string, Pick<MeetingSummary, "id" | "event_id" | "status">>();
+  const byEvent = new Map<
+    string,
+    Pick<MeetingSummary, "id" | "event_id" | "status">
+  >();
   for (const meeting of meetings) {
     if (meeting.event_id) byEvent.set(meeting.event_id, meeting);
   }
@@ -171,7 +174,9 @@ export function useNewMinutes(enabled = true) {
     },
     markTaken: (eventId: string) => {
       setTaken((before) => new Set([...before, eventId]));
-      if (chosen === eventId) setChosen(null);
+      // The pick now, not the one this render saw: the member may have
+      // picked another while the start was in flight.
+      setChosen((now) => (now === eventId ? null : now));
       void meetings.refetch();
     },
   };

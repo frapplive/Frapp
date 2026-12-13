@@ -670,6 +670,34 @@ describe("Tasks (#7004)", () => {
     expect(state.scrolled).not.toContain(null);
   });
 
+  it("opens a posting on Whole chapter when its address names no scope (#7713 review)", () => {
+    state.open = [posting("o-1", "Set up chairs")];
+    // The phone's shape of the address, without `whose`.
+    state.params = new URLSearchParams({ view: "tasks", posting: "o-1" });
+    draw();
+    expect(
+      screen.getByRole("radio", { name: "Whole chapter", checked: true }),
+    ).toBeTruthy();
+  });
+
+  it("scrolls to a posting a refetch adds after the section first drew (#7713 review)", () => {
+    state.open = Array.from({ length: 12 }, (_, index) =>
+      posting(`o-${index}`, `Posting ${index}`),
+    );
+    state.params = new URLSearchParams({ posting: "o-new" });
+    const view = draw();
+    expect(state.scrolled).toEqual([]);
+    state.open = [...state.open, posting("o-new", "Fresh posting")];
+    view.rerender(<CalendarPage />);
+    const held = screen
+      .getAllByRole("listitem")
+      .filter((row) => row.getAttribute("aria-current") === "true");
+    expect(held.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Fresh posting"),
+    ]);
+    expect(state.scrolled).toHaveLength(1);
+  });
+
   it("holds no row for a posting that isn't up for grabs (#7713)", () => {
     state.open = [posting("o-1", "Set up chairs")];
     state.params = new URLSearchParams({ posting: "o-gone" });

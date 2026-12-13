@@ -112,9 +112,10 @@ export const CHAT_REPORTS_HOME: SettingHome = TOOL_VIEWS["chat:reports"]!;
  * links (`?from=app`) and means nothing now. `checkout` is Stripe's return
  * (`billingReturnUrl`), which Plan and billing reads to wait out the
  * webhook (#860, #7713): it is carried there and to no other page. `zone`
- * is read on the Study zones page only (`studyZoneLink`, #7713). Any other
- * parameter (a channel, a tool, a ledger's member, New, Discord's return)
- * names something only today's page acts on.
+ * is read on the Study zones page only (`studyZoneLink`, #7713), and New's
+ * mark (`new`) is read and ignored (#7713). Any other parameter (a channel,
+ * a tool, a ledger's member, Discord's return) names something only today's
+ * page acts on.
  */
 const READ_ON_SETTINGS = [
   "tab",
@@ -130,6 +131,9 @@ const READ_ON_SETTINGS = [
   "from",
   "checkout",
   "zone",
+  // New's mark (#7713): nothing reads it on today's Chapter settings and
+  // nothing mints it, so it opens the page the rest of the query names.
+  "new",
 ] as const;
 
 /**
