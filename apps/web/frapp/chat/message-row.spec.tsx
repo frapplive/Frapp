@@ -427,6 +427,35 @@ describe("what today's chat draws on a row (#7590)", () => {
     expect(screen.getByText(MESSAGE_WORDS.pinned)).toBeInTheDocument();
   });
 
+  it("says Pinned and the flag under a card, which has no words to ride", () => {
+    draw(
+      message({
+        kind: "announcement",
+        content: "Chapter is moved to Monday.",
+        payload: { body: "Chapter is moved to Monday." },
+        is_pinned: true,
+      } as Partial<ChatMessage>),
+      {
+        flagOf: () => ({
+          flag: "important",
+          label: "Important",
+          important: true,
+          flaggedBy: "Sam",
+        }),
+      },
+    );
+    const marks = document.querySelector('[data-slot="card-marks"]');
+    expect(marks).not.toBeNull();
+    expect(
+      within(marks as HTMLElement).getByText(MESSAGE_WORDS.pinned),
+    ).toBeInTheDocument();
+    expect(
+      within(marks as HTMLElement).getByText("Important · flagged by Sam"),
+    ).toHaveClass("fr:text-bad");
+    // Drawn once, under the card, not twice.
+    expect(screen.getAllByText(MESSAGE_WORDS.pinned)).toHaveLength(1);
+  });
+
   it("plays a video link in the row only once it is pressed", async () => {
     draw(
       message({

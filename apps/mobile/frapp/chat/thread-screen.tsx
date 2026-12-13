@@ -24,6 +24,7 @@ import {
 } from "@/lib/chat/use-message-thread";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useThreadRowWrites } from "@/lib/chat/use-thread-row-writes";
+import { selectPostCapability } from "@/lib/chat/channel-list";
 import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -45,6 +46,7 @@ import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useMessageActions } from "./message-actions";
+import { useReaderCount } from "./reader-count";
 import { useRosterLookups } from "./roster-lookups";
 import { TypingLine } from "./typing-line";
 import { useReactorsSheet } from "./reactors-sheet";
@@ -145,6 +147,15 @@ function Thread({
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
+  // A card's answer the server refused (a vote, a claim) is drawn nowhere
+  // else: say so once, as the channel does.
+  const { actionError, clearActionError } = writes;
+  useEffect(() => {
+    if (!actionError) return;
+    toast({ line: actionError });
+    clearActionError();
+  }, [actionError, clearActionError]);
+
   const canReply = channelAllowsThreadReplies(channel);
   const { isOffline } = useConnection();
 
@@ -181,8 +192,13 @@ function Thread({
   });
   const picked = useChatDensity(channelId);
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
-  const { react, unreact } = writes;
+  const { react, unreact, act } = writes;
   const { retry, discard } = thread;
+  // As the channel: a card is answered where the conversation takes
+  // answers, and a poll counts who can read it.
+  const capability = selectPostCapability(channel);
+  const takesAnswers = !capability.isAuditLog && capability.takesCardAnswers;
+  const memberCount = useReaderCount(channel);
   const toggleReaction = useMemo(
     () => reactionToggle(viewerId, react, unreact),
     [viewerId, react, unreact],
@@ -197,8 +213,7 @@ function Thread({
   // unread. Edit, Forward and Flag wait for the thread's own writes
   // (#7667). Its picker is the chips' + too (#6967).
   const permissions = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const { nameFor, isMember, markDeparted } = useRosterLookups();
   const isAuditLog = channel.is_audit_log === true;
   const messageActions = useMessageActions({
@@ -223,7 +238,10 @@ function Thread({
     removePreview: writes.removePreview,
   });
   const { openActions, heldId } = messageActions;
-  const picker = { open: messageActions.pickReaction, node: messageActions.node };
+  const picker = {
+    open: messageActions.pickReaction,
+    node: messageActions.node,
+  };
 
   const kit = useMemo<RowKit>(
     () => ({
@@ -241,9 +259,13 @@ function Thread({
           notSent(error),
         ),
       discard: (message: ChatMessage) => discard(message.client_message_id),
-      // A card in a thread is drawn but not answered here yet (#7036).
-      act: null,
-      memberCount: null,
+      // A card here is answered as in the channel (#7036): nothing in the
+      // audit log or an archived conversation (the server refuses it too).
+      act: takesAnswers
+        ? (message: ChatMessage, actionType: string, payload) =>
+            void act(message.id, actionType, payload)
+        : null,
+      memberCount,
       openActions,
       heldId,
     }),
@@ -259,6 +281,9 @@ function Thread({
       retry,
       discard,
       notSent,
+      takesAnswers,
+      act,
+      memberCount,
     ],
   );
 
