@@ -16,6 +16,7 @@ import { MINUTES_DOCUMENTS_HREF } from "../components/documents/document-links";
 import { newIntentHref } from "../components/layout/new-intent-href";
 import { newIntentPath, PLACE_PATHS } from "./shell/pages";
 import { uploadPath } from "./resources/resource-paths";
+import { calendarPostingPath } from "./tasks/task-paths";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
@@ -654,6 +655,10 @@ describe("Activity's addresses in the new Calendar", () => {
     expect(sent.searchParams.get("whose")).toBe("chapter");
     expect(sent.searchParams.get(POSTING_PARAM)).toBe("p1");
     expect(POSTING_ADDRESS).toContain(`${POSTING_PARAM}=:${POSTING_PARAM}`);
+    // The rule writes the address Calendar's own helper does.
+    expect(calendarPostingPath("p1")).toBe(
+      POSTING_ADDRESS.replace(`:${POSTING_PARAM}`, "p1"),
+    );
     expect(
       servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
     ).toBe("/x/events");
