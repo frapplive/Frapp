@@ -3,6 +3,7 @@ import {
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
 import type { ProfileDoor } from "@repo/hooks/profile-records";
+import { studyZonesAddress } from "@repo/hooks/points-tools";
 import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { HOME_PATH } from "./routes";
 import { profilePath } from "./shell/pages";
@@ -91,12 +92,11 @@ const DISCORD_IMPORT_VIEW = settingsTarget(
 );
 
 /**
- * A study zone's map editor (#7713), as today's `zone=` on Study zones
- * opens in the window (`@repo/hooks/settings-old-links`).
+ * A study zone's map editor (#7713): today's `zone=` on Study zones opens
+ * it in the window as its `item` (`studyZoneLink` in
+ * `@repo/hooks/settings-old-links`; the spec holds the two together).
  */
-const STUDY_ZONE_EDITOR = settingsTarget(
-  "/settings?tab=geofences&page=study-zones&zone=:zone",
-);
+const STUDY_ZONE_EDITOR = `${studyZonesAddress()}&item=:zone`;
 
 const HOME: FlipEntry = { kind: "home" };
 

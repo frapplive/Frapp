@@ -2,6 +2,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
+import { studyZoneOutlineAddress } from "@repo/hooks/points-tools";
+import {
+  oldSettingsWebLink,
+  oldSettingsWebPath,
+} from "@repo/hooks/settings-old-links";
 import {
   BUILT_SETTINGS_PAGES,
   settingsPageById,
@@ -68,8 +73,8 @@ const WINDOW_PATHS = [
  * What a page of the window reads from its address (`oldSettingsWebPath`):
  * its tab, view and item, and what Discord import's view reads itself (its
  * page, and Discord's return; `settings-old-links.ts`, #7697), Plan and
- * billing (a Stripe return's `checkout`), Study zones (a zone's editor,
- * `zone`) and Linked apps (Google Calendar's return) (#7713).
+ * billing (a Stripe return's `checkout`) and Linked apps (Google
+ * Calendar's return) (#7713).
  */
 const WINDOW_PARAMS = [
   "tab",
@@ -80,7 +85,6 @@ const WINDOW_PARAMS = [
   "handshake",
   "wizard",
   "checkout",
-  "zone",
   ...GOOGLE_CALENDAR_RETURN_PARAMS,
 ];
 
@@ -208,7 +212,16 @@ describe("every legacy web route has a home or a flip redirect", () => {
       expect(by("/backwork")[`panel=${panel}`]).toBe(to);
     }
     expect(by("/billing").checkout).toMatch(/[?&]checkout=:checkout$/);
-    expect(by("/geofences").zone).toMatch(/[?&]zone=:zone$/);
+    expect(by("/geofences").zone).toMatch(/[?&]item=:zone$/);
+    // As the window opens today's link to a zone's editor.
+    const link = oldSettingsWebLink({
+      tab: "geofences",
+      page: "study-zones",
+      zone: "z1",
+    });
+    expect(link && link.to !== "today" ? oldSettingsWebPath(link) : null).toBe(
+      studyZoneOutlineAddress("z1"),
+    );
   });
 
   it("owes nothing to #7713 any more", () => {
