@@ -28,6 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
+import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import { flagChoices, flagPicked } from "@repo/chat-core/message-extras";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { MessageActions } from "@repo/chat-core/message-actions";
@@ -83,6 +84,11 @@ export type MessageMenuInput = {
   canRemind: boolean;
   /** An open poll the viewer may end early (`closablePoll`, #6804). */
   canClosePoll: boolean;
+  /**
+   * The open sign-up, form or Find a time the viewer may close early
+   * (`closableCardKind`, #7590), or absent.
+   */
+  closeCard?: ClosableCardKind | null;
   /** A message that can be passed on (`MessageActions.canForward`, #6524). */
   canForward: boolean;
   /**
@@ -120,6 +126,8 @@ export type MessageMenuInput = {
     delete: () => void;
     /** Asks, then closes the poll. */
     closePoll: () => void;
+    /** Asks, then closes the sign-up, form or Find a time (#7590). */
+    closeCard?: () => void;
     /** Asks where to forward it. */
     forward: () => void;
     /** Puts a flag on, changes it, or (`null`) takes it off. */
@@ -153,7 +161,9 @@ export type MessageMenuInput = {
  * day and time". Only the viewer ever sees their reminders.
  *
  * An open poll's creator, and anyone who manages the channel, find Close
- * poll first in More (#6804); it asks before it ends the voting.
+ * poll first in More (#6804); it asks before it ends the voting. A sign-up,
+ * a form and a Find a time have Close sign-ups, Close form and Close Find a
+ * time in its place (#7590), for the same people, asking today's question.
  *
  * Forward leads More's sharing rows, before Copy link, on the viewer's own
  * messages too (`spec/behavior/chat/README.md` § Forward). It asks only
@@ -174,6 +184,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
     ...input,
     canCopyText: !!input.copyText,
     canSavePhotos: photos.length > 0,
+    closeCard: on.closeCard ? input.closeCard : null,
     canFlag: !!input.flag && !!on.flag,
     canMention: !!input.canMention && !!on.mention,
     canAddToAgenda: !!input.canAddToAgenda && !!on.addToAgenda,
@@ -211,6 +222,10 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
       // the rest in More (R6Menu), first, as the one thing done to the card.
       case "closePoll":
         return { label, icon: <Lock />, onSelect: on.closePoll };
+      case "closeSignup":
+      case "closeForm":
+      case "closeFindTime":
+        return { label, icon: <Lock />, onSelect: on.closeCard ?? noop };
       case "flag":
         return flagEntry(input);
       case "mention":

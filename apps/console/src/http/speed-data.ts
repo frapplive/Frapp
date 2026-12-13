@@ -21,7 +21,9 @@ import { keyMissing, keyNotStored, MEMBER_PROJECTS, MEMBER_SOURCES, type MemberS
 import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
 import type { OpenRow } from "../opens.js";
-import { speedHref, SPEED_ENVS, SPEED_SOURCES, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedSource } from "../../web/routes.js";
+import { speedHref, SPEED_ENVS, SPEED_RANGES, SPEED_SOURCES, type ApiRecordView, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedRange, type SpeedSource } from "../../web/routes.js";
+import { readApiRecord, type ApiRecord } from "../api-speed.js";
+import { SENTRY_ORG } from "../sentry.js";
 import { count, plural } from "./text.js";
 
 /** The goal every bar is drawn against, and the median past which a bar is drawn in the bad colour. */
@@ -83,11 +85,11 @@ const twoBar = (key: string, label: string, median: number, slowest: number | nu
 
 const LEGEND: readonly [string, string] = [SPEED_WORD.median, SPEED_WORD.slowest];
 
-/** The switches: every source, and for the app's sources, each environment. */
-function switches(source: SpeedSource, env: SpeedEnv): Pick<SpeedData, "sources" | "envs" | "goalMs" | "goal"> {
+/** The switches: every source, and for the app's sources, each environment, each keeping the span read (the API's alone has one). */
+function switches(source: SpeedSource, env: SpeedEnv, range: SpeedRange = "24h"): Pick<SpeedData, "sources" | "envs" | "goalMs" | "goal"> {
   return {
-    sources: SPEED_SOURCES.map((one) => ({ label: SOURCE_WORD[one], href: speedHref(one, env), on: one === source })),
-    envs: source === "console" ? null : SPEED_ENVS.map((one) => ({ label: ENV_WORD[one], href: speedHref(source, one), on: one === env })),
+    sources: SPEED_SOURCES.map((one) => ({ label: SOURCE_WORD[one], href: speedHref(one, env, range), on: one === source })),
+    envs: source === "console" ? null : SPEED_ENVS.map((one) => ({ label: ENV_WORD[one], href: speedHref(source, one, range), on: one === env })),
     goalMs: GOAL_MS,
     goal: `Goal ${ms(GOAL_MS)}`,
   };
@@ -130,6 +132,7 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>, opens: readonly 
     empty: read.slowest.length ? null : "No pages timed since the console last started.",
     emptyAction: null,
     opens: opensBars(opens),
+    recorded: null,
   };
 }
 
@@ -139,6 +142,114 @@ function whyEmpty(read: SpeedRead | undefined, none = "No requests in the last 2
   if (!read.ok && keyNotStored(read.reason)) return `Not reading: ${read.reason ?? ""}.`;
   if (!read.ok) return `Failing: ${read.reason ?? ""}`;
   return none;
+}
+
+/** The most routes the time split draws: the ten that took the most of the API's time. */
+export const SPLIT_MOST = 10;
+/** A version is flagged when at least this share of its calls, and this many, came from hidden tabs. */
+export const HIDDEN_FLAG_SHARE = 0.5;
+export const HIDDEN_FLAG_LEAST = 30;
+const RANGE_WORD: Record<SpeedRange, string> = { "24h": "Last 24 hours", "7d": "Last 7 days" };
+const RANGE_SPAN: Record<SpeedRange, string> = { "24h": "last 24 hours", "7d": "last 7 days" };
+const APP_WORD: Record<string, string> = { web: "Web", desktop: "Desktop", mobile: "Phone", other: "Other", "(other)": "Everything else" };
+const SPLIT_LEGEND = ["Waiting", "Checks", "Database", "Our code"] as const;
+const percent = (part: number, whole: number) => {
+  if (!whole) return "0%";
+  const value = (100 * part) / whole;
+  return value > 0 && value < 1 ? "<1%" : `${count(Math.round(value))}%`;
+};
+const perCall = (value: number) => (value < 10 ? (Math.round(value * 10) / 10).toFixed(1) : count(Math.round(value)));
+const callsOf = (calls: readonly number[]) => calls.reduce((sum, one) => sum + one, 0);
+
+/** A route's sample requests in Sentry's trace explorer, for the same environment and span. Not for the routes the recorder could not name. */
+export function sentryTracesHref(route: string, env: SpeedEnv, range: SpeedRange): string | null {
+  if (route.endsWith("(unmatched)") || route === "(other)") return null;
+  const query = new URLSearchParams({ query: `transaction:"${route}"`, environment: env, statsPeriod: range === "7d" ? "7d" : "24h" });
+  return `https://${SENTRY_ORG}.sentry.io/explore/traces/?${query}`;
+}
+
+/**
+ * The API's own record as Speed › API draws it (#7512): the totals, where each of the busiest routes' time went, the
+ * routes by their share of the API's time, and who called. Every word is written here.
+ */
+export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange, now: Date): ApiRecordView {
+  const span = RANGE_SPAN[range];
+  const all = record.all;
+  const last = record.lastAt ? (dayIn(record.lastAt) === dayIn(now) ? TIME : DAY_TIME).format(record.lastAt) : "Never";
+  const stats = [
+    { label: "Requests", value: count(all.calls) },
+    { label: "Failed (5xx)", value: `${count(all.failed)} · ${percent(all.failed, all.calls)}` },
+    { label: "Cold starts", value: count(record.starts) },
+    { label: "Last report", value: last },
+  ];
+  const bars = record.routes.slice(0, SPLIT_MOST).map((row) => {
+    const calls = Math.max(1, callsOf(row.calls));
+    const parts = [row.waitMs, row.checksMs, row.dbMs, row.codeMs].map((part) => part / calls);
+    const whole = parts.reduce((sum, part) => sum + part, 0);
+    const dbCalls = (row.dbCalls + row.authCalls + row.storageCalls + row.otherCalls) / calls;
+    return {
+      key: row.route,
+      label: row.route,
+      ms: whole,
+      said: `${time(whole)} · ${perCall(dbCalls)} DB`,
+      // The parts carry their own colours, so a slow split bar is told by its length and the table's slowest 5%.
+      bad: false,
+      tip: `${SPLIT_LEGEND.map((word, index) => `${word} ${time(parts[index] as number)}`).join(" · ")} · ${perCall(dbCalls)} database calls · ${plural(callsOf(row.calls), "call")}`,
+      slowMs: null,
+      parts,
+    };
+  });
+  const rows = record.routes.map((row) => {
+    const calls = callsOf(row.calls);
+    const held = row.heldHits + row.heldMisses;
+    return {
+      key: row.route,
+      route: row.route,
+      href: sentryTracesHref(row.route, env, range),
+      cells: [
+        count(calls),
+        percent(row.totalMs, all.ms),
+        `${time(row.medianMs)} · ${time(row.slowMs)}`,
+        perCall((row.dbCalls + row.authCalls + row.storageCalls + row.otherCalls) / Math.max(1, calls)),
+        held ? percent(row.heldHits, held) : "None",
+        row.hidden ? percent(row.hidden, calls) : "None",
+        row.calls[3] ? count(row.calls[3]) : "None",
+      ],
+      hot: row.slowMs > BAD_MS,
+    };
+  });
+  const callerRows = record.callers.map((row) => {
+    const flagged = row.hidden >= HIDDEN_FLAG_LEAST && row.hidden >= HIDDEN_FLAG_SHARE * row.calls;
+    return {
+      key: `${row.app}\n${row.version}`,
+      cells: [APP_WORD[row.app] ?? row.app, row.version || "Unknown", count(row.calls), percent(row.calls, all.calls), row.hidden ? percent(row.hidden, row.calls) : "None"],
+      flag: flagged ? "Polls while hidden" : null,
+    };
+  });
+  return {
+    title: `Every request, counted by the API, ${span}`,
+    note: SPEED_MEANS.recorded,
+    ranges: SPEED_RANGES.map((one) => ({ label: RANGE_WORD[one], href: speedHref("api", env, one), on: one === range })),
+    stats,
+    empty: record.lastAt
+      ? all.calls
+        ? null
+        : `No requests in the ${span}. The API sends nothing while it has nothing to count.`
+      : "The API has not sent its own count yet. It sends one each minute from the first deploy that carries the recorder.",
+    split: { title: "Where a request's time went, the 10 routes that took the most", note: SPEED_MEANS.split, legend: SPLIT_LEGEND, bars },
+    routes: {
+      title: `Routes by share of the API's time, ${span}`,
+      note: SPEED_MEANS.routeTable,
+      columns: ["Route", "Calls", "Share", `${SPEED_WORD.median} · ${SPEED_WORD.slowest}`, "DB calls each", "Checks kept", "Hidden tabs", "Failed"],
+      rows,
+    },
+    callers: {
+      title: `Who is calling, ${span}`,
+      note: SPEED_MEANS.callers,
+      columns: ["App", "Version", "Calls", "Share", "Hidden tabs"],
+      rows: callerRows,
+    },
+  };
 }
 
 /** One stored window: its start, its calls, and its calls-weighted median. */
@@ -220,9 +331,11 @@ export async function appSpeed(
   reads: readonly SpeedRead[],
   now: Date,
   connect: (source: Exclude<SpeedSource, "console">) => readonly LineAction[] = () => [],
+  range: SpeedRange = "24h",
 ): Promise<SpeedData> {
-  // Two queries (Speed's budget, timing.spec.ts): the routes' 24-hour summaries with the members' figures, and the windows.
-  const [summaries, windows] = await Promise.all([
+  // Two queries (Speed's budget, timing.spec.ts): the routes' 24-hour summaries with the members' figures, and the windows;
+  // and for the API a third, its own record (#7512), in one query.
+  const [summaries, windows, record] = await Promise.all([
     db.query<MemberRow & { kind: "r" | "m"; cold: number | null }>(
       "(select 'r' as kind, source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source = $1 and env = $2 and range = '24h' and p50_ms is not null order by p50_ms desc, route limit $3) " +
         "union all " +
@@ -233,6 +346,7 @@ export async function appSpeed(
       "select at, sum(calls) as calls, sum(calls::float8 * p50_ms) / sum(calls) as ms from console.speed_windows where source = $1 and env = $2 and at >= $3 and p50_ms is not null and calls > 0 group by at order by at",
       [source, env, new Date(now.getTime() - 86_400_000)],
     ),
+    source === "api" ? readApiRecord(db, env, range, now) : null,
   ]);
   // A union keeps no order, so the slowest-first order is put back here.
   const routes = { rows: summaries.rows.filter((row) => row.kind === "r").sort((a, b) => b.p50_ms - a.p50_ms || a.route.localeCompare(b.route)) };
@@ -256,7 +370,7 @@ export async function appSpeed(
     }),
   };
   return {
-    ...switches(source, env),
+    ...switches(source, env, range),
     stats: [],
     members: {
       title: `What members wait for in ${ENV_WORD[env]}, last 24 hours`,
@@ -286,5 +400,6 @@ export async function appSpeed(
     empty: routes.rows.length ? (missing ? `${whyEmpty(read)} These are the last figures read.` : null) : whyEmpty(read),
     emptyAction: missing ? (connect(source)[0] ?? null) : null,
     opens: null,
+    recorded: record ? recordedView(record, env, range, now) : null,
   };
 }

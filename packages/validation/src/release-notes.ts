@@ -123,6 +123,20 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-13",
+    title: "New in this update",
+    changes: [
+      "Channels have their own menu: right-click or press and hold one to mute it for a while, see its details or, for officers, edit it right there.",
+      "Starting a chapter that's already on Frapp now asks you to join it with a brother's invite instead.",
+    ],
+    web: [
+      "Chat messages can carry a video up to 3 minutes, and it plays right in the thread when you tap it.",
+    ],
+    phone: [
+      "Chat in the new look has a glass header and message box, and your messages scroll under both.",
+    ],
+  },
+  {
     date: "2026-12-12",
     title: "New in this update",
     changes: [

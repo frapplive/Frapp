@@ -12,7 +12,7 @@ import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { DEPLOYS_READ, errorsRead, speedRead, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedBars, type SpeedData, type SwitchChoice } from "../routes.js";
+import { DEPLOYS_READ, errorsRead, speedRead, type ApiRecordView, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedBars, type SpeedData, type SwitchChoice } from "../routes.js";
 import { Header, useTitle } from "./health.js";
 
 /**
@@ -48,6 +48,123 @@ function BarsSection({ chart, goal, goalLabel, empty }: { chart: SpeedBars; goal
   );
 }
 
+/** Small numbers in a row, label over value. */
+function Stats({ stats }: { stats: readonly { label: string; value: string }[] }) {
+  if (!stats.length) return null;
+  return (
+    <dl className="hst">
+      {stats.map((stat) => (
+        <div key={stat.label}>
+          <dt>{stat.label}</dt>
+          <dd>{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * The API's own record (#7512), first on Speed › API: its span switch and totals, where the busiest routes' time went,
+ * the routes by their share of the API's time (each linking to its sample requests in Sentry), and who called.
+ */
+function Recorded({ view }: { view: ApiRecordView }) {
+  return (
+    <section className="st rec" aria-label={view.title}>
+      <h2 className="sec">{view.title}</h2>
+      <p className="note">{view.note}</p>
+      <div className="hsws">
+        <Switch label="Span" choices={view.ranges} />
+      </div>
+      <Stats stats={view.stats} />
+      {view.empty ? <p className="note">{view.empty}</p> : null}
+      {view.split.bars.length ? (
+        <section className="st" aria-label={view.split.title}>
+          <h3 className="sec">{view.split.title}</h3>
+          <p className="note">{view.split.note}</p>
+          <Bars title={view.split.title} bars={view.split.bars} partsLegend={view.split.legend} />
+        </section>
+      ) : null}
+      {view.routes.rows.length ? (
+        <section className="st" aria-label={view.routes.title}>
+          <h3 className="sec">{view.routes.title}</h3>
+          <p className="note">{view.routes.note}</p>
+          <div className="grp mtw">
+            <table className="mtb">
+              <thead>
+                <tr>
+                  {view.routes.columns.map((column) => (
+                    <th key={column} scope="col">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {view.routes.rows.map((row) => (
+                  <tr key={row.key} className={row.hot ? "hot" : undefined}>
+                    <th scope="row" className="rte">
+                      {row.href ? (
+                        <a href={row.href} target="_blank" rel="noreferrer" title="Sample requests in Sentry">
+                          {row.route}
+                        </a>
+                      ) : (
+                        row.route
+                      )}
+                    </th>
+                    {row.cells.map((cell, index) => (
+                      <td key={index}>{cell}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+      {view.callers.rows.length ? (
+        <section className="st" aria-label={view.callers.title}>
+          <h3 className="sec">{view.callers.title}</h3>
+          <p className="note">{view.callers.note}</p>
+          <div className="grp mtw">
+            <table className="mtb">
+              <thead>
+                <tr>
+                  {view.callers.columns.map((column) => (
+                    <th key={column} scope="col">
+                      {column}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {view.callers.rows.map((row) => (
+                  <tr key={row.key}>
+                    {row.cells.map((cell, index) =>
+                      index === 0 ? (
+                        <th key={index} scope="row">
+                          {cell}
+                          {row.flag ? (
+                            <>
+                              {" "}
+                              <span className="flg">{row.flag}</span>
+                            </>
+                          ) : null}
+                        </th>
+                      ) : (
+                        <td key={index}>{cell}</td>
+                      ),
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+    </section>
+  );
+}
+
 /**
  * Health › Speed: a source switch; for the app's sources, first what members wait for, then one bar per route with
  * its slowest 5% behind it, against the goal; then the median over time.
@@ -67,16 +184,7 @@ export function SpeedPage() {
               <Switch label="Source" choices={data.sources} />
               {data.envs ? <Switch label="Environment" choices={data.envs} /> : null}
             </div>
-            {data.stats.length ? (
-              <dl className="hst">
-                {data.stats.map((stat) => (
-                  <div key={stat.label}>
-                    <dt>{stat.label}</dt>
-                    <dd>{stat.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : null}
+            <Stats stats={data.stats} />
             {data.empty ? <p className="note">{data.empty}</p> : null}
             {data.emptyAction ? (
               <p>
@@ -85,6 +193,8 @@ export function SpeedPage() {
             ) : null}
             {/* The members' own why, unless the source's above already said it (a Sentry key not stored says both). */}
             {data.members ? <BarsSection chart={data.members} goal={data.goalMs} goalLabel={data.goal} empty={data.members.empty === data.empty ? null : data.members.empty} /> : null}
+            {/* The API's own count (#7512) after what members wait for, and before Sentry's sampled routes. */}
+            {data.recorded ? <Recorded view={data.recorded} /> : null}
             {data.opens ? <BarsSection chart={data.opens} goal={data.goalMs} goalLabel={data.goal} empty={data.opens.empty} /> : null}
             {data.members ? (
               <BarsSection chart={data.routes} goal={data.goalMs} goalLabel={data.goal} />

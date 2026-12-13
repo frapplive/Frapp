@@ -1,17 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   fetchOwnFormResponse,
+  FORM_PAGE_WORDS,
   formAnswerProblems,
   formAnswersForSave,
-  formCardAction,
-  formDeadlineLine,
-  formQuestionCountLine,
-  readFormPayload,
-  saveFormResponse,
-  type FormPayload,
   formAnswersWithEdits,
+  formCardAction,
+  formCardButtons,
+  formDeadlineLine,
   formOpenRead,
   formOpenReadNote,
+  type FormPayload,
+  formQuestionCountLine,
+  formSendLabel,
+  formSentLine,
+  readFormPayload,
+  saveFormResponse,
 } from "./forms";
 import { canCloseCard, isCardClosed } from "./card-closing";
 import type { FrappApiClient } from "./chat-client";
@@ -250,5 +254,65 @@ describe("formAnswersWithEdits (#4752)", () => {
     expect(formAnswersWithEdits(null, { room: "single" })).toEqual({
       room: "single",
     });
+  });
+});
+
+describe("a form card's buttons (#7590)", () => {
+  const base = {
+    answered: false as boolean | undefined,
+    closed: false,
+    confirmed: true,
+    takesAnswers: true,
+    creator: false,
+  };
+
+  it("offers everyone the one button, and Responses only to the creator", () => {
+    expect(formCardButtons(base)).toEqual({
+      fill: { label: "Fill out", done: false, unmet: null },
+      responses: null,
+    });
+    expect(formCardButtons({ ...base, creator: true }).responses).toEqual({
+      label: "Responses",
+      unmet: null,
+    });
+    expect(formCardButtons({ ...base, answered: undefined }).fill.label).toBe(
+      "Open",
+    );
+    expect(
+      formCardButtons({ ...base, answered: true, closed: true }).fill,
+    ).toEqual({ label: "View your answers", done: true, unmet: null });
+  });
+
+  it("holds them while the card sends, and Fill out where nothing is answered", () => {
+    const sending = formCardButtons({
+      ...base,
+      confirmed: false,
+      creator: true,
+    });
+    expect(sending.fill.unmet).toBe(FORM_PAGE_WORDS.notPostedYet);
+    expect(sending.responses?.unmet).toBe(FORM_PAGE_WORDS.notPostedYet);
+    expect(formCardButtons({ ...base, takesAnswers: false }).fill.unmet).toBe(
+      FORM_PAGE_WORDS.cantAnswerHere,
+    );
+    // What was sent, and a closed form, can still be read there.
+    expect(
+      formCardButtons({ ...base, takesAnswers: false, answered: true }).fill
+        .unmet,
+    ).toBeNull();
+    expect(
+      formCardButtons({ ...base, takesAnswers: false, closed: true }).fill
+        .unmet,
+    ).toBeNull();
+  });
+
+  it("words Send and its toast by whether the answers were sent before", () => {
+    expect([formSendLabel(false), formSendLabel(true)]).toEqual([
+      "Send",
+      "Update answers",
+    ]);
+    expect([formSentLine(false), formSentLine(true)]).toEqual([
+      "Answers sent",
+      "Answers updated",
+    ]);
   });
 });

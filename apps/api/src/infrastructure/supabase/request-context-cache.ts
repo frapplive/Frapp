@@ -17,6 +17,7 @@ export interface RequestContextCall {
  */
 export const requestContextLookups = new HeldLookups<RequestContextCall>(
   (answer) => !answer.error && answer.data != null,
+  { counted: true },
 );
 
 /**

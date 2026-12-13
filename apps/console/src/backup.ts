@@ -99,6 +99,11 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "speed_windows",
   "speed_summaries",
   "speed_reads",
+  // The API's own speed record (api-speed.ts): copying every row each night would cost more egress than the free plan
+  // allows a day at 50 chapters; a restored console's record starts again from the API's next minute.
+  "api_speed_minutes",
+  "api_speed_hours",
+  "api_speed_callers",
   // Saved state (item-now.ts): worked out again in full when the console boots.
   "item_now",
   // Each account's last usage meter reading (meter.ts): read again within a minute, and trusted only while fresh.

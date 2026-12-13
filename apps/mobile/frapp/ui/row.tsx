@@ -257,7 +257,17 @@ function RowView({
           {words}
         </Pressable>
       ) : (
-        <View accessible accessibilityLabel={named} style={styles.main}>
+        <View
+          accessible
+          accessibilityLabel={named}
+          // A radio in a group that can't change (a closed form's answer)
+          // still says which one is picked.
+          accessibilityRole={radio ? "radio" : undefined}
+          accessibilityState={
+            radio ? { checked: current, disabled: true } : undefined
+          }
+          style={styles.main}
+        >
           {words}
         </View>
       )}
@@ -280,8 +290,9 @@ function RowView({
 }
 
 type RadioGroupState = {
-  value: string;
+  value: string | null;
   onChange: (value: string) => void;
+  disabled: boolean;
 };
 
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
@@ -292,17 +303,21 @@ const RadioGroupContext = createContext<RadioGroupState | null>(null);
  * `RadioGroup` on the phone. The rows sit in one `Group`, and a screen
  * reader hears one radio group, named by `label`, of radios checked or not.
  *
- * `value` is one of its rows' values.
+ * `value` is one of its rows' values, or `null` while nothing is picked
+ * yet (a form's question not answered). `disabled` shows the pick without
+ * letting it change: a closed form's answers, as web's does.
  */
 export function RadioGroup<T extends string>({
   label,
   value,
   onChange,
+  disabled = false,
   children,
 }: {
   /** What is being picked, for a screen reader: "Corners and spacing". */
   label: string;
-  value: T;
+  value: T | null;
+  disabled?: boolean;
   /**
    * Called with the row pressed, the checked one too: a screen that must
    * act on a pick it already holds (Appearance draws a pick made on another
@@ -314,7 +329,11 @@ export function RadioGroup<T extends string>({
 }) {
   return (
     <RadioGroupContext
-      value={{ value, onChange: onChange as (value: string) => void }}
+      value={{
+        value,
+        onChange: onChange as (value: string) => void,
+        disabled,
+      }}
     >
       <View accessibilityRole="radiogroup" accessibilityLabel={label}>
         <Group>{children}</Group>
@@ -361,10 +380,14 @@ export function RadioRow({
           </View>
         ) : null
       }
-      onOpen={() => {
-        if (!checked) selectionHaptic();
-        group.onChange(value);
-      }}
+      onOpen={
+        group.disabled
+          ? undefined
+          : () => {
+              if (!checked) selectionHaptic();
+              group.onChange(value);
+            }
+      }
     />
   );
 }
