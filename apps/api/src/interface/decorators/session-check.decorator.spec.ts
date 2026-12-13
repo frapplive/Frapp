@@ -48,6 +48,7 @@ const ROSTER = [
   'GET ai/suggestions',
   'GET channels',
   'GET channels/:id',
+  'GET channels/:id/access-names',
   'GET channels/:id/members',
   'GET channels/:id/messages',
   'GET channels/:id/pins',

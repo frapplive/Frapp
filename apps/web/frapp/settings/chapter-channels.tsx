@@ -8,7 +8,6 @@ import {
   CHAPTER_CHAT_WORDS,
   useCategoryActions,
   useChannelTree,
-  useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
@@ -22,13 +21,12 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
-import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { NewChannelDialog } from "../chat/new-channel-dialog";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): New channel, the
@@ -131,19 +129,11 @@ export function ChannelsView({
       <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
         {CHAPTER_CHAT_WORDS.channelsLine}
       </p>
-      <Dialog
+      <NewChannelDialog
         open={creating}
         onOpenChange={setCreating}
-        title={WORDS.newChannel}
-        line={WORDS.newChannelLine}
-      >
-        {creating ? (
-          <NewChannelForm
-            categories={tree.categories}
-            onClose={() => setCreating(false)}
-          />
-        ) : null}
-      </Dialog>
+        categories={tree.categories}
+      />
     </div>
   );
 }
@@ -261,77 +251,6 @@ function RenameForm({
         </Button>
         <Button type="submit" variant="main" unmet={unmet} pending={sending}>
           {WORDS.save}
-        </Button>
-      </div>
-    </form>
-  );
-}
-
-function NewChannelForm({
-  categories,
-  onClose,
-}: {
-  categories: readonly ChapterCategoryRow[];
-  onClose: () => void;
-}) {
-  const { isOffline } = useNetwork();
-  const form = useNewChannelForm({ categories, tell, onDone: onClose });
-  return (
-    <form
-      className="fr:flex fr:flex-col fr:gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        form.save();
-      }}
-    >
-      <Field label={WORDS.channelName} error={form.problem}>
-        <TextField
-          size="base"
-          value={form.name}
-          placeholder={WORDS.channelNamePlaceholder}
-          autoFocus
-          onChange={(event) => form.setName(event.target.value)}
-        />
-      </Field>
-      <Group>
-        <Row
-          size="compact"
-          title={WORDS.category}
-          trailing={
-            <Picker<string>
-              size="chip"
-              align="end"
-              label={WORDS.category}
-              value={form.categoryId}
-              options={form.categoryOptions}
-              onChange={form.setCategoryId}
-            />
-          }
-        />
-        <Row
-          size="compact"
-          title={WORDS.private}
-          meta={WORDS.privateLine}
-          trailing={
-            <Switch
-              label={WORDS.private}
-              checked={form.isPrivate}
-              onCheckedChange={form.setPrivate}
-            />
-          }
-        />
-      </Group>
-      <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
-        <Button
-          type="submit"
-          variant="main"
-          unmet={form.unmet ?? (isOffline ? WORDS.offline : null)}
-          pending={form.sending}
-        >
-          {WORDS.create}
         </Button>
       </div>
     </form>

@@ -1293,6 +1293,34 @@ export class ChannelAccessOptionDto {
   hidden: boolean;
 }
 
+/**
+ * `GET /v1/channels/{id}/access-names` (#7833): the name and colour of each
+ * entry on one channel's who-can-see and who-can-post lists, for any reader
+ * of it. No member lists: who holds each stays `access-options`', for
+ * `channels:manage`.
+ */
+export class ChannelAccessNameDto {
+  @ApiProperty({
+    description:
+      'The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`.',
+  })
+  entry: string;
+
+  @ApiProperty({ enum: ['tier', 'role', 'group'] })
+  kind: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "A role's or group's color; null for a tier or an uncolored one.",
+  })
+  color: string | null;
+}
+
 export class ChannelUnreadCountDto {
   @ApiProperty({ format: 'uuid' })
   channel_id: string;
@@ -1494,11 +1522,62 @@ export class ChannelNotificationPreferenceDto {
       'True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting").',
   })
   set_on_channel?: boolean;
+
+  @ApiProperty({
+    required: false,
+    enum: CHAT_NOTIFICATION_LEVELS,
+    description:
+      'What the channel would do if the member followed their setting: the level with their own choice for this channel (and any running mute) left out. Equal to level when set_on_channel is false. Lets a client say what "Follow my setting" means (#7833).',
+  })
+  follow_level?: (typeof CHAT_NOTIFICATION_LEVELS)[number];
+
+  @ApiProperty({
+    required: false,
+    description:
+      "True when follow_level comes from the member's chapter-wide chat level rather than the channel's default.",
+  })
+  follow_from_chapter_level?: boolean;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When the member muted this channel for a while (PUT /v1/channels/{id}/mute), the time the mute ends; level is off until then. Null when no mute is running.',
+  })
+  muted_until?: string | null;
 }
 
 export class ClearedChannelNotificationPreferenceDto {
   @ApiProperty({ format: 'uuid' })
   channel_id: string;
+}
+
+export class MuteChannelDto {
+  @ApiProperty({
+    minimum: 1,
+    maximum: 10080,
+    description:
+      'How long the mute lasts, in minutes, at most 7 days. The server reckons the end on its own clock. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting).',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(10080)
+  minutes: number;
+}
+
+export class ChannelMuteDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When the mute ends; null once it is ended.',
+  })
+  muted_until: string | null;
 }
 
 export class SetChapterChatLevelDto {

@@ -25,21 +25,26 @@ import {
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
+  usePermissionList,
+  CHAPTER_CHANNELS_WORDS,
   type ChannelListFilterKind,
+  type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
+  canCreateChannel,
   isDirectChannel,
   showAllLabel,
 } from "@repo/validation";
 import { color, size, space } from "../theme";
 import { IconButton } from "../ui/button";
-import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { useChannelRowMenus } from "./channel-row-menu";
 import { UnreadCount, UnreadDot } from "./unread-marks";
 
 /**
@@ -89,7 +94,11 @@ export type ListedChannel = {
  * right end of the line over the list, the entries, order and words of
  * web's (#6980). The symbol wears the chapter's colour while a filter is on.
  * For an officer who manages channels, the same menu ends with Arrange
- * channels under a line (#7696), where today's long press on a row offered it.
+ * channels under a line (#7696).
+ *
+ * A long press on a row opens that channel's own menu (#7833,
+ * `useChannelRowMenus`), and whoever may make channels has a + beside the
+ * filter symbol for New channel, as web's sidebar does.
  */
 export function ChannelList({
   onOpen,
@@ -127,6 +136,21 @@ export function ChannelList({
   const setFilter = useSetSidebarFilter(SAVE_FAILED);
   const setCollapsed = useSetSidebarSectionCollapsed(SAVE_FAILED);
   const filterMenu = useMenu();
+  const categoryRows = useMemo(
+    () => (categoriesQuery.data ?? []) as ChapterCategoryRow[],
+    [categoriesQuery.data],
+  );
+  const menus = useChannelRowMenus({
+    onOpen,
+    categories: categoryRows,
+    isUnread: (channelId) => {
+      const counts = unread?.get(channelId);
+      return counts
+        ? countsLookUnread(false, counts, quiets(channelId))
+        : false;
+    },
+  });
+  const canCreate = canCreateChannel(usePermissionList());
 
   const listed = useMemo(
     () =>
@@ -197,6 +221,14 @@ export function ChannelList({
   const head = (
     <View style={styles.head}>
       <View style={styles.rule} />
+      {canCreate ? (
+        <IconButton
+          symbol="plus"
+          size="base"
+          label={CHAPTER_CHANNELS_WORDS.newChannel}
+          onPress={menus.newChannel}
+        />
+      ) : null}
       <IconButton
         symbol="filter"
         size="base"
@@ -206,6 +238,7 @@ export function ChannelList({
         onPress={filterMenu.openAt}
       />
       <Menu at={filterMenu.at} entries={listMenu} onClose={filterMenu.close} />
+      {menus.node}
     </View>
   );
 
@@ -295,6 +328,7 @@ export function ChannelList({
             ) : undefined
           }
           onOpen={() => onOpen(channel.id)}
+          menu={menus.entriesFor(channel)}
           spokenActions={spoken}
         />
       );
@@ -306,12 +340,13 @@ export function ChannelList({
     }
     blocks.push(
       <View key={`section-${section.key}`} style={styles.section}>
-        <SectionHeader
+        <CategoryHeading
           title={section.label}
           folded={section.collapsed}
           onFoldedChange={(folded) =>
             setCollapsed.mutate({ sectionKey: section.key, collapsed: folded })
           }
+          entries={menus.sectionEntriesFor(section.key)}
         />
         {rows.length > 0 ? <Group look="bare">{rows}</Group> : null}
       </View>,
@@ -359,3 +394,33 @@ const styles = StyleSheet.create({
     backgroundColor: color.line,
   },
 });
+
+/**
+ * A section's heading that folds it, and whose long press opens its menu:
+ * New channel in that category, for who may make one (#7833). A heading
+ * with nothing to offer opens nothing.
+ */
+function CategoryHeading({
+  title,
+  folded,
+  onFoldedChange,
+  entries,
+}: {
+  title: string;
+  folded: boolean;
+  onFoldedChange: (folded: boolean) => void;
+  entries: readonly MenuEntry[];
+}) {
+  const thing = useThingMenu(entries, { label: title });
+  return (
+    <>
+      <SectionHeader
+        title={title}
+        folded={folded}
+        onFoldedChange={onFoldedChange}
+        menu={thing.has ? thing : undefined}
+      />
+      {thing.node}
+    </>
+  );
+}

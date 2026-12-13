@@ -32,9 +32,16 @@ export interface ChatNotificationPreference {
   /** Set when `scope` is `'kind'`; null otherwise. */
   scope_kind: string | null;
   /**
-   * `default` ("Each channel's default") is stored only on a `chapter` row
-   * (2026-12-02); a channel or kind row is always a {@link ChatNotificationLevel}.
+   * `default` ("Each channel's default") is stored on a `chapter` row
+   * (2026-12-02), and on a channel row only beside a `muted_until` (#7833);
+   * a kind row is always a {@link ChatNotificationLevel}.
    */
   level: ChatStoredLevel;
+  /**
+   * A channel row only: the channel is `off` for this member until then
+   * (#7833), whatever `level` says; after it, `level` speaks again. A row
+   * that exists only for a mute holds `level = 'default'`, read as no row.
+   */
+  muted_until: string | null;
   updated_at: string;
 }

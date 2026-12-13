@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
@@ -131,6 +125,7 @@ import {
   chatAddress,
   CONVERSATION_PATHS,
   useGoToConversation,
+  useOpenChannel,
 } from "../shell/open-channel";
 import { useWindowForm } from "../shell/use-window-form";
 import { EmojiText } from "../ui/emoji";
@@ -336,6 +331,20 @@ export function Conversation({
       setAsked(kind);
     } else setAsked(side?.kind === kind ? null : kind);
   };
+  // The sidebar's right click asked for this channel's Details (#7833):
+  // open them here, over a thread as the header's "..." would.
+  const { detailsAsked, detailsOpened } = useOpenChannel();
+  const detailsHere = !direct && detailsAsked === channel.id;
+  const [detailsTaken, setDetailsTaken] = useState(false);
+  if (detailsHere !== detailsTaken) {
+    setDetailsTaken(detailsHere);
+    if (detailsHere) setAsked("details");
+  }
+  useEffect(() => {
+    if (!detailsHere) return;
+    if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+    detailsOpened();
+  }, [detailsHere, detailsOpened, params]);
   const showMembers = () => {
     if (side?.kind === "thread") closeThread();
     setAsked(null);
@@ -1130,6 +1139,7 @@ export function Conversation({
         channel={channel}
         canManage={canManage}
         onSeeMembers={showMembers}
+        onSeePinned={() => setAsked("pinned")}
         onClose={() => setAsked(null)}
         back={backToConversation}
       />

@@ -49,6 +49,8 @@ export type ConversationMenuInput = {
     known: boolean;
     picked: ChannelNotificationPick | null;
     nowLabel: string | null;
+    /** "Muted until 3:40 PM" while a mute for a while runs (#7833). */
+    mutedLabel?: string | null;
     levels: readonly NotificationLevelOption[];
   };
   /** Pinned to the top of the member's list, `null` until their pins are read. */
@@ -103,7 +105,8 @@ export function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
     icon: <Bell />,
     // What it is set to now, under the row's name: beside it, as the board
     // draws it, "Only @mentions" doesn't fit a menu's width.
-    detail: notify.nowLabel ?? undefined,
+    // A mute for a while says when it ends (#7833); picking a level ends it.
+    detail: notify.mutedLabel ?? notify.nowLabel ?? undefined,
     disabled: !notify.known,
     onSelect: () => undefined,
     submenu: notify.levels.map((level) => ({

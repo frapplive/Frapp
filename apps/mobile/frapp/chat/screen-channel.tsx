@@ -44,6 +44,10 @@ export type ScreenChannel = {
   who_can_see?: string[] | null;
   who_can_post?: string[] | null;
   can_post?: boolean;
+  /** What an officer changes from its details (#7833). */
+  is_default?: boolean;
+  activity_excluded?: boolean;
+  default_notification_level?: "all" | "mentions" | "off" | null;
   is_read_only?: boolean;
   is_audit_log?: boolean;
   archived_at?: string | null;

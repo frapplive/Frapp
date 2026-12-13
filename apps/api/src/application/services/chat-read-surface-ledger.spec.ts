@@ -208,6 +208,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // and the user ids each reaches, to a `channels:manage` holder. Who holds
   // a role is not hidden by a block, as the Directory shows it.
   ChatController_getChannelAccessOptions_v1: CHANNEL_METADATA,
+  // The names and colours of what a channel's two lists name (#7833), to
+  // any member who can read the channel: no holders, no message content.
+  ChatController_getChannelAccessNames_v1: CHANNEL_METADATA,
   // Counts only, but a count is still a signal: `get_channel_unread_counts`
   // skips a sender the caller blocked in the chapter, so a blocked member's
   // messages and @-mentions don't move the blocker's badges (#2521).
@@ -247,6 +250,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_getChannelNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setChannelNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearChannelNotificationLevel_v1: OWN_PREFERENCES,
+  // A mute for a while on the caller's own channel row (#7833).
+  ChatController_muteChannel_v1: OWN_PREFERENCES,
+  ChatController_unmuteChannel_v1: OWN_PREFERENCES,
   ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,

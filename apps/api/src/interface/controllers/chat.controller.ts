@@ -88,9 +88,12 @@ import {
   ChannelLatestMessageDto,
   MentionRoleDto,
   MentionRolesQueryDto,
+  ChannelAccessNameDto,
   ChannelAccessOptionDto,
   SetChannelNotificationLevelDto,
+  ChannelMuteDto,
   ClearedChannelNotificationPreferenceDto,
+  MuteChannelDto,
   SetChapterChatLevelDto,
   ChapterChatLevelDto,
   ChannelNotificationPreferenceDto,
@@ -554,6 +557,35 @@ export class ChatController {
     @Param('id', ParseUUIDPipe) channelId: string,
   ): Promise<ChannelMemberDto[]> {
     return this.chatService.listChannelMembers(channelId, chapterId, userId);
+  }
+
+  /**
+   * The names and colours of a channel's who-can-see and who-can-post
+   * entries (#7833), for its details' role pills. Any reader of the channel
+   * may ask, through the same check as every channel read; who holds each
+   * stays `access-options`', for `channels:manage`.
+   */
+  @Get(':id/access-names')
+  @VerifySessionLocally()
+  @ApiOperation({
+    summary:
+      "The names and colors of what a channel's who-can-see and who-can-post lists name",
+  })
+  @ApiOkResponse({ type: ChannelAccessNameDto, isArray: true })
+  async getChannelAccessNames(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) channelId: string,
+  ): Promise<ChannelAccessNameDto[]> {
+    const channel = await this.chatService.getChannel(
+      channelId,
+      chapterId,
+      userId,
+    );
+    return this.accessLists.namesFor(chapterId, [
+      ...(channel.who_can_see ?? []),
+      ...(channel.who_can_post ?? []),
+    ]);
   }
 
   /**
@@ -1414,6 +1446,46 @@ export class ChatController {
     @CurrentUser('id') userId: string,
   ): Promise<ClearedChannelNotificationPreferenceDto> {
     return this.notificationPreferences.clearChannelNotificationLevel(
+      channelId,
+      chapterId,
+      userId,
+    );
+  }
+
+  /**
+   * Mute a channel for a while (#7833). Same gate as the level above: a
+   * member's own setting for a channel they can read, checked in the service.
+   */
+  @Put(':id/mute')
+  @ApiOperation({
+    summary:
+      'Mute a channel for the caller for a number of minutes; it goes back by itself when they pass',
+  })
+  @ApiOkResponse({ type: ChannelMuteDto })
+  async muteChannel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: MuteChannelDto,
+  ): Promise<ChannelMuteDto> {
+    return this.notificationPreferences.muteChannel(
+      channelId,
+      chapterId,
+      userId,
+      dto.minutes,
+    );
+  }
+
+  /** End the caller's running mute on a channel now. */
+  @Delete(':id/mute')
+  @ApiOperation({ summary: "End the caller's mute on a channel now" })
+  @ApiOkResponse({ type: ChannelMuteDto })
+  async unmuteChannel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ChannelMuteDto> {
+    return this.notificationPreferences.unmuteChannel(
       channelId,
       chapterId,
       userId,
