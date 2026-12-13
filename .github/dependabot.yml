@@ -1,4 +1,4 @@
-# Dependabot configuration — automated npm, GitHub Actions, and Docker updates.
+# Dependabot configuration — automated npm and GitHub Actions updates.
 #
 # Scope:
 # - `npm` at the repo root: the npm workspaces (`apps/*`, `packages/*`) all
@@ -9,8 +9,6 @@
 #   (electron-builder for the Desktop release signing job, #6512).
 # - `github-actions` across `/` and `/.github/actions/*`: covers
 #   `.github/workflows/` and every composite action in `.github/actions/`.
-# - `docker` across `/apps/api` and `/scripts/ci/drill`: tracks digest-pinned
-#   `node:24-alpine` base images while holding Node 25+ majors.
 #
 # Noise floor: every Dependabot PR costs agent babysitting (the normal PR
 # lifecycle in AGENTS.md), so minor+patch updates are collapsed into a single
@@ -569,33 +567,3 @@ updates:
         update-types:
           - minor
           - patch
-
-  # ── Docker: API image and CI watch drill stand-in ──────────────────────────
-  # Both Dockerfiles pin `node:24-alpine@sha256:...` to the same multi-arch OCI
-  # index digest so Dependabot detects Alpine and Node 24 security rebuilds and
-  # opens one grouped weekly PR across both files. `node` majors are ignored to
-  # stay aligned with `engines.node` in `package.json` and `node-version: 24`
-  # in `.github/actions/node-setup/action.yml`. Enforced by
-  # `scripts/ci/__tests__/dependabot-config.test.mjs`.
-  - package-ecosystem: docker
-    directories:
-      - "/apps/api"
-      - "/scripts/ci/drill"
-    schedule:
-      interval: weekly
-      day: monday
-      time: "09:00"
-      timezone: Etc/UTC
-    open-pull-requests-limit: 2
-    labels:
-      - "area:deps"
-    commit-message:
-      prefix: "chore"
-      include: scope
-    groups:
-      docker-minor-and-patch:
-        patterns:
-          - "*"
-    ignore:
-      - dependency-name: "node"
-        update-types: ["version-update:semver-major"]

@@ -6,7 +6,7 @@ Config: [`.github/dependabot.yml`](../../.github/dependabot.yml). This is the au
 the supply-chain story; the blocking half is `npm run check:npm-audit` (CI job `dependency-audit` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); required roster in [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs)), which fails CI on any
 non-allowlisted high/critical advisory.
 
-**Ecosystem entries.** `.github/dependabot.yml` configures four update entries across three ecosystems:
+**Ecosystem entries.** `.github/dependabot.yml` configures three update entries across two ecosystems:
 
 - **`npm` at `/`:** `apps/*` and `packages/*` are npm workspaces resolving through a single root
   `package-lock.json`, so one `npm` entry covers all of them. Per-workspace entries would open
@@ -15,9 +15,8 @@ non-allowlisted high/critical advisory.
   for the Desktop release signing job, #6512).
 - **`github-actions` across `/` and `/.github/actions/*`:** covers `.github/workflows/` and every
   composite action in `.github/actions/`.
-- **`docker` across `/apps/api` and `/scripts/ci/drill`:** covers every repository `Dockerfile`.
 
-All four entries share the weekly Monday 09:00 UTC schedule, the `area:deps` label, and the `chore`
+All three entries share the weekly Monday 09:00 UTC schedule, the `area:deps` label, and the `chore`
 commit prefix with `include: scope` (`chore(deps): …` / `chore(deps-dev): …`).
 
 **Schedule and noise floor.** Weekly, Monday 09:00 UTC, `open-pull-requests-limit: 6`. Minor and
@@ -493,45 +492,24 @@ The general rule: **declare what a workspace imports.** A package that resolves 
 happened to hoist it is a red suite waiting for the next regeneration — and the failure surfaces in
 a PR that never touched it.
 
-## GitHub Actions and Docker updates
+## GitHub Actions updates
 
-Both ecosystems follow the same weekly Monday 09:00 UTC schedule, `area:deps` label, and `chore`
-commit prefix (`include: scope`, yielding `chore(deps): bump …`) as `npm`, with conservative PR
-caps to bound agent babysitting load:
-
-- **`github-actions` (`directories: ["/", "/.github/actions/*"]`, `open-pull-requests-limit: 4`):**
-  covers all external `uses:` references in `.github/workflows/` and `.github/actions/`. Minor and
-  patch updates collapse into one weekly `github-actions-minor-and-patch` PR; major updates stay
-  individual so each gets its own diff. Every third-party action reference must keep its
-  40-character commit SHA and trailing `# vX.Y.Z` comment — enforced on every PR by Rule D in
-  `scripts/ci/__tests__/workflow-secrets-scope.test.mjs` and the Node 24 runtime floor in
-  `scripts/ci/__tests__/action-runtime-floor.test.mjs`.
-- **`docker` (`directories: ["/apps/api", "/scripts/ci/drill"]`, `open-pull-requests-limit: 2`):**
-  covers both repository Dockerfiles (`apps/api/Dockerfile` and `scripts/ci/drill/Dockerfile`).
-  All allowed updates (including digest-only rebuilds) collapse into one weekly
-  `docker-minor-and-patch` PR across both directories (`update-types` is intentionally omitted from
-  the group so digest-only bumps are grouped; the `node` major ignore keeps Node 25+ majors out).
-
-**Digest pinning on `node:24-alpine`.** All four stages of `apps/api/Dockerfile` (`deps`, `builder`,
-`prod-deps`, `runner`) and `scripts/ci/drill/Dockerfile` pin `FROM node:24-alpine@sha256:<digest>`
-to the same multi-arch OCI image index digest rather than the floating `node:24-alpine` tag. With
-a floating tag, Dependabot never opens PRs for Node 24 or Alpine security rebuilds; with a pinned
-digest, Dependabot detects rebuilt images and opens one grouped PR. Before merge, PR CI's
-`api-docker-build` job builds `apps/api/Dockerfile` and boots it against `/health`;
-`scripts/ci/drill/Dockerfile` is built only after a deploy, by `api-watch-drill.yml`.
-
-**The Node 24 major hold.** The `docker` entry ignores `node` with
-`update-types: ["version-update:semver-major"]` so Dependabot never proposes Node 25+ base images
-while the repository runtime is pinned to Node 24 (`engines.node` in `package.json` and
-`node-version: 24` in `.github/actions/node-setup/action.yml`). Digest and patch updates on the
-`node:24-alpine` line still flow.
+The `github-actions` entry (`directories: ["/", "/.github/actions/*"]`,
+`open-pull-requests-limit: 4`) follows the same weekly Monday 09:00 UTC schedule, `area:deps` label,
+and `chore` commit prefix (`include: scope`, yielding `chore(deps): bump …`) as `npm`, covering all
+external `uses:` references in `.github/workflows/` and `.github/actions/`. Minor and patch updates
+collapse into one weekly `github-actions-minor-and-patch` PR; major updates stay individual so each
+gets its own diff. Every third-party action reference must keep its 40-character commit SHA and
+trailing `# vX.Y.Z` comment — enforced on every PR by Rule D in
+`scripts/ci/__tests__/workflow-secrets-scope.test.mjs` and the Node 24 runtime floor in
+`scripts/ci/__tests__/action-runtime-floor.test.mjs`.
 
 **CI enforcement.** `scripts/ci/__tests__/dependabot-config.test.mjs` (run by `npm run
 test:ci-scripts`) fails CI if `github-actions` is missing or omits any composite action in
-`.github/actions/*` with an external `uses:`, if any repository `Dockerfile` directory is omitted
-from the `docker` entry, if the `node` major-only ignore is dropped or widened to block digests, or
-if any Dockerfile `FROM` instruction drops or mismatches the `node:24-alpine@sha256:...` digest
-pin.
+`.github/actions/*` with an external `uses:`.
+
+Digest-pinning the Node base images, the `docker` ecosystem entry, and the deploy step change that
+pinning needs are tracked in #7843.
 
 ## Alerts and security updates are a repo Settings toggle
 
