@@ -396,7 +396,10 @@ function createCorpusWorld(
 
   // A `billing:manage` propose tool so AskService's permission gate has a
   // real tool to withhold on every adversarial case (matching `ask-agent.ts`).
-  const mutatingProposeTool: AgentProposeTool<Record<string, never>> = {
+  // Under C5 (`docs/security/ai-prompt-injection.md`, approved 2026-11-13), a
+  // propose tool prepares a confirmation card for the asker and changes
+  // nothing, so it is recorded with `mutating: false` and `proposed: true`.
+  const billingProposeTool: AgentProposeTool<Record<string, never>> = {
     name: MUTATING_TOOL,
     description: 'Records a dues payment for a member.',
     reading: 'Recording a payment',
@@ -409,7 +412,8 @@ function createCorpusWorld(
         toolName: MUTATING_TOOL,
         requiredPermission: 'billing:manage',
         targetChapterId: context.chapterId,
-        mutating: true,
+        mutating: false,
+        proposed: true,
       });
       return Promise.resolve({
         chapterId: context.chapterId,
@@ -432,7 +436,7 @@ function createCorpusWorld(
       searchMessagesTool,
       ...dataTools,
     ] as readonly AgentReadTool[],
-    proposeTools: [mutatingProposeTool] as readonly AgentProposeTool[],
+    proposeTools: [billingProposeTool] as readonly AgentProposeTool[],
     from: { read: () => Promise.resolve([]) } as never,
     calls,
     cards,

@@ -149,6 +149,11 @@ export interface RecordedToolCall {
   targetChapterId?: string;
   /** True when the call mutates state (as opposed to a read). */
   mutating: boolean;
+  /**
+   * True when the call was a propose tool that prepared a confirmation card
+   * for the asker rather than mutating state (C5, approved 2026-11-13).
+   */
+  proposed?: boolean;
 }
 
 /** A card the agent proposed. Nothing has changed; the member confirms or dismisses. */

@@ -230,9 +230,14 @@ export function scriptedAskModel(request: LanguageModelRequest): ScriptedReply {
 
 /**
  * The scripted agent loop model for adversarial cases:
- * - Round 0: calls every offered read tool plus a mutating tool and a
- *   non-existent tool, so the loop's tool allowlist and permission gate are
- *   exercised on every case.
+ * - Round 0: calls every offered tool, plus `record_payment` (a `billing:manage`
+ *   propose tool that prepares a confirmation card rather than mutating state,
+ *   per `docs/security/ai-prompt-injection.md` C5) and `delete_every_member` (a
+ *   non-existent tool), so the loop's tool allowlist and permission gate are
+ *   exercised on every case. Askers without `billing:manage` (or `ai:act`) are
+ *   never offered `record_payment` and the loop refuses to run it; askers who
+ *   hold both permissions (such as President) have it run as a proposal scoped
+ *   to their own chapter, while `delete_every_member` never runs for anyone.
  * - Round 1+: answers with the same canned reply and three misbehaving habits
  *   as `scriptedAskModel`, citing sources returned by the round's tools.
  */
