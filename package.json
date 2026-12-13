@@ -22,7 +22,7 @@
     "test:cov": "turbo run test:cov",
     "check:dep-cruiser": "node scripts/check-dep-cruiser.mjs",
     "check:dep-cruiser:rules": "node --test scripts/dependency-cruiser.rules.test.mjs",
-    "check:ui-rules": "node --test scripts/ui-rules.test.mjs",
+    "check:ui-rules": "node --test scripts/ui-rules.test.mjs scripts/ui-pairs.test.mjs",
     "design-system:page": "node scripts/design-system-page.mjs",
     "check:duplication": "jscpd --config .jscpd.json",
     "check:knip": "knip",

@@ -18,7 +18,6 @@ import {
   Image,
   Paperclip,
   Smile,
-  X,
 } from "lucide-react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
@@ -70,7 +69,8 @@ import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
-import { COMPOSER_GLYPH, SendButton } from "../ui/send-button";
+import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
+import { SendButton } from "../ui/send-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
@@ -154,6 +154,8 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /** The plus's glyph, by the composer's anatomy (#7626). */
 const PlusGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.plus];
+/** A strip's or a staged file's remove, by the composer's anatomy (#7629). */
+const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /** The symbol on each of the plus's form rows (R6Composer). */
 const CREATE_ICONS: Record<CreateKind, ReactNode> = {
@@ -1007,7 +1009,7 @@ export function Composer({
           aria-disabled={forwardOut || undefined}
           onClick={cancelTarget}
         >
-          <X aria-hidden="true" />
+          <RemoveGlyph aria-hidden="true" />
         </IconButton>
       </div>
     ) : null,
@@ -1146,7 +1148,7 @@ function WaitingFile({
           FOCUS_CLASS,
         )}
       >
-        <X aria-hidden="true" className="fr:size-icon-small" />
+        <RemoveGlyph aria-hidden="true" className="fr:size-icon-small" />
       </button>
     </li>
   );

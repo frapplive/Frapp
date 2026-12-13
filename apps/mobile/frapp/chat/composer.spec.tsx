@@ -196,6 +196,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
+  COMPOSER_SIZED_PARTS,
   statesFor,
   composerStateSends,
   composerStateTarget,
@@ -1602,6 +1603,19 @@ describe("the phone's composer against the shared composer states", () => {
       (node) =>
         typeof node.type === "string" && node.props.testID === "send-button",
     );
+  // A Pressable's style may be its press function: read it unpressed.
+  const flatStyle = (style: unknown): Record<string, unknown> =>
+    typeof style === "function"
+      ? flatStyle(
+          (style as (state: { pressed: boolean }) => unknown)({
+            pressed: false,
+          }),
+        )
+      : Array.isArray(style)
+        ? Object.assign({}, ...style.map(flatStyle))
+        : style && typeof style === "object"
+          ? (style as Record<string, unknown>)
+          : {};
   const barStyle = () =>
     Object.assign(
       {},
@@ -1645,6 +1659,25 @@ describe("the phone's composer against the shared composer states", () => {
       );
       // Two rows wrap the box; one row doesn't.
       expect(barStyle().flexWrap === "wrap").toBe(s.expect.shape === "stacked");
+      // Send, the plus and the box are the anatomy's sizes (#7629): another
+      // size token is legal to lint, so it is measured here.
+      expect(barStyle().minHeight).toBe(
+        composerAnatomy[COMPOSER_SIZED_PARTS.box],
+      );
+      const plus = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "button" &&
+          (node.props.accessibilityLabel === COMPOSER_WORDS.add ||
+            node.props.accessibilityLabel === COMPOSER_WORDS.sendGif),
+      );
+      for (const node of plus) {
+        const drawn = flatStyle(node.props.style);
+        expect([drawn.width, drawn.height]).toEqual([
+          composerAnatomy[COMPOSER_SIZED_PARTS.plus],
+          composerAnatomy[COMPOSER_SIZED_PARTS.plus],
+        ]);
+      }
       if (!s.expect.box.phone.includes("send")) {
         // Dictation's Done stands where Send was; nothing sends.
         expect(handlers.onSend).not.toHaveBeenCalled();
@@ -1656,6 +1689,11 @@ describe("the phone's composer against the shared composer states", () => {
       expect(send().findByType(Symbol).props.name).toBe(
         composerAnatomy.glyph[s.expect.glyph],
       );
+      const sendDrawn = flatStyle(send().props.style);
+      expect([sendDrawn.width, sendDrawn.height]).toEqual([
+        composerAnatomy[COMPOSER_SIZED_PARTS.send],
+        composerAnatomy[COMPOSER_SIZED_PARTS.send],
+      ]);
       // Only an inert Send sets `disabled`, which React Native would read
       // over `accessibilityState` (#7626 review).
       expect(send().props.disabled).toBe(

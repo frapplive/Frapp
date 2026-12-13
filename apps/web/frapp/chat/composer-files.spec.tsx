@@ -14,12 +14,13 @@ import type { GifResult } from "@repo/hooks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
+  COMPOSER_SIZED_PARTS,
   statesFor,
   composerStateSends,
   composerStateTarget,
   type ComposerState,
 } from "@repo/chat-core/composer-states";
-import { composerAnatomy } from "@repo/theme/tokens";
+import { composerAnatomy, size } from "@repo/theme/tokens";
 import {
   ASK_COPY,
   ASK_POST_COPY,
@@ -746,6 +747,21 @@ describe("web's composer against the shared composer states", () => {
     }
     return { view, handlers: { ...handlers, post } };
   };
+  /**
+   * The size token a node's `fr:<prefix>-<token>` class draws it at, in
+   * pixels: the new tree sizes only by token, so the class names the value.
+   */
+  const drawnSize = (node: Element, prefix: "size" | "min-h") => {
+    const token = node.className
+      .toString()
+      .split(/\s+/)
+      .map((name) => new RegExp(`^fr:${prefix}-([a-z-]+)$`).exec(name)?.[1])
+      .find(Boolean);
+    const key = token?.replace(/-([a-z])/g, (_, letter: string) =>
+      letter.toUpperCase(),
+    );
+    return key ? size[key as keyof typeof size] : undefined;
+  };
   const inDocumentOrder = (nodes: (Element | null)[]) =>
     nodes
       .filter((node): node is Element => node !== null)
@@ -791,6 +807,20 @@ describe("web's composer against the shared composer states", () => {
       expect(button).toHaveAttribute(
         "data-glyph",
         composerAnatomy.glyph[s.expect.glyph],
+      );
+      // Send, the plus and the box are the anatomy's sizes (#7629): another
+      // size token is legal to lint, so the one each draws is read here.
+      expect(drawnSize(button, "size")).toBe(
+        composerAnatomy[COMPOSER_SIZED_PARTS.send],
+      );
+      if (plus) {
+        expect(drawnSize(plus, "size")).toBe(
+          composerAnatomy[COMPOSER_SIZED_PARTS.plus],
+        );
+      }
+      const boxNode = view.container.querySelector('[data-part="box"]');
+      expect(boxNode && drawnSize(boxNode, "min-h")).toBe(
+        composerAnatomy[COMPOSER_SIZED_PARTS.box],
       );
 
       await userEvent.setup().click(button);

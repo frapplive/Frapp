@@ -10,6 +10,7 @@ import {
   webUiSyntax,
   webUiSyntaxExcept,
 } from "@repo/eslint-config/ui-rules";
+import { pairedShells, pairedWebSyntax } from "@repo/eslint-config/ui-pairs";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
 
 /** @type {import("eslint").Linter.Config[]} */
@@ -104,6 +105,20 @@ export default [
         "error",
         ...webUiSyntaxExcept(["moreMenu"]),
         ...newTreeWebSyntaxExcept(["moreMenu"]),
+      ],
+    },
+  },
+  {
+    // A registered web and phone pair's shells (#7629, ui-pairs.js) read each
+    // glyph their anatomy names from it; every new-tree rule still holds.
+    // `scripts/ui-pairs.test.mjs` proves this reaches every registered shell.
+    files: pairedShells("web"),
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        ...webUiSyntaxExcept(["moreMenu"]),
+        ...newTreeWebSyntax,
+        ...pairedWebSyntax,
       ],
     },
   },

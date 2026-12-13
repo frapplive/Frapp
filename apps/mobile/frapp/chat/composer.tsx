@@ -969,7 +969,7 @@ export function Composer({
           }
         >
           <IconButton
-            symbol="close"
+            symbol={anatomy.glyph.remove}
             size="base"
             label={
               target.kind === "reply"
