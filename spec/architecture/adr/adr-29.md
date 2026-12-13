@@ -86,6 +86,10 @@ has no web manifest and no service worker.
    _(2026-12-03, Paul: "Ask once, the first time". On Windows and Linux the first X asks whether to
    keep running or quit, remembers the answer, and "Quit when closing the window" in the tray and
    File menus changes it. macOS keeps the Dock convention. `apps/desktop/src/shared/close-choice.ts`.)_
+   _(Changed in #7808, 2026-12-13, on Paul's pick: on Windows a kept-running window hides in the
+   tray by the clock again, as Discord, Slack and Teams do, and "Keep on the taskbar when closed" in
+   the tray and File menus brings back the minimize above for members who want the bubble.
+   `awayMode` in `apps/desktop/src/shared/window-state.ts`.)_
    This is how Discord and Slack behave. Whether an open desktop app holds back the phone push
    under ADR-04's presence rules is decided and recorded with that step ([#4842](https://github.com/pdcarlson/Frapp/issues/4842)).
    *Decided 2026-11-24 ([#4842](https://github.com/pdcarlson/Frapp/issues/4842)):* it holds one
