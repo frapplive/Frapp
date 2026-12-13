@@ -11782,6 +11782,11 @@ export interface components {
             /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
             role: string | null;
             expires_at: string;
+            /**
+             * Format: uuid
+             * @description The invite’s chapter (#6561): the paper bid confirm checks that the seat it saved is among these.
+             */
+            chapter_id: string;
             /** @description The single-use token, for redeem. Returned only because the invite was emailed to the address Auth verified for the caller. */
             token: string;
         };
@@ -15568,6 +15573,13 @@ export interface components {
         };
         RushBidConfirmationPreviewDto: {
             chapter_name: string;
+            /**
+             * Format: uuid
+             * @description The bid’s chapter (#6561): after Yes and sign-in, the page looks for a waiting invite (`GET /v1/invites/mine`) in it, else says Wrong account.
+             */
+            chapter_id?: string;
+            /** @description The address the seat is saved for (the email the member typed), masked ("l•••@state.edu"), for the Wrong account line. */
+            masked_email?: string | null;
             recorded_by_name: string | null;
             /** Format: date-time */
             expires_at: string | null;
@@ -15585,9 +15597,9 @@ export interface components {
             recorded_at?: string | null;
             /** @description The page’s read only (#6561): the bid’s class. */
             class?: components["schemas"]["HouseClassDto"] | null;
-            /** @description The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes"). */
+            /** @description The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes"), only while the confirm is waiting; 0 otherwise. */
             class_yes?: number;
-            /** @description The page’s read only (#6561): the class’s bids in play, accepted and still out. */
+            /** @description The page’s read only (#6561): the class’s bids in play, accepted and still out, only while the confirm is waiting; 0 otherwise. */
             class_size?: number;
             /** @description The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting. */
             house?: components["schemas"]["InviteHouseDto"] | null;
@@ -15624,13 +15636,13 @@ export interface components {
             first_name: string | null;
             /** @description The class the bid saves a room in. */
             class: components["schemas"]["BidClassDto"] | null;
-            /** @description The class’s bids accepted. */
+            /** @description The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed. */
             class_yes: number;
-            /** @description The class’s bids still out and open. */
+            /** @description The class’s bids still out and open, only while the bid is `open`; 0 otherwise. */
             class_out: number;
-            /** @description The house with no names (the invite card’s), while the bid is open or accepted; null otherwise or when it could not be read. */
+            /** @description The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in. */
             house: components["schemas"]["InviteHouseDto"] | null;
-            /** @description Who extended it: first name, last initial, office; their face only while the bid is open or accepted. */
+            /** @description Who extended it: first name, last initial, office; their face only while the bid is `open`. */
             extended_by: components["schemas"]["InviteSharerDto"] | null;
             /** @description The rush email to sign in with, masked ("l•••@state.edu"); null when the bid has none. */
             masked_email: string | null;
@@ -15700,13 +15712,13 @@ export interface components {
             first_name: string | null;
             /** @description The class the bid saves a room in. */
             class: components["schemas"]["BidClassDto"] | null;
-            /** @description The class’s bids accepted. */
+            /** @description The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed. */
             class_yes: number;
-            /** @description The class’s bids still out and open. */
+            /** @description The class’s bids still out and open, only while the bid is `open`; 0 otherwise. */
             class_out: number;
-            /** @description The house with no names (the invite card’s), while the bid is open or accepted; null otherwise or when it could not be read. */
+            /** @description The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in. */
             house: components["schemas"]["InviteHouseDto"] | null;
-            /** @description Who extended it: first name, last initial, office; their face only while the bid is open or accepted. */
+            /** @description Who extended it: first name, last initial, office; their face only while the bid is `open`. */
             extended_by: components["schemas"]["InviteSharerDto"] | null;
             /** @description The rush email to sign in with, masked ("l•••@state.edu"); null when the bid has none. */
             masked_email: string | null;

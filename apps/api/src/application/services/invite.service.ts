@@ -118,6 +118,8 @@ export interface InvitePreview {
  * join screen redeems.
  */
 export interface PendingInvite extends InvitePreview {
+  /** The invite's chapter (#6561). */
+  chapter_id: string;
   token: string;
 }
 
@@ -799,30 +801,34 @@ export class InviteService {
    *
    * `reuse` is the seat an earlier try made (`rush_candidates.bid_invite_id`):
    * while it is still live it is answered again rather than a second minted,
-   * so a retried confirm never leaves two seats.
+   * so a retried confirm never leaves two seats. It is read before the role,
+   * so a seat already saved survives the role setting being cleared since
+   * (`roleId` null), and a failed read throws rather than answer null, which
+   * the caller would take for a seat that is gone.
    */
   async createSeatForAcceptedProspect(input: {
     chapterId: string;
     senders: readonly string[];
-    roleId: string;
+    roleId: string | null;
     email: string;
     reuse?: string | null;
   }): Promise<Invite | null> {
-    try {
-      if (input.reuse) {
-        const existing = await this.inviteRepo.findById(input.reuse);
-        // A live seat is answered again; so is one already used, whose
-        // redeem then answers "already used" for the caller to read the
-        // membership it made. A revoked or expired one gives way to a new one.
-        const status = existing ? inviteStatus(existing) : null;
-        if (
-          existing &&
-          existing.chapter_id === input.chapterId &&
-          (status === 'pending' || status === 'joined')
-        ) {
-          return existing;
-        }
+    if (input.reuse) {
+      const existing = await this.inviteRepo.findById(input.reuse);
+      // A live seat is answered again; so is one already used, whose
+      // redeem then answers "already used" for the caller to read the
+      // membership it made. A revoked or expired one gives way to a new one.
+      const status = existing ? inviteStatus(existing) : null;
+      if (
+        existing &&
+        existing.chapter_id === input.chapterId &&
+        (status === 'pending' || status === 'joined')
+      ) {
+        return existing;
       }
+    }
+    if (!input.roleId) return null;
+    try {
       const [role] = await this.roleRepo.findByIds(
         [input.roleId],
         input.chapterId,
@@ -1398,7 +1404,11 @@ export class InviteService {
     for (const { invite, described: row } of described) {
       if (!row || row.refused || seen.has(invite.chapter_id)) continue;
       seen.add(invite.chapter_id);
-      rows.push({ ...row.preview, token: invite.token });
+      rows.push({
+        ...row.preview,
+        chapter_id: invite.chapter_id,
+        token: invite.token,
+      });
     }
     return rows;
   }

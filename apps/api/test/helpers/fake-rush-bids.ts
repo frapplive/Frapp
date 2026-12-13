@@ -215,6 +215,13 @@ export class FakeBids implements IRushBidRepository {
     );
   }
 
+  /** `pnm_id:chapter_id` of each withdrawn interest. */
+  withdrawn = new Set<string>();
+
+  hasWithdrawnInterest(pnmId: string, chapterId: string): Promise<boolean> {
+    return Promise.resolve(this.withdrawn.has(`${pnmId}:${chapterId}`));
+  }
+
   findConfirmation(): Promise<RushBidConfirmation | null> {
     return Promise.resolve(this.confirmation);
   }

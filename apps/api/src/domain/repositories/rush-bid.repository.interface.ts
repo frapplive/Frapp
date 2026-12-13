@@ -146,6 +146,12 @@ export interface IRushBidRepository {
   findPnms(ids: readonly string[]): Promise<BidPnm[]>;
   /** The live PNMs whose school address is this one and is verified (#6561). */
   findVerifiedPnmIdsByEmail(email: string): Promise<string[]>;
+  /**
+   * Whether this PNM withdrew their interest in this chapter
+   * (`pnm_interests.withdrawn_at`, set by the withdraw link): no bid link is
+   * emailed to them then (#6561).
+   */
+  hasWithdrawnInterest(pnmId: string, chapterId: string): Promise<boolean>;
   /** The chapter's candidates whose confirmation email went out. */
   candidatesWithConfirmationEmail(chapterId: string): Promise<Set<string>>;
 }

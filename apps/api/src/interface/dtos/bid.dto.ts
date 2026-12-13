@@ -144,17 +144,23 @@ export class BidPreviewDto implements BidPreview {
   })
   class: BidClassDto | null;
 
-  @ApiProperty({ description: 'The class’s bids accepted.' })
+  @ApiProperty({
+    description:
+      'The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed.',
+  })
   class_yes: number;
 
-  @ApiProperty({ description: 'The class’s bids still out and open.' })
+  @ApiProperty({
+    description:
+      'The class’s bids still out and open, only while the bid is `open`; 0 otherwise.',
+  })
   class_out: number;
 
   @ApiProperty({
     type: InviteHouseDto,
     nullable: true,
     description:
-      'The house with no names (the invite card’s), while the bid is open or accepted; null otherwise or when it could not be read.',
+      'The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in.',
   })
   house: InviteHouseDto | null;
 
@@ -162,7 +168,7 @@ export class BidPreviewDto implements BidPreview {
     type: InviteSharerDto,
     nullable: true,
     description:
-      'Who extended it: first name, last initial, office; their face only while the bid is open or accepted.',
+      'Who extended it: first name, last initial, office; their face only while the bid is `open`.',
   })
   extended_by: InviteSharerDto | null;
 

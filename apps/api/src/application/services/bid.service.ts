@@ -37,7 +37,7 @@ import {
   type InviteSharer,
 } from './invite-card.service';
 import { InviteService } from './invite.service';
-import { RushBidService } from './rush-bid.service';
+import { RushBidService, prospectFirstName } from './rush-bid.service';
 import { RushSettingsService } from './rush-settings.service';
 import { BidWelcomeService } from './bid-welcome.service';
 
@@ -63,13 +63,24 @@ export interface BidPreview {
   /** The prospect's preferred (else first) name, and nothing more. */
   first_name: string | null;
   class: BidClass | null;
-  /** The class's bids accepted, this one included once it is. */
+  /**
+   * The class's bids accepted, this one included once it is. Only while the
+   * bid is open: an accepted or closed bid's preview answers 0, since a
+   * link that answers nothing more shouldn't keep reporting the class.
+   */
   class_yes: number;
-  /** The class's bids still extended and open. */
+  /** The class's bids still extended and open; 0 unless the bid is open. */
   class_out: number;
-  /** The anonymous house (the invite card's), while the bid is open or accepted. */
+  /**
+   * The anonymous house (the invite card's), only while the bid is open. An
+   * accepted bid's page draws the house from `GET /v1/house` once its
+   * member is signed in, never from a link anyone may hold.
+   */
   house: InviteHouse | null;
-  /** Who extended it: first name, last initial, office (and face). */
+  /**
+   * Who extended it: first name, last initial, office, and their face only
+   * while the bid is open.
+   */
   extended_by: InviteSharer | null;
   /** The rush email to sign in with, masked ("l•••@state.edu"). */
   masked_email: string | null;
@@ -272,27 +283,32 @@ export class BidService {
   /**
    * The open bids waiting for the caller (the link with no token): those
    * extended to a PNM whose verified school address is the caller's
-   * verified address, and those to a prospect linked to this account. Empty
-   * with no verified address and no linked bid.
+   * verified address, and those to a prospect linked to this account, each
+   * kept only when its rush email is the caller's verified address, the
+   * check a yes makes, so nothing is listed that the yes would refuse.
+   * Empty with no verified address.
    */
   async mine(
     userId: string,
     verifiedEmail: string | null,
     now = new Date(),
   ): Promise<MyBid[]> {
-    const pnmIds = verifiedEmail
-      ? await this.bidRepo.findVerifiedPnmIdsByEmail(verifiedEmail)
-      : [];
+    if (!verifiedEmail) return [];
+    const pnmIds = await this.bidRepo.findVerifiedPnmIdsByEmail(verifiedEmail);
     const rows = await this.bidRepo.findForRecipient(pnmIds, userId);
     const open = rows.filter((row) => statusOf(row, now) === 'open');
-    const mine: MyBid[] = [];
-    for (const row of open) {
-      const rushEmail = await this.rushBids.rushEmailOf(row);
-      const linked = row.user_id === userId;
-      if (!linked && !sameAddress(verifiedEmail, rushEmail)) continue;
-      mine.push({ bid_id: row.id, ...(await this.describe(row, now)) });
-    }
-    return mine;
+    const described = await Promise.all(
+      open.map(async (row): Promise<MyBid | null> => {
+        const pnm = await this.rushBids.pnmOf(row);
+        const rushEmail = await this.rushBids.rushEmailOf(row, pnm);
+        if (!sameAddress(verifiedEmail, rushEmail)) return null;
+        return {
+          bid_id: row.id,
+          ...(await this.describe(row, now, { pnm, rushEmail })),
+        };
+      }),
+    );
+    return described.filter((bid): bid is MyBid => bid !== null);
   }
 
   /**
@@ -325,9 +341,12 @@ export class BidService {
    * Into the house from an accepted bid: the membership if the caller already
    * has it (a retry, or the loser of two taps), else the seat redeemed. The
    * redeem puts them in the bid's class (`InviteService.redeem`). The class
-   * channel follows the first walk-in (it is made once, whoever asks), and
-   * the # Rush card comes from the call whose yes won (a yes a member
-   * confirmed on paper posted its card then).
+   * channel follows the first walk-in (it is made once, whoever asks). The
+   * # Rush card goes up from the call whose yes won and from the call that
+   * made the membership, so a winning yes whose redeem failed (Terms not
+   * yet ticked, say) still gets its card from the retry that walks in; the
+   * card's one key keeps it to one (`BidWelcomeService.postAcceptedCard`),
+   * a paper yes's card included.
    */
   private async walkIn(
     row: RushCandidateTableRow,
@@ -340,11 +359,14 @@ export class BidService {
     const chapterId = row.chapter_id;
     let member = await this.memberRepo.findByUserAndChapter(userId, chapterId);
     const walkedIn = !member;
+    // This call's redeem made the membership (not a loser's read of it).
+    let redeemed = false;
     if (!member) {
       const seat = await this.rushBids.ensureSeat(row, chapterId, email);
       if (!seat) throw new ConflictError(NO_SEAT);
       try {
         await this.inviteService.redeem(seat.token, userId, acceptTerms);
+        redeemed = true;
       } catch (error) {
         // Two taps at once: the other claimed the seat first. Its membership
         // is ours, landing a round trip after its claim.
@@ -362,7 +384,7 @@ export class BidService {
         row.bid_acceptance_recorded_by,
       ]);
     }
-    if (won) {
+    if (redeemed || won) {
       const after = (await this.reread(row).catch(() => null)) ?? row;
       await this.welcome.postAcceptedCard(after, chapterId, now);
     }
@@ -395,7 +417,7 @@ export class BidService {
   ): Promise<BidJoined> {
     const [{ klass, counts, size }, pnm, channelId] = await Promise.all([
       this.welcome.tally(row.chapter_id, row.pledge_class_id, now),
-      this.pnmOf(row),
+      this.rushBids.pnmOf(row),
       this.welcome.classChannelId(row.chapter_id, row.pledge_class_id),
     ]);
     return {
@@ -407,42 +429,44 @@ export class BidService {
       class_size: size,
       class_channel_id: channelId,
       prefill: {
-        first_name: pnm
-          ? pnm.preferred_name?.trim() || pnm.first_name.trim() || null
-          : null,
+        first_name: pnm ? prospectFirstName(pnm, row.display_name) : null,
         last_name: pnm?.last_name.trim() || null,
       },
     };
   }
 
+  /**
+   * The bid as its page shows it. The house, the extender's face and the
+   * class's counts only while the bid is open: once it is accepted or
+   * closed, a link that may sit in anyone's inbox answers the chapter, the
+   * class's name and the state, and nothing about who is inside.
+   */
   private async describe(
     row: RushCandidateTableRow,
     now: Date,
+    known?: { pnm: BidPnm | null; rushEmail: string | null },
   ): Promise<BidPreview> {
     const status = statusOf(row, now);
-    const live = status === 'open' || status === 'accepted';
+    const live = status === 'open';
     const chapterId = row.chapter_id;
-    const [chapter, tally, pnm, rushEmail, house, extendedBy] =
-      await Promise.all([
-        this.chapterRepo.findById(chapterId),
-        this.welcome.tally(chapterId, row.pledge_class_id, now),
-        this.pnmOf(row),
-        this.rushBids.rushEmailOf(row),
-        live
-          ? this.inviteCard
-              .anonymousHouse(chapterId, now)
-              .catch((error: unknown) =>
-                this.cosmetic('house', chapterId, error),
-              )
-          : Promise.resolve(null),
-        row.bid_extended_by
-          ? this.inviteCard
-              .sharerOf(chapterId, row.bid_extended_by, live)
-              .catch((error: unknown) =>
-                this.cosmetic('extender', chapterId, error),
-              )
-          : Promise.resolve(null),
-      ]);
+    const pnm = known ? known.pnm : await this.rushBids.pnmOf(row);
+    const [chapter, tally, rushEmail, house, extendedBy] = await Promise.all([
+      this.chapterRepo.findById(chapterId),
+      this.welcome.tally(chapterId, row.pledge_class_id, now),
+      known ? known.rushEmail : this.rushBids.rushEmailOf(row, pnm),
+      live
+        ? this.inviteCard
+            .anonymousHouse(chapterId, now)
+            .catch((error: unknown) => this.cosmetic('house', chapterId, error))
+        : Promise.resolve(null),
+      row.bid_extended_by
+        ? this.inviteCard
+            .sharerOf(chapterId, row.bid_extended_by, live)
+            .catch((error: unknown) =>
+              this.cosmetic('extender', chapterId, error),
+            )
+        : Promise.resolve(null),
+    ]);
     if (!chapter) throw new NotFoundError(BID_GONE);
     return {
       status,
@@ -451,14 +475,12 @@ export class BidService {
         name: chapter.name,
         accent_color: chapter.accent_color ?? null,
       },
-      first_name: pnm
-        ? pnm.preferred_name?.trim() || pnm.first_name.trim() || null
-        : (row.display_name.trim().split(/\s+/)[0] ?? null),
+      first_name: prospectFirstName(pnm, row.display_name),
       class: tally.klass
         ? { id: tally.klass.id, name: tally.klass.name }
         : null,
-      class_yes: tally.counts.yes,
-      class_out: tally.counts.out,
+      class_yes: live ? tally.counts.yes : 0,
+      class_out: live ? tally.counts.out : 0,
       house,
       extended_by: extendedBy,
       masked_email: maskRushEmail(rushEmail),
@@ -498,12 +520,6 @@ export class BidService {
     return (
       (await this.pipelineRepo.findCandidate(row.id, row.chapter_id)) ?? row
     );
-  }
-
-  private async pnmOf(row: RushCandidateTableRow): Promise<BidPnm | null> {
-    if (!row.pnm_id) return null;
-    const [pnm] = await this.bidRepo.findPnms([row.pnm_id]);
-    return pnm ?? null;
   }
 
   /** `<origin>/bid`: the link with no token, for the projector. */

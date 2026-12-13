@@ -124,7 +124,13 @@ export class BidWelcomeService {
   /**
    * The # Rush card for an accepted bid. Posted as a reader of the channel:
    * whoever answered, recorded or extended the bid when they read it, else
-   * the first reader. Never throws.
+   * the reader whose id sorts first. Never throws.
+   *
+   * **Once per bid, whoever asks.** Every call that could be the first to
+   * see the bid accepted posts it (the paper confirm, the prospect's winning
+   * yes, the walk-in that finally makes the membership), each with the same
+   * `client_message_id` (`bidAcceptedCardKey`) and the same sender, so chat's
+   * dedupe on (channel, sender, client_message_id) keeps one card.
    */
   async postAcceptedCard(
     row: RushCandidateRow,
@@ -141,7 +147,7 @@ export class BidWelcomeService {
           row.bid_acceptance_recorded_by,
           row.bid_extended_by,
         ].find((id): id is string => id !== null && readers.has(id)) ??
-        target.readerIds[0];
+        [...target.readerIds].sort()[0];
       if (!sender) return;
       const [{ klass, counts, size }, classChannelId] = await Promise.all([
         this.tally(chapterId, row.pledge_class_id, now),
@@ -170,6 +176,7 @@ export class BidWelcomeService {
         ),
         kind: 'bid_accepted',
         payload: { ...payload },
+        client_message_id: bidAcceptedCardKey(row.id),
         system_originated: true,
       });
     } catch (error) {
@@ -264,7 +271,7 @@ export class BidWelcomeService {
               error,
             ),
           );
-        return this.pledgeClassRepo.findChannelId(classId, chapterId);
+        return await this.pledgeClassRepo.findChannelId(classId, chapterId);
       }
       await this.postFirstWeek(chapterId, channel.id, chair);
       return channel.id;
@@ -307,4 +314,9 @@ export class BidWelcomeService {
       );
     }
   }
+}
+
+/** The # Rush card's idempotency key: one card per accepted bid (#6561). */
+export function bidAcceptedCardKey(candidateId: string): string {
+  return `bid-accepted:${candidateId}`;
 }

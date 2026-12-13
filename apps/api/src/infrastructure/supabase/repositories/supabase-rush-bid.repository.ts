@@ -271,4 +271,19 @@ export class SupabaseRushBidRepository implements IRushBidRepository {
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).map((row) => row.id);
   }
+
+  async hasWithdrawnInterest(
+    pnmId: string,
+    chapterId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('pnm_interests')
+      .select('id')
+      .eq('pnm_id', pnmId)
+      .eq('chapter_id', chapterId)
+      .not('withdrawn_at', 'is', null)
+      .limit(1);
+    if (error) throw new SupabaseQueryError(error);
+    return (data ?? []).length > 0;
+  }
 }

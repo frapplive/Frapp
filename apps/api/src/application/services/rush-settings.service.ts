@@ -230,6 +230,27 @@ export class RushSettingsService {
     const row = await this.pipelineRepo.findSettings(chapterId);
     const channelId = row?.card_channel_id ?? null;
     if (!channelId) return null;
+    const read = await this.cardChannelReaders(chapterId, channelId);
+    return read && read.outside === 0
+      ? { channel: read.channel, readerIds: read.readers.map((r) => r.user_id) }
+      : null;
+  }
+
+  /**
+   * The one privacy rule for the card channel, shared by the pick
+   * ({@link requirePrivateEnoughChannel}) and every post
+   * ({@link postableCardChannel}): a live, non-DM channel of the chapter,
+   * who reads it, and how many of them can't open recruitment (`rush:view`).
+   * Null when there is no such channel.
+   */
+  private async cardChannelReaders(
+    chapterId: string,
+    channelId: string,
+  ): Promise<{
+    channel: ChatChannel;
+    readers: Awaited<ReturnType<ChannelAccessService['channelReaders']>>;
+    outside: number;
+  } | null> {
     const channel = await this.channelRepo.findById(channelId, chapterId);
     if (
       !channel ||
@@ -240,9 +261,10 @@ export class RushSettingsService {
       return null;
     }
     const readers = await this.channelAccess.channelReaders(channel, chapterId);
-    return readers.every((reader) => canViewRush(reader.permissions))
-      ? { channel, readerIds: readers.map((reader) => reader.user_id) }
-      : null;
+    const outside = readers.filter(
+      (reader) => !canViewRush(reader.permissions),
+    ).length;
+    return { channel, readers, outside };
   }
 
   /** How long a bid stays open, from the settings row alone. */
@@ -304,9 +326,9 @@ export class RushSettingsService {
    * The role is the chapter's, doesn't hold everything, and is one the person
    * picking it could invite someone into themself (the invite rank rules,
    * #4546), so an officer can't set a role above their own reach. The
-   * invite itself is sent as from someone who may invite into it
-   * (`InviteService.createForAcceptedProspect`), which the redeem checks
-   * again.
+   * seat an accepted bid saves is made as from someone who may invite into
+   * it (`InviteService.createSeatForAcceptedProspect`), which the redeem
+   * checks again; it emails no one.
    */
   private async requireNewMemberRole(
     chapterId: string,
@@ -341,24 +363,13 @@ export class RushSettingsService {
     channelId: string,
     actorId: string,
   ): Promise<void> {
-    const channel = await this.channelRepo.findById(channelId, chapterId);
+    const read = await this.cardChannelReaders(chapterId, channelId);
     // A channel the picker can't read answers as one that isn't there, so a
     // save can't learn another channel's name or who reads it.
-    if (
-      !channel ||
-      channel.archived_at !== null ||
-      channel.type === 'DM' ||
-      channel.type === 'GROUP_DM'
-    ) {
+    if (!read || !read.readers.some((reader) => reader.user_id === actorId)) {
       throw new NotFoundException('Channel not found');
     }
-    const readers = await this.channelAccess.channelReaders(channel, chapterId);
-    if (!readers.some((reader) => reader.user_id === actorId)) {
-      throw new NotFoundException('Channel not found');
-    }
-    const outside = readers.filter(
-      (reader) => !canViewRush(reader.permissions),
-    ).length;
+    const { channel, outside } = read;
     if (outside > 0) {
       throw new BadRequestException(
         `${outside} ${outside === 1 ? 'person' : 'people'} who can read #${channel.name} can't open recruitment. Pick a channel only recruitment can see.`,

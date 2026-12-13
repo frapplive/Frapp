@@ -18,11 +18,15 @@ import {
   assertHttpsJoinOrigin,
   canExtendRushBid,
   displayNameOrNull,
+  firstNameOf,
+  maskRushEmail,
   memberLabel,
   nameParts,
+  preferredFirstName,
 } from '@repo/validation';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
+  BidPnm,
   IRushBidRepository,
   RushBidTransition,
 } from '#domain/repositories/rush-bid.repository.interface';
@@ -107,14 +111,25 @@ export interface RushBidAcceptance {
 /** What the PNM's one-tap page shows before and after the tap. */
 export interface RushBidConfirmationPreview {
   chapter_name: string;
+  /**
+   * The bid's chapter (#6561): after Yes and sign-in, the page checks the
+   * account's waiting invites for a seat in it, else says Wrong account.
+   */
+  chapter_id?: string;
+  /**
+   * The address the seat is saved for (the email the member typed), masked
+   * ("l•••@state.edu"), for the Wrong account line. Null with none.
+   */
+  masked_email?: string | null;
   recorded_by_name: string | null;
   expires_at: string | null;
   /**
    * The page's read only (#6561, `N-BidStates` "Paper bid, confirm it"):
-   * when the member recorded the yes, the bid's class and its count
-   * ("3 of 5 in Spring 2027 have said yes"), and the chapter's house with no
-   * names, sent only while the confirm is waiting. Left off the tap's and
-   * "That wasn't me"'s answers.
+   * when the member recorded the yes, the bid's class, and, only while the
+   * confirm is waiting, its count ("3 of 5 in Spring 2027 have said yes")
+   * and the chapter's house with no names. A confirmed or closed bid's read
+   * carries neither (zero counts, no house). Left off the tap's and "That
+   * wasn't me"'s answers.
    */
   recorded_at?: string | null;
   class?: { id: string; name: string } | null;
@@ -333,7 +348,11 @@ export class RushBidService {
    * still live, or used (its redeem then says so), else a new one, claimed
    * on the bid only while no other try claimed one first, so two taps at
    * once end up holding the same seat. Null when none can be made (no
-   * new-member role, or nobody who may invite into it).
+   * new-member role, or nobody who may invite into it). A live seat already
+   * on the bid is always kept, whatever the role setting says now
+   * ({@link makeSeat} answers it before reading the role); a null answer
+   * with one on the bid means it is gone, revoked or expired, and only then
+   * is it cleared.
    */
   async ensureSeat(
     row: RushCandidateRow,
@@ -344,6 +363,7 @@ export class RushBidService {
     const previous = row.bid_invite_id ?? null;
     const seat = await this.makeSeat(row, chapterId, actorId, email);
     if (seat && seat.id === previous) return seat;
+    if (!seat && previous === null) return null;
     const claimed = await this.bidRepo.setSeat(
       row.id,
       chapterId,
@@ -384,6 +404,8 @@ export class RushBidService {
       set: {
         bid_acceptance_recorded_at: at,
         bid_acceptance_recorded_by: actorId,
+        // A new recording replaces the one the prospect disowned.
+        bid_disowned_at: null,
       },
     });
 
@@ -460,11 +482,14 @@ export class RushBidService {
     now: Date = new Date(),
   ): Promise<RushBidConfirmationPreview> {
     const { preview, candidate, chapterId } = await this.readToken(token, now);
+    // The house and the class's count only while the confirm waits: a
+    // confirmed or closed link shows neither (#6561).
+    const waiting = preview.status === 'waiting';
     const [tally, house] = await Promise.all([
       this.welcome
         .tally(chapterId, candidate.pledge_class_id ?? null, now)
         .catch((error: unknown) => this.cosmetic('class', chapterId, error)),
-      preview.status === 'waiting'
+      waiting
         ? this.inviteCard
             .anonymousHouse(chapterId, now)
             .catch((error: unknown) => this.cosmetic('house', chapterId, error))
@@ -476,8 +501,8 @@ export class RushBidService {
       class: tally?.klass
         ? { id: tally.klass.id, name: tally.klass.name }
         : null,
-      class_yes: tally?.counts.yes ?? 0,
-      class_size: tally?.size ?? 0,
+      class_yes: waiting ? (tally?.counts.yes ?? 0) : 0,
+      class_size: waiting ? (tally?.size ?? 0) : 0,
       house,
     };
   }
@@ -569,6 +594,8 @@ export class RushBidService {
       chapterId: confirmation.chapter_id,
       preview: {
         chapter_name: chapter?.name ?? 'The chapter',
+        chapter_id: confirmation.chapter_id,
+        masked_email: maskRushEmail(confirmation.email),
         recorded_by_name: pnmFacingName(
           names,
           candidate.bid_acceptance_recorded_by,
@@ -651,6 +678,8 @@ export class RushBidService {
         bid_answered_at: at,
         bid_answered_by: actorId,
         bid_answered_via: via,
+        // Accepted: any "That wasn't me" before it is settled.
+        bid_disowned_at: null,
       },
     });
     let seat: Invite | null = null;
@@ -687,7 +716,8 @@ export class RushBidService {
    * chapter's new-member role (the redeem checks its sender again): whoever
    * answered it, else whoever recorded or extended the bid. With none,
    * nobody is seated and the panel says to invite them from Members. An
-   * earlier seat on the bid is answered again while still live.
+   * earlier seat on the bid is answered again while still live, before the
+   * role is looked at, so a role cleared since keeps the seat already saved.
    */
   private async makeSeat(
     row: RushCandidateRow,
@@ -696,7 +726,6 @@ export class RushBidService {
     email: string,
   ): Promise<Invite | null> {
     const roleId = await this.settings.newMemberRoleId(chapterId);
-    if (!roleId) return null;
     return this.inviteService.createSeatForAcceptedProspect({
       chapterId,
       senders: [
@@ -724,12 +753,12 @@ export class RushBidService {
   async rushEmailOf(
     candidate: Pick<RushCandidateRow, 'user_id'> &
       Partial<Pick<RushCandidateTableRow, 'pnm_id'>>,
+    /** The candidate's PNM when the caller already read it (`pnmOf`). */
+    known?: BidPnm | null,
   ): Promise<string | null> {
-    if (candidate.pnm_id) {
-      const [pnm] = await this.bidRepo.findPnms([candidate.pnm_id]);
-      if (pnm?.email_verified_at && pnm.school_email.trim()) {
-        return pnm.school_email.trim().toLowerCase();
-      }
+    const pnm = known === undefined ? await this.pnmOf(candidate) : known;
+    if (pnm?.email_verified_at && pnm.school_email.trim()) {
+      return pnm.school_email.trim().toLowerCase();
     }
     if (candidate.user_id) {
       const user = await this.userRepo.findById(candidate.user_id);
@@ -738,10 +767,21 @@ export class RushBidService {
     return null;
   }
 
+  /** The candidate's PNM record, or null when it has none. */
+  async pnmOf(
+    candidate: Partial<Pick<RushCandidateTableRow, 'pnm_id'>>,
+  ): Promise<BidPnm | null> {
+    if (!candidate.pnm_id) return null;
+    const [pnm] = await this.bidRepo.findPnms([candidate.pnm_id]);
+    return pnm ?? null;
+  }
+
   /**
    * The bid link to the prospect's rush email (#6561): "Open your bid",
    * `<origin>/bid#<token>`, the token in the fragment as the confirmation
-   * link's is. Best-effort: nothing here fails the extend.
+   * link's is. Never to a prospect who withdrew from this chapter (their
+   * interest's `withdrawn_at`, or a candidate the withdraw link closed).
+   * Best-effort: nothing here fails the extend.
    */
   private async sendBidLink(
     candidate: RushCandidateTableRow,
@@ -751,28 +791,24 @@ export class RushBidService {
     klass: PledgeClass | null,
   ): Promise<void> {
     try {
-      const email = await this.rushEmailOf(candidate);
+      if (await this.withdrew(candidate, chapterId)) return;
+      const pnm = await this.pnmOf(candidate);
+      const email = await this.rushEmailOf(candidate, pnm);
       if (!email) return;
       const origin = resolveAppOrigin(this.config);
       const url = assertHttpsJoinOrigin(new URL(BID_PATH, origin));
       url.hash = token;
-      const pnmId = candidate.pnm_id;
-      const [chapter, extender, pnm] = await Promise.all([
+      const [chapter, extender] = await Promise.all([
         this.chapterRepo.findById(chapterId),
         row.bid_extended_by
           ? this.userRepo.findById(row.bid_extended_by)
-          : Promise.resolve(null),
-        pnmId
-          ? this.bidRepo.findPnms([pnmId]).then((rows) => rows[0] ?? null)
           : Promise.resolve(null),
       ]);
       const sent = await this.emailProvider.sendBidEmail({
         to: email,
         bidUrl: url.toString(),
         chapterName: chapter?.name ?? 'A chapter',
-        firstName: pnm
-          ? pnm.preferred_name?.trim() || pnm.first_name.trim() || null
-          : displayFirstName(candidate.display_name),
+        firstName: prospectFirstName(pnm, candidate.display_name),
         className: klass?.name ?? null,
         expiresAt: row.bid_expires_at,
         extenderFirstName: extender ? nameParts(extender).first || null : null,
@@ -788,6 +824,27 @@ export class RushBidService {
         error,
       );
     }
+  }
+
+  /**
+   * Whether the prospect withdrew from this chapter: the withdraw link
+   * closes the candidate with `withdrew` (or `deleted_info`) and stamps the
+   * PNM's interest; a member may move the candidate back since, so the
+   * interest is read too.
+   */
+  private async withdrew(
+    candidate: RushCandidateTableRow,
+    chapterId: string,
+  ): Promise<boolean> {
+    if (
+      candidate.closed_reason === 'withdrew' ||
+      candidate.closed_reason === 'deleted_info'
+    ) {
+      return true;
+    }
+    return candidate.pnm_id
+      ? this.bidRepo.hasWithdrawnInterest(candidate.pnm_id, chapterId)
+      : false;
   }
 
   /** Runs a transition, answering 409 in plain words when it lost. */
@@ -979,9 +1036,15 @@ export function rushBidView(
   };
 }
 
-/** "Leo" from a candidate's display name, for a line that speaks to them. */
-function displayFirstName(name: string): string | null {
-  return displayNameOrNull(name)?.split(/\s+/)[0] ?? null;
+/**
+ * What a line that speaks to the prospect calls them: their PNM record's
+ * preferred (else first) name, else the first word of the candidate's name.
+ */
+export function prospectFirstName(
+  pnm: BidPnm | null,
+  displayName: string,
+): string | null {
+  return pnm ? preferredFirstName(pnm) : firstNameOf(displayName);
 }
 
 /** The member ids a {@link rushBidView} names. */

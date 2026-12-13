@@ -932,6 +932,21 @@ export class RushBidConfirmationPreviewDto implements RushBidConfirmationPreview
   @ApiProperty()
   chapter_name: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The bid’s chapter (#6561): after Yes and sign-in, the page looks for a waiting invite (`GET /v1/invites/mine`) in it, else says Wrong account.',
+  })
+  chapter_id?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The address the seat is saved for (the email the member typed), masked ("l•••@state.edu"), for the Wrong account line.',
+  })
+  masked_email?: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   recorded_by_name: string | null;
 
@@ -969,13 +984,13 @@ export class RushBidConfirmationPreviewDto implements RushBidConfirmationPreview
 
   @ApiPropertyOptional({
     description:
-      'The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes").',
+      'The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes"), only while the confirm is waiting; 0 otherwise.',
   })
   class_yes?: number;
 
   @ApiPropertyOptional({
     description:
-      'The page’s read only (#6561): the class’s bids in play, accepted and still out.',
+      'The page’s read only (#6561): the class’s bids in play, accepted and still out, only while the confirm is waiting; 0 otherwise.',
   })
   class_size?: number;
 

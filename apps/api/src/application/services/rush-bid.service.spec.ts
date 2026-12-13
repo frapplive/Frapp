@@ -474,6 +474,9 @@ describe('RushBidService (#5973)', () => {
       const token = await recorded();
       await expect(service.previewByToken(token, LATER)).resolves.toEqual({
         chapter_name: 'FIJI',
+        // For the Wrong account check after sign-in (#6561).
+        chapter_id: CHAPTER,
+        masked_email: 'j•••@rpi.edu',
         recorded_by_name: 'Chris',
         expires_at: '2026-12-01T15:00:00.000Z',
         status: 'waiting',
@@ -541,6 +544,19 @@ describe('RushBidService (#5973)', () => {
         class_size: 0,
       });
       expect(inviteCard.anonymousHouse).not.toHaveBeenCalled();
+    });
+
+    it('previews a closed confirm with its class but no count', async () => {
+      const token = await recorded();
+      await expect(
+        service.previewByToken(token, AFTER_EXPIRY),
+      ).resolves.toMatchObject({
+        status: 'closed',
+        class: { id: 'class-spring', name: 'Spring 2027' },
+        class_yes: 0,
+        class_size: 0,
+        house: null,
+      });
     });
 
     it('says closed, and changes nothing, once the day has passed', async () => {

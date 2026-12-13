@@ -1365,6 +1365,8 @@ describe('InviteService', () => {
           // An invite into the Everyone role names no role (#4191).
           role: null,
           expires_at: LIVE_UNTIL,
+          // Which chapter, so the paper bid confirm can find its seat (#6561).
+          chapter_id: 'ch-1',
           token: 'mine-token',
         },
       ]);
@@ -2969,6 +2971,39 @@ describe('InviteService', () => {
           reuse: 'inv-old',
         }),
       ).resolves.toBe(live);
+      expect(mockInviteRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps a live seat even once the role setting is cleared', async () => {
+      const live = {
+        id: 'inv-old',
+        chapter_id: CHAPTER_ID,
+        token: 'tok-old',
+        used_at: null,
+        revoked_at: null,
+        expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+      } as Invite;
+      mockInviteRepo.findById.mockResolvedValue(live);
+      await expect(
+        service.createSeatForAcceptedProspect({
+          chapterId: CHAPTER_ID,
+          senders: [USER.riskChair],
+          roleId: null,
+          email: 'jake@rpi.edu',
+          reuse: 'inv-old',
+        }),
+      ).resolves.toBe(live);
+      // Without a role and without a live seat, there is none to answer.
+      mockInviteRepo.findById.mockResolvedValue(null);
+      await expect(
+        service.createSeatForAcceptedProspect({
+          chapterId: CHAPTER_ID,
+          senders: [USER.riskChair],
+          roleId: null,
+          email: 'jake@rpi.edu',
+          reuse: 'inv-old',
+        }),
+      ).resolves.toBeNull();
       expect(mockInviteRepo.create).not.toHaveBeenCalled();
     });
 

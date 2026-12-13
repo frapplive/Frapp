@@ -140,6 +140,7 @@ describe('BidService (#6561)', () => {
   };
   let rushBids: RushBidService;
   let service: BidService;
+  let inviteCard: InviteCardService;
 
   beforeEach(async () => {
     bids = new FakeBids();
@@ -217,7 +218,7 @@ describe('BidService (#6561)', () => {
         Promise.resolve(house.members.get(`${userId}:${chapterId}`) ?? null),
       ),
     } as unknown as IMemberRepository;
-    const inviteCard = {
+    inviteCard = {
       anonymousHouse: jest.fn().mockResolvedValue({
         classes: [{ id: 'class-spring', name: 'Spring 2027' }],
         members: [
@@ -303,8 +304,25 @@ describe('BidService (#6561)', () => {
 
     it('reads expired once the day has passed, with no house', async () => {
       await expect(service.preview(TOKEN, AFTER_EXPIRY)).resolves.toMatchObject(
-        { status: 'expired', house: null },
+        { status: 'expired', house: null, class_yes: 0, class_out: 0 },
       );
+    });
+
+    it('once accepted, answers no house, no faces and no counts', async () => {
+      await service.accept({ token: TOKEN }, LEO, RUSH_EMAIL, false, LATER);
+      const sharerOf = jest.mocked(inviteCard.sharerOf);
+      sharerOf.mockClear();
+      jest.mocked(inviteCard.anonymousHouse).mockClear();
+      await expect(service.preview(TOKEN, LATER)).resolves.toMatchObject({
+        status: 'accepted',
+        class: { id: 'class-spring', name: 'Spring 2027' },
+        class_yes: 0,
+        class_out: 0,
+        house: null,
+      });
+      expect(inviteCard.anonymousHouse).not.toHaveBeenCalled();
+      // The extender is named without their face.
+      expect(sharerOf).toHaveBeenCalledWith(CHAPTER, MEMBER, false);
     });
   });
 
@@ -356,7 +374,13 @@ describe('BidService (#6561)', () => {
       const live = [...house.invites.values()].filter((i) => !i.revoked_at);
       expect(live).toHaveLength(1);
       expect(bids.candidate.bid_invite_id).toBe(live[0]?.id);
-      expect(welcome.postAcceptedCard).toHaveBeenCalledTimes(1);
+      // The winning yes and the tap that made the membership may both ask
+      // for the card; it carries one key per bid, so chat keeps one
+      // (bid-welcome.service.spec.ts).
+      expect(welcome.postAcceptedCard).toHaveBeenCalled();
+      for (const [bid] of welcome.postAcceptedCard.mock.calls) {
+        expect(bid).toMatchObject({ id: 'cand-1', bid_state: 'accepted' });
+      }
     });
 
     it('a retry after a dropped answer answers joined again, joining nothing new', async () => {
@@ -393,10 +417,67 @@ describe('BidService (#6561)', () => {
       house.termsAccepted = false;
       await expect(accept()).rejects.toBeInstanceOf(ForbiddenException);
       expect(bids.candidate.bid_state).toBe('accepted');
+      // The yes won but walked nobody in: its card waits for the walk-in.
+      expect(welcome.postAcceptedCard).not.toHaveBeenCalled();
       await expect(
         service.accept({ token: TOKEN }, LEO, RUSH_EMAIL, true, LATER),
       ).resolves.toMatchObject({ status: 'joined' });
       expect(house.members.size).toBe(1);
+      // The retry that made the membership posts the card, once.
+      expect(welcome.postAcceptedCard).toHaveBeenCalledTimes(1);
+      expect(welcome.postAcceptedCard).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'cand-1', bid_state: 'accepted' }),
+        CHAPTER,
+        LATER,
+      );
+    });
+
+    it('a role cleared after a paper yes keeps the seat it saved', async () => {
+      await rushBids.recordAcceptance(
+        'cand-1',
+        CHAPTER,
+        'officer-1',
+        null,
+        LATER,
+      );
+      await rushBids.confirm('cand-1', CHAPTER, 'officer-2', LATER);
+      expect(bids.candidate.bid_invite_id).toBe('inv-1');
+      settings.newMemberRoleId.mockResolvedValue(null);
+      await expect(accept()).resolves.toMatchObject({
+        status: 'joined',
+        member_id: 'mem-1',
+      });
+      expect(bids.candidate).toMatchObject({
+        bid_invite_id: 'inv-1',
+        bid_invite_sent: true,
+      });
+      expect(house.invites.get('inv-1')?.used_at).not.toBeNull();
+    });
+
+    it('a new recording or the yes clears an earlier "That wasn\'t me"', async () => {
+      bids.candidate = {
+        ...bids.candidate,
+        bid_disowned_at: LATER.toISOString(),
+      };
+      await rushBids.recordAcceptance(
+        'cand-1',
+        CHAPTER,
+        'officer-1',
+        null,
+        LATER,
+      );
+      expect(bids.candidate.bid_disowned_at).toBeNull();
+      bids.candidate = {
+        ...bids.candidate,
+        bid_acceptance_recorded_at: null,
+        bid_acceptance_recorded_by: null,
+        bid_disowned_at: LATER.toISOString(),
+      };
+      await accept();
+      expect(bids.candidate).toMatchObject({
+        bid_state: 'accepted',
+        bid_disowned_at: null,
+      });
     });
 
     it('answers wrong_account to another verified address, changing nothing', async () => {
@@ -502,6 +583,22 @@ describe('BidService (#6561)', () => {
         ),
       ).resolves.toEqual({ status: 'declined' });
     });
+
+    it('by id answers wrong_account to a linked account signed in with another address', async () => {
+      bids.candidate = { ...bids.candidate, user_id: LEO };
+      await expect(
+        service.decline(
+          { bidId: 'cand-1' },
+          null,
+          { userId: LEO, verifiedEmail: 'leo@gmail.com' },
+          LATER,
+        ),
+      ).resolves.toEqual({
+        status: 'wrong_account',
+        masked_email: 'l•••@state.edu',
+      });
+      expect(bids.candidate.bid_state).toBe('extended');
+    });
   });
 
   describe('mine', () => {
@@ -513,6 +610,36 @@ describe('BidService (#6561)', () => {
       await expect(
         service.mine(LEO, RUSH_EMAIL, AFTER_EXPIRY),
       ).resolves.toEqual([]);
+    });
+
+    it('never lists a linked bid whose rush email is not the caller’s', async () => {
+      bids.candidate = { ...bids.candidate, user_id: LEO };
+      await expect(service.mine(LEO, 'leo@gmail.com', LATER)).resolves.toEqual(
+        [],
+      );
+      await expect(service.mine(LEO, null, LATER)).resolves.toEqual([]);
+    });
+  });
+
+  describe('extend', () => {
+    it('never emails the bid link to a prospect who withdrew from the chapter', async () => {
+      bids.candidate = row({ pnm_id: 'pnm-leo', display_name: 'Leo Park' });
+      bids.withdrawn.add(`pnm-leo:${CHAPTER}`);
+      email.sendBidEmail.mockClear();
+      await rushBids.extend('cand-1', CHAPTER, MEMBER, NOW);
+      expect(bids.candidate.bid_state).toBe('extended');
+      expect(email.sendBidEmail).not.toHaveBeenCalled();
+    });
+
+    it('nor to one the withdraw link closed, even with the interest gone', async () => {
+      bids.candidate = row({
+        pnm_id: 'pnm-leo',
+        display_name: 'Leo Park',
+        closed_reason: 'withdrew',
+      });
+      email.sendBidEmail.mockClear();
+      await rushBids.extend('cand-1', CHAPTER, MEMBER, NOW);
+      expect(email.sendBidEmail).not.toHaveBeenCalled();
     });
   });
 
