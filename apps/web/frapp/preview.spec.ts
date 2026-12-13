@@ -985,7 +985,9 @@ describe("leaving the preview", () => {
   it("serves every new address from a route the new app takes, and lands on one of today's pages", () => {
     for (const [address, lands] of Object.entries(NEW_ADDRESS_ROUTES)) {
       expect(
-        NEW_FRAPP_ROUTES.some((route) => address.startsWith(`${route}/`)),
+        NEW_FRAPP_ROUTES.some(
+          (route) => address === route || address.startsWith(`${route}/`),
+        ),
       ).toBe(true);
       expect(webAddressRow(address)).toBeNull();
       expect(webAddressRow(lands)?.path).toBe(lands);

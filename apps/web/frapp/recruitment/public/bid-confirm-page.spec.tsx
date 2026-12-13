@@ -1,21 +1,36 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BID_WORDS } from "@repo/validation";
+import { PAPER_BID_WORDS } from "../../onboarding/bid/bid-page-words";
 import { BidConfirmPage } from "./bid-confirm-page";
 
 /**
- * The PNM's one tap in the new look (3G9, #7422): opening the page confirms
- * nothing, the button confirms, and a used link says so in one line.
+ * The paper bid's confirm in the new look (3G9, #7422; Cutover 4.3, #6561's
+ * `N-BidStates` "Paper bid, confirm it"): opening the page confirms nothing,
+ * Yes confirms and goes on to sign in and move in, That wasn't me disowns
+ * it, and a used link says so in one line.
  */
 
-const { preview, confirm, confirmState } = vi.hoisted(() => ({
-  confirmState: { isError: false, error: undefined as unknown },
-  preview: {
-    current: {} as Record<string, unknown>,
-    token: null as string | null,
-  },
-  confirm: vi.fn(),
-}));
+const { preview, confirm, confirmState, disown, session, push } = vi.hoisted(
+  () => ({
+    disown: {
+      mutate: vi.fn(),
+      isPending: false,
+      isError: false,
+      isSuccess: false,
+      data: undefined as unknown,
+    },
+    session: { state: "signed-out" as string },
+    push: vi.fn(),
+    confirmState: { isError: false, error: undefined as unknown },
+    preview: {
+      current: {} as Record<string, unknown>,
+      token: null as string | null,
+    },
+    confirm: vi.fn(),
+  }),
+);
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -28,6 +43,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
     ...confirmState,
   }),
+  useDisownBidConfirmation: () => disown,
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+}));
+vi.mock("../../onboarding/join/join-session", () => ({
+  useJoinSession: () => ({ ...session, user: null, recheck: vi.fn() }),
+}));
+vi.mock("@/lib/auth/oauth", () => ({
+  startWebOAuth: vi.fn(async () => ({ error: null, handedOff: false })),
+  describeOAuthKickoffError: () => "Unable to start sign-in.",
+  DESKTOP_HANDOFF_COPY: "Sign-in opened in your browser",
+}));
+vi.mock("@/lib/supabase/client", () => ({
+  createSupabaseBrowserClient: () => ({ auth: {} }),
 }));
 
 afterEach(cleanup);
@@ -53,6 +83,12 @@ function showing(data: unknown, extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   confirm.mockReset();
+  disown.mutate.mockReset();
+  disown.isSuccess = false;
+  disown.isError = false;
+  disown.data = undefined;
+  session.state = "signed-out";
+  push.mockReset();
   confirmState.isError = false;
   confirmState.error = undefined;
   showing(WAITING);
@@ -60,16 +96,17 @@ beforeEach(() => {
 });
 
 describe("the bid confirmation in the new look", () => {
-  it("reads the token from the fragment and confirms only on the tap", async () => {
+  it("asks if this is you saying yes, and confirms only on the tap", async () => {
     render(<BidConfirmPage />);
     expect(preview.token).toBe("tok-123");
-    expect(screen.getByRole("heading", { name: "FIJI's bid" })).toBeTruthy();
     expect(
-      screen.getByText("Recorded by Chris, waiting to be confirmed"),
+      screen.getByRole("heading", { name: BID_WORDS.confirmTitle }),
     ).toBeTruthy();
+    expect(screen.getByText("Chris marked your paper bid")).toBeTruthy();
+    expect(document.querySelector("[data-house-state]")).not.toBeNull();
     expect(confirm).not.toHaveBeenCalled();
     await userEvent.click(
-      screen.getByRole("button", { name: "Confirm I accepted" }),
+      screen.getByRole("button", { name: BID_WORDS.confirmYes }),
     );
     expect(confirm).toHaveBeenCalledWith("tok-123");
   });
@@ -79,14 +116,50 @@ describe("the bid confirmation in the new look", () => {
     expect(window.location.hash).toBe("#tok-123");
   });
 
-  it("says what a confirmed bid did", () => {
+  it("after Yes, goes to sign in and on to joining, where the seat waits", () => {
     showing({ ...WAITING, status: "confirmed", invite_sent: true });
+    render(<BidConfirmPage />);
+    expect(
+      screen.getByRole("heading", { name: PAPER_BID_WORDS.yesTitle }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Continue with Apple" }),
+    ).toBeTruthy();
+  });
+
+  it("after Yes, a signed-in visitor moves in on joining's page", async () => {
+    session.state = "signed-in";
+    showing({ ...WAITING, status: "confirmed", invite_sent: true });
+    render(<BidConfirmPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: PAPER_BID_WORDS.signedInGoOn }),
+    );
+    expect(push).toHaveBeenCalledWith("/join");
+  });
+
+  it("says the chapter will be in touch when the seat couldn't be saved", () => {
+    showing({ ...WAITING, status: "confirmed", invite_sent: false });
     render(<BidConfirmPage />);
     expect(screen.getByText("Accepted · confirmed by you")).toBeTruthy();
     expect(
-      screen.getByText("FIJI emailed you an invite to join.", { exact: false }),
+      screen.getByText("FIJI will be in touch about joining.", {
+        exact: false,
+      }),
     ).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("disowns it with That wasn't me", async () => {
+    render(<BidConfirmPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: BID_WORDS.disown }),
+    );
+    expect(disown.mutate).toHaveBeenCalledWith("tok-123");
+    expect(confirm).not.toHaveBeenCalled();
+    cleanup();
+    disown.isSuccess = true;
+    disown.data = { status: "disowned", chapter_name: "FIJI" };
+    render(<BidConfirmPage />);
+    expect(screen.getByText(PAPER_BID_WORDS.disownedLine("FIJI"))).toBeTruthy();
   });
 
   it("offers nothing to confirm on a closed bid", () => {
@@ -104,7 +177,7 @@ describe("the bid confirmation in the new look", () => {
     render(<BidConfirmPage />);
     expect(screen.getByText("This link doesn't work any more")).toBeTruthy();
     expect(
-      screen.queryByRole("button", { name: "Confirm I accepted" }),
+      screen.queryByRole("button", { name: BID_WORDS.confirmYes }),
     ).toBeNull();
   });
 

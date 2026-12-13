@@ -72,6 +72,7 @@ describe("apps/web/proxy.ts", () => {
       "/no-access",
       "/welcome",
       "/start-council",
+      "/bid-night",
       "/dashboard",
     ];
     for (const path of staticRoutes) {

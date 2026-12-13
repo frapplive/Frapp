@@ -49,6 +49,11 @@ export const NEW_FRAPP_PREFIX = "/x";
  * after a join. The gate's "no chapter" and "welcome" hand an account to
  * them by these addresses (`JOIN_PATH`, `WELCOME_PATH` in `routes.ts`).
  *
+ * `/bid-night` is bid night (Cutover 4.3, #6561): the projector page a
+ * recruitment chair puts up, outside the shell like joining. Today's app
+ * has no page there, so leaving the preview lands on Recruitment
+ * (`NEW_ADDRESS_ROUTES`).
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
@@ -70,13 +75,17 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/start-council",
   "/join",
   "/welcome",
+  "/bid-night",
   "/gallery",
 ]);
 
 /**
  * The new app's public pages (3G9, #7422): a chapter's interest form at
  * `/f/<slug>`, the withdraw link's page at `/withdraw` and the bid
- * confirmation at `/recruitment/confirm`. Anyone opens them with no account,
+ * confirmation at `/recruitment/confirm`, and since Cutover 4.3 (#6561) the
+ * bid page at `/bid`, whose link carries its token in the fragment, so the
+ * server can't tell a bid visit from any other and the page itself asks
+ * for a sign-in when it needs one. Anyone opens them with no account,
  * so unlike `NEW_FRAPP_ROUTES` they are not gated by `proxy.ts` and sit
  * behind none of the new app's gates (`app/(frapp)/(public)/x/layout.tsx`).
  *
@@ -89,7 +98,12 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
  * `every-page-has-an-address.spec.ts` holds each to a page of the new tree.
  * The flip moves them with the rest (`spec/ui/cutover.md` § The flip PR).
  */
-export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw", "/recruitment"]);
+export const PUBLIC_ROUTES = Object.freeze([
+  "/f",
+  "/withdraw",
+  "/recruitment",
+  "/bid",
+]);
 
 /**
  * The new app's pages that today's app has no page for: a workbench served
@@ -121,6 +135,8 @@ export const NEW_ADDRESS_ROUTES = Object.freeze({
   "/settings/chapter": "/settings",
   "/settings/chapter/:page": "/settings",
   "/settings/:page": "/preferences",
+  // Bid night (#6561): today's nearest page is Recruitment.
+  "/bid-night": "/rush",
 });
 
 /** Whether an address fits a `NEW_ADDRESS_ROUTES` key, `:name` being one segment. */

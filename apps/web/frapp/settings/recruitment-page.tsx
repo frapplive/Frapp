@@ -13,10 +13,17 @@ import {
   type RecruitmentDays,
   type RecruitmentOption,
 } from "@repo/hooks/recruitment-settings";
+import { usePledgeClasses } from "@repo/hooks/use-pledge-classes";
+import {
+  useRushSettings,
+  useSaveRushSettings,
+} from "@repo/hooks/use-rush-pipeline";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { Switch } from "../ui/switch";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import {
@@ -195,8 +202,96 @@ function Rules() {
               {access.manage ? null : ` ${WORDS.cantChange}`}
             </Footnote>
           </div>
+          <BidRules locked={locked} />
         </>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Bids (Cutover 4.3, #6561): the class a yes moves a new member into, and
+ * whether bid night's screen (`/bid-night`, counts only) may be put up.
+ *
+ * TODO(#6561): move these words to RECRUITMENT_WORDS.
+ */
+export const BID_RULE_WORDS = {
+  heading: "Bids",
+  classLabel: "New member class",
+  classHint: "Where a yes to a bid moves in",
+  pickOne: "Pick a class",
+  noneYet: "Add a class in Members first",
+  classFailed: "Couldn't change the new member class",
+  nightLabel: "Bid night screen",
+  nightHint:
+    "How many have said yes, for a screen the room can see. Never names.",
+  nightFailed: "Couldn't change bid night",
+} as const;
+
+function BidRules({ locked }: { locked: boolean }) {
+  const settings = useRushSettings();
+  const classes = usePledgeClasses();
+  const save = useSaveRushSettings();
+  const data = settings.data;
+  if (!data) return null;
+  const list = Array.isArray(classes.data)
+    ? (classes.data as { id: string; name: string }[])
+    : [];
+  const options = list.map((klass) => ({ value: klass.id, label: klass.name }));
+  const picked =
+    data.new_member_class_id &&
+    options.some((option) => option.value === data.new_member_class_id)
+      ? data.new_member_class_id
+      : null;
+  const on = data.bid_night_screen ?? true;
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={BID_RULE_WORDS.heading} />
+      <Group>
+        <PickRow
+          title={BID_RULE_WORDS.classLabel}
+          meta={BID_RULE_WORDS.classHint}
+          value={picked}
+          options={options}
+          placeholder={
+            classes.isSuccess && options.length === 0
+              ? BID_RULE_WORDS.noneYet
+              : BID_RULE_WORDS.pickOne
+          }
+          disabled={locked || save.isPending || options.length === 0}
+          onPick={(next) =>
+            save.mutate(
+              { new_member_class_id: next },
+              {
+                onError: (error) =>
+                  tell(`${BID_RULE_WORDS.classFailed}. ${errorCopy(error)}`),
+              },
+            )
+          }
+        />
+        <Row
+          title={BID_RULE_WORDS.nightLabel}
+          meta={BID_RULE_WORDS.nightHint}
+          trailing={
+            <Switch
+              checked={on}
+              label={BID_RULE_WORDS.nightLabel}
+              disabled={locked || save.isPending}
+              onCheckedChange={(next) =>
+                save.mutate(
+                  { bid_night_screen: next },
+                  {
+                    onError: (error) =>
+                      tell(
+                        `${BID_RULE_WORDS.nightFailed}. ${errorCopy(error)}`,
+                      ),
+                  },
+                )
+              }
+            />
+          }
+        />
+      </Group>
     </div>
   );
 }

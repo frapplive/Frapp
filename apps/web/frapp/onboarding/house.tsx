@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   blueprintHouseInput,
   houseBuildDuration,
@@ -10,6 +10,7 @@ import {
   layoutHouse,
   type HouseInput,
   type HouseLayout,
+  type HouseResident,
   type HouseRoom,
   type HouseState,
 } from "@repo/hooks/house-layout";
@@ -18,6 +19,7 @@ import { curve, house, motion } from "@repo/theme/tokens";
 import { ChapterMark } from "../shell/chapter-mark";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
+import { usePrefersReducedMotion } from "../ui/reduced-motion";
 
 /**
  * The house of rooms (Cutover 4.1, #6559): the chapter drawn as a house, one
@@ -43,6 +45,9 @@ export function House({
   chapter,
   width,
   tintFor,
+  waiting,
+  faceless = false,
+  flicker = false,
   className,
 }: {
   /** The chapter's house (`houseInputFrom`), or none for an empty outline. */
@@ -58,6 +63,15 @@ export function House({
   width?: number;
   /** A member's initials tint, from `avatarTintFor(userId)`. */
   tintFor?: (userId: string) => { fill: string; text: string } | null;
+  /**
+   * A room kept for someone who hasn't answered yet (a bid still out,
+   * Cutover 4.3 #6561): drawn dashed and empty.
+   */
+  waiting?: (resident: HouseResident) => boolean;
+  /** No faces at all: rooms only, for a screen the whole room sees (bid night). */
+  faceless?: boolean;
+  /** `newFaces`: the ringed rooms' lights come on with a flicker as they arrive. */
+  flicker?: boolean;
   className?: string;
 }) {
   const outline = houseIsOutline(state);
@@ -68,7 +82,7 @@ export function House({
   );
   const reduced = usePrefersReducedMotion();
   const frame = useRef<HTMLDivElement>(null);
-  useHouseMotion(frame, layout, state, reduced);
+  useHouseMotion(frame, layout, state, reduced, flicker);
 
   const mine = layout.rooms.find((room) => room.kind === "mine") ?? null;
   const scale = width ? width / layout.width : 1;
@@ -116,6 +130,8 @@ export function House({
             reach={
               mine ? houseReach(room, mine, house.room + house.roomGap) : 0
             }
+            waiting={!!room.resident && !!waiting?.(room.resident)}
+            faceless={faceless}
             tint={
               room.resident?.userId
                 ? (tintFor?.(room.resident.userId) ?? null)
@@ -233,12 +249,22 @@ function HouseFrame({
 }
 
 /** How one room looks in a state: its fill, its edge, its glow. */
-const roomClass = (room: HouseRoom, state: HouseState): string => {
+const roomClass = (
+  room: HouseRoom,
+  state: HouseState,
+  waiting: boolean,
+): string => {
   if (state === "outline")
     return "fr:border fr:border-dashed fr:border-house-gold";
   if (state === "blueprint")
     return "fr:border fr:border-dashed fr:border-house-blueprint";
   const greyed = state === "greyed";
+  if (waiting) {
+    return cn(
+      "fr:border fr:border-dashed fr:bg-house-dark",
+      greyed ? "fr:border-house-grey-edge" : "fr:border-house-blueprint",
+    );
+  }
   if (room.kind === "dark")
     return "fr:border fr:border-house-dark-edge fr:bg-house-dark";
   if (room.kind === "mine" && !room.resident) {
@@ -262,25 +288,30 @@ function Room({
   state,
   reach,
   tint,
+  waiting,
+  faceless,
 }: {
   room: HouseRoom;
   state: HouseState;
   /** Rooms from yours, for the wave when you arrive. */
   reach: number;
   tint: { fill: string; text: string } | null;
+  waiting: boolean;
+  faceless: boolean;
 }) {
   const outline = houseIsOutline(state);
-  const shown = !outline && room.resident && room.kind !== "dark";
+  const shown =
+    !outline && !waiting && !faceless && room.resident && room.kind !== "dark";
   return (
     <div
-      data-room={room.kind}
+      data-room={waiting ? "waiting" : room.kind}
       data-room-order={room.order}
       data-room-reach={reach}
       data-room-seat={room.kind === "mine" && !room.resident ? "" : undefined}
       data-room-ringed={room.ringed && state === "newFaces" ? "" : undefined}
       className={cn(
         "fr:absolute fr:grid fr:place-items-center",
-        roomClass(room, state),
+        roomClass(room, state, waiting),
       )}
       style={{
         left: room.x,
@@ -311,26 +342,6 @@ function Room({
   );
 }
 
-const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeReduced(notify: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const query = window.matchMedia(REDUCE_QUERY);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
-/** Whether the person asked their device for less motion. */
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReduced,
-    () =>
-      typeof window !== "undefined" &&
-      !!window.matchMedia?.(REDUCE_QUERY).matches,
-    () => true,
-  );
-}
-
 const ease = (name: keyof typeof curve) =>
   `cubic-bezier(${curve[name].join(", ")})`;
 
@@ -345,6 +356,7 @@ function useHouseMotion(
   layout: HouseLayout,
   state: HouseState,
   reduced: boolean,
+  flicker: boolean,
 ) {
   useEffect(() => {
     const root = frame.current;
@@ -463,6 +475,19 @@ function useHouseMotion(
     if (state === "newFaces") {
       for (const element of rooms) {
         if (element.dataset.roomRinged === undefined) continue;
+        if (flicker) {
+          // A new light comes on as a bulb does (bid night, #6561).
+          play(
+            element,
+            [
+              { opacity: 0, offset: 0 },
+              { opacity: 0.6, offset: 0.35 },
+              { opacity: 0.15, offset: 0.5 },
+              { opacity: 1, offset: 1 },
+            ],
+            { duration: house.flicker, fill: "backwards" },
+          );
+        }
         play(
           element,
           [
@@ -482,5 +507,5 @@ function useHouseMotion(
     return () => {
       for (const animation of running) animation.cancel();
     };
-  }, [frame, layout, state, reduced]);
+  }, [frame, layout, state, reduced, flicker]);
 }

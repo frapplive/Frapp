@@ -2,7 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import { Camera } from "lucide-react";
-import { useCurrentUser, useHouse, useUpdateOnboarding, useUpdateUser } from "@repo/hooks";
+import {
+  useCurrentUser,
+  useHouse,
+  useUpdateOnboarding,
+  useUpdateUser,
+} from "@repo/hooks";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   initialNameField,
@@ -43,9 +48,15 @@ type Me = {
  */
 export function YourRoom({
   provider,
+  prefillName = null,
   finishes,
   onDone,
 }: {
+  /**
+   * A name from elsewhere, offered when the account has none (a bid's rush
+   * sign-up, #6561); the account's own name wins.
+   */
+  prefillName?: string | null;
   /** Where the name came from, for the line under it. */
   provider: "apple" | "google" | null;
   /** Whether leaving this step marks onboarding done. */
@@ -74,14 +85,21 @@ export function YourRoom({
 
   const stored = (me.display_name ?? "").trim();
   const locked = isDisplayNameLocked(me);
-  const name = locked ? stored : (draft ?? initialNameField(me.display_name, me.email ?? null));
-  const fromLine = draft === null && stored ? JOIN_WORDS.nameFrom(provider) : null;
+  const offered = !stored && prefillName?.trim() ? prefillName.trim() : null;
+  const name = locked
+    ? stored
+    : (draft ?? offered ?? initialNameField(me.display_name, me.email ?? null));
+  const fromLine =
+    draft === null && stored ? JOIN_WORDS.nameFrom(provider) : null;
 
   const mine = house.data?.viewer_member_id
-    ? house.data.members.find((member) => member.id === house.data?.viewer_member_id)
+    ? house.data.members.find(
+        (member) => member.id === house.data?.viewer_member_id,
+      )
     : undefined;
   const className =
-    house.data?.classes.find((klass) => klass.id === mine?.pledge_class_id)?.name ?? null;
+    house.data?.classes.find((klass) => klass.id === mine?.pledge_class_id)
+      ?.name ?? null;
 
   async function leave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -118,7 +136,9 @@ export function YourRoom({
           type="button"
           onClick={photo.pick}
           disabled={photo.busy || leaving}
-          aria-label={me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto}
+          aria-label={
+            me.avatar_url ? JOIN_WORDS.changePhoto : JOIN_WORDS.addPhoto
+          }
           className="fr:grid fr:size-qr-code fr:cursor-pointer fr:place-items-center fr:rounded-sheet fr:border fr:border-accent-primary fr:bg-radial fr:from-house-lit-core fr:to-house-lit fr:shadow-room-glow fr:disabled:cursor-default"
         >
           {me.avatar_url ? (
@@ -143,7 +163,9 @@ export function YourRoom({
           <h1 className="fr:m-0 fr:text-display-small fr:text-text">
             {JOIN_WORDS.roomTitle}
           </h1>
-          <p className="fr:m-0 fr:text-meta fr:text-text-muted">{JOIN_WORDS.roomLine}</p>
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {JOIN_WORDS.roomLine}
+          </p>
         </div>
         <Field label={JOIN_WORDS.nameLabel} error={nameError}>
           <TextField
@@ -166,15 +188,26 @@ export function YourRoom({
             {NAME_LOCK_COPY.lockedLine}
           </p>
         ) : fromLine ? (
-          <p className="fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">{fromLine}</p>
+          <p className="fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">
+            {fromLine}
+          </p>
         ) : null}
         <Field label={JOIN_WORDS.classLabel}>
-          <TextField value={className ?? JOIN_WORDS.noClass} readOnly disabled />
+          <TextField
+            value={className ?? JOIN_WORDS.noClass}
+            readOnly
+            disabled
+          />
         </Field>
         <p className="fr:-mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">
           {JOIN_WORDS.classSetBy}
         </p>
-        <Button type="submit" variant="main" className="fr:w-full" pending={leaving}>
+        <Button
+          type="submit"
+          variant="main"
+          className="fr:w-full"
+          pending={leaving}
+        >
           {JOIN_WORDS.continue}
         </Button>
       </form>

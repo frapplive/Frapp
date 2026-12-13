@@ -50,7 +50,7 @@ vi.mock("../../profile/photo-change", () => ({
   usePhotoChange: () => ({ busy: false, pick: state.pick, input: null }),
 }));
 
-const { WelcomePage } = await import("./welcome-page");
+const { WelcomePage, WelcomeSteps } = await import("./welcome-page");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -64,31 +64,42 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const nameField = () => screen.getByRole("textbox", { name: JOIN_WORDS.nameLabel });
+const nameField = () =>
+  screen.getByRole("textbox", { name: JOIN_WORDS.nameLabel });
 
 describe("Your room", () => {
   it("fills the name from the account, says where from, and shows the class an officer set", () => {
     render(<WelcomePage />);
-    expect(screen.getByRole("heading", { name: JOIN_WORDS.roomTitle })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: JOIN_WORDS.roomTitle }),
+    ).toBeInTheDocument();
     expect(nameField()).toHaveValue("Jordan Reyes");
     expect(screen.getByText("From your Google account")).toBeInTheDocument();
     const klass = screen.getByRole("textbox", { name: JOIN_WORDS.classLabel });
     expect(klass).toHaveValue("Fall 2026");
     expect(klass).toHaveAttribute("readonly");
-    expect(screen.getByText(JOIN_WORDS.roomPlace("Fall 2026"))).toBeInTheDocument();
+    expect(
+      screen.getByText(JOIN_WORDS.roomPlace("Fall 2026")),
+    ).toBeInTheDocument();
   });
 
   it("adds a photo from the room", async () => {
     render(<WelcomePage />);
-    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.addPhoto }));
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.addPhoto }),
+    );
     expect(state.pick).toHaveBeenCalled();
   });
 
   it("asks for a name before going on", async () => {
     render(<WelcomePage />);
     await userEvent.clear(nameField());
-    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.continue }));
-    expect(screen.getByText(ONBOARDING_YOU_COPY.nameRequired)).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
+    expect(
+      screen.getByText(ONBOARDING_YOU_COPY.nameRequired),
+    ).toBeInTheDocument();
     expect(state.updateOnboarding).not.toHaveBeenCalled();
   });
 
@@ -96,9 +107,15 @@ describe("Your room", () => {
     render(<WelcomePage />);
     await userEvent.clear(nameField());
     await userEvent.type(nameField(), "Jordan R. Reyes");
-    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.continue }));
-    expect(state.updateUser).toHaveBeenCalledWith({ display_name: "Jordan R. Reyes" });
-    expect(state.updateOnboarding).toHaveBeenCalledWith({ has_completed_onboarding: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
+    expect(state.updateUser).toHaveBeenCalledWith({
+      display_name: "Jordan R. Reyes",
+    });
+    expect(state.updateOnboarding).toHaveBeenCalledWith({
+      has_completed_onboarding: true,
+    });
     expect(
       await screen.findByRole("heading", { name: "You're in, Jordan." }),
     ).toBeInTheDocument();
@@ -108,7 +125,9 @@ describe("Your room", () => {
   it("goes straight to the chapter for someone who has walked through the door before", async () => {
     state.frontDoorPending = false;
     render(<WelcomePage />);
-    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.continue }));
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
     await waitFor(() => expect(state.replace).toHaveBeenCalledWith("/chat"));
     expect(state.updateUser).not.toHaveBeenCalled();
     expect(state.updateOnboarding).toHaveBeenCalledTimes(1);
@@ -117,17 +136,67 @@ describe("Your room", () => {
   it("waits on the account before drawing a step", () => {
     state.frontDoorPending = undefined;
     render(<WelcomePage />);
-    expect(screen.queryByRole("heading", { name: JOIN_WORDS.roomTitle })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: JOIN_WORDS.roomTitle }),
+    ).toBeNull();
   });
 });
 
 describe("the front door after Your room", () => {
   it("records the walk-through once it opens", async () => {
     render(<WelcomePage />);
-    await userEvent.click(screen.getByRole("button", { name: JOIN_WORDS.continue }));
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
     await userEvent.click(
       await screen.findByRole("button", { name: JOIN_WORDS.goInside }),
     );
     expect(state.markSeen).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * After a yes to a bid (Cutover 4.3, #6561): the same steps, the name from
+ * the rush sign-up when the account has none, ending in the class's channel.
+ */
+describe("the steps after a yes to a bid", () => {
+  it("offers the rush sign-up's name, then ends in the class's channel", async () => {
+    state.me = {
+      id: "u2",
+      email: "leo@state.edu",
+      display_name: null,
+      avatar_url: null,
+    };
+    state.frontDoorPending = false;
+    render(
+      <WelcomeSteps
+        finishPath="/chat?channel=spring"
+        prefillName="Leo Park"
+      />,
+    );
+    expect(nameField()).toHaveValue("Leo Park");
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
+    expect(state.updateUser).toHaveBeenCalledWith({ display_name: "Leo Park" });
+    await waitFor(() =>
+      expect(state.replace).toHaveBeenCalledWith("/chat?channel=spring"),
+    );
+  });
+
+  it("keeps the account's own name over the rush sign-up's", () => {
+    render(<WelcomeSteps prefillName="Leo Park" />);
+    expect(nameField()).toHaveValue("Jordan Reyes");
+  });
+
+  it("goes through the front door before the class's channel", async () => {
+    render(<WelcomeSteps finishPath="/chat?channel=spring" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "You're in, Jordan." }),
+    ).toBeInTheDocument();
+    expect(state.replace).not.toHaveBeenCalled();
   });
 });

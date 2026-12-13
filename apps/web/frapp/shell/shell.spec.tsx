@@ -146,13 +146,15 @@ describe("the shell's pages", () => {
       NEW_FRAPP_ROUTES.filter(
         // Start a council stands outside the shell (#7695): its own pane,
         // with no sidebar row and no shell header. So do joining and the
-        // steps after it (#6560), which come before the app.
+        // steps after it (#6560), which come before the app, and bid night
+        // (#6561), the projector's full screen.
         (route) =>
           ![
             "/gallery",
             "/start-council",
             "/join",
             "/welcome",
+            "/bid-night",
           ].includes(route),
       ).sort(),
     );

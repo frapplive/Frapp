@@ -32,6 +32,24 @@ import { YourRoom } from "./your-room";
  * left halfway comes back here. Replaces today's `/welcome` for a previewer.
  */
 export function WelcomePage() {
+  return <WelcomeSteps />;
+}
+
+/**
+ * Your room, the door and then the chapter: `/welcome`'s steps, and the
+ * same steps after a yes to a bid (Cutover 4.3, #6561), which ends in the
+ * class's own channel (`finishPath`) and fills the name from the rush
+ * sign-up (`prefillName`).
+ */
+export function WelcomeSteps({
+  finishPath = CHAT_PATH,
+  prefillName = null,
+}: {
+  /** Where the last step goes: the chapter's channel by default. */
+  finishPath?: string;
+  /** A name to offer when the account has none yet. */
+  prefillName?: string | null;
+} = {}) {
   const router = useRouter();
   const session = useJoinSession();
   const me = useCurrentUser();
@@ -53,18 +71,19 @@ export function WelcomePage() {
   const goTo = useCallback(
     (next: JoinStep) => {
       if (next === "chapter") {
-        router.replace(CHAT_PATH);
+        router.replace(finishPath);
         return;
       }
       setStep(next);
     },
-    [router],
+    [finishPath, router],
   );
 
   const user = me.data as
-    | { display_name?: string | null; avatar_url?: string | null }
-    | undefined;
-  const style = accent ? (chapterAccentVars(accent) as CSSProperties) : undefined;
+    { display_name?: string | null; avatar_url?: string | null } | undefined;
+  const style = accent
+    ? (chapterAccentVars(accent) as CSSProperties)
+    : undefined;
 
   if (!steps) return <Window accent={style}>{null}</Window>;
 
@@ -73,7 +92,10 @@ export function WelcomePage() {
       <Window accent={style}>
         <FrontDoor
           firstName={joinFirstName(user?.display_name)}
-          face={{ name: user?.display_name ?? null, photo: user?.avatar_url ?? null }}
+          face={{
+            name: user?.display_name ?? null,
+            photo: user?.avatar_url ?? null,
+          }}
           onOpen={() => markSeen.mutate()}
           onInside={() => goTo(nextJoinStep(steps, "front-door"))}
         />
@@ -89,6 +111,7 @@ export function WelcomePage() {
       >
         <YourRoom
           provider={signInProviderOf(session.user)}
+          prefillName={prefillName}
           finishes={finishesOnboarding(steps, "your-room")}
           onDone={() => goTo(nextJoinStep(steps, "your-room"))}
         />

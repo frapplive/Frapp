@@ -158,6 +158,9 @@ const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
   "/x/withdraw": "The withdraw link's page, served at /withdraw.",
   "/x/recruitment/confirm":
     "The bid confirmation, served at /recruitment/confirm.",
+  "/x/bid":
+    "A bid (Cutover 4.3, #6561), served at /bid: opened from the bid email " +
+    "or bid night's code, signed in or not, its token in the fragment.",
 };
 
 /**
@@ -212,6 +215,10 @@ const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
     "One of Chapter's pages in the Settings window (3F, #6456), served at " +
     "/settings/chapter/<page>. Today's are tabs of /settings. The flip PR " +
     "adds its row.",
+  "/x/bid-night":
+    "Bid night (Cutover 4.3, #6561), served at /bid-night: the projector " +
+    "page a recruitment chair puts up, counts only. Today's app has no " +
+    "page there; its nearest is Recruitment. The flip PR adds its row.",
 };
 
 /** A route's address as a redirect names it: `[page]` is `:page`. */

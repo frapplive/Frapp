@@ -41,6 +41,7 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/no-access",
   "/welcome",
   "/start-council",
+  "/bid-night",
   // The new Frapp's pages (#6443, `frapp/preview.js`), for a direct visit;
   // its real URLs are gated by their own entries above, and a page today's
   // app has no route for by its entry below. `tests/proxy.spec.ts` holds
@@ -266,8 +267,8 @@ export async function proxy(request: NextRequest) {
  *
  * Everything else keeps the proxy on every request, prefetch or not:
  *
- * - `/`, the auth routes, `/join`, `/no-access`, `/welcome`, `/start-council`
- *   and `/dashboard` are static.
+ * - `/`, the auth routes, `/join`, `/no-access`, `/welcome`, `/start-council`,
+ *   `/bid-night` and `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -302,6 +303,7 @@ export const config = {
     "/no-access",
     "/welcome",
     "/start-council",
+    "/bid-night",
     "/dashboard/:path*",
     {
       source:

@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   stagesSave: vi.fn(),
   createTag: vi.fn(),
   form: null as unknown,
+  bidClass: null as string | null,
+  bidNight: true,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -125,6 +127,8 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
       contacts_role_id: null,
       contacts_role_skipped: [],
       card_channel_id: null,
+      new_member_class_id: state.bidClass,
+      bid_night_screen: state.bidNight,
     }),
   useSaveRushSettings: () => mutation(state.settingsSave),
   useSaveRushStages: () => mutation(state.stagesSave),
@@ -146,6 +150,14 @@ vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
     query([
       { id: "pledge", name: "New member", permissions: [] },
       { id: "chair", name: "Recruitment chair", permissions: [] },
+    ]),
+}));
+vi.mock("@repo/hooks/use-pledge-classes", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePledgeClasses: () =>
+    query([
+      { id: "k26", name: "Fall 2026" },
+      { id: "k27", name: "Spring 2027" },
     ]),
 }));
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
@@ -181,6 +193,8 @@ describe("Settings › Chapter › Recruitment", () => {
     state.offline = false;
     state.pipelineFailed = false;
     state.form = FORM;
+    state.bidClass = null;
+    state.bidNight = true;
     for (const fn of [
       state.settingsSave,
       state.formUpdate,
@@ -331,5 +345,38 @@ describe("Settings › Chapter › Recruitment", () => {
     expect(
       screen.getByText("Your role can't change this."),
     ).toBeInTheDocument();
+  });
+
+  // Cutover 4.3 (#6561): the class a yes moves into, and bid night's switch.
+  it("picks the new member class for bids", async () => {
+    state.bidClass = "k26";
+    render(<RecruitmentPage />);
+    expect(screen.getByRole("heading", { name: "Bids" })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /New member class/ }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Spring 2027" }));
+    expect(state.settingsSave).toHaveBeenCalledWith({
+      new_member_class_id: "k27",
+    });
+  });
+
+  it("turns the bid night screen off", async () => {
+    render(<RecruitmentPage />);
+    const toggle = screen.getByRole("switch", { name: "Bid night screen" });
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(toggle);
+    expect(state.settingsSave).toHaveBeenCalledWith({
+      bid_night_screen: false,
+    });
+  });
+
+  it("holds the bid rules for a role that can't change them", () => {
+    state.permissions = ["members:view", "rush:view"];
+    state.bidNight = false;
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByRole("switch", { name: "Bid night screen" }),
+    ).toBeDisabled();
   });
 });
