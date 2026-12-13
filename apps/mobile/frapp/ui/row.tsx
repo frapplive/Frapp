@@ -234,7 +234,12 @@ function RowView({
           {words}
         </Pressable>
       ) : (
-        <View accessible accessibilityLabel={named} style={styles.main}>
+        <View
+          accessible
+          accessibilityLabel={named}
+          accessibilityState={current ? { selected: true } : undefined}
+          style={styles.main}
+        >
           {words}
         </View>
       )}

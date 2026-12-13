@@ -650,6 +650,39 @@ describe("Recruitment's filters (3G1b, #7472)", () => {
   });
 });
 
+describe("Recruitment's address (#7713)", () => {
+  it("turns Follow-up on from today's Follow up view, `?view=follow-up`", () => {
+    state.params = new URLSearchParams("view=follow-up");
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("due", {
+          display_name: "Owen Tran",
+          follow_up_on: TODAY,
+          follow_up_user_id: "me",
+        }),
+        prospect("later", { display_name: "Marcus Lin" }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByRole("button", { name: "Filter, 1 on" }),
+    ).toBeInTheDocument();
+    const chips = screen.getByRole("group", { name: "Filters on" });
+    expect(
+      within(chips).getByRole("button", { name: /^Remove filter Follow-up/ }),
+    ).toBeInTheDocument();
+    expect(within(column("New")).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByText("Owen Tran")).toBeInTheDocument();
+  });
+
+  it("leaves the filters off for `?view=all`", () => {
+    state.params = new URLSearchParams("view=all");
+    render(<RecruitmentPage />);
+    expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
+  });
+});
+
 describe("Recruitment's filters, further (3G1b, #7472)", () => {
   function owned() {
     return {
@@ -814,7 +847,10 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
   it("shares the room with the prospect up to the narrow width, and its stand-in fills too", () => {
     state.params = new URLSearchParams("prospect=new-0");
     const { container, unmount } = render(<RecruitmentPage />);
-    expect(container.children[0]).toHaveClass("fr:flex-1", "fr:max-w-pane-narrow");
+    expect(container.children[0]).toHaveClass(
+      "fr:flex-1",
+      "fr:max-w-pane-narrow",
+    );
     expect(container.children[0]).not.toHaveClass("fr:w-pane-narrow");
     unmount();
 

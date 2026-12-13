@@ -47,7 +47,7 @@ export class StartGoogleCalendarConnectDto {
   @ApiProperty({
     enum: ['web', 'mobile'],
     description:
-      'Where the sign-in finishes: the web Events page, or the phone app at `return_url`.',
+      'Where the sign-in finishes: the web app (the screen `web_return` names), or the phone app at `return_url`.',
   })
   @IsIn(['web', 'mobile'])
   client: 'web' | 'mobile';
@@ -65,7 +65,7 @@ export class StartGoogleCalendarConnectDto {
   @ApiPropertyOptional({
     enum: GOOGLE_CALENDAR_WEB_RETURN_KEYS,
     description:
-      'For `web`: the screen the sign-in started on and comes back to. Events (the default), or Settings → Linked apps. `calendar` is the retired Settings → Calendar address, which now opens Linked apps.',
+      'For `web`: the screen the sign-in started on and comes back to. Settings → Linked apps (the default), or Events. `calendar` is the retired Settings → Calendar address, which now opens Linked apps.',
   })
   @IsOptional()
   @IsIn(GOOGLE_CALENDAR_WEB_RETURN_KEYS)

@@ -11,6 +11,7 @@ import {
 } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
 import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
+import { calendarPostingPath } from "../tasks/task-paths";
 import { CalendarPage } from "./calendar-page";
 
 /**
@@ -641,6 +642,45 @@ describe("Tasks (#7004)", () => {
     state.tasks = [taskRead("t-mine", "Book the bus")];
     await openTasks();
     expect(headings()).not.toContain("Suggested");
+  });
+
+  it("holds the posting a link names, on Whole chapter, past a long section's first rows (#7713)", () => {
+    state.open = Array.from({ length: 12 }, (_, index) =>
+      posting(`o-${index}`, `Posting ${index}`),
+    );
+    const path = calendarPostingPath("o-10");
+    expect(path).toBe("/events?view=tasks&whose=chapter&posting=o-10");
+    state.params = new URLSearchParams(path.split("?")[1]);
+    draw();
+    expect(
+      screen.getByRole("tab", { name: "Tasks", selected: true }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("radio", { name: "Whole chapter", checked: true }),
+    ).toBeTruthy();
+    // The section opens whole, so the held row is drawn.
+    expect(screen.getAllByRole("listitem")).toHaveLength(12);
+    const held = screen
+      .getAllByRole("listitem")
+      .filter((row) => row.getAttribute("aria-current") === "true");
+    expect(held.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Posting 10"),
+    ]);
+    expect(state.scrolled).toHaveLength(1);
+    expect(state.scrolled).not.toContain(null);
+  });
+
+  it("holds no row for a posting that isn't up for grabs (#7713)", () => {
+    state.open = [posting("o-1", "Set up chairs")];
+    state.params = new URLSearchParams({ posting: "o-gone" });
+    draw();
+    expect(screen.getByText("Set up chairs")).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole("listitem")
+        .some((row) => row.getAttribute("aria-current") === "true"),
+    ).toBe(false);
+    expect(state.scrolled).toEqual([]);
   });
 
   it("shows a few rows of a long section, and all of them on Show all", async () => {

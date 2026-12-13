@@ -124,14 +124,20 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
  * plan holds writes; on Tasks it is New task (`/x/task-new`,
  * `TASK_CREATE_PERMISSIONS`), as web's.
+ *
+ * `initialPosting` (`?posting=<id>`, #7713) opens Tasks on Whole chapter
+ * with that posting up for grabs held, as web's `?posting=`.
  */
 export function CalendarScreen({
   initialView = "schedule",
   initialDay,
+  initialPosting,
 }: {
   initialView?: CalendarViewKey;
   /** The day Month opens on, `YYYY-MM-DD` (an old day's link); today if none. */
   initialDay?: string;
+  /** A posting up for grabs to hold in Tasks, on Whole chapter. */
+  initialPosting?: string;
 } = {}) {
   const router = useRouter();
   const now = new Date(useNow());
@@ -139,8 +145,12 @@ export function CalendarScreen({
   const canCreate = canAll(EVENT_CREATE_PERMISSIONS, permissions);
   const canGive = canAll(TASK_CREATE_PERMISSIONS, permissions);
   const hold = usePaidWriteHold();
-  const [view, setView] = useState<CalendarViewKey>(initialView);
-  const [taskScope, setTaskScope] = useState<TaskViewScope>("mine");
+  const [view, setView] = useState<CalendarViewKey>(
+    initialPosting ? "tasks" : initialView,
+  );
+  const [taskScope, setTaskScope] = useState<TaskViewScope>(
+    initialPosting ? "chapter" : "mine",
+  );
   const taskView = useCalendarTaskView(taskScope, {
     enabled: view === "tasks",
   });
@@ -153,7 +163,12 @@ export function CalendarScreen({
   let body;
   if (view === "tasks") {
     body = (
-      <TasksView view={taskView} scope={taskScope} onScope={setTaskScope} />
+      <TasksView
+        view={taskView}
+        scope={taskScope}
+        onScope={setTaskScope}
+        posting={initialPosting}
+      />
     );
   } else if (data.failed) {
     body = (

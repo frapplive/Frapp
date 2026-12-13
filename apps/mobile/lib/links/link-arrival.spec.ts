@@ -12,6 +12,7 @@ import {
   eventsHandoff,
   markLinkArrival,
   markTargetArrival,
+  postingHandoff,
   taskHandoff,
 } from "./link-arrival";
 import {
@@ -148,7 +149,9 @@ describe("Resources' old routes (3C13)", () => {
       "frapp://documents?type=minutes&from=link",
     );
     expect(markLinkArrival("/documents")).toBe("/documents?from=link");
-    expect(markLinkArrival("frapp://minutes")).toBe("frapp://minutes?from=link");
+    expect(markLinkArrival("frapp://minutes")).toBe(
+      "frapp://minutes?from=link",
+    );
     // Another site's https `/documents` is nothing of ours.
     expect(markLinkArrival("https://example.com/documents")).toBe(
       "https://example.com/documents",
@@ -168,7 +171,9 @@ describe("Resources' old routes (3C13)", () => {
       path: "/x/resources?type=minutes",
       subject: null,
     });
-    expect(documentsHandoff(["minutes"]).path).toBe("/x/resources?type=minutes");
+    expect(documentsHandoff(["minutes"]).path).toBe(
+      "/x/resources?type=minutes",
+    );
     expect(documentsHandoff(undefined).path).toBe("/x/resources");
     expect(documentsHandoff("pdf").path).toBe("/x/resources");
   });
@@ -211,10 +216,32 @@ describe("where an old route hands off (3A10)", () => {
     });
   });
 
-  it("keeps what Calendar doesn't do on today's Activity", () => {
-    expect(activityHandoff({ posting: "p" })).toBeNull();
-    expect(activityHandoff({ item: "i" })).toBeNull();
-    expect(activityHandoff({ new: "1" })).toBeNull();
+  it("opens a posting on Calendar's Tasks, Whole chapter, held (#7713)", () => {
+    expect(activityHandoff({ posting: "p 1" })).toEqual({
+      path: "/x/calendar?view=tasks&posting=p%201",
+      subject: null,
+    });
+    expect(postingHandoff(["p"])).toEqual({
+      path: "/x/calendar?view=tasks&posting=p",
+      subject: null,
+    });
+    expect(postingHandoff("  ")).toBeNull();
+    expect(postingHandoff(undefined)).toBeNull();
+  });
+
+  it("opens a feed item on Calendar's Tasks, and New task on its form (#7713)", () => {
+    expect(activityHandoff({ item: "i" })).toEqual({
+      path: "/x/calendar?view=tasks",
+      subject: null,
+    });
+    expect(activityHandoff({ new: "1" })).toEqual({
+      path: "/x/task-new",
+      subject: null,
+    });
+    // A task named beside them is still the task's screen.
+    expect(activityHandoff({ task: "t1", posting: "p" }).path).toBe(
+      "/x/task?id=t1",
+    );
   });
 
   it("opens a day on Calendar's Month, and a bad day on Calendar", () => {
