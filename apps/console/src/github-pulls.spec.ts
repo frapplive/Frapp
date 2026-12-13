@@ -208,10 +208,15 @@ describe("a commit's checks, counted", () => {
     it("reads a green check re-run and still going as running, and a failure re-run green as passed", () => {
       expect(checksOf([run("e2e", 3, "success", "00:01:00"), run("e2e", 4, null, "00:02:00", null)])).toEqual({ total: 1, passed: 0, failed: 0, running: 1, failedNames: [] });
       expect(checksOf([run("e2e", 4, "success", "00:02:00"), run("e2e", 3, "failure", "00:01:00")])).toMatchObject({ passed: 1, failed: 0 });
-      // Same start: the one still going is the newer.
-      expect(checksOf([run("e2e", 3, "failure", "00:01:00"), run("e2e", 4, null, "00:01:00", null)])).toMatchObject({ running: 1, failed: 0 });
-      // No times at all: the higher id is the re-run.
-      expect(checksOf([{ id: 9, name: "e2e", status: "completed", conclusion: "success" }, { id: 8, name: "e2e", status: "completed", conclusion: "failure" }])).toMatchObject({ passed: 1, failed: 0 });
+      // A green check whose re-run failed reads as failed, whichever order GitHub lists them in.
+      expect(checksOf([run("e2e", 3, "success", "00:01:00"), run("e2e", 4, "failure", "00:02:00")])).toMatchObject({ passed: 0, failed: 1 });
+      expect(checksOf([run("e2e", 4, "failure", "00:02:00"), run("e2e", 3, "success", "00:01:00")])).toMatchObject({ passed: 0, failed: 1 });
+      // Same start: the one still going is the newer, even listed second and with the lower id.
+      expect(checksOf([run("e2e", 4, "failure", "00:01:00"), run("e2e", 3, null, "00:01:00", null)])).toMatchObject({ running: 1, failed: 0 });
+      // Same start, both finished: the later finish is the newer, even with the lower id.
+      expect(checksOf([run("e2e", 4, "failure", "00:01:00", "00:01:30"), run("e2e", 3, "success", "00:01:00", "00:02:00")])).toMatchObject({ passed: 1, failed: 0 });
+      // No times at all: the higher id is the re-run, even listed second.
+      expect(checksOf([{ id: 8, name: "e2e", status: "completed", conclusion: "failure" }, { id: 9, name: "e2e", status: "completed", conclusion: "success" }])).toMatchObject({ passed: 1, failed: 0 });
     });
 
     it("keeps two apps' checks of one name apart, and never folds runs without a name", () => {
