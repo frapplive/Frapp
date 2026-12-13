@@ -18,7 +18,6 @@ What it does by itself, and how we know:
 | Cannot push to a branch while its pull request is in the merge queue | Observed on #7745, 2026-12-11 |
 | Loops run independently of each other, so two loops can open pull requests on the same files | Stitch's "How loops run" doc; 15 pull requests in 41 minutes on 2026-12-11, several on the same files |
 | Reads the workspace skill below when it writes code | Observed 2026-12-12: #7791 and #7793, the first two pull requests opened after the skill was saved, both begin with `Lane: Fast` and carry its self-review section. Stitch's docs don't say how a skill reaches a coding task, so the `Lane:` line stays the check: a body that does not begin with one did not read it, and the [Stitch rules check](#the-stitch-rules-check) fails it |
-| When `main` itself is red, tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead | Observed on Stitch pull requests; addressed in `frapp-pull-request-rules` |
 
 ## The rules Stitch is given
 
@@ -54,4 +53,4 @@ At most four Stitch pull requests are open at once, one per area (an area is the
 
 ## Review
 
-Console reviews shipped on the Work page's Stitch track ([#7758](https://github.com/frapplive/Frapp/issues/7758)). Fast and Core pull requests are reviewed on standard tasks, Hold pull requests are turned into triage issues rather than merged from Stitch, and no session approves, queues, merges, pushes to, or closes a Stitch pull request — Paul merges clean pull requests on GitHub. See [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) for the canonical workflow.
+Console reviews shipped on the Work page's Stitch track ([#7758](https://github.com/frapplive/Frapp/issues/7758)). Fast and Core pull requests are reviewed on standard tasks, Hold pull requests are turned into triage issues rather than merged from Stitch, and no session approves, queues, merges, pushes to, or closes a Stitch pull request — Paul merges clean pull requests on GitHub (review before queueing, because a queued pull request cannot be pushed to and only a person can take it out of the queue). When `main` itself is red, Stitch tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead. See [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) for the canonical workflow.

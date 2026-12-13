@@ -22,6 +22,8 @@ The globs, copied from [`apps/console/src/stitch-lanes.ts`](../../apps/console/s
 
 A pure function that ships a before/after proof cannot be recognised from its paths, so it lands in Core. Its reviewer may say in the review comment that one pass would have been enough, but never lowers the lane. If GitHub lists more files than the console reads (3,000), the pull request is never lower than Core. A renamed file counts at its old path as well as its new one, so moving a held file out of its folder is still held.
 
+A Stitch change that alters who may do what (a guard, a role check, a cache on either) is not merged from Stitch whatever its lane: pass its finding to the issue that owns the area so a session can build it there.
+
 ## How it runs: the Stitch section of Work
 
 The console reads each Stitch pull request's files whenever its head commit moves, and shows every open one in the **Stitch** section of the Work page, with its lane as a chip. Hovering the chip shows what the lane needs and which paths decided it.
