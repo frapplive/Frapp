@@ -43,15 +43,13 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
-import {
-  mayShowAgendaOffer,
-  MessageAgendaOffer,
-} from "./agenda-offer";
+import { mayShowAgendaOffer, MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
 import { LinkPreviewCard } from "./link-preview";
+import { FaceHat, NameFlair } from "./flair";
 import { MessageBody } from "./message-body";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
@@ -227,6 +225,9 @@ function SentMessageBody({
     };
   }, [openProfile, mentionedIn, mentionsKey]);
   const author = kit.authorOf(message);
+  // The Holiday season's flair (#6919): on a member's post, never the
+  // system's, once the season is on and the chapter's names have loaded.
+  const flair = !!kit.flair?.on && !!author.flair;
   const confirmed = message._status === "confirmed";
   const canOpenMenu = canOpenMessageActions(message, kit.viewerId);
   const menuEntries = useCallback(
@@ -277,12 +278,17 @@ function SentMessageBody({
           className={cn("fr:self-start", RUN_START_FACE_CLASS)}
           spoken={false}
         >
-          <Face
-            name={author.name}
-            src={author.src}
-            tint={author.tint}
-            size="large"
-          />
+          {/* The face clips its picture, so the season's hat sits on a
+              box around it (#6919). */}
+          <span className="fr:relative fr:inline-grid">
+            <Face
+              name={author.name}
+              src={author.src}
+              tint={author.tint}
+              size="large"
+            />
+            {flair ? <FaceHat /> : null}
+          </span>
         </ProfileOpener>
       ) : (
         <span className="fr:w-face-large fr:shrink-0" />
@@ -331,6 +337,7 @@ function SentMessageBody({
                 <EmojiText text={author.name} />
               </span>
             </ProfileOpener>
+            {flair ? <NameFlair candles={kit.flair?.candles ?? null} /> : null}
             <HoverWord word={fullTime}>
               <time
                 dateTime={message.created_at}

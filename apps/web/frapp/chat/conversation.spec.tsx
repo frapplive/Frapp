@@ -52,10 +52,7 @@ import {
 } from "@repo/validation";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import {
-  CHAT_MESSAGE_PARAM,
-  CHAT_THREAD_PARAM,
-} from "@/lib/chat/chat-links";
+import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
@@ -115,8 +112,7 @@ const page = vi.hoisted(() => ({
   threadTools: null as unknown,
   /** What the thread pane was given to seek, and how it lets it go. */
   threadSeek: undefined as
-    | undefined
-    | { seek: string | null; onSought?: (id: string) => void },
+    undefined | { seek: string | null; onSought?: (id: string) => void },
   edit: vi.fn(async () => undefined),
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
   draftPicks: { people: [], links: [] } as unknown,
@@ -1251,10 +1247,7 @@ describe("a link to a thread's reply (#7194)", () => {
     expect(page.threadSeek?.seek).toBe("r3");
     expect(page.timeline).toMatchObject({ landing: null });
     page.threadSeek?.onSought?.("r3");
-    expect(consumeAddressParam).toHaveBeenCalledWith(
-      CHAT_MESSAGE_PARAM,
-      "r3",
-    );
+    expect(consumeAddressParam).toHaveBeenCalledWith(CHAT_MESSAGE_PARAM, "r3");
   });
 
   it("gives the thread pane nothing to seek for a thread named alone", () => {

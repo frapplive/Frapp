@@ -66,6 +66,8 @@ export type ThreadTools = {
   openProfile: RowKit["openProfile"];
   mentionedIn: RowKit["mentionedIn"];
   forwardOf: RowKit["forwardOf"];
+  /** The Holiday season's flair the conversation read (#6919). */
+  flair?: RowKit["flair"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
   /** `channels:manage`: pin and unpin the first message. */
@@ -396,6 +398,7 @@ export function ThreadPane({
       openProfile,
       mentionedIn,
       forwardOf,
+      flair: tools.flair,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
       menuOf,
@@ -451,6 +454,7 @@ export function ThreadPane({
       act,
       memberCount,
       tools.flagOf,
+      tools.flair,
     ],
   );
 

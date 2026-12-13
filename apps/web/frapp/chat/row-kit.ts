@@ -3,6 +3,7 @@ import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { MenuEntry } from "../ui/menu";
+import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
 
 /** What the channel's next meeting hands rows that may show an agenda line. */
@@ -28,7 +29,14 @@ export type RowKit = {
     /** Left out where nothing paints it: the pinned list's rows. */
     roleColor?: string | null;
     profileId?: string | null;
+    /** A member wrote it, so it wears the season's flair: never the system. */
+    flair?: boolean;
   };
+  /**
+   * The Holiday season's flair, read once for the conversation (#6919).
+   * Left out where no row draws it: the pinned and search lists.
+   */
+  flair?: Flair;
   /**
    * Opens a member's profile beside the conversation (#3726): a press on a
    * name, a face or an `@` chip. `null` where nothing opens.

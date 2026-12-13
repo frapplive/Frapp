@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
@@ -9,6 +9,11 @@ const displayNames = vi.hoisted(() => ({
   nameFor: ((id: string) => (id === "u1" ? "Maya Kim" : null)) as (
     id: string,
   ) => string | null,
+  isPending: false,
+}));
+const season = vi.hoisted(() => ({
+  on: false,
+  candles: null as number | null,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -18,7 +23,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: (id: string) => (id === "u1" ? "https://cdn.test/u1.png" : null),
     avatarTintFor: () => null,
     roleColorFor: (id: string) => (id === "u1" ? "rgb(1, 2, 3)" : null),
+    isPending: displayNames.isPending,
   }),
+  useHolidayFlair: () => season.on,
+  useHanukkahCandles: () => season.candles,
   useAuthorAvatars: () => ({
     data: { "imports/alex.png": "https://cdn.test/alex.png" },
   }),
@@ -105,5 +113,33 @@ describe("a row's people on web", () => {
       text: "bring chairs",
     });
     displayNames.nameFor = (id: string) => (id === "u1" ? "Maya Kim" : null);
+  });
+});
+
+describe("the Holiday season's flair on web (#6919)", () => {
+  afterEach(() => {
+    season.on = false;
+    season.candles = null;
+    displayNames.isPending = false;
+  });
+
+  it("is on with the season, with that night's candles, on a member's post only", () => {
+    season.on = true;
+    season.candles = 4;
+    const read = people();
+    expect(read.flair).toEqual({ on: true, candles: 4 });
+    expect(read.authorOf(row({ sender_id: "u1" })).flair).toBe(true);
+    expect(read.authorOf(row({ sender_id: SYSTEM_SENDER_ID })).flair).toBe(
+      false,
+    );
+  });
+
+  it("waits for the chapter's names, and is off out of season", () => {
+    season.on = true;
+    displayNames.isPending = true;
+    expect(people().flair.on).toBe(false);
+    season.on = false;
+    displayNames.isPending = false;
+    expect(people().flair).toEqual({ on: false, candles: null });
   });
 });

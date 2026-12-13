@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import type { ComponentProps } from "react";
 import userEvent from "@testing-library/user-event";
 import { VirtuosoMockContext } from "react-virtuoso";
@@ -491,6 +498,51 @@ describe("what today's chat draws on a row (#7590)", () => {
     });
   });
 
+  describe("the Holiday season's flair (#6919)", () => {
+    const member = () => ({
+      name: "Jordan Hale",
+      src: null,
+      tint: null,
+      flair: true,
+    });
+
+    it("puts a hat on the face and holly after the name while the season is on", () => {
+      draw(message(), { authorOf: member, flair: { on: true, candles: null } });
+      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+      expect(screen.getByTestId("flair-holly")).toBeInTheDocument();
+      // A screen reader skips it.
+      expect(screen.getByTestId("flair-holly")).toHaveAttribute(
+        "aria-hidden",
+        "true",
+      );
+    });
+
+    it("draws nothing out of season", () => {
+      draw(message(), {
+        authorOf: member,
+        flair: { on: false, candles: null },
+      });
+      expect(screen.queryByTestId("flair-hat")).toBeNull();
+      expect(screen.queryByTestId("flair-holly")).toBeNull();
+    });
+
+    it("draws that night's menorah in the holly's place during Hanukkah", () => {
+      draw(message(), { authorOf: member, flair: { on: true, candles: 3 } });
+      expect(screen.getByTestId("flair-menorah-3")).toBeInTheDocument();
+      expect(screen.queryByTestId("flair-holly")).toBeNull();
+      expect(screen.getByTestId("flair-hat")).toBeInTheDocument();
+    });
+
+    it("gives no flair to a post the system wrote", () => {
+      draw(message(), {
+        authorOf: () => ({ ...member(), name: "Frapp", flair: false }),
+        flair: { on: true, candles: null },
+      });
+      expect(screen.queryByTestId("flair-hat")).toBeNull();
+      expect(screen.queryByTestId("flair-holly")).toBeNull();
+    });
+  });
+
   it("opens the sender's profile from their name, and a chip's person", async () => {
     const openProfile = vi.fn();
     draw(message({ content: "@Sam can you drive?", mentions: ["member-3"] }), {
@@ -685,7 +737,13 @@ describe("old cached rows and lazy menus", () => {
 
   it("expires an eligible agenda offer after its window while keeping an on-agenda line visible", () => {
     vi.useFakeTimers({
-      toFake: ["Date", "setInterval", "clearInterval", "setTimeout", "clearTimeout"],
+      toFake: [
+        "Date",
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+      ],
     });
     try {
       const now = new Date("2026-12-11T23:59:30.000Z");
