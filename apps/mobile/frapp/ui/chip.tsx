@@ -34,6 +34,11 @@ type ChipProps = {
    * `wrong` is: an invite's address that isn't one (R15Directory).
    */
   wrong?: boolean;
+  /**
+   * A role's own colour (#7833): its border and words wear it, as web's
+   * role pills do. Not with `tone` or `wrong`.
+   */
+  tint?: string | null;
 };
 
 /**
@@ -55,6 +60,7 @@ export function Chip({
   onRemove,
   removeLabel,
   wrong = false,
+  tint = null,
 }: ChipProps) {
   const accent = useAccent();
   const shown: ChipTone = pressed ? "on" : tone;
@@ -70,6 +76,7 @@ export function Chip({
         },
         shown === "ok" && styles.ok,
       ];
+  const tinted = tint && !wrong ? { borderColor: tint } : null;
   const words = (
     <>
       {lead}
@@ -80,7 +87,14 @@ export function Chip({
         style={[
           styles.label,
           {
-            color: onRemove ? (wrong ? color.bad : color.text) : ink,
+            color:
+              tint && !wrong
+                ? tint
+                : onRemove
+                  ? wrong
+                    ? color.bad
+                    : color.text
+                  : ink,
           },
         ]}
       >
@@ -109,7 +123,7 @@ export function Chip({
     );
   }
   return (
-    <View style={[styles.chip, look]}>
+    <View style={[styles.chip, look, tinted]}>
       {words}
       {onRemove ? (
         <Pressable

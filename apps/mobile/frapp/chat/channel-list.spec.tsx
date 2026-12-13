@@ -31,6 +31,8 @@ const state = vi.hoisted(() => ({
   writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
   toasts: [] as string[],
   refetch: vi.fn(),
+  permissions: [] as string[],
+  newChannel: vi.fn(),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -52,6 +54,8 @@ vi.mock("@repo/hooks", async () => {
     ...sections,
     ...badge,
     ARRANGE_CHANNELS_LABEL: "Arrange channels",
+    CHAPTER_CHANNELS_WORDS: { newChannel: "New channel" },
+    usePermissionList: () => state.permissions,
     useChapterAccent: () => null,
     useChannels: () => ({
       data: state.channels,
@@ -83,6 +87,17 @@ vi.mock("@repo/hooks", async () => {
     },
   };
 });
+// A channel's own menu is its own module's, checked there; here only that
+// every row carries it and the + opens New channel.
+vi.mock("@/frapp/chat/channel-row-menu", () => ({
+  useChannelRowMenus: () => ({
+    entriesFor: (row: { name: string }) => [
+      { label: `Menu of ${row.name}`, icon: "details", onSelect: () => {} },
+    ],
+    newChannel: state.newChannel,
+    node: null,
+  }),
+}));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
@@ -143,6 +158,7 @@ describe("the phone's channel list", () => {
     state.filters = { unreadOnly: false, hideMuted: false };
     state.writeErrors = [];
     state.toasts = [];
+    state.permissions = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -202,7 +218,9 @@ describe("the phone's channel list", () => {
     const row = pressables().find(
       (node) => node.props.accessibilityLabel === "general",
     )!;
+    // The row's own menu is offered there too (#7833), then the swipe's.
     expect(row.props.accessibilityActions).toEqual([
+      { name: "0", label: "Menu of general" },
       { name: "spoken-0", label: "Return to #rides" },
     ]);
     act(() =>
@@ -219,7 +237,9 @@ describe("the phone's channel list", () => {
     const row = pressables().find(
       (node) => node.props.accessibilityLabel === "general",
     )!;
-    expect(row.props.accessibilityActions).toEqual([]);
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "0", label: "Menu of general" },
+    ]);
   });
 
   it("holds its skeleton while launch may still open the last channel (#7153)", async () => {
@@ -414,6 +434,29 @@ describe("the phone's channel list", () => {
     expect(menuItem(UNREAD_ONLY_LABEL).props.accessibilityState.checked).toBe(
       false,
     );
+  });
+
+  it("gives every row its channel's own menu on a long press (#7833)", async () => {
+    await draw();
+    const rows = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "function" &&
+        (node.type as { name?: string }).name === "Row" &&
+        Array.isArray(node.props.menu),
+    );
+    expect(
+      rows.map((row) => (row.props.menu as { label: string }[])[0]?.label),
+    ).toEqual(["Menu of general", "Menu of rides"]);
+  });
+
+  it("shows the + for New channel only to who can make one (#7833)", async () => {
+    await draw();
+    expect(labels()).not.toContain("New channel");
+    act(() => tree?.unmount());
+    state.permissions = ["channels:create", "channels:manage"];
+    await draw();
+    await press("New channel");
+    expect(state.newChannel).toHaveBeenCalledTimes(1);
   });
 
   it("ends the menu with Arrange channels for who may arrange them (#7696)", async () => {

@@ -16,6 +16,8 @@ const state = vi.hoisted(() => ({
   setPinned: vi.fn(),
   options: undefined as unknown[] | undefined,
   optionsAsked: [] as boolean[],
+  mentionRoles: [] as unknown[],
+  update: vi.fn(),
 }));
 
 // The picker's list draws its rows here, as a phone does.
@@ -25,41 +27,46 @@ vi.mock("react-native", async () => {
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
-// `useNotificationLevel` reads these inside `@repo/hooks`, so they are
-// mocked where it imports them from.
-vi.mock("@repo/hooks/use-chat", () => ({
+// `useNotificationLevel` and `useChannelDetailsEdit` read these inside
+// `@repo/hooks`, so they are mocked where it imports them from.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({ data: state.preferences }),
   useSetChannelMute: () => ({ mutate: vi.fn() }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
+  useChannelAccessOptions: (enabled: boolean) => {
+    state.optionsAsked.push(enabled);
+    return { data: enabled ? state.options : undefined };
+  },
+  useUpdateChannel: () => ({ mutateAsync: state.update }),
 }));
-vi.mock("@repo/hooks", async () => {
-  const names = await vi.importActual<
-    typeof import("@repo/hooks/display-names")
-  >("@repo/hooks/display-names");
-  const level = await vi.importActual<
-    typeof import("@repo/hooks/channel-notification-level")
-  >("@repo/hooks/channel-notification-level");
-  return {
-    ...names,
-    ...level,
-    useChapterAccent: () => null,
-    useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
-    useSidebarPinsKnown: () => state.pinsKnown,
-    useSetChannelPinned: () => ({ mutate: state.setPinned }),
-    useChannelAccessOptions: (enabled: boolean) => {
-      state.optionsAsked.push(enabled);
-      return { data: enabled ? state.options : undefined };
-    },
-    useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
-    useMemberDisplayNames: () => ({
-      byId: { u1: "Elias Brandt" },
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
-  };
-});
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: state.mentionRoles }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
+  useSidebarPinsKnown: () => state.pinsKnown,
+  useSetChannelPinned: () => ({ mutate: state.setPinned }),
+  useChannelAlbumRow: () => ({
+    shown: false,
+    following: false,
+    open: true,
+    album: null,
+    busy: false,
+    set: vi.fn(),
+  }),
+  useDeleteChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
+}));
+vi.mock("expo-router", () => ({
+  router: { push: vi.fn(), dismissTo: vi.fn() },
+}));
 
 import { Switch } from "react-native";
+import { CHANNEL_EDIT_WORDS, DELETE_CHANNEL_LABEL } from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   FOLLOW_MY_SETTING_LABEL,
@@ -97,6 +104,8 @@ describe("a channel's details on the phone", () => {
     state.setPinned = vi.fn();
     state.options = undefined;
     state.optionsAsked = [];
+    state.mentionRoles = [];
+    state.update = vi.fn().mockResolvedValue({});
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -131,7 +140,7 @@ describe("a channel's details on the phone", () => {
     );
   const toggle = () => tree!.root.findByType(Switch);
 
-  it("says what the channel is for, who sees and posts, its category, and when it was made and by whom", async () => {
+  it("says what the channel is for, who sees and posts, and its category, with no Made row (#7833)", async () => {
     await draw();
     const lines = screenText(tree!).split("\n");
     expect(lines).toContain(CHANNEL.description);
@@ -147,33 +156,65 @@ describe("a channel's details on the phone", () => {
       true,
     );
     expect(fact(SIDE_PANE_WORDS.category, "General")).toBe(true);
-    expect(
-      fact(
-        SIDE_PANE_WORDS.made,
-        SIDE_PANE_WORDS.madeBy("September 2", "Elias Brandt"),
-      ),
-    ).toBe(true);
+    expect(lines).not.toContain("Made");
   });
 
-  it("names a protected channel's roles to an officer, and only that it is protected to anyone else", async () => {
-    const gated: ScreenChannel = {
-      ...CHANNEL,
-      type: "ROLE_GATED",
-      who_can_see: ["role:r1"],
-      who_can_post: ["role:r1"],
-    };
-    state.options = [
-      { entry: "role:r1", kind: "role", id: "r1", name: "Cabinet" },
+  const gated: ScreenChannel = {
+    ...CHANNEL,
+    type: "ROLE_GATED",
+    who_can_see: ["role:r1"],
+    who_can_post: ["role:r1"],
+  };
+
+  it("shows a member the roles as read-only pills, from the roles every member can read (#7833)", async () => {
+    state.mentionRoles = [
+      { role_id: "r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
     ];
-    await draw(gated, true);
+    await draw(gated);
     expect(fact(SIDE_PANE_WORDS.whoCanSee, "Cabinet")).toBe(true);
     expect(fact(SIDE_PANE_WORDS.whoCanPost, "Cabinet")).toBe(true);
-    act(() => tree?.unmount());
-    state.optionsAsked = [];
-    await draw(gated);
-    expect(fact(SIDE_PANE_WORDS.whoCanSee, "Only chosen roles")).toBe(true);
-    // The roles' names are never asked for on a member's behalf.
+    expect(labelled(CHANNEL_EDIT_WORDS.addTo("see"))).toHaveLength(0);
+    // The officer's access list is never asked for on a member's behalf.
     expect(state.optionsAsked.every((asked) => !asked)).toBe(true);
+  });
+
+  it("lets an officer add a role from the + sheet, saving at once (#7833)", async () => {
+    state.options = [
+      { entry: "role:r1", kind: "role", id: "r1", name: "Cabinet" },
+      { entry: "role:r2", kind: "role", id: "r2", name: "Rush chairs" },
+    ];
+    await draw(gated, true);
+    // The only pill can't be taken off: the list would be empty.
+    expect(labelled(CHANNEL_EDIT_WORDS.remove("Cabinet"))).toHaveLength(0);
+    await act(async () =>
+      pressable(CHANNEL_EDIT_WORDS.addTo("see")).props.onPress(),
+    );
+    await act(async () => pressable("Rush chairs").props.onPress());
+    expect(state.update).toHaveBeenCalledWith({
+      id: "c1",
+      body: { who_can_see: ["role:r1", "role:r2"] },
+    });
+  });
+
+  it("lets an officer rename the channel, saved when the field is done (#7833)", async () => {
+    await draw(CHANNEL, true);
+    const name = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.value === "Brothers",
+    );
+    act(() => name.props.onChangeText("Brothers only"));
+    await act(async () => name.props.onSubmitEditing());
+    expect(state.update).toHaveBeenCalledWith({
+      id: "c1",
+      body: { name: "Brothers only" },
+    });
+  });
+
+  it("offers a member nothing that changes the channel", async () => {
+    await draw();
+    expect(labelled(DELETE_CHANNEL_LABEL)).toHaveLength(0);
+    expect(screenText(tree!)).not.toContain(CHANNEL_EDIT_WORDS.settings);
   });
 
   it("changes how the channel notifies you the moment a level is picked", async () => {

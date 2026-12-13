@@ -36,3 +36,12 @@ export function messageLinkUrl(
     `&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(target.messageId)}`
   );
 }
+
+/**
+ * A channel's own link, the message link without a message (#7833): what
+ * Copy link on a channel's long press copies on the phone.
+ */
+export function channelLinkUrl(origin: string, channelId: string): string {
+  const base = origin.trim().replace(/\/+$/, "");
+  return `${base}${CHAT_LINK_PATH}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}

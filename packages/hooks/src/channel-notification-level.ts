@@ -74,7 +74,11 @@ export function channelNotificationState(
           ...options,
         ]
       : options;
-  const mutedUntil = preference?.muted_until ?? null;
+  // A mute that ran out while the read sat in the cache is over: the
+  // server reports none once it ends.
+  const rawMute = preference?.muted_until ?? null;
+  const mutedUntil =
+    rawMute && Date.parse(rawMute) > now.getTime() ? rawMute : null;
   return {
     /** The conversation's level has been read. */
     known: Boolean(preference),
