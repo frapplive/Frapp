@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { errorCopy } from "./error-copy";
 import {
   activePreview,
   isPreviewBlockedWrite,
   ROLE_PREVIEW_REFUSAL_CODE,
   type RolePreview,
-} from "@/lib/stores/role-preview-store";
+  refuseWritesWhilePreviewing,
+} from "./role-preview";
 
 const API = "https://api.frapp.live";
 
@@ -53,5 +54,26 @@ describe("writes during View as a role (#4072)", () => {
     };
     expect(activePreview(preview, "c1")).toBe(preview);
     expect(activePreview(preview, "c2")).toBeNull();
+  });
+
+  it("answers a refused write in the client, and lets the rest go on", async () => {
+    let running = true;
+    const middleware = refuseWritesWhilePreviewing(() => running);
+    const write = new Request(`${API}/v1/events`, { method: "POST" });
+    const refused = middleware.onRequest({ request: write });
+    expect(refused?.status).toBe(403);
+    expect(await refused?.json()).toMatchObject({
+      code: ROLE_PREVIEW_REFUSAL_CODE,
+    });
+    expect(
+      middleware.onRequest({
+        request: new Request(`${API}/v1/channels/a/read`, { method: "POST" }),
+      }),
+    ).toBeUndefined();
+    expect(
+      middleware.onRequest({ request: new Request(`${API}/v1/events`) }),
+    ).toBeUndefined();
+    running = false;
+    expect(middleware.onRequest({ request: write })).toBeUndefined();
   });
 });

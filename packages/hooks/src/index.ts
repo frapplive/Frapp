@@ -109,6 +109,7 @@ export * from "./resources-browse";
 export * from "./resources-changed";
 export * from "./resources-minutes";
 export * from "./resources-view";
+export * from "./role-preview";
 export * from "./roles-page";
 export * from "./rush-bids";
 export * from "./rush-card";

@@ -4,10 +4,8 @@ import { Eye } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import {
-  activePreview,
-  useRolePreviewStore,
-} from "@/lib/stores/role-preview-store";
+import { activePreview } from "@repo/hooks/role-preview";
+import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 
 /**
  * The bar across the top of the dashboard while an officer views it as a

@@ -35,6 +35,7 @@ vi.mock("@/lib/connection/use-connection", () => ({
 }));
 
 vi.mock("@repo/hooks", () => ({
+  useActiveChapterId: () => "c1",
   useChapterAccent: () => null,
   useIsPermissionHidden: () => () => false,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -70,6 +71,8 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) => {
 });
 
 import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
+import { rolePreviewStore } from "@/lib/role-preview-store";
+import { menuEntries } from "@/frapp/settings/roles-parts";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -92,6 +95,7 @@ describe("the phone's Roles and permissions", () => {
     for (const fn of fixtures.rolesSpecMutations(state)) {
       fn.mockResolvedValue({});
     }
+    rolePreviewStore.stop();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -397,6 +401,93 @@ describe("the phone's Roles and permissions", () => {
       const said = screenText(tree!);
       expect(said).toContain("Casey Park");
       expect(said).toContain("Jordan Lee");
+    });
+
+    it("moves up and down with arrows, not the pin glyphs", () => {
+      const entries = menuEntries([
+        { kind: "moveUp", label: "Move up", onSelect: () => {}, disabled: false },
+        { kind: "moveDown", label: "Move down", onSelect: () => {}, disabled: false },
+      ]);
+      expect(entries.map((entry) => entry !== "separator" && entry.icon)).toEqual(
+        ["arrowUp", "arrowDown"],
+      );
+    });
+
+    const hexField = () =>
+      tree!.root.find(
+        (node) =>
+          typeof node.props.onChangeText === "function" &&
+          node.props.accessibilityLabel?.startsWith("Hex"),
+      );
+    const customRow = () =>
+      tree!.root.find(
+        (node) =>
+          node.props.title === "Custom color" &&
+          typeof node.props.current === "boolean",
+      );
+
+    it("saves a custom colour once, when the sheet closes, and says what it changed", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Color");
+      expect(customRow().props.current).toBe(false);
+      await press("Custom color");
+      await act(async () => hexField().props.onChangeText("#1A237E"));
+      await act(async () => hexField().props.onSubmitEditing());
+      expect(screenText(tree!)).toContain(
+        "Made lighter so names stay readable.",
+      );
+      expect(customRow().props.current).toBe(true);
+      expect(state.updateRole).not.toHaveBeenCalled();
+      await press("Done");
+      expect(state.updateRole).toHaveBeenCalledTimes(1);
+      const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
+        body: { color: string };
+      };
+      expect(saved.body.color).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(saved.body.color.toUpperCase()).not.toBe("#1A237E");
+    });
+
+    it("moves red to the nearest allowed hue, and says a hex that isn't one", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Color");
+      await press("Custom color");
+      await act(async () => hexField().props.onChangeText("#FF0000"));
+      await act(async () => hexField().props.onSubmitEditing());
+      expect(screenText(tree!)).toMatch(/This is the nearest color you can use\./);
+      await act(async () => hexField().props.onChangeText("teal"));
+      await act(async () => hexField().props.onSubmitEditing());
+      expect(screenText(tree!)).toContain("Enter a hex color, like #4A90E2.");
+    });
+
+    it("opens Custom pressed on a saved custom colour", async () => {
+      state.roles = state.roles.map((role) =>
+        role.id === "r-rec" ? { ...role, color: "#7FDBCB" } : role,
+      );
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Color");
+      expect(customRow().props.current).toBe(true);
+      expect(hexField().props.value).toBe("#7FDBCB");
+    });
+
+    it("views the app as the role, from Chat", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("View as Recruitment Chair");
+      expect(rolePreviewStore.get()).toMatchObject({
+        chapterId: "c1",
+        roleId: "r-rec",
+        roleName: "Recruitment Chair",
+        returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
+      });
+      expect(router.dismissTo).toHaveBeenCalledWith("/x/chat");
+    });
+
+    it("offers no View as on the President's role, nor to who can't manage roles", async () => {
+      await draw(<RolesPageScreen view="role" item="r-pres" />);
+      expect(screenText(tree!)).not.toContain("View as");
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      expect(screenText(tree!)).not.toContain("View as");
     });
 
     it("says a role that was deleted", async () => {

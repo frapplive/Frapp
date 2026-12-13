@@ -363,6 +363,8 @@ export * from "./restart-to-update";
 export * from "./role-assignment";
 export * from "./role-colors";
 export * from "./role-hues";
+// View as a role (#4072): its words on web and the phone.
+export * from "./role-preview-copy";
 export * from "./role-rank";
 export * from "./role-summary";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).
