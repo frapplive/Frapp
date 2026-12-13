@@ -162,7 +162,8 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
   function linkingClient(rows: { directory_id: string | null }[]) {
     const builder: Record<string, jest.Mock> = {};
     builder.select = jest.fn(() => builder);
-    builder.in = jest.fn(() => Promise.resolve({ data: rows, error: null }));
+    builder.in = jest.fn(() => builder);
+    builder.eq = jest.fn(() => Promise.resolve({ data: rows, error: null }));
     const client = { from: jest.fn(() => builder) };
     const repo = new SupabaseChapterDirectoryRepository(
       client as unknown as ConstructorParameters<
@@ -184,6 +185,8 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
     expect(client.from).toHaveBeenCalledWith('chapters');
     expect(builder.select).toHaveBeenCalledWith('directory_id');
     expect(builder.in).toHaveBeenCalledWith('directory_id', ['dir-1', 'dir-2']);
+    // The walk chapter (#7640) never makes a real row read as taken.
+    expect(builder.eq).toHaveBeenCalledWith('synthetic', false);
   });
 
   it('reads nothing for no ids', async () => {
