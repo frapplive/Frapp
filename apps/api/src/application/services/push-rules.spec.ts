@@ -128,7 +128,7 @@ describe('resolveLevel', () => {
       ).toBe('mentions');
     });
 
-    it('follows the member\'s setting again once a mute-only row ends', () => {
+    it("follows the member's setting again once a mute-only row ends", () => {
       expect(
         resolveLevelWithSource(
           ch('general'),
