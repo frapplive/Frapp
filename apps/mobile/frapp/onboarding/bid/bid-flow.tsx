@@ -1,0 +1,552 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useGlobalSearchParams, useRouter } from "expo-router";
+import { statusOf } from "@repo/api-sdk";
+import {
+  isTermsRequiredError,
+  joinErrorCopy,
+  useAcceptBid,
+  useBidPreview,
+  useChannels,
+  useCurrentUser,
+  useDeclineBid,
+  useMyBids,
+  type AcceptBidInput,
+  type BidAcceptResult,
+} from "@repo/hooks";
+import { BID_WORDS, JOIN_WORDS } from "@repo/validation";
+import { useAuthSession } from "@/lib/auth-session";
+import { successHaptic } from "@/lib/haptics";
+import { firstParam } from "@/lib/route-params";
+import { useSelectChapter } from "@/lib/select-chapter";
+import { channelPath, HOME_PATH } from "../../shell/places";
+import { Button } from "../../ui/button";
+import { Face } from "../../ui/face";
+import { ErrorCard } from "../../ui/states";
+import { House } from "../house";
+import {
+  JoinFrame,
+  JoinHeading,
+  JoinHolding,
+  PanelLine,
+} from "../join/join-frame";
+import { endJoinFlow } from "../join/join-preview";
+import { SignInWays, TermsLine } from "../join/sign-in-ways";
+import { WelcomeFlow } from "../join/welcome-flow";
+import {
+  bidExtenderName,
+  bidHouse,
+  classChannelName,
+  type BidCard,
+  type BidYou,
+} from "./bid-house";
+import { BID_LOCAL_WORDS } from "./bid-local-words";
+import { HoldToAccept } from "./hold-to-accept";
+import { SayNoSheet } from "./say-no-sheet";
+
+/** How the bid is answered: by its link's token, or by its id from the account's own bids. */
+type BidHandle = { token: string } | { bid_id: string };
+
+/**
+ * `/x/bid` on the phone (Cutover 4.3, #6561): a bid's link (`/bid#<token>`,
+ * handed here as `?token=` by `app/+native-intent.tsx`), or with no token
+ * the bids waiting for the signed-in account (the projector's
+ * `frapp.live/bid`). Keyed by the token, so another link starts fresh.
+ * Web's bid page, case for case.
+ */
+export function BidScreen() {
+  const params = useGlobalSearchParams<{ token?: string | string[] }>();
+  const token = firstParam(params.token);
+  return token ? <BidByToken key={token} token={token} /> : <MyBidsScreen />;
+}
+
+/** A bid's link: read with no account, answered by its token. */
+function BidByToken({ token }: { token: string }) {
+  const preview = useBidPreview(token);
+  const { status } = useAuthSession();
+  if (preview.isPending || status === "hydrating") return <JoinHolding />;
+  if (preview.isError) {
+    return (
+      <BidReadFailed
+        error={preview.error}
+        retrying={preview.isFetching}
+        onRetry={() => void preview.refetch()}
+      />
+    );
+  }
+  if (!preview.data) return <JoinHolding />;
+  return (
+    <BidFlow
+      bid={preview.data}
+      handle={{ token }}
+      onClosed={() => void preview.refetch()}
+    />
+  );
+}
+
+/**
+ * `/bid` with no token: signed out, the ways in under the quiet outline;
+ * signed in, the account's open bid, else a line that none is waiting.
+ */
+function MyBidsScreen() {
+  const { status, userId } = useAuthSession();
+  const signedIn = status === "authenticated";
+  const mine = useMyBids(signedIn ? userId : null);
+  if (status === "hydrating") return <JoinHolding />;
+  if (!signedIn) {
+    return (
+      <JoinFrame
+        label={BID_WORDS.openBid}
+        heading={
+          <JoinHeading
+            gold
+            eyebrow={JOIN_WORDS.noChapterEyebrow}
+            title={BID_WORDS.openBid}
+          />
+        }
+        house={(width) => <House state="outline" width={width} />}
+        panel={
+          <>
+            <PanelLine>{BID_WORDS.signInWith(null)}</PanelLine>
+            <SignInWays onStart={() => undefined} />
+          </>
+        }
+      />
+    );
+  }
+  if (mine.isPending) return <JoinHolding />;
+  if (mine.isError) {
+    return (
+      <BidReadFailed
+        error={mine.error}
+        retrying={mine.isFetching}
+        onRetry={() => void mine.refetch()}
+      />
+    );
+  }
+  const bids = mine.data ?? [];
+  const bid = bids.find((each) => each.status === "open") ?? bids[0];
+  if (!bid) {
+    return (
+      <JoinFrame
+        label={BID_LOCAL_WORDS.noBidsTitle}
+        heading={
+          <JoinHeading
+            gold
+            eyebrow={JOIN_WORDS.noChapterEyebrow}
+            title={BID_LOCAL_WORDS.noBidsTitle}
+            line={BID_LOCAL_WORDS.noBidsLine}
+          />
+        }
+        house={(width) => <House state="outline" width={width} />}
+        panel={null}
+      />
+    );
+  }
+  return (
+    <BidFlow
+      key={bid.bid_id}
+      bid={bid}
+      handle={{ bid_id: bid.bid_id }}
+      onClosed={() => void mine.refetch()}
+    />
+  );
+}
+
+/** The bid couldn't be read: a link that opens nothing, or a failed read. */
+function BidReadFailed({
+  error,
+  retrying,
+  onRetry,
+}: {
+  error: unknown;
+  retrying: boolean;
+  onRetry: () => void;
+}) {
+  if (statusOf(error) === 404) {
+    return (
+      <JoinFrame
+        label={BID_LOCAL_WORDS.unknownTitle}
+        heading={
+          <JoinHeading
+            gold
+            eyebrow={JOIN_WORDS.noChapterEyebrow}
+            title={BID_LOCAL_WORDS.unknownTitle}
+            line={JOIN_WORDS.unknownLine}
+          />
+        }
+        house={(width) => <House state="greyed" width={width} />}
+        panel={null}
+      />
+    );
+  }
+  return (
+    <JoinFrame
+      label={JOIN_WORDS.noChapterEyebrow}
+      heading={null}
+      house={(width) => <House state="outline" width={width} />}
+      panel={<ErrorCard error={error} retrying={retrying} onRetry={onRetry} />}
+    />
+  );
+}
+
+/** A yes that landed: `status` is `joined`. */
+type Joined = NonNullable<BidAcceptResult>;
+
+type Phase =
+  | { kind: "bid" }
+  | { kind: "wrong-account"; masked: string | null }
+  | { kind: "declined" }
+  | { kind: "welcome"; result: Joined }
+  | { kind: "steps"; result: Joined };
+
+/**
+ * One bid, every case `N-BidStates` draws (Cutover 4.3, #6561):
+ *
+ * - Open, signed out: "Leo, your room is ready.", who extended it and until
+ *   when, the house with your room kept on the class's floor, and the ways
+ *   in under "Sign in with your rush email, l•••@state.edu".
+ * - Open, signed in: "You have a bid, Leo.", the class and the day, the
+ *   house, the one-yes rule, Hold to accept and Say no under it.
+ * - Joined: your room lights with your face and a ring; "Welcome home,
+ *   Leo." and the class's yeses; then Your room (filled in from the rush
+ *   sign-up), Notifications if they aren't on, the front door once, and the
+ *   class's channel.
+ * - Wrong account: says whose bid it is, and signs out for the rush email.
+ * - Saying no: a sheet over the house, with an optional note.
+ * - Closed: the house greyed, "This bid closed on …", and one button that
+ *   asks for it to be reopened. Frapp has no way to send that ask yet, so
+ *   the button says who can reopen it and shows nobody's contact details.
+ */
+function BidFlow({
+  bid,
+  handle,
+  onClosed,
+}: {
+  bid: BidCard;
+  handle: BidHandle;
+  /** The server said the bid closed since it was read: read it again. */
+  onClosed: () => void;
+}) {
+  const router = useRouter();
+  const { status, signOut } = useAuthSession();
+  const signedIn = status === "authenticated";
+  const me = useCurrentUser({ enabled: signedIn });
+  const selectChapter = useSelectChapter();
+  const accept = useAcceptBid();
+  const decline = useDeclineBid();
+  const [phase, setPhase] = useState<Phase>({ kind: "bid" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sayingNo, setSayingNo] = useState(false);
+  const [declineError, setDeclineError] = useState<string | null>(null);
+  const [askedReopen, setAskedReopen] = useState(false);
+  // A second press can land before the button holds.
+  const answering = useRef(false);
+
+  const chapter = bid.chapter.name;
+  const extender = bidExtenderName(bid);
+  const className = bid.class?.name ?? null;
+
+  const channels = useChannels({ enabled: phase.kind === "steps" });
+
+  const sayYes = useCallback(async () => {
+    if (answering.current) return;
+    answering.current = true;
+    setBusy(true);
+    setError(null);
+    const body = (acceptTerms: boolean): AcceptBidInput =>
+      acceptTerms ? { ...handle, accept_terms: true } : { ...handle };
+    try {
+      let result: BidAcceptResult | undefined;
+      try {
+        result = await accept.mutateAsync(body(false));
+      } catch (caught) {
+        // The Terms line sits under the hold: holding agreed to it.
+        if (!isTermsRequiredError(caught)) throw caught;
+        result = await accept.mutateAsync(body(true));
+      }
+      if (result?.status === "joined") {
+        successHaptic();
+        if (result.chapter_id) await selectChapter(result.chapter_id);
+        setPhase({ kind: "welcome", result });
+        return;
+      }
+      answering.current = false;
+      setBusy(false);
+      if (result?.status === "wrong_account") {
+        setPhase({
+          kind: "wrong-account",
+          masked: result.masked_email ?? null,
+        });
+        return;
+      }
+      onClosed();
+    } catch (caught) {
+      answering.current = false;
+      setBusy(false);
+      setError(joinErrorCopy(caught));
+    }
+  }, [accept, handle, onClosed, selectChapter]);
+
+  const sayNo = useCallback(
+    async (note: string | null) => {
+      if (answering.current) return;
+      answering.current = true;
+      setDeclineError(null);
+      try {
+        const result = await decline.mutateAsync({ ...handle, note });
+        answering.current = false;
+        setSayingNo(false);
+        if (result?.status === "declined") setPhase({ kind: "declined" });
+        else if (result?.status === "wrong_account") {
+          setPhase({
+            kind: "wrong-account",
+            masked: result.masked_email ?? null,
+          });
+        } else onClosed();
+      } catch (caught) {
+        answering.current = false;
+        setDeclineError(joinErrorCopy(caught));
+      }
+    },
+    [decline, handle, onClosed],
+  );
+
+  const openClassChannel = useCallback(() => {
+    endJoinFlow();
+    router.replace(HOME_PATH);
+    const wanted = className ? classChannelName(className) : null;
+    const list = Array.isArray(channels.data)
+      ? (channels.data as { id: string; name?: string | null }[])
+      : [];
+    const found = wanted
+      ? list.find((channel) => channel.name === wanted)
+      : undefined;
+    // No class channel: the chapter's chat, where home already is.
+    if (found) router.push(channelPath(found.id));
+  }, [channels.data, className, router]);
+
+  const you: BidYou | null = useMemo(() => {
+    if (phase.kind !== "welcome" && phase.kind !== "steps") return null;
+    const user = me.data as BidYou | undefined;
+    return user ?? { display_name: bid.first_name };
+  }, [bid.first_name, me.data, phase.kind]);
+
+  if (phase.kind === "steps") {
+    const prefill = phase.result.prefill;
+    const name = [prefill?.first_name, prefill?.last_name]
+      .filter((part): part is string => !!part?.trim())
+      .join(" ");
+    return (
+      <WelcomeFlow prefillName={name || null} onChapter={openClassChannel} />
+    );
+  }
+
+  const open = bid.status === "open";
+  const closed =
+    phase.kind === "bid" &&
+    (bid.status === "expired" || bid.status === "rescinded");
+  const declined = phase.kind === "declined" || bid.status === "declined";
+  const house = bidHouse(
+    declined ? { ...bid, status: "declined" } : bid,
+    phase.kind === "welcome" ? you : null,
+  );
+  const face = extender ? (
+    <Face
+      name={extender}
+      src={bid.extended_by?.avatar_url ?? null}
+      size="small"
+    />
+  ) : (
+    <Face name={chapter} shape="thing" size="small" />
+  );
+
+  let heading: React.ReactNode;
+  let panel: React.ReactNode;
+
+  if (phase.kind === "welcome") {
+    const result = phase.result;
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_WORDS.welcomeHome(
+          (me.data as BidYou | undefined)?.display_name ?? bid.first_name,
+        )}
+        line={JOIN_WORDS.roomPlace(result.class?.name ?? className)}
+      />
+    );
+    panel = (
+      <>
+        {result.class_size ? (
+          <PanelLine>
+            {BID_WORDS.classYes(
+              result.class_yes ?? 0,
+              result.class_size,
+              result.class?.name ?? className,
+            )}
+          </PanelLine>
+        ) : null}
+        <Button
+          wide
+          variant="main"
+          label={JOIN_WORDS.continue}
+          onPress={() => setPhase({ kind: "steps", result })}
+        />
+      </>
+    );
+  } else if (phase.kind === "wrong-account") {
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_WORDS.wrongAccountTitle}
+        line={BID_WORDS.wrongAccountLine(phase.masked ?? bid.masked_email)}
+      />
+    );
+    panel = (
+      <Button
+        wide
+        variant="main"
+        label={BID_LOCAL_WORDS.signOut}
+        pending={busy}
+        onPress={() => {
+          setBusy(true);
+          void signOut().finally(() => {
+            setBusy(false);
+            setPhase({ kind: "bid" });
+          });
+        }}
+      />
+    );
+  } else if (declined) {
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_LOCAL_WORDS.declined(chapter)}
+      />
+    );
+    panel = null;
+  } else if (closed) {
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_WORDS.closedOn(bid.expires_at ?? new Date().toISOString())}
+        lead={extender ? face : undefined}
+        line={
+          extender
+            ? BID_LOCAL_WORDS.extenderOnly(
+                extender,
+                bid.extended_by?.role_title ?? null,
+              )
+            : null
+        }
+      />
+    );
+    panel = (
+      <>
+        <PanelLine>{BID_WORDS.closedLine(extender)}</PanelLine>
+        {askedReopen ? (
+          <PanelLine>{BID_LOCAL_WORDS.askReopenNote(extender)}</PanelLine>
+        ) : (
+          <Button
+            wide
+            variant="main"
+            label={BID_WORDS.askReopen(extender)}
+            onPress={() => setAskedReopen(true)}
+          />
+        )}
+      </>
+    );
+  } else if (!signedIn) {
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_WORDS.readyTitle(bid.first_name)}
+        lead={face}
+        line={BID_LOCAL_WORDS.extenderLine(
+          extender,
+          bid.extended_by?.role_title ?? null,
+          open ? bid.expires_at : null,
+        )}
+      />
+    );
+    panel = (
+      <>
+        <PanelLine>{BID_WORDS.signInWith(bid.masked_email)}</PanelLine>
+        <SignInWays onStart={() => undefined} />
+      </>
+    );
+  } else if (bid.status === "accepted") {
+    // Said yes already, from here or another phone: the yes again opens it.
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_LOCAL_WORDS.accepted(chapter)}
+      />
+    );
+    panel = (
+      <>
+        <Button
+          wide
+          variant="main"
+          label={JOIN_WORDS.open(chapter)}
+          pending={busy}
+          onPress={() => void sayYes()}
+        />
+        {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
+      </>
+    );
+  } else {
+    heading = (
+      <JoinHeading
+        eyebrow={chapter}
+        title={BID_LOCAL_WORDS.haveBidTitle(bid.first_name)}
+        line={BID_LOCAL_WORDS.classLine(className, bid.expires_at)}
+      />
+    );
+    panel = (
+      <>
+        <PanelLine>{BID_WORDS.oneYes}</PanelLine>
+        <HoldToAccept pending={busy} onAccept={() => void sayYes()} />
+        <Button
+          wide
+          variant="quiet"
+          label={BID_WORDS.sayNo}
+          pending={busy}
+          onPress={() => setSayingNo(true)}
+        />
+        {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
+        <TermsLine />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <JoinFrame
+        label={chapter}
+        heading={heading}
+        house={(width) => (
+          <House
+            input={house.input}
+            state={house.state}
+            chapter={{ name: chapter }}
+            width={width}
+          />
+        )}
+        panel={panel}
+      />
+      <SayNoSheet
+        open={sayingNo}
+        chapter={chapter}
+        extender={extender}
+        pending={decline.isPending}
+        error={declineError}
+        onSayNo={(note) => void sayNo(note)}
+        onClose={() => {
+          setSayingNo(false);
+          setDeclineError(null);
+        }}
+      />
+    </>
+  );
+}

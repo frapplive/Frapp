@@ -38,8 +38,20 @@ function questionsOf(steps: readonly JoinStep[]): JoinStep[] {
  * marks onboarding done (#5815). Served at `/x/welcome`, where the gate
  * sends an account that hasn't finished joining, so a member who left
  * halfway comes back here. Replaces today's `/welcome` for a previewer.
+ *
+ * A yes to a bid walks the same steps on its own route (Cutover 4.3,
+ * #6561): it passes the name from the rush sign-up (`prefillName`) and ends
+ * in the class's channel instead of home (`onChapter`).
  */
-export function WelcomeFlow() {
+export function WelcomeFlow({
+  prefillName = null,
+  onChapter,
+}: {
+  /** The name Your room starts from when the account has none. */
+  prefillName?: string | null;
+  /** Where the flow ends; home when left out. */
+  onChapter?: () => void;
+} = {}) {
   const router = useRouter();
   const { status } = useAuthSession();
   const me = useCurrentUser({ enabled: status === "authenticated" });
@@ -66,13 +78,17 @@ export function WelcomeFlow() {
   const goTo = useCallback(
     (next: JoinStep) => {
       if (next === "chapter") {
+        if (onChapter) {
+          onChapter();
+          return;
+        }
         endJoinFlow();
         router.replace(HOME_PATH);
         return;
       }
       setStep(next);
     },
-    [router],
+    [onChapter, router],
   );
 
   const onOpen = useCallback(() => markSeen.mutate(), [markSeen]);
@@ -133,6 +149,7 @@ export function WelcomeFlow() {
       step={number("your-room")}
       of={questions.length}
       finishes={finishesOnboarding(steps, "your-room")}
+      prefillName={prefillName}
       onDone={() => goTo(nextJoinStep(steps, "your-room"))}
     />
   );

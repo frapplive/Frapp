@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "expo-router";
 import {
+  isBidFlowPath,
   isJoinFlowPath,
   JOIN_FLOW_PATH,
 } from "@/frapp/onboarding/join/join-paths";
@@ -32,6 +33,7 @@ export function useOnboardingRedirect(): void {
       destination === "join" &&
       pathname !== "/join" &&
       pathname !== JOIN_FLOW_PATH &&
+      !isBidFlowPath(pathname) &&
       pathname !== "/create-chapter" &&
       pathname !== "/chapter-picker"
     ) {

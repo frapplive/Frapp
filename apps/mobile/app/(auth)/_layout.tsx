@@ -17,6 +17,7 @@ import {
 import {
   JOIN_FLOW_PATH,
   WELCOME_FLOW_PATH,
+  isBidFlowPath,
   isJoinFlowPath,
   joinFlowPath,
 } from "@/frapp/onboarding/join/join-paths";
@@ -99,9 +100,12 @@ export default function AuthLayout() {
   }
 
   if (destination === "join") {
+    // A bid's page (Cutover 4.3, #6561): a prospect signs in on it with no
+    // chapter yet, and holds to accept right there.
     if (
       pathname === "/join" ||
       pathname === JOIN_FLOW_PATH ||
+      isBidFlowPath(pathname) ||
       DELIBERATE_AUTH_ROUTES.includes(pathname)
     ) {
       return <Stack screenOptions={{ headerShown: false }} />;
