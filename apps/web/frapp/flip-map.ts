@@ -218,7 +218,7 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   }),
   // A council's home (3H step 3, #7695), web only.
   "/chapters": HOME,
-  "/chat": home({ new: CHAT, setup: ONBOARDING }),
+  "/chat": home({ owes: { new: CHAT, setup: ONBOARDING } }),
   "/chat-admin": redirect(settingsTarget(SETTINGS_REDIRECTS["/chat-admin"]), {
     owes: { channel: CHAT },
   }),
