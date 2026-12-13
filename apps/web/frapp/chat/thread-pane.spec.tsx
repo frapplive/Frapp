@@ -66,6 +66,12 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
   taskLabelForStub: () => "+Task",
   refreshTaskMentionsStub: () => undefined,
 }));
+// The scheduled line and Send later read the API; `scheduled.spec.tsx`
+// covers them.
+vi.mock("./scheduled", () => ({
+  ScheduledLine: () => null,
+  useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: gifs.available, provider: "KLIPY" }),
@@ -278,6 +284,8 @@ describe("the thread pane", () => {
       "after roll call, yes",
       undefined,
       [],
+      undefined,
+      [],
     );
     expect(box).toHaveValue("");
   });
@@ -292,6 +300,8 @@ describe("the thread pane", () => {
       "ask @Maya Kim",
       undefined,
       [{ user_id: "u9", label: "Maya Kim" }],
+      undefined,
+      [],
     );
   });
 
@@ -325,6 +335,8 @@ describe("the thread pane", () => {
       "ask @Maya Kim",
       undefined,
       [{ user_id: "u9", label: "Maya Kim" }],
+      undefined,
+      [],
     );
   });
 
@@ -348,6 +360,7 @@ describe("the thread pane", () => {
       "r2",
       "yes, in the chapter room",
       "root",
+      [],
       [],
     );
   });
@@ -558,7 +571,7 @@ describe("the thread pane", () => {
     const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
     await userEvent.clear(box);
     await userEvent.type(box, "chapter is at 7{Enter}");
-    expect(edit).toHaveBeenCalledWith("root", "chapter is at 7", null, []);
+    expect(edit).toHaveBeenCalledWith("root", "chapter is at 7", null, [], []);
   });
 
   it("reacts on a reply in the thread, and on the first message in the channel", async () => {
@@ -699,6 +712,8 @@ describe("the thread pane", () => {
       "ask @Maya Kim",
       undefined,
       [{ user_id: "u9", label: "Maya Kim" }],
+      undefined,
+      [],
     );
   });
 

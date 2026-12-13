@@ -110,6 +110,11 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
+// Send later's line and hook read the scheduled list (their own spec).
+vi.mock("./scheduled", () => ({
+  ScheduledLine: () => null,
+  useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+}));
 vi.mock("../ask/ask-in-channel", () => ({
   useChannelAsk: () => ({
     access: "no",
@@ -876,6 +881,7 @@ describe("a channel on the phone", () => {
     expect(state.chat.send).toHaveBeenCalledWith("On my way", {
       replyToId: null,
       mentionPicks: null,
+      rolePicks: null,
       restoreText: "On my way",
     });
   });
@@ -917,6 +923,7 @@ describe("a channel on the phone", () => {
     expect(state.chat.send).toHaveBeenCalledWith("ride? @Jordan Ellis", {
       replyToId: null,
       mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
+      rolePicks: null,
       restoreText: "ride? @Jordan Ellis",
     });
   });
@@ -935,7 +942,12 @@ describe("a channel on the phone", () => {
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith(
       `see ${taskMentionToken(TASK)}`,
-      { replyToId: null, mentionPicks: null, restoreText: "see +Ride list" },
+      {
+        replyToId: null,
+        mentionPicks: null,
+        rolePicks: null,
+        restoreText: "see +Ride list",
+      },
     );
   });
 
@@ -1736,6 +1748,7 @@ describe("a channel on the phone", () => {
       expect(state.chat.send).toHaveBeenCalledWith("On my way", {
         replyToId: messages[0]!.id,
         mentionPicks: null,
+        rolePicks: null,
         restoreText: "On my way",
       });
       expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
@@ -1786,7 +1799,12 @@ describe("a channel on the phone", () => {
       await act(async () => field().props.onChangeText("Count me out"));
       await press(COMPOSER_WORDS.saveEdit);
       const own = (state.chat.messages as ChatMessage[])[2]!;
-      expect(state.chat.edit).toHaveBeenCalledWith(own.id, "Count me out", []);
+      expect(state.chat.edit).toHaveBeenCalledWith(
+        own.id,
+        "Count me out",
+        [],
+        [],
+      );
       expect(state.chat.send).not.toHaveBeenCalled();
       // The draft comes back once the edit has saved.
       expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);

@@ -193,7 +193,9 @@ import {
   size,
 } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Composer } from "./composer";
+import { Composer, type ComposerSendLater } from "./composer";
+import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
+import { useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
   statesFor,
@@ -1337,6 +1339,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     expect(onSend).toHaveBeenCalledWith({
       body: "On my way",
       mentionPicks: [],
+      rolePicks: [],
       restoreText: "On my way",
     });
   });
@@ -1369,6 +1372,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     expect(onSaveEdit).toHaveBeenCalledWith(
       "m2",
       "Count me in, with a car",
+      [],
       [],
     );
     expect(onCancelTarget).toHaveBeenCalledOnce();
@@ -1430,6 +1434,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
       "m2",
       `see ${taskMentionToken(TASK)}, today`,
       [],
+      [],
     );
   });
 
@@ -1447,7 +1452,12 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     await type("Count me in, @Maya Kim");
     await press(COMPOSER_WORDS.saveEdit);
     // The draft's pick of Maya isn't the edit's: nobody was picked here.
-    expect(onSaveEdit).toHaveBeenCalledWith("m2", "Count me in, @Maya Kim", []);
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "Count me in, @Maya Kim",
+      [],
+      [],
+    );
     expect(onDraftPicksChange).not.toHaveBeenCalled();
   });
 });
@@ -2120,5 +2130,151 @@ describe("asking Frapp from the phone's composer", () => {
     await pressSend();
     expect(onSend).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(ASK_COPY.not_in_new);
+  });
+});
+
+describe("Send later from the phone's composer (R15Messages)", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const REPLY = {
+    kind: "reply" as const,
+    messageId: "m1",
+    name: "Maya Kim",
+    text: "Rides leave at six",
+  };
+  /** The composer with its draft kept, as the channel keeps it. */
+  function Harness({
+    start,
+    sendLater,
+    props,
+  }: {
+    start: string;
+    sendLater: ComposerSendLater;
+    props: Partial<Parameters<typeof Composer>[0]>;
+  }) {
+    const [draft, setDraft] = useState(start);
+    return (
+      <Composer
+        placeholder="Message # Brothers"
+        draft={draft}
+        onDraft={setDraft}
+        onSend={vi.fn()}
+        canSend
+        error={null}
+        mentions={null}
+        attach={attachOf()}
+        sendLater={sendLater}
+        {...props}
+      />
+    );
+  }
+  const draw = async (
+    start: string,
+    sendLater: ComposerSendLater,
+    props: Partial<Parameters<typeof Composer>[0]> = {},
+  ) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Harness start={start} sendLater={sendLater} props={props} />
+        </FrappUi>,
+      );
+    });
+  };
+  const sendButton = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "send-button",
+    );
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === "Message # Brothers",
+    );
+  const hold = async () => act(async () => sendButton().props.onLongPress());
+  const pick = async (label: string) => {
+    const [row] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menuitem" &&
+        node.props.accessibilityLabel === label,
+    );
+    expect(row, label).toBeDefined();
+    await act(async () => row!.props.onPress());
+  };
+
+  it("opens from a held Send, which a screen reader offers as an action", async () => {
+    await draw("On my way", { offline: false, schedule: vi.fn() });
+    expect(sendButton().props.accessibilityActions).toEqual([
+      { name: "longpress", label: SCHEDULE_COPY.sendLater },
+    ]);
+    await hold();
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.inAnHour);
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.pickDayAndTime);
+  });
+
+  it("isn't offered with nothing to send, or for an edit", async () => {
+    await draw("", { offline: false, schedule: vi.fn() });
+    expect(sendButton().props.onLongPress).toBeUndefined();
+    act(() => tree?.unmount());
+    await draw(
+      "Half a thought",
+      { offline: false, schedule: vi.fn() },
+      {
+        target: { kind: "edit", messageId: "m2", text: "Count me in" },
+        onSaveEdit: vi.fn(async () => undefined),
+      },
+    );
+    expect(sendButton().props.onLongPress).toBeUndefined();
+  });
+
+  it("schedules the words and the reply, empties the box and lets the reply go", async () => {
+    const schedule = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    await draw(
+      "On my way",
+      { offline: false, schedule },
+      { target: REPLY, onCancelTarget },
+    );
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: "On my way",
+        attachments: [],
+        mentionPicks: [],
+        rolePicks: [],
+        replyToId: "m1",
+      }),
+    );
+    expect(field().props.value).toBe("");
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("holds what can't be scheduled over the box, and keeps the words", async () => {
+    const schedule = vi.fn(async () => undefined);
+    await draw("On my way", { offline: true, schedule });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.offline);
+    expect(field().props.value).toBe("On my way");
+  });
+
+  it("puts the words back when the schedule fails, and says it didn't go", async () => {
+    const schedule = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    await draw("On my way", { offline: false, schedule });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).toHaveBeenCalledOnce();
+    expect(field().props.value).toBe("On my way");
+    expect(screenText(tree!)).toContain(`${SCHEDULE_COPY.failed}.`);
   });
 });

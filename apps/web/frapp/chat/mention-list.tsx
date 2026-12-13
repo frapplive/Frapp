@@ -33,13 +33,17 @@ import {
   peopleCountLabel,
   recordPickLabel,
   reservedMentionName,
+  rolePickFor,
+  rolePicksIn,
   withMentionPick,
   withNewRecordPick,
   withRecordPicksApplied,
+  withRolePick,
   type DraftPicks,
   type MentionCandidate,
   type MentionPick,
   type MentionPickerRow,
+  type MentionRolePick,
   type RecordMentionPick,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
@@ -89,6 +93,8 @@ export interface MentionRoleRow {
   group_kind?: string | null;
   /** How many members the mention reaches, here (#6744, #6765). */
   member_count?: number | null;
+  /** The colour its row wears (#6744, #7614); null for `@everyone`. */
+  hue?: string | null;
 }
 
 /** A person as the list offers them: a subset of the roster's row. */
@@ -207,6 +213,7 @@ export function useMentionList({
   const [highlight, setHighlight] = useState(0);
   const [picks, setPicks] = useState<Held<MentionPick>>({});
   const [taskPicks, setTaskPicks] = useState<Held<RecordMentionPick>>({});
+  const [rolePicks, setRolePicks] = useState<Held<MentionRolePick>>({});
   // The draft's picks are the keeper's when there is one.
   const kept =
     scope === DRAFT_SCOPE && draftPicks && onDraftPicksChange
@@ -214,6 +221,7 @@ export function useMentionList({
       : null;
   const scopePeople = kept ? kept.picks.people : (picks[scope] ?? []);
   const scopeTasks = kept ? kept.picks.links : (taskPicks[scope] ?? []);
+  const scopeRoles = kept ? (kept.picks.roles ?? []) : (rolePicks[scope] ?? []);
   // An edit's picks end with it, saved or not: a later edit of the same
   // message starts with none but its seed. The draft's wait for it.
   const [scopeWas, setScopeWas] = useState(scope);
@@ -222,6 +230,7 @@ export function useMentionList({
     if (scopeWas !== DRAFT_SCOPE) {
       setPicks((held) => without(held, scopeWas));
       setTaskPicks((held) => without(held, scopeWas));
+      setRolePicks((held) => without(held, scopeWas));
     }
   }
   const [seedWas, setSeedWas] = useState<typeof seed>(null);
@@ -328,6 +337,23 @@ export function useMentionList({
         }));
       }
     }
+    // A role is held by its saved id (#7614), so the message draws it as
+    // that role's chip even after a rename. `@here` has none to hold.
+    const rolePick =
+      row.kind === "role" ? rolePickFor(row.role, row.label) : null;
+    if (rolePick) {
+      if (kept) {
+        kept.change({
+          ...kept.picks,
+          roles: withRolePick(kept.picks.roles ?? [], rolePick),
+        });
+      } else {
+        setRolePicks((held) => ({
+          ...held,
+          [scope]: withRolePick(held[scope] ?? [], rolePick),
+        }));
+      }
+    }
     setCaret(next.caret);
     if (next.text === text) {
       // Confirming a handle already written changes no text, so no render
@@ -356,6 +382,8 @@ export function useMentionList({
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, scopePeople),
+    /** The role picks `content` still writes, for its send (`rolePicksIn`). */
+    rolePicksFor: (content: string) => rolePicksIn(content, scopeRoles),
     /**
      * The body `content` sends: each `+` label picked here, where it still
      * stands whole, as its record's token (`withRecordPicksApplied`).
@@ -369,6 +397,7 @@ export function useMentionList({
       }
       setPicks((held) => without(held, scope));
       setTaskPicks((held) => without(held, scope));
+      setRolePicks((held) => without(held, scope));
     },
     /** The field's text changed by typing. */
     typed: (next: string, cursor: number | null) => {
@@ -429,6 +458,7 @@ export function MentionList({
   current,
   mentions,
   onPick,
+  below = false,
 }: {
   id: string;
   rows: readonly Row[];
@@ -436,6 +466,11 @@ export function MentionList({
   /** Who `@` offers; a composer without them lists only what `+` links. */
   mentions: ComposerMentions | null | undefined;
   onPick: (row: Row) => void;
+  /**
+   * Under the field rather than over it: a field at the top of a dialog
+   * (a scheduled message's edit), where the dialog would clip a list above.
+   */
+  below?: boolean;
 }) {
   // The `+` list is named for the kinds the chapter has on.
   const on = useRecordMentionsOn();
@@ -454,7 +489,8 @@ export function MentionList({
       className={cn(
         FLOAT_SURFACE_CLASS,
         FLOAT_ENTER_CLASS,
-        "fr:z-float fr:absolute fr:inset-x-0 fr:bottom-full fr:m-0 fr:mb-2 fr:list-none fr:p-1.5",
+        "fr:z-float fr:absolute fr:inset-x-0 fr:m-0 fr:list-none fr:p-1.5",
+        below ? "fr:top-full fr:mt-2" : "fr:bottom-full fr:mb-2",
       )}
     >
       {rows.map((row, index) => {
@@ -565,6 +601,9 @@ function MentionRowBody({
         <span
           aria-hidden="true"
           className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon-small"
+          // The role's colour (#7614), which the API keeps readable; the
+          // name beside it says which role either way.
+          style={role.hue ? { color: role.hue } : undefined}
         >
           <Users />
         </span>

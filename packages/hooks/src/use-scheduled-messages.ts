@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import type { MentionRolePick } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 
@@ -72,6 +73,11 @@ export interface ScheduleMessageVariables {
   content: string;
   sendAt: Date;
   mentionPicks?: { user_id: string; label: string }[];
+  /**
+   * The roles, tiers and groups picked from the `@` list (#7614). Checked
+   * and not kept: the message saves its own when it posts.
+   */
+  rolePicks?: readonly MentionRolePick[];
   /** Files already uploaded to the channel (#4971). */
   attachments?: ScheduledAttachmentInput[];
   /** The message it quotes, root-normalized as a live reply's (#4971). */
@@ -94,6 +100,9 @@ export function useScheduleMessage() {
           ...(vars.mentionPicks?.length
             ? { mention_picks: vars.mentionPicks }
             : {}),
+          ...(vars.rolePicks?.length
+            ? { role_picks: [...vars.rolePicks] }
+            : {}),
           ...(vars.attachments?.length
             ? { attachments: vars.attachments }
             : {}),
@@ -113,6 +122,8 @@ export interface UpdateScheduledMessageVariables {
   content?: string;
   sendAt?: Date;
   mentionPicks?: { user_id: string; label: string }[];
+  /** Read only with `content`, as `mentionPicks` is (#7614). */
+  rolePicks?: readonly MentionRolePick[];
 }
 
 export function useUpdateScheduledMessage() {
@@ -130,6 +141,9 @@ export function useUpdateScheduledMessage() {
             ...(vars.sendAt ? { send_at: vars.sendAt.toISOString() } : {}),
             ...(vars.mentionPicks?.length
               ? { mention_picks: vars.mentionPicks }
+              : {}),
+            ...(vars.rolePicks?.length
+              ? { role_picks: [...vars.rolePicks] }
               : {}),
           },
         },

@@ -1,10 +1,9 @@
 /**
  * The phone's rules for scheduling a chat message (#4956), kept out of the
  * sheets so they can be tested. The times themselves (presets, limits, how a
- * time reads) are shared with web in `@repo/hooks` (`scheduled-message-times`);
- * the line's count is the phone's own, since it also names the next time.
+ * time reads, and the line above the composer) are shared with web in
+ * `@repo/hooks` (`scheduled-message-times`).
  */
-import { formatScheduledFor, type ScheduledMessage } from "@repo/hooks";
 import { withoutObjectReplacement } from "@repo/validation";
 
 export interface ScheduleRefusalInput {
@@ -52,33 +51,7 @@ export function scheduleRefusal(input: ScheduleRefusalInput): string | null {
 }
 
 /**
- * What the line above the composer says while the member has scheduled
- * messages in the channel: how many, and when the soonest goes, so a message
- * just scheduled confirms itself there. `null` when there are none.
+ * What the line above the composer says (`scheduledLine`), shared with web's
+ * new look since #7590 from `@repo/hooks`.
  */
-export function scheduledLine(
-  rows: readonly Pick<ScheduledMessage, "status" | "send_at">[],
-  now: Date,
-): { label: string; failed: number } | null {
-  if (rows.length === 0) return null;
-  const count =
-    rows.length === 1
-      ? "1 scheduled message"
-      : `${rows.length} scheduled messages`;
-  const failed = rows.filter((row) => row.status === "failed").length;
-  const soonest = rows
-    .filter((row) => row.status !== "failed")
-    .map((row) => new Date(row.send_at))
-    .sort((a, b) => a.getTime() - b.getTime())[0];
-  const label = soonest
-    ? `${count} · next ${lowerFirst(formatScheduledFor(soonest, now))}`
-    : count;
-  return { label, failed };
-}
-
-/** "Tomorrow at 9:00 AM" reads "tomorrow at 9:00 AM" mid-sentence. */
-function lowerFirst(text: string): string {
-  return /^(Today|Tomorrow) /.test(text)
-    ? text.charAt(0).toLowerCase() + text.slice(1)
-    : text;
-}
+export { scheduledLine } from "@repo/hooks";

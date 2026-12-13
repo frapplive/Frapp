@@ -29,6 +29,7 @@ import {
   moduleRefusalFromServerMessage,
   type ChatMessageFlag,
   type MentionPick,
+  type MentionRolePick,
 } from "@repo/validation";
 import {
   codeOf,
@@ -517,6 +518,11 @@ export interface SendMessageArgs {
    * picked `@Jane Doe` reaches her or nobody, never another member by name.
    */
   mentionPicks?: readonly MentionPick[] | null;
+  /**
+   * The roles the `@` picker wrote into `content`, by saved id (#7614), so a
+   * picked `@Officers` is drawn as that role's chip even after a rename.
+   */
+  rolePicks?: readonly MentionRolePick[] | null;
   /** Reuse a previously-generated id (outbox flush, idempotent retry). */
   clientMessageId?: string;
   /**
@@ -673,6 +679,7 @@ export async function sendMessage(
     attachments,
     gif: args.gif ?? null,
     mentionPicks: args.mentionPicks?.length ? [...args.mentionPicks] : null,
+    rolePicks: args.rolePicks?.length ? [...args.rolePicks] : null,
   } as const;
 
   let enqueued: OutboxRow;
@@ -720,6 +727,7 @@ export async function sendMessage(
             : undefined,
           gif: args.gif ? gifRequestBody(args.gif) : undefined,
           mention_picks: intent.mentionPicks ?? undefined,
+          role_picks: intent.rolePicks ?? undefined,
         },
       },
     );
@@ -1048,6 +1056,7 @@ function sendArgsFromOutbox(row: OutboxRow): SendMessageArgs {
     attachments: row.attachments ?? null,
     gif: row.gif ?? null,
     mentionPicks: row.mentionPicks ?? null,
+    rolePicks: row.rolePicks ?? null,
     clientMessageId: row.clientId,
     priorAttempts: row.attempts,
     keepDraft: true,
@@ -1313,6 +1322,8 @@ export interface EditMessageArgs extends RowTarget {
    * are kept by the server, so these are only the new ones.
    */
   mentionPicks?: readonly MentionPick[] | null;
+  /** Roles picked while editing (#7614), by saved id. */
+  rolePicks?: readonly MentionRolePick[] | null;
 }
 
 /**
@@ -1339,6 +1350,7 @@ export async function editMessage(
         mention_picks: args.mentionPicks?.length
           ? [...args.mentionPicks]
           : undefined,
+        role_picks: args.rolePicks?.length ? [...args.rolePicks] : undefined,
       },
     }),
   );
