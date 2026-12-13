@@ -1518,6 +1518,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mute a channel for the caller until a time; it goes back by itself when the time passes */
+        put: operations["ChatController_muteChannel_v1"];
+        post?: never;
+        /** End the caller's mute on a channel now */
+        delete: operations["ChatController_unmuteChannel_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/messages/{messageId}/form-response": {
         parameters: {
             query?: never;
@@ -10072,6 +10090,18 @@ export interface components {
             from_chapter_level?: boolean;
             /** @description True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting"). */
             set_on_channel?: boolean;
+            /**
+             * @description What the channel would do if the member followed their setting: the level with their own choice for this channel (and any running mute) left out. Equal to level when set_on_channel is false. Lets a client say what "Follow my setting" means (#7833).
+             * @enum {string}
+             */
+            follow_level?: "all" | "mentions" | "off";
+            /** @description True when follow_level comes from the member's chapter-wide chat level rather than the channel's default. */
+            follow_from_chapter_level?: boolean;
+            /**
+             * Format: date-time
+             * @description When the member muted this channel for a while (PUT /v1/channels/{id}/mute), the time the mute ends; level is off until then. Null when no mute is running.
+             */
+            muted_until?: string | null;
         };
         KindNotificationPreferenceDto: {
             /**
@@ -10640,6 +10670,22 @@ export interface components {
         ClearedChannelNotificationPreferenceDto: {
             /** Format: uuid */
             channel_id: string;
+        };
+        MuteChannelDto: {
+            /**
+             * Format: date-time
+             * @description When the mute ends: a time ahead, at most 7 days away. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting).
+             */
+            until: string;
+        };
+        ChannelMuteDto: {
+            /** Format: uuid */
+            channel_id: string;
+            /**
+             * Format: date-time
+             * @description When the mute ends; null once it is ended.
+             */
+            muted_until: string | null;
         };
         FormResponseDto: {
             answers: {
@@ -22388,6 +22434,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClearedChannelNotificationPreferenceDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_muteChannel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MuteChannelDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelMuteDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_unmuteChannel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelMuteDto"];
                 };
             };
             /** @description Error */

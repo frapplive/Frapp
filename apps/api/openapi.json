@@ -4854,6 +4854,106 @@
         ]
       }
     },
+    "/v1/channels/{id}/mute": {
+      "put": {
+        "operationId": "ChatController_muteChannel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MuteChannelDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Mute a channel for the caller until a time; it goes back by itself when the time passes",
+        "tags": [
+          "Chat"
+        ]
+      },
+      "delete": {
+        "operationId": "ChatController_unmuteChannel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelMuteDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End the caller's mute on a channel now",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/messages/{messageId}/form-response": {
       "get": {
         "operationId": "ChatFormController_getOwnResponse_v1",
@@ -32337,6 +32437,25 @@
           "set_on_channel": {
             "type": "boolean",
             "description": "True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it (\"Follow my setting\")."
+          },
+          "follow_level": {
+            "type": "string",
+            "enum": [
+              "all",
+              "mentions",
+              "off"
+            ],
+            "description": "What the channel would do if the member followed their setting: the level with their own choice for this channel (and any running mute) left out. Equal to level when set_on_channel is false. Lets a client say what \"Follow my setting\" means (#7833)."
+          },
+          "follow_from_chapter_level": {
+            "type": "boolean",
+            "description": "True when follow_level comes from the member's chapter-wide chat level rather than the channel's default."
+          },
+          "muted_until": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the member muted this channel for a while (PUT /v1/channels/{id}/mute), the time the mute ends; level is off until then. Null when no mute is running."
           }
         },
         "required": [
@@ -34035,6 +34154,38 @@
         },
         "required": [
           "channel_id"
+        ]
+      },
+      "MuteChannelDto": {
+        "type": "object",
+        "properties": {
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the mute ends: a time ahead, at most 7 days away. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting)."
+          }
+        },
+        "required": [
+          "until"
+        ]
+      },
+      "ChannelMuteDto": {
+        "type": "object",
+        "properties": {
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "muted_until": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the mute ends; null once it is ended."
+          }
+        },
+        "required": [
+          "channel_id",
+          "muted_until"
         ]
       },
       "FormResponseDto": {

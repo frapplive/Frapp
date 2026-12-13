@@ -134,6 +134,116 @@ describe('ChatNotificationPreferenceService', () => {
     });
   });
 
+  describe('muteChannel (#7833)', () => {
+    const row = (over: Record<string, unknown> = {}) => ({
+      user_id: 'user-1',
+      chapter_id: 'ch-1',
+      scope: 'channel' as const,
+      scope_id: 'ch-chan-1',
+      scope_kind: null,
+      level: 'all' as const,
+      ...over,
+    });
+    const inAnHour = () => new Date(Date.now() + 60 * 60 * 1000).toISOString();
+
+    it('keeps the level the member chose for after the mute', async () => {
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        row({ level: 'mentions' }),
+      ]);
+      const until = inAnHour();
+      mockChatNotificationPrefs.setChannelMute.mockResolvedValue(
+        row({ level: 'mentions', muted_until: until }),
+      );
+
+      const result = await notificationPreferences.muteChannel(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+        until,
+      );
+
+      expect(mockChatNotificationPrefs.setChannelMute).toHaveBeenCalledWith(
+        'user-1',
+        'ch-1',
+        'ch-chan-1',
+        until,
+        'mentions',
+      );
+      expect(result).toEqual({ channel_id: 'ch-chan-1', muted_until: until });
+    });
+
+    it("stores `default` where the member hadn't set the channel", async () => {
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([]);
+      mockChatNotificationPrefs.setChannelMute.mockResolvedValue(
+        row({ level: 'default' }),
+      );
+
+      await notificationPreferences.muteChannel(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+        inAnHour(),
+      );
+
+      expect(
+        mockChatNotificationPrefs.setChannelMute.mock.calls[0][4],
+      ).toBe('default');
+    });
+
+    it.each([
+      ['a time already past', '2020-01-01T00:00:00Z'],
+      ['more than a week away', '2099-01-01T00:00:00Z'],
+    ])('refuses %s', async (_name, until) => {
+      await expect(
+        notificationPreferences.muteChannel('ch-chan-1', 'ch-1', 'user-1', until),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockChatNotificationPrefs.setChannelMute).not.toHaveBeenCalled();
+    });
+
+    it('refuses a channel the caller cannot access', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        type: 'PRIVATE',
+        member_ids: ['someone-else'],
+      });
+      await expect(
+        notificationPreferences.muteChannel(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          inAnHour(),
+        ),
+      ).rejects.toThrow();
+      expect(mockChatNotificationPrefs.setChannelMute).not.toHaveBeenCalled();
+    });
+
+    it('ending a mute-only row deletes it, so the channel follows again', async () => {
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        row({ level: 'default', muted_until: inAnHour() }),
+      ]);
+      await notificationPreferences.unmuteChannel('ch-chan-1', 'ch-1', 'user-1');
+      expect(mockChatNotificationPrefs.deleteChannelLevel).toHaveBeenCalledWith(
+        'user-1',
+        'ch-1',
+        'ch-chan-1',
+      );
+    });
+
+    it("ending a mute keeps the member's own level", async () => {
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        row({ level: 'mentions', muted_until: inAnHour() }),
+      ]);
+      await notificationPreferences.unmuteChannel('ch-chan-1', 'ch-1', 'user-1');
+      expect(mockChatNotificationPrefs.upsertChannelLevel).toHaveBeenCalledWith(
+        'user-1',
+        'ch-1',
+        'ch-chan-1',
+        'mentions',
+      );
+      expect(mockChatNotificationPrefs.deleteChannelLevel).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getChannelNotificationPreferences', () => {
     const announcements: ChatChannel = {
       ...baseChannel,
@@ -178,18 +288,27 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'all',
           from_chapter_level: true,
           set_on_channel: false,
+          follow_level: 'all',
+          follow_from_chapter_level: true,
+          muted_until: null,
         },
         {
           channel_id: 'ch-ann',
           level: 'all',
           from_chapter_level: false,
           set_on_channel: false,
+          follow_level: 'all',
+          follow_from_chapter_level: false,
+          muted_until: null,
         },
         {
           channel_id: 'ch-audit',
           level: 'off',
           from_chapter_level: false,
           set_on_channel: false,
+          follow_level: 'off',
+          follow_from_chapter_level: false,
+          muted_until: null,
         },
       ]);
     });
@@ -223,12 +342,18 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'all',
           from_chapter_level: true,
           set_on_channel: false,
+          follow_level: 'all',
+          follow_from_chapter_level: true,
+          muted_until: null,
         },
         {
           channel_id: 'ch-ann',
           level: 'off',
           from_chapter_level: false,
           set_on_channel: true,
+          follow_level: 'all',
+          follow_from_chapter_level: false,
+          muted_until: null,
         },
       ]);
     });
@@ -280,6 +405,9 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'all',
           from_chapter_level: true,
           set_on_channel: false,
+          follow_level: 'all',
+          follow_from_chapter_level: true,
+          muted_until: null,
         },
       ]);
       expect(result.some((r) => r.channel_id === 'ch-secret')).toBe(false);
@@ -331,6 +459,51 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'off',
           from_chapter_level: false,
           set_on_channel: false,
+          follow_level: 'off',
+          follow_from_chapter_level: false,
+          muted_until: null,
+        },
+      ]);
+    });
+
+    it('says what following would give, and when a running mute ends (#7833)', async () => {
+      const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        {
+          user_id: 'user-1',
+          chapter_id: 'ch-1',
+          scope: 'channel',
+          scope_id: baseChannel.id,
+          scope_kind: null,
+          level: 'all',
+          muted_until: until,
+        },
+        {
+          user_id: 'user-1',
+          chapter_id: 'ch-1',
+          scope: 'chapter',
+          scope_id: null,
+          scope_kind: null,
+          level: 'mentions',
+        },
+      ]);
+      mockChannelRepo.findByChapter.mockResolvedValue([baseChannel]);
+
+      const result =
+        await notificationPreferences.getChannelNotificationPreferences(
+          'ch-1',
+          'user-1',
+        );
+
+      expect(result).toEqual([
+        {
+          channel_id: baseChannel.id,
+          level: 'off',
+          from_chapter_level: false,
+          set_on_channel: true,
+          follow_level: 'mentions',
+          follow_from_chapter_level: true,
+          muted_until: until,
         },
       ]);
     });
@@ -369,6 +542,9 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'all',
           from_chapter_level: false,
           set_on_channel: true,
+          follow_level: 'off',
+          follow_from_chapter_level: false,
+          muted_until: null,
         },
       ]);
     });
@@ -684,6 +860,9 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'all',
           from_chapter_level: true,
           set_on_channel: false,
+          follow_level: 'all',
+          follow_from_chapter_level: true,
+          muted_until: null,
         },
       ]);
     });
@@ -742,6 +921,9 @@ describe('ChatNotificationPreferenceService', () => {
           level: 'mentions',
           from_chapter_level: true,
           set_on_channel: false,
+          follow_level: 'mentions',
+          follow_from_chapter_level: true,
+          muted_until: null,
         },
       ]);
     });

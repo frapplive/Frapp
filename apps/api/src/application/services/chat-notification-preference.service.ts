@@ -16,7 +16,7 @@ import {
 } from '#domain/repositories/chat-notification-preference.repository.interface';
 import type { ChatNotificationLevel } from '#domain/entities/chat-notification-preference.entity';
 import type { ChatChapterLevel } from '@repo/validation';
-import { resolveLevelWithSource } from './push-rules';
+import { muteIsRunning, resolveLevelWithSource } from './push-rules';
 import { ServerError } from '#domain/errors/domain-error';
 
 /**
@@ -117,17 +117,36 @@ export class ChatNotificationPreferenceService {
     // `'text'` is the ordinary-message kind: this endpoint answers "what does
     // this channel do for an ordinary message", not "what would this one
     // message do".
+    const now = Date.now();
     return accessible.map((channel) => {
       const { level, source } = resolveLevelWithSource(
         channel,
         'text',
         preferences,
+        now,
       );
+      const own = preferences.find(
+        (p) => p.scope === 'channel' && p.scope_id === channel.id,
+      );
+      // What "Follow my setting" would give this channel: the same chain
+      // with the member's own row for it left out (#7833: the menu says
+      // what following means, not "Your choice in Settings").
+      const follow = own
+        ? resolveLevelWithSource(
+            channel,
+            'text',
+            preferences.filter((p) => p !== own),
+            now,
+          )
+        : { level, source };
       return {
         channel_id: channel.id,
         level,
         from_chapter_level: source === 'chapter',
         set_on_channel: source === 'channel',
+        follow_level: follow.level,
+        follow_from_chapter_level: follow.source === 'chapter',
+        muted_until: muteIsRunning(own, now) ? (own?.muted_until ?? null) : null,
       };
     });
   }
@@ -361,7 +380,81 @@ export class ChatNotificationPreferenceService {
     );
     return { channel_id: channelId };
   }
+
+  /**
+   * Mute one channel for the caller until `until` (#7833: "Mute for 1 hour",
+   * "8 hours", "a day" from the channel's menu). The channel is quiet until
+   * then and goes back by itself: to the level the member had chosen for it,
+   * or to following their setting where they had chosen none.
+   *
+   * `until` must lie ahead, and no further than {@link MAX_MUTE_MS}: a
+   * longer quiet is the channel's Muted level, which doesn't end by itself.
+   */
+  async muteChannel(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    until: string,
+  ) {
+    const at = Date.parse(until);
+    const now = Date.now();
+    if (!Number.isFinite(at) || at <= now || at - now > MAX_MUTE_MS) {
+      throw new BadRequestException(
+        'until must be a time ahead, at most 7 days away',
+      );
+    }
+    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const rows = await this.chatNotificationPrefs.findPreferencesForUser(
+      userId,
+      chapterId,
+    );
+    const own = rows.find(
+      (row) => row.scope === 'channel' && row.scope_id === channelId,
+    );
+    const row = await this.chatNotificationPrefs.setChannelMute(
+      userId,
+      chapterId,
+      channelId,
+      new Date(at).toISOString(),
+      own?.level ?? 'default',
+    );
+    return { channel_id: channelId, muted_until: row.muted_until ?? null };
+  }
+
+  /**
+   * End the caller's mute on one channel now. The channel goes back to what
+   * it would have done when the mute ended. Ending a mute that isn't there
+   * succeeds.
+   */
+  async unmuteChannel(channelId: string, chapterId: string, userId: string) {
+    await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
+    const rows = await this.chatNotificationPrefs.findPreferencesForUser(
+      userId,
+      chapterId,
+    );
+    const own = rows.find(
+      (row) => row.scope === 'channel' && row.scope_id === channelId,
+    );
+    if (own?.level === 'default') {
+      await this.chatNotificationPrefs.deleteChannelLevel(
+        userId,
+        chapterId,
+        channelId,
+      );
+    } else if (own?.muted_until) {
+      await this.chatNotificationPrefs.upsertChannelLevel(
+        userId,
+        chapterId,
+        channelId,
+        own.level,
+      );
+    }
+    return { channel_id: channelId, muted_until: null };
+  }
 }
+
+/** The longest a timed mute may run: a week. */
+export const MAX_MUTE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** What each wire chapter level stores in `chat_notification_preferences.level`. */
 const CHAPTER_LEVEL_STORED: Record<

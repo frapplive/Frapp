@@ -90,7 +90,9 @@ import {
   MentionRolesQueryDto,
   ChannelAccessOptionDto,
   SetChannelNotificationLevelDto,
+  ChannelMuteDto,
   ClearedChannelNotificationPreferenceDto,
+  MuteChannelDto,
   SetChapterChatLevelDto,
   ChapterChatLevelDto,
   ChannelNotificationPreferenceDto,
@@ -1414,6 +1416,46 @@ export class ChatController {
     @CurrentUser('id') userId: string,
   ): Promise<ClearedChannelNotificationPreferenceDto> {
     return this.notificationPreferences.clearChannelNotificationLevel(
+      channelId,
+      chapterId,
+      userId,
+    );
+  }
+
+  /**
+   * Mute a channel for a while (#7833). Same gate as the level above: a
+   * member's own setting for a channel they can read, checked in the service.
+   */
+  @Put(':id/mute')
+  @ApiOperation({
+    summary:
+      'Mute a channel for the caller until a time; it goes back by itself when the time passes',
+  })
+  @ApiOkResponse({ type: ChannelMuteDto })
+  async muteChannel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: MuteChannelDto,
+  ): Promise<ChannelMuteDto> {
+    return this.notificationPreferences.muteChannel(
+      channelId,
+      chapterId,
+      userId,
+      dto.until,
+    );
+  }
+
+  /** End the caller's running mute on a channel now. */
+  @Delete(':id/mute')
+  @ApiOperation({ summary: "End the caller's mute on a channel now" })
+  @ApiOkResponse({ type: ChannelMuteDto })
+  async unmuteChannel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ChannelMuteDto> {
+    return this.notificationPreferences.unmuteChannel(
       channelId,
       chapterId,
       userId,

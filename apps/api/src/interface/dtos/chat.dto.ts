@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   IsArray,
   IsIn,
+  IsISO8601,
   IsInt,
   IsNotEmpty,
   IsObject,
@@ -1494,11 +1495,59 @@ export class ChannelNotificationPreferenceDto {
       'True when the member set this channel themselves; false when it follows their chapter-wide chat level or the channel default. DELETE /v1/channels/{id}/notification-preference clears it ("Follow my setting").',
   })
   set_on_channel?: boolean;
+
+  @ApiProperty({
+    required: false,
+    enum: CHAT_NOTIFICATION_LEVELS,
+    description:
+      'What the channel would do if the member followed their setting: the level with their own choice for this channel (and any running mute) left out. Equal to level when set_on_channel is false. Lets a client say what "Follow my setting" means (#7833).',
+  })
+  follow_level?: (typeof CHAT_NOTIFICATION_LEVELS)[number];
+
+  @ApiProperty({
+    required: false,
+    description:
+      "True when follow_level comes from the member's chapter-wide chat level rather than the channel's default.",
+  })
+  follow_from_chapter_level?: boolean;
+
+  @ApiProperty({
+    required: false,
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description:
+      'When the member muted this channel for a while (PUT /v1/channels/{id}/mute), the time the mute ends; level is off until then. Null when no mute is running.',
+  })
+  muted_until?: string | null;
 }
 
 export class ClearedChannelNotificationPreferenceDto {
   @ApiProperty({ format: 'uuid' })
   channel_id: string;
+}
+
+export class MuteChannelDto {
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'When the mute ends: a time ahead, at most 7 days away. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting).',
+  })
+  @IsISO8601()
+  until: string;
+}
+
+export class ChannelMuteDto {
+  @ApiProperty({ format: 'uuid' })
+  channel_id: string;
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'When the mute ends; null once it is ended.',
+  })
+  muted_until: string | null;
 }
 
 export class SetChapterChatLevelDto {
