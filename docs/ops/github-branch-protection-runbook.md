@@ -198,17 +198,6 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 - **Required check names (intended governance roster):** [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) (`CI_CHECKS`, `DOCS_CHECKS`, `DRIFT_CHECKS`, `ALL_REQUIRED_CHECKS`).
 - **Job steps and commands:** [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) is the executable source of truth for what each CI job runs.
 
-> **Read-only context — inline comments in `scripts/ci/lib/required-checks.mjs` lag behind `ci.yml`.**
-> Read [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) for the
-> authoritative check-name arrays only, not as a step inventory. Its inline comments omit steps that
-> `.github/workflows/ci.yml` runs: `lint-and-typecheck` (lines 24–30 omit `check:ui-rules`,
-> `apps/desktop` tests, `frapp-console` tests, and `@repo/org-archetypes` tests), `mobile-validate`
-> (lines 44–47 omit `check:expo-sdk-line`, `check:mobile-native-version`, and
-> `check:mobile-native-declarations`), and `pglite-migrations` / the trailing non-required note
-> (lines 115–125 omit `check:role-lock-race`, `apps/web/lib/realtime/change-topics.spec.ts`, and
-> non-required jobs such as `console-machine`). Always inspect
-> [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) for exact job steps.
-
 **CI job pointer index (from [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)):**
 
 | Job ID | Governance posture |
@@ -228,17 +217,17 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `mobile-validate` | Required (path-gated) |
 | `mobile-tests-tokyo` | Required (path-gated) |
 | `ci-scripts-tests` | Required (includes PR/queue `parked` hold guard) |
-| `dependency-audit` | Required |
+| `dependency-audit` | Required (path-gated on `changes.deps`, #6571) |
 | `secret-scan` | Required |
 | `pglite-migrations` | Required (path-gated; added by [#2538](https://github.com/pdcarlson/Frapp/issues/2538)) |
 | `web-responsive-floor` | Required (path-gated; no-baseline Playwright floor) |
 | `landing-fold` | Required (path-gated; no-baseline Playwright fold) |
-| `duplicate-detection` | Not required (advisory) |
+| `duplicate-detection` | Not required (advisory, PR/push only) |
 | `migration-lock-safety` | Not required (advisory, PR/push only) |
 | `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine script check) |
 | `main-caches` | Not required (cache-warming on queue-tested `main` pushes only) |
 
-**A path-gated job can still be required.** `pglite-migrations` and `chapter-directory-seed` (#7326) run only when the `pglite` filter matches (listed in `ci.yml`'s `changes` job: `supabase/migrations/**`, every other file the check reads, and `.github/actions/**`, since it calls a local action). `api-tests`, `api-docker-build`, `api-contract-check` (#7326), `mobile-validate`, `mobile-tests-tokyo`, `web-tests`, `web-responsive-floor` and `landing-fold` are gated the other way round: they skip a PR only when every file it changes is in an area they never read (the `apps` step, and the few files they do read from those areas in `mobile_reads` / `api_reads` / `web_reads`, pinned by `app-filter-coverage.test.mjs`; web and landing moved there in #5195), and that is compatible with being required: GitHub reports a job skipped by a **job-level** conditional as *Success*, and `success` / `skipped` / `neutral` all satisfy a required check. The blocking case is a whole **workflow** skipped by path or branch filtering, whose checks never report at all — `ci.yml` has no workflow-level `paths:` filter, so it cannot happen here. The same filters gate a merge queue entry, diffed from the entry ahead (#5195), and a push to `main` the queue didn't test runs all of them. A docs-only PR or merge queue entry skips nearly every CI job the same job-level way (#5141; which jobs still run, and why: [`quality-gates.md`](../ci-cd/quality-gates.md)). See [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks).
+**A path-gated job can still be required.** `pglite-migrations` and `chapter-directory-seed` (#7326) run only when the `pglite` filter matches (listed in `ci.yml`'s `changes` job: `supabase/migrations/**`, every other file the check reads, and `.github/actions/**`, since it calls a local action). `dependency-audit` runs on a pull request and in the merge queue only when `needs.changes.outputs.deps == 'true'` (#6571: lockfiles, `**/package.json`, the audit script/allowlist, `ci.yml`, and `.github/actions/**`). `api-tests`, `api-docker-build`, `api-contract-check` (#7326), `mobile-validate`, `mobile-tests-tokyo`, `web-tests`, `web-responsive-floor` and `landing-fold` are gated the other way round: they skip a PR only when every file it changes is in an area they never read (the `apps` step, and the few files they do read from those areas in `mobile_reads` / `api_reads` / `web_reads`, pinned by `app-filter-coverage.test.mjs`; web and landing moved there in #5195), and that is compatible with being required: GitHub reports a job skipped by a **job-level** conditional as *Success*, and `success` / `skipped` / `neutral` all satisfy a required check. The blocking case is a whole **workflow** skipped by path or branch filtering, whose checks never report at all — `ci.yml` has no workflow-level `paths:` filter, so it cannot happen here. The same filters gate a merge queue entry, diffed from the entry ahead (#5195), and a push to `main` the queue didn't test runs all of them. A docs-only PR or merge queue entry skips nearly every CI job the same job-level way (#5141; which jobs still run, and why: [`quality-gates.md`](../ci-cd/quality-gates.md)). See [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks).
 
 **Not required on branches (informational / non-gating in `ci.yml`):** `duplicate-detection` is advisory, for the reason in [`quality-gates.md` § The gates, and why each has the posture it does](../ci-cd/quality-gates.md#the-gates-and-why-each-has-the-posture-it-does). `console-machine` (path-gated on `changes.console`, verifying `scripts/gcp/console-machine.sh` on Ubuntu 24.04), `migration-lock-safety` (advisory Squawk check), and `main-caches` (cache-warming on queue-tested `main` pushes) are also non-required jobs in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). All four are intentionally omitted from [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs).
 

@@ -62,15 +62,18 @@ Version tags are not produced by a merge: see [Version Tagging](#version-tagging
 
 Every PR must pass the required status checks before merging. Branch protection enforces this for all users, including admins.
 
-**The roster lives in one place and is not restated here.** Every check name, what it validates,
-which jobs are advisory rather than merge-blocking, and why `migration-drift` was demoted are in
-[`docs/ops/github-branch-protection-runbook.md`](docs/ops/github-branch-protection-runbook.md)
-**§ Required Status Checks**. Its source of truth is the `CI_CHECKS` / `DOCS_CHECKS` /
-`DRIFT_CHECKS` arrays in
-[`scripts/ci/lib/required-checks.mjs`](scripts/ci/lib/required-checks.mjs), which are the arrays
-`configure:branch-protection` actually applies. The runbook's tables are a reading copy of them for
-the admin procedure, and no check asserts the two agree any more: **the arrays decide.** Where a
-table disagrees with them, the table is stale — fix it there, and do not add a per-check note here.
+**The roster lives in one place and is not restated here.** Required check names and what each check
+validates live in the `CI_CHECKS` / `DOCS_CHECKS` / `DRIFT_CHECKS` arrays in
+[`scripts/ci/lib/required-checks.mjs`](scripts/ci/lib/required-checks.mjs) (the arrays
+`configure:branch-protection` actually applies), and exact job steps live in
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml). Governance posture — path-gating rules,
+which jobs are advisory rather than merge-blocking, why `migration-drift` was demoted, and the
+admin procedure — is in
+[`docs/ops/github-branch-protection-runbook.md`](docs/ops/github-branch-protection-runbook.md#required-status-checks)
+**§ Required Status Checks**. The runbook's job-ID pointer index is a reading copy of the roster
+with no automated check asserting the two agree: **the arrays in `required-checks.mjs` and the
+workflow in `ci.yml` decide.** Where the runbook disagrees with them, fix it there, and do not add
+a per-check note here.
 Live branch protection is whatever an admin last applied and can lag the arrays, so **no doc claims
 per-check whether a gate is live today** — read live state per the runbook. New gates land
 report-only and are promoted by adding them to an array and re-running

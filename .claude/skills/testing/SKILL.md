@@ -58,40 +58,15 @@ is reused for up to 5 minutes;
 
 ## CI parity checklist
 
-1. **Start with the core local gate:** run `npm run ci:local-gate` ([`package.json`](../../../package.json), [`scripts/run-local-ci-gate.mjs`](../../../scripts/run-local-ci-gate.mjs)). It runs the secret scan, monorepo lint, monorepo type-check, API unit tests, API contract freshness check, migration safety with a commit range, and npm audit (`--soft-network`).
-2. **Run extra jobs your change touches:** inspect the matching job ID directly in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) (the executable source of truth for per-job commands — do not rely on hand-copied step lists) and check [`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs) for which checks are required.
-
-### CI job-ID index ([`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml))
-
-| Job ID | Required / path-gating posture |
-|--------|--------------------------------|
-| `changes` | Required (CI path-filter job; nothing to run locally) |
-| `packages-build` | Required |
-| `lint-and-typecheck` | Required |
-| `clean-checkout-typecheck` | Required |
-| `web-production-build` | Required (see [Vercel-parity production build](#vercel-parity-production-build)) |
-| `api-tests` | Required (path-gated) |
-| `web-tests` | Required (path-gated; runs on `packages/**` changes too) |
-| `api-docker-build` | Required (path-gated) |
-| `api-contract-check` | Required (path-gated) |
-| `dependency-cruiser` | Required |
-| `migration-safety` | Required |
-| `chapter-directory-seed` | Required (path-gated) |
-| `mobile-validate` | Required (path-gated) |
-| `mobile-tests-tokyo` | Required (path-gated) |
-| `ci-scripts-tests` | Required |
-| `dependency-audit` | Required |
-| `secret-scan` | Required |
-| `pglite-migrations` | Required (path-gated) |
-| `web-responsive-floor` | Required (path-gated; see [Browser suites](#browser-suites)) |
-| `landing-fold` | Required (path-gated; see [Browser suites](#browser-suites)) |
-| `duplicate-detection` | Not required (advisory, PRs only) |
-| `migration-lock-safety` | Not required (advisory, PR/push only) |
-| `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine check) |
-| `main-caches` | Not required (cache-warming on queue-tested `main` pushes only) |
+1. **Start with the core local gate:** run `npm run ci:local-gate` ([`package.json`](../../../package.json), [`scripts/run-local-ci-gate.mjs`](../../../scripts/run-local-ci-gate.mjs)). It runs the secret scan (with `--soft-missing`, so it passes silently when `gitleaks` is not installed), monorepo lint, monorepo type-check, API unit tests, API contract freshness check, migration safety with a commit range, and npm audit (`--soft-network`).
+2. **Run extra jobs your change touches:** see the CI job roster and required/path-gating posture in [`docs/ops/github-branch-protection-runbook.md` § Required Status Checks](../../../docs/ops/github-branch-protection-runbook.md#required-status-checks) (sourced from [`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs)) and inspect the matching job ID directly in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) for exact per-job commands.
 
 ### Local execution notes (what YAML alone does not explain)
 
+- **API Nest build:** `npm run build -w apps/api` runs `nest build` (as `lint-and-typecheck` and the API image do), catching emit and decorator errors that `tsc` (`check-types`) misses.
+- **Dependency-cruiser rule self-test:** `npm run check:dep-cruiser:rules` proves the `modules/` wiring rules still fire (run alongside `npm run check:dep-cruiser` in `dependency-cruiser`).
+- **API AI evals:** `npm run test:ai-evals -w apps/api` runs in `api-tests` alongside `test` and `test:e2e`, and is not part of `ci:local-gate`.
+- **Browser floor and fold suites:** `npm run test:floor -w apps/web` (`web-responsive-floor`) and `npm run test:fold -w apps/landing` (`landing-fold`) — see [Browser suites](#browser-suites).
 - **Timezone parity (`TZ=Asia/Tokyo`):** Mobile specs that assert calendar days must build dates with local-time constructors, not ISO strings ending in `Z`. CI runs `apps/mobile` in UTC (`mobile-validate`) and again with `TZ=Asia/Tokyo` (`mobile-tests-tokyo`) so timezone bugs surface in one of the two.
 - **Commit-range `BASE_SHA` and `--base`/`--head`:**
   - `npm run check:mobile-native-version`: run after `npm ci` with `BASE_SHA=$(git merge-base origin/main HEAD)` to judge your branch as CI does.
