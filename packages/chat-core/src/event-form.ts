@@ -47,7 +47,7 @@ import {
   raised,
   type PointWords,
 } from "@repo/validation";
-import { localDateTimeToIso } from "./dispatch";
+import { localDateTimeToIso, type EventCardTrack } from "./dispatch";
 import {
   EVENT_QUICK_PROBLEMS,
   eventEndFollowing,
@@ -165,6 +165,16 @@ export interface EventFormTemplate {
   /** The conversation whose card the event posts, or `null` for none. */
   channelId: string | null;
 }
+
+/**
+ * A template as New event opens it, on web and the phone (#7590): `track`
+ * is the conversation's card bookkeeping (`useChatChannel().trackEventCard`),
+ * so the event's card lands in the conversation as legacy's editor posts it.
+ * `@repo/hooks/event-form-create`'s `createEventFromForm` uses it.
+ */
+export type EventFormTemplateOpening = EventFormTemplate & {
+  track: (channelId: string, name: string) => EventCardTrack;
+};
 
 /**
  * A new event's draft for a known start and end (ISO instants), read on

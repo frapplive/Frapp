@@ -405,11 +405,10 @@ export function formPageLive(
 /**
  * The words of a form's surfaces, the same on web and the phone (#7590),
  * carried over from today's form page (`form-fill-dialog.tsx`,
- * `form-fill-page.tsx`).
+ * `form-fill-page.tsx`). The type line over the title is the card's own
+ * (`MORE_CARD_WORDS.form`).
  */
 export const FORM_PAGE_WORDS = {
-  /** The type line over the form's title. */
-  form: "Form",
   /** The creator's button, and the responses surface's title. */
   responses: "Responses",
   yourAnswer: "Your answer",
@@ -424,8 +423,6 @@ export const FORM_PAGE_WORDS = {
   sendFailed: "Couldn't send your answers",
   send: "Send",
   update: "Update answers",
-  cancel: "Cancel",
-  done: "Done",
   /** The toast once the answers are in. */
   sent: "Answers sent",
   updated: "Answers updated",

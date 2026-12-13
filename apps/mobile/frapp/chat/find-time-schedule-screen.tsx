@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { scheduleFindTime } from "@repo/chat-core/chat-client";
 import { trackEventCard } from "@repo/chat-core/dispatch";
+import type { EventFormTemplateOpening } from "@repo/chat-core/event-form";
 import {
   handFindTimeSchedule,
   type FindTimeSchedule,
@@ -15,10 +16,7 @@ import {
   withFailureMessage,
 } from "@/lib/chat/use-chat-channel";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
-import {
-  NewEventScreen,
-  type EventFormTemplateOpening,
-} from "../events/event-form-screen";
+import { NewEventScreen } from "../events/event-form-screen";
 import { toast, toastLine } from "../ui/toast";
 
 /**

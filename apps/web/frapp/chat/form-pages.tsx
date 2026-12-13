@@ -1,13 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode } from "react";
-import {
-  CircleAlert,
-  ClipboardCopy,
-  FileSpreadsheet,
-  FileText,
-  WifiOff,
-} from "lucide-react";
+import { CircleAlert, WifiOff } from "lucide-react";
 import {
   FORM_RESPONSES_VIEWS,
   FORM_RESPONSES_VIEWS_LABEL,
@@ -33,21 +27,17 @@ import {
   useFormPageRow,
   useFormResponses,
 } from "@repo/hooks/form-page";
-import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import {
   FORM_PARAGRAPH_ANSWER_MAX_LENGTH,
   FORM_SHORT_ANSWER_MAX_LENGTH,
+  MORE_CARD_WORDS,
 } from "@repo/validation";
-import {
-  exportReportRows,
-  type ReportExportFormat,
-} from "../settings/reports-export";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { TextArea, TextField } from "../ui/field";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { Menu } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
@@ -57,6 +47,7 @@ import { Choice, ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { exportEntries } from "./export-entries";
 
 /**
  * A form a card opened, beside its conversation (#7590 part 3b): the form to
@@ -74,19 +65,22 @@ import { useUnsavedGuard } from "../ui/unsaved-guard";
  * and its words are `@repo/hooks/form-page`, which the phone's screens share.
  */
 export function FormPagePane({
-  row,
+  live,
+  pressed,
   view,
   onClose,
   back,
 }: {
-  /** The card's live row: the conversation's copy, else the one opened. */
-  row: ChatMessage | null;
+  /** The conversation's live copy of the card, when it has one. */
+  live: ChatMessage | null | undefined;
+  /** The copy the card handed over when it was pressed. */
+  pressed: ChatMessage;
   view: FormPageView;
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
 }) {
-  const page = useFormPageRow(row);
+  const page = useFormPageRow(live, pressed);
   useEffect(() => {
     if (page.gone) onClose();
   }, [page.gone, onClose]);
@@ -130,9 +124,16 @@ function FormFillPane({
     onSent: (line) => toast({ line }),
     onDone: onClose,
   });
-  // Answers changed and not sent: the X and the back arrow ask first.
+  // Answers changed and not sent: the X and the back arrow ask first, and
+  // Discard drops them. Anything else that takes the pane keeps them for the
+  // next open (`useFormFill`).
   const guard = useUnsavedGuard({ changed: fill.changed });
-  const leave = () => guard.attempt(onClose);
+  const leaveBy = (go: () => void) =>
+    guard.attempt(() => {
+      fill.discard();
+      go();
+    });
+  const leave = () => leaveBy(onClose);
   const commit = fill.closed ? null : (
     <Button
       variant="main"
@@ -196,11 +197,9 @@ function FormFillPane({
         compact
         stacked
         title={payload.title}
-        meta={typeLine(FORM_PAGE_WORDS.form, fill.deadline)}
+        meta={typeLine(MORE_CARD_WORDS.form, fill.deadline)}
         back={
-          back
-            ? { to: back.to, onBack: () => guard.attempt(back.onBack) }
-            : undefined
+          back ? { to: back.to, onBack: () => leaveBy(back.onBack) } : undefined
         }
         action={commit}
         onClose={back ? undefined : leave}
@@ -488,41 +487,7 @@ function FormResponsesPane({
   const { data, query } = responses;
   const [view, setView] = useState<FormResponsesView>("summary");
 
-  const exportTo = (format: ReportExportFormat) => {
-    const rows = responses.exportRows();
-    if (rows.length === 0) return;
-    exportReportRows(rows, responses.filenamePrefix, format)
-      .then(() => {
-        if (format === "sheets") {
-          toast({ line: REPORTS_PAGE_WORDS.copied(rows.length) });
-        }
-      })
-      .catch(() =>
-        toast({
-          line:
-            format === "sheets"
-              ? REPORTS_PAGE_WORDS.copyFailed
-              : REPORTS_PAGE_WORDS.exportFailed,
-        }),
-      );
-  };
-  const entries: MenuEntry[] = [
-    {
-      label: REPORTS_PAGE_WORDS.csv,
-      icon: <FileText />,
-      onSelect: () => exportTo("csv"),
-    },
-    {
-      label: REPORTS_PAGE_WORDS.xlsx,
-      icon: <FileSpreadsheet />,
-      onSelect: () => exportTo("xlsx"),
-    },
-    {
-      label: REPORTS_PAGE_WORDS.sheets,
-      icon: <ClipboardCopy />,
-      onSelect: () => exportTo("sheets"),
-    },
-  ];
+  const entries = exportEntries(responses.filenamePrefix, responses.exportRows);
 
   let body: ReactNode;
   if (data) {

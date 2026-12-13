@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { Check, ClipboardCopy, FileSpreadsheet, FileText } from "lucide-react";
+import { Check } from "lucide-react";
 import { isCardClosed } from "@repo/chat-core/card-closing";
 import { cardExportFilenamePrefix } from "@repo/chat-core/form-responses";
 import type { PendingPollPicks } from "@repo/chat-core/polls";
@@ -27,26 +27,21 @@ import {
 } from "@repo/chat-core/signups";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useMyPermissions, useNow } from "@repo/hooks";
-import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import { cardFacts } from "@repo/chat-core/card-lines";
 import {
   can,
   SIGNUP_ANSWER_NOTE_MAX_LENGTH,
   MORE_CARD_WORDS,
 } from "@repo/validation";
-import {
-  exportReportRows,
-  type ReportExportFormat,
-} from "../settings/reports-export";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
-import { Menu, type MenuEntry } from "../ui/menu";
+import { Menu } from "../ui/menu";
 import { LinkButton } from "../ui/section-header";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
-import { toast } from "../ui/toast";
+import { exportEntries } from "./export-entries";
 import type { RowKit } from "./row-kit";
 
 /** A slot row, drawn as the poll card draws an option (`poll-card.tsx`). */
@@ -266,12 +261,14 @@ export function SignupCard({
         {showExport ? (
           <Menu
             label={MORE_CARD_WORDS.exportTitle}
-            entries={signupExportEntries(payload.title, () =>
-              signupExportRows(
-                message,
-                payload,
-                (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
-              ),
+            entries={exportEntries(
+              cardExportFilenamePrefix("signup", payload.title),
+              () =>
+                signupExportRows(
+                  message,
+                  payload,
+                  (userId) => kit.nameOf(userId) || MORE_CARD_WORDS.aMember,
+                ),
             )}
             trigger={
               <LinkButton className="fr:shrink-0">
@@ -283,51 +280,4 @@ export function SignupCard({
       </div>
     </CardShell>
   );
-}
-
-/**
- * Export's file types (#7590), today's: a `.csv`, an `.xlsx`, or the rows
- * on the clipboard for a Google Sheet, under today's file names
- * (`frapp-signup-<title>-<date>`). The rows are built when a type is
- * picked, so the file holds the card as it is then.
- */
-export function signupExportEntries(
-  title: string,
-  rowsOf: () => Record<string, string>[],
-): MenuEntry[] {
-  const run = (format: ReportExportFormat) => {
-    const rows = rowsOf();
-    if (rows.length === 0) return;
-    exportReportRows(rows, cardExportFilenamePrefix("signup", title), format)
-      .then(() => {
-        if (format === "sheets") {
-          toast({ line: REPORTS_PAGE_WORDS.copied(rows.length) });
-        }
-      })
-      .catch(() =>
-        toast({
-          line:
-            format === "sheets"
-              ? REPORTS_PAGE_WORDS.copyFailed
-              : REPORTS_PAGE_WORDS.exportFailed,
-        }),
-      );
-  };
-  return [
-    {
-      label: REPORTS_PAGE_WORDS.csv,
-      icon: <FileText />,
-      onSelect: () => run("csv"),
-    },
-    {
-      label: REPORTS_PAGE_WORDS.xlsx,
-      icon: <FileSpreadsheet />,
-      onSelect: () => run("xlsx"),
-    },
-    {
-      label: REPORTS_PAGE_WORDS.sheets,
-      icon: <ClipboardCopy />,
-      onSelect: () => run("sheets"),
-    },
-  ];
 }

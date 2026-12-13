@@ -1,4 +1,6 @@
+import { eventCardOutcomeCopy } from "@repo/chat-core/dispatch";
 import { calendarFormKey } from "@repo/chat-core/event-form";
+import { EVENT_CREATE_UNCONFIRMED } from "@repo/hooks/use-events";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditableEvent } from "@repo/hooks/event-edit-target";
@@ -57,7 +59,6 @@ vi.mock("@repo/hooks", () => ({
   useEventTypes: () => ({ data: [] }),
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
-  EVENT_CREATE_UNCONFIRMED: "The event may have been made.",
 }));
 // The chapter's finder: one role and two members.
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
@@ -340,6 +341,77 @@ describe("New event and Edit on the phone", () => {
       client_message_id: "client-e",
     });
     expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+  });
+
+  const drawSchedule = async (track: {
+    clientMessageId: string;
+    failed: () => void;
+    lost: () => void;
+  }) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <NewEventScreen
+            template={{
+              key: "find-time:m1:o1",
+              channelId: "brothers",
+              draft: eventFormDraftFrom({
+                name: "Exec retreat",
+                date: "2030-12-14",
+                startTime: "19:00",
+                endTime: "20:30",
+              }),
+              track: () => track,
+            }}
+            onClose={onClose}
+            onCreated={onCreated}
+          />
+        </FrappUi>,
+      );
+    });
+  };
+
+  it("keeps a Schedule's card as the lasting row, and says so, when the event's card didn't post (#7590)", async () => {
+    state.createEvent.mockImplementation(async () => ({
+      id: "e7",
+      card_posted: false,
+    }));
+    const track = {
+      clientMessageId: "client-e",
+      failed: vi.fn(),
+      lost: vi.fn(),
+    };
+    await drawSchedule(track);
+    await press(EVENT_FORM_LABELS.create);
+    expect(track.lost).toHaveBeenCalledTimes(1);
+    expect(track.failed).not.toHaveBeenCalled();
+    expect(state.toasts).toEqual([
+      {
+        line: eventCardOutcomeCopy("Exec retreat", {
+          cardKeptOut: false,
+          cardLost: true,
+        }),
+      },
+    ]);
+    expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+  });
+
+  it("takes back a Schedule's waiting card when the create's answer is lost (#7590)", async () => {
+    state.createEvent.mockImplementation(async () => {
+      throw new Error(EVENT_CREATE_UNCONFIRMED);
+    });
+    const track = {
+      clientMessageId: "client-e",
+      failed: vi.fn(),
+      lost: vi.fn(),
+    };
+    await drawSchedule(track);
+    await press(EVENT_FORM_LABELS.create);
+    expect(track.failed).toHaveBeenCalledTimes(1);
+    expect(track.lost).not.toHaveBeenCalled();
+    expect(state.toasts).toEqual([
+      { line: EVENT_CREATE_UNCONFIRMED, lasting: true },
+    ]);
   });
 
   it("takes back a Schedule's waiting card when the create is refused (#7590)", async () => {

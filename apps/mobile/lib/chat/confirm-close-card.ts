@@ -1,20 +1,6 @@
 import { CLOSE_CARD_FAILED_TITLE } from "@repo/chat-core/card-closing";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
-import {
-  CLOSE_FIND_TIME_CONFIRM_BODY,
-  CLOSE_FIND_TIME_CONFIRM_LABEL,
-  CLOSE_FIND_TIME_CONFIRM_TITLE,
-} from "@repo/chat-core/find-times";
-import {
-  CLOSE_FORM_CONFIRM_BODY,
-  CLOSE_FORM_CONFIRM_LABEL,
-  CLOSE_FORM_CONFIRM_TITLE,
-} from "@repo/chat-core/forms";
-import {
-  CLOSE_SIGNUP_CONFIRM_BODY,
-  CLOSE_SIGNUP_CONFIRM_LABEL,
-  CLOSE_SIGNUP_CONFIRM_TITLE,
-} from "@repo/chat-core/signups";
+import { CLOSE_CARD_QUESTION } from "@repo/chat-core/message-menu";
 import {
   confirmDestructive,
   type DestructiveConfirmCopy,
@@ -25,26 +11,16 @@ export const CLOSE_SIGNUP_FAILED_TITLE = CLOSE_CARD_FAILED_TITLE.signup;
 export const CLOSE_FORM_FAILED_TITLE = CLOSE_CARD_FAILED_TITLE.form;
 export const CLOSE_FIND_TIME_FAILED_TITLE = CLOSE_CARD_FAILED_TITLE.find_time;
 
-const COPY: Record<ClosableCardKind, DestructiveConfirmCopy> = {
-  signup: {
-    title: CLOSE_SIGNUP_CONFIRM_TITLE,
-    body: CLOSE_SIGNUP_CONFIRM_BODY,
-    confirmLabel: CLOSE_SIGNUP_CONFIRM_LABEL,
-    failedTitle: CLOSE_SIGNUP_FAILED_TITLE,
-  },
-  form: {
-    title: CLOSE_FORM_CONFIRM_TITLE,
-    body: CLOSE_FORM_CONFIRM_BODY,
-    confirmLabel: CLOSE_FORM_CONFIRM_LABEL,
-    failedTitle: CLOSE_FORM_FAILED_TITLE,
-  },
-  find_time: {
-    title: CLOSE_FIND_TIME_CONFIRM_TITLE,
-    body: CLOSE_FIND_TIME_CONFIRM_BODY,
-    confirmLabel: CLOSE_FIND_TIME_CONFIRM_LABEL,
-    failedTitle: CLOSE_FIND_TIME_FAILED_TITLE,
-  },
-};
+// The words both apps' new-look menus ask with (`CLOSE_CARD_QUESTION`).
+function copyOf(kind: ClosableCardKind): DestructiveConfirmCopy {
+  const words = CLOSE_CARD_QUESTION[kind];
+  return {
+    title: words.title,
+    body: words.body,
+    confirmLabel: words.confirm,
+    failedTitle: words.failed,
+  };
+}
 
 /**
  * Close sign-ups (#3926), Close form (step 3) and Find a time's Close
@@ -58,5 +34,5 @@ export function confirmCloseCard(
   kind: ClosableCardKind,
   close: () => Promise<void>,
 ): void {
-  confirmDestructive(COPY[kind], close);
+  confirmDestructive(copyOf(kind), close);
 }

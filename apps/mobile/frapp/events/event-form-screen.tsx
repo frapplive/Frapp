@@ -5,7 +5,6 @@ import { postFromForm } from "@repo/chat-core/create-form";
 import {
   localDateTimeToIso,
   type DispatchResult,
-  type EventCardTrack,
   type EventInput,
 } from "@repo/chat-core/dispatch";
 import {
@@ -14,7 +13,6 @@ import {
   eventFormCardFor,
   eventFormDraftFrom,
   eventFormDraftOf,
-  eventFormNoCardLine,
   eventFormUnmet,
   calendarFormKey,
   eventFormSave,
@@ -34,7 +32,7 @@ import {
   type EventFormDraft,
   type EventFormField,
   type EventFormSave,
-  type EventFormTemplate,
+  type EventFormTemplateOpening,
 } from "@repo/chat-core/event-form";
 import {
   useCreateEvent,
@@ -43,7 +41,6 @@ import {
   useNow,
   useUpdateEvent,
   useViewerUserId,
-  EVENT_CREATE_UNCONFIRMED,
   useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
@@ -53,6 +50,7 @@ import {
 } from "@repo/hooks/event-edit-target";
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { createEventFromForm } from "@repo/hooks/event-form-create";
 import {
   ACT_COPY,
   can,
@@ -114,16 +112,6 @@ export type EventFormChat = {
 
 /** What the create starts from: a day, a name. */
 export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
-
-/**
- * New event opened already filled in (#7590): a Find a time's Schedule
- * (`findTimeSchedule`), as web's `EventFormTemplateOpening`. `track` is the
- * conversation's card bookkeeping (`trackEventCard`), so the event's card
- * lands in the conversation as today's sheet posts it.
- */
-export type EventFormTemplateOpening = EventFormTemplate & {
-  track: (channelId: string, name: string) => EventCardTrack;
-};
 
 /**
  * New event on the phone (R15Calendar, "New event on the phone: the same
@@ -229,46 +217,19 @@ export function NewEventScreen({
       return;
     }
     void kept.send(async () => {
-      // A Schedule's event posts its card with the create, keyed so the
-      // conversation's placeholder becomes it (`trackEventCard`), and
-      // answers with its id for the link (#7590), as web's does.
-      const tracked =
-        template && cardIn && card === "card"
-          ? template.track(cardIn, body.name)
-          : null;
-      try {
-        const created = (await create.mutateAsync(
-          tracked && cardIn
-            ? {
-                ...body,
-                channel_id: cardIn,
-                client_message_id: tracked.clientMessageId,
-              }
-            : body,
-        )) as { id?: unknown } | undefined;
-        toast({
-          line:
-            card && card !== "card"
-              ? eventFormNoCardLine(body.name, card)
-              : EVENT_FORM_LABELS.created(body.name),
-        });
-        createdId.current = typeof created?.id === "string" ? created.id : null;
+      // A Schedule's event posts its card with the create and answers with
+      // its id for the link (#7590): `createEventFromForm` says how.
+      const outcome = await createEventFromForm(body, {
+        cardIn,
+        template,
+        create: (sent) => create.mutateAsync(sent),
+        toast,
+      });
+      if (outcome.problem === null) {
+        createdId.current = outcome.eventId;
         createdName.current = body.name;
-        return null;
-      } catch (error) {
-        // The answer was lost: it may exist, so the form closes and says to
-        // check, rather than inviting a second (#1717), as web's does.
-        if (
-          error instanceof Error &&
-          error.message === EVENT_CREATE_UNCONFIRMED
-        ) {
-          tracked?.lost();
-          toast({ line: EVENT_CREATE_UNCONFIRMED, lasting: true });
-          return null;
-        }
-        tracked?.failed();
-        return errorCopy(error, CREATE_CARD_WORDS.postFailed);
       }
+      return outcome.problem;
     });
   };
 

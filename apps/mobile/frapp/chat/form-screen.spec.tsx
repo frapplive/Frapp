@@ -51,6 +51,7 @@ import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
 import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
 import { screenText } from "@/test/screen-text";
+import { rememberFormRow } from "./form-rows";
 import { FormScreen } from "./form-screen";
 
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -243,6 +244,57 @@ describe("the form to answer", () => {
     expect(vi.mocked(useRouter().back)).toHaveBeenCalled();
     expect(text()).toContain(FORM_PAGE_WORDS.gone);
     vi.mocked(useRouter().canGoBack).mockReturnValue(false);
+  });
+});
+
+describe("unsent answers (#7590)", () => {
+  it("keeps them through the swipe back, and shows them on the next open", async () => {
+    data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
+    await draw("fill");
+    await act(async () =>
+      input(/^Question 1: Name/).props.onChangeText("Riley"),
+    );
+    // The swipe back unmounts the screen without asking.
+    act(() => tree?.unmount());
+    await draw("fill");
+    expect(input(/^Question 1: Name/).props.value).toBe("Riley");
+    expect(data.put).not.toHaveBeenCalled();
+  });
+
+  it("drops them once they are sent", async () => {
+    await draw("fill");
+    await act(async () =>
+      input(/^Question 1: Name/).props.onChangeText("Jordan"),
+    );
+    await press(only("button", FORM_PAGE_WORDS.send));
+    expect(data.put).toHaveBeenCalled();
+    act(() => tree?.unmount());
+    await draw("fill");
+    expect(input(/^Question 1: Name/).props.value ?? "").toBe("");
+  });
+
+  it("stays closed once seen closed, after its row leaves the window", async () => {
+    data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
+    // The card was pressed while the form was open.
+    rememberFormRow(formRow());
+    data.row = formRow({
+      payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" },
+    });
+    await draw("fill");
+    expect(text()).toContain("These are the answers you sent.");
+    data.row = undefined;
+    await act(async () => {
+      tree!.update(
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappClientProvider client={client as never} chapterId="chapter">
+            <FormScreen channelId="brothers" messageId="m1" view="fill" />
+          </FrappClientProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await settle();
+    expect(text()).toContain("These are the answers you sent.");
+    expect(controls("button", FORM_PAGE_WORDS.update)).toEqual([]);
   });
 });
 

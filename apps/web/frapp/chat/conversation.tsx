@@ -757,10 +757,11 @@ export function Conversation({
       const more = extrasFor(message, actions);
       // A sign-up, form or Find a time its poster or a channel manager may
       // close early (#7590), where the conversation takes answers, as Close
-      // poll is offered.
-      const closeCard = takesAnswers
-        ? closableCardKind(message, viewerId, Date.now(), canManage)
-        : null;
+      // poll is offered. Nothing in the audit log is closed.
+      const closeCard =
+        !isAuditLog && takesAnswers
+          ? closableCardKind(message, viewerId, Date.now(), canManage)
+          : null;
       return messageMenu({
         ...more,
         own,
@@ -779,6 +780,7 @@ export function Conversation({
         canThread: threads && opensThread(message),
         canRemind: !message.is_deleted,
         canClosePoll:
+          !isAuditLog &&
           takesAnswers &&
           closablePoll(message, viewerId, {
             pollsGate,
@@ -1240,7 +1242,8 @@ export function Conversation({
     ) : side?.kind === "form" ? (
       <FormPagePane
         // The conversation's live copy, so a close or a delete reaches it.
-        row={byId.get(side.message.id) ?? side.message}
+        live={byId.get(side.message.id)}
+        pressed={side.message}
         view={side.view}
         onClose={closeAsked}
         back={backToConversation}

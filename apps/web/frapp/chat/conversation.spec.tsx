@@ -2102,6 +2102,36 @@ describe("closing a card early and Find a time's Schedule (#7590)", () => {
     );
   });
 
+  it("offers no Close in the audit log, even to whoever manages it", () => {
+    page.permissions = ["channels:manage"];
+    render(<Conversation channel={{ ...CHANNEL, is_audit_log: true }} />);
+    const menuOf = (page.kit as RowKit).menuOf;
+    const signup = labels(menuOf(card("signup", "u1")));
+    // The menu still opens; it only has no Close rows.
+    expect(signup.length).toBeGreaterThan(0);
+    expect(signup).not.toContain(CLOSE_SIGNUP_LABEL);
+    expect(labels(menuOf(card("find_time", "u1")))).not.toContain(
+      "Close Find a time",
+    );
+    const poll = normalizeRow({
+      id: "p1",
+      channel_id: "c1",
+      sender_id: "u1",
+      kind: "poll",
+      content: "wings or pizza",
+      payload: {
+        question: "wings or pizza",
+        options: [
+          { id: "a", label: "wings" },
+          { id: "b", label: "pizza" },
+        ],
+        closes_at: "2099-01-01T00:00:00Z",
+      },
+      created_at: "2026-11-28T19:02:00Z",
+    } as Parameters<typeof normalizeRow>[0]);
+    expect(labels(menuOf(poll))).not.toContain(CLOSE_POLL_LABEL);
+  });
+
   it("asks today's question first, then closes the card", async () => {
     const user = userEvent.setup();
     render(<Conversation channel={CHANNEL} />);

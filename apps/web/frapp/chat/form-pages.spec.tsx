@@ -45,6 +45,7 @@ vi.mock("../settings/reports-export", () => ({
 import { FORM_RESPONSES_WORDS } from "@repo/chat-core/form-responses";
 import { FORM_PAGE_WORDS, type FormPageView } from "@repo/chat-core/forms";
 import { FrappClientProvider } from "@repo/hooks";
+import { UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { FormPagePane } from "./form-pages";
 
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -108,17 +109,18 @@ function draw(view: FormPageView, row: ChatMessage = formRow()) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  const tree = (next: ChatMessage) => (
+  const tree = (next: ChatMessage | undefined) => (
     <QueryClientProvider client={queryClient}>
       <FrappClientProvider client={client as never} chapterId="chapter">
-        <FormPagePane row={next} view={view} onClose={onClose} />
+        <FormPagePane live={next} pressed={row} view={view} onClose={onClose} />
       </FrappClientProvider>
     </QueryClientProvider>
   );
   const view_ = render(tree(row));
   return {
     onClose,
-    rerender: (next: ChatMessage) => view_.rerender(tree(next)),
+    rerender: (next: ChatMessage | undefined) => view_.rerender(tree(next)),
+    unmount: view_.unmount,
   };
 }
 
@@ -206,6 +208,80 @@ describe("the form to answer", () => {
     await nameField();
     act(() => rerender(formRow({ is_deleted: true })));
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the open form's row (#7590)", () => {
+  it("stays closed once seen closed, after its row leaves the loaded window", async () => {
+    data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
+    const { rerender } = draw("fill");
+    await nameField();
+    expect(
+      screen.getAllByRole("button", { name: FORM_PAGE_WORDS.update }).length,
+    ).toBeGreaterThan(0);
+    act(() =>
+      rerender(
+        formRow({ payload: { ...FORM, closed_at: "2026-11-30T00:00:00Z" } }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/These are the answers you sent/)).toBeTruthy(),
+    );
+    // Trimmed from the window: the open copy the card was pressed with
+    // doesn't come back.
+    act(() => rerender(undefined));
+    expect(screen.getByText(/These are the answers you sent/)).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: FORM_PAGE_WORDS.update }),
+    ).toBeNull();
+  });
+});
+
+describe("unsent answers (#7590)", () => {
+  it("keeps them when something else takes the pane, and shows them on the next open", async () => {
+    data.own = { answers: { q1: "Jordan" }, updated_at: NOW.toISOString() };
+    const first = draw("fill");
+    const field = await nameField();
+    await userEvent.clear(field);
+    await userEvent.type(field, "Riley");
+    first.unmount();
+
+    draw("fill");
+    await waitFor(async () =>
+      expect(((await nameField()) as HTMLInputElement).value).toBe("Riley"),
+    );
+    expect(data.put).not.toHaveBeenCalled();
+  });
+
+  it("drops them once they are sent", async () => {
+    const first = draw("fill");
+    await userEvent.type(await nameField(), "Jordan");
+    const [send] = screen.getAllByRole("button", {
+      name: FORM_PAGE_WORDS.send,
+    });
+    await userEvent.click(send!);
+    await waitFor(() => expect(first.onClose).toHaveBeenCalled());
+    first.unmount();
+
+    data.own = null;
+    draw("fill");
+    expect(((await nameField()) as HTMLInputElement).value).toBe("");
+  });
+
+  it("drops them when the X's Discard is chosen", async () => {
+    const first = draw("fill");
+    await userEvent.type(await nameField(), "Jordan");
+    await userEvent.click(screen.getByRole("button", { name: /^Close/ }));
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: UNSAVED_CHANGES_WORDS.discard,
+      }),
+    );
+    expect(first.onClose).toHaveBeenCalled();
+    first.unmount();
+
+    draw("fill");
+    expect(((await nameField()) as HTMLInputElement).value).toBe("");
   });
 });
 

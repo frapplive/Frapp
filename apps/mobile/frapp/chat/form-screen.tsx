@@ -28,6 +28,7 @@ import {
 import {
   FORM_PARAGRAPH_ANSWER_MAX_LENGTH,
   FORM_SHORT_ANSWER_MAX_LENGTH,
+  MORE_CARD_WORDS,
 } from "@repo/validation";
 import { shareCsv } from "@/lib/chat/share-csv";
 import { useHeldChannelMessage } from "@/lib/chat/use-message-thread";
@@ -75,7 +76,7 @@ export function FormScreen({
 }) {
   const router = useRouter();
   const live = useHeldChannelMessage(channelId, messageId);
-  const page = useFormPageRow(live ?? rememberedFormRow(messageId));
+  const page = useFormPageRow(live, rememberedFormRow(messageId));
   const left = useRef(false);
   useEffect(() => {
     if (!page.gone || left.current || !router.canGoBack()) return;
@@ -84,7 +85,7 @@ export function FormScreen({
   }, [page.gone, router]);
   if (!page.message || !page.payload) {
     return (
-      <Screen header={<Header lead="back" title={FORM_PAGE_WORDS.form} />}>
+      <Screen header={<Header lead="back" title={MORE_CARD_WORDS.form} />}>
         <EmptyLine line={FORM_PAGE_WORDS.gone} />
       </Screen>
     );
@@ -121,7 +122,9 @@ function FormFillScreen({
     onSent: (line) => toast({ line }),
     onDone: () => router.back(),
   });
-  // Answers changed and not sent: the back arrow asks first.
+  // Answers changed and not sent: the back arrow asks first, and Discard
+  // drops them. The swipe back and Android's back keep them for the next
+  // open (`useFormFill`), as the guard's contract says.
   const guard = useUnsavedGuard({ changed: fill.changed });
 
   let questions: ReactNode;
@@ -172,7 +175,12 @@ function FormFillScreen({
         <Header
           lead="back"
           title={payload.title}
-          onLead={() => guard.attempt(() => router.back())}
+          onLead={() =>
+            guard.attempt(() => {
+              fill.discard();
+              router.back();
+            })
+          }
         />
       }
       bar={
@@ -191,7 +199,7 @@ function FormFillScreen({
       <View style={styles.body}>
         <View style={styles.intro}>
           <Text style={styles.type}>
-            {typeLine(FORM_PAGE_WORDS.form, fill.deadline)}
+            {typeLine(MORE_CARD_WORDS.form, fill.deadline)}
           </Text>
           {payload.description ? (
             <Text style={styles.description}>
@@ -417,7 +425,7 @@ function FormResponsesScreen({
       FORM_RESPONSES_WORDS.exportTitle,
     );
     setExporting(false);
-    if (!shared) toast({ line: FORM_RESPONSES_WORDS.exportFailed });
+    if (!shared) toast({ line: MORE_CARD_WORDS.exportFailed });
   };
 
   let body: ReactNode;

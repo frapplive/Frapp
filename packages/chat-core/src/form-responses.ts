@@ -52,7 +52,8 @@ export const FORM_RESPONSES_VIEWS_LABEL = "Show responses as";
 /**
  * The Responses surface's words, the same on web and the phone (#7590),
  * carried over from today's (`form-responses-dialog.tsx`,
- * `form-responses-page.tsx`).
+ * `form-responses-page.tsx`). A failed export, and a responder the roster
+ * can't name at all, say the sign-up card's words (`MORE_CARD_WORDS`).
  */
 export const FORM_RESPONSES_WORDS = {
   loading: "Loading responses",
@@ -62,9 +63,6 @@ export const FORM_RESPONSES_WORDS = {
   export: "Export",
   /** The phone's share sheet's title. */
   exportTitle: "Export responses",
-  exportFailed: "Couldn't export. Try again in a moment.",
-  /** A responder the roster can't name at all. */
-  aMember: "A member",
 } as const;
 
 /** "2. Which room?": a question's heading in the summary and each response. */
@@ -245,10 +243,11 @@ export function formChoicePercent(count: number, answered: number): number {
  * The column for a question in an export: its number and title ("2. Which
  * room?"). Numbered so two questions with the same title stay two columns,
  * and so no header is a bare integer, which a JavaScript object would move
- * to the front of the row.
+ * to the front of the row. The same words as the question's heading on the
+ * Responses page (`formQuestionHeading`).
  */
 function formExportColumn(question: FormQuestion, index: number): string {
-  return `${index + 1}. ${question.title}`;
+  return formQuestionHeading(question, index);
 }
 
 /** Each export row's fixed columns, before the questions. */

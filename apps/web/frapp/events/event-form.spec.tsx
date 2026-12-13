@@ -14,9 +14,12 @@ import {
 } from "@repo/chat-core/event-form";
 import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
 import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
+import { eventCardOutcomeCopy } from "@repo/chat-core/dispatch";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import { EVENT_CREATE_UNCONFIRMED } from "@repo/hooks/use-events";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { NewTaskPane } from "../tasks/task-form";
+import { toast } from "../ui/toast";
 
 /**
  * New event, Edit and New task in Calendar (R15Calendar, cutover 3A9,
@@ -223,6 +226,85 @@ describe("New event", () => {
         client_message_id: "client-e",
       }),
     );
+  });
+
+  it("keeps a Schedule's card as the lasting row, and says so, when the event's card didn't post (#7590)", async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    state.createEvent.mockResolvedValueOnce({
+      id: "e-new",
+      card_posted: false,
+    } as { id: string });
+    const track = {
+      clientMessageId: "client-e",
+      failed: vi.fn(),
+      lost: vi.fn(),
+    };
+    render(
+      <NewEventPane
+        template={{
+          key: "find-time:m1:o1",
+          channelId: "brothers",
+          draft: eventFormDraftFrom({
+            name: "Exec retreat",
+            date: "2030-12-14",
+            startTime: "19:00",
+            endTime: "20:30",
+          }),
+          track: () => track,
+        }}
+        onClose={vi.fn()}
+        onCreated={onCreated}
+      />,
+    );
+    await user.click(main(EVENT_FORM_LABELS.create));
+    await waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith("e-new", "Exec retreat"),
+    );
+    expect(track.lost).toHaveBeenCalledTimes(1);
+    expect(track.failed).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith({
+      line: eventCardOutcomeCopy("Exec retreat", {
+        cardKeptOut: false,
+        cardLost: true,
+      }),
+    });
+  });
+
+  it("takes back a Schedule's waiting card when the create's answer is lost (#7590)", async () => {
+    const user = userEvent.setup();
+    state.createEvent.mockRejectedValueOnce(
+      new Error(EVENT_CREATE_UNCONFIRMED),
+    );
+    const track = {
+      clientMessageId: "client-e",
+      failed: vi.fn(),
+      lost: vi.fn(),
+    };
+    render(
+      <NewEventPane
+        template={{
+          key: "find-time:m1:o1",
+          channelId: "brothers",
+          draft: eventFormDraftFrom({
+            name: "Exec retreat",
+            date: "2030-12-14",
+            startTime: "19:00",
+            endTime: "20:30",
+          }),
+          track: () => track,
+        }}
+        onClose={vi.fn()}
+        onCreated={vi.fn()}
+      />,
+    );
+    await user.click(main(EVENT_FORM_LABELS.create));
+    await waitFor(() => expect(track.failed).toHaveBeenCalled());
+    expect(track.lost).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith({
+      line: EVENT_CREATE_UNCONFIRMED,
+      lasting: true,
+    });
   });
 
   it("takes back a Schedule's waiting card when the create is refused (#7590)", async () => {

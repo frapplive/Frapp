@@ -11,7 +11,6 @@ import { isCardClosed } from "@repo/chat-core/card-closing";
 import {
   cardExportFilenamePrefix,
   fetchFormResponses,
-  FORM_RESPONSES_WORDS,
   formResponsesExportRows,
   formResponsesKey,
   summarizeFormResponses,
@@ -38,7 +37,9 @@ import {
   type FormPayload,
 } from "@repo/chat-core/forms";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { MORE_CARD_WORDS } from "@repo/validation";
 import { actorLabel } from "./display-names";
+import { readKeptDraft, useKeptDraftKeys, writeKeptDraft } from "./kept-drafts";
 import { useOwnFormResponse } from "./own-form-response";
 import { useFrappClient } from "./use-frapp-client";
 import { useMemberDisplayNames } from "./use-members";
@@ -57,35 +58,38 @@ import { useQueryOnline } from "./use-query-online";
 /**
  * The open form's row, kept while it can still be answered. A row that is
  * deleted, or no longer reads as a form, is `gone`, and the surface leaves.
- * A row that only left the loaded window (a reconnect backfill that came
- * back full trims every older row), or one the surface never had live (a
- * thread's reply), still exists, so the last copy seen stays rather than
- * throwing away what the member typed.
+ *
+ * `live` is the conversation's copy, when it has one; `pressed` is the copy
+ * the card handed over when it was pressed (a thread's reply, or a row
+ * outside the loaded window). The live copy wins; once one has been seen,
+ * a row that only left the loaded window (a reconnect backfill that came
+ * back full trims every older row) keeps the last live copy, so a form seen
+ * closed stays closed rather than falling back to the pressed copy, which
+ * was open. The pressed copy is used only before any live copy is seen.
  */
-export function useFormPageRow(row: ChatMessage | null | undefined): {
+export function useFormPageRow(
+  live: ChatMessage | null | undefined,
+  pressed: ChatMessage | null | undefined,
+): {
   message: ChatMessage | null;
   payload: FormPayload | null;
   gone: boolean;
 } {
   const [lastSeen, setLastSeen] = useState<ChatMessage | null>(null);
-  let message: ChatMessage | null = null;
-  let gone = false;
-  if (row) {
-    if (formPageLive(row)) message = row;
-    else gone = true;
-  } else if (lastSeen) {
-    message = lastSeen;
-  } else {
-    gone = true;
-  }
+  const row = live ?? lastSeen ?? pressed ?? null;
+  const message = row && formPageLive(row) ? row : null;
   // Kept during render, as today's host keeps it, so no frame draws a copy
-  // older than the one just seen.
-  if (message && message !== lastSeen) setLastSeen(message);
+  // older than the one just seen. Only a live copy is remembered.
+  if (live && message === live && live !== lastSeen) setLastSeen(live);
   const payload = useMemo(
     () => (message ? readFormPayload(message) : null),
     [message],
   );
-  return { message: payload ? message : null, payload, gone: gone || !payload };
+  return {
+    message: payload ? message : null,
+    payload,
+    gone: !message || !payload,
+  };
 }
 
 /**
@@ -100,6 +104,14 @@ export function useFormPageRow(row: ChatMessage | null | undefined): {
  * - Send checks the required questions first (`formAnswerProblems`), and
  *   once pressed with some unanswered, `problemLine` and each question's
  *   problem show.
+ * - Edits not yet sent are kept as a draft per form (`formAnswersDraftForm`)
+ *   in the kept-drafts store, for the signed-in member in this chapter, as
+ *   the plus's create forms keep theirs: anything that takes web's side
+ *   pane, or the phone's swipe back and Android's back, leaves them there,
+ *   and opening the form again shows them over the saved answers. They go
+ *   when the answers are sent, when the member discards them (`discard`),
+ *   and with every kept draft at sign-out (`dropAllKeptDrafts`). A closed
+ *   form still shows only what was sent.
  * - The save outlives the surface: one still in flight when the member
  *   closes and reopens this form holds the new surface's questions until it
  *   lands and the answers are read again, so the reopened one can't edit,
@@ -147,8 +159,13 @@ export function useFormFill(
     pending: response.isPending,
   });
 
-  // The member's edits, per question, over the answers they last sent.
-  const [edits, setEdits] = useState<FormAnswerEdits>({});
+  // The member's edits, per question, over the answers they last sent:
+  // kept outside the surface, so leaving it doesn't lose them.
+  const draftKey = useKeptDraftKeys().draft(formAnswersDraftForm(messageId));
+  const [edits, setEdits] = useState<FormAnswerEdits>(
+    () => readKeptDraft<FormAnswerEdits>(draftKey) ?? {},
+  );
+  const editsRef = useRef(edits);
   const [showProblems, setShowProblems] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -166,10 +183,18 @@ export function useFormFill(
   const setAnswer = useCallback(
     (questionId: string, value: string | string[] | undefined) => {
       setFailure(null);
-      setEdits((prev) => ({ ...prev, [questionId]: value ?? null }));
+      const next = { ...editsRef.current, [questionId]: value ?? null };
+      editsRef.current = next;
+      writeKeptDraft(draftKey, next);
+      setEdits(next);
     },
-    [],
+    [draftKey],
   );
+  const discard = useCallback(() => {
+    editsRef.current = {};
+    writeKeptDraft(draftKey, null);
+    setEdits({});
+  }, [draftKey]);
 
   // A save that lands after this surface closed (or another form opened in
   // its place) must not close whatever is open by then.
@@ -208,11 +233,21 @@ export function useFormFill(
     }
     setSending(true);
     setFailure(null);
+    // The draft leaves the store while the save is out, so the form opened
+    // again meanwhile can't send it twice; it comes back if the save fails.
+    const sent = editsRef.current;
+    writeKeptDraft(draftKey, null);
     try {
       await save.mutateAsync(formAnswersForSave(payload.questions, current));
       onSent(formSentLine(answered));
       if (mounted.current) onDone();
     } catch (cause) {
+      if (
+        Object.keys(sent).length > 0 &&
+        readKeptDraft(draftKey) === undefined
+      ) {
+        writeKeptDraft(draftKey, sent);
+      }
       if (!mounted.current) return;
       setFailure(
         cause instanceof Error && cause.message
@@ -260,8 +295,18 @@ export function useFormFill(
     sendUnmet: !loaded || !ready ? FORM_PAGE_WORDS.loadingAnswers : null,
     sendLabel: formSendLabel(answered),
     setAnswer,
+    /** The member chose to throw the unsent edits away: they aren't kept. */
+    discard,
     send,
   };
+}
+
+/**
+ * The kept-drafts form name a form's unsent answers are kept under
+ * (`useKeptDraftKeys().draft`), one per form message.
+ */
+export function formAnswersDraftForm(messageId: string): string {
+  return `form-answers:${messageId}`;
 }
 
 /**
@@ -280,7 +325,7 @@ export function useFormResponses(messageId: string, payload: FormPayload) {
   });
   const { nameFor } = useMemberDisplayNames();
   const labelOf = useCallback<MemberLabel>(
-    (userId) => actorLabel(userId, nameFor) ?? FORM_RESPONSES_WORDS.aMember,
+    (userId) => actorLabel(userId, nameFor) ?? MORE_CARD_WORDS.aMember,
     [nameFor],
   );
   const data = query.data;
