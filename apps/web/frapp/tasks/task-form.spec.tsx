@@ -1,11 +1,17 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import type { TaskRowModel } from "@repo/hooks/task-page";
-import { TASK_SERIES_SCOPE_COPY } from "@repo/validation";
-import { EditTaskPane } from "./task-form";
+import { AI_SUGGESTION_COPY, TASK_SERIES_SCOPE_COPY } from "@repo/validation";
+import { EditTaskPane, SuggestionTaskPane } from "./task-form";
 
 /**
  * A task's Edit (R15Calendar, #7008): only what changed is sent, and on the
@@ -14,6 +20,7 @@ import { EditTaskPane } from "./task-form";
  */
 const state = vi.hoisted(() => ({
   updateTask: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
+  accept: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -28,8 +35,14 @@ vi.mock("@repo/hooks/use-point-words", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
-  useMyPermissions: () => ({ data: { permissions: ["tasks:manage", "members:view"] } }),
+  useMyPermissions: () => ({
+    data: { permissions: ["tasks:manage", "members:view"] },
+  }),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+  useAcceptAiSuggestion: () => ({
+    mutateAsync: state.accept,
+    isPending: false,
+  }),
   useMemberDisplayNames: () => ({
     byId: {},
     avatarFor: () => null,
@@ -84,6 +97,7 @@ beforeEach(() => {
   forgetCreateDrafts();
   state.updateTask.mockClear();
   pointWords.current = { point: "point", points: "points" };
+  state.accept.mockClear();
 });
 afterEach(cleanup);
 
@@ -101,11 +115,15 @@ describe("a task's Edit", () => {
     const name = screen.getByRole("textbox", { name: TASK_FORM_LABELS.name });
     await user.clear(name);
     await user.type(name, "Recycling and glass");
-    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
     const dialog = await screen.findByRole("dialog", {
       name: TASK_SERIES_SCOPE_COPY.saveTitle,
     });
-    await user.click(within(dialog).getByRole("radio", { name: new RegExp(pick) }));
+    await user.click(
+      within(dialog).getByRole("radio", { name: new RegExp(pick) }),
+    );
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(state.updateTask).toHaveBeenCalledWith({ id: "t1", body });
@@ -115,7 +133,9 @@ describe("a task's Edit", () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(<EditTaskPane task={weekly()} onClose={onClose} />);
-    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
     expect(onClose).toHaveBeenCalled();
     expect(state.updateTask).not.toHaveBeenCalled();
   });
@@ -139,5 +159,57 @@ describe("the chapter's word for points (#7551)", () => {
   it("reads Points for a chapter that kept the default word", () => {
     render(<EditTaskPane task={weekly()} onClose={vi.fn()} />);
     expect(screen.getByRole("textbox", { name: "Points" })).toBeDefined();
+  });
+});
+
+describe("Change before creating on Everyone invited (#7533)", () => {
+  const seed = {
+    suggestionId: "s1",
+    title: "Submit your housing form",
+    description: null,
+    assigneeIds: [],
+    audience: "invited" as const,
+    due: null,
+  };
+
+  it("opens showing Everyone invited and accepts with no who-field", async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    render(
+      <SuggestionTaskPane
+        seed={seed}
+        onClose={vi.fn()}
+        onCreated={onCreated}
+      />,
+    );
+    expect(screen.getByText(TASK_FORM_LABELS.everyoneInvited)).toBeDefined();
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+    const { task } = state.accept.mock.calls[0]![0] as {
+      task: Record<string, unknown>;
+    };
+    expect(task).toMatchObject({ title: "Submit your housing form" });
+    for (const key of ["assignee_id", "assignee_ids", "audience"]) {
+      expect(task).not.toHaveProperty(key);
+    }
+  });
+
+  it("asks for who again once its chip is taken off", async () => {
+    const user = userEvent.setup();
+    render(
+      <SuggestionTaskPane seed={seed} onClose={vi.fn()} onCreated={vi.fn()} />,
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: TASK_FORM_LABELS.removePerson(TASK_FORM_LABELS.everyoneInvited),
+      }),
+    );
+    expect(screen.queryByText(TASK_FORM_LABELS.everyoneInvited)).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
+    );
+    expect(state.accept).not.toHaveBeenCalled();
   });
 });

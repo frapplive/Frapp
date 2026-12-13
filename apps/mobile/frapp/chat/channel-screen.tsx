@@ -878,6 +878,9 @@ function Conversation({
           onSendMinutes={sendMinutes}
           onSaveEdit={saveEdit}
           hold={forward.hold}
+          // Tidied only where Frapp Intelligence may read the words: never
+          // a direct conversation's (#5826).
+          dictation={{ key: channel.id, tidy: !direct }}
         />
       )}
     </KeyboardAvoidingArea>

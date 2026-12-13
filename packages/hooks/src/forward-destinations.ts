@@ -66,6 +66,56 @@ export interface ForwardDestination {
   /** `#general` for a channel, the other member (or the group) for a DM. */
   label: string;
   direct: boolean;
+  /**
+   * Set on a member offered in place of a direct conversation (`people`):
+   * the pick is that member, who may have no conversation with the viewer
+   * yet. `id` is then the member's id too.
+   */
+  userId?: string;
+}
+
+/** A member the picker can offer, as the people finder lists them. */
+export interface ForwardPerson {
+  id: string;
+  name: string;
+}
+
+/**
+ * Where the people a picker offers in place of direct conversations stand
+ * (`people`): while they load or fail to, the picker says so, never that
+ * there is nobody to pick.
+ */
+export interface ForwardPeopleRead {
+  loading: boolean;
+  failed: boolean;
+  error?: unknown;
+  retrying?: boolean;
+  retry?: () => void;
+}
+
+/**
+ * A draft's To tell picker's people (#7531): every member the finder lists
+ * but the viewer, who is never told their own news (the post skips them).
+ * Null while the viewer isn't known yet, so the viewer is never offered:
+ * the picker waits as it does for the members.
+ */
+export function tellPeopleOf(
+  choices: readonly { kind: string; id: string; name: string }[],
+  viewerId: string | null,
+): ForwardPerson[] | null {
+  if (!viewerId) return null;
+  return choices
+    .filter((choice) => choice.kind === "person" && choice.id !== viewerId)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/** Whom a To tell pick sends to: the member picked, or the conversation. */
+export function tellRecipientOf(
+  destination: ForwardDestination,
+): { userId: string } | { channelId: string } {
+  return destination.userId
+    ? { userId: destination.userId }
+    : { channelId: destination.id };
 }
 
 /**
@@ -74,31 +124,61 @@ export interface ForwardDestination {
  * row whose `can_post` is false is left out, and so is the audit log, which
  * only Frapp posts in; so is a DM the member hid from their list, as the
  * Messages list leaves it out.
+ *
+ * With `people` (a draft's To tell recipient, #7531), every member but the
+ * viewer is offered in place of the one-to-one conversations, so a member
+ * nobody has messaged yet can be picked; group conversations stay.
  */
 export function forwardDestinations(
   channels: readonly ForwardableChannel[],
   viewerId: string | null,
   names: DisplayNameMap,
+  people?: readonly ForwardPerson[],
 ): ForwardDestination[] {
   const postable = channels.filter(
     (channel) =>
-      !channel.hidden && channel.can_post !== false && !channel.is_audit_log,
+      !channel.hidden &&
+      channel.can_post !== false &&
+      !channel.is_audit_log &&
+      !(people && channel.type === "DM"),
   );
-  const rows = postable.map((channel) => {
-    const direct = isDirectChannel(channel);
-    const name = directChannelDisplayName(
-      { ...channel, member_ids: [...(channel.member_ids ?? [])] },
-      viewerId,
-      names,
-    );
-    return { id: channel.id, label: direct ? name : `#${name}`, direct };
-  });
+  const rows: ForwardDestination[] = postable.map((channel) => ({
+    id: channel.id,
+    label: conversationName(channel, viewerId, names),
+    direct: isDirectChannel(channel),
+  }));
+  for (const person of people ?? []) {
+    if (person.id === viewerId) continue;
+    rows.push({
+      id: person.id,
+      label: person.name,
+      direct: true,
+      userId: person.id,
+    });
+  }
   const byLabel = (a: ForwardDestination, b: ForwardDestination) =>
     a.label.localeCompare(b.label);
   return [
     ...rows.filter((row) => !row.direct).sort(byLabel),
     ...rows.filter((row) => row.direct).sort(byLabel),
   ];
+}
+
+/**
+ * A conversation's name as the pickers write it: `#general` for a channel,
+ * the other member (or the group) for a direct one.
+ */
+export function conversationName(
+  channel: ForwardableChannel,
+  viewerId: string | null,
+  names: DisplayNameMap,
+): string {
+  const name = directChannelDisplayName(
+    { ...channel, member_ids: [...(channel.member_ids ?? [])] },
+    viewerId,
+    names,
+  );
+  return isDirectChannel(channel) ? name : `#${name}`;
 }
 
 /**

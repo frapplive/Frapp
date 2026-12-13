@@ -56,7 +56,7 @@ export function openMinutesEditor(meetingId: string): void {
  * - whoever takes the minutes: the start card (notes, Draft the minutes,
  *   Upload a recording, Write them by hand, the note-takers);
  * - their own minutes being drafted: the steps; written but not posted:
- *   Minutes · Draft · Only you can see it, and Open.
+ *   Minutes · Draft · Not posted yet, and Open.
  */
 export function MinutesNotYet({ event }: { event: MinutesEvent }) {
   const state = useMinutesNotYet(event.id);

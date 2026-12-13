@@ -244,10 +244,11 @@ appended to `$GITHUB_PATH`. Taking the install out of this job is
 
 ### Required Status Checks
 
-The full list of CI jobs required for merge is in
-[`github-branch-protection-runbook.md`](../github-branch-protection-runbook.md) **§ Required Status
-Checks** — the single hand-kept copy of the `CI_CHECKS` / `DOCS_CHECKS` / `DRIFT_CHECKS` arrays in
-[`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs).
+The required check names live in the `CI_CHECKS` / `DOCS_CHECKS` / `DRIFT_CHECKS` arrays in
+[`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs), and exact
+per-job steps live in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml). For
+branch-protection procedures and governance rules, see
+[`github-branch-protection-runbook.md`](../github-branch-protection-runbook.md).
 
 ### API build parity (Docker)
 

@@ -749,10 +749,12 @@ export function useEventMinutes(
       tasks: minutesDraftTasksOf(
         draftContent.action_items,
         (userId) => memberLabel(nameFor(userId), userId),
+        // The viewer is who posts: To tell lists what their Post sends.
+        viewerId,
         now,
       ),
     };
-  }, [draftMeeting, draftContent, nameFor, nowMs]);
+  }, [draftMeeting, draftContent, nameFor, nowMs, viewerId]);
 
   // Off, or the chapter not read yet: the page goes on with no minutes.
   if (!on) return { status: "none" };

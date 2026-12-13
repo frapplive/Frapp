@@ -1,11 +1,19 @@
 import { createHash } from 'node:crypto';
+import type { LanguageModelTool } from '#domain/adapters/language-model.interface';
 import { AI_MODEL_CATALOG } from '#domain/constants/ai-model-catalog';
 import { MeetingDraftOutputSchema } from '@repo/validation';
 import { z } from 'zod';
+import { actProposeTools } from './application/services/act/act-agent-tools';
 import {
   ActMatchSchema,
   ActPlanSchema,
 } from './application/services/act/act-prompt';
+import type { ActTool } from './application/services/act/act-tool';
+import { ACT_TOOL_CLASSES } from './application/services/act/act-tools';
+import { toModelTool } from './application/services/ask/agent/agent-loop.service';
+import type { AgentReadTool } from './application/services/ask/agent/agent-tool';
+import { CHAPTER_AGENT_TOOLS } from './application/services/ask/agent/tools-chapter';
+import { CONVERSATION_AGENT_TOOLS } from './application/services/ask/agent/tools-conversations';
 import { AskDictationOutputSchema } from './application/services/ask/ask-dictation-prompt';
 import { AskPlanSchema } from './application/services/ask/ask-prompt';
 import { TaskExtensionReasonOutputSchema } from './application/services/task-extension/task-extension-reason-prompt';
@@ -73,6 +81,58 @@ export function structuredModels(): string[] {
   const models = new Set<string>();
   for (const entry of Object.values(AI_MODEL_CATALOG)) {
     if (entry.kind === 'structured' && entry.provider === 'anthropic') {
+      models.add(entry.model);
+    }
+  }
+  return [...models].sort();
+}
+
+const AGENT_READ_TOOL_CLASSES = [
+  ...CHAPTER_AGENT_TOOLS,
+  ...CONVERSATION_AGENT_TOOLS,
+] as const;
+
+function collectAgentModelTools(): Readonly<Record<string, LanguageModelTool>> {
+  const readTools = AGENT_READ_TOOL_CLASSES.map(
+    (Tool) =>
+      new (Tool as unknown as new (...services: never[]) => AgentReadTool)(),
+  );
+  const actTools = ACT_TOOL_CLASSES.map(
+    (Tool) => new (Tool as unknown as new (...services: never[]) => ActTool)(),
+  );
+  const proposeTools = actProposeTools(actTools, {} as never);
+  const modelTools = [...readTools, ...proposeTools]
+    .map((tool) => toModelTool(tool))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const byName: Record<string, LanguageModelTool> = {};
+  for (const tool of modelTools) {
+    byName[tool.name] = tool;
+  }
+  return byName;
+}
+
+/**
+ * Every `ask.agent` tool definition as `toModelTool` builds it (chapter read
+ * tools, conversation read tools, and act propose tools), keyed by tool name.
+ */
+export const AI_AGENT_TOOL_SCHEMAS: Readonly<
+  Record<string, LanguageModelTool>
+> = collectAgentModelTools();
+
+/** A short fingerprint of one `ask.agent` tool as sent to the provider. */
+export function agentToolFingerprint(tool: LanguageModelTool): string {
+  return createHash('sha256')
+    .update(JSON.stringify(tool))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+/** Every model an agent task (`ask.agent`) runs on with the Anthropic adapter. */
+export function agentModels(): string[] {
+  const models = new Set<string>();
+  for (const entry of Object.values(AI_MODEL_CATALOG)) {
+    if (entry.kind === 'agent' && entry.provider === 'anthropic') {
       models.add(entry.model);
     }
   }

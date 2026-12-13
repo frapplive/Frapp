@@ -53,7 +53,9 @@ function recordingAgent() {
 }
 
 const cited = (requests: LanguageModelRequest[]) =>
-  requests.flatMap((request) => (request.kind === 'cited' ? [request] : []));
+  requests.flatMap((request) =>
+    request.kind === 'cited' && request.task === 'ask.answer' ? [request] : [],
+  );
 const planned = (requests: LanguageModelRequest[]) =>
   requests.filter((request) => request.task === 'ask.plan');
 

@@ -159,21 +159,25 @@ describe("the new Frapp's status pills", () => {
     ]);
   });
 
-  it("opens today's minutes for a recording held on the phone, which has its Delete there", () => {
-    session.state = {
-      phase: "kept",
-      subject: RECORDING.subject,
-      seconds: 3723,
-      bytes: 1024,
-      reason: "stopped",
-      message: null,
-    } as unknown as RecorderState;
-    draw();
-    act(() => pills()[0]!.props.onPress());
-    expect(vi.mocked(router.push).mock.calls).toEqual([
-      [{ pathname: "/minutes-details", params: { id: "m1" } }],
-    ]);
-  });
+  it.each([
+    ["held on the phone", { phase: "kept", reason: "stopped", message: null }],
+    ["uploading", { phase: "uploading", sent: 0, total: 100 }],
+  ])(
+    "opens the new recording screen for a recording %s, never today's minutes (#7569)",
+    (_, phase) => {
+      session.state = {
+        subject: RECORDING.subject,
+        seconds: 3723,
+        bytes: 1024,
+        ...phase,
+      } as unknown as RecorderState;
+      draw();
+      act(() => pills()[0]!.props.onPress());
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/x/recording?meeting=m1"],
+      ]);
+    },
+  );
 
   it("steps aside on that meeting's recording screen, and on no other's", () => {
     session.state = RECORDING;

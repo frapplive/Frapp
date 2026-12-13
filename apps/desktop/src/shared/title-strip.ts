@@ -98,6 +98,7 @@ export function titleStripWindowOptions(platform: NodeJS.Platform): {
  * themselves rather than trusting a `resize` to follow.
  */
 export const VIEW_LAYOUT_EVENTS = [
+  "ready-to-show",
   "resize",
   "resized",
   "moved",
@@ -138,7 +139,16 @@ export function keepViewFitted(
   };
 }
 
-/** Where the web app's view sits in a window whose content is this size. */
+/**
+ * Where the web app's view sits in a window whose content is this size.
+ *
+ * The size is the window's content view's own bounds, in DIPs (#7671: no
+ * longer `getContentSize()`, which Windows works out from the frame and
+ * can leave short of what is drawn). Electron reports those bounds as whole
+ * numbers, so the rounding up is only a guard: should a size ever come in
+ * fractional, a view a fraction too big is clipped by its window, where one
+ * a fraction too small would show what is behind it.
+ */
 export function appViewBounds(content: { width: number; height: number }): {
   x: number;
   y: number;
@@ -148,8 +158,8 @@ export function appViewBounds(content: { width: number; height: number }): {
   return {
     x: 0,
     y: TITLE_STRIP_HEIGHT,
-    width: Math.max(0, content.width),
-    height: Math.max(0, content.height - TITLE_STRIP_HEIGHT),
+    width: Math.max(0, Math.ceil(content.width)),
+    height: Math.max(0, Math.ceil(content.height - TITLE_STRIP_HEIGHT)),
   };
 }
 

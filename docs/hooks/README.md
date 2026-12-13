@@ -175,9 +175,9 @@ From `packages/hooks` run:
 From the repo root, `npm run test -w packages/hooks` runs the whole suite — this
 is the command CI uses. The `web-tests` job in
 [`ci.yml`](../../.github/workflows/ci.yml) runs it, reached via that job's `packages/**` path
-filter. Which other workspaces share that job is owned by
-[`github-branch-protection-runbook.md`](../ops/github-branch-protection-runbook.md)
-§ Required Status Checks and by `scripts/ci/lib/required-checks.mjs`; this page does not restate it,
+filter. Which other workspaces share that job is owned by the `web-tests` job in
+[`ci.yml`](../../.github/workflows/ci.yml) (and summarized in
+[`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs)); this page does not restate it,
 because the copy that used to live here had already gone stale.
 
 `web-tests` **is a required status check** (ADR-15 2026-08-19 amendment — see

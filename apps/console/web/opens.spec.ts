@@ -1,9 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { contentShown, openBegins, resetOpens, send } from "./opens.js";
 import { OPENS_PATH } from "./routes.js";
-
-afterEach(() => resetOpens());
 
 /** A frame that comes at once, so a spec reads what was measured without waiting for paint. */
 const now = (done: () => void) => done();
@@ -54,6 +52,20 @@ describe("an open's time (#7665)", () => {
     contentShown(["roadmap"], now);
     send();
     expect((JSON.parse(sent[0]?.body.get("opens") ?? "[]") as { route: string }[]).map((one) => one.route)).toEqual(["roadmap"]);
+    done();
+  });
+
+  it("drops a measurement whose frame comes after a reset, so one spec's open never lands in the next (#7805)", () => {
+    const { sent, done } = beacon();
+    let held = () => {};
+    openBegins("health-uptime", ["health", "uptime"], false);
+    contentShown(["health", "uptime"], (frame) => (held = frame));
+    resetOpens();
+    held();
+    send();
+    expect(sent).toHaveLength(0);
+    // The reset left a fresh tab behind: its first open is the full load.
+    expect(openBegins("find", ["find"], false)).toBe("load");
     done();
   });
 

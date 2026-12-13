@@ -108,6 +108,11 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
     }),
   };
 });
+// A To tell row's words for a conversation read the chat (#7531).
+vi.mock("@repo/hooks/minutes-tell", () => ({
+  useMinutesTellLabel: (row: { to: { kind: string }; toLabel: string | null }) =>
+    row.to.kind === "channel" ? "#general" : row.toLabel,
+}));
 // The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
@@ -162,6 +167,7 @@ import {
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
   SIMILAR_TASK_COPY,
+  minutesDraftTasksOf,
   type MeetingActionItem,
 } from "@repo/validation";
 import { EventScreen } from "@/frapp/events/event-page";
@@ -306,6 +312,7 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
     summary: { ...posted_.summary, yours: [] },
     notes: posted_.notes,
     tasks: {
+      tell: [],
       named: [
         {
           index: 0,
@@ -985,6 +992,81 @@ describe("an event's screen on the phone", () => {
     });
   });
 
+  it("lists To tell before Has someone, and sends each to whoever is picked (#7531)", async () => {
+    state.page = ready({ phase: "past" });
+    const told: MeetingActionItem = {
+      text: "Tell Sam the retreat moved",
+      owner_user_id: null,
+      due_date: null,
+      tell: {
+        message: "The retreat moved to Saturday.",
+        to_user_id: null,
+        to_channel_id: null,
+      },
+    };
+    const items = [DRAFT_ITEMS[0]!, told];
+    const minutes = draftMinutes();
+    minutes.tasks = minutesDraftTasksOf(items, (id) => id, null);
+    minutes.editor.draft.content.action_items = items;
+    state.minutes = minutes;
+    await draw();
+    await pickTab("Tasks");
+    const lines = screenText(tree!).split("\n");
+    expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeGreaterThanOrEqual(0);
+    expect(lines.indexOf(MINUTES_DRAFT_COPY.toTell)).toBeLessThan(
+      lines.indexOf(MINUTES_DRAFT_COPY.hasSomeone),
+    );
+    expect(lines).toContain("The retreat moved to Saturday.");
+    const chip = `${MINUTES_DRAFT_COPY.tellTo(told.tell!.message)}, ${MINUTES_DRAFT_COPY.pickWhoToTell}`;
+    await press(chip);
+    await press("Sam Whitlock");
+    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
+      action_items: [
+        DRAFT_ITEMS[0],
+        { ...told, tell: { ...told.tell, to_user_id: "u3", to_channel_id: null } },
+      ],
+    });
+    await press(chip);
+    await press("#general");
+    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
+      action_items: [
+        DRAFT_ITEMS[0],
+        { ...told, tell: { ...told.tell, to_user_id: null, to_channel_id: "ch1" } },
+      ],
+    });
+    const entry = (label: string) =>
+      (
+        tree!.root.find(
+          (node) =>
+            Array.isArray(node.props.entries) &&
+            node.props.label === MINUTES_DRAFT_COPY.more(told.tell!.message),
+        ).props.entries as { label: string; onSelect: () => void }[]
+      ).find((one) => one.label === label)!;
+    // Edit message opens a sheet; Save keeps the new words.
+    await act(async () => entry(MINUTES_DRAFT_COPY.editMessage).onSelect());
+    const message = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === MINUTES_DRAFT_COPY.message,
+    );
+    await act(async () => message.props.onChangeText("Retreat is Saturday now."));
+    await press(MINUTES_DRAFT_COPY.saveMessage);
+    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
+      action_items: [
+        DRAFT_ITEMS[0],
+        { ...told, tell: { ...told.tell, message: "Retreat is Saturday now." } },
+      ],
+    });
+    await act(async () => entry(MINUTES_DRAFT_COPY.makeTask).onSelect());
+    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
+      action_items: [DRAFT_ITEMS[0], { ...told, tell: null }],
+    });
+    await act(async () => entry(MINUTES_DRAFT_COPY.remove).onSelect());
+    expect(minutes.editor.edit).toHaveBeenLastCalledWith({
+      action_items: [DRAFT_ITEMS[0]],
+    });
+  });
+
   it("keeps the meeting's Minutes bar while it is on, even over a draft (3B7)", async () => {
     state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
     state.minutes = draftMinutes();
@@ -1034,7 +1116,8 @@ describe("an event's screen on the phone", () => {
     state.minutes = minutes;
     await draw();
     await press(MINUTES_DRAFT_COPY.post);
-    expect(minutes.editor.post).toHaveBeenCalled();
+    // The tabs show To tell, so their Post sends those messages (#7531).
+    expect(minutes.editor.post).toHaveBeenCalledWith({ sendMessages: true });
     const selected = tree!.root.find(
       (node) =>
         node.props.accessibilityRole === "tab" &&
@@ -1081,6 +1164,32 @@ describe("an event's screen on the phone", () => {
     ).find((entry) => entry.label === AI_SUGGESTION_COPY.dismiss);
     await act(async () => dismiss!.onSelect!());
     expect(shown.dismiss).toHaveBeenCalled();
+  });
+
+  it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    state.card = card({
+      who: { kind: "invited" },
+      whoLabel: "Everyone invited",
+    } as Partial<SuggestedTaskCard>);
+    await draw();
+    const menu = tree!.root.find(
+      (node) =>
+        Array.isArray(node.props.entries) &&
+        String(node.props.label ?? "").includes("Book the bus"),
+    );
+    const change = (
+      menu.props.entries as { label?: string; onSelect?: () => void }[]
+    ).find((entry) => entry.label === AI_SUGGESTION_COPY.change);
+    await act(async () => change!.onSelect!());
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Remove Everyone invited" &&
+          typeof node.props.onPress === "function",
+      ),
+    ).not.toHaveLength(0);
   });
 
   it("sends a suggestion to the next meeting's agenda, with Undo", async () => {

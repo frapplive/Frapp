@@ -848,7 +848,7 @@ function leadingLines(text: string, max: number): string {
 }
 
 /** A tool as the model is shown it. Throws for a schema that is not an object. */
-function toModelTool(tool: AgentTool): LanguageModelTool {
+export function toModelTool(tool: AgentTool): LanguageModelTool {
   const schema = z.toJSONSchema(tool.input) as Record<string, unknown>;
   if (schema.type !== 'object') {
     throw new ServerError(`Agent tool ${tool.name} must take an object`);

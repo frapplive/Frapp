@@ -1,6 +1,7 @@
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -108,10 +109,25 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
   useReportAi: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useMemberDisplayNames: () => ({
+    byId: {},
     nameFor: (id: string) => id,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  // To tell's picker (#7531) lists the viewer's conversations.
+  useViewerUserId: () => "me",
+  useChannels: () => ({
+    data: [{ id: "c-general", name: "general", type: "PUBLIC", member_ids: [] }],
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+// A To tell row's words for a conversation read the chat (#7531).
+vi.mock("@repo/hooks/minutes-tell", () => ({
+  useMinutesTellLabel: (row: { to: { kind: string }; toLabel: string | null }) =>
+    row.to.kind === "channel" ? "#general" : row.toLabel,
 }));
 // Who may make an event, for a Coming up date's Add to Calendar (#7008).
 vi.mock("@repo/hooks/coming-up-tracking", () => ({
@@ -721,7 +737,7 @@ function draftMinutes(
     savedLine: "Saved at 9:41 PM",
     summary: { ...base.summary, yours: [] },
     notes: base.notes,
-    tasks: minutesDraftTasksOf(items, (id) => NAMES[id] ?? id),
+    tasks: minutesDraftTasksOf(items, (id) => NAMES[id] ?? id, null),
     editor: {
       draft: { meeting_type: "chapter", other_label: "", content },
       dirty: false,
@@ -761,7 +777,7 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     state.minutes = draftMinutes(items);
     state.page = { ...page, canEdit: true };
     render(<EventPage eventId="e1" />);
-    expect(screen.getByText("Draft · Only you can see it")).toBeTruthy();
+    expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
     expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
     expect(
       within(screen.getByRole("tablist", { name: "Minutes of Chapter" }))
@@ -851,6 +867,8 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
     await waitFor(() => expect(post).toHaveBeenCalled());
+    // The tabs show To tell, so their Post sends those messages (#7531).
+    expect(post).toHaveBeenCalledWith({ sendMessages: true });
     expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
     expect(state.replace).toHaveBeenCalledWith({ tab: "tasks" });
   });
@@ -870,6 +888,145 @@ describe("the reader's own draft under the tabs (3B7)", () => {
       screen.getByRole("button", { name: /Load their version/ }),
     );
     expect(loadTheirs).toHaveBeenCalled();
+  });
+});
+
+describe("a draft's To tell (#7531)", () => {
+  const told = (patch: Partial<NonNullable<MeetingActionItem["tell"]>>) =>
+    item({
+      text: "Tell Sam the retreat moved",
+      tell: {
+        message: "The retreat moved to Saturday.",
+        to_user_id: null,
+        to_channel_id: null,
+        ...patch,
+      },
+    });
+  const items = [
+    item({ text: "Send the housing form", owner_user_id: "tess" }),
+    told({}),
+    told({ message: "Dues are due Friday.", to_channel_id: "c-general" }),
+  ];
+
+  it("lists the messages first, before Has someone, each with who it goes to", () => {
+    state.minutes = draftMinutes(items);
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    const headings = screen
+      .getAllByText(/^(To tell|Has someone)$/)
+      .map((node) => node.textContent);
+    expect(headings).toEqual(["To tell", "Has someone"]);
+    expect(screen.getByText("2 · Sent from you when it posts")).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: 'Who gets "Dues are due Friday.", #general',
+      }),
+    ).toBeTruthy();
+    // A message is not a task: it has no who or date chips.
+    expect(
+      screen.queryByRole("button", { name: /^Who Tell Sam/ }),
+    ).toBeNull();
+  });
+
+  it("sends it to a member or a channel picked from Forward's picker", async () => {
+    const edit = vi.fn();
+    state.minutes = draftMinutes(items, { edit });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    const open = () =>
+      userEvent.click(
+        screen.getByRole("button", {
+          name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',
+        }),
+      );
+    await open();
+    const picker = screen.getByRole("dialog", { name: "Who to tell" });
+    await userEvent.click(
+      within(picker).getByRole("option", { name: "Sam Whitlock" }),
+    );
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [
+        items[0],
+        { ...items[1], tell: { ...items[1]!.tell, to_user_id: "sam", to_channel_id: null } },
+        items[2],
+      ],
+    });
+    // The pick stays on the row, so the focus goes back to its chip.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',
+        }),
+      ),
+    );
+    await open();
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Who to tell" })).getByRole(
+        "option",
+        { name: "general" },
+      ),
+    );
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [
+        items[0],
+        {
+          ...items[1],
+          tell: { ...items[1]!.tell, to_user_id: null, to_channel_id: "c-general" },
+        },
+        items[2],
+      ],
+    });
+  });
+
+  it("edits the message in place, makes it a task, or removes it from the ⋯", async () => {
+    const edit = vi.fn();
+    state.minutes = draftMinutes(items, { edit });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    const more = () =>
+      userEvent.click(
+        screen.getByRole("button", {
+          name: "More for The retreat moved to Saturday.",
+        }),
+      );
+    await more();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Edit message" }),
+    );
+    const field = screen.getByRole("textbox", { name: "Message" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Retreat is Saturday now.");
+    // Enter that ends an IME composition picks the word, never Save.
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(edit).not.toHaveBeenCalled();
+    await userEvent.type(field, "{Enter}");
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [
+        items[0],
+        {
+          ...items[1],
+          tell: { ...items[1]!.tell, message: "Retreat is Saturday now." },
+        },
+        items[2],
+      ],
+    });
+    await more();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Make it a task" }),
+    );
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [items[0], { ...items[1], tell: null }, items[2]],
+    });
+    await more();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [items[0], items[2]],
+    });
   });
 });
 
@@ -986,6 +1143,24 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
         .value,
     ).toBe("Bring two folding tables");
+  });
+
+  it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
+    state.card = card({
+      who: { kind: "invited" },
+      whoLabel: "Everyone invited",
+    });
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove Everyone invited" }),
+    ).toBeTruthy();
   });
 
   it("sends it to the next meeting's agenda, with Undo in the toast", async () => {

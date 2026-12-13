@@ -15,6 +15,7 @@ import {
   taskFormSave,
   taskFormUnmet,
   taskFormSeriesLine,
+  withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
   withTaskFormPerson,
@@ -241,7 +242,7 @@ export function SuggestionTaskPane({
       await accept.mutateAsync({
         id: seed.suggestionId,
         guessed: seed.guessed,
-        task: suggestionEditsFromForm(body, draft.assigneeIds),
+        task: suggestionEditsFromForm(body, draft),
       });
       toast({ line: AI_SUGGESTION_COPY.created });
       onCreated();
@@ -499,6 +500,17 @@ function TaskFormFrame({
         label={TASK_FORM_LABELS.people}
         problem={problemOf("people")}
       >
+        {draft.audience === "invited" ? (
+          // A suggested task's meeting invitees, kept until a pick (#7533).
+          <Chip
+            onRemove={() => update(withoutTaskFormAudience(draft))}
+            removeLabel={TASK_FORM_LABELS.removePerson(
+              TASK_FORM_LABELS.everyoneInvited,
+            )}
+          >
+            {TASK_FORM_LABELS.everyoneInvited}
+          </Chip>
+        ) : null}
         {draft.assigneeIds.map((id) => {
           const name = people.nameOf("person", id);
           return (

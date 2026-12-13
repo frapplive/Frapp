@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import {
   PLUS_MENU_CREATE_ROWS,
   PLUS_MENU_RECONNECT,
@@ -18,8 +18,14 @@ import { type CreateKind, useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import {
   CHAT_PHOTO_LIMIT,
   pickChatPhotos,
+  recoverChatPhotos,
+  takeChatPhotoFor,
   uploadChatPhoto,
+  type ChatPhotoPickResult,
+  type ChatPhotoTakeResult,
+  type PickedChatPhoto,
 } from "@/lib/chat/attachment-upload";
+import { offerCameraSettings } from "@/lib/camera-settings";
 import type {
   StagedPhoto,
   UseChatChannelResult,
@@ -61,6 +67,20 @@ export type ComposerAttach = {
   photoOff: string | null;
   removePhoto: (key: string) => void;
   retryPhoto: (key: string) => void;
+  /**
+   * Opens the camera for one photo, which waits in the tray like a picked
+   * one and goes with the next send (#6503, Paul's picks: never sent on
+   * its own); `null` where the composer takes no photos.
+   */
+  takePhoto?: (() => void) | null;
+  /** Why the camera is greyed: `photoOff`'s reasons. */
+  cameraOff?: string | null;
+  /**
+   * Brings back a shot Android stranded behind the camera, unsent. The
+   * composer calls it as it mounts, so only a conversation the member can
+   * write in takes one (a refusal line in its place doesn't).
+   */
+  recoverShot?: (() => void) | null;
   /**
    * The GIF picker, where this server has GIF search set up; else `null`.
    * `off` greys its row offline, since search needs the network.
@@ -117,29 +137,67 @@ export function useComposerAttach(
   const room = CHAT_PHOTO_LIMIT - photos.length;
   const requestUrl = requestUploadUrl.mutateAsync;
 
-  const pickPhotos = useCallback(() => {
-    if (picking.current || room < 1 || isOffline) return;
-    picking.current = true;
-    void (async () => {
-      try {
-        const result = await pickChatPhotos(room);
-        if (result.status === "picked") {
-          addPhotos(
-            result.photos.map((photo) => ({
-              previewUri: photo.previewUri,
-              width: photo.width,
-              height: photo.height,
-              upload: () => uploadChatPhoto(channelId, photo, requestUrl),
-            })),
-          );
-        } else if (result.status === "refused") {
-          toast({ line: result.reason });
+  const stage = useCallback(
+    (photos: readonly PickedChatPhoto[]) =>
+      addPhotos(
+        photos.map((photo) => ({
+          previewUri: photo.previewUri,
+          width: photo.width,
+          height: photo.height,
+          upload: () => uploadChatPhoto(channelId, photo, requestUrl),
+        })),
+      ),
+    [addPhotos, channelId, requestUrl],
+  );
+  // The library and the camera share one guard: one is open at a time.
+  const open = useCallback(
+    (pick: () => Promise<ChatPhotoPickResult | ChatPhotoTakeResult>) => {
+      if (picking.current || room < 1 || isOffline) return;
+      picking.current = true;
+      void (async () => {
+        try {
+          const result = await pick();
+          if (result.status === "picked") {
+            stage(result.photos);
+          } else if (result.status === "refused") {
+            toast({ line: result.reason });
+          } else if (result.status === "blocked") {
+            // The camera is off for Frapp and the OS won't ask again.
+            offerCameraSettings(result.reason);
+          }
+        } finally {
+          picking.current = false;
         }
-      } finally {
-        picking.current = false;
+      })();
+    },
+    [stage, room, isOffline],
+  );
+  const pickPhotos = useCallback(
+    () => open(() => pickChatPhotos(room)),
+    [open, room],
+  );
+  const takePhoto = useCallback(
+    () => open(() => takeChatPhotoFor(channelId)),
+    [open, channelId],
+  );
+  // A shot Android stranded by closing Frapp behind the camera comes back
+  // to this channel's tray, unsent, as today's thread brings it back
+  // (`recoverChatPhotos` takes only this channel's own shot), while the
+  // tray has room for it. The refs keep it one function for the channel,
+  // so the composer asks once as it mounts.
+  const stageRef = useRef(stage);
+  const roomRef = useRef(room);
+  useEffect(() => {
+    stageRef.current = stage;
+    roomRef.current = room;
+  }, [stage, room]);
+  const recoverShot = useCallback(() => {
+    void recoverChatPhotos(channelId).then((recovered) => {
+      if (recovered && roomRef.current >= recovered.length) {
+        stageRef.current(recovered);
       }
-    })();
-  }, [addPhotos, channelId, requestUrl, room, isOffline]);
+    });
+  }, [channelId]);
 
   const { provider } = gifs;
   const sendPicked = useCallback(
@@ -170,10 +228,14 @@ export function useComposerAttach(
     roleRetryHint: "",
   }).attachDisabledReason;
 
+  const photoOff = isOffline ? PLUS_MENU_RECONNECT : photoFull;
   return {
     photos,
     pickPhotos,
-    photoOff: isOffline ? PLUS_MENU_RECONNECT : photoFull,
+    photoOff,
+    takePhoto,
+    cameraOff: photoOff,
+    recoverShot,
     removePhoto,
     retryPhoto,
     gif: gifs.available

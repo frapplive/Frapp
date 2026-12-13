@@ -232,7 +232,7 @@ describe("the Work read (#7420)", () => {
     expect(find(data, "issue-10")?.trackWords).toBe("Plan done, Yes done, Build done, PR done, Checks now, Merged ahead");
   });
 
-  it("sorts rows into Running, Up next (numbered in queue order), Needs you and Done today, folded (#7646)", () => {
+  it("sorts rows into Needs you, Running, Up next (numbered in queue order) and Done today, folded (#7646, #7778)", () => {
     const data = workData(
       input({
         cards: [card(7, 1)],
@@ -249,9 +249,9 @@ describe("the Work read (#7420)", () => {
     expect(sectionOf(data, "up_next").map((one) => one.place)).toEqual([1, 2]);
     expect(keys(data, "done")).toEqual(["pull-43"]);
     expect(data.sections.map((one) => [one.key, one.title, one.folded])).toEqual([
+      ["needs_you", "Needs you", false],
       ["running", "Running", false],
       ["up_next", "Up next", false],
-      ["needs_you", "Needs you", false],
       ["done", "Done today", true],
     ]);
     expect(find(data, "pull-43")).toMatchObject({ symbol: "pr_merged", word: "Merged", button: null });
@@ -355,7 +355,7 @@ describe("the Stitch section (#7758)", () => {
         },
       }),
     );
-    expect(data.sections.map((one) => one.key)).toEqual(["running", "up_next", "needs_you", "stitch", "done"]);
+    expect(data.sections.map((one) => one.key)).toEqual(["needs_you", "running", "up_next", "stitch", "done"]);
     expect(keys(data, "stitch")).toEqual(["stitch-70"]);
     expect(data.sections.flatMap((one) => one.rows).filter((one) => one.number === 70).map((one) => one.key)).toEqual(["stitch-70"]);
     expect(find(data, "stitch-70")).toMatchObject({ word: "Reviewing", button: null, lane: { word: "Core" } });

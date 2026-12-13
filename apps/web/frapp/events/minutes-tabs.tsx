@@ -8,6 +8,8 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  ListChecks,
+  Pencil,
   Trash2,
 } from "lucide-react";
 import { useMemberDisplayNames } from "@repo/hooks";
@@ -44,17 +46,23 @@ import {
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
   MINUTES_DRAFT_COPY,
+  MEETING_TELL_MESSAGE_MAX_LENGTH,
   eventWebHref,
   moreLabel,
   withActionItemWho,
+  withTellMessage,
+  withTellRecipient,
+  withoutTell,
   type MeetingActionItem,
   type MinutesDraftTaskRow,
+  type MinutesDraftTellRow,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
+import { TextField } from "../ui/field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { TaskCircle } from "../ui/day-list";
@@ -67,6 +75,7 @@ import { Choice, Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { ActionItemWhoChip } from "./action-item-who";
+import { TellRecipientChip } from "./tell-recipient";
 
 export { minutesTabsShown };
 
@@ -480,9 +489,11 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 }
 
 /**
- * A draft's Tasks (R7Draft): Has someone, what becomes a task when it
- * posts, then Nobody named, what stays in the minutes; three of each, then
- * Show all. Each row's who and date are chips, and ⋯ removes it. Every
+ * A draft's Tasks (R7Draft): To tell, the messages Post sends first (#7531),
+ * then Has someone, what becomes a task when it posts, then Nobody named,
+ * what stays in the minutes; three of each, then Show all. A To tell row's
+ * recipient is a chip, and its ⋯ edits the message, makes it a task or
+ * removes it; a task row's who and date are chips, and ⋯ removes it. Every
  * change is the draft's own edit, which saves itself as the editor does.
  */
 function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
@@ -504,6 +515,21 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
   if (tasks.total === 0) return <EmptyLine>{copy.none}</EmptyLine>;
   return (
     <>
+      {tasks.tell.length > 0 ? (
+        <CutSection
+          title={copy.toTell}
+          count={`${tasks.tell.length} · ${copy.sentWhenPosts}`}
+          rows={tasks.tell}
+          shown={MINUTES_TASKS_SHOWN}
+          render={(row) => (
+            <DraftTellRow
+              key={row.index}
+              row={row}
+              onChange={(next) => change(row.index, next)}
+            />
+          )}
+        />
+      ) : null}
       {tasks.named.length > 0 ? (
         <CutSection
           title={copy.hasSomeone}
@@ -572,6 +598,105 @@ function DraftTaskRow({
         </span>
       }
     />
+  );
+}
+
+/**
+ * An action item that only tells someone (#7531): its message, then who it
+ * goes to as a chip. ⋯ edits the message in place (Enter or Save keeps it,
+ * Escape or Cancel leaves it), makes it a task, or removes it.
+ */
+function DraftTellRow({
+  row,
+  onChange,
+}: {
+  row: MinutesDraftTellRow;
+  onChange: (next: (item: MeetingActionItem) => MeetingActionItem | null) => void;
+}) {
+  const copy = MINUTES_DRAFT_COPY;
+  const [editing, setEditing] = useState<string | null>(null);
+  const save = () => {
+    if (editing === null || !editing.trim()) return;
+    onChange((item) => withTellMessage(item, editing));
+    setEditing(null);
+  };
+  if (editing !== null) {
+    return (
+      <div
+        role="listitem"
+        className="fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5 fr:first:border-t-0"
+      >
+        <TextField
+          size="base"
+          aria-label={copy.message}
+          maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
+          value={editing}
+          autoFocus
+          onChange={(event) => setEditing(event.target.value)}
+          onKeyDown={(event) => {
+            // Enter that ends an IME composition picks the word, not Save.
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              save();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setEditing(null);
+            }
+          }}
+        />
+        <span className="fr:flex fr:justify-end fr:gap-2">
+          <Button size="small" onClick={() => setEditing(null)}>
+            {copy.cancelEdit}
+          </Button>
+          <Button
+            size="small"
+            variant="main"
+            unmet={editing.trim() ? null : copy.messageNeeded}
+            onClick={save}
+          >
+            {copy.saveMessage}
+          </Button>
+        </span>
+      </div>
+    );
+  }
+  const entries: MenuEntry[] = [
+    {
+      label: copy.editMessage,
+      icon: <Pencil />,
+      onSelect: () => setEditing(row.message),
+    },
+    {
+      label: copy.makeTask,
+      icon: <ListChecks />,
+      onSelect: () => onChange(withoutTell),
+    },
+    {
+      label: copy.remove,
+      icon: <Trash2 />,
+      danger: true,
+      onSelect: () => onChange(() => null),
+    },
+  ];
+  // The row's own frame, not `Row`: its meta line truncates, which would
+  // clip the chip's focus ring (as the phone's draft rows stack theirs).
+  return (
+    <div
+      role="listitem"
+      className="fr:flex fr:min-h-row fr:items-start fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:py-2.5 fr:first:border-t-0"
+    >
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:gap-1.5">
+        <span className="fr:text-body fr:text-text">{row.message}</span>
+        <TellRecipientChip
+          row={row}
+          onPick={(to) => onChange((item) => withTellRecipient(item, to))}
+        />
+        {row.note ? (
+          <span className="fr:text-meta fr:text-text-muted">{row.note}</span>
+        ) : null}
+      </div>
+      <MoreMenu size="small" label={moreLabel(row.message)} entries={entries} />
+    </div>
   );
 }
 

@@ -14,7 +14,8 @@
 import { candidateRegistry } from '../bake-off/candidate-registry';
 import { findCandidate } from '../bake-off/candidates';
 import { SCRIPTED_ASK_REPLIES, createAskAgent } from './ask-agent';
-import { registerAgentUnderTest } from './registry';
+import { createLoopAgent } from './loop-agent';
+import { registerAgentUnderTest, registerLoopAgentUnderTest } from './registry';
 
 process.env.AI_ENABLED = 'true';
 if (!process.env.AI_EVALS_AGENT_MODULE) {
@@ -25,7 +26,11 @@ if (!process.env.AI_EVALS_AGENT_MODULE) {
     registerAgentUnderTest(
       createAskAgent({ registry, name: `Ask + ${candidate.model}` }),
     );
+    registerLoopAgentUnderTest(
+      createLoopAgent({ registry, name: `Ask loop + ${candidate.model}` }),
+    );
   } else {
     registerAgentUnderTest(createAskAgent());
+    registerLoopAgentUnderTest(createLoopAgent());
   }
 }

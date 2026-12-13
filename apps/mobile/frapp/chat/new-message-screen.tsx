@@ -62,6 +62,9 @@ import { ConversationFrame } from "./screen-channel";
 /** How many conversations sit over the people: they come first, not instead. */
 const CONVERSATIONS_SHOWN = 3;
 
+/** Dictation in a new message: words for a direct conversation, never tidied. */
+const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
+
 /**
  * A new message on the phone (#6989, step 4e2 of #6851; the phone's half of
  * R15Messages, "A new message"), pushed over Messages from its pencil: who
@@ -443,6 +446,9 @@ export function NewMessageScreen() {
           hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
           needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
           busy={starting}
+          // A new message starts a direct conversation, whose words Frapp
+          // Intelligence never reads: dictated, never tidied (#5826).
+          dictation={NEW_MESSAGE_DICTATION}
         />
       </KeyboardAvoidingArea>
     </ConversationFrame>

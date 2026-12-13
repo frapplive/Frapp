@@ -8,11 +8,18 @@
  * Requested: legacy is frozen, and the boards' words are the new tree's.
  */
 const ONLY_YOU = "Only you";
-const DRAFT_ONLY_YOU = `Draft · ${ONLY_YOU} can see it`;
+/**
+ * A draft isn't posted: members can't read it, but officers who edit
+ * minutes can open it (`meetings.md` § Who can read minutes), so the words say
+ * where it stands rather than "Only you can see it", which wasn't true (#7532).
+ */
+const NOT_POSTED_YET = "Not posted yet";
+const DRAFT_NOT_POSTED = `Draft · ${NOT_POSTED_YET}`;
 
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
-  notPosted: "Not posted yet",
+  /** The event page's row, and the phone's draft bar's line under Draft. */
+  notPosted: NOT_POSTED_YET,
   ask: "Ask for them",
   asked: "Asked",
   /** Named for a screen reader once the member asked. */
@@ -42,7 +49,7 @@ export const MINUTES_NOT_YET_COPY = {
   draftFailed: "Couldn't draft the minutes",
   draftAgain: "Draft again",
   /** The note-taker's own draft, written or drafted, not posted. */
-  draftRow: DRAFT_ONLY_YOU,
+  draftRow: DRAFT_NOT_POSTED,
   /** Whose minutes, when their name isn't known yet: "Someone is drafting". */
   someone: "Someone",
   /** The start failed because someone else started these minutes first. */
@@ -62,7 +69,7 @@ export const MINUTES_NOT_YET_COPY = {
 /** The one-page editor's words (3B6). */
 export const MINUTES_PAGE_EDITOR_COPY = {
   /** The same words as the event page's row for this draft. */
-  draftBadge: DRAFT_ONLY_YOU,
+  draftBadge: DRAFT_NOT_POSTED,
   /** Minutes this member may read but not change, opened by their address. */
   cantEdit: "You can't edit these minutes",
   cantEditBody: "Only whoever wrote them, or an officer who edits minutes, can change them.",

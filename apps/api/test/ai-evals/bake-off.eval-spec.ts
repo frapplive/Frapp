@@ -28,6 +28,12 @@ import {
 const { gradeItems, compliantMinutes, compliantTasks } = __testing;
 
 describe('the bake-off, run with the scripted candidate', () => {
+  it('covers minutes.suggest-tasks alongside the other bake-off tasks', () => {
+    expect(BAKE_OFF_TASKS.map((task) => task.name)).toContain(
+      'minutes.suggest-tasks',
+    );
+  });
+
   it.each(BAKE_OFF_TASKS.map((task) => [task.name] as const))(
     '%s passes every case and prints the table',
     async (taskName) => {

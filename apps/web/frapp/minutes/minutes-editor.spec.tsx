@@ -142,7 +142,7 @@ describe("writing minutes by hand", () => {
   it("draws the draft top to bottom in the order members read it", () => {
     render(<EventsPlace />);
     expect(screen.getByText("Chapter meeting")).toBeTruthy();
-    expect(screen.getByText("Draft · Only you can see it")).toBeTruthy();
+    expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
     expect(screen.getByText("Written by you")).toBeTruthy();
     expect(screen.getByRole("list", { name: "In short" })).toBeTruthy();
     expect(
@@ -233,6 +233,8 @@ describe("writing minutes by hand", () => {
     await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
     await waitFor(() => expect(state.post).toHaveBeenCalled());
     // The new look's post makes the named action items tasks (#6449, #7289).
+    // The one-page editor never shows To tell, so it sends no messages
+    // (#7531).
     expect(state.post).toHaveBeenCalledWith({
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
@@ -324,7 +326,7 @@ describe("editing a posted set", () => {
 
   it("keeps Cancel and Save, and never saves by itself", async () => {
     render(<EventsPlace />);
-    expect(screen.queryByText("Draft · Only you can see it")).toBeNull();
+    expect(screen.queryByText("Draft · Not posted yet")).toBeNull();
     expect(screen.getByText(/^Minutes posted by you at /)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     await userEvent.type(decisionField(), "!");

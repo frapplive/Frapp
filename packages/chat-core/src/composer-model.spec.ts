@@ -1,20 +1,107 @@
 import { describe, expect, it } from "vitest";
 import { COMPOSER_WORDS } from "@repo/validation";
 import { COMPOSER_AT_REST, composerModel } from "./composer-model";
-import { COMPOSER_STATES, COMPOSER_STATE_WORDS } from "./composer-states";
+import {
+  COMPOSER_STATE_WORDS,
+  inputFor,
+  statesFor,
+  type ComposerSurface,
+} from "./composer-states";
 
-describe("the composer model against the shared states (#7626)", () => {
-  it.each(COMPOSER_STATES.map((s) => [s.name, s] as const))(
-    "%s",
-    (_name, s) => {
-      const model = composerModel(s.input);
-      expect(model.parts).toEqual(s.expect.parts);
-      expect(model.box).toEqual(s.expect.box);
-      expect(model.send.state).toBe(s.expect.send);
-      expect(model.send.press).toBe(s.expect.press);
-      expect(model.send.glyph).toBe(s.expect.glyph);
-    },
-  );
+describe.each(["web", "phone"] as const satisfies readonly ComposerSurface[])(
+  "the composer model against the shared states on %s (#7626, #7627)",
+  (surface) => {
+    it.each(statesFor(surface).map((s) => [s.name, s] as const))(
+      "%s",
+      (_name, s) => {
+        const model = composerModel(inputFor(s, surface));
+        expect(model.parts).toEqual(s.expect.parts);
+        expect(model.box).toEqual(s.expect.box[surface]);
+        expect(model.shape).toBe(surface === "web" ? "row" : s.expect.shape);
+        expect(model.send.state).toBe(s.expect.send);
+        expect(model.send.press).toBe(s.expect.press);
+        expect(model.send.glyph).toBe(s.expect.glyph);
+      },
+    );
+  },
+);
+
+describe("the composer's shape and its tools (#7627)", () => {
+  const phone = (over: Partial<typeof COMPOSER_AT_REST>) =>
+    composerModel({
+      ...COMPOSER_AT_REST,
+      stacks: true,
+      offers: { mic: true, camera: true },
+      adds: { photos: true, gif: true, forms: 0 },
+      roomLeft: 100,
+      ...over,
+    });
+
+  it("is one row at rest and two while writing, with the plus first under the words", () => {
+    expect(phone({}).shape).toBe("row");
+    expect(phone({}).rows).toBeNull();
+    const writing = phone({ focused: true });
+    expect(writing.shape).toBe("stacked");
+    expect(writing.rows).toEqual({
+      words: ["field"],
+      tools: ["plus", "camera", "mic", "send"],
+    });
+  });
+
+  it("stacks for a reply or staged photos even with the field let go", () => {
+    expect(phone({ target: "reply" }).shape).toBe("stacked");
+    expect(phone({ files: 1 }).shape).toBe("stacked");
+  });
+
+  it("never stacks a shell that doesn't", () => {
+    expect(
+      composerModel({ ...COMPOSER_AT_REST, focused: true, multiline: true })
+        .shape,
+    ).toBe("row");
+  });
+
+  it("hides the camera once anything is written, and with photos not allowed", () => {
+    expect(phone({}).box).toContain("camera");
+    expect(phone({ text: "hi" }).box).not.toContain("camera");
+    expect(
+      phone({ adds: { photos: false, gif: true, forms: 0 } }).box,
+    ).not.toContain("camera");
+    expect(phone({ target: "edit", text: "" }).box).not.toContain("camera");
+    expect(phone({ hold: "h" }).box).not.toContain("camera");
+  });
+
+  it("offers the mic to an edit but not a forward, minutes, or a full field", () => {
+    expect(phone({ target: "edit", text: "x" }).box).toContain("mic");
+    expect(phone({ target: "forward" }).box).not.toContain("mic");
+    expect(phone({ target: "minutes" }).box).not.toContain("mic");
+    expect(phone({ roomLeft: 0 }).box).not.toContain("mic");
+    expect(phone({ canSend: false }).box).not.toContain("mic");
+    // Nothing lands in a field that waits: busy, or an edit or forward out.
+    expect(phone({ busy: true }).box).not.toContain("mic");
+    expect(phone({ target: "edit", sending: "edit" }).box).not.toContain(
+      "mic",
+    );
+    expect(
+      phone({ target: "forward", sending: "forward" }).box,
+    ).not.toContain("mic");
+  });
+
+  it("swaps the box while listening and holds Send while tidying", () => {
+    const listening = phone({ text: "hi", dictation: "listening" });
+    expect(listening.box).toEqual(["cancel", "heard", "done"]);
+    expect(listening.send.press).toBe("wait");
+    expect(listening.adds).toBe(false);
+    const tidying = phone({ text: "hi", dictation: "tidying" });
+    expect(tidying.box).toEqual(["heard", "send"]);
+    expect(tidying.send.state).toBe("off");
+  });
+
+  it("shows a dictation notice or the Original chip over the box, not while dictating", () => {
+    expect(phone({ dictated: true }).parts).toEqual(["dictated", "box"]);
+    expect(phone({ dictated: true, dictation: "listening" }).parts).toEqual([
+      "box",
+    ]);
+  });
 });
 
 describe("the composer model", () => {

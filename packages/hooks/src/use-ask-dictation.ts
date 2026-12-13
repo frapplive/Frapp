@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { useFrappClient } from "./use-frapp-client";
+import { useFrappClientIfAny } from "./use-frapp-client";
 
 /** How long the phone waits for the cleanup before it keeps the raw words. */
 export const ASK_DICTATION_TIMEOUT_MS = 3000;
@@ -15,15 +15,17 @@ export const ASK_DICTATION_TIMEOUT_MS = 3000;
  * `ai.consent.required`, a server error, the caller's abort, or no answer
  * within {@link ASK_DICTATION_TIMEOUT_MS}) resolves `null`, and the caller
  * keeps the raw words in the field. Nothing sends on its own: the member
- * reads, edits and sends.
+ * reads, edits and sends. Outside the API client's provider (a surface
+ * drawn on its own) there is nothing to ask, so it resolves `null` too.
  */
 export function useCleanDictation(): (
   text: string,
   options?: { signal?: AbortSignal },
 ) => Promise<string | null> {
-  const client = useFrappClient();
+  const client = useFrappClientIfAny();
   return useCallback(
     async (text, options) => {
+      if (!client) return null;
       const abort = new AbortController();
       const stop = () => abort.abort();
       const outer = options?.signal;

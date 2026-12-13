@@ -243,7 +243,8 @@ describe("the minutes editor on the phone", () => {
     state.read = read;
     await draw();
     await press(MINUTES_PAGE_EDITOR_COPY.post);
-    expect(read.post).toHaveBeenCalled();
+    // The one-page editor never shows To tell, so it sends none (#7531).
+    expect(read.post).toHaveBeenCalledWith();
     expect(state.toast).toHaveBeenCalledWith({
       line: MINUTES_PAGE_EDITOR_COPY.postedToast,
     });

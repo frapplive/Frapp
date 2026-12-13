@@ -5,7 +5,7 @@ import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
-import { usePaneHeaderNarrow } from "./narrow";
+import { usePaneHeaderFold } from "./narrow";
 import { Picker } from "./picker";
 import { rovingTarget } from "./roving";
 
@@ -185,7 +185,7 @@ function Segments<T extends string>({
  * pass one option, or none, and nothing renders. In a header that has folded
  * to its narrow form, three or more views fold to one picker that shows the
  * current view, so the title keeps its room (rulebook § 2, 11-24); two views
- * stay a switch.
+ * stay a switch until the header folds tight (#7670), and then fold too.
  */
 export function ViewSwitch<T extends string>({
   views,
@@ -203,9 +203,9 @@ export function ViewSwitch<T extends string>({
   size?: SegmentSize;
   className?: string;
 }) {
-  const narrow = usePaneHeaderNarrow();
+  const fold = usePaneHeaderFold();
   if (views.length < 2) return null;
-  if (narrow && views.length > 2) {
+  if (fold === "tight" || (fold === "narrow" && views.length > 2)) {
     return (
       <Picker
         label={label}

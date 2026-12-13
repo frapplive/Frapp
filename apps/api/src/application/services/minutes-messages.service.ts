@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
+  MINUTES_MESSAGES_PER_POST_MAX,
+  meetingTellIsReady,
   readMeetingContent,
   type MeetingActionItem,
   type MeetingActionItemTell,
@@ -19,12 +21,8 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { ChatService } from './chat.service';
 import { isRefusal } from '#domain/errors/domain-error';
 
-/**
- * The most messages one post sends. A chapter meeting's news rarely runs
- * past a handful; the rest of a longer list stay ordinary items, so one
- * request can't send a member's name across the chapter at once.
- */
-export const MINUTES_MESSAGES_PER_POST_MAX = 20;
+/** The cap lives in `@repo/validation`, which the draft's Tasks tab reads too. */
+export { MINUTES_MESSAGES_PER_POST_MAX };
 
 /**
  * How long a claim with no message counts as sending. A claim left from a
@@ -206,9 +204,6 @@ export function tellItems(items: readonly MeetingActionItem[]): {
   tell: MeetingActionItemTell;
 }[] {
   return keyedActionItems(items, (item) =>
-    item.tell?.message.trim() &&
-    (item.tell.to_user_id || item.tell.to_channel_id)
-      ? item.tell
-      : null,
+    meetingTellIsReady(item.tell) ? item.tell : null,
   ).map(({ key, item, value }) => ({ key, item, tell: value }));
 }

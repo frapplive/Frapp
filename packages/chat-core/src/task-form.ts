@@ -6,6 +6,7 @@ import {
   splitDueEntry,
 } from "@repo/formatting";
 import {
+  MINUTES_DRAFT_COPY,
   noTaskRepeatDraft,
   TASK_PEOPLE_MAX,
   TASK_REPEAT_NEEDS_DUE_DATE,
@@ -39,6 +40,12 @@ export interface TaskFormDraft {
   title: string;
   /** Who it's for, in the order picked. Each gets their own copy. */
   assigneeIds: string[];
+  /**
+   * Everyone the meeting invites, kept from a suggested task whose minutes
+   * said so (`meeting_invited`, #7533): read at accept time, so the form
+   * sends no who while it is kept. Picking anyone replaces it.
+   */
+  audience: TaskFormAudience;
   /** `YYYY-MM-DD`, or `null` for no due date (#5761). */
   due: string | null;
   /** `HH:MM`, or `null` for due by the end of the day. */
@@ -50,6 +57,9 @@ export interface TaskFormDraft {
   description: string;
 }
 
+/** A who the form holds in place of people: everyone the meeting invites. */
+export type TaskFormAudience = "invited" | null;
+
 /** A new task's draft: for whoever the plus or the page already names. */
 export function taskFormDraftFrom(
   prefill: Partial<Pick<TaskFormDraft, "title" | "assigneeIds" | "due">> = {},
@@ -57,6 +67,7 @@ export function taskFormDraftFrom(
   return {
     title: prefill.title ?? "",
     assigneeIds: prefill.assigneeIds ?? [],
+    audience: null,
     due: prefill.due ?? null,
     dueTime: null,
     repeat: noTaskRepeatDraft(),
@@ -89,6 +100,7 @@ export function taskFormDraftOf(task: TaskFormStored): TaskFormDraft {
   return {
     title: task.title,
     assigneeIds: task.assignee_id ? [task.assignee_id] : [],
+    audience: null,
     due: dueDate || null,
     dueTime: dueDate ? (dueTime ?? null) : null,
     repeat: taskRepeatDraftFromRule(task.recurrence_rule),
@@ -102,12 +114,15 @@ export function taskFormDraftOf(task: TaskFormStored): TaskFormDraft {
  * A suggested task as Change before creating opens it: from minutes
  * (3B7) or an Ask card (#7367), whose repeat, points and proof the form
  * opens set (#6692), so Create task never makes something the card
- * wouldn't. Who is the people the card named.
+ * wouldn't. Who is the people the card named, or everyone the meeting
+ * invites (#7533).
  */
 export interface TaskFormSeed {
   title: string;
   description: string | null;
   assigneeIds: string[];
+  /** `"invited"` for a `meeting_invited` suggestion: Everyone invited. */
+  audience?: TaskFormAudience;
   /** `YYYY-MM-DD`, or `null` for none. */
   due: string | null;
   dueAt?: string | null;
@@ -130,6 +145,8 @@ export function taskFormDraftOfSeed(seed: TaskFormSeed): TaskFormDraft {
       recurrence_rule: seed.recurrenceRule ?? null,
     }),
     assigneeIds: [...seed.assigneeIds],
+    // Everyone invited stands in for people, never beside them.
+    audience: seed.assigneeIds.length > 0 ? null : (seed.audience ?? null),
   };
 }
 
@@ -139,13 +156,30 @@ function dueEntryOf(draft: Pick<TaskFormDraft, "due" | "dueTime">): string {
   return draft.dueTime ? `${draft.due}T${draft.dueTime}` : draft.due;
 }
 
-/** A person added from People's Add; someone already there stays once. */
+/**
+ * A person added from People's Add; someone already there stays once. A
+ * pick replaces Everyone invited (#7533), as a pick on the card does.
+ */
 export function withTaskFormPerson(
   draft: TaskFormDraft,
   userId: string,
 ): TaskFormDraft {
   if (draft.assigneeIds.includes(userId)) return draft;
-  return { ...draft, assigneeIds: [...draft.assigneeIds, userId] };
+  return {
+    ...draft,
+    assigneeIds: [...draft.assigneeIds, userId],
+    audience: null,
+  };
+}
+
+/** Everyone invited's chip ×: People asks for who again. */
+export function withoutTaskFormAudience(draft: TaskFormDraft): TaskFormDraft {
+  return { ...draft, audience: null };
+}
+
+/** Whether People holds anyone: picked people, or Everyone invited. */
+function hasWho(draft: Pick<TaskFormDraft, "assigneeIds" | "audience">) {
+  return draft.assigneeIds.length > 0 || draft.audience === "invited";
 }
 
 /** A person's chip ×. */
@@ -195,7 +229,7 @@ export const TASK_FORM_WORDS = {
  * New event says of Create. The rest is said when it is pressed.
  */
 export function taskFormReady(draft: TaskFormDraft): boolean {
-  return draft.title.trim() !== "" && draft.assigneeIds.length > 0;
+  return draft.title.trim() !== "" && hasWho(draft);
 }
 
 /** Which row a problem belongs under. */
@@ -247,7 +281,7 @@ function checkShared(
       problem: TASK_FORM_WORDS.titleTooLong,
     };
   }
-  if (draft.assigneeIds.length === 0) {
+  if (!hasWho(draft)) {
     return {
       ok: false,
       field: "people",
@@ -278,7 +312,8 @@ function checkShared(
   const entry = dueEntryOf(draft);
   let rule: string | null = null;
   if (draft.repeat.preset !== "NONE") {
-    if (draft.assigneeIds.length > 1) {
+    // Everyone invited is a copy each, as several people are.
+    if (draft.assigneeIds.length > 1 || draft.audience === "invited") {
       return {
         ok: false,
         field: "repeat",
@@ -319,9 +354,12 @@ export function checkTaskForm(
   if (!checked.ok) return checked;
   const { title, dueFields, rule, points } = checked.value;
   const body: TaskFormBody = { title, ...dueFields };
-  // One person's task is theirs alone; several get a copy each.
-  if (draft.assigneeIds.length === 1) body.assignee_id = draft.assigneeIds[0];
-  else body.assignee_ids = [...draft.assigneeIds];
+  // One person's task is theirs alone; several get a copy each. Everyone
+  // invited sends no who: the suggestion's accept keeps the minutes' own.
+  if (draft.audience !== "invited") {
+    if (draft.assigneeIds.length === 1) body.assignee_id = draft.assigneeIds[0];
+    else body.assignee_ids = [...draft.assigneeIds];
+  }
   if (rule) body.recurrence_rule = rule;
   if (draft.proof !== "none") body.proof_kind = draft.proof;
   if (points > 0) body.point_reward = points;
@@ -414,6 +452,8 @@ export const TASK_FORM_LABELS = {
   people: "People",
   addPeople: "Add",
   removePerson: (name: string) => `Remove ${name}`,
+  /** People's chip for a suggested task's meeting invitees (#7533). */
+  everyoneInvited: MINUTES_DRAFT_COPY.everyoneInvited,
   due: "Due",
   addDue: "Add a day",
   clearDue: "Take off the due day",

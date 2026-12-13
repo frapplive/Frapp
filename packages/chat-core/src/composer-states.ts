@@ -3,6 +3,7 @@ import {
   type ComposerBoxPart,
   type ComposerInput,
   type ComposerPart,
+  type ComposerShape,
   type SendPress,
 } from "./composer-model";
 import type { ComposerTarget } from "./composer-target";
@@ -21,25 +22,63 @@ import type { ComposerTarget } from "./composer-target";
  * The expectations are written out, not computed by the model, so the
  * model can't drift either. Every state offers the plus a photo picker and
  * a GIF picker; a shell gives its own composer whatever that takes.
+ *
+ * Since #7627 the two shells differ where Paul asked them to: the phone's
+ * box stacks into two rows while the member writes and offers the camera
+ * and the mic, and web's stays one row with neither. So the box and its
+ * shape are written out per surface, and `inputFor` adds what a surface
+ * offers to a state's input. A state only one surface can reach (the phone
+ * listening) names it in `only`.
  */
+export type ComposerSurface = "web" | "phone";
+
+/** What each surface's shell hands the model, whatever the state. */
+export const COMPOSER_SURFACES: Record<
+  ComposerSurface,
+  Pick<ComposerInput, "stacks" | "offers">
+> = {
+  web: { stacks: false, offers: { mic: false, camera: false } },
+  phone: { stacks: true, offers: { mic: true, camera: true } },
+};
+
 export type ComposerState = {
   name: string;
-  /** What differs from `COMPOSER_AT_REST`. */
+  /** What differs from `COMPOSER_AT_REST`, but for what the surface offers. */
   input: ComposerInput;
+  /** The one surface that can reach this state, if only one can. */
+  only?: ComposerSurface;
   expect: {
     parts: readonly ComposerPart[];
-    box: readonly ComposerBoxPart[];
+    /** The box's parts start to end on each surface (stacked: the field first). */
+    box: Record<ComposerSurface, readonly ComposerBoxPart[]>;
+    /** The phone's shape; web's is always one row. */
+    shape: ComposerShape;
     send: "ready" | "off";
     press: SendPress;
     glyph: "send" | "save";
   };
 };
 
+/** A state's input as `surface`'s shell would hand it to the model. */
+export function inputFor(
+  s: ComposerState,
+  surface: ComposerSurface,
+): ComposerInput {
+  return { ...s.input, ...COMPOSER_SURFACES[surface] };
+}
+
+/** The states `surface`'s shell can be drawn in. */
+export function statesFor(surface: ComposerSurface): readonly ComposerState[] {
+  return COMPOSER_STATES.filter((s) => !s.only || s.only === surface);
+}
+
 const OFFERS = { photos: true, gif: true, forms: 0 } as const;
 
 /** The words a state types, holds or needs: no member's name. */
 export const COMPOSER_STATE_WORDS = {
   typed: "Rides at six?",
+  /** Two lines, for the field that has grown past one. */
+  long: "Rides at six?\nMeet at the front steps.",
   edited: "Rides at seven?",
   replyName: "Alex",
   forwardName: "Sam",
@@ -108,21 +147,27 @@ function state(
   name: string,
   input: Partial<ComposerInput>,
   expect: ComposerState["expect"],
+  only?: ComposerSurface,
 ): ComposerState {
   return {
     name,
-    input: { ...COMPOSER_AT_REST, adds: OFFERS, ...input },
+    input: { ...COMPOSER_AT_REST, adds: OFFERS, roomLeft: 100, ...input },
+    ...(only ? { only } : {}),
     expect,
   };
 }
 
 export const COMPOSER_STATES: readonly ComposerState[] = [
   state(
-    "empty",
+    "at rest",
     {},
     {
       parts: ["box"],
-      box: ["plus", "field", "send"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["plus", "field", "camera", "mic", "send"],
+      },
+      shape: "row",
       send: "off",
       press: "say",
       glyph: "send",
@@ -133,7 +178,41 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.typed },
     {
       parts: ["box"],
-      box: ["plus", "field", "send"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
+      },
+      shape: "row",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "focused",
+    { text: W.typed, focused: true },
+    {
+      parts: ["box"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "more than one line",
+    { text: W.long, multiline: true },
+    {
+      parts: ["box"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -144,7 +223,11 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.typed, files: 1, uploading: true },
     {
       parts: ["staged", "box"],
-      box: ["plus", "field", "send"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["field", "plus", "mic", "send"],
+      },
+      shape: "stacked",
       send: "off",
       press: "say",
       glyph: "send",
@@ -155,7 +238,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.edited, target: "edit" },
     {
       parts: ["target", "box"],
-      box: ["field", "send"],
+      box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
+      shape: "stacked",
       send: "ready",
       press: "send",
       glyph: "save",
@@ -166,7 +250,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     { target: "forward" },
     {
       parts: ["target", "box"],
-      box: ["field", "send"],
+      box: { web: ["field", "send"], phone: ["field", "send"] },
+      shape: "stacked",
       send: "ready",
       press: "send",
       glyph: "send",
@@ -177,7 +262,8 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.typed, hold: W.hold },
     {
       parts: ["status", "box"],
-      box: ["field", "send"],
+      box: { web: ["field", "send"], phone: ["field", "mic", "send"] },
+      shape: "row",
       send: "off",
       press: "wait",
       glyph: "send",
@@ -188,10 +274,27 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
     { text: W.typed, needs: W.needs },
     {
       parts: ["box"],
-      box: ["plus", "field", "send"],
+      box: {
+        web: ["plus", "field", "send"],
+        phone: ["plus", "field", "mic", "send"],
+      },
+      shape: "row",
       send: "off",
       press: "needs",
       glyph: "send",
     },
+  ),
+  state(
+    "listening",
+    { text: W.typed, focused: true, dictation: "listening" },
+    {
+      parts: ["box"],
+      box: { web: [], phone: ["cancel", "heard", "done"] },
+      shape: "row",
+      send: "off",
+      press: "wait",
+      glyph: "send",
+    },
+    "phone",
   ),
 ];

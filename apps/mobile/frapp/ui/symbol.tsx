@@ -86,6 +86,8 @@ const GLYPH = {
   edit: "edit-2",
   compose: "edit",
   camera: "camera",
+  /** Dictation in the composer (#7628). */
+  mic: "mic",
   reply: "corner-up-left",
   forward: "corner-up-right",
   copy: "copy",
@@ -99,6 +101,8 @@ const GLYPH = {
   thread: "message-square",
   /** A video link's play button (web's Lucide `play`). */
   play: "play",
+  /** Pause what is playing (a kept recording's play row, #7569). */
+  pause: "pause",
   react: "smile",
 
   // The emoji picker's sections (web's are Lucide's of the same meaning).

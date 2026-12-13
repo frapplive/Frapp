@@ -9,6 +9,8 @@ import {
   filterForwardDestinations,
   forwardDestinations,
   type ForwardDestination,
+  type ForwardPeopleRead,
+  type ForwardPerson,
   type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
 import { selectionHaptic } from "@/lib/haptics";
@@ -44,6 +46,8 @@ export function ForwardPicker({
   onPick,
   onClose,
   title = FORWARD_SHEET_TITLE,
+  people,
+  peopleRead,
 }: {
   open: boolean;
   viewerId: string | null;
@@ -55,6 +59,17 @@ export function ForwardPicker({
   /** The conversation picked. The picker closes itself. */
   onPick: (destination: ForwardDestination) => void;
   onClose: () => void;
+  /**
+   * Members to offer in place of the one-to-one conversations, so one with
+   * no conversation yet can be picked: a draft's To tell (#7531). The pick
+   * is then that member (`destination.userId`).
+   */
+  people?: readonly ForwardPerson[];
+  /**
+   * Where `people` stand: while they load or fail to, the picker says so,
+   * as it does for the conversations.
+   */
+  peopleRead?: ForwardPeopleRead;
 }) {
   return (
     // The sheet draws nothing while closed, so each opening starts with an
@@ -62,6 +77,8 @@ export function ForwardPicker({
     <Sheet open={open} onClose={onClose} title={title}>
       <Destinations
         viewerId={viewerId}
+        people={people}
+        peopleRead={peopleRead}
         onPick={(destination) => {
           onClose();
           onPick(destination);
@@ -73,9 +90,13 @@ export function ForwardPicker({
 
 function Destinations({
   viewerId,
+  people,
+  peopleRead,
   onPick,
 }: {
   viewerId: string | null;
+  people?: readonly ForwardPerson[];
+  peopleRead?: ForwardPeopleRead;
   onPick: (destination: ForwardDestination) => void;
 }) {
   const channels = useChannels();
@@ -89,8 +110,9 @@ function Destinations({
           : [],
         viewerId,
         names,
+        people,
       ),
-    [channels.data, viewerId, names],
+    [channels.data, viewerId, names, people],
   );
   const shown = useMemo(
     () => filterForwardDestinations(destinations, query),
@@ -98,9 +120,11 @@ function Destinations({
   );
   // A list that couldn't be read is said as that, with a way to read it
   // again, never as nowhere to post.
-  const failed = channels.isError && !Array.isArray(channels.data);
+  const channelsFailed = channels.isError && !Array.isArray(channels.data);
+  const peopleFailed = !channelsFailed && !!peopleRead?.failed;
+  const failed = channelsFailed || peopleFailed;
   const empty =
-    channels.isPending || failed
+    channels.isPending || peopleRead?.loading || failed
       ? null
       : destinations.length === 0
         ? FORWARD_NO_DESTINATIONS
@@ -123,9 +147,17 @@ function Destinations({
         {failed ? (
           <View style={styles.inset}>
             <ErrorCard
-              error={channels.error}
-              retrying={channels.isFetching}
-              onRetry={() => void channels.refetch()}
+              {...(peopleFailed
+                ? {
+                    error: peopleRead?.error,
+                    retrying: peopleRead?.retrying,
+                    onRetry: peopleRead?.retry,
+                  }
+                : {
+                    error: channels.error,
+                    retrying: channels.isFetching,
+                    onRetry: () => void channels.refetch(),
+                  })}
             />
           </View>
         ) : empty ? (

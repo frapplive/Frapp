@@ -87,7 +87,7 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  *
  * The author's own draft is reviewed under the same tabs (3B7, #7289;
  * R7Phones 8): the head says Draft and when it last saved, the bar says
- * "Draft · Only you can see it" with Post minutes, which makes the named
+ * "Draft · Not posted yet" with Post minutes, which makes the named
  * action items tasks as it posts and lands on Tasks, and Edit minutes in
  * the ⋯ opens the one-page editor. A posted meeting's suggested-task card's
  * Change before creating opens the task form over this screen.
@@ -223,7 +223,7 @@ export function EventScreen({
                 : MINUTES_DRAFT_COPY.post,
               pending: draft.editor.posting,
               onPress: () =>
-                void draft.editor.post().then((posted) => {
+                void draft.editor.post({ sendMessages: true }).then((posted) => {
                   if (!posted) return;
                   toast({ line: MINUTES_DRAFT_COPY.postedToast });
                   setTab("tasks");

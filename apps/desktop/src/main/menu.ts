@@ -1,6 +1,6 @@
 import { app, Menu, type MenuItemConstructorOptions, type WebContents } from "electron";
 import { historyAccelerators, stepHistory } from "../shared/history";
-import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
+import { loadCloseChoice, loadKeepOnTaskbar, saveCloseChoice, saveKeepOnTaskbar } from "./close-choice-store";
 
 /**
  * The application menu. macOS needs one for Copy, Paste and Undo to work at
@@ -18,6 +18,8 @@ export function installAppMenu(options: {
    */
   appContents: () => WebContents | null;
   onChange: () => void;
+  /** Moves a window already put away after "Keep on the taskbar when closed" changes. */
+  onAwayModeChange: () => void;
   /** The self-update rows (`updater.ts`); none where the build doesn't update. */
   updateItems: () => MenuItemConstructorOptions[];
 }): void {
@@ -25,9 +27,7 @@ export function installAppMenu(options: {
   const updateItems = options.updateItems();
   const updates: MenuItemConstructorOptions[] =
     updateItems.length > 0 ? [...updateItems, { type: "separator" }] : [];
-  const settingItems = [openAtLoginItem(options.onChange), quitOnCloseItem(options.onChange)].filter(
-    (item) => item !== null,
-  );
+  const settingItems = startAndCloseItems(options.onChange, options.onAwayModeChange);
   const login: MenuItemConstructorOptions[] =
     settingItems.length > 0 ? [...settingItems, { type: "separator" }] : [];
   const keys = historyAccelerators(process.platform);
@@ -145,4 +145,40 @@ export function quitOnCloseItem(onChange: () => void): MenuItemConstructorOption
       onChange();
     },
   };
+}
+
+/**
+ * "Keep on the taskbar when closed" (#7808): Windows only. Off, a kept-running
+ * window hides in the tray by the clock; on, it minimizes to the taskbar, where
+ * Windows draws the unread bubble (`awayMode`). Greyed while the X quits,
+ * since there it does nothing.
+ */
+export function keepOnTaskbarItem(
+  onChange: () => void,
+  onAwayModeChange: () => void,
+): MenuItemConstructorOptions | null {
+  if (process.platform !== "win32") return null;
+  return {
+    label: "Keep on the taskbar when closed",
+    type: "checkbox",
+    checked: loadKeepOnTaskbar(),
+    enabled: loadCloseChoice() !== "quit",
+    click: (item) => {
+      saveKeepOnTaskbar(item.checked);
+      onChange();
+      onAwayModeChange();
+    },
+  };
+}
+
+/** The start and close switches this system has, in the order both the File and tray menus show them. */
+export function startAndCloseItems(
+  onChange: () => void,
+  onAwayModeChange: () => void,
+): MenuItemConstructorOptions[] {
+  return [
+    openAtLoginItem(onChange),
+    quitOnCloseItem(onChange),
+    keepOnTaskbarItem(onChange, onAwayModeChange),
+  ].filter((item) => item !== null);
 }

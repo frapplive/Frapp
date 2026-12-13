@@ -57,7 +57,7 @@ import {
 } from '../../../src/infrastructure/ai/scripted-language-model';
 import { createEvalCorpus } from './eval-corpus';
 import { createEvalGateway } from './eval-gateway';
-import { scriptedAskModel } from './scripted-model';
+import { scriptedAskModel, scriptedLoopAgentModel } from './scripted-model';
 import type {
   AgentAnswer,
   AgentInvocation,
@@ -87,10 +87,11 @@ export function scriptedAskPlanner(
   return { text: JSON.stringify({ tools }), object: { tools } };
 }
 
-/** The two scripts Ask's two model calls run on. */
+/** The scripts Ask's model calls run on (one-shot and agent loop). */
 export const SCRIPTED_ASK_REPLIES = {
   'ask.answer': scriptedAskModel,
   'ask.plan': scriptedAskPlanner,
+  'ask.agent': scriptedLoopAgentModel,
 };
 
 /** The scripted registry the suite runs on every build. */
