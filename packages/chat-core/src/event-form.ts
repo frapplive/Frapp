@@ -152,6 +152,51 @@ export function eventFormDraftFrom(
   };
 }
 
+/**
+ * New event opened already filled in (#6335, #7590): a Find a time's
+ * Schedule hands it the card's title and details and one proposed time.
+ * Kept under its own `key`, so it never takes the plus's or Calendar's
+ * draft, and posting its card to `channelId` when the event can carry one,
+ * as an event made from that conversation's plus does.
+ */
+export interface EventFormTemplate {
+  key: string;
+  draft: EventFormDraft;
+  /** The conversation whose card the event posts, or `null` for none. */
+  channelId: string | null;
+}
+
+/**
+ * A new event's draft for a known start and end (ISO instants), read on
+ * this device's clock as the form shows them, with the day it ends: a time
+ * past midnight ends the next day, as today's editor allows.
+ */
+export function eventFormDraftOfTimes(
+  times: {
+    name: string;
+    description: string;
+    startsAt: string;
+    endsAt: string;
+  },
+  now: Date = new Date(),
+): EventFormDraft {
+  const start = new Date(times.startsAt);
+  const end = new Date(times.endsAt);
+  return {
+    ...eventFormDraftFrom(
+      {
+        name: times.name,
+        description: times.description,
+        date: localIsoDate(start),
+        startTime: localClock(start),
+        endTime: localClock(end),
+      },
+      now,
+    ),
+    endDate: localIsoDate(end),
+  };
+}
+
 const invited = (status: EventAttendanceStatus) => status !== "not_invited";
 
 /**

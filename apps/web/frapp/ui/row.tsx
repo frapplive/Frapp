@@ -212,8 +212,9 @@ export function Row({
 }
 
 type RadioGroupState = {
-  value: string;
+  value: string | null;
   onChange: (value: string) => void;
+  disabled: boolean;
 };
 
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
@@ -231,19 +232,24 @@ const RadioGroupContext = createContext<RadioGroupState | null>(null);
  * the focus only. A key held with a modifier is the browser's (Alt and Left
  * is Back).
  *
- * `value` is one of its rows' values: that row is the Tab stop.
+ * `value` is one of its rows' values: that row is the Tab stop. `null`
+ * while nothing is picked yet (a form's question not answered), when every
+ * row is a Tab stop until one is. `disabled` shows the pick without letting
+ * it change: a closed form's answers.
  */
 export function RadioGroup<T extends string>({
   label,
   value,
   onChange,
   arrowsPick = true,
+  disabled = false,
   className,
   children,
 }: {
   /** What is being picked, for a screen reader: "Corners and spacing". */
   label: string;
-  value: T;
+  value: T | null;
+  disabled?: boolean;
   /** Called with a row that is not already the checked one. */
   onChange: (value: T) => void;
   arrowsPick?: boolean;
@@ -270,11 +276,16 @@ export function RadioGroup<T extends string>({
   };
   return (
     <RadioGroupContext
-      value={{ value, onChange: onChange as (value: string) => void }}
+      value={{
+        value,
+        onChange: onChange as (value: string) => void,
+        disabled,
+      }}
     >
       <div
         role="radiogroup"
         aria-label={label}
+        aria-disabled={disabled || undefined}
         onKeyDown={onKeyDown}
         className={className}
       >
@@ -315,7 +326,7 @@ export function RadioRow({
       meta={meta}
       metaId={meta ? metaId : undefined}
       size={size}
-      pressable={!checked}
+      pressable={!checked && !group.disabled}
       current={checked}
       radio
       trailing={
@@ -330,7 +341,8 @@ export function RadioRow({
           aria-checked={checked}
           aria-describedby={meta ? metaId : undefined}
           data-value={value}
-          tabIndex={checked ? 0 : -1}
+          disabled={group.disabled}
+          tabIndex={checked || group.value === null ? 0 : -1}
           onClick={() => {
             if (!checked) group.onChange(value);
           }}

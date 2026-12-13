@@ -57,6 +57,7 @@ vi.mock("@repo/hooks", () => ({
   useEventTypes: () => ({ data: [] }),
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),
   useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+  EVENT_CREATE_UNCONFIRMED: "The event may have been made.",
 }));
 // The chapter's finder: one role and two members.
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
@@ -298,7 +299,82 @@ describe("New event and Edit on the phone", () => {
     expect(state.toasts).toEqual([
       { line: EVENT_FORM_LABELS.created("Officers dinner") },
     ]);
-    expect(onCreated).toHaveBeenCalledWith("e7");
+    expect(onCreated).toHaveBeenCalledWith("e7", "Officers dinner");
+  });
+
+  it("opens filled in from a Find a time's Schedule, and posts the event's card in its conversation (#7590)", async () => {
+    const track = {
+      clientMessageId: "client-e",
+      failed: vi.fn(),
+      lost: vi.fn(),
+    };
+    const trackCard = vi.fn(() => track);
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <NewEventScreen
+            template={{
+              key: "find-time:m1:o1",
+              channelId: "brothers",
+              draft: {
+                ...eventFormDraftFrom({
+                  name: "Exec retreat",
+                  date: "2030-12-14",
+                  startTime: "19:00",
+                  endTime: "20:30",
+                }),
+              },
+              track: trackCard,
+            }}
+            onClose={onClose}
+            onCreated={onCreated}
+          />
+        </FrappUi>,
+      );
+    });
+    await press(EVENT_FORM_LABELS.create);
+    expect(trackCard).toHaveBeenCalledWith("brothers", "Exec retreat");
+    expect(state.createEvent.mock.calls[0]![0]).toMatchObject({
+      name: "Exec retreat",
+      channel_id: "brothers",
+      client_message_id: "client-e",
+    });
+    expect(onCreated).toHaveBeenCalledWith("e7", "Exec retreat");
+  });
+
+  it("takes back a Schedule's waiting card when the create is refused (#7590)", async () => {
+    state.createEvent.mockImplementation(async () => {
+      throw new Error("refused");
+    });
+    const track = {
+      clientMessageId: "client-e",
+      failed: vi.fn(),
+      lost: vi.fn(),
+    };
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <NewEventScreen
+            template={{
+              key: "find-time:m1:o1",
+              channelId: "brothers",
+              draft: eventFormDraftFrom({
+                name: "Exec retreat",
+                date: "2030-12-14",
+                startTime: "19:00",
+                endTime: "20:30",
+              }),
+              track: () => track,
+            }}
+            onClose={onClose}
+            onCreated={onCreated}
+          />
+        </FrappUi>,
+      );
+    });
+    await press(EVENT_FORM_LABELS.create);
+    expect(track.failed).toHaveBeenCalled();
+    expect(onCreated).not.toHaveBeenCalled();
   });
 
   it("saves a one-time event's change to it alone, asking nothing", async () => {

@@ -31,6 +31,16 @@ import {
   replyTargetId,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
+import { closableCardKind } from "@repo/chat-core/message-menu";
+import {
+  FIND_TIME_LINK_FAILED_TITLE,
+  findTimeNotLinkedLine,
+} from "@repo/chat-core/find-times";
+import {
+  findTimeSchedule,
+  type FindTimeSchedule,
+  type FindTimeScheduleLink,
+} from "@repo/chat-core/find-time-schedule";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import {
@@ -143,10 +153,16 @@ import { copyText as copyWords } from "../ui/copy";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
 import { toast } from "../ui/toast";
+import { toastLine } from "../root/toast-bridge";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
-import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
+import {
+  CloseCardDialog,
+  ClosePollDialog,
+  closablePoll,
+  type ClosingCard,
+} from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
@@ -171,7 +187,14 @@ import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { SearchPane, type SearchHit } from "./search-pane";
 import { PersonPane } from "./person-pane";
 import { useMentionTargets, useRowPeople } from "./row-people";
-import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
+import {
+  sidePaneFor,
+  useMembersShown,
+  type AskedPane,
+  type OpenForm,
+} from "./side-pane";
+import { FormPagePane } from "./form-pages";
+import { NewEventPane } from "../events/event-form";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
@@ -294,11 +317,28 @@ export function Conversation({
   // The pane asked for, or the member whose profile a name, face or chip
   // opened (#3726): one state, so anything that asks for a pane, or gives
   // the middle back, replaces a profile too.
-  const [asking, setAsking] = useState<AskedPane | { person: string } | null>(
-    null,
-  );
+  // A form a card opened (#7590 part 3b) is one of them too.
+  // So is New event from a Find a time's Schedule (#7590).
+  const [asking, setAsking] = useState<
+    | AskedPane
+    | { person: string }
+    | { form: OpenForm }
+    | { schedule: FindTimeSchedule }
+    | null
+  >(null);
   const asked = typeof asking === "string" ? asking : null;
-  const person = typeof asking === "object" && asking ? asking.person : null;
+  const person =
+    typeof asking === "object" && asking && "person" in asking
+      ? asking.person
+      : null;
+  const form =
+    typeof asking === "object" && asking && "form" in asking
+      ? asking.form
+      : null;
+  const scheduling =
+    typeof asking === "object" && asking && "schedule" in asking
+      ? asking.schedule
+      : null;
   const setAsked = setAsking;
   const setPerson = useCallback(
     (userId: string | null) => setAsking(userId ? { person: userId } : null),
@@ -312,6 +352,8 @@ export function Conversation({
     membersShown: remembers ? membersShown : membersHere,
     asked,
     person,
+    form,
+    schedule: scheduling,
     channel: !direct,
   });
   const membersOpen = side?.kind === "members";
@@ -420,6 +462,7 @@ export function Conversation({
   // The message Forward was picked on, while its picker asks where.
   const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
+  const [closingCard, setClosingCard] = useState<ClosingCard | null>(null);
   const modules = useChapterModules();
   const { pollsGate } = modules;
 
@@ -712,6 +755,12 @@ export function Conversation({
       const own = !!viewerId && message.sender_id === viewerId;
       const copyText = copyableText(message);
       const more = extrasFor(message, actions);
+      // A sign-up, form or Find a time its poster or a channel manager may
+      // close early (#7590), where the conversation takes answers, as Close
+      // poll is offered.
+      const closeCard = takesAnswers
+        ? closableCardKind(message, viewerId, Date.now(), canManage)
+        : null;
       return messageMenu({
         ...more,
         own,
@@ -735,6 +784,7 @@ export function Conversation({
             pollsGate,
             canManageChannels: canManage,
           }),
+        closeCard,
         canForward: actions.canForward,
         // The channel's next meeting takes any message that has words and
         // isn't on its agenda yet, until the meeting is over (#7689). Read
@@ -766,6 +816,9 @@ export function Conversation({
           report: () => setReporting(message.id),
           delete: () => setDeleting(message),
           closePoll: () => setClosingPoll(message),
+          closeCard: closeCard
+            ? () => setClosingCard({ message, kind: closeCard })
+            : undefined,
           forward: () => startForward(message),
         },
       });
@@ -897,6 +950,28 @@ export function Conversation({
     },
     [params, setPerson],
   );
+  // A form card's Fill or Responses takes the pane as a profile does.
+  const openForm = useCallback(
+    (message: ChatMessage, view: OpenForm["view"]) => {
+      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      setAsking({ form: { message, view } });
+    },
+    [params, setAsking],
+  );
+  // Gives the pane back: one function, so a pane that leaves by itself (a
+  // form deleted while it is open) calls it once.
+  const closeAsked = useCallback(() => setAsking(null), [setAsking]);
+  // A Find a time's Schedule (#6335, #7590): New event filled in from the
+  // card and that time takes the pane as a profile does, from a thread too.
+  const scheduleFindTime = useCallback(
+    (message: ChatMessage, optionId: string) => {
+      const schedule = findTimeSchedule(message, optionId);
+      if (!schedule) return;
+      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      setAsking({ schedule });
+    },
+    [params, setAsking],
+  );
 
   const kit = useMemo<RowKit>(
     () => ({
@@ -928,10 +1003,14 @@ export function Conversation({
       memberCount: readers,
       agenda,
       flagOf,
+      openForm,
+      scheduleFindTime,
     }),
     [
       agenda,
       flagOf,
+      openForm,
+      scheduleFindTime,
       viewerId,
       blockState,
       menuOf,
@@ -955,7 +1034,12 @@ export function Conversation({
 
   // What a thread beside the conversation shares with it: the people, the
   // member's rules here, and the channel's own row writes.
-  const { edit: editRow, delete: deleteRow, closePoll } = chat;
+  const {
+    edit: editRow,
+    delete: deleteRow,
+    closePoll,
+    closeCard: closeCardRow,
+  } = chat;
   const threadTools = useMemo<ThreadTools>(
     () => ({
       viewerId,
@@ -984,6 +1068,9 @@ export function Conversation({
       act: kit.act ? answer : null,
       memberCount: readers,
       closePoll: (id, root) => closePoll(id, root),
+      closeCard: (id, root, kind) => closeCardRow(id, root, kind),
+      scheduleFindTime,
+      openForm,
       forward: startForward,
       mentions,
       extrasFor,
@@ -1017,6 +1104,9 @@ export function Conversation({
       answer,
       readers,
       closePoll,
+      closeCardRow,
+      scheduleFindTime,
+      openForm,
       mentions,
     ],
   );
@@ -1050,6 +1140,26 @@ export function Conversation({
         .join(","),
     [chat.messages],
   );
+  // Links the event a Schedule made to its card (`scheduleFindTime` toasts
+  // its own refusal). One made whose answer lost its id stands on the
+  // calendar unlinked, and says so; a create whose answer was lost said
+  // already that it may exist.
+  const linkScheduled = (
+    link: FindTimeScheduleLink,
+    eventId: string | null,
+    name: string,
+  ) => {
+    if (eventId) {
+      void chat.scheduleFindTime({ ...link, eventId }).catch(() => undefined);
+    } else if (name) {
+      toast({
+        line: toastLine(
+          FIND_TIME_LINK_FAILED_TITLE,
+          findTimeNotLinkedLine(name),
+        ),
+      });
+    }
+  };
   const sidePane =
     side?.kind === "thread" ? (
       <ThreadPane
@@ -1115,6 +1225,26 @@ export function Conversation({
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
+    ) : side?.kind === "schedule" ? (
+      <NewEventPane
+        key={side.schedule.template.key}
+        template={{ ...side.schedule.template, track: chat.trackEventCard }}
+        viewerId={viewerId}
+        onClose={closeAsked}
+        onCreated={(eventId, name) => {
+          closeAsked();
+          linkScheduled(side.schedule.link, eventId, name);
+        }}
+        back={backToConversation}
+      />
+    ) : side?.kind === "form" ? (
+      <FormPagePane
+        // The conversation's live copy, so a close or a delete reaches it.
+        row={byId.get(side.message.id) ?? side.message}
+        view={side.view}
+        onClose={closeAsked}
+        back={backToConversation}
+      />
     ) : side?.kind === "meeting" ? (
       // A meeting that ended while its pane was open leaves with it.
       meeting ? (
@@ -1150,6 +1280,15 @@ export function Conversation({
         onConfirm={(message) =>
           void chat
             .closePoll(message.id, message.thread_root_id)
+            .catch(() => undefined)
+        }
+      />
+      <CloseCardDialog
+        closing={closingCard}
+        onClose={() => setClosingCard(null)}
+        onConfirm={({ message, kind }) =>
+          void chat
+            .closeCard(message.id, message.thread_root_id, kind)
             .catch(() => undefined)
         }
       />

@@ -1,0 +1,106 @@
+import { useMemo } from "react";
+import { scheduleFindTime } from "@repo/chat-core/chat-client";
+import { trackEventCard } from "@repo/chat-core/dispatch";
+import {
+  handFindTimeSchedule,
+  type FindTimeSchedule,
+} from "@repo/chat-core/find-time-schedule";
+import {
+  FIND_TIME_LINK_FAILED_TITLE,
+  findTimeNotLinkedLine,
+} from "@repo/chat-core/find-times";
+import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
+import {
+  SCHEDULE_FIND_TIME_FAILURE,
+  withFailureMessage,
+} from "@/lib/chat/use-chat-channel";
+import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
+import {
+  NewEventScreen,
+  type EventFormTemplateOpening,
+} from "../events/event-form-screen";
+import { toast, toastLine } from "../ui/toast";
+
+/**
+ * New event as a Schedule opens it (#7590): the card's draft under the
+ * card's own key, posting the event's card in the card's conversation as
+ * today's sheet does (`trackEventCard`). Once the event is made it is
+ * linked to the card's time (chat-core's `scheduleFindTime`), which marks
+ * the card Scheduled and closes it; a refused link, or an event whose id
+ * was lost, says so in today's words (`FIND_TIME_LINK_FAILED_TITLE`).
+ */
+export function ScheduledNewEventScreen({
+  schedule,
+  onLeave,
+  onMade,
+}: {
+  schedule: FindTimeSchedule;
+  /** Cancel, or a create whose event can't be opened. */
+  onLeave: () => void;
+  /** After the event is made: its screen in the form's place. */
+  onMade: (eventId: string) => void;
+}) {
+  const { ctx } = useChatActionContext();
+  const template = useMemo((): EventFormTemplateOpening => {
+    // Signed out mid-way: no card to post (the link is refused below).
+    if (!ctx) {
+      return {
+        ...schedule.template,
+        channelId: null,
+        track: () => {
+          throw new Error("No conversation to post in.");
+        },
+      };
+    }
+    return {
+      ...schedule.template,
+      track: (channelId, name) => trackEventCard(ctx, channelId, name),
+    };
+  }, [ctx, schedule.template]);
+
+  const link = (eventId: string) => {
+    const failed = (error: unknown) =>
+      toast({
+        line: toastLine(FIND_TIME_LINK_FAILED_TITLE, errorCopy(error)),
+      });
+    if (!ctx) {
+      failed(new MemberFacingError(SCHEDULE_FIND_TIME_FAILURE));
+      return;
+    }
+    withFailureMessage(
+      (onError) =>
+        scheduleFindTime({ ...ctx, onError }, { ...schedule.link, eventId }),
+      SCHEDULE_FIND_TIME_FAILURE,
+    ).catch(failed);
+  };
+
+  return (
+    <NewEventScreen
+      key={schedule.template.key}
+      template={template}
+      onClose={() => {
+        handFindTimeSchedule(null);
+        onLeave();
+      }}
+      onCreated={(eventId, name) => {
+        handFindTimeSchedule(null);
+        if (!eventId) {
+          // Made, but the answer that carried its id was lost: the card
+          // can't point at it, so say where it is.
+          if (name) {
+            toast({
+              line: toastLine(
+                FIND_TIME_LINK_FAILED_TITLE,
+                findTimeNotLinkedLine(name),
+              ),
+            });
+          }
+          onLeave();
+          return;
+        }
+        link(eventId);
+        onMade(eventId);
+      }}
+    />
+  );
+}

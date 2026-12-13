@@ -589,6 +589,9 @@ function Conversation({
     // in the draft hidden under it: it waits until the edit closes.
     mention: canPost && out === 0 && staged?.kind !== "edit" ? mention : null,
     meeting,
+    // Closing a card early is a card write: nothing in the audit log or an
+    // archived conversation (#5388), as its answers.
+    closeCard: capability.isAuditLog || !takesAnswers ? null : chat.closeCard,
   });
   const { openActions, heldId } = messageActions;
 

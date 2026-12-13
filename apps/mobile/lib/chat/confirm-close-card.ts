@@ -1,3 +1,4 @@
+import { CLOSE_CARD_FAILED_TITLE } from "@repo/chat-core/card-closing";
 import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
   CLOSE_FIND_TIME_CONFIRM_BODY,
@@ -20,9 +21,9 @@ import {
 } from "./confirm-destructive";
 
 /** The alert a failed close shows; the body is chat-core's classified reason. */
-export const CLOSE_SIGNUP_FAILED_TITLE = "Couldn't close sign-ups";
-export const CLOSE_FORM_FAILED_TITLE = "Couldn't close the form";
-export const CLOSE_FIND_TIME_FAILED_TITLE = "Couldn't close Find a time";
+export const CLOSE_SIGNUP_FAILED_TITLE = CLOSE_CARD_FAILED_TITLE.signup;
+export const CLOSE_FORM_FAILED_TITLE = CLOSE_CARD_FAILED_TITLE.form;
+export const CLOSE_FIND_TIME_FAILED_TITLE = CLOSE_CARD_FAILED_TITLE.find_time;
 
 const COPY: Record<ClosableCardKind, DestructiveConfirmCopy> = {
   signup: {

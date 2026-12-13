@@ -59,6 +59,7 @@ export * from "./event-who-choices";
 export * from "./everyones-tasks";
 export * from "./field-reveal";
 export * from "./find-results";
+export * from "./form-page";
 export * from "./fraternal-order";
 export * from "./gone-record";
 export * from "./google-drive-line";

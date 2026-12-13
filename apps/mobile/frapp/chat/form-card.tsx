@@ -1,8 +1,10 @@
 import { StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
 import { isCardClosed } from "@repo/chat-core/card-closing";
+import { isFormCreator } from "@repo/chat-core/form-responses";
 import {
   formAnsweredState,
-  formCardAction,
+  formCardButtons,
   formDeadlineLine,
   formQuestionCountLine,
   type FormPayload,
@@ -12,10 +14,14 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { useNow } from "@repo/hooks";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { useOwnFormResponse } from "@repo/hooks/own-form-response";
+import { formPath } from "../shell/places";
 import { color, space } from "../theme";
+import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Symbol } from "../ui/symbol";
+import { rememberFormRow } from "./form-rows";
+import type { RowKit } from "./row-kit";
 
 /**
  * A form in a conversation (`kind: "form"`, #3926 step 3), today's phone
@@ -24,19 +30,41 @@ import { Symbol } from "../ui/symbol";
  * their answers, which is their own read of the form-response route
  * (`useOwnFormResponse`, the key the form page writes to). Answers are never
  * on the card. Reading and the words are `@repo/chat-core/forms`.
+ *
+ * Its buttons push the form's screens over the conversation
+ * (`form-screen.tsx`, #7590 part 3b), the same buttons web's card draws
+ * (`formCardButtons`): everyone's one (Open while their answers load, then
+ * Fill out or Edit your answers, and View or View your answers once it is
+ * closed), and Responses for the member who posted it, the only one the API
+ * shows them to.
  */
 export function FormCard({
   message,
   payload,
+  kit,
 }: {
   message: ChatMessage;
   payload: FormPayload;
+  kit: RowKit;
 }) {
   const now = useNow();
+  const router = useRouter();
   const confirmed = message._status === "confirmed";
   const own = useOwnFormResponse(message.id, confirmed);
   const closed = isCardClosed(payload, now);
-  const answered = formCardAction(formAnsweredState(own.data), closed).done;
+  const buttons = formCardButtons({
+    answered: formAnsweredState(own.data),
+    closed,
+    confirmed,
+    // Nothing in the audit log or an archived conversation is answered.
+    takesAnswers: kit.act !== null,
+    creator: isFormCreator(message, kit.viewerId),
+  });
+  const answered = buttons.fill.done;
+  const open = (view: "fill" | "responses") => {
+    rememberFormRow(message);
+    router.push(formPath(message.channel_id, message.id, view));
+  };
 
   return (
     <CardShell>
@@ -64,7 +92,22 @@ export function FormCard({
           </CardLine>
         </View>
       ) : null}
-      {/* #7590 part 3b: Fill and Responses open the form screens */}
+      <View style={styles.buttons}>
+        <Button
+          size="base"
+          label={buttons.fill.label}
+          unmet={buttons.fill.unmet}
+          onPress={() => open("fill")}
+        />
+        {buttons.responses ? (
+          <Button
+            size="base"
+            label={buttons.responses.label}
+            unmet={buttons.responses.unmet}
+            onPress={() => open("responses")}
+          />
+        ) : null}
+      </View>
     </CardShell>
   );
 }
@@ -78,4 +121,10 @@ const styles = StyleSheet.create({
     gap: space[1.5],
   },
   answeredLine: { color: color.text },
+  buttons: {
+    marginTop: space[2.5],
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[2],
+  },
 });
