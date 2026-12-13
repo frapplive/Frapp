@@ -275,3 +275,11 @@ export function foundingShareText(message: string, url: string): string {
   const trimmed = message.trim();
   return trimmed ? `${trimmed} ${url}` : url;
 }
+
+/**
+ * How often a founder's screen reads the house again while they watch the
+ * rooms light (Cutover 4.4, #6562): the net under the change ping, which a
+ * broadcast that never arrived can't replay. Both apps read it only while
+ * that screen is up.
+ */
+export const FOUNDING_HOUSE_REREAD_MS = 30_000;

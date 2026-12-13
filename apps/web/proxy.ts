@@ -41,6 +41,9 @@ export const PROTECTED_ROUTE_PREFIXES = [
   "/no-access",
   "/welcome",
   "/start-council",
+  // Founding a chapter in the new Frapp (Cutover 4.4, #6562); today's app
+  // has no page there (`FOUND_TODAY` in `frapp/preview.js`).
+  "/found",
   // The new Frapp's pages (#6443, `frapp/preview.js`), for a direct visit;
   // its real URLs are gated by their own entries above, and a page today's
   // app has no route for by its entry below. `tests/proxy.spec.ts` holds
@@ -70,7 +73,7 @@ function isAuthRoute(pathname: string) {
  * two places. The sign-in page does not read `token`, but Vercel logs,
  * Referer headers, and any future auth-token parser would. The invite belongs
  * only inside `redirectTo`, which is how the join page itself builds this
- * hop (`app/(auth)/join/page.tsx`).
+ * hop (`app/(auth)/join/join-page-client.tsx`).
  */
 export function buildSignInRedirectUrl(requestUrl: URL): URL {
   const destination = new URL(requestUrl.href);
@@ -266,8 +269,8 @@ export async function proxy(request: NextRequest) {
  *
  * Everything else keeps the proxy on every request, prefetch or not:
  *
- * - `/`, the auth routes, `/join`, `/no-access`, `/welcome`, `/start-council`
- *   and `/dashboard` are static.
+ * - `/`, the auth routes, `/join`, `/no-access`, `/welcome`, `/start-council`,
+ *   `/found` and `/dashboard` are static.
  *   Next prefetches a static route whole and reuses that for the navigation
  *   with no second request, so a skipped prefetch would skip the redirect.
  * - `/` stays the plain string because Next only adds the root's transport
@@ -302,6 +305,7 @@ export const config = {
     "/no-access",
     "/welcome",
     "/start-council",
+    "/found",
     "/dashboard/:path*",
     {
       source:
