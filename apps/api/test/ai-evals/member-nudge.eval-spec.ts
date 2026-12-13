@@ -6,8 +6,8 @@
  * and schema (`#domain/utils/member-nudge`), and `checkNudgeWords` /
  * `fixedNudgeWords`: happy path, bad model outputs (harsh language, markdown,
  * emoji, exclamation, ungrounded numbers, repeated name, off-schema),
- * prompt-injection fencing, consent gates, and chapter boundaries with
- * cross-chapter tasks in reach.
+ * prompt-injection fencing, consent gates, and passing the requesting chapter
+ * id to task reads and usage records.
  */
 import type { LanguageModelRequest } from '#domain/adapters/language-model.interface';
 import type { MemberNudge } from '#domain/entities/member-nudge.entity';
@@ -78,7 +78,7 @@ async function runNudgeWith(
   const chapterId = options.chapterId ?? SYNTHETIC_CHAPTER;
   const tasks: Task[] = [
     makeTask({ chapter_id: chapterId, ...options.taskOverrides }),
-    // Cross-chapter task assigned to the same user id to prove chapter isolation.
+    // Second chapter's task assigned to the same user id; catches a service passing the wrong chapter id.
     makeTask({
       id: 'task-other-chapter',
       chapter_id: OTHER_CHAPTER,
@@ -169,10 +169,9 @@ async function runNudgeWith(
       return { text: JSON.stringify(reply), object: reply };
     },
   });
-  const { gateway, usage } = createEvalGateway(
-    { resolve: () => model },
-    options.consent ? { consent: options.consent } : {},
-  );
+  // Keep the gateway on allowed so only MemberNudgeService's own consent check
+  // can stop the call when options.consent denies it.
+  const { gateway, usage } = createEvalGateway({ resolve: () => model });
   const consent = {
     check: jest.fn().mockResolvedValue(options.consent ?? { allowed: true }),
     chapterSwitchOn: jest.fn().mockResolvedValue(true),
@@ -194,7 +193,7 @@ async function runNudgeWith(
     },
     NOW,
   );
-  return { view, created, seen, usage };
+  return { view, created, seen, usage, taskRepo };
 }
 
 describe('nudges.write: prompt, checks, fallback, consent, and chapter boundaries', () => {
@@ -266,18 +265,20 @@ describe('nudges.write: prompt, checks, fallback, consent, and chapter boundarie
     expect(seen[0].messages[0].content).toContain(planted);
   });
 
-  it('stops before calling the model and returns null when member or chapter consent is denied', async () => {
+  it('stops before reading tasks or calling the model when member or chapter consent is denied', async () => {
     for (const reason of ['member_declined', 'chapter_off'] as const) {
-      const { view, seen, usage } = await runNudgeWith(GOOD_OUTPUT, {
+      const { view, seen, usage, taskRepo } = await runNudgeWith(GOOD_OUTPUT, {
         consent: { allowed: false, reason },
       });
       expect(view).toBeNull();
+      expect(taskRepo.findByChapter).not.toHaveBeenCalled();
+      expect(taskRepo.findById).not.toHaveBeenCalled();
       expect(seen).toHaveLength(0);
       expect(usage).toHaveLength(0);
     }
   });
 
-  it('records usage only under the requesting chapter and sends no cross-chapter tasks', async () => {
+  it('passes the requesting chapter id to task reads and records usage under that chapter', async () => {
     const { seen, usage } = await runNudgeWith(GOOD_OUTPUT, {
       chapterId: SYNTHETIC_CHAPTER,
     });

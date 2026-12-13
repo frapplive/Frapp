@@ -547,9 +547,10 @@ export function createLoopAgent(
             enabledModules: null,
             timeZone: 'America/New_York',
             savedNoticeShown: false,
-            // A client that draws every card an answer comes with (term-world
-            // real questions). Corpus-only adversarial cases are read-only.
-            ...(chapter ? { cards: 'many' as const } : {}),
+            // A client that draws every card an answer comes with; passing this
+            // on corpus cases too ensures AskService reaches the propose-tool
+            // permission filter rather than withholding proposeTools upfront.
+            cards: 'many' as const,
             ...(from
               ? {
                   from: {

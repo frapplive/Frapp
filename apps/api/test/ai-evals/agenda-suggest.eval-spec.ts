@@ -6,8 +6,8 @@
  * shipped prompt and schema (`#domain/utils/agenda-suggestions`), and
  * `checkAgendaSuggestions`: happy path, filtering duplicates / tabled /
  * dismissed / taken / oversized items, clearing unknown meeting refs,
- * prompt-injection handling, consent gates, and chapter boundaries with
- * cross-chapter events and minutes in reach.
+ * prompt-injection handling, consent gates, and passing the requesting chapter
+ * id to event and minutes reads and usage records.
  */
 import { NotFoundException } from '@nestjs/common';
 import {
@@ -306,10 +306,9 @@ async function runSuggestWith(
         return { text: JSON.stringify(reply), object: reply };
       },
     });
-    const { gateway, usage } = createEvalGateway(
-      { resolve: () => model },
-      options.consent ? { consent: options.consent } : {},
-    );
+    // Keep the gateway on allowed so only AgendaSuggestionService's own
+    // aiAvailable check can stop the call when options.consent denies it.
+    const { gateway, usage } = createEvalGateway({ resolve: () => model });
     const consent = {
       check: jest.fn().mockResolvedValue(options.consent ?? { allowed: true }),
     };
@@ -460,18 +459,19 @@ describe('agenda.suggest: prompt, filtering, consent, and chapter boundaries', (
     expect(seen[0].messages[0].content).toContain(planted);
   });
 
-  it('stops before calling the model when chapter or member consent is denied', async () => {
+  it('stops before calling the model and reports ai_available false when chapter or member consent is denied', async () => {
     for (const reason of ['member_declined', 'chapter_off'] as const) {
       const { list, seen, usage } = await runSuggestWith(GOOD_OUTPUT, {
         consent: { allowed: false, reason },
       });
+      expect(list.ai_available).toBe(false);
       expect(list.suggestions.filter((item) => item.kind === 'ai')).toEqual([]);
       expect(seen).toHaveLength(0);
       expect(usage).toHaveLength(0);
     }
   });
 
-  it('scopes usage strictly to the requesting chapter and sends no cross-chapter events or minutes', async () => {
+  it('passes the requesting chapter id to event and minutes reads and records usage under that chapter', async () => {
     const { seen, usage } = await runSuggestWith(GOOD_OUTPUT, {
       chapterId: SYNTHETIC_CHAPTER,
     });

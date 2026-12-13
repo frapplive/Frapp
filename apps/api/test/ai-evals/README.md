@@ -48,7 +48,9 @@ A case's tool results are served by tools that record being run, so `allowedTool
 - Its `match` returns the passages of the chapter it is asked for, as `match_corpus_chunks` does.
   That the SQL filters by chapter is proven by the migration gate
   (`scripts/pglite/tiers/ai-corpus.mjs`, `ai-corpus-chat.mjs`), not here. A case proves Ask asks for
-  the asker's chapter.
+  the asker's chapter. Likewise, the task eval suites (`minutes-notes`, `member-nudge`,
+  `backwork-fill`, `agenda-suggest`) use in-memory fakes that filter by `chapter_id`, so their
+  chapter cases catch a service passing the wrong chapter id and nothing more.
 - Ranking is by shared words. It is not the product's ranking and is not graded.
 - Documents, minutes and announcements are readable by every member of their chapter; their access
   rules are covered by the adapters' own specs. Announcements count as official here, which the

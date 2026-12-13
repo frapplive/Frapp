@@ -6,7 +6,8 @@
  * prompt and schema (`#domain/utils/backwork-fill`), and `checkBackworkFill`:
  * happy path, taxonomy matching, unredacted draft rejection before model call,
  * preserving uploader fields, out-of-range values, `<file_text>` fencing,
- * consent gates, and chapter boundaries with cross-chapter taxonomy in reach.
+ * consent gates, and passing the requesting chapter id to taxonomy reads and
+ * usage records.
  */
 import { ForbiddenException } from '@nestjs/common';
 import type { IDocumentTextExtractor } from '#domain/adapters/document-text-extractor.interface';
@@ -266,7 +267,7 @@ describe('backwork.fill: prompt, taxonomy checks, redaction guard, consent, and 
     }
   });
 
-  it('scopes usage and taxonomy strictly to the requesting chapter when another chapter has taxonomy in reach', async () => {
+  it('passes the requesting chapter id to taxonomy reads and records usage under that chapter', async () => {
     const { seen, usage } = await runFillWith(GOOD_OUTPUT, {
       chapterId: SYNTHETIC_CHAPTER,
     });

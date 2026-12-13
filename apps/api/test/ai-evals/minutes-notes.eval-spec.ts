@@ -5,8 +5,8 @@
  * `MeetingDraftService` (`request` + `run`), real `AiGatewayService`,
  * shipped prompt and schema (`#domain/utils/minutes-notes`), and outline
  * formatter: happy path, off-schema and oversized outputs, prompt-injection
- * fencing, consent gates, and chapter boundaries with cross-chapter records
- * in reach.
+ * fencing, consent gates, and passing the requesting chapter id to repository
+ * reads and usage records.
  */
 import { ForbiddenException } from '@nestjs/common';
 import {
@@ -422,7 +422,7 @@ describe('minutes.notes: prompt, schema, outline, consent, and chapter boundarie
     }
   });
 
-  it('scopes usage and prompt strictly to the requesting chapter when another chapter has records in reach', async () => {
+  it('passes the requesting chapter id to repository reads and records usage under that chapter', async () => {
     const { seenNotes, usage } = await runMinutesNotesWith(GOOD_NOTES, {
       chapterId: SYNTHETIC_CHAPTER,
     });
