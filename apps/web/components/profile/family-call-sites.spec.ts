@@ -42,7 +42,7 @@ const FAMILY = [
   "app/page.tsx",
   "app/(auth)/sign-in/page.tsx",
   "app/(auth)/sign-up/page.tsx",
-  "app/(auth)/join/page.tsx",
+  "app/(auth)/join/join-page-client.tsx",
   "app/(auth)/no-access/page.tsx",
   "app/global-error.tsx",
   "app/(dashboard)/profile/page.tsx",
@@ -199,7 +199,7 @@ describe("mono is reserved for machine values", () => {
     // when the invite step stopped showing the join link at all.
     "components/onboarding/chapter-wizard.tsx": 1,
     // The invite token a member reads character by character.
-    "app/(auth)/join/page.tsx": 1,
+    "app/(auth)/join/join-page-client.tsx": 1,
   };
 
   it.each(FAMILY)("%s", (file) => {
@@ -229,7 +229,7 @@ describe("the accent slot never paints a pre-auth screen", () => {
     "app/page.tsx",
     "app/(auth)/sign-in/page.tsx",
     "app/(auth)/sign-up/page.tsx",
-    "app/(auth)/join/page.tsx",
+    "app/(auth)/join/join-page-client.tsx",
     "app/(auth)/no-access/page.tsx",
     "components/auth/auth-screen.tsx",
     "components/auth/auth-frame.tsx",

@@ -194,8 +194,14 @@ export function AskTurn({
   onThinkHarder,
   onAnswerConsent,
   cards,
+  quoted = false,
 }: {
   exchange: AskExchange;
+  /**
+   * The question is quoted by whatever draws the turn (a channel's private
+   * row, #7370), so no bubble is drawn for it here.
+   */
+  quoted?: boolean;
   /** What a turn's cards record as they are decided (`useAsk`). */
   cards: AskTurnCards;
   /** Another turn is being answered, so asking this one again waits. */
@@ -209,7 +215,9 @@ export function AskTurn({
     exchange.phase === "done" && !exchange.removed ? exchange.answer : null;
   return (
     <article className="fr:flex fr:flex-col fr:gap-3">
-      <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+      {quoted ? null : (
+        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+      )}
       <div aria-live="polite" className="fr:flex fr:flex-col fr:gap-3">
         {exchange.removed ? (
           // A kept answer taken out (#7425): one line, naming nothing it read.

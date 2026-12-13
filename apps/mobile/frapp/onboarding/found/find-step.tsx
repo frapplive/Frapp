@@ -1,0 +1,323 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  DIRECTORY_MIN_QUERY_LENGTH,
+  useChapterDirectorySearch,
+  useDebouncedValue,
+  type ChapterDirectoryResult,
+} from "@repo/hooks";
+import {
+  choiceByHand,
+  choiceFromDirectoryRow,
+  directoryRowName,
+  foundingChoiceIsComplete,
+  type FoundingChoice,
+} from "@repo/hooks/founding";
+import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
+import { FOUND_WORDS } from "@repo/validation";
+import { useHoldSwipeBack } from "@/lib/back-target";
+import { useBackToClose } from "@/lib/overlay";
+import { color, radius, size, space, text, timing } from "../../theme";
+import { Button } from "../../ui/button";
+import { Face } from "../../ui/face";
+import { Field, SearchField, TextField } from "../../ui/field";
+import { Picker } from "../../ui/picker";
+import { Group, Row } from "../../ui/row";
+import { LinkButton } from "../../ui/section-header";
+import { EmptyLine, Skeleton, SkeletonRow } from "../../ui/states";
+import { House } from "../house";
+import { JoinHeading, PanelLine } from "../join/join-frame";
+import { OtherLinkForm } from "../join/other-link-form";
+import { FoundFrame } from "./found-frame";
+
+const KINDS = Object.values(ARCHETYPES).map((archetype) => ({
+  value: archetype.key as ArchetypeKey,
+  label: archetype.label,
+}));
+
+/**
+ * Find your chapter, on the phone (`M-Found`): Frapp speaking (the gold
+ * eyebrow) over the house's dashed blueprint, the search, then one row per
+ * directory match with whether it's on Frapp. A row already on Frapp opens a
+ * small panel that leads to joining, never to founding a second copy (#6562).
+ * Not listed turns to the form for describing it by hand, which goes on the
+ * same house. Web's `find-step.tsx`. The panel and the form are this one
+ * route's state, so Android's back and the iOS swipe come back to the search
+ * from either, as their drawn Back does, rather than leaving the flow.
+ */
+export function FindStep({
+  previous,
+  notice,
+  onChoose,
+}: {
+  /** The choice before this one, so a row picked over another undoes it. */
+  previous: FoundingChoice | null;
+  /** A sentence from the step after, shown over the search (the 409). */
+  notice: string | null;
+  onChoose: (choice: FoundingChoice) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [onFrapp, setOnFrapp] = useState<ChapterDirectoryResult | null>(null);
+  const [byHand, setByHand] = useState(false);
+  const aside = byHand || onFrapp !== null;
+  useBackToClose(aside, () => {
+    setByHand(false);
+    setOnFrapp(null);
+  });
+  useHoldSwipeBack(aside);
+
+  if (byHand) {
+    return (
+      <ByHand
+        initialOrg={query.trim()}
+        onBack={() => setByHand(false)}
+        onChoose={onChoose}
+      />
+    );
+  }
+  if (onFrapp) {
+    return <OnFrappPanel row={onFrapp} onBack={() => setOnFrapp(null)} />;
+  }
+  return (
+    <FoundFrame
+      label={FOUND_WORDS.findTitle}
+      heading={
+        <JoinHeading
+          gold
+          eyebrow={FOUND_WORDS.eyebrow}
+          title={FOUND_WORDS.findTitle}
+        />
+      }
+      house={(width) => <House state="blueprint" width={width} />}
+      body={
+        <>
+          {notice ? <PanelLine tone="bad">{notice}</PanelLine> : null}
+          <SearchField
+            value={query}
+            onChange={setQuery}
+            label={FOUND_WORDS.findLabel}
+            placeholder={FOUND_WORDS.findPlaceholder}
+          />
+          <Results
+            query={query}
+            onPick={(row) => {
+              if (row.on_frapp) setOnFrapp(row);
+              else onChoose(choiceFromDirectoryRow(row, previous));
+            }}
+          />
+          <View style={styles.notListed}>
+            <LinkButton
+              label={FOUND_WORDS.notListed}
+              onPress={() => setByHand(true)}
+            />
+          </View>
+        </>
+      }
+      foot={null}
+    />
+  );
+}
+
+/** The directory's rows for what's typed, once it's long enough to ask. */
+function Results({
+  query,
+  onPick,
+}: {
+  query: string;
+  onPick: (row: ChapterDirectoryResult) => void;
+}) {
+  const settled = useDebouncedValue(query, timing.searchDebounce);
+  const search = useChapterDirectorySearch(settled);
+  const asked = settled.trim().length >= DIRECTORY_MIN_QUERY_LENGTH;
+  if (!asked) return null;
+  if (search.isError) {
+    return <PanelLine tone="bad">{FOUND_WORDS.searchFailed}</PanelLine>;
+  }
+  if (search.isPending) {
+    return (
+      <Skeleton label={FOUND_WORDS.searching}>
+        <SkeletonRow />
+        <SkeletonRow />
+      </Skeleton>
+    );
+  }
+  const rows = Array.isArray(search.data)
+    ? (search.data as ChapterDirectoryResult[])
+    : [];
+  if (rows.length === 0) {
+    return <EmptyLine line={FOUND_WORDS.nothingFound(settled.trim())} />;
+  }
+  return (
+    <Group>
+      {rows.map((row) => (
+        <Row
+          key={row.id}
+          lead={<Face name={directoryRowName(row)} shape="thing" />}
+          title={directoryRowName(row)}
+          meta={FOUND_WORDS.rowLine(row.university, row.on_frapp === true)}
+          onOpen={() => onPick(row)}
+        />
+      ))}
+    </Group>
+  );
+}
+
+/**
+ * A row that's already on Frapp: a chapter has one house, so the way in is
+ * a brother's link (pasted here, into joining's own form) or Back to search.
+ */
+function OnFrappPanel({
+  row,
+  onBack,
+}: {
+  row: ChapterDirectoryResult;
+  onBack: () => void;
+}) {
+  const [pasting, setPasting] = useState(false);
+  const name = directoryRowName(row);
+  return (
+    <FoundFrame
+      label={FOUND_WORDS.onFrappTitle(name)}
+      heading={
+        <JoinHeading
+          gold
+          eyebrow={FOUND_WORDS.eyebrow}
+          title={FOUND_WORDS.findTitle}
+        />
+      }
+      house={(width) => <House state="blueprint" width={width} />}
+      body={
+        <View style={styles.panel}>
+          <View style={styles.panelHead}>
+            <Face name={name} shape="thing" />
+            <Text style={styles.panelTitle} accessibilityRole="header">
+              {FOUND_WORDS.onFrappTitle(name)}
+            </Text>
+          </View>
+          <Text style={styles.panelLine}>{FOUND_WORDS.onFrappLine}</Text>
+        </View>
+      }
+      foot={
+        <>
+          {pasting ? (
+            <OtherLinkForm autoFocus />
+          ) : (
+            <Button
+              wide
+              variant="main"
+              label={FOUND_WORDS.pasteLink}
+              onPress={() => setPasting(true)}
+            />
+          )}
+          <Button wide label={FOUND_WORDS.backToSearch} onPress={onBack} />
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Not listed: the organization, the chapter (optional), the school and what
+ * kind of organization it is, typed by hand (`choiceByHand`). A name that
+ * names a known organization takes its letters rule and first colour.
+ */
+function ByHand({
+  initialOrg,
+  onBack,
+  onChoose,
+}: {
+  initialOrg: string;
+  onBack: () => void;
+  onChoose: (choice: FoundingChoice) => void;
+}) {
+  const [org, setOrg] = useState(initialOrg);
+  const [chapter, setChapter] = useState("");
+  const [school, setSchool] = useState("");
+  const [kind, setKind] = useState<ArchetypeKey | null>(null);
+  const choice = choiceByHand({
+    org,
+    chapter,
+    school,
+    archetype: kind ?? "",
+  });
+  const complete = kind !== null && foundingChoiceIsComplete(choice);
+  return (
+    <FoundFrame
+      label={FOUND_WORDS.byHandTitle}
+      heading={
+        <JoinHeading
+          gold
+          eyebrow={FOUND_WORDS.eyebrow}
+          title={FOUND_WORDS.byHandTitle}
+          line={FOUND_WORDS.byHandLine}
+        />
+      }
+      house={(width) => <House state="blueprint" width={width} />}
+      body={
+        <>
+          <Field label={FOUND_WORDS.orgLabel}>
+            <TextField
+              value={org}
+              onChangeText={setOrg}
+              placeholder={FOUND_WORDS.orgPlaceholder}
+              autoCapitalize="words"
+              autoFocus={initialOrg.length === 0}
+            />
+          </Field>
+          <Field label={FOUND_WORDS.chapterLabel}>
+            <TextField
+              value={chapter}
+              onChangeText={setChapter}
+              placeholder={FOUND_WORDS.chapterPlaceholder}
+              autoCapitalize="words"
+            />
+          </Field>
+          <Field label={FOUND_WORDS.schoolLabel}>
+            <TextField
+              value={school}
+              onChangeText={setSchool}
+              placeholder={FOUND_WORDS.schoolPlaceholder}
+              autoCapitalize="words"
+            />
+          </Field>
+          <Field label={FOUND_WORDS.kindLabel}>
+            <Picker
+              value={kind ?? ("" as ArchetypeKey)}
+              onChange={setKind}
+              options={KINDS}
+              label={FOUND_WORDS.kindLabel}
+              placeholder={FOUND_WORDS.kindLabel}
+            />
+          </Field>
+        </>
+      }
+      foot={
+        <>
+          <Button
+            wide
+            variant="main"
+            label={FOUND_WORDS.next}
+            unmet={complete ? null : FOUND_WORDS.byHandMissing}
+            onPress={() => onChoose(choice)}
+          />
+          <Button wide label={FOUND_WORDS.back} onPress={onBack} />
+        </>
+      }
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  notListed: { alignItems: "flex-start" },
+  panel: {
+    gap: space[2],
+    padding: size.panePad,
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.pane,
+  },
+  panelHead: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  panelTitle: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
+  panelLine: { ...text("meta"), color: color.textMuted },
+});

@@ -208,6 +208,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
   // and the user ids each reaches, to a `channels:manage` holder. Who holds
   // a role is not hidden by a block, as the Directory shows it.
   ChatController_getChannelAccessOptions_v1: CHANNEL_METADATA,
+  // The names and colours of what a channel's two lists name (#7833), to
+  // any member who can read the channel: no holders, no message content.
+  ChatController_getChannelAccessNames_v1: CHANNEL_METADATA,
   // Counts only, but a count is still a signal: `get_channel_unread_counts`
   // skips a sender the caller blocked in the chapter, so a blocked member's
   // messages and @-mentions don't move the blocker's badges (#2521).
@@ -247,6 +250,9 @@ const HTTP_LEDGER: Record<string, Entry> = {
   ChatController_getChannelNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setChannelNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearChannelNotificationLevel_v1: OWN_PREFERENCES,
+  // A mute for a while on the caller's own channel row (#7833).
+  ChatController_muteChannel_v1: OWN_PREFERENCES,
+  ChatController_unmuteChannel_v1: OWN_PREFERENCES,
   ChatController_getKindNotificationPreferences_v1: OWN_PREFERENCES,
   ChatController_setKindNotificationLevel_v1: OWN_PREFERENCES,
   ChatController_clearKindNotificationLevel_v1: OWN_PREFERENCES,
@@ -649,7 +655,10 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
       why: "Dropped by 20261117174649 (#4839): its `users` subselect never matched, and no client reads the table, so it is default-deny and only the API reads it, as service_role. When it existed it was select-own only: the caller's own preferences.",
     },
   'realtime.messages realtime_messages_scoped_select': {
-    creates: 2,
+    // The third create (20261213172443_house_change_ping, #6562) re-creates
+    // it whole with one arm more: `house:<chapter>`, a contentless
+    // "members changed" ping, read by that chapter's members as `events:` is.
+    creates: 3,
     status: 'open',
     issues: [2725],
     why: "Authorizes Broadcast and Presence on `chat:channel:<id>`. Neither carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",

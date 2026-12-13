@@ -631,3 +631,27 @@ test("main refuses an ignore entry scoped so the next SDK major gets through", (
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("dependabotIgnoreEntries reads non-npm ecosystems and plural directories lists", () => {
+  const text = `updates:
+  - package-ecosystem: docker
+    directories:
+      - "/apps/api"
+      - "/scripts/ci/drill"
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+`;
+  assert.deepEqual(
+    dependabotIgnoreEntries(text, { ecosystem: "docker", directory: "/apps/api" }),
+    [{ name: "node", updateTypes: ["version-update:semver-major"] }],
+  );
+  assert.deepEqual(
+    dependabotIgnoreEntries(text, { ecosystem: "docker", directory: "/scripts/ci/drill" }),
+    [{ name: "node", updateTypes: ["version-update:semver-major"] }],
+  );
+  assert.throws(
+    () => dependabotIgnoreEntries(text, { ecosystem: "docker", directory: "/missing" }),
+    /no docker entry/,
+  );
+});

@@ -209,6 +209,74 @@ export function sdkLineViolations({ declared, bundled, copies }) {
   return violations;
 }
 
+const normalizeDependabotDir = (dir) => {
+  const cleaned = dir.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/\/+$/, "");
+  return cleaned === "" ? "/" : cleaned.startsWith("/") ? cleaned : `/${cleaned}`;
+};
+
+/**
+ * Split `.github/dependabot.yml`'s `updates:` entries into
+ * `{ ecosystem, directories, start, end, indent, lines }`.
+ *
+ * A line reader, not a YAML parser: the repo has no YAML dependency, and this
+ * file's shape is fixed (block style). Supports both `directory:` and
+ * `directories:` (block or inline list).
+ */
+export function dependabotUpdateEntries(text) {
+  const lines = text.split(/\r?\n/);
+  const indentOf = (line) => line.length - line.trimStart().length;
+  const isContent = (line) => line.trim() !== "" && !line.trim().startsWith("#");
+  const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
+  const stripComment = (raw) => raw.trim().replace(/(^|\s+)#.*$/, "").trim();
+
+  const starts = [];
+  lines.forEach((line, i) => {
+    if (/^\s*-\s+package-ecosystem:/.test(line)) starts.push({ start: i, indent: indentOf(line) });
+  });
+
+  return starts.map((e, k) => {
+    const end = k + 1 < starts.length ? starts[k + 1].start : lines.length;
+    const ecosystem = unquote(
+      stripComment(/package-ecosystem:\s*(.+?)\s*(#.*)?$/.exec(lines[e.start])?.[1] ?? ""),
+    );
+    let directories = [];
+    let propIndent = null;
+    for (let i = e.start + 1; i < end; i++) {
+      const line = lines[i];
+      if (!isContent(line)) continue;
+      const indent = indentOf(line);
+      if (indent <= e.indent) break;
+      if (propIndent === null) propIndent = indent;
+      if (indent !== propIndent) continue;
+
+      const dirMatch = /^\s*directory:\s*(.+?)\s*(#.*)?$/.exec(line);
+      if (dirMatch) {
+        directories = [normalizeDependabotDir(stripComment(dirMatch[1]))];
+        continue;
+      }
+      const dirsMatch = /^\s*directories:\s*(.*?)\s*(#.*)?$/.exec(line);
+      if (dirsMatch) {
+        const val = stripComment(dirsMatch[1]);
+        const inline = /^\[(.*)\]$/.exec(val);
+        if (inline) {
+          directories = inline[1].split(",").map(unquote).filter(Boolean).map(normalizeDependabotDir);
+        } else {
+          const items = [];
+          for (let j = i + 1; j < end; j++) {
+            const sub = lines[j];
+            if (!isContent(sub)) continue;
+            if (indentOf(sub) <= indent) break;
+            const item = /^\s*-\s+(.+?)\s*(#.*)?$/.exec(sub);
+            if (item) items.push(normalizeDependabotDir(stripComment(item[1])));
+          }
+          directories = items;
+        }
+      }
+    }
+    return { ecosystem, directories, start: e.start, end, indent: e.indent, lines };
+  });
+}
+
 /**
  * The `dependency-name` values in the ignore list of the npm entry for
  * directory "/" in a dependabot.yml.
@@ -223,37 +291,27 @@ export function dependabotIgnoreNames(text) {
 }
 
 /**
- * The npm "/" ignore list as `{ name, updateTypes }`, where `updateTypes` is
- * the entry's `update-types` list, or null when it has none (every update is
- * ignored). Same reader and the same loud failures as {@link dependabotIgnoreNames}.
+ * The ignore list for a Dependabot `updates:` entry matching `{ ecosystem, directory }`
+ * (defaulting to the root npm `"/"` entry) as `{ name, updateTypes }`, where
+ * `updateTypes` is the entry's `update-types` list, or null when it has none
+ * (every update is ignored). Same reader and loud failures as {@link dependabotIgnoreNames}.
  */
-export function dependabotIgnoreEntries(text) {
-  const lines = text.split(/\r?\n/);
+export function dependabotIgnoreEntries(text, { ecosystem = "npm", directory = "/" } = {}) {
   const indentOf = (line) => line.length - line.trimStart().length;
   const isContent = (line) => line.trim() !== "" && !line.trim().startsWith("#");
   const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
 
-  // Each `updates:` entry, as the range of lines it spans.
-  const entries = [];
-  lines.forEach((line, i) => {
-    if (/^\s*-\s+package-ecosystem:/.test(line)) entries.push({ start: i, indent: indentOf(line) });
-  });
-  const entry = entries
-    .map((e, k) => ({ ...e, end: k + 1 < entries.length ? entries[k + 1].start : lines.length }))
-    .find((e) => {
-      const body = lines.slice(e.start, e.end);
-      const ecosystem = /package-ecosystem:\s*(.+?)\s*(#.*)?$/.exec(body[0])?.[1];
-      const directory = body
-        .map((l) => /^\s*directory:\s*(.+?)\s*(#.*)?$/.exec(l)?.[1])
-        .find((d) => d !== undefined);
-      return unquote(ecosystem ?? "") === "npm" && unquote(directory ?? "") === "/";
-    });
-  if (!entry) throw new Error(`${DEPENDABOT_CONFIG}: no npm entry for directory "/"`);
+  const targetDir = normalizeDependabotDir(directory);
+  const entry = dependabotUpdateEntries(text).find(
+    (e) => e.ecosystem === ecosystem && e.directories.includes(targetDir),
+  );
+  if (!entry) throw new Error(`${DEPENDABOT_CONFIG}: no ${ecosystem} entry for directory "${directory}"`);
 
+  const { lines } = entry;
   const ignoreAt = lines.findIndex(
     (l, i) => i > entry.start && i < entry.end && /^\s*ignore:\s*(#.*)?$/.test(l),
   );
-  if (ignoreAt === -1) throw new Error(`${DEPENDABOT_CONFIG}: the npm entry has no ignore list`);
+  if (ignoreAt === -1) throw new Error(`${DEPENDABOT_CONFIG}: the ${ecosystem} entry has no ignore list`);
 
   const ignored = [];
   const listIndent = indentOf(lines[ignoreAt]);
@@ -290,7 +348,7 @@ export function dependabotIgnoreEntries(text) {
     if (inUpdateTypes && item) current.updateTypes.push(unquote(item[1]));
     else inUpdateTypes = false;
   }
-  if (ignored.length === 0) throw new Error(`${DEPENDABOT_CONFIG}: the npm ignore list names nothing`);
+  if (ignored.length === 0) throw new Error(`${DEPENDABOT_CONFIG}: the ${ecosystem} ignore list names nothing`);
   return ignored.map(({ name, updateTypes }) => ({ name, updateTypes }));
 }
 

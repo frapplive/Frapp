@@ -328,11 +328,12 @@ export const COMPOSER_WORDS = {
   /** Said in place of the field where the member can't post (R15Messages). */
   readOnly: (name: string) => `Only some roles post in # ${name}`,
   /**
-   * A slash command or a question for Frapp, held: the new chat can't do
-   * either yet (#6450), and the channel would see the words as a message.
+   * A slash command, held: the new chat can't run one yet (#6450), and the
+   * channel would see the words as a message. A question for Frapp is asked
+   * (#7370).
    */
   notHereYet:
-    "Commands and questions for Frapp aren't in the new chat yet. Turn the preview off to send this.",
+    "Commands aren't in the new chat yet. Turn the preview off to send this.",
   /** The plus at the field's start, and its menu (R6Composer). */
   add: "Add to the message",
   photo: "Photo",
@@ -627,10 +628,6 @@ export const SIDE_PANE_WORDS = {
   whoCanPost: "Who can post",
   category: "Category",
   noCategory: "None",
-  made: "Made",
-  /** "September 2 by Elias Brandt", or the day alone. */
-  madeBy: (day: string, name: string | null) =>
-    name ? `${day} by ${name}` : day,
   /** After the first faces under Members: "and 41 more". */
   andMore: (count: number) => `and ${count} more`,
   seeAll: "See all",

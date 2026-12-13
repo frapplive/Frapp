@@ -54,6 +54,14 @@ type Branding = Record<string, unknown>;
 export const CHAPTER_START_LIMIT_CODE = 'chapter.start_daily_limit';
 
 /**
+ * The 409 for founding a chapter from a directory row a chapter on Frapp
+ * already links (Cutover 4.4, #6562): Find your chapter marks that row
+ * "Already on Frapp", and this holds the same line against a screen that
+ * went stale, so nobody founds a second copy.
+ */
+export const CHAPTER_ALREADY_ON_FRAPP_CODE = 'chapter.already_on_frapp';
+
+/**
  * What `onboard` needs from the wizard submit.
  *
  * `accept_terms_privacy` is **required here**, and that is deliberate.
@@ -129,6 +137,19 @@ export class ChapterOnboardingService {
   async onboard(userId: string, dto: ChapterOnboardingInput): Promise<Chapter> {
     const refusal = await this.chapterStartRefusal(userId);
     if (refusal) throw refusal;
+    if (dto.directory_id) {
+      const linked = await this.directoryRepo.findLinkedIds([dto.directory_id]);
+      if (linked.has(dto.directory_id)) {
+        throw new HttpException(
+          {
+            code: CHAPTER_ALREADY_ON_FRAPP_CODE,
+            message:
+              'This chapter is already on Frapp. Ask a member for their link to join it.',
+          },
+          HttpStatus.CONFLICT,
+        );
+      }
+    }
 
     // The same checkbox is also the founding officer's own acceptance (#2302),
     // recorded on their user row before the chapter and their membership

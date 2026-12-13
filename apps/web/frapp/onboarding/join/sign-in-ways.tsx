@@ -199,7 +199,11 @@ function EmailCode({
       setNotice(null);
       setStage("code");
     } catch (caught) {
-      reportAuthFailure({ flow: "magic_link_send", screen: "/join", error: caught });
+      reportAuthFailure({
+        flow: "magic_link_send",
+        screen: "/join",
+        error: caught,
+      });
       const wait = emailCooldownSeconds(caught);
       if (wait !== undefined) {
         // One went out under a minute ago; its code still works.
@@ -218,11 +222,12 @@ function EmailCode({
     setBusy(true);
     setError(null);
     try {
-      const { error: refused } = await createSupabaseBrowserClient().auth.verifyOtp({
-        email: email.trim(),
-        token: value,
-        type: "email",
-      });
+      const { error: refused } =
+        await createSupabaseBrowserClient().auth.verifyOtp({
+          email: email.trim(),
+          token: value,
+          type: "email",
+        });
       if (refused) throw refused;
       record?.({ step: "email-code-verified" });
       onSignedIn();
@@ -230,7 +235,12 @@ function EmailCode({
       const { message, wrongCode } = describeEmailCodeError(caught);
       setError(message);
       if (wrongCode) setCode("");
-      else reportAuthFailure({ flow: "email_code_verify", screen: "/join", error: caught });
+      else
+        reportAuthFailure({
+          flow: "email_code_verify",
+          screen: "/join",
+          error: caught,
+        });
       setBusy(false);
     }
   }
@@ -258,7 +268,12 @@ function EmailCode({
             }}
           />
         </Field>
-        <Button type="submit" variant="main" className="fr:w-full" pending={busy}>
+        <Button
+          type="submit"
+          variant="main"
+          className="fr:w-full"
+          pending={busy}
+        >
           {EMAIL_CODE_COPY.sendLabel}
         </Button>
         <Button
@@ -294,7 +309,9 @@ function EmailCode({
           value={code}
           disabled={disabled || busy}
           onChange={(event) => {
-            const next = event.target.value.replace(/\D/g, "").slice(0, EMAIL_CODE_LENGTH);
+            const next = event.target.value
+              .replace(/\D/g, "")
+              .slice(0, EMAIL_CODE_LENGTH);
             setCode(next);
             setError(null);
             // Six digits typed or pasted go at once.

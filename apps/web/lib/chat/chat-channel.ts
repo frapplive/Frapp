@@ -79,4 +79,8 @@ export interface ChatChannel {
    * `compareChannelOrder` in `@repo/hooks` sorts by it.
    */
   display_order?: number | null;
+  /** The officer-set default level (#2771); `null` is the built-in one. */
+  default_notification_level?: "all" | "mentions" | "off" | null;
+  /** Its sign-up links never show in Activity (#3897). */
+  activity_excluded?: boolean;
 }

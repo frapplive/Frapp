@@ -77,6 +77,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { HttpException } from '@nestjs/common';
 import { buildChapterConfigFromArchetype } from '@repo/org-archetypes';
 import {
+  CHAPTER_ALREADY_ON_FRAPP_CODE,
   ChapterOnboardingService,
   welcomeGreeting,
 } from './chapter-onboarding.service';
@@ -126,8 +127,10 @@ describe('ChapterOnboardingService', () => {
   let fieldsUpsert: jest.Mock;
   let findStartedAtByUserSince: jest.Mock;
   let proposeLinkFromDirectory: jest.Mock;
+  let findLinkedIds: jest.Mock;
 
   beforeEach(async () => {
+    findLinkedIds = jest.fn().mockResolvedValue(new Set());
     proposeLinkFromDirectory = jest.fn().mockResolvedValue('school-rpi');
     findStartedAtByUserSince = jest.fn().mockResolvedValue([]);
     chapterService = { create: jest.fn().mockResolvedValue(makeChapter()) };
@@ -159,7 +162,7 @@ describe('ChapterOnboardingService', () => {
         },
         {
           provide: CHAPTER_DIRECTORY_REPOSITORY,
-          useValue: { createRequest: requestInsert },
+          useValue: { createRequest: requestInsert, findLinkedIds },
         },
         { provide: ActivationService, useValue: mockActivation },
         { provide: LegalAcceptanceService, useValue: mockLegalAcceptance },
@@ -188,6 +191,33 @@ describe('ChapterOnboardingService', () => {
       colors: { accent: '#C9A56F' },
     },
   };
+
+  it('refuses a directory row a chapter on Frapp already links (#6562)', async () => {
+    findLinkedIds.mockResolvedValueOnce(
+      new Set(['11111111-1111-1111-1111-111111111111']),
+    );
+
+    await expect(service.onboard('user-1', directoryDto)).rejects.toMatchObject(
+      {
+        status: 409,
+        response: { code: CHAPTER_ALREADY_ON_FRAPP_CODE },
+      },
+    );
+    expect(findLinkedIds).toHaveBeenCalledWith([
+      '11111111-1111-1111-1111-111111111111',
+    ]);
+    expect(chapterService.create).not.toHaveBeenCalled();
+  });
+
+  it('asks nothing of the directory for a chapter described by hand', async () => {
+    await service.onboard('user-1', {
+      ...directoryDto,
+      directory_id: undefined,
+    });
+
+    expect(findLinkedIds).not.toHaveBeenCalled();
+    expect(chapterService.create).toHaveBeenCalledTimes(1);
+  });
 
   it('materializes config from the archetype seed and creates the chapter', async () => {
     await service.onboard('user-1', directoryDto);
