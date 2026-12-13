@@ -181,7 +181,7 @@ export function connect(
 }
 
 /** Deletes a kept-for-a-while table's rows older than `before`, by its `at` column; the hourly job runs it. Returns how many went. */
-export async function pruneBefore(db: Db, table: "uptime_checks" | "speed_windows", before: Date): Promise<number> {
+export async function pruneBefore(db: Db, table: "uptime_checks" | "speed_windows" | "api_speed_minutes" | "api_speed_hours" | "api_speed_callers", before: Date): Promise<number> {
   const { rows } = await db.query<{ n: string | number }>(`with gone as (delete from console.${table} where at < $1 returning 1) select count(*) as n from gone`, [before]);
   return Number(rows[0]?.n ?? 0);
 }

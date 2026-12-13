@@ -2,6 +2,8 @@ import createClient, { Middleware } from "openapi-fetch";
 import { failureOf } from "./api-error";
 import {
   CLIENT_APP_HEADER,
+  CLIENT_BUILD_HEADER,
+  CLIENT_HIDDEN_HEADER,
   CLIENT_VERSION_HEADER,
   TIME_ZONE_HEADER,
 } from "@repo/validation";
@@ -39,6 +41,13 @@ export interface FrappClientConfig {
    * builds set it; web and Expo Go leave it unset.
    */
   clientApp?: string;
+  /**
+   * The web app's build, sent as {@link CLIENT_BUILD_HEADER} on every request
+   * so the API's speed recorder can tell builds of the dashboard apart
+   * (#7512): the first characters of the commit it was built from. The phone
+   * and the desktop app name theirs in `clientVersion` instead.
+   */
+  clientBuild?: string;
   /**
    * Called when the API answers a request that carried a bearer token with a
    * 401: the API no longer accepts this session. The usual cause is an
@@ -245,6 +254,14 @@ type CallResult = { error?: unknown; response: Response };
 // which the API reads them from too. Re-exported for the SDK's consumers.
 export { CLIENT_APP_HEADER, CLIENT_VERSION_HEADER, TIME_ZONE_HEADER };
 
+/** Whether this browser page is hidden right now, or null off the browser. */
+function pageHidden(): boolean | null {
+  const page = (globalThis as { document?: { visibilityState?: unknown } })
+    .document;
+  if (typeof page?.visibilityState !== "string") return null;
+  return page.visibilityState === "hidden";
+}
+
 /** This runtime's IANA zone, or null where `Intl` cannot say. */
 const runtimeTimeZone = (): string | null => {
   try {
@@ -369,6 +386,20 @@ export const createFrappClient = (config: FrappClientConfig) => {
 
       if (config.clientApp) {
         request.headers.set(CLIENT_APP_HEADER, config.clientApp);
+      }
+
+      if (config.clientBuild) {
+        request.headers.set(CLIENT_BUILD_HEADER, config.clientBuild);
+      }
+
+      // A browser tab says whether it is hidden as it calls, for the speed
+      // recorder's "who is calling" (#7512). Sent on every call, `0` or `1`,
+      // so the browser's cached CORS preflight always covers it (one only
+      // sometimes sent would need a fresh preflight). Nothing off the
+      // browser has a `document`, so the phone never sends it.
+      const hidden = pageHidden();
+      if (hidden !== null) {
+        request.headers.set(CLIENT_HIDDEN_HEADER, hidden ? "1" : "0");
       }
 
       const timeZone = (config.getTimeZone ?? runtimeTimeZone)();

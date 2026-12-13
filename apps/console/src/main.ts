@@ -11,6 +11,7 @@ import { closeOnMerge } from "./close-on-merge.js";
 import { sweepHolds } from "./holds.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
+import { pruneApiSpeed } from "./api-speed.js";
 import { createEgressMeter, pruneEgress } from "./db-egress.js";
 import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
@@ -287,6 +288,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepKeys(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneUptime(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await pruneApiSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneEgress(db, new Date()).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;

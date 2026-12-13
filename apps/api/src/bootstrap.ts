@@ -18,6 +18,7 @@ import { bodyParserErrorMiddleware } from './interface/middleware/body-parser-er
 import { requestIdMiddleware } from './interface/middleware/request-id.middleware';
 import { requestReadsMiddleware } from './interface/middleware/request-reads.middleware';
 import { requestTripsMiddleware } from './interface/middleware/request-trips.middleware';
+import { ChecksDoneInterceptor } from './interface/interceptors/checks-done.interceptor';
 import { RequestReadsInterceptor } from './interface/interceptors/request-reads.interceptor';
 import { VALIDATION_PIPE_OPTIONS } from './interface/pipes/validation-pipe.options';
 import { LoggingInterceptor } from './interface/interceptors/logging.interceptor';
@@ -202,6 +203,13 @@ export function configureApp(
   app: INestApplication,
   environment: DeploymentEnvironment = deploymentEnvironment(),
 ): void {
+  // First of all, so every request is counted and timed from its start:
+  // its Supabase calls (the guards' with the handler's: database, Auth and
+  // Storage apart, on the request's span, #7606), and for the speed recorder
+  // (#7512) the CORS preflights and refusals the middleware below answers
+  // itself, as Cloud Run counts them.
+  app.use(requestTripsMiddleware);
+
   // Before Helmet, matching the previous main.ts order: CORS preflight
   // must see the request before other middleware short-circuits OPTIONS.
   app.enableCors(corsOptionsFor(environment));
@@ -249,10 +257,6 @@ export function configureApp(
   // ends that sharing at a write's handler.
   app.use(requestReadsMiddleware);
 
-  // Before the guards too, so their Supabase calls are counted with the
-  // handler's: database, Auth and Storage apart, on the request's span (#7606).
-  app.use(requestTripsMiddleware);
-
   // Here, not in `main.ts`, so the e2e suite parses bodies as production does.
   // After the request id: these register at once, and a body they refuse
   // (malformed, or over the limit) must still answer with an id. The larger
@@ -273,6 +277,8 @@ export function configureApp(
   app.use(bodyParserErrorMiddleware);
 
   app.useGlobalInterceptors(
+    // First: it marks where the checks end for the speed recorder (#7512).
+    new ChecksDoneInterceptor(),
     new LoggingInterceptor(),
     new RequestReadsInterceptor(),
   );
