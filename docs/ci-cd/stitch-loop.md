@@ -30,7 +30,15 @@ A loop's goal can't be edited: changing it replaces the loop and discards its op
 
 ## Lanes
 
-Every Stitch pull request states its lane (`Fast`, `Core`, or `Hold`) on the first line of its body. [`apps/console/src/stitch-lanes.ts`](../../apps/console/src/stitch-lanes.ts) owns which path takes which lane: the console's lane chip and the [Stitch rules check](#the-stitch-rules-check) both import it. What each lane covers and requires — including that Hold pull requests are never merged from Stitch and become issues for the team's own agents — lives in [`stitch-review.md` § The lanes](stitch-review.md#the-lanes).
+Every Stitch pull request states its lane on the first line of its body. The lane is decided by the paths it touches, and the strictest path wins. [`apps/console/src/stitch-lanes.ts`](../../apps/console/src/stitch-lanes.ts) owns which path takes which lane: the console's lane chip and the [Stitch rules check](#the-stitch-rules-check) both import it, and [`stitch-review.md` § The lanes](stitch-review.md#the-lanes) lists its globs.
+
+| Lane | Paths | Review before it is queued |
+| --- | --- | --- |
+| Fast | docs, tests only, workflow pins | One pass by one reviewer |
+| Core | everything the other two don't name: shared packages and hooks (`packages/chat-core` among them), API services, `apps/console` | A full review ([`diff-finder`](../../.claude/agents/diff-finder.md)), the main finding checked in the code by whoever posts it |
+| Hold | guards, access, role and rank checks, the database (`supabase/`, SQL, the migration ledger), billing and subscriptions, deploy and release workflows and the shared actions, legacy screens, the new tree (`apps/web/frapp`, `apps/mobile/frapp`, `spec/ui`) and the landing site | The Core review, plus a statement of what a member could see change; a fix round is re-read before queueing |
+
+A cache on a permission check, or anything else that changes who may do what, is not taken from Stitch at all: its finding is passed to the issue that owns that area and built by a session there. [`stitch-review.md` § The lanes](stitch-review.md#the-lanes) and the console still describe Hold as never merged, and [#7789](https://github.com/frapplive/Frapp/issues/7789) tracks bringing them in line.
 
 ## The Stitch rules check
 
@@ -54,4 +62,4 @@ At most four Stitch pull requests are open at once, one per area (an area is the
 
 ## Review
 
-Console reviews run from the Work page's Stitch section ([#7758](https://github.com/frapplive/Frapp/issues/7758)): [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) owns the review workflow and Hold-to-issue flow, and [`AGENTS.md` § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop) owns who queues a cleared pull request (the review session itself never queues or merges; the session Paul asks to look after Stitch's pull requests queues it once cleared, or Paul merges it from the Work page). Review before queueing: Stitch cannot push to a queued branch, and taking a pull request out of the queue (by closing and reopening it, per the facts table above) happens only on the owner's word. When `main` itself is red, Stitch tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead.
+Console reviews run from the Work page's Stitch section ([#7758](https://github.com/frapplive/Frapp/issues/7758)): [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) owns the review workflow and the console's current Hold flow ([#7789](https://github.com/frapplive/Frapp/issues/7789)), and [`AGENTS.md` § Pull requests from Stitch Loop](../../AGENTS.md#pull-requests-from-stitch-loop) owns who queues a cleared pull request (the review session itself never queues or merges; the session Paul asks to look after Stitch's pull requests queues it once cleared, or Paul merges it from the Work page). Review before queueing: Stitch cannot push to a queued branch, and taking a pull request out of the queue (by closing and reopening it, per the facts table above) happens only on the owner's word. When `main` itself is red, Stitch tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead.
