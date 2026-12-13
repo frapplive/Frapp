@@ -193,34 +193,43 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 
 ### Required Status Checks
 
-**CI checks (from `.github/workflows/ci.yml`):**
+**Sources of truth — do not copy step lists here:**
 
-| Check name           | What it validates                                                                               |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| `packages-build`     | Shared packages compile                                                                         |
-| `lint-and-typecheck` | ESLint + TypeScript (all workspaces); `npm run build -w apps/api` (`nest build`, as the API image runs it); landing plus `@repo/validation`, `@repo/color`, `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`, `@repo/chapter-theme`, `@repo/theme`, and `@repo/api-sdk` unit tests; the Supabase Edge Functions' Deno fmt, lint, check and tests (`npm run check:edge-functions`) |
-| `api-docker-build`   | `docker build -f apps/api/Dockerfile .` (API image compile path)                                |
-| `api-tests`          | API Jest unit tests                                                                             |
-| `api-contract-check` | openapi.json + api-sdk freshness, and compatibility with every shipped mobile build ([`quality-gates.md` § Two comparisons, two postures](../ci-cd/quality-gates.md#two-comparisons-two-postures)) |
-| `migration-safety`   | Migration filenames, promotion-doc ledger, and no edit to an applied migration's SQL (#2751)     |
-| `mobile-tests-tokyo` | The mobile Vitest suite again with `TZ=Asia/Tokyo` (#1058), beside `mobile-validate` |
-| `mobile-validate`    | Expo SDK-line check (`check:expo-sdk-line`) + mobile iOS production bundle (`expo export`, no prebuilt packages) + lint + typecheck + Vitest unit tests + native declarations over the introspected config (`check:mobile-native-declarations`) + native changes carry an `expo.version` bump (`check:mobile-native-version`) + `expo prebuild` |
-| `ci-scripts-tests`   | `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`), covering the gate and deploy scripts under both `scripts/` and `scripts/ci/`, plus every `*.test.sh` shell suite (`shell-suites.test.mjs`). On a PR and in the merge queue its first step is the hold guard (`scripts/ci/pr-hold-guard.mjs`): red while the PR or an issue it names carries `parked` |
-| `secret-scan`        | gitleaks over the PR/push commit range (ADR-13 push-protection replacement)                     |
-| `clean-checkout-typecheck` | Bare `npm ci` + typecheck + lint with no prebuilt packages (guards `turbo.json` `^build`) |
-| `dependency-audit`   | npm audit gate: any high/critical advisory not allowlisted in `scripts/npm-audit-allowlist.json` fails (issue #618) |
-| `chapter-directory-seed` | `supabase/seed/chapter_directory.csv`: canonical `#RRGGBB` colors, real archetypes, no duplicate natural keys (issue #840) |
-| `web-tests`          | `apps/web` + the shared packages only this suite covers (`packages/hooks`, `packages/chat-core`) |
-| `changes`            | Path filter deciding whether the path-gated jobs run (the paragraph below lists them); required only because they need it |
-| `pglite-migrations`  | Every migration applied from empty to PGlite, with the RLS posture asserted on the result (`scripts/pglite/`), then the role-delete vs member-roles-save overlap run with two real connections on a Postgres service container (`scripts/db-race/`, #4862), then the change-ping contract checked against the same replay (`apps/web/lib/realtime/change-topics.spec.ts`). Added to the roster by [#2538](https://github.com/pdcarlson/Frapp/issues/2538). `validate-deploy-sha` requires it for production deploys from the roster alone; a PR can merge past a red run until an admin applies the roster, which `--verify` shows |
-| `dependency-cruiser` | Architectural boundaries (API layer direction, package/app separation, cycles) against a committed baseline — [`quality-gates.md`](../ci-cd/quality-gates.md) |
-| `web-production-build` | Builds web and landing on a devDependency-pruned tree, matching the Vercel production install — [`agent-infra.md`](../ci-cd/agent-infra.md) |
-| `web-responsive-floor` | Every dashboard route renders without horizontal scroll at 375px ([`responsive-floor.spec.ts`](../../apps/web/tests/visual/responsive-floor.spec.ts)). Playwright, but no baseline and no pixel comparison |
-| `landing-fold` | No route of the marketing site scrolls sideways from phone widths to 1440, Home's headline and email field sit in the first screen, and one layout shows on each side of 1024 ([`fold.spec.ts`](../../apps/landing/tests/visual/fold.spec.ts); its header lists what each check measures and at which widths). Playwright, same no-baseline lane as the row above; serves a production build. Added by [#2368](https://github.com/pdcarlson/Frapp/issues/2368), rewritten for the new site in [#6138](https://github.com/frapplive/Frapp/issues/6138) |
+- **Required check names (intended governance roster):** [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) (`CI_CHECKS`, `DOCS_CHECKS`, `DRIFT_CHECKS`, `ALL_REQUIRED_CHECKS`).
+- **Job steps and commands:** [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) is the executable source of truth for what each CI job runs.
 
-**A path-gated job can still be required.** `pglite-migrations` and `chapter-directory-seed` (#7326) run only when the `pglite` filter matches (listed in `ci.yml`'s `changes` job: `supabase/migrations/**`, every other file the check reads, and `.github/actions/**`, since it calls a local action). `api-tests`, `api-docker-build`, `api-contract-check` (#7326), `mobile-validate`, `mobile-tests-tokyo`, `web-tests`, `web-responsive-floor` and `landing-fold` are gated the other way round: they skip a PR only when every file it changes is in an area they never read (the `apps` step, and the few files they do read from those areas in `mobile_reads` / `api_reads` / `web_reads`, pinned by `app-filter-coverage.test.mjs`; web and landing moved there in #5195), and that is compatible with being required: GitHub reports a job skipped by a **job-level** conditional as *Success*, and `success` / `skipped` / `neutral` all satisfy a required check. The blocking case is a whole **workflow** skipped by path or branch filtering, whose checks never report at all — `ci.yml` has no workflow-level `paths:` filter, so it cannot happen here. The same filters gate a merge queue entry, diffed from the entry ahead (#5195), and a push to `main` the queue didn't test runs all of them. A docs-only PR or merge queue entry skips nearly every CI job the same job-level way (#5141; which jobs still run, and why: [`quality-gates.md`](../ci-cd/quality-gates.md)). See [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks).
+**CI job pointer index (from [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)):**
 
-**Not required on branches (informational):** `duplicate-detection` is advisory, for the reason in [`quality-gates.md` § The gates, and why each has the posture it does](../ci-cd/quality-gates.md#the-gates-and-why-each-has-the-posture-it-does). It is intentionally omitted from [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs).
+| Job ID | Governance posture |
+| --- | --- |
+| `changes` | Required — computes path filters for path-gated jobs below |
+| `packages-build` | Required |
+| `lint-and-typecheck` | Required |
+| `clean-checkout-typecheck` | Required |
+| `web-production-build` | Required |
+| `api-tests` | Required (path-gated) |
+| `web-tests` | Required (path-gated) |
+| `api-docker-build` | Required (path-gated) |
+| `api-contract-check` | Required (path-gated) |
+| `dependency-cruiser` | Required |
+| `migration-safety` | Required |
+| `chapter-directory-seed` | Required (path-gated) |
+| `mobile-validate` | Required (path-gated) |
+| `mobile-tests-tokyo` | Required (path-gated) |
+| `ci-scripts-tests` | Required (includes PR/queue `parked` hold guard) |
+| `dependency-audit` | Required (path-gated on `changes.deps`, #6571) |
+| `secret-scan` | Required |
+| `pglite-migrations` | Required (path-gated; added by [#2538](https://github.com/pdcarlson/Frapp/issues/2538)) |
+| `web-responsive-floor` | Required (path-gated; no-baseline Playwright floor) |
+| `landing-fold` | Required (path-gated; no-baseline Playwright fold) |
+| `duplicate-detection` | Not required (advisory, PR/push only) |
+| `migration-lock-safety` | Not required (advisory, PR/push only) |
+| `console-machine` | Not required (path-gated on `changes.console`, Ubuntu 24.04 machine script check) |
+| `main-caches` | Not required (cache-warming on queue-tested `main` pushes only) |
+
+**A path-gated job can still be required.** `pglite-migrations` and `chapter-directory-seed` (#7326) run only when the `pglite` filter matches (listed in `ci.yml`'s `changes` job: `supabase/migrations/**`, every other file the check reads, and `.github/actions/**`, since it calls a local action). `dependency-audit` runs on a pull request and in the merge queue only when `needs.changes.outputs.deps == 'true'` (#6571: lockfiles, `**/package.json`, the audit script/allowlist, `ci.yml`, and `.github/actions/**`). `api-tests`, `api-docker-build`, `api-contract-check` (#7326), `mobile-validate`, `mobile-tests-tokyo`, `web-tests`, `web-responsive-floor` and `landing-fold` are gated the other way round: they skip a PR only when every file it changes is in an area they never read (the `apps` step, and the few files they do read from those areas in `mobile_reads` / `api_reads` / `web_reads`, pinned by `app-filter-coverage.test.mjs`; web and landing moved there in #5195), and that is compatible with being required: GitHub reports a job skipped by a **job-level** conditional as *Success*, and `success` / `skipped` / `neutral` all satisfy a required check. The blocking case is a whole **workflow** skipped by path or branch filtering, whose checks never report at all — `ci.yml` has no workflow-level `paths:` filter, so it cannot happen here. The same filters gate a merge queue entry, diffed from the entry ahead (#5195), and a push to `main` the queue didn't test runs all of them. A docs-only PR or merge queue entry skips nearly every CI job the same job-level way (#5141; which jobs still run, and why: [`quality-gates.md`](../ci-cd/quality-gates.md)). See [Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks).
+
+**Not required on branches (informational / non-gating in `ci.yml`):** `duplicate-detection` is advisory, for the reason in [`quality-gates.md` § The gates, and why each has the posture it does](../ci-cd/quality-gates.md#the-gates-and-why-each-has-the-posture-it-does). `console-machine` (path-gated on `changes.console`, verifying `scripts/gcp/console-machine.sh` on Ubuntu 24.04), `migration-lock-safety` (advisory Squawk check), and `main-caches` (cache-warming on queue-tested `main` pushes) are also non-required jobs in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). All four are intentionally omitted from [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs).
 
 > **`web-visual-regression` is gone — don't re-add it to any roster.** It ran Playwright **snapshots** and was advisory, because baselines pinned to CI's Chromium build drift with it. Until #1152 the 375px floor gate ran inside it and inherited that posture by sharing a directory, so a breached floor was a red mark a PR could merge past; #1152 split the floor into its own **required** `web-responsive-floor` job, and the snapshot job has since been deleted outright along with its spec and baselines ([`quality-gates.md`](../ci-cd/quality-gates.md)). If a stale live branch-protection config still lists it, a `npm run configure:branch-protection` run clears it — the script's arrays are the intent. **That run is a live `PUT` and a human step with an admin PAT; an agent session runs none of these commands** (see **Prerequisites**).
 
@@ -424,22 +433,19 @@ If CI job names change (e.g., renaming a workflow job), update:
 
 1. `scripts/ci/lib/required-checks.mjs` — `CI_CHECKS`, `DOCS_CHECKS`, `DRIFT_CHECKS` arrays (moved
    out of `configure-branch-protection.mjs` in #1383)
-2. This runbook — the tables in **Required Status Checks** above, now the only hand-kept copy
+2. This runbook — update the job-ID governance pointer index and path-gating notes in
+   **Required Status Checks** above **only** when a job ID, path-gating rule, or required/non-required
+   posture changes (never copy workflow steps into prose; `.github/workflows/ci.yml` owns steps)
 3. Re-run `npm run configure:branch-protection` to apply the new names — **human step, admin PAT**;
    the bare command is a live `PUT`, so an agent making the roster change in steps 1–2 opens the PR
    and stops here
 4. Confirm with `npm run configure:branch-protection:verify` — it exits non-zero if anything was
    missed and writes nothing; it is a laptop step too, so the agent asks Paul to run it
 
-That is the whole list, and it is short on purpose. It used to carry three more steps, which is why
-it was the drift engine rather than a safety net: `CONTRIBUTING.md` and `spec/environments/README.md`
-each restated the whole roster by hand, and `@repo/theme` (#1153) and `packages/chat-integrations`
-(#1114) went missing from every table at once. Both now hold a pointer to this section instead, and a step
-pointing at a docs-gate roster table in [`docs-ci.md`](../ci-cd/docs-ci.md) went when that table did.
-
-**Step 2 is now asserted by nothing.** The gate that used to compare this file's tables against
-`CI_CHECKS` / `DOCS_CHECKS` and `ci.yml` was deleted with the rest of the docs gates, so the tables
-under **Required Status Checks** are hand-kept and unwatched: step 1 is the source of truth and this
-file can only drift from it. Read the arrays when the answer matters. Keep preferring
-deletion-plus-a-pointer over a fifth step, and state posture as *intended* (what the arrays say)
-rather than *live* (what an admin last applied), which no doc can keep true.
+That is the whole list, and it is short on purpose. Hand-copied step tables used to live here and
+in other docs, and because no CI gate asserts markdown tables after `check:doc-tables` was deleted,
+those copies drifted from `.github/workflows/ci.yml` and `scripts/ci/lib/required-checks.mjs`.
+Prefer pointing directly to [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs)
+for required check names and [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) for job
+steps, and state posture as *intended* (what the arrays say) rather than *live* (what an admin last
+applied), which no doc can keep true.
