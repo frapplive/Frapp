@@ -46,7 +46,8 @@ import {
 } from "../theme";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
-import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
+import { Glass } from "../ui/glass";
+import { Menu, type MenuEntry, menuParts, type MenuPoint } from "../ui/menu";
 import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
@@ -761,10 +762,7 @@ export function Composer({
     return [
       ...lead.map((part) => boxParts[part]),
       boxParts.field,
-      <View
-        key="tools"
-        style={[styles.tools, stacked && styles.toolsStacked]}
-      >
+      <View key="tools" style={[styles.tools, stacked && styles.toolsStacked]}>
         {stacked
           ? [
               ...(plusFirst ? [boxParts.plus] : []),
@@ -777,6 +775,7 @@ export function Composer({
   };
   // The strip's remove waits while its own forward is out.
   const stripWaits = forwardOut && passing !== null;
+  const over = model.parts.filter((part) => part !== "box");
   const parts = {
     drop: null,
     error: (
@@ -911,6 +910,10 @@ export function Composer({
           ]}
           testID="composer-bar"
         >
+          {/* The box is glass, as the tab bar is (R6Phones' `.bar`, #7834):
+              the messages pass under it. Behind everything in it, and the
+              shape's corner clips its blur. */}
+          <Glass style={styles.glass} />
           {drawBox()}
         </Animated.View>
       </View>
@@ -918,7 +921,14 @@ export function Composer({
   };
   return (
     <View style={[styles.wrap, { paddingBottom: bottom }]} testID="composer">
-      {model.parts.map((part) => parts[part])}
+      {over.length > 0 ? (
+        // What is read over the box sits on a solid card, since the
+        // messages pass under the composer (the glass rule, #6445).
+        <View style={[menuParts.surface, styles.over]} testID="composer-over">
+          {over.map((part) => parts[part])}
+        </View>
+      ) : null}
+      {parts.box}
       <Menu
         at={plusAt}
         entries={entries}
@@ -937,6 +947,23 @@ export function Composer({
           }}
         />
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * The line in the composer's place where the member can't post (a read-only
+ * channel, the audit log, a thread they can't reply in): the composer's
+ * glass box with the reason in it, floating where the composer would, and
+ * clear of the home bar as the composer is (#7626, #7834).
+ */
+export function ComposerRefusal({ line }: { line: string }) {
+  const bottom = useScreenBottomPad(anatomy.edge);
+  return (
+    <View style={[styles.wrap, { paddingBottom: bottom }]}>
+      <Glass style={styles.refusal}>
+        <Text style={styles.refusalWords}>{line}</Text>
+      </Glass>
     </View>
   );
 }
@@ -981,10 +1008,17 @@ const styles = StyleSheet.create({
     paddingRight: anatomy.inset,
     paddingVertical: anatomy.inset,
     borderRadius: radius[anatomy.corner],
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: color.fieldEdge,
-    backgroundColor: color.pane,
   },
+  // The box's glass, under its parts, in the box's own corner.
+  glass: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: radius[anatomy.corner],
+  },
+  over: { gap: anatomy.lines, paddingHorizontal: space[2.5] },
   // The plus sits at the field's start, so the bar's inset is the send's.
   barWithPlus: { paddingLeft: anatomy.inset },
   // Two rows (#7627): the words across the top, the tools wrapping under.
@@ -1020,4 +1054,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: anatomy.fieldStart - anatomy.inset,
   },
   fieldBusy: { opacity: opacity.disabled },
+  refusal: {
+    minHeight: anatomy.height,
+    justifyContent: "center",
+    paddingHorizontal: anatomy.fieldStart,
+    paddingVertical: anatomy.inset,
+    borderRadius: radius[anatomy.corner],
+  },
+  refusalWords: {
+    ...text("meta"),
+    color: color.textMuted,
+    textAlign: "center",
+  },
 });

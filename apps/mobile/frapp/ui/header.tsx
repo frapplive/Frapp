@@ -8,9 +8,10 @@ import {
   CONTROL_WORDS,
   moreLabel,
 } from "@repo/validation";
-import { color, opacity, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "../theme";
 import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
+import { Glass } from "./glass";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
@@ -85,6 +86,14 @@ type HeaderProps = {
   action?: ReactNode;
   /** The page's menu: the same entries a long press on the thing opens. */
   more?: readonly MenuEntry[];
+  /**
+   * One glass capsule holding the whole header, floating over a
+   * conversation that scrolls under it (R6Phones' `.vtop`, #7834): the way
+   * back, the title centred, the actions, each button inside the glass
+   * rather than glass of its own. Its buttons passed in (`search`) are
+   * `surface="inGlass"` at `size="base"`.
+   */
+  capsule?: boolean;
 };
 
 /**
@@ -116,6 +125,7 @@ export function Header({
   status,
   action,
   more,
+  capsule = false,
 }: HeaderProps) {
   const router = useRouter();
   // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
@@ -134,110 +144,124 @@ export function Header({
   // The role the title is set in: large on a tab's own screen, a step down
   // beside a back arrow, another on a form. An emoji in it is sized by the
   // same role (a channel's name).
-  const titleRole =
-    lead === "back"
+  //
+  // In a capsule the title is the board's: one body line, semibold, centred
+  // between the buttons (`.vtop .nm`).
+  const titleRole = capsule
+    ? "body"
+    : lead === "back"
       ? "display"
       : lead === "close" || lead === "cancel"
         ? "displaySmall"
         : "displayLarge";
-  const titleStyle = text(titleRole);
+  const titleStyle = capsule ? text("body", "semibold") : text(titleRole);
+  // Inside the capsule a button is the glass's, never glass on glass.
+  const buttonSurface = capsule ? "inGlass" : "glass";
+  const buttonSize = capsule ? "base" : "large";
   const trails =
     search || filter || status || (more && more.length > 0) || action;
-  return (
-    <View>
-      <View style={styles.row}>
-        {lead === "none" ? null : lead === "cancel" ? (
-          <Button
-            size="base"
-            label={CONTROL_WORDS.cancel}
-            onPress={onLead ?? (() => router.back())}
-          />
-        ) : (
-          <IconButton
-            surface="glass"
-            symbol={lead}
-            label={leadLabel}
-            onPress={onLead ?? (() => router.back())}
-          />
-        )}
-        {field ? (
-          <View style={styles.fill}>{field}</View>
-        ) : title && onTitle ? (
-          <View style={styles.fill}>
-            {/* The whole title is the door to a finger. To a screen reader
+  const row = (
+    <View style={capsule ? styles.capsuleRow : styles.row}>
+      {lead === "none" ? null : lead === "cancel" ? (
+        <Button
+          size="base"
+          label={CONTROL_WORDS.cancel}
+          onPress={onLead ?? (() => router.back())}
+        />
+      ) : (
+        <IconButton
+          surface={buttonSurface}
+          size={buttonSize}
+          symbol={lead}
+          label={leadLabel}
+          onPress={onLead ?? (() => router.back())}
+        />
+      )}
+      {field ? (
+        <View style={styles.fill}>{field}</View>
+      ) : title && onTitle ? (
+        <View style={[styles.fill, capsule && styles.centred]}>
+          {/* The whole title is the door to a finger. To a screen reader
                 it is two things, so the screen keeps its heading: the title,
                 still a heading, then the door as a button named for where
                 it leads. */}
+          <Pressable
+            accessible={false}
+            onPress={titlePress}
+            style={({ pressed }) => [
+              styles.door,
+              capsule && styles.doorInCapsule,
+              pressed && styles.doorPressed,
+            ]}
+          >
+            <Text
+              accessibilityRole="header"
+              accessibilityLabel={title}
+              numberOfLines={1}
+              style={[styles.doorTitle, titleStyle]}
+            >
+              {emojiText(title, titleRole)}
+            </Text>
             <Pressable
-              accessible={false}
+              accessibilityRole="button"
+              accessibilityLabel={titleLabel ?? title}
               onPress={titlePress}
+              hitSlop={SMALL_SYMBOL_REACH}
+            >
+              <Symbol name={titleCue} size="small" tint={color.textMuted} />
+            </Pressable>
+          </Pressable>
+          {titleLine ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={titleLineLabel ?? titleLine}
+              onPress={titleLinePress}
+              hitSlop={SMALL_SYMBOL_REACH}
               style={({ pressed }) => [
-                styles.door,
+                styles.titleLine,
+                capsule && styles.titleLineInCapsule,
                 pressed && styles.doorPressed,
               ]}
             >
-              <Text
-                accessibilityRole="header"
-                accessibilityLabel={title}
-                numberOfLines={1}
-                style={[styles.doorTitle, titleStyle]}
-              >
-                {emojiText(title, titleRole)}
+              <Text numberOfLines={1} style={styles.titleLineText}>
+                {titleLine}
               </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={titleLabel ?? title}
-                onPress={titlePress}
-                hitSlop={SMALL_SYMBOL_REACH}
-              >
-                <Symbol name={titleCue} size="small" tint={color.textMuted} />
-              </Pressable>
             </Pressable>
-            {titleLine ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={titleLineLabel ?? titleLine}
-                onPress={titleLinePress}
-                hitSlop={SMALL_SYMBOL_REACH}
-                style={({ pressed }) => [
-                  styles.titleLine,
-                  pressed && styles.doorPressed,
-                ]}
-              >
-                <Text numberOfLines={1} style={styles.titleLineText}>
-                  {titleLine}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : title ? (
-          <Text
-            accessibilityRole="header"
-            accessibilityLabel={title}
-            numberOfLines={1}
-            style={[styles.title, titleStyle]}
-          >
-            {emojiText(title, titleRole)}
-          </Text>
-        ) : (
-          <View style={styles.fill} />
-        )}
-        {trails ? (
-          <View style={styles.actions}>
-            {search}
-            {filter}
-            {status}
-            {action}
-            {more ? (
-              <MoreMenu
-                surface="glass"
-                label={name ? moreLabel(name) : CONTROL_WORDS.more}
-                entries={more}
-              />
-            ) : null}
-          </View>
-        ) : null}
-      </View>
+          ) : null}
+        </View>
+      ) : title ? (
+        <Text
+          accessibilityRole="header"
+          accessibilityLabel={title}
+          numberOfLines={1}
+          style={[styles.title, titleStyle, capsule && styles.titleCentred]}
+        >
+          {emojiText(title, titleRole)}
+        </Text>
+      ) : (
+        <View style={styles.fill} />
+      )}
+      {trails ? (
+        <View style={styles.actions}>
+          {search}
+          {filter}
+          {status}
+          {action}
+          {more ? (
+            <MoreMenu
+              surface={buttonSurface}
+              size={buttonSize}
+              label={name ? moreLabel(name) : CONTROL_WORDS.more}
+              entries={more}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+  return (
+    <View>
+      {capsule ? <Glass style={styles.capsule}>{row}</Glass> : row}
       {views ? <View style={styles.views}>{views}</View> : null}
     </View>
   );
@@ -253,8 +277,23 @@ const styles = StyleSheet.create({
     // edge, and the last button ends at it (#6706).
     paddingHorizontal: size.screenInset,
   },
+  // The capsule (`.vtop`): inside the screen's edge, a touch tall, its
+  // buttons a step in from its round ends.
+  capsule: {
+    marginHorizontal: size.screenInset,
+    borderRadius: radius.full,
+  },
+  capsuleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[1.5],
+    minHeight: size.touch,
+    paddingHorizontal: space[1],
+  },
   fill: { flex: 1 },
+  centred: { alignItems: "center" },
   title: { flex: 1, color: color.text },
+  titleCentred: { textAlign: "center" },
   // A title that opens something is as wide as its words, so the press
   // lands on the name and its chevron, not on the empty row beside them.
   door: {
@@ -265,6 +304,8 @@ const styles = StyleSheet.create({
     gap: space[1.5],
     minHeight: size.touch,
   },
+  // In the capsule the door sits centred, as short as its line.
+  doorInCapsule: { alignSelf: "center", minHeight: 0, gap: space[1] },
   doorPressed: { opacity: opacity.pressed },
   // Tucked under the title, so the header grows by one small line only.
   titleLine: {
@@ -272,6 +313,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
     marginTop: -space[1],
   },
+  titleLineInCapsule: { alignSelf: "center", marginTop: 0 },
   titleLineText: { ...text("meta"), color: color.textMuted },
   doorTitle: { flexShrink: 1, color: color.text },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },

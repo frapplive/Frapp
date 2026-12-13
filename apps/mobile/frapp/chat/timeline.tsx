@@ -52,6 +52,7 @@ import { useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
+import { useConversationRoom } from "./screen-channel";
 
 type Item = DecoratedRow<ThreadRow>;
 
@@ -407,6 +408,11 @@ export function Timeline({
     </View>
   );
 
+  // The glass header and the composer float over the list's ends (#7834):
+  // its content keeps their room, so the newest message rests over the
+  // composer and the oldest under the header, and everything between
+  // scrolls under both.
+  const chrome = useConversationRoom();
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
       <FlatList
@@ -437,10 +443,16 @@ export function Timeline({
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         indicatorStyle={scrollbar.indicatorOnPhone}
-        contentContainerStyle={styles.content}
+        // Flipped, as the list is: its top is the foot, the composer's.
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: chrome.bottom, paddingBottom: space[2] + chrome.top },
+        ]}
+        scrollIndicatorInsets={{ top: chrome.bottom, bottom: chrome.top }}
       />
       {unread.direction ? (
         <NewPill
+          chrome={chrome}
           count={unread.count}
           direction={unread.direction}
           onJump={unread.jump}
@@ -465,11 +477,15 @@ export function JumpLine({
   onDismiss: () => void;
 }) {
   const line = notice?.line ?? null;
+  const chrome = useConversationRoom();
   useEffect(() => {
     if (line) AccessibilityInfo.announceForAccessibility(line);
   }, [line]);
   return (
-    <View pointerEvents="box-none" style={styles.jump}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.jump, { top: chrome.top + space[2] }]}
+    >
       {notice ? (
         <View style={styles.jumpNotice}>
           <Text style={styles.jumpWords}>{notice.line}</Text>
@@ -515,11 +531,14 @@ function NewLine() {
 
 /** Where the "New" line is while it is off screen, and Mark as read. */
 function NewPill({
+  chrome,
   count,
   direction,
   onJump,
   onMarkRead,
 }: {
+  /** It sits clear of the chrome over the list's ends. */
+  chrome: { top: number; bottom: number };
   count: number;
   direction: "up" | "down";
   onJump: () => void;
@@ -529,7 +548,9 @@ function NewPill({
     <View
       style={[
         styles.pill,
-        direction === "up" ? styles.pillUp : styles.pillDown,
+        direction === "up"
+          ? { top: chrome.top + space[2] }
+          : { bottom: chrome.bottom + space[2] },
       ]}
     >
       <Pressable
@@ -561,8 +582,8 @@ function NewPill({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   // The inverted list's content is flipped: its top padding is the foot,
-  // which the composer owns (`composerAnatomy.above`, #7626), so only the
-  // head keeps room.
+  // which the composer's room fills (`composerAnatomy.above`, #7626, and the
+  // floating foot, #7834); the head adds the header's room to this.
   content: { paddingBottom: space[2] },
   top: { gap: space[2], paddingTop: space[2] },
   olderFailed: {
@@ -601,8 +622,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.float,
     ...elevation("bar"),
   },
-  pillUp: { top: space[2] },
-  pillDown: { bottom: space[2] },
   pillPart: {
     flexDirection: "row",
     alignItems: "center",
@@ -621,7 +640,6 @@ const styles = StyleSheet.create({
   arrowUp: { transform: [{ rotate: "180deg" }] },
   jump: {
     position: "absolute",
-    top: space[2],
     left: 0,
     right: 0,
     alignItems: "center",

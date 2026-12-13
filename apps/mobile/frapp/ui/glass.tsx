@@ -24,22 +24,25 @@ import { useUi } from "./provider";
  *   refraction, sheen and press response, so nothing is layered over it.
  * - `blur`: the tokens' recipe: a backdrop blur under the thin dark fill,
  *   the light edge and the sheen. An iPhone before iOS 26, a browser (CSS
- *   `backdrop-filter`), and Android once {@link ANDROID_GLASS_BLURS} is on.
+ *   `backdrop-filter`), and Android while {@link ANDROID_GLASS_BLURS} is on,
+ *   wherever the glass has a target to blur ({@link GlassBackdrop}).
  * - `tinted`: nothing blurs, so the fill is near solid, with the edge and
- *   the sheen. Android today.
+ *   the sheen. Android with the switch off, and Android glass with no
+ *   target (the tab bar, which floats over every tab's screen).
  * - `solid`: an opaque floating surface and its line, nothing see-through.
  *   Whenever the member has Reduce Transparency on, on any phone.
  */
 export type GlassMode = "system" | "blur" | "tinted" | "solid";
 
 /**
- * Whether Android draws real blur under glass. One switch, waiting on the
- * device run in #3545: the blur there redraws its target every frame while
- * content moves, and only a real phone can say if that holds its frames.
- * Turning it on is this line and nothing else; {@link GlassBackdrop} already
- * gives the blur the target it needs.
+ * Whether Android draws real blur under glass. On since 2026-12-13 (Paul's
+ * pick on #7834: Android's glass was 92% solid grey). The blur redraws its
+ * target every frame while content moves, so the device run in #3545 still
+ * says whether a low-end phone holds its frames; turning it off again is
+ * this line. `Screen` and `ConversationFrame` give the blur its target
+ * ({@link GlassBackdrop}).
  */
-export const ANDROID_GLASS_BLURS = false;
+export const ANDROID_GLASS_BLURS = true;
 
 export function resolveGlassMode({
   os,
@@ -79,8 +82,10 @@ export function useGlassMode(): GlassMode {
 
 /**
  * What glass blurs on Android: the view holding the content that scrolls
- * under it. `Screen` wraps its content in the target and hands it down here;
- * iOS and a browser blur whatever is behind and need none.
+ * under it. `Screen` and a conversation wrap their content in the target and
+ * hand it down here to the chrome outside it; inside the target the value is
+ * `null`, since a blur can't sit in what it blurs. iOS and a browser blur
+ * whatever is behind and need none.
  */
 export const GlassBackdrop = createContext<RefObject<View | null> | null>(null);
 
@@ -104,7 +109,13 @@ type GlassProps = {
 export function Glass({ style, children, mode }: GlassProps) {
   const resolved = useGlassMode();
   const backdrop = useContext(GlassBackdrop);
-  const drawn = mode ?? resolved;
+  // Android blurs only a target it is given, and never one it sits inside
+  // (the blur would draw itself): without one, its glass is tinted.
+  const asked = mode ?? resolved;
+  const drawn =
+    asked === "blur" && Platform.OS === "android" && !backdrop
+      ? "tinted"
+      : asked;
   const flat = StyleSheet.flatten(style) ?? {};
   const corner = typeof flat.borderRadius === "number" ? flat.borderRadius : 0;
   return (

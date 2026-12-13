@@ -22,25 +22,46 @@ import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { Symbol } from "./symbol";
 
+/** Which group a row sits in: a bare one rounds its own fills. */
+const GroupLook = createContext<"pane" | "bare">("pane");
+
 /**
  * A group: rows on one edged surface, ruled apart by a line. A list is rows
  * in a group, never a card around every row (principle 16, P3.6). On the
  * phone a group is the pane itself: it takes the pane's surface and corners
  * and sits inside the screen's inset (the boards' `.fone .grp`).
+ *
+ * `bare` drops the surface: the rows sit on the screen's own background,
+ * unruled, each pressed or current row filling a rounded patch of its own,
+ * as the boards draw the Chat tab's channels and Messages (R6Phones' `.ch`,
+ * #7834). The rows keep the inset a pane gives them, so their words line up
+ * with the section headings either way.
  */
-export function Group({ children }: { children: ReactNode }) {
+export function Group({
+  children,
+  look = "pane",
+}: {
+  children: ReactNode;
+  look?: "pane" | "bare";
+}) {
   const rows = Children.toArray(children);
+  const bare = look === "bare";
   return (
-    <View style={styles.group} accessibilityRole="list">
-      {rows.map((row, index) => (
-        // The row's own key, so what a row holds (an open menu) stays with
-        // its item when the list reorders.
-        <Fragment key={isValidElement(row) && row.key ? row.key : index}>
-          {index > 0 ? <View style={styles.rule} /> : null}
-          {row}
-        </Fragment>
-      ))}
-    </View>
+    <GroupLook.Provider value={look}>
+      <View
+        style={bare ? styles.groupBare : styles.group}
+        accessibilityRole="list"
+      >
+        {rows.map((row, index) => (
+          // The row's own key, so what a row holds (an open menu) stays with
+          // its item when the list reorders.
+          <Fragment key={isValidElement(row) && row.key ? row.key : index}>
+            {index > 0 && !bare ? <View style={styles.rule} /> : null}
+            {row}
+          </Fragment>
+        ))}
+      </View>
+    </GroupLook.Provider>
   );
 }
 
@@ -158,6 +179,7 @@ function RowView({
   radio = false,
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
+  const bare = useContext(GroupLook) === "bare";
   const named = label ?? (meta ? `${title}, ${meta}` : title);
   const words = (
     <>
@@ -214,6 +236,7 @@ function RowView({
     <View
       style={[
         styles.row,
+        bare && styles.rowBare,
         step === "base" && styles.rowBase,
         step === "compact" && styles.rowCompact,
         current && styles.current,
@@ -383,12 +406,15 @@ const styles = StyleSheet.create({
     backgroundColor: color.pane,
     overflow: "hidden",
   },
+  groupBare: { marginHorizontal: size.screenInset },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: color.line },
   row: {
     flexDirection: "row",
     alignItems: "stretch",
     minHeight: size.rowLarge,
   },
+  // On the background, a row's fill is its own rounded patch (`.ch`).
+  rowBare: { borderRadius: radius.control, overflow: "hidden" },
   rowBase: { minHeight: size.row },
   rowCompact: { minHeight: size.rowCompact },
   current: { backgroundColor: color.held },

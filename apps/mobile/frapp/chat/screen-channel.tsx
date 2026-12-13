@@ -1,11 +1,27 @@
-import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  type LayoutChangeEvent,
+  Platform,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
+import { BlurTargetView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
-import { color, size } from "../theme";
+import { color, size, space } from "../theme";
+import { ANDROID_GLASS_BLURS, GlassBackdrop } from "../ui/glass";
 import { Wash } from "../ui/wash";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
@@ -94,27 +110,53 @@ export function ChannelMissing({
   if (loaded && !checked) return <Waiting />;
   return channels.data === undefined ? (
     channels.isError ? (
-      <View style={styles.inset}>
+      <InRoom style={styles.inset}>
         <ErrorCard
           title={CHANNEL_LIST_WORDS.failed}
           error={channels.error}
           retrying={channels.isFetching}
           onRetry={() => void channels.refetch()}
         />
-      </View>
+      </InRoom>
     ) : (
       <Waiting />
     )
   ) : (
-    <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
+    <InRoom>
+      <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
+    </InRoom>
   );
 }
 
 /**
- * A conversation's screen: the ground and the wash, the header inside the
- * safe area, then the conversation filling the rest. Not `Screen`, whose
- * content is one scroll view: a conversation is its own inverted list with
- * the composer at its foot.
+ * How much of a conversation its floating chrome covers (#7834): the glass
+ * capsule header over its top, and the composer over its foot. The messages
+ * scroll under both, so the list pads its ends by these and anything that
+ * doesn't scroll (a loading, empty or failed state) sits inside them.
+ */
+export type ConversationRoom = { top: number; bottom: number };
+
+const RoomContext = createContext<ConversationRoom>({ top: 0, bottom: 0 });
+
+/** The room the conversation's chrome takes (`ConversationRoom`). */
+export function useConversationRoom(): ConversationRoom {
+  return useContext(RoomContext);
+}
+
+/** Between the safe area and the capsule, and the capsule and the messages. */
+const CAPSULE_ABOVE = space[1.5];
+const CAPSULE_BELOW = space[2];
+
+/**
+ * A conversation's screen: the ground and the wash, the conversation filling
+ * all of it, and its header floating over the top as one glass capsule
+ * (R6Phones' `.vtop`, #7834), so the messages scroll under it. Not
+ * `Screen`, whose content is one scroll view: a conversation is its own
+ * inverted list with the composer at its foot (`ConversationStage`).
+ *
+ * It is also where Android's glass gets something to blur, as `Screen`
+ * gives it: with `ANDROID_GLASS_BLURS` on, the conversation is the blur's
+ * target, and the header's glass reads it from context.
  */
 export function ConversationFrame({
   header,
@@ -124,10 +166,141 @@ export function ConversationFrame({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const target = useRef<View | null>(null);
+  const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
+  // The header's height is measured; until it is, a one-line capsule's.
+  const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  const top =
+    (headerHeight ?? insets.top + CAPSULE_ABOVE + size.touch) + CAPSULE_BELOW;
+  const room = useMemo(() => ({ top, bottom: 0 }), [top]);
+  // Glass in the body can't blur the target it sits in: the composer gets
+  // its own (`ConversationStage`), anything else is tinted.
+  const body = (
+    <GlassBackdrop value={null}>
+      <RoomContext.Provider value={room}>
+        <Wash />
+        {children}
+      </RoomContext.Provider>
+    </GlassBackdrop>
+  );
   return (
-    <View style={styles.screen}>
-      <Wash />
-      <View style={{ paddingTop: insets.top }}>{header}</View>
+    <GlassBackdrop value={blursTarget ? target : null}>
+      <View style={styles.screen}>
+        {blursTarget ? (
+          <BlurTargetView ref={target} style={styles.fill}>
+            {body}
+          </BlurTargetView>
+        ) : (
+          <View style={styles.fill}>{body}</View>
+        )}
+        <View
+          pointerEvents="box-none"
+          style={[styles.head, { paddingTop: insets.top + CAPSULE_ABOVE }]}
+          onLayout={(event: LayoutChangeEvent) =>
+            setHeaderHeight(Math.ceil(event.nativeEvent.layout.height))
+          }
+          testID="conversation-header"
+        >
+          {header}
+        </View>
+      </View>
+    </GlassBackdrop>
+  );
+}
+
+/**
+ * A conversation under its chrome (#7834): what scrolls fills the whole
+ * area, and the `foot` (who is typing and the composer, or the line in the
+ * composer's place) floats over its bottom edge. The foot is measured, and
+ * its height is the room the list keeps at its foot (`useConversationRoom`),
+ * so the newest message rests just over the composer and older ones pass
+ * under its glass. `backdrop` (a chat background) fills the whole area,
+ * behind the messages wherever they are.
+ */
+export function ConversationStage({
+  backdrop,
+  foot,
+  children,
+}: {
+  backdrop?: ReactNode;
+  foot: ReactNode;
+  children: ReactNode;
+}) {
+  const above = useConversationRoom();
+  const [footHeight, setFootHeight] = useState(0);
+  const target = useRef<View | null>(null);
+  const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
+  const room = useMemo(
+    () => ({ top: above.top, bottom: footHeight }),
+    [above.top, footHeight],
+  );
+  const messages = (
+    <>
+      {backdrop}
+      {children}
+    </>
+  );
+  return (
+    <View style={styles.fill}>
+      <RoomContext.Provider value={room}>
+        {blursTarget ? (
+          // The messages are the composer's blur target on Android; the
+          // composer sits outside it, as a blur must.
+          <BlurTargetView ref={target} style={styles.layer}>
+            {messages}
+          </BlurTargetView>
+        ) : (
+          messages
+        )}
+        <GlassBackdrop value={blursTarget ? target : null}>
+          <View
+            pointerEvents="box-none"
+            style={styles.foot}
+            onLayout={(event: LayoutChangeEvent) =>
+              setFootHeight(Math.ceil(event.nativeEvent.layout.height))
+            }
+            testID="conversation-foot"
+          >
+            {foot}
+          </View>
+        </GlassBackdrop>
+      </RoomContext.Provider>
+    </View>
+  );
+}
+
+/**
+ * The conversation's room, for a scroll view drawn by a screen that renders
+ * its own `ConversationFrame` and so can't read the room itself (a thread).
+ */
+export function WithConversationRoom({
+  children,
+}: {
+  children: (room: ConversationRoom) => ReactNode;
+}) {
+  return <>{children(useConversationRoom())}</>;
+}
+
+/**
+ * What doesn't scroll in a conversation (a loading, empty or failed state,
+ * the New message form), kept inside the room its chrome leaves.
+ */
+export function InRoom({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const room = useConversationRoom();
+  return (
+    <View
+      style={[
+        styles.fill,
+        { paddingTop: room.top, paddingBottom: room.bottom },
+        style,
+      ]}
+    >
       {children}
     </View>
   );
@@ -138,10 +311,18 @@ export function ConversationFrame({
  * in the channel's density once the channel is known.
  */
 export function Waiting({ density }: { density?: ChatDensity } = {}) {
-  return <ConversationSkeleton density={density} />;
+  return (
+    <InRoom>
+      <ConversationSkeleton density={density} />
+    </InRoom>
+  );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
+  fill: { flex: 1 },
+  layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+  head: { position: "absolute", top: 0, left: 0, right: 0 },
+  foot: { position: "absolute", left: 0, right: 0, bottom: 0 },
   inset: { paddingHorizontal: size.screenInset },
 });

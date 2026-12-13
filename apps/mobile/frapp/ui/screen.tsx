@@ -109,7 +109,8 @@ export function Screen({
         {headerFloats ? null : head}
         {blursTarget ? (
           <BlurTargetView ref={target} style={styles.fill}>
-            {lifted}
+            {/* Glass in the content can't blur the target it sits in. */}
+            <GlassBackdrop value={null}>{lifted}</GlassBackdrop>
           </BlurTargetView>
         ) : (
           lifted
