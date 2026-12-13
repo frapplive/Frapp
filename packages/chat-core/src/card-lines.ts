@@ -4,6 +4,8 @@ import {
   formatPoints,
 } from "@repo/formatting";
 import {
+  readAskPostedAnswer,
+  type AskPostedAnswer,
   CHAT_CARD_WORDS,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
@@ -14,8 +16,28 @@ import {
   type TaskProofKind,
 } from "@repo/validation";
 import { isCardClosed } from "./card-closing";
-import { readEventPayload, readTaskPayload } from "./cards";
-import type { EventPayload, TaskPayload } from "./integrations/payloads";
+import {
+  readAnnouncementBody,
+  readEventPayload,
+  readHoursPayload,
+  readPointsPayload,
+  readRushPayload,
+  readTaskPayload,
+} from "./cards";
+import { readFindTimePayload, type FindTimePayload } from "./find-times";
+import { readFormPayload, type FormPayload } from "./forms";
+import type {
+  EventPayload,
+  HoursPayload,
+  PointsPayload,
+  RushPayload,
+  TaskPayload,
+} from "./integrations/payloads";
+import {
+  readRolePickerPayload,
+  type RolePickerPayload,
+} from "./role-pickers";
+import { readSignupPayload, type SignupPayload } from "./signups";
 import {
   pollChoiceHint,
   readPollPayload,
@@ -41,12 +63,24 @@ export type DrawnCard =
    * Posted minutes sent to a channel (#7285, board R15Meetings): a link with
    * the meeting's name and day, never the minutes' words.
    */
-  | { kind: "minutes"; payload: MinutesCardPayload };
+  | { kind: "minutes"; payload: MinutesCardPayload }
+  /** The kinds today's chat draws as cards, drawn in the new look too (#7590). */
+  | { kind: "signup"; payload: SignupPayload }
+  | { kind: "find_time"; payload: FindTimePayload }
+  | { kind: "form"; payload: FormPayload }
+  | { kind: "ask_answer"; payload: AskPostedAnswer }
+  | { kind: "points"; payload: PointsPayload }
+  | { kind: "hours"; payload: HoursPayload }
+  | { kind: "role_picker"; payload: RolePickerPayload }
+  | { kind: "rush"; payload: RushPayload }
+  /** An announcement's body, the words it posts (`readAnnouncementBody`). */
+  | { kind: "announcement"; payload: { body: string } };
 
 /**
- * The card a message draws, or `null` for every other message: one that
- * isn't an event, a poll, a task or minutes, a deleted one (its payload is gone), and
- * one whose payload doesn't read, which keeps its one line instead.
+ * The card a message draws, or `null` for every other message: a plain one,
+ * a kind no card draws (dues, loading, the audit log's own line), a deleted
+ * one (its payload is gone), and one whose payload doesn't read, which keeps
+ * its one line instead.
  */
 export function readDrawnCard(message: ChatMessage): DrawnCard | null {
   if (message.is_deleted) return null;
@@ -66,7 +100,51 @@ export function readDrawnCard(message: ChatMessage): DrawnCard | null {
     const payload = readMinutesCardPayload(message.payload);
     return payload ? { kind: "minutes", payload } : null;
   }
-  return null;
+  return readOtherCard(message);
+}
+
+/** The cards #7590 brought over from today's chat, by kind. */
+function readOtherCard(message: ChatMessage): DrawnCard | null {
+  switch (message.kind) {
+    case "signup": {
+      const payload = readSignupPayload(message);
+      return payload ? { kind: "signup", payload } : null;
+    }
+    case "find_time": {
+      const payload = readFindTimePayload(message);
+      return payload ? { kind: "find_time", payload } : null;
+    }
+    case "form": {
+      const payload = readFormPayload(message);
+      return payload ? { kind: "form", payload } : null;
+    }
+    case "ask_answer": {
+      const payload = readAskPostedAnswer(message.payload);
+      return payload ? { kind: "ask_answer", payload } : null;
+    }
+    case "points": {
+      const payload = readPointsPayload(message);
+      return payload ? { kind: "points", payload } : null;
+    }
+    case "hours": {
+      const payload = readHoursPayload(message);
+      return payload ? { kind: "hours", payload } : null;
+    }
+    case "role_picker": {
+      const payload = readRolePickerPayload(message);
+      return payload ? { kind: "role_picker", payload } : null;
+    }
+    case "rush": {
+      const payload = readRushPayload(message);
+      return payload ? { kind: "rush", payload } : null;
+    }
+    case "announcement": {
+      const body = readAnnouncementBody(message);
+      return body ? { kind: "announcement", payload: { body } } : null;
+    }
+    default:
+      return null;
+  }
 }
 
 /**

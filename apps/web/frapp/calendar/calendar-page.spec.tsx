@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
   scrolled: [] as (string | null)[],
   tasks: [] as Record<string, unknown>[],
   open: [] as Record<string, unknown>[],
+  suggestions: [] as Record<string, unknown>[],
+  meetings: [] as Record<string, unknown>[],
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
 }));
@@ -64,6 +66,8 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
         sections: real.calendarTaskView({
           tasks: readTaskRows(state.tasks),
           open: state.open as never,
+          suggestions: state.suggestions as never,
+          meetings: state.meetings as never,
           scope,
           viewerId: "me",
           canManage,
@@ -200,6 +204,8 @@ beforeEach(() => {
   state.scrolled = [];
   state.tasks = [];
   state.open = [];
+  state.suggestions = [];
+  state.meetings = [];
   state.claim.mockReset();
   state.markDone.mockClear();
   Element.prototype.scrollTo = vi.fn();
@@ -553,6 +559,88 @@ describe("Tasks (#7004)", () => {
       1,
     );
     expect(screen.getByText(/3 people/)).toBeTruthy();
+  });
+
+  it("leads an officer's Tasks with the minutes whose suggested tasks wait (#7460)", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.suggestions = [
+      {
+        id: "s-1",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-1" },
+        task: { title: "Book the venue" },
+      },
+      {
+        id: "s-2",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-2" },
+        task: { title: "Order shirts" },
+      },
+    ];
+    state.meetings = [
+      {
+        id: "m-1",
+        event_id: "e-1",
+        event_name: "Chapter meeting",
+        event_start_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+      },
+      {
+        id: "m-2",
+        event_id: null,
+        event_name: "Exec meeting",
+        event_start_time: new Date(2026, 11, 2, 19, 0).toISOString(),
+      },
+    ];
+    state.tasks = [taskRead("t-mine", "Book the bus")];
+    await openTasks();
+    expect(headings()[0]).toBe("Suggested");
+    expect(
+      screen.getByRole("link", { name: "Chapter meeting" }),
+    ).toHaveAttribute("href", "/events?event=e-1");
+    // Minutes whose event was deleted open on today's minutes page.
+    expect(screen.getByRole("link", { name: "Exec meeting" })).toHaveAttribute(
+      "href",
+      "/meetings/m-2",
+    );
+    expect(screen.getByText("December 1 · 1 suggested task")).toBeTruthy();
+  });
+
+  it("shows a member no Suggested section (#7460)", async () => {
+    state.suggestions = [
+      {
+        id: "s-1",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-1" },
+        task: { title: "Book the venue" },
+      },
+      {
+        id: "s-2",
+        kind: "task",
+        status: "pending",
+        source: { type: "meeting", id: "m-2" },
+        task: { title: "Order shirts" },
+      },
+    ];
+    state.meetings = [
+      {
+        id: "m-1",
+        event_id: "e-1",
+        event_name: "Chapter meeting",
+        event_start_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+      },
+      {
+        id: "m-2",
+        event_id: null,
+        event_name: "Exec meeting",
+        event_start_time: new Date(2026, 11, 2, 19, 0).toISOString(),
+      },
+    ];
+    state.tasks = [taskRead("t-mine", "Book the bus")];
+    await openTasks();
+    expect(headings()).not.toContain("Suggested");
   });
 
   it("shows a few rows of a long section, and all of them on Show all", async () => {

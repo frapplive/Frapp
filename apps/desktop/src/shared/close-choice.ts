@@ -8,21 +8,36 @@
  */
 export type CloseChoice = "keep" | "quit";
 
-/** Reads the saved answer; a missing or damaged file means none yet. */
-export function parseCloseChoice(raw: string | null): CloseChoice | null {
-  if (raw === null) return null;
+/**
+ * Everything the close-choice file keeps: the first-close answer, and on
+ * Windows whether a kept-running window stays on the taskbar, minimized,
+ * instead of hiding in the tray (`awayMode`, #7808). A file written before
+ * `keepOnTaskbar` existed reads as the tray.
+ */
+export type CloseSettings = { choice: CloseChoice | null; keepOnTaskbar: boolean };
+
+/** Reads the saved file; a missing or damaged one means no answer yet and the tray. */
+export function parseCloseSettings(raw: string | null): CloseSettings {
+  const none: CloseSettings = { choice: null, keepOnTaskbar: false };
+  if (raw === null) return none;
   try {
     const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null) return null;
-    const choice = (value as { onClose?: unknown }).onClose;
-    return choice === "keep" || choice === "quit" ? choice : null;
+    if (typeof value !== "object" || value === null) return none;
+    const { onClose, keepOnTaskbar } = value as { onClose?: unknown; keepOnTaskbar?: unknown };
+    return {
+      choice: onClose === "keep" || onClose === "quit" ? onClose : null,
+      keepOnTaskbar: keepOnTaskbar === true,
+    };
   } catch {
-    return null;
+    return none;
   }
 }
 
-export function serializeCloseChoice(choice: CloseChoice): string {
-  return JSON.stringify({ onClose: choice });
+export function serializeCloseSettings(settings: CloseSettings): string {
+  return JSON.stringify({
+    ...(settings.choice === null ? {} : { onClose: settings.choice }),
+    keepOnTaskbar: settings.keepOnTaskbar,
+  });
 }
 
 /** What a click on X does now: put the window away, quit, or ask first. */
@@ -41,7 +56,7 @@ export function closeQuestion(appName: string, platform: string): {
   const where = platform === "win32" ? "the Frapp icon by the clock" : "the Frapp icon in the tray";
   return {
     message: `Keep ${appName} running when you close the window?`,
-    detail: `Badges and notifications keep coming while it runs. You can change this from ${where}.`,
+    detail: `Badges and notifications keep coming while it runs, and ${where} opens it again. You can change this from there too.`,
     buttons: ["Keep running", "Quit"],
   };
 }

@@ -3,9 +3,11 @@
 import type { ReactNode } from "react";
 import {
   Ban,
+  CalendarPlus,
   Check,
   ChevronDown,
   CircleCheck,
+  MessageSquareReply,
   RotateCcw,
   Send,
   X,
@@ -105,6 +107,7 @@ export function useProspectBid(
       <Button
         variant="main"
         unmet={hold}
+        glyph={<Check aria-hidden="true" />}
         pending={bid.confirm.pending}
         onClick={bid.confirm.run}
       >
@@ -117,14 +120,23 @@ export function useProspectBid(
         label={STRIP.recordAnswer}
         entries={menus.answerMenu}
         trigger={
-          <Button variant="main" pending={bid.decline.pending}>
+          <Button
+            variant="main"
+            glyph={<MessageSquareReply aria-hidden="true" />}
+            glyphWord={STRIP.recordAnswer}
+            pending={bid.decline.pending}
+          >
             {STRIP.recordAnswer}
             <ChevronDown aria-hidden="true" className="fr:size-icon-small" />
           </Button>
         }
       />
     ) : (
-      <Button variant="main" unmet={hold}>
+      <Button
+        variant="main"
+        unmet={hold}
+        glyph={<MessageSquareReply aria-hidden="true" />}
+      >
         {STRIP.recordAnswer}
       </Button>
     );
@@ -133,6 +145,7 @@ export function useProspectBid(
       <Button
         variant="main"
         unmet={hold}
+        glyph={<CalendarPlus aria-hidden="true" />}
         pending={bid.extend.pending}
         onClick={bid.extend.run}
       >
@@ -141,7 +154,11 @@ export function useProspectBid(
     );
   } else if (bid.button === "reopen") {
     action = (
-      <Button unmet={hold} onClick={bid.reopen}>
+      <Button
+        unmet={hold}
+        glyph={<RotateCcw aria-hidden="true" />}
+        onClick={bid.reopen}
+      >
         {STRIP.reopen}
       </Button>
     );

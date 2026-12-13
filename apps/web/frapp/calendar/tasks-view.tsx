@@ -1,7 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
+import { Sparkle } from "lucide-react";
+import {
+  minutesOpeningWebHref,
+  useClaimOpenTask,
+  useMemberDisplayNames,
+} from "@repo/hooks";
 import {
   TASK_VIEW_SECTION_ROWS,
   TASK_VIEW_WORDS,
@@ -30,11 +35,12 @@ import { toast } from "../ui/toast";
 
 /**
  * Calendar's Tasks view (3A5, #7004; R2Tasks, R2Given): whose tasks in
- * the chip row, then, for an officer, Waiting on you, the sections, and Up
- * for grabs last. What each scope lists is `calendarTaskView`
+ * the chip row, then, for an officer, Suggested (#7460) and Waiting on you,
+ * the sections, and Up for grabs last. What each scope lists is `calendarTaskView`
  * (`@repo/hooks/calendar-task-view`), which the phone's view reads too. A
  * row opens the task's page; it keeps at most one action, the tick on one's
- * own task or Claim.
+ * own task or Claim. A Suggested row opens its minutes' event page, where
+ * the suggestion card decides each one.
  */
 export function TasksView({
   view,
@@ -123,6 +129,7 @@ function TasksSection({ section }: { section: TaskViewSection }) {
 function TaskViewRowView({ row }: { row: TaskViewRow }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   if (row.kind === "open") return <OpenRow row={row} />;
+  if (row.kind === "suggested") return <SuggestedRow row={row} />;
   const face = (userId: string, size: "base" | "small" = "base") => (
     <Face
       key={userId}
@@ -159,6 +166,32 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
       title={row.title}
       meta={row.meta}
       href={taskPagePath(row.taskId)}
+    />
+  );
+}
+
+/**
+ * Minutes whose suggested tasks wait (#7460): opens the event's page, whose
+ * minutes carry the suggestion card. Minutes whose event was deleted open
+ * at their own address, `/meetings/<id>`, which the new look can't place
+ * yet and serves from today's minutes page, whose list decides them.
+ */
+function SuggestedRow({
+  row,
+}: {
+  row: Extract<TaskViewRow, { kind: "suggested" }>;
+}) {
+  return (
+    <Row
+      lead={
+        <Sparkle
+          aria-hidden="true"
+          className="fr:size-icon fr:shrink-0 fr:text-accent-text"
+        />
+      }
+      title={row.title}
+      meta={row.meta}
+      href={minutesOpeningWebHref(row.opening)}
     />
   );
 }

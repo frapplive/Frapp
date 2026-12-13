@@ -29,7 +29,7 @@ import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
 import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
-import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
+import { loadCloseChoice, loadKeepOnTaskbar, saveCloseChoice } from "./close-choice-store";
 import { installContextMenu } from "./context-menu";
 import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
@@ -160,6 +160,7 @@ if (!app.requestSingleInstanceLock()) {
       showWindow,
       appContents,
       onChange: () => rebuildMenus(),
+      onAwayModeChange: () => moveAwayWindow(),
       updateItems: updater.menuItems,
     };
     installAppMenu(menus);
@@ -205,7 +206,10 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   win.contentView.addChildView(view);
   const fit = (): void => {
     if (win.isDestroyed()) return;
-    const [width = 0, height = 0] = win.getContentSize();
+    // The content view the app's view sits in, rather than
+    // `getContentSize()`, which Windows rounds from the frame and can leave
+    // short of what is drawn on a maximized or scaled window (#7671).
+    const { width, height } = win.contentView.getBounds();
     view.setBounds(appViewBounds({ width, height }));
   };
   // The view is refitted on every event that can change the content size,
@@ -228,8 +232,8 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
 
   win.once("ready-to-show", () => {
     if (!options.hidden) reveal(win);
-    // Out of sight on Windows is on the taskbar, where the unread mark shows.
-    else if (awayMode(process.platform) === "minimize") win.minimize();
+    // Out of sight is the tray, or the Windows taskbar when the member keeps it there.
+    else if (awayMode(process.platform, loadKeepOnTaskbar()) === "minimize") win.minimize();
   });
   // Closing the window keeps Frapp running for notifications; Quit ends it.
   // Windows signing out or shutting down closes windows without `before-quit`;
@@ -267,8 +271,20 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
 
 /** Takes the window out of sight while Frapp keeps running (`awayMode`). */
 function putAway(win: BrowserWindow): void {
-  if (awayMode(process.platform) === "minimize") win.minimize();
+  if (awayMode(process.platform, loadKeepOnTaskbar()) === "minimize") win.minimize();
   else win.hide();
+}
+
+/**
+ * A window already put away follows "Keep on the taskbar when closed" at once:
+ * turning it on from the tray brings the taskbar button and bubble back
+ * without opening the window, and turning it off tucks a minimized window
+ * into the tray.
+ */
+function moveAwayWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const away = windowIsAway({ visible: mainWindow.isVisible(), minimized: mainWindow.isMinimized() });
+  if (away) putAway(mainWindow);
 }
 
 let askingOnClose = false;

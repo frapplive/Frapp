@@ -15,8 +15,9 @@ import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { useTaskStatusMoves } from "@repo/hooks/use-task-page";
 import { asRoute } from "@/lib/href";
+import { minutesOpeningRoute } from "../resources/open-file";
 import { taskPath } from "../shell/places";
-import { size, space } from "../theme";
+import { accent, size, space } from "../theme";
 import { Button } from "../ui/button";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -24,6 +25,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 function openTask(taskId: string) {
@@ -33,10 +35,12 @@ function openTask(taskId: string) {
 /**
  * Calendar's Tasks view on the phone (3A5, #7004; R2Tasks, R2Given), web's
  * `calendar/tasks-view.tsx` with its words in its order: whose tasks, then
- * for an officer Waiting on you, the sections, and Up for grabs last. What
+ * for an officer Suggested (#7460) and Waiting on you, the sections, and Up
+ * for grabs last. What
  * each scope lists is `calendarTaskView` (`@repo/hooks/calendar-task-view`).
  * A row opens the task's screen and keeps at most one action: the tick on
- * one's own task that asks for no proof, or Claim.
+ * one's own task that asks for no proof, or Claim. A Suggested row opens
+ * its minutes' event, where the suggestion card decides each one.
  */
 export function TasksView({
   view,
@@ -131,6 +135,7 @@ function TasksSection({ section }: { section: TaskViewSection }) {
 function TaskViewRowView({ row }: { row: TaskViewRow }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   if (row.kind === "open") return <OpenRow row={row} />;
+  if (row.kind === "suggested") return <SuggestedRow row={row} />;
   const face = (userId: string, step: "base" | "small" = "base") => (
     <Face
       key={userId}
@@ -169,6 +174,27 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
       title={row.title}
       meta={row.meta}
       onOpen={() => openTask(row.taskId)}
+    />
+  );
+}
+
+/**
+ * Minutes whose suggested tasks wait (#7460): opens the event's screen,
+ * whose minutes carry the suggestion card; minutes whose event was deleted
+ * open on today's minutes screen, which lists them (#7809).
+ */
+function SuggestedRow({
+  row,
+}: {
+  row: Extract<TaskViewRow, { kind: "suggested" }>;
+}) {
+  return (
+    <Row
+      size="base"
+      lead={<Symbol name="ask" tint={accent.text} />}
+      title={row.title}
+      meta={row.meta}
+      onOpen={() => router.push(asRoute(minutesOpeningRoute(row.opening)))}
     />
   );
 }
