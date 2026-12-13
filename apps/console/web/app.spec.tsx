@@ -363,7 +363,7 @@ describe("a page whose read is slow (#7665)", () => {
     });
     await waitFor(() => {
       send();
-      expect(sent.flatMap((body) => JSON.parse(body.get("opens") ?? "[]") as { route: string; kind: string }[]).map((one) => `${one.route}/${one.kind}`)).toEqual(expect.arrayContaining(["find/load", "find/first"]));
+      expect(sent.flatMap((body) => JSON.parse(body.get("opens") ?? "[]") as { route: string; kind: string }[]).map((one) => `${one.route}/${one.kind}`)).toEqual(["find/load", "find/first"]);
     });
     expect(sent[0]?.get("opens")).not.toContain("sign-in");
   });

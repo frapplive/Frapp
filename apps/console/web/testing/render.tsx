@@ -74,8 +74,9 @@ function kept(router: MemoryRouter): MemoryRouter {
 }
 
 /**
- * Stops every router a spec drew (setup.ts, after each spec). Unmounting leaves a router and its loaders alive, and a
- * loader still running from one spec would otherwise begin an open in the next (#7805).
+ * Stops every router a spec drew (setup.ts, after each spec): unmounting leaves a router listening, with its navigation
+ * and fetchers in flight, and `dispose` aborts them (#7805). It does not stop a later `navigate` on a router a spec still
+ * holds, which runs its loader anyway: what keeps one spec's open out of the next is `resetOpens` and its generation guard.
  */
 export function disposeRouters(): void {
   for (const router of routers.splice(0)) router.dispose();
