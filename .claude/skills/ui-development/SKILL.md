@@ -91,8 +91,9 @@ advisory **UI pairs** step in `lint-and-typecheck` names the twin, so check whet
 3. In each app's spec for the screen, draw the shell in every state `statesFor("<side>")` gives and
    check the parts, their order, the sizes and the glyphs against the list.
 4. Add the entry to `UI_PAIRS`: the shells, the contract specs, the model, the states, the anatomy's
-   name, web's glyph-map file with its icon names, and the phone's glyph names. Run
-   `npm run check:ui-rules`.
+   name, web's glyph-map file (and the name it exports) with its icon names, and the phone's glyph
+   names. A shell another pair already names is fine: each file gets the rules of every pair that
+   names it. Run `npm run check:ui-rules`.
 
 ## Architecture overview
 

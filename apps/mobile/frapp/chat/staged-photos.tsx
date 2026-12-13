@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { COMPOSER_WORDS } from "@repo/validation";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
-import { color, opacity, radius, size, space } from "../theme";
+import { color, composerAnatomy, opacity, radius, size, space } from "../theme";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 
@@ -79,7 +79,11 @@ export function StagedPhotos({
               onPress={() => onRemove(photo.key)}
               style={({ pressed }) => [styles.remove, pressed && styles.held]}
             >
-              <Symbol name="close" size="small" tint={color.text} />
+              <Symbol
+                name={composerAnatomy.glyph.remove}
+                size="small"
+                tint={color.text}
+              />
             </Pressable>
           </View>
         );

@@ -193,6 +193,7 @@ import {
   size,
 } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
+import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
@@ -1603,19 +1604,6 @@ describe("the phone's composer against the shared composer states", () => {
       (node) =>
         typeof node.type === "string" && node.props.testID === "send-button",
     );
-  // A Pressable's style may be its press function: read it unpressed.
-  const flatStyle = (style: unknown): Record<string, unknown> =>
-    typeof style === "function"
-      ? flatStyle(
-          (style as (state: { pressed: boolean }) => unknown)({
-            pressed: false,
-          }),
-        )
-      : Array.isArray(style)
-        ? Object.assign({}, ...style.map(flatStyle))
-        : style && typeof style === "object"
-          ? (style as Record<string, unknown>)
-          : {};
   const barStyle = () =>
     Object.assign(
       {},

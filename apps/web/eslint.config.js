@@ -10,7 +10,7 @@ import {
   webUiSyntax,
   webUiSyntaxExcept,
 } from "@repo/eslint-config/ui-rules";
-import { pairedShells, pairedWebSyntax } from "@repo/eslint-config/ui-pairs";
+import { pairedConfigs } from "@repo/eslint-config/ui-pairs";
 import betterTailwind from "eslint-plugin-better-tailwindcss";
 
 /** @type {import("eslint").Linter.Config[]} */
@@ -108,20 +108,13 @@ export default [
       ],
     },
   },
-  {
-    // A registered web and phone pair's shells (#7629, ui-pairs.js) read each
-    // glyph their anatomy names from it; every new-tree rule still holds.
-    // `scripts/ui-pairs.test.mjs` proves this reaches every registered shell.
-    files: pairedShells("web"),
-    rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...webUiSyntaxExcept(["moreMenu"]),
-        ...newTreeWebSyntax,
-        ...pairedWebSyntax,
-      ],
-    },
-  },
+  // A registered web and phone pair's shells (#7629, ui-pairs.js) read each
+  // glyph their anatomy names from it; every new-tree rule still holds.
+  // `scripts/ui-pairs.test.mjs` proves this reaches every registered shell.
+  ...pairedConfigs("web", [
+    ...webUiSyntaxExcept(["moreMenu"]),
+    ...newTreeWebSyntax,
+  ]),
   {
     // Specs use emoji as members' own content, and quote bare-variable
     // Tailwind classes as rendered markup or as what a guard rejects; every

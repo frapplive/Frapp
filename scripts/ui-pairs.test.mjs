@@ -114,33 +114,37 @@ for (const pair of UI_PAIRS) {
       );
   });
 
-  test(`${pair.name}: the pair's rule fires in every registered shell, and not in the glyph map`, async () => {
-    for (const file of pair.web.shells) {
+  test(`${pair.name}: the pair's rules fire in every one of its shells, and not in the glyph map`, async () => {
+    const icon = pair.web.icons[0];
+    // Each probe is one way to pick a glyph the anatomy names: by name,
+    // through lucide's `…Icon` and `Lucide…` aliases, under a local alias,
+    // through the whole icon set, and through a deep path.
+    const webProbes = [
+      `import { ${icon} } from "lucide-react";\nexport const A = ${icon};\n`,
+      `import { ${icon}Icon } from "lucide-react";\nexport const A = ${icon}Icon;\n`,
+      `import { Lucide${icon} } from "lucide-react";\nexport const A = Lucide${icon};\n`,
+      `import { ${icon} as Glyph } from "lucide-react";\nexport const A = Glyph;\n`,
+      `import * as Icons from "lucide-react";\nexport const A = Icons;\n`,
+      `import Glyph from "lucide-react/dist/esm/icons/x";\nexport const A = Glyph;\n`,
+    ];
+    const named = (messages) =>
+      messages.filter((m) => m.startsWith(`${pair.name} is a registered`));
+    for (const file of pair.web.shells)
+      for (const code of webProbes)
+        assert.equal(
+          named(await hits("web", file, code)).length,
+          1,
+          `${file}: ${code}`,
+        );
+    assert.deepEqual(await hits("web", pair.web.glyphMap, webProbes[0]), []);
+    const glyph = pair.phone.glyphs[0];
+    const phoneProbe = `import { Symbol } from "../ui/symbol";\nexport const A = () => <Symbol name="${glyph}" />;\nexport const B = () => <Symbol name={"${glyph}"} />;\n`;
+    for (const file of pair.phone.shells)
       assert.equal(
-        (
-          await hits(
-            "web",
-            file,
-            `import { ${pair.web.icons[0]} } from "lucide-react";\nexport const A = ${pair.web.icons[0]};\n`,
-          )
-        ).length,
-        1,
+        named(await hits("mobile", file, phoneProbe)).length,
+        2,
         file,
       );
-    }
-    assert.deepEqual(
-      await hits(
-        "web",
-        pair.web.glyphMap,
-        `import { ${pair.web.icons[0]} } from "lucide-react";\nexport const A = ${pair.web.icons[0]};\n`,
-      ),
-      [],
-    );
-    for (const file of pair.phone.shells) {
-      const glyph = pair.phone.glyphs[0];
-      const code = `import { Symbol } from "../ui/symbol";\nexport const A = () => <Symbol name="${glyph}" />;\nexport const B = () => <Symbol name={"${glyph}"} />;\n`;
-      assert.equal((await hits("mobile", file, code)).length, 2, file);
-    }
   });
 }
 
