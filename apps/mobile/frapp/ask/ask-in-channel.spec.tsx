@@ -93,9 +93,15 @@ const ROWS = [
 let seen: ChannelAsk | null = null;
 let tree: ReactTestRenderer | null = null;
 
-function Channel({ stage }: { stage: AskPostStage | null }) {
+function Channel({
+  stage,
+  onAsk,
+}: {
+  stage: AskPostStage | null;
+  onAsk: (ask: ChannelAsk) => void;
+}) {
   const ask = useChannelAsk("c1");
-  seen = ask;
+  onAsk(ask);
   return ask.provide(
     stage,
     <AskPlacement rows={ROWS}>
@@ -109,7 +115,12 @@ async function draw(stage: AskPostStage | null = null) {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <Channel stage={stage} />
+        <Channel
+          stage={stage}
+          onAsk={(ask) => {
+            seen = ask;
+          }}
+        />
       </FrappUi>,
     );
   });

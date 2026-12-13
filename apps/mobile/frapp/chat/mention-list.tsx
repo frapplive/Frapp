@@ -13,7 +13,7 @@ import {
   peopleCountLabel,
   reservedMentionName,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   askGlyph: {
-    borderRadius: size.faceSmall / 2,
+    borderRadius: radius.full,
     backgroundColor: color.houseGoldWash,
   },
   name: { flex: 1, ...text("body", "medium"), color: color.text },

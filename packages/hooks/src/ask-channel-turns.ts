@@ -166,10 +166,9 @@ export function useAskPostStage({
   dismiss: (turnId: string) => void;
   onPosted?: (turnId: string) => void;
 }): AskPostStage {
-  const [staged, setStaged] = useState<{
-    id: string;
-    started: boolean;
-  } | null>(null);
+  // A new object each time a turn is staged, so staging the same turn again
+  // checks it again.
+  const [staged, setStaged] = useState<{ id: string } | null>(null);
   const turn = useAskTurnIn(store, staged?.id ?? null);
   const offer = turn ? askChannelPostOffer(turn) : null;
   const answer = offer?.kind === "post" ? offer.answer : NOTHING_TO_POST;
@@ -191,20 +190,22 @@ export function useAskPostStage({
   const { start, cancel: cancelFlow } = flow;
   // The check starts once the flow holds this turn's answer: a render after
   // `stage`, since the flow reads the answer it was last given.
+  const startedFor = useRef<{ id: string } | null>(null);
   useEffect(() => {
-    if (!staged || staged.started || answer === NOTHING_TO_POST) return;
-    setStaged({ ...staged, started: true });
+    if (!staged || startedFor.current === staged || answer === NOTHING_TO_POST)
+      return;
+    startedFor.current = staged;
     start();
   }, [staged, answer, start]);
   // A staged turn that left the channel (dismissed, asked again, another
   // conversation) takes the strip with it.
-  if (staged && staged.started && (!turn || offer?.kind !== "post")) {
+  if (staged && (!turn || turn.origin?.dismissed || offer?.kind !== "post")) {
     setStaged(null);
   }
   const stage = useCallback(
     (turnId: string) => {
       cancelFlow();
-      setStaged({ id: turnId, started: false });
+      setStaged({ id: turnId });
     },
     [cancelFlow],
   );
