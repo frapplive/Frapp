@@ -157,7 +157,8 @@ describe("one lesson (#7404)", () => {
     expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Rewrite", "Mark as moved to the repo", "Retire"]);
     fireEvent.click(screen.getByRole("menuitem", { name: "Mark as moved to the repo" }));
     await waitFor(() => expect(router.state.location.search).toBe("?move=1"));
-    fireEvent.change(screen.getByLabelText("Where it is in the repo"), { target: { value: "AGENTS.md, Gotchas" } });
+    // The address moves before React draws the form, so wait for the form itself (#7805's CI run).
+    fireEvent.change(await screen.findByLabelText("Where it is in the repo"), { target: { value: "AGENTS.md, Gotchas" } });
     fireEvent.click(screen.getByRole("button", { name: "Mark as moved" }));
     expect((await screen.findByRole("status")).textContent).toBe("Marked as moved into the repo");
     expect(posts(asked)).toEqual(["POST /playbook/4/moved where=AGENTS.md%2C+Gotchas"]);
