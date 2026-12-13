@@ -155,3 +155,41 @@ describe('SupabaseChapterDirectoryRepository — findOrgNameById', () => {
     await expect(repo.findOrgNameById('dir-missing')).resolves.toBeNull();
   });
 });
+
+describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
+  // Crosses chapters by design (is anyone already here?), so a recording
+  // client pins that only `directory_id` is read, never a chapter's id or name.
+  function linkingClient(rows: { directory_id: string | null }[]) {
+    const builder: Record<string, jest.Mock> = {};
+    builder.select = jest.fn(() => builder);
+    builder.in = jest.fn(() => Promise.resolve({ data: rows, error: null }));
+    const client = { from: jest.fn(() => builder) };
+    const repo = new SupabaseChapterDirectoryRepository(
+      client as unknown as ConstructorParameters<
+        typeof SupabaseChapterDirectoryRepository
+      >[0],
+    );
+    return { client, builder, repo };
+  }
+
+  it('answers the directory ids a chapter links, and nothing else (#6562)', async () => {
+    const { client, builder, repo } = linkingClient([
+      { directory_id: 'dir-2' },
+      { directory_id: 'dir-2' },
+    ]);
+
+    await expect(repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1'])).resolves.toEqual(
+      new Set(['dir-2']),
+    );
+    expect(client.from).toHaveBeenCalledWith('chapters');
+    expect(builder.select).toHaveBeenCalledWith('directory_id');
+    expect(builder.in).toHaveBeenCalledWith('directory_id', ['dir-1', 'dir-2']);
+  });
+
+  it('reads nothing for no ids', async () => {
+    const { client, repo } = linkingClient([]);
+
+    await expect(repo.findLinkedIds([])).resolves.toEqual(new Set());
+    expect(client.from).not.toHaveBeenCalled();
+  });
+});
