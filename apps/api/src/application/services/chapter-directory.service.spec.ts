@@ -31,9 +31,10 @@ describe('ChapterDirectoryService.search', () => {
   }
 
   it('says which rows a chapter on Frapp already links (#6562)', async () => {
-    const { repo, service } = serviceWith([row('dir-1'), row('dir-2')], [
-      'dir-2',
-    ]);
+    const { repo, service } = serviceWith(
+      [row('dir-1'), row('dir-2')],
+      ['dir-2'],
+    );
 
     await expect(service.search('northfield')).resolves.toEqual([
       { ...row('dir-1'), on_frapp: false },

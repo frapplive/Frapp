@@ -178,9 +178,9 @@ describe('SupabaseChapterDirectoryRepository — findLinkedIds', () => {
       { directory_id: 'dir-2' },
     ]);
 
-    await expect(repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1'])).resolves.toEqual(
-      new Set(['dir-2']),
-    );
+    await expect(
+      repo.findLinkedIds(['dir-1', 'dir-2', 'dir-1']),
+    ).resolves.toEqual(new Set(['dir-2']));
     expect(client.from).toHaveBeenCalledWith('chapters');
     expect(builder.select).toHaveBeenCalledWith('directory_id');
     expect(builder.in).toHaveBeenCalledWith('directory_id', ['dir-1', 'dir-2']);
