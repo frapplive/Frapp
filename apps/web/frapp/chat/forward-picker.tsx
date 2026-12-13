@@ -12,6 +12,8 @@ import {
   filterForwardDestinations,
   forwardDestinations,
   type ForwardDestination,
+  type ForwardPeopleRead,
+  type ForwardPerson,
   type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
 import { cn } from "../ui/cn";
@@ -50,6 +52,9 @@ export function ForwardPicker({
   onPick,
   onClose,
   title = FORWARD_SHEET_TITLE,
+  people,
+  peopleRead,
+  focusBackOnPick = false,
 }: {
   open: boolean;
   viewerId: string | null;
@@ -58,6 +63,23 @@ export function ForwardPicker({
   onClose: () => void;
   /** What it asks: "Forward to", or "Send minutes to". */
   title?: string;
+  /**
+   * Members to offer in place of the one-to-one conversations, so one with
+   * no conversation yet can be picked: a draft's To tell (#7531). The pick
+   * is then that member (`destination.userId`).
+   */
+  people?: readonly ForwardPerson[];
+  /**
+   * Where `people` stand: while they load or fail to, the picker says so,
+   * as it does for the conversations.
+   */
+  peopleRead?: ForwardPeopleRead;
+  /**
+   * Give the focus back to what opened the picker after a pick too, for a
+   * pick that stays on the same screen (a draft's To tell chip). Forward
+   * and Send to a channel hand it on to the composer instead.
+   */
+  focusBackOnPick?: boolean;
 }) {
   // A pick hands the focus on to the composer, so closing doesn't take it
   // back to the menu that opened this.
@@ -70,7 +92,7 @@ export function ForwardPicker({
       onCloseAutoFocus={(event) => {
         if (!picked.current) return;
         picked.current = false;
-        event.preventDefault();
+        if (!focusBackOnPick) event.preventDefault();
       }}
     >
       {/* Mounted while open, so each opening starts with an empty search. */}
@@ -78,6 +100,8 @@ export function ForwardPicker({
         <Destinations
           title={title}
           viewerId={viewerId}
+          people={people}
+          peopleRead={peopleRead}
           onPick={(destination) => {
             picked.current = true;
             onClose();
@@ -92,10 +116,14 @@ export function ForwardPicker({
 function Destinations({
   title,
   viewerId,
+  people,
+  peopleRead,
   onPick,
 }: {
   title: string;
   viewerId: string | null;
+  people?: readonly ForwardPerson[];
+  peopleRead?: ForwardPeopleRead;
   onPick: (destination: ForwardDestination) => void;
 }) {
   const channels = useChannels();
@@ -109,8 +137,9 @@ function Destinations({
           : [],
         viewerId,
         names,
+        people,
       ),
-    [channels.data, viewerId, names],
+    [channels.data, viewerId, names, people],
   );
   const shown = useMemo(
     () => filterForwardDestinations(destinations, query),
@@ -118,9 +147,11 @@ function Destinations({
   );
   // A list that couldn't be read is said as that, with a way to read it
   // again, never as nowhere to post.
-  const failed = channels.isError && !Array.isArray(channels.data);
+  const channelsFailed = channels.isError && !Array.isArray(channels.data);
+  const peopleFailed = !channelsFailed && !!peopleRead?.failed;
+  const failed = channelsFailed || peopleFailed;
   const empty =
-    channels.isPending || failed
+    channels.isPending || peopleRead?.loading || failed
       ? null
       : destinations.length === 0
         ? FORWARD_NO_DESTINATIONS
@@ -149,9 +180,17 @@ function Destinations({
       <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
         {failed ? (
           <ErrorCard
-            error={channels.error}
-            retrying={channels.isFetching}
-            onRetry={() => void channels.refetch()}
+            {...(peopleFailed
+              ? {
+                  error: peopleRead?.error,
+                  retrying: peopleRead?.retrying,
+                  onRetry: peopleRead?.retry,
+                }
+              : {
+                  error: channels.error,
+                  retrying: channels.isFetching,
+                  onRetry: () => void channels.refetch(),
+                })}
             className="fr:m-2"
           />
         ) : null}
@@ -160,7 +199,7 @@ function Destinations({
             {empty}
           </p>
         ) : null}
-        {shown.map((row) => (
+        {(failed ? [] : shown).map((row) => (
           <Command.Item
             key={row.id}
             value={row.id}

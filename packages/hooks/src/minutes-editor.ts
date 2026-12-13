@@ -66,8 +66,13 @@ export interface MinutesEditor {
   addRow: (list: "decisions" | "action_items" | "tabled") => void;
   /** Store what is on screen; the stored minutes, or null when it didn't land. */
   save: () => Promise<MeetingMinutes | null>;
-  /** Save, then post. True once posted. */
-  post: () => Promise<boolean>;
+  /**
+   * Save, then post. True once posted. `sendMessages` sends the To tell
+   * items as messages too; only a screen that showed the officer those
+   * messages asks (the event page's draft tabs, #7531), so the one-page
+   * editor's Post sends none (`MinutesMessagesService`).
+   */
+  post: (options?: { sendMessages?: boolean }) => Promise<boolean>;
   /** Posted minutes' Cancel: put the words back as stored. */
   revert: () => void;
   /** Read the stored version again and show it, dropping the typing. */
@@ -324,7 +329,7 @@ export function useMinutesEditorOver(
         return { ...current, content: { ...content, ...row } };
       }),
     save,
-    post: async () => {
+    post: async (options) => {
       setPosting(true);
       setFailure(null);
       try {
@@ -334,10 +339,13 @@ export function useMinutesEditorOver(
         if (!expected) return false;
         // The new look's post makes the named action items tasks as it posts
         // (#6449; R7Draft: "Lines with a name become tasks when it posts").
+        // It first sends the ones under To tell as messages (#7531) only when
+        // the caller showed them.
         const posted = await postMutation.mutateAsync({
           id: meeting.id,
           expectedUpdatedAt: expected,
           createTasks: true,
+          ...(options?.sendMessages ? { sendMessages: true } : {}),
         });
         adopt(posted);
         return true;

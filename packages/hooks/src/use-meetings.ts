@@ -456,6 +456,7 @@ export function usePostMeeting() {
       id,
       expectedUpdatedAt,
       createTasks,
+      sendMessages,
     }: {
       id: string;
       expectedUpdatedAt: string;
@@ -466,12 +467,21 @@ export function usePostMeeting() {
        * from before it.
        */
       createTasks?: boolean;
+      /**
+       * Send each action item that only tells someone as a message as the
+       * minutes post, before any task is made (`spec/behavior/meetings.md`
+       * § Messages sent at posting). Only the new look's draft, which shows
+       * the officer every one under To tell, asks; left out, posting sends
+       * none.
+       */
+      sendMessages?: boolean;
     }) => {
       const { data, error } = await client.POST("/v1/meetings/{id}/post", {
         params: { path: { id } },
         body: {
           expected_updated_at: expectedUpdatedAt,
           ...(createTasks ? { create_tasks: true } : {}),
+          ...(sendMessages ? { send_messages: true } : {}),
         },
       });
       if (error) throw error;
@@ -480,7 +490,7 @@ export function usePostMeeting() {
     onSuccess: (data) => {
       queryClient.setQueryData(meetingKey(chapterId, data.id), data);
       // Posting is what turns the action items into suggested tasks (#4313),
-      // or, when it asks, into tasks (#6449).
+      // or, when it asks, into tasks (#6449) and messages (#7531).
       void queryClient.invalidateQueries({
         queryKey: aiSuggestionKeys.all(chapterId),
       });

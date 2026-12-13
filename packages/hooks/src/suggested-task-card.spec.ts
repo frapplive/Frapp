@@ -5,6 +5,7 @@ import {
   suggestedTaskValues,
   suggestedTaskWhoLabel,
   suggestedTaskWhoOf,
+  suggestionEditsFromForm,
 } from "./suggested-task-card";
 import type { WaitingTaskSuggestion } from "./use-ai-suggestions";
 
@@ -170,5 +171,34 @@ describe("Create task", () => {
         noGuess,
       ),
     ).toEqual({ task: { due_date: "2026-12-10", due_at: null } });
+  });
+});
+
+describe("Change before creating", () => {
+  const body = { title: "Submit your housing form" };
+
+  it("sends no who-field while the form keeps Everyone invited (#7533)", () => {
+    const edits = suggestionEditsFromForm(body, {
+      assigneeIds: [],
+      audience: "invited",
+    });
+    expect(edits).toEqual({
+      title: "Submit your housing form",
+      description: null,
+      due_date: null,
+      due_at: null,
+      point_reward: null,
+      proof_kind: null,
+      recurrence_rule: null,
+    });
+    for (const key of ["assignee_id", "assignee_ids", "audience"]) {
+      expect(edits).not.toHaveProperty(key);
+    }
+  });
+
+  it("sends the people the form holds once someone is picked", () => {
+    expect(
+      suggestionEditsFromForm(body, { assigneeIds: [SAM], audience: null }),
+    ).toMatchObject({ assignee_id: SAM, assignee_ids: null, audience: null });
   });
 });

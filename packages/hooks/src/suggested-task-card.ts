@@ -189,7 +189,9 @@ export function suggestedTaskGuessed(
  * Change before creating's accept: exactly what the task form holds, every
  * field the form shows sent, so a value the form left empty is cleared
  * rather than kept from the suggestion. Web's and the phone's forms both
- * send this.
+ * send this. While the form keeps Everyone invited (#7533) no who-field
+ * goes, so the server gives it to everyone the meeting invites at accept,
+ * as Create task as shown does.
  */
 export function suggestionEditsFromForm(
   body: {
@@ -201,15 +203,21 @@ export function suggestionEditsFromForm(
     proof_kind?: TaskSuggestionEdits["proof_kind"];
     recurrence_rule?: string;
   },
-  assigneeIds: readonly string[],
+  who: {
+    assigneeIds: readonly string[];
+    /** `"invited"` while the form keeps Everyone invited. */
+    audience: "invited" | null;
+  },
 ): TaskSuggestionEdits {
   return {
     title: body.title,
     description: body.description ?? null,
-    ...taskWhoSuggestionFields({
-      kind: "each",
-      target: { kind: "people", userIds: [...assigneeIds] },
-    }),
+    ...(who.audience === "invited"
+      ? {}
+      : taskWhoSuggestionFields({
+          kind: "each",
+          target: { kind: "people", userIds: [...who.assigneeIds] },
+        })),
     due_date: body.due_date ?? null,
     due_at: body.due_at ?? null,
     point_reward: body.point_reward ?? null,

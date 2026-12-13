@@ -1,6 +1,9 @@
 import { meetingDueLabel } from "./meeting-copy";
 import {
   MEETING_ACTION_ITEM_PEOPLE_MAX,
+  MEETING_TELL_MESSAGE_MAX_LENGTH,
+  MINUTES_MESSAGES_PER_POST_MAX,
+  meetingTellIsReady,
   type MeetingActionItem,
 } from "./meetings";
 import {
@@ -16,6 +19,12 @@ import { TASK_AUDIENCE_COPY } from "./task-audience";
  * editor before Post minutes, so "Lines with a name become tasks when it
  * posts". Web and the phone draw what this answers, in its order and its
  * words.
+ *
+ * The Tasks tab has three groups, in this order: To tell, the messages Post
+ * sends from the viewer (#7531, as `MinutesMessagesService` sends them: never
+ * to the viewer, at most `MINUTES_MESSAGES_PER_POST_MAX`, and one with nobody
+ * picked yet becomes a task instead); Has someone, what becomes a task when
+ * it posts; and Nobody named, what stays in the minutes.
  *
  * An action item is for one of: one member (`owner_user_id`), several named
  * members (`assignee_ids`, two to 25), everyone the meeting invites
@@ -36,9 +45,9 @@ export const ACTION_ITEM_INVITED_ID = "invited";
 export const MINUTES_DRAFT_COPY = {
   /** The head's chip (R7Draft), the same words as the event page's row. */
   badge: MINUTES_NOT_YET_COPY.draftRow,
-  /** The phone's bar, over "Only you can see it". */
+  /** The phone's bar, over "Not posted yet". */
   barTitle: MINUTES_PAGE_EDITOR_COPY.draftShort,
-  barLine: "Only you can see it",
+  barLine: MINUTES_NOT_YET_COPY.notPosted,
   edit: "Edit",
   post: MINUTES_PAGE_EDITOR_COPY.post,
   posting: MINUTES_PAGE_EDITOR_COPY.posting,
@@ -46,6 +55,11 @@ export const MINUTES_DRAFT_COPY = {
   /** The event's own Edit, moved to the ⋯ while the draft's Edit has the header. */
   editEvent: "Edit event",
   /** The Tasks tab's sections (R7Draft). */
+  toTell: "To tell",
+  /** After To tell's count. */
+  sentWhenPosts: "Sent from you when it posts",
+  /** Under a To tell row with nobody picked yet: what Post does with it. */
+  taskUnlessPicked: "A task when it posts, unless you pick someone",
   hasSomeone: "Has someone",
   nobodyNamed: "Nobody named",
   /** After Nobody named's count. */
@@ -58,6 +72,21 @@ export const MINUTES_DRAFT_COPY = {
   due: (title: string) => `When ${title} is due`,
   more: (title: string) => `More for ${title}`,
   remove: "Remove",
+  /** A To tell row's recipient chip, while the draft left it open. */
+  pickWhoToTell: "Pick who to tell",
+  /** A conversation the reader's chat list doesn't have, or hasn't read yet. */
+  aConversation: "A conversation",
+  /** The recipient chip, for a screen reader, and its picker's title. */
+  tellTo: (message: string) => `Who gets "${message}"`,
+  tellPickerTitle: "Who to tell",
+  /** A To tell row's ⋯ (spec/behavior/meetings.md § Messages sent at posting). */
+  editMessage: "Edit message",
+  makeTask: "Make it a task",
+  message: "Message",
+  saveMessage: "Save",
+  cancelEdit: "Cancel",
+  /** Save's reason to wait while the message is blank. */
+  messageNeeded: "Write the message first",
   /** A draft with no action items yet. */
   none: "These minutes have no action items yet. Add them with Edit.",
 } as const;
@@ -163,8 +192,47 @@ export interface MinutesDraftTaskRow {
   dueLabel: string | null;
 }
 
-/** A draft's Tasks tab: what becomes a task at Post, then what doesn't. */
+/**
+ * Whom a To tell item goes to: one member, one conversation, or nobody yet,
+ * where the officer picks before Post.
+ */
+export type MinutesTellTo =
+  | { kind: "member"; userId: string }
+  | { kind: "channel"; channelId: string }
+  | { kind: "open" };
+
+/** One action item that only tells someone, on a draft's Tasks tab. */
+export interface MinutesDraftTellRow {
+  /** Its place in the draft's list, which edits change it by. */
+  index: number;
+  /** The message that is sent when the minutes post. */
+  message: string;
+  to: MinutesTellTo;
+  /**
+   * The member's name, or null: a conversation's name is read from the
+   * chat by the screen, and an open one says Pick who to tell.
+   */
+  toLabel: string | null;
+  /**
+   * The row's line under its message, or null: an open one says it becomes
+   * a task at Post unless someone is picked, since the post sends nothing
+   * without a recipient.
+   */
+  note: string | null;
+}
+
+/**
+ * A draft's Tasks tab: what Post sends as messages, what becomes a task at
+ * Post, then what doesn't.
+ */
 export interface MinutesDraftTasks {
+  /**
+   * To tell: sent from the viewer as messages when it posts, before any task
+   * is made. Only the items the post would send, plus those with nobody
+   * picked yet (each saying it becomes a task unless someone is picked); a
+   * tell to the viewer, or past the post's cap, is listed as a task.
+   */
+  tell: MinutesDraftTellRow[];
   /** Has someone: one member, several, or everyone invited. */
   named: MinutesDraftTaskRow[];
   /** Nobody named: in the minutes, not yet tasks. */
@@ -174,18 +242,44 @@ export interface MinutesDraftTasks {
 }
 
 /**
- * A draft's action items as the Tasks tab lays them out (R7Draft): those
- * with someone named, then those with nobody, each in the minutes' order.
- * A row still being typed in the editor (no words yet) is left out.
+ * A draft's action items as the Tasks tab lays them out (R7Draft), each
+ * group in the minutes' order: To tell, then those with someone named, then
+ * those with nobody. To tell mirrors what the viewer's Post would send
+ * (`MinutesMessagesService.sendPosted`): a tell to `viewerId` (the poster is
+ * never sent their own news), one with a blank message, or one past
+ * {@link MINUTES_MESSAGES_PER_POST_MAX} is grouped as a task like any item.
+ * One with nobody picked yet stays under To tell, saying it becomes a task
+ * at Post unless someone is picked. A row still being typed in the editor
+ * (no words yet) is left out.
  */
 export function minutesDraftTasksOf(
   items: readonly MeetingActionItem[],
   nameOf: (userId: string) => string,
+  viewerId: string | null,
   now: Date = new Date(),
 ): MinutesDraftTasks {
+  const tell: MinutesDraftTellRow[] = [];
+  let sending = 0;
   const rows = items.flatMap((item, index): MinutesDraftTaskRow[] => {
     const title = item.text.trim();
     if (!title) return [];
+    const to = item.tell ? minutesTellToOf(item.tell) : null;
+    const open = to?.kind === "open" && !!item.tell?.message.trim();
+    const sends =
+      meetingTellIsReady(item.tell) &&
+      !(viewerId && item.tell.to_user_id === viewerId) &&
+      sending < MINUTES_MESSAGES_PER_POST_MAX;
+    if (item.tell && to && (open || sends)) {
+      if (sends) sending += 1;
+      tell.push({
+        index,
+        message: item.tell.message,
+        to,
+        toLabel: to.kind === "member" ? nameOf(to.userId) : null,
+        note: open ? MINUTES_DRAFT_COPY.taskUnlessPicked : null,
+      });
+      return [];
+    }
     const who = actionItemWhoOf(item);
     return [
       {
@@ -199,8 +293,64 @@ export function minutesDraftTasksOf(
     ];
   });
   return {
+    tell,
     named: rows.filter((row) => row.who.kind !== "nobody"),
     nobody: rows.filter((row) => row.who.kind === "nobody"),
-    total: rows.length,
+    total: tell.length + rows.length,
   };
+}
+
+/** Whom an item's message goes to, read from its `tell`. */
+export function minutesTellToOf(
+  tell: NonNullable<MeetingActionItem["tell"]>,
+): MinutesTellTo {
+  if (tell.to_user_id) return { kind: "member", userId: tell.to_user_id };
+  if (tell.to_channel_id) {
+    return { kind: "channel", channelId: tell.to_channel_id };
+  }
+  return { kind: "open" };
+}
+
+/**
+ * The item sent to whoever was picked: a member gets a direct message, a
+ * conversation the officer's post. Both fields are sent, so no old answer
+ * stays beside the new one. An item that tells nobody is left as it is.
+ */
+export function withTellRecipient<T extends MeetingActionItem>(
+  item: T,
+  to: { userId: string } | { channelId: string },
+): T {
+  if (!item.tell) return item;
+  return {
+    ...item,
+    tell: {
+      ...item.tell,
+      to_user_id: "userId" in to ? to.userId : null,
+      to_channel_id: "channelId" in to ? to.channelId : null,
+    },
+  };
+}
+
+/**
+ * The item with its message reworded. A blank message is not one the save
+ * would take, so it leaves the item as it was; a long one is cut to the
+ * most a message may hold.
+ */
+export function withTellMessage<T extends MeetingActionItem>(
+  item: T,
+  message: string,
+): T {
+  const words = message.trim().slice(0, MEETING_TELL_MESSAGE_MAX_LENGTH);
+  if (!item.tell || !words) return item;
+  return { ...item, tell: { ...item.tell, message: words } };
+}
+
+/**
+ * Make it a task: the item stops telling anyone and, as any other item,
+ * becomes a task for whoever it names when it posts. `null`, not left out,
+ * so the save clears the stored message (a save without the field keeps
+ * it).
+ */
+export function withoutTell<T extends MeetingActionItem>(item: T): T {
+  return { ...item, tell: null };
 }

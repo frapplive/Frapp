@@ -21,6 +21,7 @@ import {
   useStartMeetingRecording,
 } from "@repo/hooks/use-meetings";
 import {
+  MEETING_NOTES_COPY,
   MEETING_RECORDING_ACCEPT,
   MEETING_RECORDING_FAILURE_COPY,
   MEETING_RECORDING_NOTICE,
@@ -29,6 +30,7 @@ import {
   STANDARDS_MEETING_NOTE,
   meetingRecordingLengthLabel,
 } from "@repo/validation";
+import { useMeetGate } from "../ask/meet-dialog";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Dialog } from "../ui/dialog";
@@ -77,6 +79,10 @@ export function useRecordingUpload({
   const begin = useStartMeetingRecording();
   const confirmUploaded = useConfirmMeetingRecording();
   const remove = useRemoveMeetingRecording();
+  // A recording is transcribed by Frapp Intelligence, so an officer who
+  // hasn't answered its question meets it first (#7569), as today's upload
+  // does; a yes carries on to the file.
+  const { ensureConsent, consentDialog } = useMeetGate();
 
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<Asking>(null);
@@ -119,8 +125,12 @@ export function useRecordingUpload({
   async function openDialog() {
     setProblem(null);
     if (availability.data?.blocked === "consent_required") {
-      setProblem(MEETING_RECORDING_FAILURE_COPY.consent_required);
-      return;
+      try {
+        if (!(await ensureConsent())) return;
+      } catch {
+        setProblem(MEETING_NOTES_COPY.consentCheckFailed);
+        return;
+      }
     }
     if (availability.data?.blocked === "chapter_off") {
       setProblem(MEETING_RECORDING_FAILURE_COPY.chapter_off);
@@ -458,6 +468,7 @@ export function useRecordingUpload({
           </>
         }
       />
+      {consentDialog}
     </>
   );
 

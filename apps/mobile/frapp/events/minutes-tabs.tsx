@@ -34,9 +34,14 @@ import {
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
   MINUTES_DRAFT_COPY,
+  MEETING_TELL_MESSAGE_MAX_LENGTH,
   MINUTES_EDITOR_COPY,
+  withTellMessage,
+  withTellRecipient,
+  withoutTell,
   type MeetingActionItem,
   type MinutesDraftTaskRow,
+  type MinutesDraftTellRow,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
@@ -44,11 +49,14 @@ import { handEventFormPrefill } from "@repo/chat-core/event-form";
 import { asRoute } from "@/lib/href";
 import { eventPath, newEventPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
+import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
 import { FilterButton } from "../ui/filter-button";
+import { TextArea } from "../ui/field";
 import { MoreMenu } from "../ui/menu";
+import { Sheet } from "../ui/sheet";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
@@ -61,6 +69,7 @@ import {
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { ActionItemWhoChip } from "./action-item-who";
+import { TellRecipientChip } from "./tell-recipient";
 
 export { minutesTabsShown };
 
@@ -481,10 +490,13 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 }
 
 /**
- * A draft's Tasks (R7Phones 8, R7Draft): Has someone, the items that become
- * tasks when it posts, then Nobody named, in the minutes and not yet tasks.
- * Three show in each, then Show all. Each row's who and date are set in
- * place, and its ⋯ removes it; every change is the draft's editor's.
+ * A draft's Tasks (R7Phones 8, R7Draft): To tell, the messages Post sends
+ * first (#7531), then Has someone, the items that become tasks when it
+ * posts, then Nobody named, in the minutes and not yet tasks. Three show in
+ * each, then Show all. A To tell row's recipient is set in place, and its ⋯
+ * edits the message in a sheet, makes it a task or removes it; a task row's
+ * who and date are set in place, and its ⋯ removes it. Every change is the
+ * draft's editor's.
  */
 function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
   const { tasks, editor } = minutes;
@@ -508,6 +520,21 @@ function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
   return (
     <>
       {tasks.total === 0 ? <EmptyLine line={MINUTES_DRAFT_COPY.none} /> : null}
+      {tasks.tell.length > 0 ? (
+        <CutSection
+          title={MINUTES_DRAFT_COPY.toTell}
+          count={`${tasks.tell.length} · ${MINUTES_DRAFT_COPY.sentWhenPosts}`}
+          rows={tasks.tell}
+          shown={MINUTES_TASKS_SHOWN}
+          render={(row) => (
+            <DraftTellRow
+              key={row.index}
+              row={row}
+              onChange={(update) => change(row.index, update)}
+            />
+          )}
+        />
+      ) : null}
       {tasks.named.length > 0 ? (
         <CutSection
           title={MINUTES_DRAFT_COPY.hasSomeone}
@@ -582,6 +609,88 @@ function DraftTaskRow({
           },
         ]}
       />
+    </View>
+  );
+}
+
+/**
+ * An action item that only tells someone (#7531), as web's `DraftTellRow`:
+ * its message, then who it goes to as a chip, and ⋯ to edit the message (in
+ * a sheet), make it a task, or remove it.
+ */
+function DraftTellRow({
+  row,
+  onChange,
+}: {
+  row: MinutesDraftTellRow;
+  onChange: (
+    update: (item: MeetingActionItem) => MeetingActionItem | null,
+  ) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const save = () => {
+    if (editing === null || !editing.trim()) return;
+    onChange((item) => withTellMessage(item, editing));
+    setEditing(null);
+  };
+  return (
+    <View style={styles.draftRow}>
+      <View style={styles.draftWords}>
+        <Text style={styles.draftTitle}>{row.message}</Text>
+        <View style={styles.draftChips}>
+          <TellRecipientChip
+            row={row}
+            onPick={(to) => onChange((item) => withTellRecipient(item, to))}
+          />
+        </View>
+        {row.note ? <Text style={styles.draftNote}>{row.note}</Text> : null}
+      </View>
+      <MoreMenu
+        label={MINUTES_DRAFT_COPY.more(row.message)}
+        size="base"
+        entries={[
+          {
+            label: MINUTES_DRAFT_COPY.editMessage,
+            icon: "edit",
+            onSelect: () => setEditing(row.message),
+          },
+          {
+            label: MINUTES_DRAFT_COPY.makeTask,
+            icon: "task",
+            onSelect: () => onChange(withoutTell),
+          },
+          {
+            label: MINUTES_DRAFT_COPY.remove,
+            icon: "delete",
+            danger: true,
+            onSelect: () => onChange(() => null),
+          },
+        ]}
+      />
+      <Sheet
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={MINUTES_DRAFT_COPY.editMessage}
+      >
+        <View style={styles.editSheet}>
+          <TextArea
+            value={editing ?? ""}
+            onChangeText={setEditing}
+            maxLength={MEETING_TELL_MESSAGE_MAX_LENGTH}
+            accessibilityLabel={MINUTES_DRAFT_COPY.message}
+            placeholder={MINUTES_DRAFT_COPY.message}
+            autoFocus
+          />
+          <View style={styles.editSave}>
+            <Button
+              variant="main"
+              label={MINUTES_DRAFT_COPY.saveMessage}
+              unmet={editing?.trim() ? null : MINUTES_DRAFT_COPY.messageNeeded}
+              onPress={save}
+            />
+          </View>
+        </View>
+      </Sheet>
     </View>
   );
 }
@@ -768,6 +877,13 @@ const styles = StyleSheet.create({
   draftWords: { flex: 1, gap: space[2] },
   draftTitle: { ...text("body", "semibold"), color: color.text },
   draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  draftNote: { ...text("meta"), color: color.textMuted },
+  editSheet: {
+    gap: space[3],
+    paddingHorizontal: size.screenInset,
+    paddingBottom: space[2],
+  },
+  editSave: { alignItems: "flex-end" },
   filterLine: {
     flexDirection: "row",
     alignItems: "center",

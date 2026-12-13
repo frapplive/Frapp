@@ -226,9 +226,9 @@ function CardMenu({
           suggestionId: id,
           title: card.title,
           description: card.item.task.description ?? null,
-          // The form gives a copy each to the people it lists; everyone
-          // invited is the card's own, so the form opens with nobody.
+          // Everyone invited opens kept, until a pick replaces it (#7533).
           assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
+          audience: card.who?.kind === "invited" ? "invited" : null,
           due: card.due,
           guessed: card.guessed,
         }),
