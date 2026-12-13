@@ -24,6 +24,11 @@
  * `formatDueLabel`, `formatDueOn` and `formatEventWindow`.
  */
 
+import {
+  DEFAULT_POINT_WORDS,
+  pointWord,
+  type PointWords,
+} from "@repo/validation";
 import { parseInstantOrBareLocalNoon } from "./bare-date";
 import { dayDelta } from "./calendar-days";
 import { parseInstant, readInstant } from "./instant";
@@ -193,19 +198,29 @@ export function formatEventWindow(
 
 /**
  * A point count in a sentence or a metadata line: `"1 point"`, `"10
- * points"`. Both apps write a count this way wherever it is read as text
- * (#4135); a chip, where space is tight, takes {@link formatPointsChip}.
+ * points"`, or in the chapter's own word, `"10 merits"` (#7551). Both apps
+ * write a count this way wherever it is read as text (#4135); a chip, where
+ * space is tight, takes {@link formatPointsChip}.
  */
-export function formatPoints(value: number): string {
-  return `${value} ${value === 1 ? "point" : "points"}`;
+export function formatPoints(
+  value: number,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  return `${value} ${pointWord(value, words)}`;
 }
 
 /**
  * A reward on a chip or badge: `"+10 pts"`. The one short form both apps
- * draw on a points chip (#4135).
+ * draw on a points chip (#4135). A chapter with its own word reads it whole,
+ * `"+10 merits"` (`"+1 merit"`), since only "points" has a known short form
+ * (#7551).
  */
-export function formatPointsChip(value: number): string {
-  return `+${value} pts`;
+export function formatPointsChip(
+  value: number,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  if (words.points === DEFAULT_POINT_WORDS.points) return `+${value} pts`;
+  return `+${formatPoints(value, words)}`;
 }
 
 /**

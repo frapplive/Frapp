@@ -19,11 +19,23 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/frapp/ui/toast", () => ({ toast }));
+// The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
+const presidency = vi.hoisted(() => ({ line: null as string | null }));
+vi.mock("@repo/hooks/presidency-claim", () => ({
+  usePresidencyClaim: () => ({
+    needsPresident: presidency.line !== null,
+    eligible: false,
+    line: presidency.line,
+    pending: false,
+    claim: vi.fn(),
+  }),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
 
 vi.mock("@repo/hooks", () => ({
+  useActiveChapterId: () => "c1",
   useChapterAccent: () => null,
   useIsPermissionHidden: () => () => false,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -58,6 +70,9 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) => {
   );
 });
 
+import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
+import { rolePreviewStore } from "@/lib/role-preview-store";
+import { menuEntries } from "@/frapp/settings/roles-parts";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -69,6 +84,7 @@ describe("the phone's Roles and permissions", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    presidency.line = null;
     fixtures.seedRolesSpec(state, {
       groups: [
         fixtures.roleGroupFixture("g-2", "major", "Biology", false, [
@@ -79,6 +95,7 @@ describe("the phone's Roles and permissions", () => {
     for (const fn of fixtures.rolesSpecMutations(state)) {
       fn.mockResolvedValue({});
     }
+    rolePreviewStore.stop();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -120,6 +137,35 @@ describe("the phone's Roles and permissions", () => {
         each.props.accessibilityLabel === label &&
         typeof each.props.onValueChange === "function",
     );
+
+  it("opens on who can claim a vacant presidency, as web's page does (#7517)", async () => {
+    await draw(<RolesPageScreen />);
+    expect(screenText(tree!)).not.toContain(PRESIDENCY_CLAIM_WORDS.title);
+    act(() => tree!.unmount());
+
+    presidency.line = PRESIDENCY_CLAIM_WORDS.nobody;
+    await draw(<RolesPageScreen />);
+    let said = screenText(tree!);
+    expect(said.indexOf(PRESIDENCY_CLAIM_WORDS.title)).toBe(
+      said.indexOf("This chapter"),
+    );
+    expect(said.indexOf(PRESIDENCY_CLAIM_WORDS.title)).toBeLessThan(
+      said.indexOf("Exec board"),
+    );
+    expect(said).toContain(
+      "No eligible officer role was found. Contact Frapp support to resolve this.",
+    );
+    // The claim is the shell's pill, never a button here.
+    expect(named(PRESIDENCY_CLAIM_WORDS.claim)).toHaveLength(0);
+    act(() => tree!.unmount());
+
+    presidency.line = PRESIDENCY_CLAIM_WORDS.checkFailed;
+    await draw(<RolesPageScreen />);
+    said = screenText(tree!);
+    expect(said).toContain(
+      "Couldn't check who can claim it. Retry in a moment.",
+    );
+  });
 
   it("draws web's groups in web's order, with counts and holders", async () => {
     await draw(<RolesPageScreen />);
@@ -355,6 +401,107 @@ describe("the phone's Roles and permissions", () => {
       const said = screenText(tree!);
       expect(said).toContain("Casey Park");
       expect(said).toContain("Jordan Lee");
+    });
+
+    it("moves up and down with arrows, not the pin glyphs", () => {
+      const entries = menuEntries([
+        { kind: "moveUp", label: "Move up", onSelect: () => {}, disabled: false },
+        { kind: "moveDown", label: "Move down", onSelect: () => {}, disabled: false },
+      ]);
+      expect(entries.map((entry) => entry !== "separator" && entry.icon)).toEqual(
+        ["arrowUp", "arrowDown"],
+      );
+    });
+
+    const hexField = () =>
+      tree!.root.find(
+        (node) =>
+          typeof node.props.onChangeText === "function" &&
+          node.props.accessibilityLabel?.startsWith("Hex"),
+      );
+    const customRow = () =>
+      tree!.root.find(
+        (node) =>
+          node.props.title === "Custom color" &&
+          typeof node.props.current === "boolean",
+      );
+
+    it("saves a custom colour once, when the sheet closes, and says what it changed", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Color");
+      expect(customRow().props.current).toBe(false);
+      await press("Custom color");
+      await act(async () => hexField().props.onChangeText("#1A237E"));
+      await act(async () => hexField().props.onSubmitEditing());
+      expect(screenText(tree!)).toContain(
+        "Made lighter so names stay readable.",
+      );
+      expect(customRow().props.current).toBe(true);
+      expect(state.updateRole).not.toHaveBeenCalled();
+      await press("Done");
+      expect(state.updateRole).toHaveBeenCalledTimes(1);
+      const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
+        body: { color: string };
+      };
+      expect(saved.body.color).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(saved.body.color.toUpperCase()).not.toBe("#1A237E");
+    });
+
+    it("moves red to the nearest allowed hue, and says a hex that isn't one", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Color");
+      await press("Custom color");
+      await act(async () => hexField().props.onChangeText("#FF0000"));
+      await act(async () => hexField().props.onSubmitEditing());
+      expect(screenText(tree!)).toMatch(/This is the nearest color you can use\./);
+      await act(async () => hexField().props.onChangeText("teal"));
+      await act(async () => hexField().props.onSubmitEditing());
+      expect(screenText(tree!)).toContain("Enter a hex color, like #4A90E2.");
+    });
+
+    it("opens Custom pressed on a saved custom colour", async () => {
+      state.roles = state.roles.map((role) =>
+        role.id === "r-rec" ? { ...role, color: "#7FDBCB" } : role,
+      );
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("Color");
+      expect(customRow().props.current).toBe(true);
+      expect(hexField().props.value).toBe("#7FDBCB");
+    });
+
+    it("views the app as the role, from Chat", async () => {
+      // A member holding the role also holds Everyone: the preview is both.
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-all", "Everyone", null, 9, {
+          permissions: ["chat:read"],
+          is_system: true,
+          system_key: "EVERYONE",
+        }),
+      ];
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("View as Recruitment Chair");
+      expect(rolePreviewStore.get()).toMatchObject({
+        chapterId: "c1",
+        roleId: "r-rec",
+        roleName: "Recruitment Chair",
+        returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
+      });
+      expect([...rolePreviewStore.get()!.permissions].sort()).toEqual([
+        "chat:read",
+        "events:create",
+        "members:view",
+      ]);
+      expect(router.dismissTo).toHaveBeenCalledWith("/x/chat");
+    });
+
+    it("offers no View as on the President's role, nor to who can't manage roles", async () => {
+      await draw(<RolesPageScreen view="role" item="r-pres" />);
+      expect(screenText(tree!)).not.toContain("View as");
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      expect(screenText(tree!)).not.toContain("View as");
     });
 
     it("says a role that was deleted", async () => {

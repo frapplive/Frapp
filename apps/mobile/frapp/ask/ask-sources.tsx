@@ -11,6 +11,7 @@ import { askSourceOpening } from "@/lib/ask/source-route";
 import { color, font, radius, size, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * An answer's sources (R11Answer): the numbered marker after each cited
@@ -125,7 +126,8 @@ export function SourceChip({
   source: AskSource;
 }) {
   const { opens, pending, open } = useSourceOpener(source);
-  const { name: words, when, meta } = askSourceChip(source);
+  const pointWords = usePointWords();
+  const { name: words, when, meta } = askSourceChip(source, pointWords);
   const backwork = askSourceBackworkId(source) !== null;
   const label = [`Source ${number}: ${words}`, meta].filter(Boolean).join(", ");
   const face = (

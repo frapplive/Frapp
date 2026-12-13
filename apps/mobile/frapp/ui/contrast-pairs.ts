@@ -152,8 +152,9 @@ add(
   searchField,
 );
 
-// The floating bars' glass over content: blurred (an iPhone before iOS 26)
-// and tinted (Android today). The system's own glass (iOS 26) is not here:
+// The floating bars' glass over content: blurred (an iPhone before iOS 26,
+// and Android 12 and later where the chrome has a blur target, #7834) and
+// tinted (older Android, and Android glass with no target: the tab bar). The system's own glass (iOS 26) is not here:
 // it dims by itself, and only a screen can say how much.
 const GLASS_FILLS = { blur: glass.fill, tinted: glass.fillSolid } as const;
 for (const [mode, fill] of Object.entries(GLASS_FILLS)) {

@@ -20,6 +20,8 @@ import {
   type EventAttendanceFields,
   type EventPagePhase,
   type EventTimingFields,
+  DEFAULT_POINT_WORDS,
+  type PointWords,
 } from "@repo/validation";
 import { rosterRowCame } from "./event-roster";
 import {
@@ -47,6 +49,7 @@ import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
 import { useAttendanceRoster } from "./use-take-attendance";
 import { useMyPermissions, useViewerUserId } from "./use-user";
+import { usePointWords } from "./use-point-words";
 
 /**
  * The event page in the new look (cutover 3A6, #7005; boards R3Event,
@@ -160,16 +163,19 @@ export function eventPageWhen(
  * has happened how many came. "Third Floor Lounge · Every Sunday · 10
  * points · 9 of 11 came". `null` when there is nothing to say.
  */
-export function eventPageMeta(parts: {
-  location?: string | null;
-  cadence?: string | null;
-  points?: number | null;
-  came?: string | null;
-}): string | null {
+export function eventPageMeta(
+  parts: {
+    location?: string | null;
+    cadence?: string | null;
+    points?: number | null;
+    came?: string | null;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string | null {
   const line = [
     parts.location?.trim() || null,
     parts.cadence ?? null,
-    parts.points && parts.points > 0 ? formatPoints(parts.points) : null,
+    parts.points && parts.points > 0 ? formatPoints(parts.points, words) : null,
     parts.came ?? null,
   ].filter((part): part is string => !!part);
   return line.length > 0 ? line.join(" · ") : null;
@@ -382,6 +388,7 @@ function liveDetail(end: unknown, excused: number): string {
  * page.
  */
 export function useEventPage(eventId: string): EventPage {
+  const words = usePointWords();
   const now = new Date(useNow());
   const read = useEvent(eventId);
   const event = read.data as EventDetail | undefined;
@@ -577,12 +584,15 @@ export function useEventPage(eventId: string): EventPage {
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
     required,
     when: eventPageWhen(event, now),
-    meta: eventPageMeta({
-      location: event.location,
-      cadence,
-      points: event.point_value,
-      came,
-    }),
+    meta: eventPageMeta(
+      {
+        location: event.location,
+        cadence,
+        points: event.point_value,
+        came,
+      },
+      words,
+    ),
     askSubtitle: [event.name, formatEventDayTime(event, now)]
       .filter((part): part is string => !!part)
       .join(" · "),

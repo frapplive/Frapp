@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatAiAnswerDate } from "./ai-copy";
 import { askMentionQuestion } from "./mentions";
+import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
 
 /**
  * Frapp Intelligence (#450, #451, `spec/behavior/ai.md`): the request, the streamed
@@ -947,8 +948,15 @@ export function askElsewhereRefusal(
       : ASK_COPY.not_in_new;
 }
 
-/** A source kind's label, or null for a kind this build does not know. */
-export function askSourceKindLabel(kind: string): string | null {
+/**
+ * A source kind's label, or null for a kind this build does not know. Points
+ * are named in the chapter's own word ("Merits", #7551).
+ */
+export function askSourceKindLabel(
+  kind: string,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string | null {
+  if (kind === "points") return raised(words.points);
   return (ASK_COPY.kinds as Record<string, string>)[kind] ?? null;
 }
 
@@ -1042,8 +1050,11 @@ export function askSavedLine(endsOn: string): string {
  * "Minutes · Budget · November 9, 2026": a source's kind, the place inside
  * it, and its date written out, as web and mobile both list it.
  */
-export function askSourceMetaLine(source: AskSource): string {
-  const kind = askSourceKindLabel(source.kind);
+export function askSourceMetaLine(
+  source: AskSource,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  const kind = askSourceKindLabel(source.kind, words);
   return [
     // Live data's title is already its kind ("Events"), so it is said once.
     kind === source.title ? null : kind,

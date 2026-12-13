@@ -23,6 +23,7 @@ import {
   type SettingsPageView,
   type UserSettings,
 } from "@repo/hooks";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
   chapterAlertsFootnote,
@@ -279,6 +280,7 @@ function ChapterGroup({
   const chapterId = useActiveChapterId();
   const chapterName = useCurrentChapter().data?.name ?? "";
   const permissions = usePermissionList();
+  const words = usePointWords();
   const preferences = useNotificationPreferences(chapterId ?? "");
   const updatePreference = useUpdateNotificationPreference();
   const level = useChapterChatLevel();
@@ -291,7 +293,7 @@ function ChapterGroup({
   }
 
   const categories = rowsToNotificationCategoryState(preferences.data);
-  const rows = notificationCategoryRows(permissions);
+  const rows = notificationCategoryRows(permissions, { words });
   // While a pick is in flight it shows as picked; a failure drops back.
   const shownLevel: ChatChapterLevel | null =
     (setLevel.isPending ? setLevel.variables : level.data) ?? null;

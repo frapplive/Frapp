@@ -56,8 +56,8 @@ const GLASS_MODES: readonly {
   where: string;
 }[] = [
   { mode: "system", label: "System", where: "iPhone on iOS 26" },
-  { mode: "blur", label: "Blur", where: "Older iPhone" },
-  { mode: "tinted", label: "Near solid", where: "Android" },
+  { mode: "blur", label: "Blur", where: "Older iPhone, Android 12 chrome" },
+  { mode: "tinted", label: "Near solid", where: "Older Android, the tab bar" },
   { mode: "solid", label: "Solid", where: "Reduce Transparency" },
 ];
 
@@ -340,8 +340,16 @@ const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 /** Section headers, groups and rows, tabs, and the three states of a list. */
 /** The boards' agenda (R15Meetings), for the sortable list. */
 const AGENDA_SAMPLE = [
-  { key: "a1", text: "Whether seniors keep their parking spots", meta: "Tabled from Sunday, November 29" },
-  { key: "a2", text: "A second washer for the third floor", meta: "Tabled from Sunday, November 29" },
+  {
+    key: "a1",
+    text: "Whether seniors keep their parking spots",
+    meta: "Tabled from Sunday, November 29",
+  },
+  {
+    key: "a2",
+    text: "A second washer for the third floor",
+    meta: "Tabled from Sunday, November 29",
+  },
   { key: "a3", text: "Spring housing forms", meta: "Added by Tess Vaughn" },
   { key: "a4", text: "Quiet hours during finals", meta: "Added by you" },
 ];
@@ -366,14 +374,20 @@ function GallerySortable({ say }: { say: Say }) {
         title: row.text,
         meta: row.meta,
         menu: [
-          { label: "Indent", icon: "indent", onSelect: () => say(`Indented ${row.text}`) },
+          {
+            label: "Indent",
+            icon: "indent",
+            onSelect: () => say(`Indented ${row.text}`),
+          },
           "separator",
           {
             label: "Remove",
             icon: "delete",
             danger: true,
             onSelect: () =>
-              setRows((current) => current.filter((entry) => entry.key !== row.key)),
+              setRows((current) =>
+                current.filter((entry) => entry.key !== row.key),
+              ),
           },
         ],
       }))}
@@ -386,7 +400,11 @@ function GallerySortable({ say }: { say: Say }) {
           if (!clean) return false;
           setRows((current) => [
             ...current,
-            { key: `n${current.length}-${clean}`, text: clean, meta: "Added by you" },
+            {
+              key: `n${current.length}-${clean}`,
+              text: clean,
+              meta: "Added by you",
+            },
           ]);
           return true;
         }}

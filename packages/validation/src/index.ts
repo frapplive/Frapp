@@ -306,6 +306,10 @@ export * from "./photo-viewer";
 // on web and phone (#5950).
 export * from "./point-category";
 export * from "./point-history";
+// The chapter's own word for a point, which counts and labels take (#7551).
+export * from "./point-words";
+// Claiming a vacant presidency, on both apps' shells and Roles pages (#7517).
+export * from "./presidency-claim";
 export * from "./profile-copy";
 export * from "./profile-correction";
 export * from "./profile-draft";
@@ -361,6 +365,8 @@ export * from "./restart-to-update";
 export * from "./role-assignment";
 export * from "./role-colors";
 export * from "./role-hues";
+// View as a role (#4072): its words on web and the phone.
+export * from "./role-preview-copy";
 export * from "./role-rank";
 export * from "./role-summary";
 // The recruitment pipeline's stage categories, closed reasons and limits (#5924).

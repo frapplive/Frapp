@@ -33,6 +33,7 @@ import type { Directory } from "./use-directory";
 import { useNowDate } from "./use-now";
 import { ledgerAccess } from "./points-tools";
 import { pointsRecord } from "./profile-records";
+import { usePointWords } from "./use-point-words";
 import { useMemberPoints } from "./use-points";
 import { useMyPermissions } from "./use-user";
 import {
@@ -381,7 +382,11 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   // keeps points (the board is readable to every member, as
   // `GET /v1/points/leaderboard` is to anyone with members:view).
   const showsPoints = dir.modules.points && !alumnus;
-  const standings = useStandings(showsPoints ? "points" : null, "semester");
+  const standings = useStandings(
+    showsPoints ? "points" : null,
+    "semester",
+    dir.pointWords,
+  );
   const rank = showsPoints ? standings.rankOf(userId) : null;
 
   return {
@@ -618,10 +623,11 @@ export function useMemberPointsHistory(userId: string, shows: boolean) {
   const access = ledgerAccess(useMyPermissions().data?.permissions);
   const on = shows && access.canView;
   const read = useMemberPoints(userId, "semester", { enabled: on });
+  const words = usePointWords();
   return {
     shown: on,
     canAdjust: on && access.canAdjust,
     read,
-    lines: pointsRecord(read.data).lines,
+    lines: pointsRecord(read.data, new Date(), words).lines,
   };
 }

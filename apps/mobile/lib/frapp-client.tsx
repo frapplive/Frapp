@@ -4,8 +4,13 @@ import {
   EventHueProvider,
   FrappClientProvider,
   MemberAvatarPaintContext,
+  PermissionPreviewProvider,
   memberAvatarPaintByHue,
 } from "@repo/hooks";
+import {
+  activePreview,
+  refuseWritesWhilePreviewing,
+} from "@repo/hooks/role-preview";
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { useEffect, useMemo, useRef } from "react";
@@ -18,6 +23,7 @@ import { queryClient } from "./query-client";
 import { forgetDuesMemory } from "./dues/visit-memory";
 import { createRejectedSessionHandler } from "./rejected-session";
 import { createFreshAuthTokenReader } from "./fresh-auth-token";
+import { rolePreviewStore, useRolePreview } from "./role-preview-store";
 import { getSupabaseClient } from "./supabase";
 
 /** The hue at 14% over the card: the legacy theme's initials paint. */
@@ -25,6 +31,7 @@ const LEGACY_MEMBER_AVATAR_PAINT = memberAvatarPaintByHue(memberAvatarTint);
 
 export function FrappProvider({ children }: { children: React.ReactNode }) {
   const { chapterId, userId, signOut } = useAuthSession();
+  const preview = activePreview(useRolePreview(), chapterId);
   const signOutRef = useRef(signOut);
   useEffect(() => {
     signOutRef.current = signOut;
@@ -82,6 +89,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     if (previous === undefined || previous === null) return;
     if (previous === chapterId) return;
     queryClient.clear();
+    // A role preview belongs to the chapter it started in (#4072).
+    rolePreviewStore.stop();
     // A chapter switch ends Dues' hold (`spec/ui/mobile/screens.md` s11).
     forgetDuesMemory();
     // And every form draft kept for a screen to come back to (#4593).
@@ -97,6 +106,8 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
     previousUserId.current = userId;
     if (previous === undefined || previous === userId) return;
     dropAllKeptDrafts();
+    // So does a role preview: it was the other account's officer's.
+    rolePreviewStore.stop();
   }, [userId]);
 
   /* eslint-disable react-hooks/refs -- getChapterId is invoked per request by SDK middleware, not while constructing the client; capturing chapterId would stale in-flight calls */
@@ -109,7 +120,7 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       getSupabase: getSupabaseClient,
       signOut: () => signOutRef.current(),
     });
-    return createFrappClient({
+    const created = createFrappClient({
       // Bare origin — the generated SDK paths already carry `/v1`.
       baseUrl: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001",
       // The mirrored token, refreshed first when it is about to expire, so a
@@ -134,6 +145,18 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
       // as two calls at once (#4709, #3728, #5049).
       batchFirstScreenReads: true,
     });
+    // "View as a role" (#4072, #7552) is for looking: while it runs, a write
+    // the officer starts is answered here with a refusal the error map words
+    // ("Exit the preview to make changes"), and never reaches the API, with
+    // web's bookkeeping exceptions. Read per request, as the chapter is.
+    created.use(
+      refuseWritesWhilePreviewing(
+        () =>
+          activePreview(rolePreviewStore.get(), chapterIdRef.current) !==
+          null,
+      ),
+    );
+    return created;
   }, []);
   /* eslint-enable react-hooks/refs */
 
@@ -155,13 +178,19 @@ export function FrappProvider({ children }: { children: React.ReactNode }) {
             The roster and events this phone last read, for the surfaces that
             draw from them while their live read is out (#6061 step 4).
           */}
-          <KeptShellProvider>
-            {/* Each event's type hue, read once for every row (#5311). */}
-            <EventHueProvider>
-              {/* The one Ask conversation, above every place that shows it. */}
-              <AskConversationHost>{children}</AskConversationHost>
-            </EventHueProvider>
-          </KeptShellProvider>
+          {/*
+            View as a role (#4072, #7552): the role's permissions in place of
+            the officer's own, in what every screen reads.
+          */}
+          <PermissionPreviewProvider permissions={preview?.permissions ?? null}>
+            <KeptShellProvider>
+              {/* Each event's type hue, read once for every row (#5311). */}
+              <EventHueProvider>
+                {/* The one Ask conversation, above every place that shows it. */}
+                <AskConversationHost>{children}</AskConversationHost>
+              </EventHueProvider>
+            </KeptShellProvider>
+          </PermissionPreviewProvider>
         </FrappClientProvider>
       </MemberAvatarPaintContext>
     </QueryClientProvider>

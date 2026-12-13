@@ -7,6 +7,7 @@ import { Switch } from "../../ui/switch";
 import { Symbol } from "../../ui/symbol";
 import { StudyLines } from "./study-lines";
 import { STUDY_WORDS } from "./study-words";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * A session running (not drawn: R15Profile's "Not drawn" names it). Built
@@ -49,6 +50,7 @@ export function SessionPane({
   onToggleKeepScreenOn: () => void;
   onEnd: () => void;
 }) {
+  const words = usePointWords();
   const clock = formatTimer(seconds);
   const state = isPaused ? STUDY_WORDS.paused : STUDY_WORDS.insideZone;
   return (
@@ -84,7 +86,7 @@ export function SessionPane({
             nothing, and the time is voided at End. The number itself is
             clamped; this is what says so. */}
         {!isPaused && isReportingStale ? (
-          <Text style={styles.stale}>{STUDY_WORDS.stale}</Text>
+          <Text style={styles.stale}>{STUDY_WORDS.stale(words)}</Text>
         ) : null}
       </View>
       <Group>

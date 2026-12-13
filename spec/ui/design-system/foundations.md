@@ -557,6 +557,8 @@ Owner pick 2026-11-05 ("Floating bar, no glow"). The recipe is `signetGlass` in 
 
 **Glass is chrome only.** It is for what floats over content: the mobile tab bar and its quick-actions + and panel, back capsules, the floating create button, and the blur under a sheet or dialog scrim. Never a sheet, a card or an input. Those stay solid steps on the ladder (§2) so their text keeps the contrast measured against a known fill.
 
+*Changed in [#7834](https://github.com/frapplive/Frapp/issues/7834), 2026-12-13 (Paul's pick): in the new tree the phone's chat composer box is glass, floating over the messages as the board draws it, and keeps its `field-edge` outline over the glass. The new tree's glass rules live in [`frapp-ui.md` § Glass](frapp-ui.md#glass).*
+
 | Part  | Value                                                                                                                                                             |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fill  | `surface-1` at 56% over a blur, so colour shows through (`glassFill`). Where nothing blurs behind it, 92%                                                         |
@@ -571,7 +573,7 @@ The fill moves with the ladder because it is `surface-1`, never a hex of its own
 
 - **iOS 26:** the system's own Liquid Glass (`expo-glass-effect`), which brings its own refraction and press response, so nothing is layered on top.
 - **iOS before 26, and web:** the blur (`expo-blur`; CSS `backdrop-filter` on web) under the 56% fill, the edge and the sheen.
-- **Android:** the 92% fill with the edge and sheen, no blur, until each screen is wrapped in the blur target Android's blur needs ([#3545](https://github.com/pdcarlson/Frapp/issues/3545)).
+- **Android:** the 92% fill with the edge and sheen, no blur, until each screen is wrapped in the blur target Android's blur needs ([#3545](https://github.com/pdcarlson/Frapp/issues/3545)). *The new tree blurs on Android 12 and later wherever its chrome has a blur target (2026-12-13, [#7834](https://github.com/frapplive/Frapp/issues/7834)); the legacy `GlassSurface` is unchanged.*
 - **Reduce Transparency on:** plain `surface-1` and §3's hairline, nothing see-through. Web reads `prefers-reduced-transparency`.
 
 `glass-surface.spec.tsx` pins the modes and `glass.spec.ts` the recipe.

@@ -58,7 +58,7 @@ import {
   type ListedConversation,
   useListedConversations,
 } from "./messages-list";
-import { ConversationFrame } from "./screen-channel";
+import { ConversationFrame, InRoom } from "./screen-channel";
 
 /** How many conversations sit over the people: they come first, not instead. */
 const CONVERSATIONS_SHOWN = 3;
@@ -285,179 +285,183 @@ export function NewMessageScreen() {
 
   return (
     <ConversationFrame
-      header={<Header lead="back" title={NEW_MESSAGE_TITLE} />}
+      header={<Header capsule lead="back" title={NEW_MESSAGE_TITLE} />}
     >
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-        <View style={styles.toWrap}>
-          {/* A press anywhere in the field is a press in its box. */}
-          <Pressable
-            accessible={false}
-            onPress={() => input.current?.focus()}
-            style={styles.to}
-          >
-            <Text
-              style={styles.toLabel}
-              accessibilityElementsHidden
-              importantForAccessibility="no"
+        {/* Under the glass header (#7834): the form starts below it, and its
+            composer stays at the foot, under the list of people. */}
+        <InRoom>
+          <View style={styles.toWrap}>
+            {/* A press anywhere in the field is a press in its box. */}
+            <Pressable
+              accessible={false}
+              onPress={() => input.current?.focus()}
+              style={styles.to}
             >
-              {NEW_MESSAGE_WORDS.to}
-            </Text>
-            {picked.map((userId) => (
-              <Chip
-                key={userId}
-                label={nameOf(userId)}
-                lead={
-                  <Face
-                    name={nameOf(userId)}
-                    src={avatarFor(userId)}
-                    tint={avatarTintFor(userId)}
-                    size="small"
-                  />
+              <Text
+                style={styles.toLabel}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                {NEW_MESSAGE_WORDS.to}
+              </Text>
+              {picked.map((userId) => (
+                <Chip
+                  key={userId}
+                  label={nameOf(userId)}
+                  lead={
+                    <Face
+                      name={nameOf(userId)}
+                      src={avatarFor(userId)}
+                      tint={avatarTintFor(userId)}
+                      size="small"
+                    />
+                  }
+                  onRemove={() => remove(userId)}
+                  removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
+                />
+              ))}
+              <TextInput
+                ref={input}
+                value={query}
+                onChangeText={setQuery}
+                // Backspace in an empty box takes the last person back.
+                onKeyPress={(event) => {
+                  if (
+                    event.nativeEvent.key === "Backspace" &&
+                    query === "" &&
+                    picked.length > 0
+                  ) {
+                    setPicked(picked.slice(0, -1));
+                  }
+                }}
+                onSubmitEditing={takeFirst}
+                submitBehavior="submit"
+                autoFocus
+                autoCorrect={false}
+                autoCapitalize="words"
+                spellCheck={false}
+                accessibilityLabel={NEW_MESSAGE_WORDS.to}
+                placeholder={
+                  picked.length === 0
+                    ? NEW_MESSAGE_WORDS.toPlaceholder
+                    : undefined
                 }
-                onRemove={() => remove(userId)}
-                removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
+                placeholderTextColor={color.textFaint}
+                style={styles.toInput}
               />
-            ))}
-            <TextInput
-              ref={input}
-              value={query}
-              onChangeText={setQuery}
-              // Backspace in an empty box takes the last person back.
-              onKeyPress={(event) => {
-                if (
-                  event.nativeEvent.key === "Backspace" &&
-                  query === "" &&
-                  picked.length > 0
-                ) {
-                  setPicked(picked.slice(0, -1));
+            </Pressable>
+          </View>
+          <ScrollView
+            style={styles.fill}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            indicatorStyle={scrollbar.indicatorOnPhone}
+          >
+            {found.length > 0 ? (
+              <View style={styles.section}>
+                <SectionHeader title={NEW_MESSAGE_WORDS.haveAlready} />
+                <Group>
+                  {found.map((channel) => {
+                    const title = conversationTitle(channel, viewerId, byId);
+                    const other = faceOf(channel);
+                    return (
+                      <Row
+                        key={channel.id}
+                        lead={
+                          <Face
+                            name={title}
+                            src={other ? avatarFor(other) : null}
+                            tint={other ? avatarTintFor(other) : null}
+                            size="medium"
+                          />
+                        }
+                        title={title}
+                        meta={previewOf(channel)}
+                        onOpen={() => openConversation(channel.id)}
+                      />
+                    );
+                  })}
+                </Group>
+              </View>
+            ) : null}
+            {result.people.length > 0 ? (
+              <View style={styles.section}>
+                <SectionHeader title={NEW_MESSAGE_WORDS.people} />
+                <Group>
+                  {result.people.map((member) => {
+                    const name = nameOf(member.user_id);
+                    // Their title under the name, as R15Messages draws
+                    // "Events Chair"; the name alone when they have none.
+                    const role = memberTitle(member);
+                    return (
+                      <Row
+                        key={member.user_id}
+                        size={role ? "large" : "base"}
+                        lead={
+                          <Face
+                            name={name}
+                            src={avatarFor(member.user_id)}
+                            tint={avatarTintFor(member.user_id)}
+                            size="medium"
+                          />
+                        }
+                        title={name}
+                        meta={role ?? undefined}
+                        onOpen={() => pick(member)}
+                      />
+                    );
+                  })}
+                </Group>
+              </View>
+            ) : null}
+            {loading ? (
+              <Skeleton label={NEW_MESSAGE_WORDS.loading}>
+                <SkeletonRow lead="person" />
+                <SkeletonRow lead="person" width="long" />
+                <SkeletonRow lead="person" width="short" />
+              </Skeleton>
+            ) : note ? (
+              <EmptyLine
+                line={note.line}
+                action={
+                  note.retry ? (
+                    <LinkButton
+                      label={CHANNEL_VIEW_WORDS.tryAgain}
+                      onPress={note.retry}
+                    />
+                  ) : undefined
                 }
-              }}
-              onSubmitEditing={takeFirst}
-              submitBehavior="submit"
-              autoFocus
-              autoCorrect={false}
-              autoCapitalize="words"
-              spellCheck={false}
-              accessibilityLabel={NEW_MESSAGE_WORDS.to}
-              placeholder={
-                picked.length === 0
-                  ? NEW_MESSAGE_WORDS.toPlaceholder
-                  : undefined
-              }
-              placeholderTextColor={color.textFaint}
-              style={styles.toInput}
-            />
-          </Pressable>
-        </View>
-        <ScrollView
-          style={styles.fill}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          indicatorStyle={scrollbar.indicatorOnPhone}
-        >
-          {found.length > 0 ? (
-            <View style={styles.section}>
-              <SectionHeader title={NEW_MESSAGE_WORDS.haveAlready} />
-              <Group>
-                {found.map((channel) => {
-                  const title = conversationTitle(channel, viewerId, byId);
-                  const other = faceOf(channel);
-                  return (
-                    <Row
-                      key={channel.id}
-                      lead={
-                        <Face
-                          name={title}
-                          src={other ? avatarFor(other) : null}
-                          tint={other ? avatarTintFor(other) : null}
-                          size="medium"
-                        />
-                      }
-                      title={title}
-                      meta={previewOf(channel)}
-                      onOpen={() => openConversation(channel.id)}
-                    />
-                  );
-                })}
-              </Group>
-            </View>
-          ) : null}
-          {result.people.length > 0 ? (
-            <View style={styles.section}>
-              <SectionHeader title={NEW_MESSAGE_WORDS.people} />
-              <Group>
-                {result.people.map((member) => {
-                  const name = nameOf(member.user_id);
-                  // Their title under the name, as R15Messages draws
-                  // "Events Chair"; the name alone when they have none.
-                  const role = memberTitle(member);
-                  return (
-                    <Row
-                      key={member.user_id}
-                      size={role ? "large" : "base"}
-                      lead={
-                        <Face
-                          name={name}
-                          src={avatarFor(member.user_id)}
-                          tint={avatarTintFor(member.user_id)}
-                          size="medium"
-                        />
-                      }
-                      title={name}
-                      meta={role ?? undefined}
-                      onOpen={() => pick(member)}
-                    />
-                  );
-                })}
-              </Group>
-            </View>
-          ) : null}
-          {loading ? (
-            <Skeleton label={NEW_MESSAGE_WORDS.loading}>
-              <SkeletonRow lead="person" />
-              <SkeletonRow lead="person" width="long" />
-              <SkeletonRow lead="person" width="short" />
-            </Skeleton>
-          ) : note ? (
-            <EmptyLine
-              line={note.line}
-              action={
-                note.retry ? (
-                  <LinkButton
-                    label={CHANNEL_VIEW_WORDS.tryAgain}
-                    onPress={note.retry}
-                  />
-                ) : undefined
-              }
-            />
-          ) : result.full ? (
-            <EmptyLine line={NEW_MESSAGE_WORDS.full} />
-          ) : searching && count === 0 ? (
-            <EmptyLine line={dmSearchNoMatches(query)} />
-          ) : null}
-        </ScrollView>
-        <Composer
-          // No conversation yet to answer in (#7370): `@Frapp` is held.
-          ask={askHere}
-          placeholder={
-            picked.length > 0
-              ? COMPOSER_WORDS.personPlaceholder(toNames)
-              : NEW_MESSAGE_WORDS.placeholder
-          }
-          draft={words}
-          onDraft={setWords}
-          onSend={send}
-          canSend
-          error={null}
-          mentions={null}
-          hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
-          needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
-          busy={starting}
-          // A new message starts a direct conversation, whose words Frapp
-          // Intelligence never reads: dictated, never tidied (#5826).
-          dictation={NEW_MESSAGE_DICTATION}
-        />
+              />
+            ) : result.full ? (
+              <EmptyLine line={NEW_MESSAGE_WORDS.full} />
+            ) : searching && count === 0 ? (
+              <EmptyLine line={dmSearchNoMatches(query)} />
+            ) : null}
+          </ScrollView>
+          <Composer
+            // No conversation yet to answer in (#7370): `@Frapp` is held.
+            ask={askHere}
+            placeholder={
+              picked.length > 0
+                ? COMPOSER_WORDS.personPlaceholder(toNames)
+                : NEW_MESSAGE_WORDS.placeholder
+            }
+            draft={words}
+            onDraft={setWords}
+            onSend={send}
+            canSend
+            error={null}
+            mentions={null}
+            hold={isOffline ? NEW_MESSAGE_WORDS.offline : null}
+            needs={picked.length === 0 ? NEW_MESSAGE_WORDS.needsSomeone : null}
+            busy={starting}
+            // A new message starts a direct conversation, whose words Frapp
+            // Intelligence never reads: dictated, never tidied (#5826).
+            dictation={NEW_MESSAGE_DICTATION}
+          />
+        </InRoom>
       </KeyboardAvoidingArea>
     </ConversationFrame>
   );

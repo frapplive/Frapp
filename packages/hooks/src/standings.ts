@@ -6,7 +6,11 @@ import {
   formatPoints,
   localIsoDate,
 } from "@repo/formatting";
-import { POINTS_PERIOD_LABELS } from "@repo/validation";
+import {
+  DEFAULT_POINT_WORDS,
+  POINTS_PERIOD_LABELS,
+  type PointWords,
+} from "@repo/validation";
 import { useLeaderboard } from "./use-points";
 import { useSemesters, type SemesterArchive } from "./use-semesters";
 import {
@@ -139,6 +143,8 @@ export type Standings = {
 export function useStandings(
   metric: StandingsMetric | null,
   requestedWindow: string,
+  /** The chapter's word for points (#7551); today's Directory keeps "points". */
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): Standings {
   const semestersQuery = useSemesters();
   const archives = useMemo(
@@ -233,8 +239,10 @@ export function useStandings(
   }, [places]);
   const figure = useCallback(
     (total: number) =>
-      metric === "service" ? formatMinutesRounded(total) : formatPoints(total),
-    [metric],
+      metric === "service"
+        ? formatMinutesRounded(total)
+        : formatPoints(total, words),
+    [metric, words],
   );
 
   const query = metric === "service" ? serviceQuery : pointsQuery;

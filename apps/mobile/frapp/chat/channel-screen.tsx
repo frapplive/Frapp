@@ -12,7 +12,6 @@ import {
   NavigationContext,
   NavigationRouteContext,
 } from "expo-router/react-navigation";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
@@ -92,7 +91,7 @@ import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
-import { Composer, type ComposerSend } from "./composer";
+import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
@@ -117,6 +116,8 @@ import {
 import {
   ChannelMissing,
   ConversationFrame,
+  ConversationStage,
+  InRoom,
   type ScreenChannel,
   useScreenChannel,
   Waiting,
@@ -148,8 +149,10 @@ type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
  * (rule 8, as today's thread does).
  *
  * The channel's background, or the chapter's, sits behind the messages
- * only, never the header or the composer (`ChatBackground`; Paul's pick of
- * 2026-12-03 on #6450 keeps today's backgrounds in the new look).
+ * (`ChatBackground`; Paul's pick of 2026-12-03 on #6450 keeps today's
+ * backgrounds in the new look). The messages scroll under the glass header
+ * and composer (#7834), so it runs under both, behind the messages wherever
+ * they are.
  *
  * A direct conversation opens here too, pushed over Messages (#6981): its
  * name is the one Messages shows (`conversationTitle`), its way back is to
@@ -230,6 +233,7 @@ export function ChannelScreen({
     <ConversationFrame
       header={
         <Header
+          capsule
           lead="back"
           backTo={backTo}
           title={name}
@@ -237,7 +241,8 @@ export function ChannelScreen({
           search={
             channel ? (
               <IconButton
-                surface="glass"
+                surface="inGlass"
+                size="base"
                 symbol="search"
                 label={SIDE_PANE_WORDS.search}
                 onPress={() => router.push(channelSearchPath(channelId))}
@@ -319,7 +324,6 @@ function Conversation({
   onMessageSettled?: () => void;
   resume: boolean;
 }) {
-  const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const router = useRouter();
   const chat = useChatChannel(channel.id);
@@ -841,32 +845,36 @@ function Conversation({
 
   if (chat.unavailable) {
     return (
-      <View style={styles.unavailable} accessibilityRole="alert">
-        <Text style={styles.unavailableTitle}>{CHANNEL_UNAVAILABLE_TITLE}</Text>
-        <Text style={styles.unavailableBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
-      </View>
+      <InRoom style={styles.unavailable}>
+        <View accessibilityRole="alert" style={styles.unavailableWords}>
+          <Text style={styles.unavailableTitle}>
+            {CHANNEL_UNAVAILABLE_TITLE}
+          </Text>
+          <Text style={styles.unavailableBody}>{CHANNEL_UNAVAILABLE_BODY}</Text>
+        </View>
+      </InRoom>
     );
   }
 
   const body =
     rows.length === 0 && thread.heldCount === 0 ? (
       chat.loadError ? (
-        <View style={styles.inset}>
+        <InRoom style={styles.inset}>
           <ErrorCard
             title={CHANNEL_VIEW_WORDS.failed}
             error={chat.loadError}
             retrying={chat.isReloading}
             onRetry={chat.reload}
           />
-        </View>
+        </InRoom>
       ) : chat.isLoading ||
         pagingOn ||
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
         <Waiting density={density} />
       ) : (
-        <View style={styles.fill}>
+        <InRoom>
           <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />
-        </View>
+        </InRoom>
       )
     ) : (
       <MentionChipTargetsContext.Provider value={mentionTargets}>
@@ -901,19 +909,10 @@ function Conversation({
       </MentionChipTargetsContext.Provider>
     );
 
-  return (
-    <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-      <View style={styles.fill}>
-        <ChatBackground background={background} />
-        <OverBackgroundContext.Provider value={background !== null}>
-          <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>
-            {body}
-          </ChannelAskStage>
-        </OverBackgroundContext.Provider>
-        <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
-      </View>
-      {messageActions.node}
-      {reactors.sheet}
+  // The composer, and who is typing over it, float over the messages'
+  // foot (#7834): the list scrolls under their glass.
+  const foot = (
+    <>
       {/* Who is typing, over the composer, as the thread says it and
           today's channel did (#7590). */}
       <TypingLine
@@ -925,9 +924,7 @@ function Conversation({
       {refusal ? (
         // The composer keeps itself clear of the home bar (#7626); the
         // line in its place does the same.
-        <View style={{ paddingBottom: insets.bottom }}>
-          <Text style={styles.refusal}>{refusal}</Text>
-        </View>
+        <ComposerRefusal line={refusal} />
       ) : (
         <Composer
           placeholder={
@@ -957,6 +954,24 @@ function Conversation({
           askPost={askPost}
         />
       )}
+    </>
+  );
+
+  return (
+    <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+      <ConversationStage
+        backdrop={<ChatBackground background={background} />}
+        foot={foot}
+      >
+        <OverBackgroundContext.Provider value={background !== null}>
+          <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>
+            {body}
+          </ChannelAskStage>
+        </OverBackgroundContext.Provider>
+        <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
+      </ConversationStage>
+      {messageActions.node}
+      {reactors.sheet}
     </KeyboardAvoidingArea>
   );
 }
@@ -965,11 +980,10 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
   unavailable: {
-    flex: 1,
     justifyContent: "center",
-    gap: space[1],
     paddingHorizontal: size.screenInset,
   },
+  unavailableWords: { gap: space[1] },
   unavailableTitle: {
     ...text("title"),
     color: color.text,
@@ -979,12 +993,5 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.textMuted,
     textAlign: "center",
-  },
-  refusal: {
-    ...text("meta"),
-    color: color.textMuted,
-    textAlign: "center",
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[3],
   },
 });

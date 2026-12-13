@@ -92,6 +92,8 @@ import { LinkButton } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { usePointWords } from "@repo/hooks/use-point-words";
+import { formProblemText } from "@repo/chat-core/points-input";
 
 type Problem = { field: EventFormField; text: string } | null;
 
@@ -515,14 +517,18 @@ function EventFormFrame({
   /** Edit's "Change which events?", drawn over the form. */
   question?: ReactNode;
 }) {
+  const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const showsInOptions = useShowsInOptions();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
   const [finding, setFinding] = useState(false);
   const unmet = grants.hold ?? eventFormUnmet(draft);
+  // A refused points field says so in the chapter's word (#7551).
   const problemOf = (...fields: EventFormField[]) =>
-    problem && fields.includes(problem.field) ? problem.text : null;
+    problem && fields.includes(problem.field)
+      ? formProblemText(problem, words)
+      : null;
   const pickedType = types.find((type) => type.id === draft.eventTypeId);
   const colour = eventTypeColorKeyOrNull(pickedType?.color_key);
   const startIso = localDateTimeToIso(draft.date, draft.startTime || "00:00");
@@ -699,7 +705,7 @@ function EventFormFrame({
           {sets ? (
             <TypedRow
               numeric
-              title={EVENT_FORM_LABELS.points}
+              title={EVENT_FORM_LABELS.points(words)}
               value={draft.pointsInput}
               placeholder="0"
               onChange={(pointsInput) => update({ ...draft, pointsInput })}

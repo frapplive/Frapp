@@ -19,10 +19,9 @@ import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import {
   activePreview,
-  isPreviewBlockedWrite,
-  ROLE_PREVIEW_REFUSAL_CODE,
-  useRolePreviewStore,
-} from "@/lib/stores/role-preview-store";
+  refuseWritesWhilePreviewing,
+} from "@repo/hooks/role-preview";
+import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { useClaimChapterSync } from "@/lib/auth/use-claim-chapter-sync";
 import { wipeFirstChunkCache } from "@/lib/chat/first-chunk-wipe";
 import { clearCachedAccent } from "@/lib/theme/accent-cache";
@@ -155,26 +154,15 @@ export function FrappProvider({
     // officer starts is answered here with a refusal the error map words
     // ("Exit the preview to make changes"), and never reaches the API. Read
     // per request, so starting or ending a preview needs no new client.
-    created.use({
-      onRequest({ request }) {
-        const running = activePreview(
-          useRolePreviewStore.getState().preview,
-          activeChapterId,
-        );
-        if (!running || !isPreviewBlockedWrite(request.method, request.url)) {
-          return undefined;
-        }
-        return new Response(
-          JSON.stringify({
-            statusCode: 403,
-            code: ROLE_PREVIEW_REFUSAL_CODE,
-            message:
-              "Viewing as a role; writes are off until the preview ends.",
-          }),
-          { status: 403, headers: { "content-type": "application/json" } },
-        );
-      },
-    });
+    created.use(
+      refuseWritesWhilePreviewing(
+        () =>
+          activePreview(
+            useRolePreviewStore.getState().preview,
+            activeChapterId,
+          ) !== null,
+      ),
+    );
     return created;
   }, [activeChapterId]);
 

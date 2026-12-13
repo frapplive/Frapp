@@ -8,8 +8,8 @@ import {
 } from "@repo/hooks";
 import {
   groupNotificationsBySource,
-  NOTIFICATION_KIND_LABEL,
   notificationBadgeLook,
+  notificationKindLabel,
   notificationLook,
   notificationNoticeGlyph,
   notificationTarget,
@@ -36,6 +36,7 @@ import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
 import { notificationTargetPath, settingsPageRoute } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /** Chapter › Chat's report queue, a screen of its own (3F7, #7449). */
 const REPORT_QUEUE_PATH = settingsPageRoute(
@@ -112,6 +113,7 @@ function kindBadge(kind: NotificationKind) {
  * has no slot for.
  */
 export function NotificationsScreen() {
+  const words = usePointWords();
   const open = useShellNav();
   const { places } = useShellAccess();
   const [filter, setFilter] = useState<NotificationFilter>("all");
@@ -164,7 +166,7 @@ export function NotificationsScreen() {
                     notificationTarget(row, (id) => Object.hasOwn(names.byId, id)),
                     places,
                   );
-            const kind = NOTIFICATION_KIND_LABEL[look.kind];
+            const kind = notificationKindLabel(look.kind, words);
             return (
               <Row
                 key={entry.key}

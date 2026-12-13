@@ -45,6 +45,15 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   useAcceptAiSuggestion: () => ({
@@ -248,6 +257,7 @@ function Turn({
 const named = (name: string) => screen.getByRole("button", { name });
 
 beforeEach(() => {
+  pointWords.current = { point: "point", points: "points" };
   state.accept.mockReset().mockResolvedValue({ result: null });
   state.dismiss.mockReset().mockResolvedValue({});
   state.audience.mockReset();
@@ -445,6 +455,23 @@ describe("a points card", () => {
     expect(
       screen.getByText("Take 2 points away from 2 members"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a points card in the chapter's word (#7551)", () => {
+  it("names the change, its action and its title in it, one and many", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    render(<Turn proposal={proposed({ points: { ...POINTS, amount: 1 } })} />);
+    expect(screen.getByText("Give 1 merit to 2 members")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 merits in all, in 2 separate changes."),
+    ).toBeInTheDocument();
+    expect(named("Give 1 merit")).toBeInTheDocument();
+    await userEvent.click(named(ACT_COPY.edit));
+    expect(
+      screen.getByRole("textbox", { name: "Merits each" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/points/)).toBeNull();
   });
 });
 

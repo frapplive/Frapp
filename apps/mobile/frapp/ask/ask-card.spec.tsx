@@ -40,6 +40,15 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
@@ -299,6 +308,7 @@ async function press(label: string) {
 const fold = () => tree!.root.findAllByProps({ testID: "ask-card-fold" });
 
 beforeEach(() => {
+  pointWords.current = { point: "point", points: "points" };
   state.accept.mockReset().mockResolvedValue({ result: null });
   state.dismiss.mockReset().mockResolvedValue({});
   state.navigate.mockReset();
@@ -401,6 +411,16 @@ describe("a task card on the phone", () => {
 });
 
 describe("a points card on the phone", () => {
+  it("names the change and its action in the chapter's word (#7551)", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    draw(<Turn proposal={proposed({ points: { ...POINTS, amount: 1 } })} />);
+    expect(words()).toContain("Give 1 merit to 2 members");
+    expect(words()).toContain("2 merits in all, in 2 separate changes.");
+    expect(words()).not.toContain("points");
+    await press("Give 1 merit");
+    expect(state.accept).toHaveBeenCalled();
+  });
+
   it("names the change, and sends the member taken off", async () => {
     draw(<Turn proposal={proposed({ points: POINTS })} />);
     expect(words()).toContain("Give 5 points to 2 members");
