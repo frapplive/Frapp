@@ -92,6 +92,8 @@ a.btn.gh:hover{color:#f5f5f5}
 .bars .bv{stroke:none;fill:#f5f5f5;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 .bars .bad{--k:var(--bad)}
 .bars .br.slow{fill-opacity:.35}.key.slow{opacity:.4}
+/* A split bar's parts (#7512): waiting grey, checks blue, database orange, our code light. */
+.p0{--k:#8a8f98}.p1{--k:#5cc8f0}.p2{--k:#f2994a}.p3{--k:#d4d4d4}
 .bars .on .bn{fill:#f5f5f5}
 
 /* A row's ⋮ menu (web/kit/menu.tsx, #7353): a quiet round button, and a short list drawn fixed under it. */

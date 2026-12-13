@@ -4,7 +4,8 @@ import type { Db } from "../db.js";
 import { speedReads, storeRead, storeSummary, storeWindow } from "../speed.js";
 import { testDatabase } from "../testing/harness.js";
 import { createTimings } from "../timing.js";
-import { appSpeed, BAD_MS, consoleSpeed, GOAL_MS, LINE_FLOOR, lineOf, MEMBERS_FLOOR, time, weightedMedian, windowLabels } from "./speed-data.js";
+import { parseReport, storeReport } from "../api-speed.js";
+import { appSpeed, BAD_MS, consoleSpeed, recordedView, GOAL_MS, LINE_FLOOR, lineOf, MEMBERS_FLOOR, time, weightedMedian, windowLabels } from "./speed-data.js";
 
 const NOW = new Date("2026-12-08T17:00:00Z");
 const open: Db[] = [];
@@ -272,5 +273,104 @@ describe("What members wait for", () => {
 
   it("says a wait in seconds from a second up", () => {
     expect([time(80), time(999), time(1_000), time(3_849), time(12_340)]).toEqual(["80 ms", "999 ms", "1.0 s", "3.8 s", "12.3 s"]);
+  });
+});
+
+describe("Speed › API's own record (#7512)", () => {
+  const minute = (at: string, routes: unknown[], callers: unknown[] = [], cold = false) => ({ at, cold, routes, callers });
+  const routeMinute = (route: string, calls: [number, number, number, number], counts: number[], ms: { wait: number; checks: number; db: number; code: number }, dbCalls: number) => ({
+    route,
+    calls,
+    counts,
+    totalMs: ms.checks + ms.db + ms.code,
+    waitMs: ms.wait,
+    checksMs: ms.checks,
+    dbMs: ms.db,
+    codeMs: ms.code,
+    dbCalls,
+    authCalls: 0,
+    storageCalls: 0,
+    otherCalls: 0,
+    heldHits: 9,
+    heldMisses: 1,
+  });
+
+  it("says the totals, splits each busy route's average request, ranks routes by their share of the API's time, and flags a version polling while hidden", async () => {
+    const db = await database();
+    await storeReport(
+      db,
+      parseReport(
+        {
+          v: 1,
+          env: "staging",
+          instance: "0a1b2c3d",
+          revision: "frapp-api-00042-abc",
+          minutes: [
+            minute(
+              "2026-12-08T16:58:00.000Z",
+              [
+                // 40 calls of bootstrap, all near 100 ms (bucket 54), 4 s of the API's time in all.
+                routeMinute("GET /v1/bootstrap", [40, 0, 0, 0], [54, 40], { wait: 200, checks: 800, db: 2_400, code: 800 }, 240),
+                // 2 calls of activity, 1.2 s each (bucket 82), one failed.
+                routeMinute("GET /v1/activity", [1, 0, 0, 1], [82, 2], { wait: 0, checks: 200, db: 1_800, code: 400 }, 28),
+                routeMinute("GET (unmatched)", [0, 0, 2, 0], [0, 2], { wait: 0, checks: 0, db: 0, code: 1 }, 0),
+              ],
+              [
+                { route: "GET /v1/bootstrap", app: "web", version: "abc1234", calls: 40, hidden: 36 },
+                { route: "GET /v1/activity", app: "mobile", version: "0.17.0", calls: 2, hidden: 0 },
+                { route: "GET (unmatched)", app: "other", version: "", calls: 2, hidden: 0 },
+              ],
+              true,
+            ),
+          ],
+        },
+        NOW,
+      ),
+    );
+    const data = await appSpeed(db, "api", "staging", [], NOW);
+    const view = data.recorded;
+    if (!view) throw new Error("no record");
+    expect(view.title).toBe("Every request, counted by the API, last 24 hours");
+    expect(view.stats).toEqual([
+      { label: "Requests", value: "44" },
+      { label: "Failed (5xx)", value: "1 · 2%" },
+      { label: "Cold starts", value: "1" },
+      { label: "Last report", value: "11:58 AM" },
+    ]);
+    expect(view.empty).toBeNull();
+    expect(view.ranges.map((one) => [one.label, one.href, one.on])).toEqual([
+      ["Last 24 hours", "/health/speed?source=api", true],
+      ["Last 7 days", "/health/speed?source=api&range=7d", false],
+    ]);
+    // The split: bootstrap's average request is 5 + 20 + 60 + 20 ms, with 6 database calls.
+    const bootstrap = view.split.bars[0];
+    expect(bootstrap?.parts).toEqual([5, 20, 60, 20]);
+    expect(bootstrap?.said).toBe("105 ms · 6.0 DB");
+    expect(bootstrap?.tip).toBe("Waiting 5 ms · Checks 20 ms · Database 60 ms · Our code 20 ms · 6.0 database calls · 40 calls");
+    // Bootstrap took 4,000 of 6,401 ms: the most, so first; activity is slow at its slowest 5%, so hot.
+    expect(view.routes.rows.map((row) => [row.route, row.cells[0], row.cells[1], row.hot])).toEqual([
+      ["GET /v1/bootstrap", "40", "62%", false],
+      ["GET /v1/activity", "2", "37%", true],
+      ["GET (unmatched)", "2", "<1%", false],
+    ]);
+    expect(view.routes.rows[0]?.cells.slice(3)).toEqual(["6.0", "90%", "90%", "None"]);
+    expect(view.routes.rows[0]?.href).toBe('https://frapp-live.sentry.io/explore/traces/?query=transaction%3A%22GET+%2Fv1%2Fbootstrap%22&environment=staging&statsPeriod=24h');
+    expect(view.routes.rows[2]?.href).toBeNull();
+    expect(view.callers.rows.map((row) => [row.cells, row.flag])).toEqual([
+      [["Web", "abc1234", "40", "91%", "90%"], "Polls while hidden"],
+      [["Phone", "0.17.0", "2", "5%", "None"], null],
+      [["Other", "Unknown", "2", "5%", "None"], null],
+    ]);
+    // The other sources draw no record, and the 7-day span is read when asked.
+    expect((await appSpeed(db, "web", "staging", [], NOW)).recorded).toBeNull();
+    expect((await appSpeed(db, "api", "staging", [], NOW, () => [], "7d")).recorded?.title).toBe("Every request, counted by the API, last 7 days");
+  });
+
+  it("says the API has not reported yet, or had nothing to count", async () => {
+    const db = await database();
+    expect((await appSpeed(db, "api", "production", [], NOW)).recorded?.empty).toBe("The API has not sent its own count yet. It sends one each minute from the first deploy that carries the recorder.");
+    expect(recordedView({ routes: [], all: { calls: 0, failed: 0, ms: 0, routes: 0 }, callers: [], minutes: { reported: 0, starts: 0, instances: 0 }, lastAt: new Date("2026-12-06T12:00:00Z") }, "staging", "24h", NOW).empty).toBe(
+      "No requests in the last 24 hours. The API sends nothing while it has nothing to count.",
+    );
   });
 });

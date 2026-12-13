@@ -12,9 +12,9 @@ import type { MinuteReport, RouteSpeedRecorder } from './route-speed-recorder';
  * good for that one audience for an hour.
  *
  * A post that fails keeps its minutes for the next one, up to
- * `MOST_MINUTES_HELD`; past that the oldest are dropped. The console stores a
- * minute by instance, minute and route and replaces what it had, so a minute
- * sent twice (a post that landed but whose answer was lost) counts once.
+ * `MOST_MINUTES_HELD`; past that the oldest are dropped. The console remembers
+ * each instance's minutes and skips one it already added, so a minute sent
+ * twice (a post that landed but whose answer was lost) counts once.
  * Nothing here ever waits on a request or throws into one.
  */
 
