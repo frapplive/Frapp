@@ -37,6 +37,7 @@ import {
   color,
   faceTint,
   opacity,
+  radius,
   scrollbar,
   size,
   space,
@@ -302,6 +303,28 @@ describe("a row", () => {
     act(() => pressable("Here").props.onPress());
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(texts()).toContain("Here");
+  });
+
+  it("sits on the background in a bare group: no pane, no rules, its own rounded fill (#7834)", async () => {
+    await draw(
+      <Group look="bare">
+        <Row title="general" onOpen={vi.fn()} />
+        <Row title="house" onOpen={vi.fn()} />
+      </Group>,
+    );
+    const [list] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "list",
+    );
+    const surface = flat(list!.props.style);
+    expect(surface.backgroundColor).toBeUndefined();
+    expect(surface.borderWidth).toBeUndefined();
+    expect(surface.marginHorizontal).toBe(size.screenInset);
+    // Two rows and nothing ruled between them.
+    expect(list!.children).toHaveLength(2);
+    const row = pressable("general").parent!;
+    expect(flat(row.props.style).borderRadius).toBe(radius.control);
   });
 
   it("keeps a long name to one line", async () => {
@@ -1749,6 +1772,41 @@ describe("the header", () => {
       "Save",
       "More for Calendar",
     ]);
+  });
+
+  it("as a capsule, is one piece of glass with its buttons inside it, in the same order (#7834)", async () => {
+    await draw(
+      <Header
+        capsule
+        title="general"
+        lead="back"
+        backTo="Chat"
+        onLead={vi.fn()}
+        more={[{ label: "Pinned", icon: "pin", onSelect: vi.fn() }]}
+        search={
+          <IconButton
+            surface="inGlass"
+            size="base"
+            symbol="search"
+            label="Search"
+            onPress={vi.fn()}
+          />
+        }
+      />,
+    );
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "glass",
+      ),
+    ).toHaveLength(1);
+    expect(order()).toEqual(["Back to Chat", "Search", "More for general"]);
+    const title = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.accessibilityRole === "header",
+    )[0]!;
+    expect(flat(title.props.style).textAlign).toBe("center");
   });
 
   it("names its close and its More for the page, or for the thing when it draws no title", async () => {

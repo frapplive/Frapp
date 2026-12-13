@@ -18,7 +18,7 @@ Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `
   - Database: `supabase/**`, `**/*.sql`, `docs/ops/database/migrations/**`, `scripts/pglite/**`.
   - Access: `apps/api/src/interface/guards/**`, `apps/api/src/**/*guard*`, `apps/api/src/**/*access*`, `apps/api/src/**/*policy*`, `apps/api/src/**/*rls*`, `apps/api/src/**/auth/**`, `apps/api/src/**/*permission*`, `apps/api/src/**/*role-tier*`, `apps/api/src/**/*tenant*`, `apps/api/src/**/*rbac*`, `apps/api/src/**/*role*`, `apps/api/src/**/rank-*`, `apps/api/src/**/*-rank.ts`, `packages/validation/src/**/rank-*`, `packages/validation/src/**/*role*`.
   - Billing: `apps/api/src/**/billing/**`, `apps/api/src/**/*billing*`, `apps/api/src/**/subscription*`, `packages/validation/src/**/subscription*`, `**/*stripe*`.
-  - Legacy screens: `apps/web/app/**`, `apps/web/components/**`, `apps/mobile/app/**`, `apps/mobile/components/**`. Bug fixes only.
+  - Legacy screens: `apps/web/app/**`, `apps/web/components/**`, `apps/mobile/app/**`, `apps/mobile/components/**`. Frozen (bug fixes only).
   - New-look screens: `apps/web/frapp/**`, `apps/mobile/frapp/**`, `spec/ui/**`.
   - Landing: `apps/landing/**`.
   - Deploys and releases: `.github/workflows/deploy-*.yml`, `.github/workflows/_deploy.yml`, `.github/workflows/console-deploy.yml`, `.github/workflows/_mobile-*.yml`, `.github/workflows/mobile-*.yml`, `.github/workflows/*release*.yml`, `.github/actions/**`.
@@ -45,4 +45,4 @@ Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `
 - Change only what a failing check or a reviewer asks for.
 - Never fix an unrelated failing test inside your pull request. If a check fails on code you did not touch, say so in a comment. If main itself is broken, open one separate pull request with only that fix.
 - `duplicate-detection` is advisory. Do not change code to satisfy it unless your own files are in its report.
-- A pull request in the merge queue cannot be pushed to. Comment instead of retrying.
+- Reviews run from the console; once the review is `clean` at the current head, or your later pushes make only the changes it asked for, checks are green and there is no `parked` label, the session looking after Stitch's pull requests queues it (or the owner merges it). A pull request in the merge queue cannot be pushed to — comment instead of retrying.

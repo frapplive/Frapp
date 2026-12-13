@@ -1049,6 +1049,7 @@ export function MessageItem({
       count={message.attachment_count}
       confirmed={isConfirmed}
       photos={message.attachment_photos}
+      videos={message.attachment_videos}
     />
   );
 

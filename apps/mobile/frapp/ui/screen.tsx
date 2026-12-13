@@ -6,12 +6,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
-import { BlurTargetView } from "expo-blur";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, scrollbar, size, space } from "../theme";
-import { ANDROID_GLASS_BLURS, GlassBackdrop } from "./glass";
+import { BlurTarget, GlassBackdrop, useBlurTarget } from "./glass";
 import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Wash } from "./wash";
 
@@ -63,8 +62,9 @@ type ScreenProps = {
  * action bar).
  *
  * It is also where Android's glass gets something to blur: with
- * `ANDROID_GLASS_BLURS` on, the content is the blur's target and every
- * `Glass` on the screen reads it from context.
+ * `ANDROID_GLASS_BLURS` on, the content is the blur's target, and the
+ * header's and the bar's glass read it from context. Glass inside the
+ * content can't blur what it sits in, so it is tinted (`BlurTarget`).
  */
 export function Screen({
   header,
@@ -74,7 +74,7 @@ export function Screen({
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const room = useFloatingBarRoom();
-  const target = useRef<View | null>(null);
+  const target = useBlurTarget();
   const [locked, setLocked] = useState(false);
   const scroller = useRef<ScrollView | null>(null);
   // The content inside the scroll view: a view is measured against it, so
@@ -87,7 +87,6 @@ export function Screen({
       list.scrollTo({ y: Math.max(0, y - SCROLLED_ROOM), animated: true }),
     );
   }, []);
-  const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
   const content = (
     <ScrollView
       ref={scroller}
@@ -136,17 +135,17 @@ export function Screen({
     </View>
   ) : null;
   return (
-    <GlassBackdrop value={blursTarget ? target : null}>
+    <GlassBackdrop value={target.backdrop}>
       <View style={styles.screen}>
         <Wash />
         {headerFloats ? null : head}
-        {blursTarget ? (
-          <BlurTargetView ref={target} style={styles.fill}>
-            {lifted}
-          </BlurTargetView>
-        ) : (
-          lifted
-        )}
+        <BlurTarget
+          blurs={target.blurs}
+          onTarget={target.onTarget}
+          style={styles.fill}
+        >
+          {lifted}
+        </BlurTarget>
         {headerFloats ? head : null}
         {bar}
       </View>
