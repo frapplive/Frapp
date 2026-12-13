@@ -25,5 +25,5 @@ regexes = [
   # (exact value only; JSON takes no inline gitleaks:allow).
   '''138a6a4e67d9a1d9882a07792d9a79e6707469e7f1aac662e3d99cfcdc11951b''',
   # the same for apps/console/migrations/0055_api_speed.sql (#7512).
-  '''805f370ce6e879910665a27503488b99b6184f107482591550940e563157a292''',
+  '''c7139d3850c7a81b46f8d8afbe60a9bf8c55517cac55e234e9702e9259a1e5da''',
 ]

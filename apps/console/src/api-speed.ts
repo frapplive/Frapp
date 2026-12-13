@@ -1,5 +1,6 @@
 import { pruneBefore, type Db } from "./db.js";
 import type { Env } from "./speed.js";
+import type { SpeedRange } from "../web/routes.js";
 
 /**
  * The API's own speed record (#7512): what the API's recorder
@@ -9,8 +10,8 @@ import type { Env } from "./speed.js";
  * (google-identity.ts), and added into hours (migration 0055).
  *
  * Only route templates, counts, times and the calling app and version come in:
- * never a member, an address, a concrete path or a body. A report that is not
- * shaped exactly as the recorder sends it is refused whole.
+ * never a member, an address, a concrete path or a body. A report with a missing
+ * or malformed field is refused whole.
  *
  * A minute is added once: `api_speed_minutes` remembers each instance's minutes,
  * so a minute sent again after an answer was lost is skipped. Every sum and the
@@ -32,9 +33,11 @@ export const MOST_MINUTES = 40;
 /** The recorder's caps (route-speed-recorder.ts `MOST_ROUTES`, `MOST_CALLERS`), each plus its `(other)` row. */
 export const MOST_ROUTES = 301;
 export const MOST_CALLERS = 201;
-/** A minute older than this is refused: past it, `api_speed_minutes` may have forgotten it was counted. */
+/** A minute older than this is left out: past it, `api_speed_minutes` may have forgotten it was counted. */
 export const OLDEST_MINUTE_MS = 86_400_000;
-/** Minutes remembered (and the 7-day view's cold starts read from them). */
+/** How far ahead of the console's clock a minute may be and still count: the API's and the console's clocks drift a little. */
+export const CLOCK_DRIFT_MS = 60_000;
+/** Minutes remembered (and the 7-day view's cold starts read from them): a day past the longest view. */
 export const MINUTES_KEPT_DAYS = 8;
 /** Hours kept: as long as the other speed windows (speed.ts `KEPT_DAYS`). */
 export const HOURS_KEPT_DAYS = 31;
@@ -121,6 +124,8 @@ export interface SpeedReport {
   instance: string;
   revision: string;
   minutes: MinuteReport[];
+  /** Minutes left out for being older than a day or from the future. */
+  skipped: number;
 }
 
 /** A report that is not what the recorder sends; its words name the part, never the value. */
@@ -183,12 +188,13 @@ export function parseReport(body: unknown, now: Date): SpeedReport {
   if (!text(revision, 100, 0)) bad("its revision");
   if (!Array.isArray(minutes) || minutes.length > MOST_MINUTES) bad("its minutes");
   const seen = new Set<number>();
-  const parsed = minutes.map((minute): MinuteReport => {
+  const parsed: MinuteReport[] = [];
+  let skipped = 0;
+  for (const minute of minutes) {
     if (!isRecord(minute)) bad("a minute that is not an object");
     const at = new Date(typeof minute.at === "string" ? minute.at : Number.NaN);
     const time = at.getTime();
-    // A minute on its mark, from the last day, and none from the future (a minute of the two clocks' drift allowed).
-    if (!Number.isFinite(time) || time % 60_000 !== 0 || time > now.getTime() || time < now.getTime() - OLDEST_MINUTE_MS) bad("a minute's time");
+    if (!Number.isFinite(time) || time % 60_000 !== 0) bad("a minute's time");
     if (seen.has(time)) bad("a minute sent twice in one report");
     seen.add(time);
     if (typeof minute.cold !== "boolean") bad("a minute's cold start");
@@ -196,119 +202,194 @@ export function parseReport(body: unknown, now: Date): SpeedReport {
     if (!Array.isArray(minute.callers) || minute.callers.length > MOST_CALLERS) bad("a minute's callers");
     const routes = minute.routes.map(routeOf);
     if (new Set(routes.map((one) => one.route)).size !== routes.length) bad("a route named twice in one minute");
-    return { at, cold: minute.cold, routes, callers: minute.callers.map(callerOf) };
-  });
-  return { env, instance, revision, minutes: parsed };
+    const callers = minute.callers.map(callerOf);
+    // A minute from past the last day, or ahead of this clock by more than the two clocks' drift, is left out and the
+    // rest is kept: one stale minute held through an outage must not cost the instance every minute after it.
+    if (time > now.getTime() + CLOCK_DRIFT_MS || time < now.getTime() - OLDEST_MINUTE_MS) {
+      skipped += 1;
+      continue;
+    }
+    parsed.push({ at, cold: minute.cold, routes, callers });
+  }
+  return { env, instance, revision, minutes: parsed, skipped };
 }
 
 const hourOf = (at: Date) => new Date(Math.floor(at.getTime() / 3_600_000) * 3_600_000);
 
+/** Versions kept apart for one app in one hour; past it a new version is counted as `(other)`, so a caller cannot grow the table by inventing versions. */
+export const VERSIONS_PER_APP = 20;
+
+type HourRoute = Omit<RouteMinute, "counts"> & { at: Date; buckets: Map<number, number>; hidden: number };
+
+/** The fresh minutes' routes summed by hour and route, so one statement adds each pair once. */
+function routeHours(minutes: readonly MinuteReport[]): HourRoute[] {
+  const kept = new Map<string, HourRoute>();
+  for (const minute of minutes) {
+    const at = hourOf(minute.at);
+    // The hidden calls of each route, summed from the callers (the recorder counts them by caller).
+    const hidden = new Map<string, number>();
+    for (const one of minute.callers) hidden.set(one.route, (hidden.get(one.route) ?? 0) + one.hidden);
+    for (const one of minute.routes) {
+      const key = `${at.getTime()}\n${one.route}`;
+      let row = kept.get(key);
+      if (!row) {
+        row = { route: one.route, at, calls: [0, 0, 0, 0], buckets: new Map(), hidden: 0, ...Object.fromEntries([...MS_FIELDS, ...COUNT_FIELDS].map((field) => [field, 0])) } as HourRoute;
+        kept.set(key, row);
+      }
+      for (let i = 0; i < 4; i += 1) row.calls[i] = (row.calls[i] as number) + (one.calls[i] as number);
+      for (let i = 0; i < one.counts.length; i += 2) {
+        const index = one.counts[i] as number;
+        row.buckets.set(index, (row.buckets.get(index) ?? 0) + (one.counts[i + 1] as number));
+      }
+      for (const field of MS_FIELDS) row[field] += one[field];
+      for (const field of COUNT_FIELDS) row[field] += one[field];
+      row.hidden += Math.min(hidden.get(one.route) ?? 0, one.calls.reduce((sum, calls) => sum + calls, 0));
+    }
+  }
+  return [...kept.values()];
+}
+
+/** The fresh minutes' callers summed by hour, app and version. */
+function callerHours(minutes: readonly MinuteReport[]) {
+  const kept = new Map<string, { at: Date; app: string; version: string; calls: number; hidden: number }>();
+  for (const minute of minutes) {
+    const at = hourOf(minute.at);
+    for (const one of minute.callers) {
+      const key = `${at.getTime()}\n${one.app}\n${one.version}`;
+      const row = kept.get(key) ?? { at, app: one.app, version: one.version, calls: 0, hidden: 0 };
+      row.calls += one.calls;
+      row.hidden += one.hidden;
+      kept.set(key, row);
+    }
+  }
+  return [...kept.values()];
+}
+
 /**
- * Adds a report's minutes, each in its own transaction: a minute this instance already sent is skipped whole. Returns
+ * Adds a report in one transaction of three statements: its minutes are noted first, and only the ones this instance
+ * had not sent before are added into the hours, so a report sent again after its answer was lost counts once. Each
+ * statement writes its rows in key order, so two reports landing at once take their row locks in the same order. Returns
  * how many minutes were added and how many were already counted.
  */
 export async function storeReport(db: Db, report: SpeedReport): Promise<{ added: number; repeated: number }> {
-  let added = 0;
-  let repeated = 0;
-  for (const minute of report.minutes) {
-    const fresh = await db.transaction(async (tx) => {
-      const { rows } = await tx.query<{ at: Date }>(
-        "insert into console.api_speed_minutes (env, instance, at, cold, revision) values ($1, $2, $3, $4, $5) on conflict do nothing returning at",
-        [report.env, report.instance, minute.at, minute.cold, report.revision],
+  if (!report.minutes.length) return { added: 0, repeated: 0 };
+  return db.transaction(async (tx) => {
+    const minutes = [...report.minutes].sort((a, b) => a.at.getTime() - b.at.getTime());
+    const { rows } = await tx.query<{ at: Date | string }>(
+      `insert into console.api_speed_minutes (env, instance, at, cold, revision)
+       select $1, $2, m.at, m.cold, $3 from jsonb_to_recordset($4::jsonb) as m(at timestamptz, cold boolean) order by m.at
+       on conflict do nothing returning at`,
+      [report.env, report.instance, report.revision, JSON.stringify(minutes.map((minute) => ({ at: minute.at.toISOString(), cold: minute.cold })))],
+    );
+    const added = new Set(rows.map((row) => new Date(row.at).getTime()));
+    const fresh = minutes.filter((minute) => added.has(minute.at.getTime()));
+    const routes = routeHours(fresh);
+    if (routes.length) {
+      await tx.query(
+        `insert into console.api_speed_hours as h (env, at, route, calls_2xx, calls_3xx, calls_4xx, calls_5xx, bucket_ix, bucket_n, total_ms, wait_ms, checks_ms, db_ms, code_ms, db_calls, auth_calls, storage_calls, other_calls, held_hits, held_misses, hidden)
+         select $1, r.at, r.route, r.c2, r.c3, r.c4, r.c5, r.ix, r.n, r.total_ms, r.wait_ms, r.checks_ms, r.db_ms, r.code_ms, r.db_calls, r.auth_calls, r.storage_calls, r.other_calls, r.held_hits, r.held_misses, r.hidden
+         from jsonb_to_recordset($2::jsonb) as r(at timestamptz, route text, c2 bigint, c3 bigint, c4 bigint, c5 bigint, ix smallint[], n bigint[], total_ms float8, wait_ms float8, checks_ms float8, db_ms float8, code_ms float8, db_calls bigint, auth_calls bigint, storage_calls bigint, other_calls bigint, held_hits bigint, held_misses bigint, hidden bigint)
+         order by r.at, r.route
+         on conflict (env, at, route) do update set
+           calls_2xx = h.calls_2xx + excluded.calls_2xx, calls_3xx = h.calls_3xx + excluded.calls_3xx,
+           calls_4xx = h.calls_4xx + excluded.calls_4xx, calls_5xx = h.calls_5xx + excluded.calls_5xx,
+           (bucket_ix, bucket_n) = (
+             select array_agg(m.ix order by m.ix), array_agg(m.n order by m.ix)
+             from (select u.ix, sum(u.n)::bigint as n from (select * from unnest(h.bucket_ix, h.bucket_n) union all select * from unnest(excluded.bucket_ix, excluded.bucket_n)) as u(ix, n) group by u.ix) as m
+           ),
+           total_ms = h.total_ms + excluded.total_ms, wait_ms = h.wait_ms + excluded.wait_ms, checks_ms = h.checks_ms + excluded.checks_ms,
+           db_ms = h.db_ms + excluded.db_ms, code_ms = h.code_ms + excluded.code_ms,
+           db_calls = h.db_calls + excluded.db_calls, auth_calls = h.auth_calls + excluded.auth_calls,
+           storage_calls = h.storage_calls + excluded.storage_calls, other_calls = h.other_calls + excluded.other_calls,
+           held_hits = h.held_hits + excluded.held_hits, held_misses = h.held_misses + excluded.held_misses,
+           hidden = h.hidden + excluded.hidden`,
+        [
+          report.env,
+          JSON.stringify(
+            routes.map((one) => {
+              const buckets = [...one.buckets.entries()].sort((a, b) => a[0] - b[0]);
+              return {
+                at: one.at.toISOString(),
+                route: one.route,
+                c2: one.calls[0],
+                c3: one.calls[1],
+                c4: one.calls[2],
+                c5: one.calls[3],
+                ix: buckets.map(([index]) => index),
+                n: buckets.map(([, count]) => count),
+                total_ms: one.totalMs,
+                wait_ms: one.waitMs,
+                checks_ms: one.checksMs,
+                db_ms: one.dbMs,
+                code_ms: one.codeMs,
+                db_calls: one.dbCalls,
+                auth_calls: one.authCalls,
+                storage_calls: one.storageCalls,
+                other_calls: one.otherCalls,
+                held_hits: one.heldHits,
+                held_misses: one.heldMisses,
+                hidden: one.hidden,
+              };
+            }),
+          ),
+        ],
       );
-      if (!rows.length) return false;
-      const hour = hourOf(minute.at);
-      // The hidden calls of each route, summed from the callers (the recorder counts them by caller).
-      const hidden = new Map<string, number>();
-      const callers = new Map<string, { app: string; version: string; calls: number; hidden: number }>();
-      for (const one of minute.callers) {
-        hidden.set(one.route, (hidden.get(one.route) ?? 0) + one.hidden);
-        const key = `${one.app}\n${one.version}`;
-        const kept = callers.get(key) ?? { app: one.app, version: one.version, calls: 0, hidden: 0 };
-        kept.calls += one.calls;
-        kept.hidden += one.hidden;
-        callers.set(key, kept);
-      }
-      if (minute.routes.length) {
-        const rows = minute.routes.map((one) => ({
-          route: one.route,
-          c2: one.calls[0],
-          c3: one.calls[1],
-          c4: one.calls[2],
-          c5: one.calls[3],
-          ix: one.counts.filter((_, i) => i % 2 === 0),
-          n: one.counts.filter((_, i) => i % 2 === 1),
-          total_ms: one.totalMs,
-          wait_ms: one.waitMs,
-          checks_ms: one.checksMs,
-          db_ms: one.dbMs,
-          code_ms: one.codeMs,
-          db_calls: one.dbCalls,
-          auth_calls: one.authCalls,
-          storage_calls: one.storageCalls,
-          other_calls: one.otherCalls,
-          held_hits: one.heldHits,
-          held_misses: one.heldMisses,
-          hidden: Math.min(hidden.get(one.route) ?? 0, one.calls.reduce((sum, calls) => sum + calls, 0)),
-        }));
-        await tx.query(
-          `insert into console.api_speed_hours as h (env, at, route, calls_2xx, calls_3xx, calls_4xx, calls_5xx, bucket_ix, bucket_n, total_ms, wait_ms, checks_ms, db_ms, code_ms, db_calls, auth_calls, storage_calls, other_calls, held_hits, held_misses, hidden)
-           select $1, $2, r.route, r.c2, r.c3, r.c4, r.c5, r.ix, r.n, r.total_ms, r.wait_ms, r.checks_ms, r.db_ms, r.code_ms, r.db_calls, r.auth_calls, r.storage_calls, r.other_calls, r.held_hits, r.held_misses, r.hidden
-           from jsonb_to_recordset($3::jsonb) as r(route text, c2 bigint, c3 bigint, c4 bigint, c5 bigint, ix smallint[], n bigint[], total_ms float8, wait_ms float8, checks_ms float8, db_ms float8, code_ms float8, db_calls bigint, auth_calls bigint, storage_calls bigint, other_calls bigint, held_hits bigint, held_misses bigint, hidden bigint)
-           on conflict (env, at, route) do update set
-             calls_2xx = h.calls_2xx + excluded.calls_2xx, calls_3xx = h.calls_3xx + excluded.calls_3xx,
-             calls_4xx = h.calls_4xx + excluded.calls_4xx, calls_5xx = h.calls_5xx + excluded.calls_5xx,
-             (bucket_ix, bucket_n) = (
-               select array_agg(m.ix order by m.ix), array_agg(m.n order by m.ix)
-               from (select u.ix, sum(u.n)::bigint as n from (select * from unnest(h.bucket_ix, h.bucket_n) union all select * from unnest(excluded.bucket_ix, excluded.bucket_n)) as u(ix, n) group by u.ix) as m
-             ),
-             total_ms = h.total_ms + excluded.total_ms, wait_ms = h.wait_ms + excluded.wait_ms, checks_ms = h.checks_ms + excluded.checks_ms,
-             db_ms = h.db_ms + excluded.db_ms, code_ms = h.code_ms + excluded.code_ms,
-             db_calls = h.db_calls + excluded.db_calls, auth_calls = h.auth_calls + excluded.auth_calls,
-             storage_calls = h.storage_calls + excluded.storage_calls, other_calls = h.other_calls + excluded.other_calls,
-             held_hits = h.held_hits + excluded.held_hits, held_misses = h.held_misses + excluded.held_misses,
-             hidden = h.hidden + excluded.hidden`,
-          [report.env, hour, JSON.stringify(rows)],
-        );
-      }
-      if (callers.size) {
-        await tx.query(
-          `insert into console.api_speed_callers as c (env, at, app, version, calls, hidden)
-           select $1, $2, r.app, r.version, r.calls, r.hidden from jsonb_to_recordset($3::jsonb) as r(app text, version text, calls bigint, hidden bigint)
-           on conflict (env, at, app, version) do update set calls = c.calls + excluded.calls, hidden = c.hidden + excluded.hidden`,
-          [report.env, hour, JSON.stringify([...callers.values()])],
-        );
-      }
-      return true;
-    });
-    if (fresh) added += 1;
-    else repeated += 1;
-  }
-  return { added, repeated };
+    }
+    const callers = callerHours(fresh);
+    if (callers.length) {
+      // A version this hour already has keeps its row; a new one gets its own only while the app has fewer than
+      // VERSIONS_PER_APP, and is otherwise counted as "(other)".
+      await tx.query(
+        `with r as (select * from jsonb_to_recordset($2::jsonb) as r(at timestamptz, app text, version text, calls bigint, hidden bigint)),
+         k as (
+           select r.*,
+             exists (select 1 from console.api_speed_callers c where c.env = $1 and c.at = r.at and c.app = r.app and c.version = r.version) as known,
+             (select count(*) from console.api_speed_callers c where c.env = $1 and c.at = r.at and c.app = r.app and c.version <> '(other)') as had
+           from r
+         ),
+         n as (select k.*, row_number() over (partition by k.at, k.app, k.known order by k.calls desc, k.version) as rn from k),
+         f as (select at, app, case when known or version = '(other)' or had + rn <= $3 then version else '(other)' end as version, calls, hidden from n)
+         insert into console.api_speed_callers as c (env, at, app, version, calls, hidden)
+         select $1, f.at, f.app, f.version, sum(f.calls), sum(f.hidden) from f group by f.at, f.app, f.version order by f.at, f.app, f.version
+         on conflict (env, at, app, version) do update set calls = c.calls + excluded.calls, hidden = c.hidden + excluded.hidden`,
+        [report.env, JSON.stringify(callers.map((one) => ({ ...one, at: one.at.toISOString() }))), VERSIONS_PER_APP],
+      );
+    }
+    return { added: fresh.length, repeated: minutes.length - fresh.length };
+  });
 }
 
-/** Deletes minutes past `MINUTES_KEPT_DAYS` and hours past `HOURS_KEPT_DAYS`; the hourly job runs it. Returns how many rows went. */
-export async function pruneApiSpeed(db: Db, now = new Date()): Promise<number> {
+/**
+ * The database size past which the hours are kept only `MINUTES_KEPT_DAYS`: the console's database is on Supabase's
+ * free plan (500 MB), and at 50 chapters the record is expected to take roughly 100 to 150 MB, so this only bites if
+ * that estimate is badly wrong.
+ */
+export const SIZE_GUARD_BYTES = 400 * 1024 * 1024;
+
+/**
+ * Deletes minutes past `MINUTES_KEPT_DAYS` and hours past `HOURS_KEPT_DAYS` (past `MINUTES_KEPT_DAYS` while the
+ * database is over `ceiling`); the hourly job runs it. Returns how many rows went.
+ */
+export async function pruneApiSpeed(db: Db, now = new Date(), ceiling = SIZE_GUARD_BYTES): Promise<number> {
   const day = 86_400_000;
+  const { rows } = await db.query<{ size: string | number }>("select pg_database_size(current_database()) as size");
+  const hoursKept = Number(rows[0]?.size ?? 0) > ceiling ? MINUTES_KEPT_DAYS : HOURS_KEPT_DAYS;
   const gone = await Promise.all([
     pruneBefore(db, "api_speed_minutes", new Date(now.getTime() - MINUTES_KEPT_DAYS * day)),
-    pruneBefore(db, "api_speed_hours", new Date(now.getTime() - HOURS_KEPT_DAYS * day)),
-    pruneBefore(db, "api_speed_callers", new Date(now.getTime() - HOURS_KEPT_DAYS * day)),
+    pruneBefore(db, "api_speed_hours", new Date(now.getTime() - hoursKept * day)),
+    pruneBefore(db, "api_speed_callers", new Date(now.getTime() - hoursKept * day)),
   ]);
   return gone.reduce((sum, one) => sum + one, 0);
 }
 
-/** The spans the record is read over. */
-export const RECORD_RANGES = ["24h", "7d"] as const;
-export type RecordRange = (typeof RECORD_RANGES)[number];
-const RANGE_HOURS: Record<RecordRange, number> = { "24h": 24, "7d": 7 * 24 };
+const RANGE_HOURS: Record<SpeedRange, number> = { "24h": 24, "7d": 7 * 24 };
 /** Routes read for the page: the ones that took the most of the API's time. */
 export const RECORD_ROUTES = 25;
 /** Callers read for the page: the ones that called most. */
 export const RECORD_CALLERS = 15;
 
 /** The first hour a range covers: the hour now is in, and the ones before it. */
-export const rangeStart = (range: RecordRange, now: Date) => new Date(hourOf(now).getTime() - (RANGE_HOURS[range] - 1) * 3_600_000);
+export const rangeStart = (range: SpeedRange, now: Date) => new Date(hourOf(now).getTime() - (RANGE_HOURS[range] - 1) * 3_600_000);
 
 /** One route over a range, as the page reads it. */
 export interface RecordRoute {
@@ -335,18 +416,19 @@ export interface ApiRecord {
   /** The routes that took the most time, most first. */
   routes: RecordRoute[];
   /** Every route together. */
-  all: { calls: number; failed: number; ms: number; routes: number };
+  all: { calls: number; failed: number; ms: number };
   callers: { app: string; version: string; calls: number; hidden: number }[];
-  minutes: { reported: number; starts: number; instances: number };
+  /** Cold starts: minutes an instance reported as its first. */
+  starts: number;
   /** The newest minute this environment ever reported, or null for never. */
   lastAt: Date | null;
 }
 
 type Raw = {
   routes: (Record<string, number | string> & { route: string; ix50: number; f50: number; ix95: number; f95: number })[];
-  all: { calls: number | string; failed: number | string; ms: number | string; routes: number | string };
+  all: { calls: number | string; failed: number | string; ms: number | string };
   callers: { app: string; version: string; calls: number | string; hidden: number | string }[];
-  minutes: { reported: number | string; starts: number | string; instances: number | string };
+  starts: number | string;
   last: string | null;
 };
 
@@ -358,7 +440,7 @@ const QUANTILE = (name: string, q: number) =>
  * its summed time buckets (the bucket where the rank falls, and how far into it, read on a log scale here as the API
  * reads one), the callers, and the minutes' cold starts. Only the rows the page draws come back.
  */
-export async function readApiRecord(db: Db, env: Env, range: RecordRange, now: Date): Promise<ApiRecord> {
+export async function readApiRecord(db: Db, env: Env, range: SpeedRange, now: Date): Promise<ApiRecord> {
   const since = rangeStart(range, now);
   const { rows } = await db.query<{ record: Raw | string }>(
     `with h as (select * from console.api_speed_hours where env = $1 and at >= $2),
@@ -381,12 +463,11 @@ export async function readApiRecord(db: Db, env: Env, range: RecordRange, now: D
            'otherCalls', other_calls, 'heldHits', held_hits, 'heldMisses', held_misses, 'hidden', hidden,
            'ix50', p50.ix, 'f50', p50.f, 'ix95', p95.ix, 'f95', p95.f) order by total_ms desc, top.route), '[]'::json)
          from top join p50 using (route) join p95 using (route)),
-       'all', (select json_build_object('calls', coalesce(sum(c2 + c3 + c4 + c5), 0), 'failed', coalesce(sum(c5), 0), 'ms', coalesce(sum(total_ms), 0), 'routes', count(*)) from r),
+       'all', (select json_build_object('calls', coalesce(sum(c2 + c3 + c4 + c5), 0), 'failed', coalesce(sum(c5), 0), 'ms', coalesce(sum(total_ms), 0)) from r),
        'callers', (select coalesce(json_agg(x order by x.calls desc, x.app, x.version), '[]'::json) from (
            select app, version, sum(calls) as calls, sum(hidden) as hidden from console.api_speed_callers where env = $1 and at >= $2
            group by app, version order by sum(calls) desc, app, version limit $4) as x),
-       'minutes', (select json_build_object('reported', count(*), 'starts', count(*) filter (where cold), 'instances', count(distinct instance))
-         from console.api_speed_minutes where env = $1 and at >= $2),
+       'starts', (select count(*) from console.api_speed_minutes where env = $1 and at >= $2 and cold),
        'last', (select max(at) from console.api_speed_minutes where env = $1)
      ) as record`,
     [env, since, RECORD_ROUTES, RECORD_CALLERS],
@@ -413,9 +494,9 @@ export async function readApiRecord(db: Db, env: Env, range: RecordRange, now: D
       medianMs: withinBucket(row.ix50, row.f50),
       slowMs: withinBucket(row.ix95, row.f95),
     })),
-    all: { calls: n(read.all.calls), failed: n(read.all.failed), ms: n(read.all.ms), routes: n(read.all.routes) },
+    all: { calls: n(read.all.calls), failed: n(read.all.failed), ms: n(read.all.ms) },
     callers: read.callers.map((row) => ({ app: row.app, version: row.version, calls: n(row.calls), hidden: n(row.hidden) })),
-    minutes: { reported: n(read.minutes.reported), starts: n(read.minutes.starts), instances: n(read.minutes.instances) },
+    starts: n(read.starts),
     lastAt: read.last ? new Date(read.last) : null,
   };
 }

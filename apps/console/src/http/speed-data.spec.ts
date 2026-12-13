@@ -6,6 +6,7 @@ import { testDatabase } from "../testing/harness.js";
 import { createTimings } from "../timing.js";
 import { parseReport, storeReport } from "../api-speed.js";
 import { appSpeed, BAD_MS, consoleSpeed, recordedView, GOAL_MS, LINE_FLOOR, lineOf, MEMBERS_FLOOR, time, weightedMedian, windowLabels } from "./speed-data.js";
+import { speedHref } from "../../web/routes.js";
 
 const NOW = new Date("2026-12-08T17:00:00Z");
 const open: Db[] = [];
@@ -363,13 +364,16 @@ describe("Speed › API's own record (#7512)", () => {
     ]);
     // The other sources draw no record, and the 7-day span is read when asked.
     expect((await appSpeed(db, "web", "staging", [], NOW)).recorded).toBeNull();
-    expect((await appSpeed(db, "api", "staging", [], NOW, () => [], "7d")).recorded?.title).toBe("Every request, counted by the API, last 7 days");
+    const week = await appSpeed(db, "api", "staging", [], NOW, () => [], "7d");
+    expect(week.recorded?.title).toBe("Every request, counted by the API, last 7 days");
+    // Switching environment keeps the span read.
+    expect(week.envs?.map((one) => one.href)).toEqual([speedHref("api", "staging", "7d"), speedHref("api", "production", "7d")]);
   });
 
   it("says the API has not reported yet, or had nothing to count", async () => {
     const db = await database();
     expect((await appSpeed(db, "api", "production", [], NOW)).recorded?.empty).toBe("The API has not sent its own count yet. It sends one each minute from the first deploy that carries the recorder.");
-    expect(recordedView({ routes: [], all: { calls: 0, failed: 0, ms: 0, routes: 0 }, callers: [], minutes: { reported: 0, starts: 0, instances: 0 }, lastAt: new Date("2026-12-06T12:00:00Z") }, "staging", "24h", NOW).empty).toBe(
+    expect(recordedView({ routes: [], all: { calls: 0, failed: 0, ms: 0 }, callers: [], starts: 0, lastAt: new Date("2026-12-06T12:00:00Z") }, "staging", "24h", NOW).empty).toBe(
       "No requests in the last 24 hours. The API sends nothing while it has nothing to count.",
     );
   });

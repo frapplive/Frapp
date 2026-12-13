@@ -660,6 +660,12 @@ export function createApp(options: AppOptions) {
       log(JSON.stringify({ event: "api_speed_refused", reason: checked.refused }));
       return plain(401, { Connection: "close" });
     }
+    // Only the API's runtime accounts get as far as a read slot and the body; which environment it may write is checked
+    // once the report names one.
+    if (!Object.values(RUNTIME_ACCOUNTS).includes(checked.identity.email)) {
+      log(JSON.stringify({ event: "api_speed_refused", reason: "another account" }));
+      return plain(403, { Connection: "close" });
+    }
     if (reportsBeingRead >= HOOKS_AT_ONCE) return plain(503, { Connection: "close" });
     let body: Buffer;
     reportsBeingRead += 1;
@@ -682,7 +688,7 @@ export function createApp(options: AppOptions) {
       return plain(403);
     }
     const { added, repeated } = await storeReport(db, report);
-    log(JSON.stringify({ event: "api_speed_report", env: report.env, revision: report.revision.slice(0, 100), added, repeated }));
+    log(JSON.stringify({ event: "api_speed_report", env: report.env, revision: report.revision.slice(0, 100), added, repeated, skipped: report.skipped }));
     return plain(204);
   }
 

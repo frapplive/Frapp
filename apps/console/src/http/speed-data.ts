@@ -85,11 +85,11 @@ const twoBar = (key: string, label: string, median: number, slowest: number | nu
 
 const LEGEND: readonly [string, string] = [SPEED_WORD.median, SPEED_WORD.slowest];
 
-/** The switches: every source, and for the app's sources, each environment. */
-function switches(source: SpeedSource, env: SpeedEnv): Pick<SpeedData, "sources" | "envs" | "goalMs" | "goal"> {
+/** The switches: every source, and for the app's sources, each environment, each keeping the span read (the API's alone has one). */
+function switches(source: SpeedSource, env: SpeedEnv, range: SpeedRange = "24h"): Pick<SpeedData, "sources" | "envs" | "goalMs" | "goal"> {
   return {
-    sources: SPEED_SOURCES.map((one) => ({ label: SOURCE_WORD[one], href: speedHref(one, env), on: one === source })),
-    envs: source === "console" ? null : SPEED_ENVS.map((one) => ({ label: ENV_WORD[one], href: speedHref(source, one), on: one === env })),
+    sources: SPEED_SOURCES.map((one) => ({ label: SOURCE_WORD[one], href: speedHref(one, env, range), on: one === source })),
+    envs: source === "console" ? null : SPEED_ENVS.map((one) => ({ label: ENV_WORD[one], href: speedHref(source, one, range), on: one === env })),
     goalMs: GOAL_MS,
     goal: `Goal ${ms(GOAL_MS)}`,
   };
@@ -179,7 +179,7 @@ export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange
   const stats = [
     { label: "Requests", value: count(all.calls) },
     { label: "Failed (5xx)", value: `${count(all.failed)} · ${percent(all.failed, all.calls)}` },
-    { label: "Cold starts", value: count(record.minutes.starts) },
+    { label: "Cold starts", value: count(record.starts) },
     { label: "Last report", value: last },
   ];
   const bars = record.routes.slice(0, SPLIT_MOST).map((row) => {
@@ -192,7 +192,8 @@ export function recordedView(record: ApiRecord, env: SpeedEnv, range: SpeedRange
       label: row.route,
       ms: whole,
       said: `${time(whole)} · ${perCall(dbCalls)} DB`,
-      bad: whole > BAD_MS,
+      // The parts carry their own colours, so a slow split bar is told by its length and the table's slowest 5%.
+      bad: false,
       tip: `${SPLIT_LEGEND.map((word, index) => `${word} ${time(parts[index] as number)}`).join(" · ")} · ${perCall(dbCalls)} database calls · ${plural(callsOf(row.calls), "call")}`,
       slowMs: null,
       parts,
@@ -369,7 +370,7 @@ export async function appSpeed(
     }),
   };
   return {
-    ...switches(source, env),
+    ...switches(source, env, range),
     stats: [],
     members: {
       title: `What members wait for in ${ENV_WORD[env]}, last 24 hours`,

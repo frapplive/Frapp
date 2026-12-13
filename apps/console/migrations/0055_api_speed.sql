@@ -4,7 +4,7 @@
 -- would read every row each night, past the egress the free plan allows, and the record starts again from the next minute.
 
 -- Each instance's minutes already added, so a minute sent twice (a post that landed but whose answer was lost) counts
--- once. Kept 8 days, which also gives the 7-day view its cold starts and instances.
+-- once. Kept 8 days, which also gives the 7-day view its cold starts.
 create table console.api_speed_minutes (
   env text not null check (env in ('staging', 'production')),
   instance text not null check (instance ~ '^[0-9a-f]{8}$'),

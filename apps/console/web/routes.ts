@@ -1745,8 +1745,7 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ, budget: { queries: 2, waves: 2, github: 0 } },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ, budget: { queries: 10, waves: 2, github: 0 } },
-  // Speed › API reads its own record (#7512) beside the other two queries: one more query, no more waves.
-  { id: "health-speed", path: SPEED_PATH, read: speedRead, budget: { queries: 5, waves: 3, github: 0 } },
+  { id: "health-speed", path: SPEED_PATH, read: speedRead, budget: { queries: 4, waves: 3, github: 0 } },
   { id: "health-errors", path: ERRORS_PATH, read: errorsRead, budget: { queries: 3, waves: 2, github: 1 } },
   { id: "health-deploys", path: DEPLOYS_PATH, read: () => DEPLOYS_READ, budget: { queries: 1, waves: 1, github: 1 } },
   {

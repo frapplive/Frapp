@@ -35,6 +35,7 @@ export interface Identity {
 export type IdentityCheck = (token: string) => Promise<{ identity: Identity } | { refused: string }>;
 
 const decode = (part: string): unknown => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function googleIdentity(audience: string, fetchImpl: typeof fetch = fetch, now: () => Date = () => new Date()): IdentityCheck {
   let keys: Map<string, KeyObject> = new Map();
@@ -67,8 +68,9 @@ export function googleIdentity(audience: string, fetchImpl: typeof fetch = fetch
       try {
         await reading;
       } catch (error) {
-        // Keys still kept from before serve until Google answers again.
         if (!keys.size) throw error;
+        // Keys still kept from before serve until Google answers again, which is asked at most once a minute.
+        keptUntil = Math.max(keptUntil, now().getTime() + KEYS_AGAIN_MS);
       }
     }
     return keys.get(kid);
@@ -79,15 +81,16 @@ export function googleIdentity(audience: string, fetchImpl: typeof fetch = fetch
     const parts = token.split(".");
     if (parts.length !== 3) return { refused: "not a token" };
     const [head, body, signature] = parts as [string, string, string];
-    let header: { alg?: unknown; kid?: unknown };
-    let claims: Record<string, unknown>;
+    let header: unknown;
+    let claims: unknown;
     try {
-      header = decode(head) as typeof header;
-      claims = decode(body) as typeof claims;
+      header = decode(head);
+      claims = decode(body);
     } catch {
       return { refused: "not a token" };
     }
-    if (header.alg !== "RS256" || typeof header.kid !== "string" || typeof claims !== "object" || claims === null) return { refused: "not a Google token" };
+    // Either part may decode to anything JSON allows (`null`, a number, a list): only objects go further.
+    if (!isObject(header) || !isObject(claims) || header.alg !== "RS256" || typeof header.kid !== "string") return { refused: "not a Google token" };
     let key: KeyObject | undefined;
     try {
       key = await keyFor(header.kid);
