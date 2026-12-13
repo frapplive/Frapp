@@ -285,98 +285,59 @@ describe('DocumentTextExtractor', () => {
     });
   });
 
-  it('stops reading a zip that unpacks past the limit, counting every part', async () => {
-    const big = (bytes: number) =>
-      `<worksheet xmlns="${MAIN}"><sheetData>${' '.repeat(bytes)}</sheetData></worksheet>`;
-    // Each sheet is under the limit alone; together they are over it.
-    const sheets = Array.from({ length: 3 }, (_, i) => i + 1);
-    const bomb = await zip({
-      'xl/workbook.xml': `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets.map((i) => `<sheet name="S${i}" r:id="rId${i}"/>`).join('')}</sheets></workbook>`,
-      'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${PKG_REL}">${sheets.map((i) => `<Relationship Id="rId${i}" Target="worksheets/sheet${i}.xml"/>`).join('')}</Relationships>`,
-      ...Object.fromEntries(
-        sheets.map((i) => [
-          `xl/worksheets/sheet${i}.xml`,
-          big(12 * 1024 * 1024),
-        ]),
-      ),
-    });
-    expect(bomb.byteLength).toBeLessThan(1024 * 1024);
-    await expect(
-      extractor.extract({ bytes: bomb, contentType: null, fileName: 'x.xlsx' }),
-    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
-  });
-
-  it('skips a Word document whose ZIP unpacks past the limit', async () => {
-    const padding = ' '.repeat(40 * 1024 * 1024);
-    const archive = new JSZip();
-    archive.file(
-      '[Content_Types].xml',
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
-    );
-    archive.file(
-      '_rels/.rels',
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    );
-    archive.file(
-      'word/document.xml',
-      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p><!--${padding}--></w:body></w:document>`,
-    );
-    const oversized = await archive.generateAsync({
-      type: 'uint8array',
-      compression: 'DEFLATE',
-      compressionOptions: { level: 9 },
-    });
-    expect(oversized.byteLength).toBeLessThan(1024 * 1024);
-    await expect(
-      extractor.extract({
-        bytes: oversized,
-        contentType: DOCX_TYPE,
-        fileName: 'oversized.docx',
-      }),
-    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
-  });
-
-  it('skips a small Word archive whose XML holds too many tiny elements for the parser memory cap', async () => {
-    const archive = new JSZip();
-    archive.file(
-      '[Content_Types].xml',
-      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
-    );
-    archive.file(
-      '_rels/.rels',
-      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
-    );
-    archive.file(
-      'word/document.xml',
-      `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${'<a/>'.repeat(262_144)}</w:body></w:document>`,
-    );
-    const dense = await archive.generateAsync({
-      type: 'uint8array',
-      compression: 'DEFLATE',
-      compressionOptions: { level: 9 },
-    });
-    expect(dense.byteLength).toBeLessThan(10 * 1024);
-    await expect(
-      extractor.extract({
-        bytes: dense,
-        contentType: DOCX_TYPE,
-        fileName: 'dense.docx',
-      }),
-    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
-  });
-
-  describe('ZIP limits', () => {
+  describe('archives that unpack large', () => {
     // The extractor counts the bytes it actually inflates, not the sizes an
-    // entry declares, so the size fixture has to really unpack past 32 MiB.
-    // Compressing 36 MiB in pure JS is most of the cost (~0.6 s locally, many
-    // times that on a loaded merge-queue runner, #7801), so both fixtures are
+    // entry declares, so these fixtures have to really unpack past 32 MiB (or,
+    // for the parser cap, really hold 262,144 elements). Compressing that much
+    // in pure JS is most of each test's cost (~0.6-0.9 s each locally, many
+    // times that on a loaded merge-queue runner, #7801), so the fixtures are
     // built once here, under their own timeout, and each test's 5 s budget
     // covers only the extractor.
-    const FIXTURE_TIMEOUT_MS = 30_000;
+    const FIXTURE_TIMEOUT_MS = 60_000;
+    const CONTENT_TYPES =
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+    const ROOT_RELS =
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+
+    function wordArchive(documentXml: string): Promise<Uint8Array> {
+      const archive = new JSZip();
+      archive.file('[Content_Types].xml', CONTENT_TYPES);
+      archive.file('_rels/.rels', ROOT_RELS);
+      archive.file('word/document.xml', documentXml);
+      return archive.generateAsync({
+        type: 'uint8array',
+        compression: 'DEFLATE',
+        compressionOptions: { level: 9 },
+      });
+    }
+
+    let sheetBomb: Uint8Array;
+    let oversized: Uint8Array;
+    let dense: Uint8Array;
     let multiPart: Uint8Array;
     let manyEntries: Uint8Array;
 
     beforeAll(async () => {
+      const big = (bytes: number) =>
+        `<worksheet xmlns="${MAIN}"><sheetData>${' '.repeat(bytes)}</sheetData></worksheet>`;
+      // Each sheet is under the limit alone; together they are over it.
+      const sheets = Array.from({ length: 3 }, (_, i) => i + 1);
+      sheetBomb = await zip({
+        'xl/workbook.xml': `<workbook xmlns="${MAIN}" xmlns:r="${REL}"><sheets>${sheets.map((i) => `<sheet name="S${i}" r:id="rId${i}"/>`).join('')}</sheets></workbook>`,
+        'xl/_rels/workbook.xml.rels': `<Relationships xmlns="${PKG_REL}">${sheets.map((i) => `<Relationship Id="rId${i}" Target="worksheets/sheet${i}.xml"/>`).join('')}</Relationships>`,
+        ...Object.fromEntries(
+          sheets.map((i) => [
+            `xl/worksheets/sheet${i}.xml`,
+            big(12 * 1024 * 1024),
+          ]),
+        ),
+      });
+      oversized = await wordArchive(
+        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p><!--${' '.repeat(40 * 1024 * 1024)}--></w:body></w:document>`,
+      );
+      dense = await wordArchive(
+        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${'<a/>'.repeat(262_144)}</w:body></w:document>`,
+      );
       multiPart = await zip({
         '[Content_Types].xml': '<Types/>',
         'word/document.xml':
@@ -385,12 +346,47 @@ describe('DocumentTextExtractor', () => {
         'word/media/part2.bin': ' '.repeat(12 * 1024 * 1024),
         'word/media/part3.bin': ' '.repeat(12 * 1024 * 1024),
       });
+      // At the archive root, so JSZip adds no folder entry: exactly one entry
+      // over the 1,000 limit, so the test catches an off-by-one.
       manyEntries = await zip(
         Object.fromEntries(
-          Array.from({ length: 1_001 }, (_, i) => [`word/p${i}.xml`, 'x']),
+          Array.from({ length: 1_001 }, (_, i) => [`p${i}.xml`, 'x']),
         ),
       );
     }, FIXTURE_TIMEOUT_MS);
+
+    it('stops reading a zip that unpacks past the limit, counting every part', async () => {
+      expect(sheetBomb.byteLength).toBeLessThan(1024 * 1024);
+      await expect(
+        extractor.extract({
+          bytes: sheetBomb,
+          contentType: null,
+          fileName: 'x.xlsx',
+        }),
+      ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    });
+
+    it('skips a Word document whose ZIP unpacks past the limit', async () => {
+      expect(oversized.byteLength).toBeLessThan(1024 * 1024);
+      await expect(
+        extractor.extract({
+          bytes: oversized,
+          contentType: DOCX_TYPE,
+          fileName: 'oversized.docx',
+        }),
+      ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    });
+
+    it('skips a small Word archive whose XML holds too many tiny elements for the parser memory cap', async () => {
+      expect(dense.byteLength).toBeLessThan(10 * 1024);
+      await expect(
+        extractor.extract({
+          bytes: dense,
+          contentType: DOCX_TYPE,
+          fileName: 'dense.docx',
+        }),
+      ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    });
 
     it('skips a Word document whose entries unpack past the cumulative limit', async () => {
       expect(multiPart.byteLength).toBeLessThan(1024 * 1024);
@@ -404,6 +400,8 @@ describe('DocumentTextExtractor', () => {
     });
 
     it('skips a Word document with more entries than the ZIP limit', async () => {
+      const loaded = await JSZip.loadAsync(manyEntries);
+      expect(Object.keys(loaded.files)).toHaveLength(1_001);
       await expect(
         extractor.extract({
           bytes: manyEntries,
