@@ -254,6 +254,7 @@ describe("Calendar's Tasks view (#7004)", () => {
         event_id: `event-${id}`,
         event_name: `Meeting ${id}`,
         event_start_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+        status: "posted",
         ...extra,
       }) as MeetingSummary;
     const suggestions = [
@@ -263,10 +264,25 @@ describe("Calendar's Tasks view (#7004)", () => {
       suggestion("d", { type: "request", id: "r1" }),
       suggestion("e", { type: "event", id: "ev1" }, "event"),
     ];
-    const meetings = [meeting("m1"), meeting("m2", { event_id: null })];
+    const meetings = [
+      meeting("m1"),
+      meeting("m2", {
+        event_id: null,
+        event_start_time: new Date(2026, 11, 2, 19, 0).toISOString(),
+      }),
+    ];
     const officer = (scope: "mine" | "given" | "chapter") =>
       calendarTaskView({
-        tasks: readTaskRows([read("t1", { assignee_id: "someone" })]),
+        // A completion to confirm, so Waiting on you shows too.
+        tasks: readTaskRows([
+          read("t1", {
+            assignee_id: "someone",
+            status: "COMPLETED",
+            stored_status: "COMPLETED",
+            completed_at: NOW.toISOString(),
+            proof_kind: "photo",
+          }),
+        ]),
         open: [],
         suggestions,
         meetings,
@@ -277,34 +293,53 @@ describe("Calendar's Tasks view (#7004)", () => {
         now: NOW,
       });
 
-    it("leads an officer's view on every scope, one row per minutes", () => {
+    it("leads an officer's view on every scope, above Waiting on you, one row per minutes, newest meeting first", () => {
       for (const scope of ["mine", "given", "chapter"] as const) {
-        const [first] = officer(scope);
-        expect(first?.key).toBe("suggested");
+        const sections = officer(scope);
+        expect(sections.slice(0, 2).map((s) => s.key)).toEqual([
+          "suggested",
+          "waiting",
+        ]);
+        const [first] = sections;
         expect(first?.title).toBe("Suggested");
         expect(first?.count).toBe("3");
         expect(first?.rows).toEqual([
           {
             kind: "suggested",
-            key: "suggested:m1",
-            meetingId: "m1",
-            eventId: "event-m1",
-            title: "Meeting m1",
-            meta: "December 1 · 2 suggested tasks",
+            key: "suggested:m2",
+            meetingId: "m2",
+            opening: { kind: "today", meetingId: "m2" },
+            title: "Meeting m2",
+            meta: "December 2 · 1 suggested task",
           },
           {
             kind: "suggested",
-            key: "suggested:m2",
-            meetingId: "m2",
-            eventId: null,
-            title: "Meeting m2",
-            meta: "December 1 · 1 suggested task",
+            key: "suggested:m1",
+            meetingId: "m1",
+            opening: { kind: "event", eventId: "event-m1" },
+            title: "Meeting m1",
+            meta: "December 1 · 2 suggested tasks",
           },
         ]);
       }
     });
 
-    it("names minutes it can't find by the word Minutes", () => {
+    it("waits for the minutes that name its rows", () => {
+      const sections = calendarTaskView({
+        tasks: [],
+        open: [],
+        suggestions,
+        meetings: null,
+        scope: "mine",
+        viewerId: "me",
+        canManage: true,
+        nameOf: (id) => id,
+        now: NOW,
+      });
+      expect(sections).toEqual([]);
+    });
+
+    it("names minutes it can't find as meeting minutes, opening today's page", () => {
       const [first] = calendarTaskView({
         tasks: [],
         open: [],
@@ -317,9 +352,9 @@ describe("Calendar's Tasks view (#7004)", () => {
         now: NOW,
       });
       expect(first?.rows[0]).toMatchObject({
-        title: "Minutes",
+        title: "Meeting minutes",
         meta: "1 suggested task",
-        eventId: null,
+        opening: { kind: "today", meetingId: "gone" },
       });
     });
 

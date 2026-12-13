@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { Sparkle } from "lucide-react";
-import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
+import {
+  minutesOpeningWebHref,
+  useClaimOpenTask,
+  useMemberDisplayNames,
+} from "@repo/hooks";
 import {
   TASK_VIEW_SECTION_ROWS,
   TASK_VIEW_WORDS,
@@ -15,7 +19,6 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { useTaskStatusMoves } from "@repo/hooks/use-task-page";
-import { eventWebHref, minutesWebHref } from "@repo/validation";
 import { useRouter } from "next/navigation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { taskPagePath } from "../tasks/task-paths";
@@ -188,9 +191,7 @@ function SuggestedRow({
       }
       title={row.title}
       meta={row.meta}
-      href={
-        row.eventId ? eventWebHref(row.eventId) : minutesWebHref(row.meetingId)
-      }
+      href={minutesOpeningWebHref(row.opening)}
     />
   );
 }

@@ -416,7 +416,10 @@ describe("the phone's Calendar", () => {
     expect(text).toContain("December 1 · 1 suggested task");
     await press("Chapter meeting");
     await press("Exec meeting");
-    expect(state.pushed).toEqual(["/x/event?id=e-1", "/x/minutes?id=m-2"]);
+    expect(state.pushed).toEqual([
+      "/x/event?id=e-1",
+      "/minutes-details?id=m-2",
+    ]);
   });
 
   it("shows the whole chapter and Required from the filter sheet", async () => {

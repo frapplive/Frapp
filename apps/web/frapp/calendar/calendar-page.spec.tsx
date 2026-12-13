@@ -599,7 +599,7 @@ describe("Tasks (#7004)", () => {
     expect(
       screen.getByRole("link", { name: "Chapter meeting" }),
     ).toHaveAttribute("href", "/events?event=e-1");
-    // Minutes whose event was deleted open at their own address.
+    // Minutes whose event was deleted open on today's minutes page.
     expect(screen.getByRole("link", { name: "Exec meeting" })).toHaveAttribute(
       "href",
       "/meetings/m-2",

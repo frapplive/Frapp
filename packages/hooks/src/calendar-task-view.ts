@@ -2,7 +2,12 @@
 
 import { useMemo } from "react";
 import { formatDay, formatDueLabel } from "@repo/formatting";
-import { can, memberLabel, TASK_AUDIENCE_COPY } from "@repo/validation";
+import {
+  AI_SUGGESTION_COPY,
+  can,
+  memberLabel,
+  TASK_AUDIENCE_COPY,
+} from "@repo/validation";
 import {
   nextTapSequence,
   TASK_NEEDS_CHANGES_LABEL,
@@ -29,6 +34,7 @@ import {
   type AiSuggestion,
 } from "./use-ai-suggestions";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
+import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
@@ -63,10 +69,9 @@ export const TASK_VIEW_WORDS = {
   mine: "Mine",
   given: "Given by you",
   chapter: "Whole chapter",
-  suggested: "Suggested",
-  suggestedTasks: (count: number) =>
-    count === 1 ? "1 suggested task" : `${count} suggested tasks`,
-  minutes: "Minutes",
+  suggested: AI_SUGGESTION_COPY.listHeading,
+  suggestedTasks: AI_SUGGESTION_COPY.waiting,
+  minutes: AI_SUGGESTION_COPY.meetingFallback,
   waitingOnYou: "Waiting on you",
   openTitle: "Open",
   handedIn: TASK_STATUS_LABELS.COMPLETED,
@@ -125,8 +130,11 @@ export type TaskViewRow =
       key: string;
       /** The minutes the suggestions came from. */
       meetingId: string;
-      /** Their event, whose page holds the suggestion card; null once deleted. */
-      eventId: string | null;
+      /**
+       * Where the row opens (`minutesOpening`): the event, whose page holds
+       * the suggestion card, or today's minutes page once it was deleted.
+       */
+      opening: MinutesOpening;
       title: string;
       meta: string;
     }
@@ -315,8 +323,8 @@ function upForGrabsSection(
 
 /**
  * Suggested (#7460): one row per minutes whose suggested tasks wait,
- * newest first as the list reads, titled by the meeting and its day with
- * how many wait. Only suggestions from minutes: Ask's own task cards stay
+ * the newest meeting first, titled by the meeting and its day with how
+ * many wait. Only suggestions from minutes: Ask's own task cards stay
  * in Ask, and last year's events are another kind.
  */
 function suggestedSection(
@@ -331,15 +339,20 @@ function suggestedSection(
   }
   if (counts.size === 0) return [];
   const byId = new Map(meetings.map((meeting) => [meeting.id, meeting]));
+  const startOf = (meetingId: string) =>
+    byId.get(meetingId)?.event_start_time ?? "";
   let total = 0;
-  const rows: TaskViewRow[] = [...counts].map(([meetingId, count]) => {
+  const ordered = [...counts].sort(([a], [b]) =>
+    startOf(b).localeCompare(startOf(a)),
+  );
+  const rows: TaskViewRow[] = ordered.map(([meetingId, count]) => {
     total += count;
     const meeting = byId.get(meetingId);
     return {
       kind: "suggested",
       key: `suggested:${meetingId}`,
       meetingId,
-      eventId: meeting?.event_id ?? null,
+      opening: minutesOpening(meetingId, meeting),
       title: meeting?.event_name ?? TASK_VIEW_WORDS.minutes,
       meta: [
         meeting ? formatDay(meeting.event_start_time, now) : null,
@@ -365,8 +378,12 @@ export function calendarTaskView(input: {
   open: readonly OpenTask[];
   /** The waiting suggestions (`GET /v1/ai/suggestions`), read for an officer. */
   suggestions?: readonly AiSuggestion[];
-  /** The minutes the viewer may read, to name a suggestion's meeting. */
-  meetings?: readonly MeetingSummary[];
+  /**
+   * The minutes the viewer may read, to name a suggestion's meeting and
+   * open its event. Null while they load: Suggested waits for them, so a
+   * row never shows unnamed or opens the wrong page.
+   */
+  meetings?: readonly MeetingSummary[] | null;
   scope: TaskViewScope;
   viewerId: string | null;
   canManage: boolean;
@@ -387,9 +404,11 @@ export function calendarTaskView(input: {
 
   const sections: TaskViewSection[] = [];
   if (canManage) {
-    sections.push(
-      ...suggestedSection(input.suggestions ?? [], input.meetings ?? [], now),
-    );
+    if (input.meetings !== null) {
+      sections.push(
+        ...suggestedSection(input.suggestions ?? [], input.meetings ?? [], now),
+      );
+    }
     const waiting = tasks.filter((row) => {
       if (row.assigneeId === viewerId) return false;
       const controls = taskScreenControls({
@@ -539,6 +558,10 @@ export function useCalendarTaskView(
       ),
   });
   const { nameFor } = useMemberDisplayNames();
+  // Suggested waits for the minutes that name its rows; a failed read
+  // still lists them, unnamed, opening today's minutes page.
+  const meetingsWait =
+    meetingsQuery.data === undefined && !meetingsQuery.isError;
   const sections = useMemo(
     () =>
       enabled
@@ -546,7 +569,7 @@ export function useCalendarTaskView(
             tasks: readTaskRows(tasksQuery.data),
             open: openQuery.data ?? [],
             suggestions: canManage ? (suggestionsQuery.data?.items ?? []) : [],
-            meetings: meetingsQuery.data ?? [],
+            meetings: meetingsWait ? null : (meetingsQuery.data ?? []),
             scope,
             viewerId,
             canManage,
@@ -560,6 +583,7 @@ export function useCalendarTaskView(
       openQuery.data,
       suggestionsQuery.data,
       meetingsQuery.data,
+      meetingsWait,
       scope,
       viewerId,
       canManage,
@@ -571,13 +595,22 @@ export function useCalendarTaskView(
     sections,
     canManage,
     scopes: taskViewScopes(canManage),
-    loading: tasksQuery.data === undefined && !tasksQuery.isError,
+    // An officer's view also waits for Suggested, which leads it, so the
+    // rows under it don't move as it arrives.
+    loading:
+      (tasksQuery.data === undefined && !tasksQuery.isError) ||
+      (enabled &&
+        canManage &&
+        (suggestionsQuery.isLoading || meetingsQuery.isLoading)),
     failed: tasksQuery.data === undefined && tasksQuery.isError,
     retrying: tasksQuery.isFetching,
     retry: () => {
       void tasksQuery.refetch();
       void openQuery.refetch();
-      if (canManage) void suggestionsQuery.refetch();
+      if (canManage) {
+        void suggestionsQuery.refetch();
+        if (meetingsQuery.isError) void meetingsQuery.refetch();
+      }
     },
   };
 }

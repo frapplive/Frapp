@@ -15,7 +15,8 @@ import { claimedTaskId, claimLost } from "@repo/hooks/open-task-lines";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { useTaskStatusMoves } from "@repo/hooks/use-task-page";
 import { asRoute } from "@/lib/href";
-import { eventPath, minutesPath, taskPath } from "../shell/places";
+import { minutesOpeningRoute } from "../resources/open-file";
+import { taskPath } from "../shell/places";
 import { accent, size, space } from "../theme";
 import { Button } from "../ui/button";
 import { TaskCircle } from "../ui/day-list";
@@ -180,7 +181,7 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
 /**
  * Minutes whose suggested tasks wait (#7460): opens the event's screen,
  * whose minutes carry the suggestion card; minutes whose event was deleted
- * open in the minutes editor.
+ * open on today's minutes screen, which lists them (#7809).
  */
 function SuggestedRow({
   row,
@@ -193,11 +194,7 @@ function SuggestedRow({
       lead={<Symbol name="ask" tint={accent.text} />}
       title={row.title}
       meta={row.meta}
-      onOpen={() =>
-        router.push(
-          asRoute(row.eventId ? eventPath(row.eventId) : minutesPath(row.meetingId)),
-        )
-      }
+      onOpen={() => router.push(asRoute(minutesOpeningRoute(row.opening)))}
     />
   );
 }
