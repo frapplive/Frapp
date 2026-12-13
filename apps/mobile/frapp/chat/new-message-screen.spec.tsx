@@ -39,6 +39,10 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// Whether `@Frapp` is held here (#7370).
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ askAccess: "no" }),
+}));
 vi.mock("@repo/hooks", async () => {
   const sidebar = await vi.importActual<
     typeof import("@repo/hooks/channel-sidebar")

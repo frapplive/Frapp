@@ -45,6 +45,8 @@ import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   movedInArrivals,
+  useAskPostInComposer,
+  useAskPostStage,
   otherMemberId,
   resolveAuthorLabel,
   useHouse,
@@ -100,6 +102,7 @@ import {
   MESSAGE_MENU_WORDS,
   mentionPickLabel,
   MINUTES_CARD_WORDS,
+  NO_DRAFT_PICKS,
   photosFailure,
   SIDE_PANE_WORDS,
   withMentionPick,
@@ -143,6 +146,11 @@ import { useChapterModules } from "./chapter-modules";
 import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
+import {
+  useChannelAsk,
+  useChannelAskStore,
+  useDismissChannelTurn,
+} from "../ask/ask-in-channel";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
 import {
@@ -407,6 +415,45 @@ export function Conversation({
   );
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+
+  // `@Frapp` from this conversation's composer (#4713, #7370): the question
+  // is asked, not sent, and its answer is drawn here for this member alone,
+  // under the message that is newest now. Null for a member without Ask.
+  const channelAsk = useChannelAsk();
+  const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
+  const composerAsk = useMemo(
+    () =>
+      channelAsk
+        ? {
+            busy: channelAsk.busy,
+            send: (question: string) =>
+              channelAsk.send(channelId, question, newestKey),
+          }
+        : null,
+    [channelAsk, channelId, newestKey],
+  );
+  // "Post for everyone here": checked from the turn, then waiting in the
+  // strip until Send posts it, with what was written going after it.
+  const askPostStage = useAskPostStage({
+    channelId,
+    store: useChannelAskStore(),
+    dismiss: useDismissChannelTurn(),
+  });
+  const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
+    stage: askPostStage,
+    target,
+    setTarget,
+    // Its own message, the draft left alone: `clearDraft` empties the box
+    // once the answer has posted, whatever the note's tokens turned into.
+    sendNote: (note, mentionPicks) =>
+      void chat
+        .send(note, { mentionPicks, keepDraft: true })
+        .catch((error: unknown) => toast({ line: errorCopy(error) })),
+    clearDraft: () => {
+      chat.setDraft("");
+      chat.setDraftPicks(NO_DRAFT_PICKS);
+    },
+  });
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);
   // A file dropped where nothing takes it (the thread beside, a read-only
@@ -1394,6 +1441,7 @@ export function Conversation({
             landing={jumping.landing}
             jumping={jumping.active}
             movedIn={movedIn}
+            askPost={channelAsk ? askPostStage : null}
             footer={
               <p
                 aria-live="polite"
@@ -1414,7 +1462,11 @@ export function Conversation({
             draft={chat.draft}
             onDraftChange={chat.setDraft}
             target={target}
-            onCancelTarget={() => setTarget(null)}
+            onCancelTarget={() =>
+              target?.kind === "ask" ? cancelAskPost() : setTarget(null)
+            }
+            ask={composerAsk}
+            askPost={askPost}
             onTyping={chat.emitTyping}
             onSend={(text, attachments, mentionPicks) => {
               const replyToId =

@@ -126,7 +126,15 @@ const page = vi.hoisted(() => ({
     landing: unknown;
     jumping: boolean;
     hasOlder?: boolean;
-    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
+    albumOffer?: {
+      anchorId: string;
+      kit: {
+        onMake: () => void;
+        onKeep: (() => void) | null;
+        keeping: boolean;
+        onDismiss: () => void;
+      };
+    } | null;
   },
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
@@ -182,8 +190,26 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useForwardMessage: () => ({ mutateAsync: page.forward }),
   useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
 }));
+const askWire = vi.hoisted(() => ({
+  setTarget: null as ((target: unknown) => void) | null,
+  askPost: null as object | null,
+  cancel: vi.fn(),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
+  useAskPostStage: () => ({
+    turnId: null,
+    turn: null,
+    flow: { stage: "idle", restricted: [], changed: false, error: null },
+    stage: () => undefined,
+    cancel: () => undefined,
+  }),
+  // What the post wiring is handed, and hands back (#7370).
+  useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+    askWire.setTarget = input.setTarget;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
   useBookmarkedMessageIds: () => new Set<string>(),
   useBookmarkMessage: () => ({ mutate: vi.fn() }),
   useUnbookmarkMessage: () => ({ mutate: vi.fn() }),
@@ -382,7 +408,15 @@ vi.mock("./timeline", () => ({
     landing: unknown;
     jumping: boolean;
     hasOlder: boolean;
-    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
+    albumOffer?: {
+      anchorId: string;
+      kit: {
+        onMake: () => void;
+        onKeep: (() => void) | null;
+        keeping: boolean;
+        onDismiss: () => void;
+      };
+    } | null;
     footer?: ReactNode;
     movedIn?: unknown;
   }) => {
@@ -1962,13 +1996,13 @@ describe("the channel's next meeting in its header (#7689)", () => {
       page.meeting = MEETING;
       render(<Conversation channel={CHANNEL} />);
       const entry = message("m1");
-      expect(
-        menuLabels((page.kit as RowKit).menuOf(entry)),
-      ).toContain(MESSAGE_MENU_WORDS.addToAgenda);
+      expect(menuLabels((page.kit as RowKit).menuOf(entry))).toContain(
+        MESSAGE_MENU_WORDS.addToAgenda,
+      );
       vi.setSystemTime(new Date("2099-01-03T00:35:00.000Z"));
-      expect(
-        menuLabels((page.kit as RowKit).menuOf(entry)),
-      ).not.toContain(MESSAGE_MENU_WORDS.addToAgenda);
+      expect(menuLabels((page.kit as RowKit).menuOf(entry))).not.toContain(
+        MESSAGE_MENU_WORDS.addToAgenda,
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -2014,5 +2048,34 @@ describe("who moved in, in the chapter's default channel (#6560)", () => {
     render(<Conversation channel={CHANNEL} />);
     expect(page.houseAsked.every((asked) => !asked)).toBe(true);
     expect(page.movedIn).toBeUndefined();
+  });
+});
+
+describe("an answer waiting to be posted here (#7370)", () => {
+  afterEach(() => {
+    askWire.askPost = null;
+    askWire.cancel.mockReset();
+  });
+
+  it("hands the composer the strip, its post, and a remove that gives the post up", () => {
+    const askPost = {
+      lines: ["L"],
+      warned: false,
+      posting: false,
+      post: vi.fn(),
+    };
+    askWire.askPost = askPost;
+    render(<Conversation channel={CHANNEL} />);
+    const answer = {
+      kind: "ask",
+      turnId: "t1",
+      question: "when is formal",
+      text: "Saturday.",
+    };
+    act(() => askWire.setTarget!(answer));
+    expect(page.composer!.target).toEqual(answer);
+    expect(page.composer!.askPost).toBe(askPost);
+    act(() => (page.composer!.onCancelTarget as () => void)());
+    expect(askWire.cancel).toHaveBeenCalledOnce();
   });
 });
