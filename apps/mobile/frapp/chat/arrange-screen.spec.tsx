@@ -184,15 +184,7 @@ describe("Arrange channels on the phone", () => {
     const words = screenText(await mount());
     expect(words).toContain(WORDS.title);
     expect(list()).toBeDefined();
-    const order = [
-      "Channels",
-      "announcements",
-      "general",
-      "Chapter",
-      "exec",
-      "Committees",
-      "philanthropy",
-    ];
+    const order = ["Channels", "announcements", "general", "Chapter", "exec", "Committees", "philanthropy"];
     let at = -1;
     for (const word of order) {
       const next = words.indexOf(word, at + 1);

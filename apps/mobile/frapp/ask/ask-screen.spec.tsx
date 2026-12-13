@@ -52,9 +52,9 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 vi.mock("@repo/hooks", async () => ({
   // How a card that ended reads, the shared rule (`useAskProposalCard`).
-  ...(await vi.importActual<typeof import("@repo/hooks/use-ask-proposal-card")>(
-    "@repo/hooks/use-ask-proposal-card",
-  )),
+  ...(await vi.importActual<
+    typeof import("@repo/hooks/use-ask-proposal-card")
+  >("@repo/hooks/use-ask-proposal-card")),
   ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
   useMinutesMeetings: () => ({ byId: new Map() }),
   minutesOpening: () => ({ kind: "today", meetingId: "" }),

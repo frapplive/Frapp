@@ -45,7 +45,6 @@ import {
 } from "@repo/hooks";
 import {
   AskInChannelBridge,
-  ChannelAskPostProvider,
   ChannelAskTurn,
   useChannelAsk,
   useChannelAskStore,
@@ -94,10 +93,10 @@ function Channel({ sendNote }: { sendNote: (note: string) => void }) {
     sendNote,
   });
   return (
-    <ChannelAskPostProvider stage={stage}>
+    <>
       <p data-testid="asks">{ask ? "asks" : "no"}</p>
       {places.map((place) => (
-        <ChannelAskTurn key={place.id} id={place.id} />
+        <ChannelAskTurn key={place.id} id={place.id} post={stage} />
       ))}
       {target?.kind === "ask" ? (
         <section aria-label="strip">
@@ -116,7 +115,7 @@ function Channel({ sendNote }: { sendNote: (note: string) => void }) {
           </button>
         </section>
       ) : null}
-    </ChannelAskPostProvider>
+    </>
   );
 }
 

@@ -50,7 +50,8 @@ function propertyOf(node: unknown, name: string): string | null {
 
 function Marker({ node }: { node?: unknown }) {
   const context = useContext(AskMarkdownContext);
-  const placed = context?.markers[Number(propertyOf(node, "data-ask-marker"))];
+  const placed =
+    context?.markers[Number(propertyOf(node, "data-ask-marker"))];
   return context && placed ? <>{context.marker(placed)}</> : null;
 }
 
@@ -65,7 +66,11 @@ function Entity({ node, children }: { node?: unknown; children?: ReactNode }) {
   const open = context?.onOpenChannel;
   if (type === "channel" && id && open && context.canOpenChannel(id)) {
     return (
-      <Text accessibilityRole="link" onPress={() => open(id)} style={mention}>
+      <Text
+        accessibilityRole="link"
+        onPress={() => open(id)}
+        style={mention}
+      >
         {children}
       </Text>
     );
@@ -137,7 +142,8 @@ export function AskMarkdown({
     [words, citationsKey],
   );
   const parsed = useMemo(
-    () => parseWords(words, JSON.parse(entitiesKey) as AskEntity[], markers),
+    () =>
+      parseWords(words, JSON.parse(entitiesKey) as AskEntity[], markers),
     [words, entitiesKey, markers],
   );
   const context = useMemo(

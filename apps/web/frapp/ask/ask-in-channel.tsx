@@ -81,7 +81,6 @@ interface AskInChannel {
 const AskInChannelContext = createContext<AskInChannel | null>(null);
 const AskTurnsContext = createContext<AskTurnsStore | null>(null);
 const AskAccessContext = createContext<AskAccess>("no");
-const AskPostStageContext = createContext<AskPostStage | null>(null);
 
 /**
  * Holds what a channel needs to ask and to draw its turns. Mounted by the
@@ -215,23 +214,19 @@ export function useChannelAskTurns(
   return useChannelAskPlaces(useContext(AskTurnsContext), channelId);
 }
 
-/** Puts a conversation's "Post for everyone here" where its turns read it. */
-export function ChannelAskPostProvider({
-  stage,
-  children,
-}: {
-  stage: AskPostStage | null;
-  children: ReactNode;
-}) {
-  return <AskPostStageContext value={stage}>{children}</AskPostStageContext>;
-}
-
 /**
  * One turn, drawn among a channel's messages for the member who asked it
  * (R11Channel's `.prv`): inset to the words' column, so it reads as said
  * under the conversation that prompted it, not as one of its messages.
  */
-export function ChannelAskTurn({ id }: { id: string }) {
+export function ChannelAskTurn({
+  id,
+  post = null,
+}: {
+  id: string;
+  /** The conversation's "Post for everyone here" (`useAskPostStage`). */
+  post?: AskPostStage | null;
+}) {
   const channel = useContext(AskInChannelContext);
   const exchange = useAskTurnIn(useContext(AskTurnsContext), id);
   if (!channel || !exchange) return null;
@@ -270,6 +265,7 @@ export function ChannelAskTurn({ id }: { id: string }) {
       {exchange.phase !== "working" ? (
         <TurnActions
           exchange={exchange}
+          stage={post}
           onDismiss={() => channel.conversation.dismissFromChannel(exchange.id)}
         />
       ) : null}
@@ -278,7 +274,7 @@ export function ChannelAskTurn({ id }: { id: string }) {
 }
 
 /** A quiet text action under a turn; 44px to a finger. */
-const TURN_LINK = cn(
+const TURN_LINK_CLASS = cn(
   "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-muted fr:hover:text-text fr:pointer-coarse:min-h-touch",
   FOCUS_CLASS,
 );
@@ -291,12 +287,13 @@ const TURN_LINK = cn(
  */
 function TurnActions({
   exchange,
+  stage,
   onDismiss,
 }: {
   exchange: AskExchange;
+  stage: AskPostStage | null;
   onDismiss: () => void;
 }) {
-  const stage = useContext(AskPostStageContext);
   const offer = askChannelPostOffer(exchange);
   const mine = stage?.turnId === exchange.id;
   const checking = mine && stage.flow.stage === "checking";
@@ -323,7 +320,7 @@ function TurnActions({
             </Button>
           )
         ) : null}
-        <button type="button" onClick={onDismiss} className={TURN_LINK}>
+        <button type="button" onClick={onDismiss} className={TURN_LINK_CLASS}>
           {ASK_COPY.dismiss}
         </button>
       </div>

@@ -29,6 +29,7 @@ import {
   useNewMessages,
   type MovedIn,
   type NewMessagesMark,
+  type AskPostStage,
   type NewMessagesRow,
 } from "@repo/hooks";
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
@@ -78,6 +79,7 @@ export function Timeline({
   jumping = false,
   footer,
   movedIn,
+  askPost = null,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -127,6 +129,8 @@ export function Timeline({
    * arrived (`placeMovedIn`); the chapter's default channel passes them.
    */
   movedIn?: readonly MovedIn[];
+  /** "Post for everyone here" under what this member asked Frapp here (#7370). */
+  askPost?: AskPostStage | null;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const atBottom = useRef(true);
@@ -182,7 +186,9 @@ export function Timeline({
   const turnsUnder = (key: string) =>
     askTurnsByRow
       .get(key)
-      ?.map((turn) => <ChannelAskTurn key={turn.id} id={turn.id} />);
+      ?.map((turn) => (
+        <ChannelAskTurn key={turn.id} id={turn.id} post={askPost} />
+      ));
 
   const newRows = useMemo<NewMessagesRow[]>(
     () =>
