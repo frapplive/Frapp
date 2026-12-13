@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHANNEL_EDIT_WORDS } from "@repo/hooks";
@@ -391,5 +391,23 @@ describe("how the channel looks (#7590)", () => {
       background: "photo",
       photo: { body: file, filename: "house.jpg", contentType: "image/jpeg" },
     });
+  });
+});
+
+describe("the member's lists from the details (#7590)", () => {
+  it("opens Saved, Threads and the channel's Links in the pane's place", async () => {
+    const onSeeList = vi.fn();
+    pane(CHANNEL, { onSeeList });
+    const lists = screen.getByRole("group", { name: "Your lists" });
+    const seeAll = within(lists).getAllByRole("button", {
+      name: SIDE_PANE_WORDS.seeAll,
+    });
+    expect(seeAll).toHaveLength(3);
+    for (const button of seeAll) await userEvent.click(button);
+    expect(onSeeList.mock.calls.map(([list]) => list)).toEqual([
+      "saved",
+      "threads",
+      "links",
+    ]);
   });
 });

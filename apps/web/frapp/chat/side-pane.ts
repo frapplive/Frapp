@@ -24,7 +24,15 @@ export type SidePane =
  * Not remembered as Members is; a conversation never opens on one.
  */
 export type AskedPane =
-  "search" | "pinned" | "details" | "meeting" | CreateKind;
+  | "search"
+  | "pinned"
+  | "details"
+  | "meeting"
+  /** The member's own lists from More (#7590): Saved, Threads, a channel's Links. */
+  | "saved"
+  | "threads"
+  | "links"
+  | CreateKind;
 
 /**
  * Which pane is open. In order: the thread the address names, where the
@@ -63,7 +71,9 @@ export function sidePaneFor(input: {
     return { kind: "thread", rootId: input.threadId };
   }
   if (input.person) return { kind: "person", userId: input.person };
-  if (input.asked && (input.asked !== "details" || input.channel)) {
+  // The details and the Links are a channel's own.
+  const channelOnly = input.asked === "details" || input.asked === "links";
+  if (input.asked && (!channelOnly || input.channel)) {
     return { kind: input.asked };
   }
   return input.hasMembers && input.membersShown ? { kind: "members" } : null;

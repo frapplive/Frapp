@@ -1,11 +1,13 @@
 import {
   AtSign,
   Bell,
+  Bookmark,
   BellOff,
   EyeOff,
   ListStart,
   ListX,
   LogOut,
+  MessagesSquare,
   PenLine,
   Pin,
   SlidersHorizontal,
@@ -23,6 +25,7 @@ import {
 import {
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
+  MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
   type ChannelNotificationPick,
 } from "@repo/validation";
@@ -62,6 +65,9 @@ export type ConversationMenuInput = {
     pinned: () => void;
     notify: (level: ChannelNotificationPick) => void;
     pinToTop: (pinned: boolean) => void;
+    /** The member's own Saved and Threads (#7590), beside the conversation. */
+    saved: () => void;
+    threads: () => void;
     /** Asks first: Leave for a group, Hide for a one-to-one. */
     leave: () => void;
   };
@@ -100,6 +106,18 @@ export function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
     icon: <Pin />,
     onSelect: on.pinned,
   });
+  rows.push(
+    {
+      label: MORE_PANE_WORDS.saved,
+      icon: <Bookmark />,
+      onSelect: on.saved,
+    },
+    {
+      label: MORE_PANE_WORDS.threads,
+      icon: <MessagesSquare />,
+      onSelect: on.threads,
+    },
+  );
   rows.push({
     label: SIDE_PANE_WORDS.notifications,
     icon: <Bell />,

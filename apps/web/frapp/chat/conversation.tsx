@@ -63,6 +63,7 @@ import {
   useSidebarPreferences,
   useUnbookmarkMessage,
   useViewerUserId,
+  useImportantMessages,
   canSetChannelBackground,
   canSetChannelDisplayLock,
   conversationTitle,
@@ -171,7 +172,9 @@ import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
+import { ImportantLine } from "./important-line";
 import { MembersPane } from "./members-pane";
+import { LinksPane, SavedPane, ThreadsPane } from "./more-panes";
 import { OverBackgroundContext } from "./over-background";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { useMessageExtras } from "./message-extras";
@@ -986,6 +989,8 @@ export function Conversation({
   // What sits behind the messages. A task's pill and code paint an opaque
   // fill over it (`OverBackgroundContext` says why).
   const background = useConversationBackground(channelId);
+  // Today's "1 important message" (#4186), over the top of the messages.
+  const important = useImportantMessages(channelId, chat.messages);
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -1183,6 +1188,16 @@ export function Conversation({
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
+    ) : side?.kind === "saved" ? (
+      <SavedPane onClose={() => setAsked(null)} back={backToConversation} />
+    ) : side?.kind === "threads" ? (
+      <ThreadsPane onClose={() => setAsked(null)} back={backToConversation} />
+    ) : side?.kind === "links" ? (
+      <LinksPane
+        channelId={channelId}
+        onClose={() => setAsked(null)}
+        back={backToConversation}
+      />
     ) : side?.kind === "pinned" ? (
       <PinnedPane
         channelId={channelId}
@@ -1234,6 +1249,7 @@ export function Conversation({
         canSetBackground={canSetChannelBackground(channel, permissions)}
         onSeeMembers={showMembers}
         onSeePinned={() => setAsked("pinned")}
+        onSeeList={setAsked}
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
@@ -1428,6 +1444,8 @@ export function Conversation({
                         side?.kind === "pinned" ? undefined : ask("pinned"),
                       notify: notify.pick,
                       pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+                      saved: () => ask("saved"),
+                      threads: () => ask("threads"),
                       leave: () => setLeaving(true),
                     },
                   })}
@@ -1443,6 +1461,15 @@ export function Conversation({
           }
         />
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
+        <ImportantLine
+          strip={important}
+          hidden={jumping.notice !== null}
+          nameFor={nameFor}
+          onJump={(messageId) => {
+            important.markSeen([messageId]);
+            goTo(messageId);
+          }}
+        />
         {/* The channel's background behind its messages (#3973); the
             stage above it is positioned, so it paints over the background. */}
         <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">

@@ -36,6 +36,7 @@ import {
 } from "@repo/hooks/channel-access";
 import {
   CHANNEL_SETTINGS_COPY,
+  MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
   acceptAttribute,
   channelAlbumLine,
@@ -99,6 +100,7 @@ export function DetailsPane({
   canSetBackground = false,
   onSeeMembers,
   onSeePinned,
+  onSeeList,
   onClose,
   back,
 }: {
@@ -113,6 +115,8 @@ export function DetailsPane({
   onSeeMembers: () => void;
   /** Opens the pinned messages in this pane's place. */
   onSeePinned: () => void;
+  /** Opens the member's Saved, Threads or this channel's Links in its place (#7590). */
+  onSeeList?: (list: "saved" | "threads" | "links") => void;
   onClose: () => void;
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
@@ -265,6 +269,18 @@ export function DetailsPane({
             <DisplayRows channelId={channelId} canLock={canLockDisplay} />
             {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
+
+          {onSeeList ? (
+            <Group role="group" aria-label={MORE_PANE_WORDS.lists}>
+              {(["saved", "threads", "links"] as const).map((list) => (
+                <SettingRow key={list} title={MORE_PANE_WORDS[list]}>
+                  <LinkButton size="meta" onClick={() => onSeeList(list)}>
+                    {SIDE_PANE_WORDS.seeAll}
+                  </LinkButton>
+                </SettingRow>
+              ))}
+            </Group>
+          ) : null}
 
           <h2 className={SECTION_CLASS}>{SIDE_PANE_WORDS.theChannel}</h2>
           <Group role="group" aria-label={SIDE_PANE_WORDS.theChannel}>

@@ -898,6 +898,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Because a thread reply never counts toward its channel, the channel list on both surfaces counts a channel with an unread thread as unread for arranging only (`withUnreadThreadChannels`, `@repo/hooks`): Unread only keeps it and a folded section keeps it in view, while the row's own badge stays the server's.
   The phone's Messages tab counts a group DM whose thread has new replies, and Messages draws no thread rows under search results.
   A failed read says so in one line on Chat home, and the pull re-reads it.
+  The new look's web chat (#7590) lists them in a side pane beside the conversation, reached from a channel's details (Your lists → Threads) or a direct conversation's three-dot menu, with the same rows, counts and unread reading; a row opens the thread (`apps/web/frapp/chat/more-panes.tsx`).
   A channel with none draws nothing under it, so there is no Threads entry, no empty state and no sheet; a thread that has dropped off is still on its parent's thread card.
   The list is the same `GET /v1/threads` read, re-read once a minute and right after the member reads a thread.
   _Changed 2026-11-17 ([#5277](https://github.com/frapplive/Frapp/issues/5277), asked by Paul):_ it was the Threads row, the first row of Chat home's channel list and always drawn, badged in house gold, opening a sheet of the rows above (#5139, 2026-11-16; a title-row button before that, #4960).
@@ -1004,6 +1005,7 @@ Reading the message still needs access to its channel.
 - On the phone (#3723), Save message / Remove from Saved on a message's long-press sheet, and the list is Saved messages in the thread header's menu (web's is Saved in the channel menu).
   A row opens its message in its channel, or in its thread when it is a reply (`GET /v1/bookmarks` carries `thread_root_id` for that); a jump that can't reach it says why; a row whose channel the viewer can no longer read does not open.
   Save is also on a message thread's sheet, root and replies, as on web.
+  The new look's web chat (#7590) lists them as Saved, a side pane reached from a channel's details (Your lists → Saved) or a direct conversation's three-dot menu: a row opens its message, one whose channel the viewer can no longer read does not open, and an × removes it from Saved.
 - A bookmark does not affect the underlying message's lifecycle.
   If the original message is deleted, the bookmark surfaces a "[message deleted]" placeholder.
 - Bookmarks are the right answer for "I want to remember this myself" without elevating to chapter-wide visibility.
@@ -1591,6 +1593,7 @@ The two stay separate.
     Every id the member jumped to, scrolled past or dismissed stays off the strip whatever an older answer says, until its write fails; a failed write puts it back and pauses scroll reports for 30 seconds, so a refused write isn't retried every second.
     Web jumps through the same path as search and bookmarks, paging older history; mobile's Show pages back up to ten pages for it (`useJumpToImportant`).
     Their look: [components.md § The Important strip](../../ui/design-system/components.md#the-important-strip).
+    The new look's web chat (#7590) draws the strip as a line floating over the timeline's top with its jump and ×, through the same hook; it does not yet report rows scrolled onto the screen, so there only a jump or × marks a message seen.
 - **Stored on the message.**
   `chat_messages.flag`, `flagged_by` and `flagged_at` (migration `20261111170000`) hold it, all null together, and a CHECK holds the flag to the fixed set.
   The row's Realtime UPDATE echo carries a change to every open timeline, as an edit or a pin does.

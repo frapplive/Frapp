@@ -791,6 +791,10 @@ links like any other; its links only never carry a dot, since Activity's `links`
 Activity's `links`, which nothing draws now; the channel read shares What counts, How they are
 found, Names, Officer remove and Done and Hide.
 
+The new look's web chat (#7590) lists a channel's Links in a side pane reached from the channel's
+details (Your lists → Links): a row opens its link in a new tab, and a check marks it Done or
+takes the mark back. It has no Hide, officer remove or open-in-chat yet.
+
 - **What counts.** An http(s) URL in a message body whose host is a sign-up host: Google Forms,
   Sheets and Docs (`docs.google.com/forms/…`, `/spreadsheets/…`, `/document/…`, with or without a
   Workspace account's `/a/<domain>` prefix, and `forms.gle`), Microsoft Forms

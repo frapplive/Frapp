@@ -530,6 +530,39 @@ export const CONVERSATION_MENU_WORDS = {
 } as const;
 
 /**
+ * The member's own lists beside a conversation, from its More (#7590 part
+ * 5): Saved, every message they saved across the chapter (#462); Threads,
+ * every thread they started, replied in or were mentioned in (#4960); and a
+ * channel's Links, its sign-up links (#5779). Today's chat keeps them in the
+ * channel's menu with these words.
+ */
+export const MORE_PANE_WORDS = {
+  /** The details' group that opens them, for a screen reader. */
+  lists: "Your lists",
+  saved: "Saved",
+  savedLoading: "Loading your saved messages",
+  savedFailed: "Your saved messages didn't load",
+  noSaved:
+    "Nothing saved yet. Save a message to keep it here. Only you can see what you save.",
+  /** A saved message in a channel the member can no longer read. */
+  unavailable: "Unavailable",
+  removeSaved: "Remove from Saved",
+  threads: "Threads",
+  threadsLoading: "Loading your threads",
+  threadsFailed: "Couldn't load your threads.",
+  noThreads:
+    "No threads yet. Threads you start, reply in or are mentioned in show up here.",
+  replies: (count: number) => (count === 1 ? "1 reply" : `${count} replies`),
+  newReplies: (count: number) => `${count} new`,
+  links: "Links",
+  linksLoading: "Loading the links",
+  linksFailed: "Couldn't load links. Try again in a moment.",
+  noLinks: "No sign-up links in this channel.",
+  markDone: "Mark done",
+  done: "Done",
+} as const;
+
+/**
  * The one pane beside a conversation (R6Chat, R6Thread): who is in the
  * channel, or a thread. It closes with its X, and in a narrow window it
  * takes the conversation's place with a back arrow (R15Shell).

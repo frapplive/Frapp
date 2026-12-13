@@ -48,6 +48,7 @@ import {
   CREATE_CARD_WORDS,
   MESSAGE_MENU_WORDS,
   MINUTES_CARD_WORDS,
+  MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
@@ -104,6 +105,21 @@ const page = vi.hoisted(() => ({
   drawn: true,
   /** Who the viewer's block list hides. */
   blockedIds: [] as string[],
+  /** `useImportantMessages`' answer for the open channel. */
+  important: {
+    total: 0,
+    next: null as null | {
+      id: string;
+      created_at: string;
+      flagged_at: string;
+      sender_id: string | null;
+      author_name: string | null;
+      excerpt: string;
+    },
+    markSeen: vi.fn(),
+    reportVisible: vi.fn(),
+    dismiss: vi.fn(),
+  },
   /** The channel's resolved background, as `useChatBackground` selects it. */
   background: undefined as
     | undefined
@@ -219,6 +235,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The season's flair reads the chapter (`row-people.spec.tsx`).
   useHolidayFlair: () => false,
   useHanukkahCandles: () => null,
+  // The Important line reads the API; `important-line.spec.tsx` draws it.
+  useImportantMessages: () => page.important,
   // The background reads the API; `chat-background.spec.tsx` draws it.
   useChatBackground: () => ({ data: page.background }),
   // Send later's hook schedules through the API (`scheduled.spec.tsx`).
@@ -499,6 +517,14 @@ vi.mock("./details-pane", () => ({
     </div>
   ),
 }));
+// The lists from More have their own spec (`more-panes.spec.tsx`).
+vi.mock("./more-panes", () => ({
+  SavedPane: () => <div data-testid="pane">saved</div>,
+  ThreadsPane: () => <div data-testid="pane">threads</div>,
+  LinksPane: ({ channelId }: { channelId: string }) => (
+    <div data-testid="pane">links {channelId}</div>
+  ),
+}));
 vi.mock("./pinned-pane", () => ({
   PinnedPane: ({ onGo }: { onGo: (id: string) => void }) => (
     <div data-testid="pane">
@@ -568,6 +594,13 @@ const press = (name: string) =>
 beforeEach(() => {
   page.blockedIds = [];
   page.background = undefined;
+  page.important = {
+    total: 0,
+    next: null,
+    markSeen: vi.fn(),
+    reportVisible: vi.fn(),
+    dismiss: vi.fn(),
+  };
   page.flag.mockClear();
   page.removePreview.mockClear();
   page.setDraft.mockClear();
@@ -676,6 +709,9 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       CONVERSATION_MENU_WORDS.name,
       CONVERSATION_MENU_WORDS.people,
       CONVERSATION_MENU_WORDS.pinnedMessages,
+      // The member's own lists (#7590).
+      MORE_PANE_WORDS.saved,
+      MORE_PANE_WORDS.threads,
       // What it is set to now, beside the row.
       `${SIDE_PANE_WORDS.notifications}Every message`,
       CONVERSATION_MENU_WORDS.pinToTop,
@@ -858,11 +894,29 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     });
   });
 
+  it("opens the member's Saved and Threads beside the conversation (#7590)", async () => {
+    render(<Conversation channel={DIRECT} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: MORE_PANE_WORDS.saved,
+      }),
+    );
+    expect(screen.getByTestId("pane")).toHaveTextContent("saved");
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: MORE_PANE_WORDS.threads,
+      }),
+    );
+    expect(screen.getByTestId("pane")).toHaveTextContent("threads");
+  });
+
   it("hides a one-to-one, which has no people row and can't be left", async () => {
     render(<Conversation channel={DIRECT} />);
     const menu = await open();
     expect(rows(menu)).toEqual([
       CONVERSATION_MENU_WORDS.pinnedMessages,
+      MORE_PANE_WORDS.saved,
+      MORE_PANE_WORDS.threads,
       `${SIDE_PANE_WORDS.notifications}Every message`,
       CONVERSATION_MENU_WORDS.pinToTop,
       HIDE_CONVERSATION_LABEL,
@@ -1142,6 +1196,30 @@ describe("the channel's background", () => {
     };
     rerender(<Conversation channel={CHANNEL} />);
     expect(container.querySelector("[data-chat-background]")).toBeNull();
+  });
+});
+
+describe("the Important line (#7590)", () => {
+  it("jumps to the oldest unseen Important message and marks it seen", async () => {
+    page.important = {
+      ...page.important,
+      total: 2,
+      next: {
+        id: "m1",
+        created_at: "2026-11-20T18:00:00Z",
+        flagged_at: "2026-11-20T18:05:00Z",
+        sender_id: "u2",
+        author_name: null,
+        excerpt: "Dues are due Friday",
+      },
+    };
+    render(<Conversation channel={CHANNEL} />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "2 important messages. Jump to the oldest",
+      }),
+    );
+    expect(page.important.markSeen).toHaveBeenCalledWith(["m1"]);
   });
 });
 
