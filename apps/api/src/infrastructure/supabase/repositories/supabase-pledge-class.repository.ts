@@ -45,6 +45,34 @@ export class SupabasePledgeClassRepository implements IPledgeClassRepository {
     return data;
   }
 
+  async findChannelId(id: string, chapterId: string): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from('chapter_pledge_classes')
+      .select('channel_id')
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data?.channel_id ?? null;
+  }
+
+  async setChannelIfUnset(
+    id: string,
+    chapterId: string,
+    channelId: string,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('chapter_pledge_classes')
+      .update({ channel_id: channelId })
+      .eq('id', id)
+      .eq('chapter_id', chapterId)
+      .is('channel_id', null)
+      .select('id')
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data !== null;
+  }
+
   async create(
     data: TablesInsert<'chapter_pledge_classes'>,
   ): Promise<PledgeClass | null> {

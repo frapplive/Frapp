@@ -138,7 +138,7 @@ describe("the bid's words", () => {
 
   it("words the toasts and the reason's count", () => {
     expect(rushConfirmedLine("Owen", true)).toBe(
-      "Owen accepted. They were emailed an invite to join.",
+      "Owen accepted. Their room is saved. They join from their bid.",
     );
     expect(rushConfirmedLine("Owen", false)).toBe(
       "Owen accepted. No invite went out. Invite them from Members.",
@@ -208,7 +208,7 @@ describe("useRushBidStrip", () => {
     const options = calls.confirm!.mock.calls[0]![1];
     options.onSuccess({ invite_sent: true });
     expect(onToast).toHaveBeenCalledWith(
-      "Owen Bradley accepted. They were emailed an invite to join.",
+      "Owen Bradley accepted. Their room is saved. They join from their bid.",
     );
   });
 

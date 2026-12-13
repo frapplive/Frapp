@@ -57,8 +57,25 @@ export interface RushCandidateWork {
   /** `member`, the PNM by the emailed link, or the expiry sweep. */
   bid_answered_via: RushBidAnsweredVia | null;
   bid_rescind_reason: string | null;
-  /** On an accepted bid: whether the PNM's invite went out. */
+  /**
+   * On an accepted bid: whether the seat was saved (#6561), the email-bound
+   * invite in {@link bid_invite_id}. The name is the shipped clients'; no
+   * invite email goes out since #6561.
+   */
   bid_invite_sent: boolean | null;
+  /**
+   * sha-256 of the bid link's token (#6561), re-minted on each extend. The
+   * link is the prospect's inbox credential; never returned.
+   */
+  bid_token_hash: string | null;
+  /** The seat (#6561): the email-bound invite an accepted bid creates. */
+  bid_invite_id: string | null;
+  /** The class the bid was extended into (#6561). */
+  pledge_class_id: string | null;
+  /** The prospect's note with their decline (#6561); `rush:manage` only. */
+  bid_decline_note: string | null;
+  /** When the prospect said "That wasn't me" to a recorded acceptance. */
+  bid_disowned_at: string | null;
 }
 
 /**

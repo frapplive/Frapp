@@ -24,6 +24,10 @@ import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface'
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { SCHOOL_REPOSITORY } from '#domain/repositories/school.repository.interface';
 import type { ISchoolRepository } from '#domain/repositories/school.repository.interface';
+import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
+import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
+import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
+import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import { Invite, type InviteShare } from '#domain/entities/invite.entity';
 import { resolveInviteToken, type ResolvedInviteToken } from './invite-token';
 import type { Role } from '#domain/entities/role.entity';
@@ -320,6 +324,9 @@ export class InviteService {
     private readonly legalAcceptance: LegalAcceptanceService,
     private readonly rbac: RbacService,
     @Inject(SCHOOL_REPOSITORY) private readonly schoolRepo: ISchoolRepository,
+    @Inject(RUSH_BID_REPOSITORY) private readonly bidRepo: IRushBidRepository,
+    @Inject(PLEDGE_CLASS_REPOSITORY)
+    private readonly pledgeClassRepo: IPledgeClassRepository,
   ) {}
 
   private prepareInviteData(
@@ -774,76 +781,93 @@ export class InviteService {
   }
 
   /**
-   * The invite a confirmed bid acceptance sends (#5973,
-   * `spec/behavior/ifc-recruitment.md` § Bids): one emailed invite to the
-   * PNM, carrying the chapter's new-member role, through the same token,
-   * email and daily ceilings as any emailed invite.
+   * The seat an accepted bid saves (#5973, #6561,
+   * `spec/behavior/ifc-recruitment.md` § Bids): one invite bound to the PNM's
+   * rush email, carrying the chapter's new-member role, that **emails no
+   * one**. The prospect walks in through the bid itself (`BidService.accept`
+   * redeems it), and an older build's join screen lists it to their verified
+   * address (`findPendingForVerifiedEmail`), so the old path gets in without
+   * a second email. Kept apart from the daily email ceilings, since it sends
+   * nothing.
    *
-   * It is sent as from the first of `senders` (whoever confirmed it, then
+   * It is made as from the first of `senders` (whoever confirmed it, then
    * whoever recorded or extended the bid) who may invite someone into the
    * role now: the redeem checks its sender the same way
-   * ({@link resolveRedeemRoles}), so an invite from anyone else would be
-   * refused when the PNM opens it. With none, nothing is sent. Best-effort,
-   * like every invite email: a refusal at the ceiling or a failed send
-   * answers `false`, and the acceptance stands either way.
+   * ({@link resolveRedeemRoles}), so a seat from anyone else would be
+   * refused when the PNM opens it. With none, or on any failure, the answer
+   * is null and the acceptance stands either way.
+   *
+   * `reuse` is the seat an earlier try made (`rush_candidates.bid_invite_id`):
+   * while it is still live it is answered again rather than a second minted,
+   * so a retried confirm never leaves two seats.
    */
-  async createForAcceptedProspect(input: {
+  async createSeatForAcceptedProspect(input: {
     chapterId: string;
     senders: readonly string[];
     roleId: string;
     email: string;
-  }): Promise<boolean> {
+    reuse?: string | null;
+  }): Promise<Invite | null> {
     try {
+      if (input.reuse) {
+        const existing = await this.inviteRepo.findById(input.reuse);
+        // A live seat is answered again; so is one already used, whose
+        // redeem then answers "already used" for the caller to read the
+        // membership it made. A revoked or expired one gives way to a new one.
+        const status = existing ? inviteStatus(existing) : null;
+        if (
+          existing &&
+          existing.chapter_id === input.chapterId &&
+          (status === 'pending' || status === 'joined')
+        ) {
+          return existing;
+        }
+      }
       const [role] = await this.roleRepo.findByIds(
         [input.roleId],
         input.chapterId,
       );
-      if (!role || role.permissions.includes('*')) return false;
+      if (!role || role.permissions.includes('*')) return null;
       const createdBy = await this.firstSenderFor(
         input.chapterId,
         input.senders,
         role.id,
       );
-      if (!createdBy) return false;
-      const origin = resolveAppOrigin(this.config);
-      assertHttpsJoinOrigin(new URL(origin));
-      const data = this.prepareInviteData(
-        input.chapterId,
-        createdBy,
-        role,
-        input.email.trim().toLowerCase(),
+      if (!createdBy) return null;
+      return await this.inviteRepo.create(
+        this.prepareInviteData(
+          input.chapterId,
+          createdBy,
+          role,
+          input.email.trim().toLowerCase(),
+        ),
       );
-      const [invites, chapter, inviter] = await Promise.all([
-        this.insertWithinDailyCeilings(input.chapterId, createdBy, [data]),
-        this.chapterRepo.findById(input.chapterId).catch(() => null),
-        this.userRepo.findById(createdBy).catch(() => null),
-      ]);
-      const invite = invites[0];
-      if (!invite) return false;
-      const sent = await this.emailProvider
-        .sendInviteEmail({
-          to: data.email as string,
-          joinUrl: buildJoinUrl(invite.token, origin),
-          role: role.system_key === SystemRoleKeys.EVERYONE ? null : role.name,
-          validDays: INVITE_DAYS,
-          chapterName: chapter?.name ?? null,
-          inviterName: inviter?.display_name ?? null,
-        })
-        .catch(() => false);
-      if (!sent) {
-        await this.inviteRepo
-          .markEmailFailed(input.chapterId, [invite.id])
-          .catch(() => undefined);
-      }
-      return sent;
     } catch (error) {
       logThrowable(
         this.logger,
         'warn',
-        `Accepted prospect's invite was not sent (chapter ${input.chapterId})`,
+        `Accepted prospect's seat was not saved (chapter ${input.chapterId})`,
         error,
       );
-      return false;
+      return null;
+    }
+  }
+
+  /**
+   * Takes back a seat nobody will use (#6561): one a second try at an
+   * accepted bid made before learning the first had claimed one. Never
+   * throws: a seat left behind is an email-bound invite that expires.
+   */
+  async discardSeat(inviteId: string): Promise<void> {
+    try {
+      await this.inviteRepo.revokePending([inviteId]);
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `A spare bid seat was not taken back (invite ${inviteId})`,
+        error,
+      );
     }
   }
 
@@ -1535,7 +1559,41 @@ export class InviteService {
     // first finish of onboarding sends them (`announceJoin`), so nobody is
     // told "welcome.email joined" or "A new member joined".
 
+    await this.joinBidClass(invite, member);
+
     return { chapterId: invite.chapter_id, memberId: member.id };
+  }
+
+  /**
+   * A bid's seat redeemed (#6561): the new member joins the class the bid was
+   * extended into, whichever way they came in (the bid itself, or an older
+   * build's join screen listing the seat to their verified address). The
+   * system's own write, so an officer's rank rules don't apply. Never throws:
+   * a failure costs the class, which an officer can set, never the join.
+   */
+  private async joinBidClass(
+    invite: Invite,
+    member: { id: string; order_number?: number | null },
+  ): Promise<void> {
+    if (invite.reusable || !invite.email) return;
+    try {
+      const bid = await this.bidRepo.findBySeatInvite(invite.id);
+      if (!bid?.pledge_class_id || bid.chapter_id !== invite.chapter_id) return;
+      await this.pledgeClassRepo.assignMembers(invite.chapter_id, [
+        {
+          member_id: member.id,
+          pledge_class_id: bid.pledge_class_id,
+          order_number: member.order_number ?? null,
+        },
+      ]);
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `A bid's new member was not put in their class (invite ${invite.id})`,
+        error,
+      );
+    }
   }
 
   /**

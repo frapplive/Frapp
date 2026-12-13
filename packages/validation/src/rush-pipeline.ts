@@ -456,6 +456,8 @@ export const RUSH_BID_EXPIRY_DAYS_DEFAULT = 7;
 export const RUSH_BID_EXPIRY_DAYS_MIN = 1;
 export const RUSH_BID_EXPIRY_DAYS_MAX = 30;
 export const RUSH_BID_RESCIND_REASON_MAX = 200;
+/** A prospect's note with their decline (#6561), read only by the chair. */
+export const RUSH_BID_DECLINE_NOTE_MAX = 200;
 
 /** A recorded acceptance's state's words: "Waiting to confirm". */
 export const RUSH_BID_WAITING_TO_CONFIRM = "Waiting to confirm";

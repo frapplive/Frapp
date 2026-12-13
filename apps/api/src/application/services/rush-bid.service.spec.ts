@@ -5,158 +5,46 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { RushBidService } from './rush-bid.service';
+import { RushBidService, rushBidView } from './rush-bid.service';
 import { sha256Hex } from '#domain/utils/token-hash';
 import type { RushSettingsService } from './rush-settings.service';
 import type { InviteService } from './invite.service';
-import type {
-  IRushBidRepository,
-  RushBidConfirmation,
-  RushBidTransition,
-} from '#domain/repositories/rush-bid.repository.interface';
+import type { BidPnm } from '#domain/repositories/rush-bid.repository.interface';
+import type { BidWelcomeService } from './bid-welcome.service';
+import {
+  CHAPTER,
+  FakeBids,
+  MEMBER,
+  NOW,
+  row,
+  seat,
+} from '#test/helpers/fake-rush-bids';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { IEmailProvider } from '#domain/adapters/email.interface';
-import type { RushCandidateRow } from '#domain/entities/rush-candidate.entity';
 
-const CHAPTER = 'ch-1';
-const MEMBER = 'member-1';
 const OFFICER = 'officer-1';
-const NOW = new Date('2026-11-24T15:00:00Z');
 const LATER = new Date('2026-11-26T15:00:00Z');
 const AFTER_EXPIRY = new Date('2026-12-02T15:00:00Z');
 
-function row(over: Partial<RushCandidateRow> = {}): RushCandidateRow {
-  return {
-    id: 'cand-1',
-    chapter_id: CHAPTER,
-    display_name: 'Jake Smith',
-    name_key: 'jake smith',
-    user_id: null,
-    stage: 'bid_ready',
-    closed_reason: null,
-    bid_status: 'none',
-    bid_state: 'none',
-    created_by: MEMBER,
-    created_at: '2026-11-01T00:00:00Z',
-    owner_id: null,
-    last_contact_on: null,
-    last_contact_by: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    bid_extended_at: null,
-    bid_extended_by: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by: null,
-    bid_answered_at: null,
-    bid_answered_by: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
-    ...over,
-  };
-}
-
-/**
- * The bid columns in memory, applying each transition's compare-and-set the
- * way `SupabaseRushBidRepository` writes it: the `from` states, an open bid
- * by `now`, and a recorded acceptance or none.
- */
-class FakeBids implements IRushBidRepository {
-  candidate: RushCandidateRow = row();
-  confirmation: RushBidConfirmation | null = null;
-
-  transition(
-    _id: string,
-    _chapter: string,
-    t: RushBidTransition,
-  ): Promise<RushCandidateRow | null> {
-    const c = this.candidate;
-    const open = c.bid_expires_at === null || c.bid_expires_at > t.now;
-    if (
-      !t.from.includes(c.bid_state) ||
-      (t.open && !open) ||
-      (t.recorded === true && c.bid_acceptance_recorded_at === null) ||
-      (t.recorded === false && c.bid_acceptance_recorded_at !== null)
-    ) {
-      return Promise.resolve(null);
-    }
-    const state = t.set.bid_state ?? c.bid_state;
-    this.candidate = {
-      ...c,
-      ...t.set,
-      bid_status:
-        state === 'extended' || state === 'accepted' ? 'extended' : 'none',
-    };
-    return Promise.resolve(this.candidate);
-  }
-
-  saveConfirmation(r: {
-    candidateId: string;
-    chapterId: string;
-    email: string | null;
-    tokenHash: string | null;
-  }): Promise<void> {
-    this.confirmation = {
-      candidate_id: r.candidateId,
-      chapter_id: r.chapterId,
-      email: r.email,
-      token_hash: r.tokenHash,
-      emailed_at: null,
-      created_at: NOW.toISOString(),
-    };
-    return Promise.resolve();
-  }
-
-  markConfirmationEmailed(_c: string, _ch: string, at: string): Promise<void> {
-    if (this.confirmation) this.confirmation.emailed_at = at;
-    return Promise.resolve();
-  }
-
-  setInviteSent(
-    _c: string,
-    _ch: string,
-    sent: boolean,
-  ): Promise<RushCandidateRow | null> {
-    if (this.candidate.bid_state !== 'accepted') return Promise.resolve(null);
-    this.candidate = { ...this.candidate, bid_invite_sent: sent };
-    return Promise.resolve(this.candidate);
-  }
-
-  findConfirmation(): Promise<RushBidConfirmation | null> {
-    return Promise.resolve(this.confirmation);
-  }
-
-  findConfirmationByTokenHash(
-    hash: string,
-  ): Promise<RushBidConfirmation | null> {
-    return Promise.resolve(
-      this.confirmation?.token_hash === hash ? this.confirmation : null,
-    );
-  }
-
-  deleteConfirmation(): Promise<void> {
-    this.confirmation = null;
-    return Promise.resolve();
-  }
-
-  candidatesWithConfirmationEmail(): Promise<Set<string>> {
-    return Promise.resolve(
-      new Set(
-        this.confirmation?.emailed_at ? [this.confirmation.candidate_id] : [],
-      ),
-    );
-  }
-}
-
 describe('RushBidService (#5973)', () => {
   let bids: FakeBids;
-  let email: { sendBidConfirmEmail: jest.Mock };
-  let invites: { createForAcceptedProspect: jest.Mock };
-  let settings: { bidExpiryDays: jest.Mock; newMemberRoleId: jest.Mock };
+  let email: {
+    sendBidConfirmEmail: jest.Mock;
+    sendBidEmail: jest.Mock;
+    sendInviteEmail: jest.Mock;
+  };
+  let invites: {
+    createSeatForAcceptedProspect: jest.Mock;
+    discardSeat: jest.Mock;
+  };
+  let settings: {
+    bidExpiryDays: jest.Mock;
+    newMemberRoleId: jest.Mock;
+    bidClass: jest.Mock;
+  };
+  let welcome: { postAcceptedCard: jest.Mock };
   let service: RushBidService;
   /** The recording officer's display name; '' is the real unset case. */
   let memberName: string;
@@ -164,12 +52,23 @@ describe('RushBidService (#5973)', () => {
   beforeEach(() => {
     memberName = 'Chris';
     bids = new FakeBids();
-    email = { sendBidConfirmEmail: jest.fn().mockResolvedValue(true) };
-    invites = { createForAcceptedProspect: jest.fn().mockResolvedValue(true) };
+    email = {
+      sendBidConfirmEmail: jest.fn().mockResolvedValue(true),
+      sendBidEmail: jest.fn().mockResolvedValue(true),
+      sendInviteEmail: jest.fn().mockResolvedValue(true),
+    };
+    invites = {
+      createSeatForAcceptedProspect: jest
+        .fn()
+        .mockImplementation(() => Promise.resolve(seat())),
+      discardSeat: jest.fn().mockResolvedValue(undefined),
+    };
     settings = {
       bidExpiryDays: jest.fn().mockResolvedValue(7),
       newMemberRoleId: jest.fn().mockResolvedValue('role-new-member'),
+      bidClass: jest.fn().mockResolvedValue(null),
     };
+    welcome = { postAcceptedCard: jest.fn().mockResolvedValue(undefined) };
     const pipelineRepo = {
       findCandidate: jest.fn(() => Promise.resolve(bids.candidate)),
     };
@@ -205,6 +104,7 @@ describe('RushBidService (#5973)', () => {
       settings as unknown as RushSettingsService,
       invites as unknown as InviteService,
       config as unknown as ConfigService,
+      welcome as unknown as BidWelcomeService,
     );
   });
 
@@ -331,7 +231,7 @@ describe('RushBidService (#5973)', () => {
       expect(url.search).toBe('');
       expect(bids.confirmation?.token_hash).toBe(sha256Hex(url.hash.slice(1)));
       expect(bids.confirmation?.emailed_at).toBe(LATER.toISOString());
-      expect(invites.createForAcceptedProspect).not.toHaveBeenCalled();
+      expect(invites.createSeatForAcceptedProspect).not.toHaveBeenCalled();
     });
 
     it('says not emailed, and keeps no sent mark, when the send fails', async () => {
@@ -430,7 +330,7 @@ describe('RushBidService (#5973)', () => {
   });
 
   describe('confirm', () => {
-    it('by rush:manage: accepted, and the PNM invited with the new-member role', async () => {
+    it('by rush:manage: accepted, and the PNM seated with the new-member role, emailing no invite (#6561)', async () => {
       await extended();
       await service.recordAcceptance(
         'cand-1',
@@ -446,20 +346,29 @@ describe('RushBidService (#5973)', () => {
         bid_answered_via: 'member',
         invite_sent: true,
       });
-      // Sent as from the confirmer first, then the recorder and extender:
+      // Made as from the confirmer first, then the recorder and extender:
       // the first the invite rules let invite into the role.
-      expect(invites.createForAcceptedProspect).toHaveBeenCalledWith({
+      expect(invites.createSeatForAcceptedProspect).toHaveBeenCalledWith({
         chapterId: CHAPTER,
-        senders: [OFFICER, MEMBER, MEMBER],
+        senders: [OFFICER, MEMBER],
         roleId: 'role-new-member',
         email: 'jake@rpi.edu',
+        reuse: null,
       });
-      // The email is gone once the bid is answered, and the invite noted.
+      // The seat is the only thing made: no second email (#6561).
+      expect(email.sendInviteEmail).not.toHaveBeenCalled();
+      // The email is gone once the bid is answered, and the seat noted.
       expect(bids.confirmation).toBeNull();
       expect(bids.candidate).toMatchObject({
         bid_status: 'extended',
         bid_invite_sent: true,
+        bid_invite_id: 'inv-seat',
       });
+      // The # Rush card goes up with the accepted bid.
+      expect(welcome.postAcceptedCard).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'cand-1', bid_state: 'accepted' }),
+        CHAPTER,
+      );
     });
 
     it('accepts and deletes the email even when the invite step throws', async () => {
@@ -484,7 +393,7 @@ describe('RushBidService (#5973)', () => {
       await service.recordAcceptance('cand-1', CHAPTER, MEMBER, null, LATER);
       const view = await service.confirm('cand-1', CHAPTER, OFFICER, LATER);
       expect(view).toMatchObject({ bid_state: 'accepted', invite_sent: false });
-      expect(invites.createForAcceptedProspect).not.toHaveBeenCalled();
+      expect(invites.createSeatForAcceptedProspect).not.toHaveBeenCalled();
     });
 
     it('is 409 with nothing recorded, and after the bid expired', async () => {
@@ -562,12 +471,14 @@ describe('RushBidService (#5973)', () => {
         bid_answered_via: 'pnm',
       });
       // No confirmer on the PNM's tap: the recorder, then the extender.
-      expect(invites.createForAcceptedProspect).toHaveBeenCalledWith(
+      expect(invites.createSeatForAcceptedProspect).toHaveBeenCalledWith(
         expect.objectContaining({
-          senders: [MEMBER, MEMBER],
+          senders: [MEMBER],
           email: 'jake@rpi.edu',
         }),
       );
+      // A paper yes goes straight to the seat: no invite email (#6561).
+      expect(email.sendInviteEmail).not.toHaveBeenCalled();
       // A second tap finds nothing.
       await expect(service.confirmByToken(token, LATER)).rejects.toBeInstanceOf(
         NotFoundException,
@@ -642,6 +553,239 @@ describe('RushBidService (#5973)', () => {
       await expect(
         service.rescind('cand-1', CHAPTER, OFFICER, '   ', LATER),
       ).rejects.toBeInstanceOf(BadRequestException);
+    });
+  });
+
+  // #6561 (Cutover 4.3): the bid link, the prospect's own answers, and the
+  // paper bid's "That wasn't me".
+  describe('the bid link at extend (#6561)', () => {
+    const PNM: BidPnm = {
+      id: 'pnm-1',
+      first_name: 'Leo',
+      last_name: 'Park',
+      preferred_name: null,
+      school_email: 'leo@state.edu',
+      email_verified_at: '2026-11-01T00:00:00Z',
+    };
+
+    it('emails the bid link to a verified rush email, keeping only its hash', async () => {
+      bids.candidate = row({ pnm_id: PNM.id, display_name: 'Leo Park' });
+      bids.pnms = [PNM];
+      settings.bidClass.mockResolvedValue({
+        id: 'class-spring',
+        name: 'Spring 2027',
+        position: 3,
+      });
+      const after = await service.extend('cand-1', CHAPTER, MEMBER, NOW);
+
+      expect(email.sendBidEmail).toHaveBeenCalledTimes(1);
+      const sent = email.sendBidEmail.mock.calls[0][0] as {
+        to: string;
+        bidUrl: string;
+        firstName: string | null;
+        className: string | null;
+        chapterName: string;
+        expiresAt: string | null;
+      };
+      expect(sent).toMatchObject({
+        to: 'leo@state.edu',
+        firstName: 'Leo',
+        className: 'Spring 2027',
+        chapterName: 'FIJI',
+        expiresAt: after.bid_expires_at,
+      });
+      const url = new URL(sent.bidUrl);
+      expect(url.origin + url.pathname).toBe('https://app.frapp.live/bid');
+      expect(url.search).toBe('');
+      const token = url.hash.slice(1);
+      expect(token.length).toBeGreaterThanOrEqual(43);
+      // Only the hash is kept, and the bid knows its class.
+      expect(bids.candidate.bid_token_hash).toBe(sha256Hex(token));
+      expect(JSON.stringify(bids.candidate)).not.toContain(token);
+      expect(bids.candidate.pledge_class_id).toBe('class-spring');
+    });
+
+    it('mints a new link on each extend', async () => {
+      await extended();
+      const first = bids.candidate.bid_token_hash;
+      bids.candidate = { ...bids.candidate, bid_state: 'expired' };
+      await service.extend('cand-1', CHAPTER, MEMBER, LATER);
+      expect(bids.candidate.bid_token_hash).not.toBe(first);
+      expect(bids.candidate.bid_token_hash).not.toBeNull();
+    });
+
+    it("emails no one when the prospect's address isn't verified", async () => {
+      bids.candidate = row({ pnm_id: PNM.id });
+      bids.pnms = [{ ...PNM, email_verified_at: null }];
+      await service.extend('cand-1', CHAPTER, MEMBER, NOW);
+      expect(email.sendBidEmail).not.toHaveBeenCalled();
+      expect(bids.candidate.bid_state).toBe('extended');
+    });
+
+    it("emails a linked account's address when there is no PNM", async () => {
+      bids.candidate = row({ user_id: 'linked-user' });
+      await service.extend('cand-1', CHAPTER, MEMBER, NOW);
+      expect(email.sendBidEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ to: 'linked@rpi.edu' }),
+      );
+    });
+
+    it('extends anyway when the email or the class read fails', async () => {
+      bids.candidate = row({ pnm_id: PNM.id });
+      bids.pnms = [PNM];
+      settings.bidClass.mockRejectedValue(new Error('down'));
+      email.sendBidEmail.mockRejectedValue(new Error('smtp down'));
+      await expect(
+        service.extend('cand-1', CHAPTER, MEMBER, NOW),
+      ).resolves.toMatchObject({
+        bid_state: 'extended',
+        pledge_class_id: null,
+      });
+    });
+  });
+
+  describe("the prospect's own no (#6561)", () => {
+    it('declines with a trimmed note, answered by the PNM', async () => {
+      await extended();
+      await service.declineByPnm(
+        bids.candidate,
+        CHAPTER,
+        '  Going with another house  ',
+        LATER,
+      );
+      expect(bids.candidate).toMatchObject({
+        bid_state: 'declined',
+        bid_answered_via: 'pnm',
+        bid_answered_by: null,
+        bid_decline_note: 'Going with another house',
+      });
+    });
+
+    it('refuses a note over 200 characters, changing nothing', async () => {
+      await extended();
+      await expect(
+        service.declineByPnm(bids.candidate, CHAPTER, 'x'.repeat(201), LATER),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(bids.candidate.bid_state).toBe('extended');
+    });
+
+    it('is 409 once the bid expired or was rescinded', async () => {
+      await extended();
+      await expect(
+        service.declineByPnm(bids.candidate, CHAPTER, null, AFTER_EXPIRY),
+      ).rejects.toThrow(new ConflictException('This bid has expired'));
+      await service.rescind('cand-1', CHAPTER, OFFICER, 'No', LATER);
+      await expect(
+        service.declineByPnm(bids.candidate, CHAPTER, null, LATER),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('shows the note in a view built for rush:manage only', async () => {
+      await extended();
+      await service.declineByPnm(bids.candidate, CHAPTER, 'Thanks', LATER);
+      const names = new Map<string, string>();
+      expect(rushBidView(bids.candidate, names, false, true)).toMatchObject({
+        bid_decline_note: 'Thanks',
+      });
+      expect(rushBidView(bids.candidate, names, false)).not.toHaveProperty(
+        'bid_decline_note',
+      );
+    });
+  });
+
+  describe("the prospect's own yes (#6561)", () => {
+    it('accepts with or without a recorded acceptance and seats them, announcing nothing', async () => {
+      await extended();
+      const { row: after, seat: saved } = await service.acceptByPnm(
+        bids.candidate,
+        CHAPTER,
+        'jake@rpi.edu',
+        LATER,
+      );
+      expect(after).toMatchObject({
+        bid_state: 'accepted',
+        bid_answered_via: 'pnm',
+        bid_invite_id: 'inv-seat',
+        bid_invite_sent: true,
+      });
+      expect(saved?.id).toBe('inv-seat');
+      expect(email.sendInviteEmail).not.toHaveBeenCalled();
+      // BidService posts the card once the class channel is there.
+      expect(welcome.postAcceptedCard).not.toHaveBeenCalled();
+    });
+
+    it("reuses the bid's own seat on a retry rather than minting another", async () => {
+      await extended();
+      await service.acceptByPnm(bids.candidate, CHAPTER, 'jake@rpi.edu', LATER);
+      invites.createSeatForAcceptedProspect.mockClear();
+      await service.ensureSeat(bids.candidate, CHAPTER, 'jake@rpi.edu');
+      expect(invites.createSeatForAcceptedProspect).toHaveBeenCalledWith(
+        expect.objectContaining({ reuse: 'inv-seat' }),
+      );
+      expect(invites.discardSeat).not.toHaveBeenCalled();
+    });
+
+    it('takes back its own seat when another try claimed one first', async () => {
+      await extended();
+      await service.acceptByPnm(bids.candidate, CHAPTER, 'jake@rpi.edu', LATER);
+      // A stale read that saw no seat yet mints a second one, loses the
+      // claim, discards it and answers the first.
+      const stale = { ...bids.candidate, bid_invite_id: null };
+      invites.createSeatForAcceptedProspect.mockImplementation(
+        (input: { reuse: string | null }) =>
+          Promise.resolve(seat(input.reuse ?? 'inv-second')),
+      );
+      const answered = await service.ensureSeat(stale, CHAPTER, 'jake@rpi.edu');
+      expect(invites.discardSeat).toHaveBeenCalledWith('inv-second');
+      expect(answered?.id).toBe('inv-seat');
+      expect(bids.candidate.bid_invite_id).toBe('inv-seat');
+    });
+  });
+
+  describe('"That wasn\'t me" (#6561)', () => {
+    async function recordedToken(): Promise<string> {
+      await extended();
+      await service.recordAcceptance(
+        'cand-1',
+        CHAPTER,
+        MEMBER,
+        'jake@rpi.edu',
+        LATER,
+      );
+      const sent = email.sendBidConfirmEmail.mock.calls[0][0] as {
+        confirmUrl: string;
+      };
+      return new URL(sent.confirmUrl).hash.slice(1);
+    }
+
+    it('clears the recorded acceptance, keeps the bid open and flags it', async () => {
+      const token = await recordedToken();
+      await expect(service.disownByToken(token, LATER)).resolves.toEqual({
+        status: 'disowned',
+        chapter_name: 'FIJI',
+      });
+      expect(bids.candidate).toMatchObject({
+        bid_state: 'extended',
+        bid_acceptance_recorded_at: null,
+        bid_acceptance_recorded_by: null,
+        bid_disowned_at: LATER.toISOString(),
+      });
+      expect(bids.confirmation).toBeNull();
+      expect(invites.createSeatForAcceptedProspect).not.toHaveBeenCalled();
+      // The flag reaches every view; the link stops working.
+      expect(rushBidView(bids.candidate, new Map(), false)).toMatchObject({
+        bid_disowned_at: LATER.toISOString(),
+      });
+      await expect(service.confirmByToken(token, LATER)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('is the same 404 for a token nobody was sent', async () => {
+      await recordedToken();
+      await expect(
+        service.disownByToken('y'.repeat(43), LATER),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

@@ -48,6 +48,8 @@ export * from "./backwork";
 // ── Backwork course names and nicknames (#3848) ──
 export * from "./backwork-courses";
 export * from "./beta-off-modules";
+// A yes to a bid, in the house (Cutover 4.3, #6561): its words.
+export * from "./bid-words";
 // A member's birthday (#4959): its rules, its words, and where it falls.
 export * from "./birthday";
 export * from "./channel-access-lists";

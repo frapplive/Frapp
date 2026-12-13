@@ -11,6 +11,17 @@ export interface IPledgeClassRepository {
   /** The chapter's list, oldest class first. */
   findByChapter(chapterId: string): Promise<PledgeClass[]>;
   findById(id: string, chapterId: string): Promise<PledgeClass | null>;
+  /** The class's own channel (#6561), or null when it has none yet. */
+  findChannelId(id: string, chapterId: string): Promise<string | null>;
+  /**
+   * Stores the class's channel only while it has none (#6561), so two first
+   * joins at once keep one. Whether this call's channel was stored.
+   */
+  setChannelIfUnset(
+    id: string,
+    chapterId: string,
+    channelId: string,
+  ): Promise<boolean>;
   /**
    * Resolves to `null` when the chapter already has a class of that name
    * (compared trimmed and case-insensitively by the unique index).

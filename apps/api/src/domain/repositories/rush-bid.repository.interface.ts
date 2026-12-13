@@ -2,6 +2,7 @@ import type {
   RushBidAnsweredVia,
   RushBidState,
   RushCandidateRow,
+  RushCandidateTableRow,
 } from '../entities/rush-candidate.entity';
 
 export const RUSH_BID_REPOSITORY = 'RUSH_BID_REPOSITORY';
@@ -42,7 +43,35 @@ export interface RushBidTransition {
     bid_answered_via?: RushBidAnsweredVia | null;
     bid_rescind_reason?: string | null;
     bid_invite_sent?: boolean | null;
+    bid_token_hash?: string | null;
+    bid_invite_id?: string | null;
+    pledge_class_id?: string | null;
+    bid_decline_note?: string | null;
+    bid_disowned_at?: string | null;
   };
+}
+
+/**
+ * The PNM a bid went to (`pnms`), as the bid page needs them (#6561): their
+ * names and their school address, which is the rush email only once verified.
+ */
+export interface BidPnm {
+  id: string;
+  first_name: string;
+  last_name: string;
+  preferred_name: string | null;
+  school_email: string;
+  email_verified_at: string | null;
+}
+
+/** How a class's bids stand (#6561): counts only, never names. */
+export interface ClassBidCounts {
+  /** Accepted. */
+  yes: number;
+  /** Extended and not past their day. */
+  out: number;
+  /** Expired, or extended past their day before the sweep caught it. */
+  expired: number;
 }
 
 /** The bid columns of `rush_candidates` and the pending confirmations (#5973). */
@@ -77,12 +106,46 @@ export interface IRushBidRepository {
     chapterId: string,
     at: string,
   ): Promise<void>;
-  /** Records whether an accepted bid's invite went out; the row after. */
-  setInviteSent(
+  /**
+   * Records an accepted bid's seat (#6561): its invite, and `bid_invite_sent`
+   * true when there is one, false when none could be made. With `previous`,
+   * only while the bid's seat is still that one (null: none yet), so two
+   * tries at once can't both claim a seat. The row after, or null when it
+   * lost.
+   */
+  setSeat(
     candidateId: string,
     chapterId: string,
-    sent: boolean,
+    inviteId: string | null,
+    previous?: string | null,
   ): Promise<RushCandidateRow | null>;
+  /**
+   * The bid a link's token opens (#6561), by its hash. Not chapter-keyed:
+   * the token is the prospect's credential and carries no chapter until it
+   * resolves one.
+   */
+  findByBidTokenHash(tokenHash: string): Promise<RushCandidateTableRow | null>;
+  /**
+   * Every chapter's bids to one prospect (#6561): candidates of these PNMs or
+   * linked to this account. Not chapter-keyed: the caller proved the address
+   * (`GET /v1/bids/mine`), and these are their own bids.
+   */
+  findForRecipient(
+    pnmIds: readonly string[],
+    userId: string,
+  ): Promise<RushCandidateTableRow[]>;
+  /** The candidate whose seat is this invite, or null (#6561). */
+  findBySeatInvite(inviteId: string): Promise<RushCandidateTableRow | null>;
+  /** One class's bids, counted (#6561); a null class counts the classless. */
+  countClassBids(
+    chapterId: string,
+    classId: string | null,
+    now: string,
+  ): Promise<ClassBidCounts>;
+  /** These PNMs, by id (#6561). */
+  findPnms(ids: readonly string[]): Promise<BidPnm[]>;
+  /** The live PNMs whose school address is this one and is verified (#6561). */
+  findVerifiedPnmIdsByEmail(email: string): Promise<string[]>;
   /** The chapter's candidates whose confirmation email went out. */
   candidatesWithConfirmationEmail(chapterId: string): Promise<Set<string>>;
 }

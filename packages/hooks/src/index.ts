@@ -172,6 +172,8 @@ export * from "./use-ask-post";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
 export * from "./use-backwork";
+// A yes to a bid, in the house (Cutover 4.3, #6561).
+export * from "./use-bids";
 export * from "./use-billing";
 export * from "./use-calendar-feed";
 export * from "./use-changed-conversations";

@@ -26,6 +26,7 @@ import {
   RUSH_STALE_DAYS_MAX,
   RUSH_BID_EXPIRY_DAYS_MAX,
   RUSH_BID_EXPIRY_DAYS_MIN,
+  RUSH_BID_DECLINE_NOTE_MAX,
   RUSH_BID_RESCIND_REASON_MAX,
   RUSH_BID_STATES,
   type RushBidState,
@@ -285,9 +286,27 @@ export class RushPipelineCandidateDto implements RushPipelineCandidate {
     type: Boolean,
     nullable: true,
     description:
-      'On an accepted bid: whether the PNM’s invite to join went out. Null on any other.',
+      'On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other.',
   })
   bid_invite_sent: boolean | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type.',
+  })
+  bid_disowned_at?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: RUSH_BID_DECLINE_NOTE_MAX,
+    description:
+      'The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else.',
+  })
+  bid_decline_note?: string | null;
 }
 
 export class RushPipelineDto implements RushPipeline {
@@ -529,9 +548,24 @@ export class RushSettingsDto implements RushSettings {
     format: 'uuid',
     nullable: true,
     description:
-      'Where an interest-form submission’s candidate card is posted. Null posts none.',
+      'Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none.',
   })
   card_channel_id: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The class a bid is extended into (#6561). Null means the chapter’s newest class, or none when it keeps no classes. Always sent; optional in the contract for older builds.',
+  })
+  new_member_class_id?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the bid-night screen is on (#6561): counts only, never names. On by default. Always sent; optional in the contract for older builds.',
+  })
+  bid_night_screen?: boolean;
 }
 
 /** A settings save: each field it names is written; one left out is kept. */
@@ -600,6 +634,24 @@ export class SaveRushSettingsDto implements RushSettingsPatch {
   @IsOptional()
   @IsUUID()
   card_channel_id?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The class a bid is extended into; one of this chapter’s classes. Null means the newest.',
+  })
+  @IsOptional()
+  @IsUUID()
+  new_member_class_id?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Turn the bid-night screen on or off.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  bid_night_screen?: boolean;
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -815,13 +867,31 @@ export class RushBidDto implements RushBidResult {
     type: Boolean,
     nullable: true,
     description:
-      'On an accepted bid: whether the PNM’s invite to join went out. Null on any other.',
+      'On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other.',
   })
   bid_invite_sent: boolean | null;
 
   @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
     description:
-      'On a confirmation: whether the accepted PNM’s invite went out to the email kept for it.',
+      'When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type.',
+  })
+  bid_disowned_at?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: RUSH_BID_DECLINE_NOTE_MAX,
+    description:
+      'The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else.',
+  })
+  bid_decline_note?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'On a confirmation: whether the accepted PNM’s seat was saved (#6561). No invite email goes out.',
   })
   invite_sent?: boolean;
 }
@@ -875,7 +945,16 @@ export class RushBidConfirmationPreviewDto implements RushBidConfirmationPreview
 
   @ApiPropertyOptional({
     description:
-      'On the tap that confirmed it: whether the invite to join went out.',
+      'On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out.',
   })
   invite_sent?: boolean;
+}
+
+/** `POST /v1/rush/bid-confirmations/disown`: "That wasn't me" (#6561). */
+export class RushBidDisownResultDto {
+  @ApiProperty({ enum: ['disowned'] })
+  status: 'disowned';
+
+  @ApiProperty()
+  chapter_name: string;
 }

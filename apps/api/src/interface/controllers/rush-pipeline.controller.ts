@@ -107,9 +107,17 @@ export class RushPipelineController {
     // Marks the rejection handled if a read below fails first; the service
     // still awaits it and sees the rejection.
     canViewResults.catch(() => undefined);
+    // The decline notes prospects leave are the chair's alone (#6561).
+    const canManage = this.rbacService.memberHasAnyPermission(
+      chapterId,
+      userId,
+      [SystemPermissions.RUSH_MANAGE],
+    );
+    canManage.catch(() => undefined);
     return this.pipelineService.getPipeline(chapterId, {
       id: userId,
       canViewResults,
+      canManage,
     });
   }
 

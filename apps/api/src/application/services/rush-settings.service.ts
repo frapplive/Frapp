@@ -26,6 +26,10 @@ import { CHAT_CHANNEL_REPOSITORY } from '#domain/repositories/chat.repository.in
 import type { IChatChannelRepository } from '#domain/repositories/chat.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
+import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
+import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
+import type { ChatChannel } from '#domain/entities/chat.entity';
+import type { PledgeClass } from '#domain/entities/pledge-class.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type {
   RushSettings,
@@ -61,6 +65,8 @@ export class RushSettingsService {
     @Inject(CHAT_CHANNEL_REPOSITORY)
     private readonly channelRepo: IChatChannelRepository,
     @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
+    @Inject(PLEDGE_CLASS_REPOSITORY)
+    private readonly pledgeClassRepo: IPledgeClassRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly rbac: RbacService,
     private readonly inviteService: InviteService,
@@ -154,6 +160,19 @@ export class RushSettingsService {
       }
       write.card_channel_id = patch.card_channel_id;
     }
+    if (patch.new_member_class_id !== undefined) {
+      if (patch.new_member_class_id !== null) {
+        const found = await this.pledgeClassRepo.findById(
+          patch.new_member_class_id,
+          chapterId,
+        );
+        if (!found) throw new NotFoundException('Class not found');
+      }
+      write.new_member_class_id = patch.new_member_class_id;
+    }
+    if (patch.bid_night_screen !== undefined) {
+      write.bid_night_screen = patch.bid_night_screen;
+    }
     if (Object.keys(write).length === 0) return this.get(chapterId);
     const row = await this.pipelineRepo.saveSettings(chapterId, write);
     return this.view(chapterId, row);
@@ -169,6 +188,61 @@ export class RushSettingsService {
     return (
       row?.new_member_role_id ?? (await this.defaultNewMemberRoleId(chapterId))
     );
+  }
+
+  /**
+   * The class a bid is extended into (#6561): the one picked, else the
+   * chapter's newest (the end of its list), else none.
+   */
+  async bidClass(chapterId: string): Promise<PledgeClass | null> {
+    const [row, classes] = await Promise.all([
+      this.pipelineRepo.findSettings(chapterId),
+      this.pledgeClassRepo.findByChapter(chapterId),
+    ]);
+    const picked = row?.new_member_class_id ?? null;
+    if (picked) {
+      const found = classes.find((klass) => klass.id === picked);
+      if (found) return found;
+    }
+    return classes.reduce<PledgeClass | null>(
+      (newest, klass) =>
+        newest === null || klass.position >= newest.position ? klass : newest,
+      null,
+    );
+  }
+
+  /** Whether the bid-night screen is on (#6561); on with no row. */
+  async bidNightScreen(chapterId: string): Promise<boolean> {
+    const row = await this.pipelineRepo.findSettings(chapterId);
+    return row?.bid_night_screen ?? true;
+  }
+
+  /**
+   * The card channel, when it is still one only recruitment reads (#6561):
+   * the rule {@link save} checks when it is picked, checked again at every
+   * post, since roles and lists change after. Null when there is none or it
+   * no longer passes, and nothing is posted. With it, who reads it, so the
+   * caller posts as one of them.
+   */
+  async postableCardChannel(
+    chapterId: string,
+  ): Promise<{ channel: ChatChannel; readerIds: string[] } | null> {
+    const row = await this.pipelineRepo.findSettings(chapterId);
+    const channelId = row?.card_channel_id ?? null;
+    if (!channelId) return null;
+    const channel = await this.channelRepo.findById(channelId, chapterId);
+    if (
+      !channel ||
+      channel.archived_at !== null ||
+      channel.type === 'DM' ||
+      channel.type === 'GROUP_DM'
+    ) {
+      return null;
+    }
+    const readers = await this.channelAccess.channelReaders(channel, chapterId);
+    return readers.every((reader) => canViewRush(reader.permissions))
+      ? { channel, readerIds: readers.map((reader) => reader.user_id) }
+      : null;
   }
 
   /** How long a bid stays open, from the settings row alone. */
@@ -198,6 +272,8 @@ export class RushSettingsService {
       contacts_role_id: roleId,
       contacts_role_skipped: skipped,
       card_channel_id: row?.card_channel_id ?? null,
+      new_member_class_id: row?.new_member_class_id ?? null,
+      bid_night_screen: row?.bid_night_screen ?? true,
     };
   }
 

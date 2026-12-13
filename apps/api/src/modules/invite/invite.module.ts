@@ -5,6 +5,10 @@ import { InviteController } from '../../interface/controllers/invite.controller'
 import { AuthSyncInterceptor } from '../../interface/interceptors/auth-sync.interceptor';
 import { SupabaseInviteRepository } from '../../infrastructure/supabase/repositories/supabase-invite.repository';
 import { INVITE_REPOSITORY } from '#domain/repositories/invite.repository.interface';
+import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
+import { SupabaseRushBidRepository } from '../../infrastructure/supabase/repositories/supabase-rush-bid.repository';
+import { PLEDGE_CLASS_REPOSITORY } from '#domain/repositories/pledge-class.repository.interface';
+import { SupabasePledgeClassRepository } from '../../infrastructure/supabase/repositories/supabase-pledge-class.repository';
 import { ChapterModule } from '../chapter/chapter.module';
 import { AuthModule } from '../auth/auth.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -36,6 +40,12 @@ import { SchoolModule } from '../school/school.module';
     InviteFunnelService,
     AuthSyncInterceptor,
     { provide: INVITE_REPOSITORY, useClass: SupabaseInviteRepository },
+    // A bid's seat redeemed joins the bid's class (#6561).
+    { provide: RUSH_BID_REPOSITORY, useClass: SupabaseRushBidRepository },
+    {
+      provide: PLEDGE_CLASS_REPOSITORY,
+      useClass: SupabasePledgeClassRepository,
+    },
   ],
   // MemberController announces a join once the member finishes onboarding
   // (#5627). InviteCardModule serves the public card and its funnel (#6560),
