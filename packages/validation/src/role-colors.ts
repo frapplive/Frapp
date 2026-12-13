@@ -493,6 +493,8 @@ export function commitRoleColorHex(
   text: string,
   shown: string | null,
 ): RoleColorPick | "invalid" | null {
+  // Leaving the field without typing anything changes nothing.
+  if (text.trim() === "") return null;
   if (shown !== null && text.trim().toUpperCase() === shown.toUpperCase()) {
     return null;
   }

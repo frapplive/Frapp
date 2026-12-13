@@ -23,6 +23,15 @@ const state = vi.hoisted(() => ({
   accept: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
@@ -87,6 +96,7 @@ function weekly(): TaskRowModel {
 beforeEach(() => {
   forgetCreateDrafts();
   state.updateTask.mockClear();
+  pointWords.current = { point: "point", points: "points" };
   state.accept.mockClear();
 });
 afterEach(cleanup);
@@ -128,6 +138,27 @@ describe("a task's Edit", () => {
     );
     expect(onClose).toHaveBeenCalled();
     expect(state.updateTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("the chapter's word for points (#7551)", () => {
+  it("names the Points field and its refusal in the chapter's word", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    const user = userEvent.setup();
+    render(<EditTaskPane task={weekly()} onClose={vi.fn()} />);
+    const field = screen.getByRole("textbox", { name: "Merits" });
+    expect(screen.queryByRole("textbox", { name: "Points" })).toBeNull();
+    await user.type(field, "lots");
+    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    expect(
+      await screen.findByText(/^Merits must be a whole number/),
+    ).toBeDefined();
+    expect(state.updateTask).not.toHaveBeenCalled();
+  });
+
+  it("reads Points for a chapter that kept the default word", () => {
+    render(<EditTaskPane task={weekly()} onClose={vi.fn()} />);
+    expect(screen.getByRole("textbox", { name: "Points" })).toBeDefined();
   });
 });
 

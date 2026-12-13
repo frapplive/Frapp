@@ -31,6 +31,7 @@ import {
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /** One symbol per kind of read, as today's web and the phone draw them. */
 const KIND_ICONS: Record<AskStepKind, LucideIcon> = {
@@ -66,10 +67,11 @@ export function AskSteps({
 }: {
   turn: AskThinkingTurn & { steps?: readonly AskWorkStep[] | undefined };
 }) {
+  const pointWords = usePointWords();
   const [open, setOpen] = useState(false);
   const line = askThinkingLine(turn);
   if (!line) return null;
-  const rows = askReadRows(turn.steps ?? []);
+  const rows = askReadRows(turn.steps ?? [], pointWords);
   const words = (
     <>
       {line.thinking ? (

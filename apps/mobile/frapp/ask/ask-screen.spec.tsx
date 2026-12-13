@@ -31,6 +31,15 @@ const state = vi.hoisted(() => ({
   copied: [] as string[],
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

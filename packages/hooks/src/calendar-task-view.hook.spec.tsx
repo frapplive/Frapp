@@ -16,6 +16,9 @@ const state = vi.hoisted(() => ({
   meetingsCalls: [] as unknown[],
 }));
 
+vi.mock("./use-point-words", () => ({
+  usePointWords: () => ({ point: "point", points: "points" }),
+}));
 vi.mock("./use-ai-suggestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-ai-suggestions")>()),
   useAiSuggestions: (options: unknown) => {

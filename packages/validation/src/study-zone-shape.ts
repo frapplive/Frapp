@@ -10,6 +10,12 @@
  * other, and the API calls it rather than trusting a polygon a client drew.
  */
 
+import {
+  DEFAULT_POINT_WORDS,
+  pointsCountOf,
+  type PointWords,
+} from "./point-words";
+
 export type ZonePoint = { lat: number; lng: number };
 
 export type ZoneCircle = {
@@ -144,15 +150,18 @@ export function metersToFeet(meters: number): number {
  * A rule the row does not carry drops out of the line rather than printing a
  * default (page grammar, "An absent value is absent").
  */
-export function studyZoneRulesLine(zone: {
-  points_per_interval?: number | null;
-  minutes_per_point?: number | null;
-  min_session_minutes?: number | null;
-}): string {
+export function studyZoneRulesLine(
+  zone: {
+    points_per_interval?: number | null;
+    minutes_per_point?: number | null;
+    min_session_minutes?: number | null;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   const points = zone.points_per_interval;
   const minutes = zone.minutes_per_point;
-  const amount =
-    points != null ? `${points} ${points === 1 ? "point" : "points"}` : null;
+  // In the chapter's own word (#7551): "2 merits an hour".
+  const amount = points != null ? pointsCountOf(points, words) : null;
   const rate =
     amount && minutes != null
       ? minutes === 60

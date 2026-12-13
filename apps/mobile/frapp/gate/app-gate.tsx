@@ -28,6 +28,7 @@ import { size, space } from "../theme";
 import { Button } from "../ui/button";
 import { ErrorCard } from "../ui/states";
 import { GateFrame } from "./gate-frame";
+import { useRolePreview } from "@/lib/role-preview-store";
 
 /**
  * Where an account the new tree will not show a page to is taken. Joining
@@ -69,6 +70,9 @@ export function AppGate({ children }: { children: ReactNode }) {
   const legal = useLegalAcceptance();
   const permissions = useMyPermissions();
   const current = useCurrentChapter();
+  // An officer viewing as a role that holds nothing is looking, not locked
+  // out (web's gate passes the same).
+  const previewingRole = useRolePreview() !== null;
 
   const kind = current.data
     ? isTenantKind((current.data as { kind?: unknown }).kind)
@@ -95,6 +99,7 @@ export function AppGate({ children }: { children: ReactNode }) {
     outsideSpace:
       kind === "council" &&
       CHAPTER_ONLY_PATHS.some((route) => isUnderRoute(pathname, route)),
+    previewingRole,
   });
 
   const leavesTo = LEAVES_TO[verdict];

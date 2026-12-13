@@ -4,6 +4,9 @@
  * End confirm) come from `useStudySession` and `@repo/hooks/study/`, so the
  * two phones word a session the same way until today's screen is deleted.
  */
+import type { PointWords } from "@repo/validation";
+
+/** Each line that names points takes the chapter's own word (#7551). */
 export const STUDY_WORDS = {
   start: "Start studying",
   starting: "Starting…",
@@ -18,7 +21,8 @@ export const STUDY_WORDS = {
   insideZone: "Inside the zone",
   paused: "Paused",
   credited: "of credited study time",
-  stale: "Location unconfirmed · closes without points after 10 minutes",
+  stale: (words: PointWords) =>
+    `Location unconfirmed · closes without ${words.points} after 10 minutes`,
   focusTimer: "Focus timer",
   focusOff: "25 minutes of focus, then a short break",
   keepScreenOn: "Keep screen on",
@@ -26,8 +30,8 @@ export const STUDY_WORDS = {
   end: "End session",
   ending: "Ending…",
   primerTitle: "Location check",
-  primerBody:
-    "Frapp confirms you're in the study zone when you start, and again every five minutes while you study. That check is what turns your time into chapter points.",
+  primerBody: (words: PointWords) =>
+    `Frapp confirms you're in the study zone when you start, and again every five minutes while you study. That check is what turns your time into chapter ${words.points}.`,
   primerForeground:
     "Location is read only while Frapp is open, never in the background.",
   primerStored: "Nothing is stored beyond the zone check itself.",

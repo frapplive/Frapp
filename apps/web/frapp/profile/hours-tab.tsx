@@ -46,6 +46,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { useLogHours } from "./log-hours-dialog";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * Your Profile's Hours tab (#6454 step 3D6, #7438; R9bHours, R15Profile):
@@ -85,6 +86,7 @@ export function HoursTab({
   /** Called once the asked-for form is open, to drop the mark. */
   onLogOpened?: () => void;
 }) {
+  const words = usePointWords();
   const standing = useActivityStanding();
   const viewerId = useViewerUserId();
   const entriesQuery = useServiceEntries(viewerId ?? undefined, undefined, {
@@ -188,6 +190,8 @@ export function HoursTab({
               session.geofenceId
                 ? (zoneNames.get(session.geofenceId) ?? null)
                 : null,
+              new Date(),
+              words,
             );
             return (
               <Row

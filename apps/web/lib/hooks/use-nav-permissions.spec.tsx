@@ -27,9 +27,12 @@ vi.mock("@/lib/shell-cache/shell-cache-sync", () => ({
   useShellCached: () => state.kept,
 }));
 vi.mock("@/lib/stores/role-preview-store", () => ({
-  activePreview: (preview: unknown) => preview,
   useRolePreviewStore: (selector: (s: { preview: unknown }) => unknown) =>
-    selector({ preview: state.preview ? { roleId: "r-1" } : null }),
+    selector({
+      preview: state.preview
+        ? { roleId: "r-1", chapterId: state.chapterId }
+        : null,
+    }),
 }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),

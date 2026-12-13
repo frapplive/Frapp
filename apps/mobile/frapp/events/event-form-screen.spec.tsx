@@ -20,6 +20,15 @@ const state = vi.hoisted(() => ({
   target: null as unknown,
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
   useShowsInOptions: () => [
@@ -204,6 +213,8 @@ describe("New event and Edit on the phone", () => {
   const create_ = () => named(EVENT_FORM_LABELS.create)!;
 
   it("draws the board's rows in its order, under Cancel, the title and Create", async () => {
+    // A chapter that says "merits" (#7551) reads its word on the row.
+    pointWords.current = { point: "merit", points: "merits" };
     await drawNew();
     const text = screenText(tree!);
     expect(text).toContain(EVENT_FORM_LABELS.newTitle);
@@ -215,12 +226,14 @@ describe("New event and Edit on the phone", () => {
       EVENT_FORM_LABELS.where,
       EVENT_FORM_LABELS.who,
       EVENT_FORM_LABELS.required,
-      EVENT_FORM_LABELS.points,
+      "Merits for coming",
       EVENT_FORM_LABELS.details,
       EVENT_FORM_LABELS.moreOptions,
     ].map((words) => text.indexOf(words));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).not.toContain("Points for coming");
+    pointWords.current = { point: "point", points: "points" };
   });
 
   it("keeps Create greyed until there is a name and a time", async () => {

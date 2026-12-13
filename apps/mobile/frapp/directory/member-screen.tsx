@@ -34,8 +34,8 @@ import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
   ADJUST_WORDS,
   POINTS_LEDGER_WORDS,
-  usePointWords,
 } from "@repo/hooks/points-tools";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import { messageRowDescription } from "@repo/chat-core/message-member";
 import { useChapterModules } from "../chat/chapter-modules";
@@ -246,6 +246,7 @@ function MemberBody({
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
 }) {
+  const words = usePointWords();
   const router = useRouter();
   const faces = useMemberDisplayNames();
   const userId = member.user_id;
@@ -380,7 +381,7 @@ function MemberBody({
       {body.points ? (
         <Group>
           <View style={styles.fact}>
-            <Text style={styles.pointsLabel}>{WORDS.points}</Text>
+            <Text style={styles.pointsLabel}>{WORDS.points(words)}</Text>
             <Text style={styles.pointsValue}>{body.points}</Text>
           </View>
         </Group>
@@ -429,17 +430,17 @@ function PointsHistory({
       ) : null}
       {read.isError && read.data === undefined ? (
         <ErrorCard
-          title={PROFILE_RECORDS_WORDS.theirPointsFailed}
+          title={PROFILE_RECORDS_WORDS.theirPointsFailed(words)}
           error={read.error}
           onRetry={() => void read.refetch()}
           retrying={read.isFetching}
         />
       ) : read.data === undefined ? (
-        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading}>
+        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading(words)}>
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : lines.length === 0 ? (
-        <EmptyLine line={PROFILE_RECORDS_WORDS.noPoints} />
+        <EmptyLine line={PROFILE_RECORDS_WORDS.noPoints(words)} />
       ) : (
         <Group>
           {lines.map((line) => (

@@ -29,6 +29,15 @@ const state = vi.hoisted(() => ({
   proofUrl: vi.fn(),
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
@@ -90,6 +99,7 @@ beforeEach(() => {
   state.remove.mockReset();
   state.proofUrl.mockReset();
   dropAllKeptDrafts();
+  pointWords.current = { point: "point", points: "points" };
 });
 afterEach(cleanup);
 
@@ -201,6 +211,46 @@ describe("Points", () => {
     ).toBeTruthy();
     expect(within(rows[0]!).getByText("+10")).toBeTruthy();
     expect(within(rows[1]!).getByText("-5")).toBeTruthy();
+  });
+});
+
+describe("the chapter's word for points (#7551)", () => {
+  it("names the tab, the total and a study row's no-credit in it", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    state.sessions = [
+      {
+        id: "early",
+        geofence_id: null,
+        status: "EXPIRED",
+        start_time: "2026-12-08T12:00:00Z",
+        end_time: "2026-12-08T12:40:00Z",
+        last_heartbeat_at: "2026-12-08T12:40:00Z",
+        paused_at: null,
+        total_foreground_minutes: 40,
+        points_awarded: false,
+      },
+    ];
+    const user = userEvent.setup();
+    open();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "About",
+      "Merits",
+      "Hours",
+    ]);
+    await user.click(screen.getByRole("tab", { name: "Merits" }));
+    expect(screen.getByText("164")).toBeTruthy();
+    expect(screen.getByText("merits")).toBeTruthy();
+    expect(screen.queryByText("points")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("tab", { name: /^Study/ }));
+    const list = screen.getByRole("list", { name: "Study" });
+    expect(
+      within(list)
+        .getByRole("button", { name: /^Ended early/ })
+        .getAttribute("aria-label"),
+    ).toBe(
+      "Ended early. No merits · You left the study zone, or the app stopped reporting",
+    );
   });
 });
 

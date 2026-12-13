@@ -3,6 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import type { AskSource, AskWorkStep } from "@repo/validation";
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", async () => ({
   useChapterAccent: () => null,

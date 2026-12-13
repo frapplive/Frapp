@@ -8,6 +8,7 @@ import {
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * Your Profile's Points tab (#6454 step 3D6, #7438; R9bRecord): your points
@@ -21,7 +22,8 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 export function PointsTab() {
   const points = useMyPoints("semester");
   const standing = useActivityStanding();
-  const record = pointsRecord(points.data);
+  const words = usePointWords();
+  const record = pointsRecord(points.data, new Date(), words);
   const place = standing.data?.points
     ? standingPlace(standing.data.points)
     : null;
@@ -29,7 +31,7 @@ export function PointsTab() {
   if (points.isError && points.data === undefined) {
     return (
       <ErrorCard
-        title={WORDS.pointsFailed}
+        title={WORDS.pointsFailed(words)}
         error={points.error}
         onRetry={() => void points.refetch()}
         retrying={points.isFetching}
@@ -38,7 +40,7 @@ export function PointsTab() {
   }
   if (record.balance === null) {
     return (
-      <Skeleton label={WORDS.loadingPoints}>
+      <Skeleton label={WORDS.loadingPoints(words)}>
         <SkeletonRow lead="none" />
         <SkeletonRow lead="none" />
       </Skeleton>
@@ -53,7 +55,7 @@ export function PointsTab() {
             {record.balance.toLocaleString("en-US")}
           </span>
           <span className="fr:text-label fr:text-text-muted">
-            {WORDS.pointsUnit(record.balance)}
+            {WORDS.pointsUnit(record.balance, words)}
           </span>
         </p>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
@@ -72,7 +74,7 @@ export function PointsTab() {
           count={record.lines.length > 0 ? record.lines.length : undefined}
         />
         {record.lines.length === 0 ? (
-          <EmptyLine>{WORDS.noPoints}</EmptyLine>
+          <EmptyLine>{WORDS.noPoints(words)}</EmptyLine>
         ) : (
           <Group aria-label={WORDS.history}>
             {record.lines.map((line) => (

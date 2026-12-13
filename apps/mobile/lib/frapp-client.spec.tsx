@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import React from "react";
-import { render } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockState = vi.hoisted(() => ({
@@ -37,8 +37,11 @@ vi.mock("./use-is-api-authenticated", () => ({
   useIsApiAuthenticated: () => false,
 }));
 
+const middleware = vi.hoisted(() => ({
+  use: vi.fn(),
+}));
 vi.mock("@repo/api-sdk", () => ({
-  createFrappClient: vi.fn(() => ({ __client: true })),
+  createFrappClient: vi.fn(() => ({ __client: true, use: middleware.use })),
 }));
 
 vi.mock("@repo/hooks", async () => ({
@@ -57,6 +60,20 @@ vi.mock("@repo/hooks", async () => ({
   ),
   EventHueProvider: ({ children }: { children: React.ReactNode }) => (
     <>{children}</>
+  ),
+  PermissionPreviewProvider: ({
+    permissions,
+    children,
+  }: {
+    permissions: readonly string[] | null;
+    children: React.ReactNode;
+  }) => (
+    <div
+      data-testid="permission-preview"
+      data-permissions={permissions === null ? "none" : permissions.join(",")}
+    >
+      {children}
+    </div>
   ),
   // The Ask conversation it holds is `use-ask.spec.tsx`'s; here it has to
   // be over the whole app, and to be told whose it is.
@@ -84,6 +101,7 @@ import {
 import { useMemberAvatarPaint } from "@repo/hooks/member-avatar-paint";
 import { memberAvatarTint } from "@repo/theme/member-avatar-tint";
 import { readAuthToken } from "./auth-token";
+import { rolePreviewStore } from "./role-preview-store";
 import { FrappProvider } from "./frapp-client";
 import { queryClient } from "./query-client";
 
@@ -277,5 +295,67 @@ describe("FrappProvider — chapter-switch cache drop", () => {
     );
 
     expect(cachedRows()).toBeUndefined();
+  });
+});
+
+describe("FrappProvider — View as a role on the phone (#7552)", () => {
+  const PREVIEW = {
+    chapterId: "c1",
+    roleId: "r-rec",
+    roleName: "Recruitment Chair",
+    permissions: ["members:view"],
+    returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
+  };
+  type Refuser = {
+    onRequest: (options: { request: Request }) => Response | undefined;
+  };
+  const refuser = () => middleware.use.mock.calls.at(-1)![0] as Refuser;
+  const API = "http://localhost:3001";
+
+  beforeEach(() => {
+    rolePreviewStore.stop();
+    middleware.use.mockClear();
+  });
+
+  it("refuses a write while a preview runs, with web's bookkeeping let through", async () => {
+    renderAt("c1");
+    const write = () => new Request(`${API}/v1/events`, { method: "POST" });
+    expect(refuser().onRequest({ request: write() })).toBeUndefined();
+
+    rolePreviewStore.start(PREVIEW);
+    const refused = refuser().onRequest({ request: write() });
+    expect(refused?.status).toBe(403);
+    expect(await refused?.json()).toMatchObject({
+      code: "client.role_preview",
+    });
+    expect(
+      refuser().onRequest({
+        request: new Request(`${API}/v1/channels/a/read`, { method: "POST" }),
+      }),
+    ).toBeUndefined();
+    expect(
+      refuser().onRequest({ request: new Request(`${API}/v1/events`) }),
+    ).toBeUndefined();
+  });
+
+  it("hands screens the role's permissions while it runs", () => {
+    const view = renderAt("c1");
+    const provided = () =>
+      view.getByTestId("permission-preview").getAttribute("data-permissions");
+    expect(provided()).toBe("none");
+    act(() => rolePreviewStore.start(PREVIEW));
+    expect(provided()).toBe("members:view");
+  });
+
+  it("ends the preview when the chapter changes", () => {
+    const view = renderAt("c1");
+    act(() => rolePreviewStore.start(PREVIEW));
+    mockState.chapterId = "c2";
+    view.rerender(
+      <FrappProvider>
+        <div />
+      </FrappProvider>,
+    );
+    expect(rolePreviewStore.get()).toBeNull();
   });
 });

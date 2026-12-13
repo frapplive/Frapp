@@ -15,6 +15,7 @@ import { Button } from "../../ui/button";
 import { PickerList, type PickerOption } from "../../ui/picker";
 import { Sheet } from "../../ui/sheet";
 import { STUDY_WORDS } from "./study-words";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * The zone picker: the picker sheet every pick-one uses (rulebook § 9),
@@ -37,12 +38,13 @@ export function ZoneSheet({
   onPick: (zoneId: string) => void;
   onClose: () => void;
 }) {
+  const words = usePointWords();
   const options: PickerOption<string>[] = sortByProximity(
     [...zones],
     proximity,
   ).map((zone) => {
     const where = proximity?.get(zone.id) ?? null;
-    const reward = zoneRewardCopy(zone);
+    const reward = zoneRewardCopy(zone, words);
     return {
       value: zone.id,
       label: zone.name,
@@ -85,11 +87,12 @@ export function PrimerSheet({
   onAllow: () => void;
   onClose: () => void;
 }) {
+  const words = usePointWords();
   const settingsPath = locationSettingsPath();
   return (
     <Sheet open={open} onClose={onClose} title={STUDY_WORDS.primerTitle}>
       <View style={styles.body}>
-        <Text style={styles.copy}>{STUDY_WORDS.primerBody}</Text>
+        <Text style={styles.copy}>{STUDY_WORDS.primerBody(words)}</Text>
         <View style={styles.points}>
           <Text style={styles.point}>{STUDY_WORDS.primerForeground}</Text>
           <Text style={styles.point}>{STUDY_WORDS.primerStored}</Text>

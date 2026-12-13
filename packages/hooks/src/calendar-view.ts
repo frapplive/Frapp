@@ -19,6 +19,7 @@ import {
   parseInstant,
 } from "@repo/formatting";
 import {
+  DEFAULT_POINT_WORDS,
   EVENT_ALL_DAY_LABEL,
   attendanceFieldsOf,
   eventIsDated,
@@ -28,6 +29,7 @@ import {
   type EventAttendanceFields,
   type EventTimingFields,
   type EventTypeColorKey,
+  type PointWords,
   type StatusSymbolName,
 } from "@repo/validation";
 import {
@@ -52,6 +54,7 @@ import { useActiveChapterId } from "./use-frapp-client";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { useTasks } from "./use-tasks";
 import { useViewerUserId } from "./use-user";
+import { usePointWords } from "./use-point-words";
 
 /**
  * The new Calendar's Schedule and Month (#7002, #7003; boards R2Schedule,
@@ -371,6 +374,8 @@ export interface CalendarScheduleInput {
    * its time and place (R7Phones, {@link scheduleMinutesLines}).
    */
   minutesLines?: ReadonlyMap<string, string>;
+  /** The chapter's word for points, on an event's line (#7551). */
+  words?: PointWords;
   now: Date;
 }
 
@@ -413,11 +418,15 @@ function dayHeading(day: string, now: Date): { heading: string; date: string } {
   };
 }
 
-function eventMeta(event: CalendarEvent, now: Date): string {
+function eventMeta(
+  event: CalendarEvent,
+  now: Date,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   return [
     formatEventRowTime(event, now),
     event.location,
-    event.point_value ? formatPoints(event.point_value) : null,
+    event.point_value ? formatPoints(event.point_value, words) : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -485,7 +494,10 @@ function stillOpen(task: CalendarTask): boolean {
 function eventRow(
   event: CalendarEvent,
   colors: Map<string, EventTypeColorKey | null>,
-  input: Pick<CalendarScheduleInput, "required" | "now" | "minutesLines">,
+  input: Pick<
+    CalendarScheduleInput,
+    "required" | "now" | "minutesLines" | "words"
+  >,
   mark: RequiredMark | null,
   day: string,
 ): ScheduleRow {
@@ -503,7 +515,7 @@ function eventRow(
         ? [formatContinuingRowTime(event, input.now), event.location]
             .filter(Boolean)
             .join(" · ")
-        : eventMeta(event, input.now),
+        : eventMeta(event, input.now, input.words),
     color: event.event_type_id
       ? (colors.get(event.event_type_id) ?? null)
       : null,
@@ -567,7 +579,10 @@ function rowsOfDay(
   day: string,
   parts: DayParts,
   colors: Map<string, EventTypeColorKey | null>,
-  input: Pick<CalendarScheduleInput, "required" | "now" | "minutesLines">,
+  input: Pick<
+    CalendarScheduleInput,
+    "required" | "now" | "minutesLines" | "words"
+  >,
 ): ScheduleRow[] {
   const events = parts.events.get(day) ?? [];
   const tasks = [...(parts.tasks.get(day) ?? [])].sort(
@@ -827,6 +842,9 @@ export function useCalendarData(
   );
   const birthdays = useCalendarBirthdays(anchor);
   const attendance = useAttendanceOfViewer();
+  // The chapter's word for points (#7551), held while it is the same words.
+  const { point, points } = usePointWords();
+  const words = useMemo(() => ({ point, points }), [point, points]);
   const requiredQuery = useRequiredEvents({ enabled: current.required });
   const events = useMemo(
     () => readCalendarEvents(eventsQuery.data),
@@ -854,6 +872,7 @@ export function useCalendarData(
     attendance,
     requiredEvents: requiredQuery.data,
     minutesLines,
+    words,
     /** Tasks are their own read, and a member without Tasks still has events. */
     tasksLoading: tasksQuery.data === undefined && !tasksQuery.isError,
     loading,
@@ -887,6 +906,7 @@ export function useCalendarSchedule(
         required: data.attendance.required,
         requiredEvents: data.requiredEvents,
         minutesLines: data.minutesLines,
+        words: data.words,
         from,
         now,
       }),
@@ -901,6 +921,7 @@ export function useCalendarSchedule(
       data.attendance,
       data.requiredEvents,
       data.minutesLines,
+      data.words,
       from,
       day,
     ],

@@ -40,6 +40,11 @@ vi.mock("react-native", async () => {
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+// The chapter's word for points (#7551): the task form reads it.
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => ({ point: "point", points: "points" }),
+  pointWordsOf: () => ({ point: "point", points: "points" }),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

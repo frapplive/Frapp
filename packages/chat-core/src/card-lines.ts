@@ -7,12 +7,14 @@ import {
   readAskPostedAnswer,
   type AskPostedAnswer,
   CHAT_CARD_WORDS,
+  DEFAULT_POINT_WORDS,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
   eventTakesAttendance,
   isEventTiming,
   readMinutesCardPayload,
   type MinutesCardPayload,
+  type PointWords,
   type TaskProofKind,
 } from "@repo/validation";
 import { isCardClosed } from "./card-closing";
@@ -252,13 +254,18 @@ export function liveEventCard(
  * (`formatEventWhen`), where, and the points for being there, on an event
  * that takes attendance.
  */
-export function eventCardFacts(event: EventPayload, now: Date): string {
+export function eventCardFacts(
+  event: EventPayload,
+  now: Date,
+  /** The chapter's word for points (#7551). */
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   return cardFacts(
     formatEventWhen(event, now),
     event.location,
     event.point_value > 0 &&
       eventTakesAttendance(event) &&
-      formatPoints(event.point_value),
+      formatPoints(event.point_value, words),
   );
 }
 
@@ -302,6 +309,8 @@ export function taskCardFacts(input: {
   subtasks?: string | null;
   proofKind: TaskProofKind | null | undefined;
   points: number;
+  /** The chapter's word for points (#7551). */
+  words?: PointWords;
 }): string {
   const proof =
     input.proofKind === "photo" || input.proofKind === "link"
@@ -311,6 +320,6 @@ export function taskCardFacts(input: {
     input.due,
     input.subtasks ? CHAT_CARD_WORDS.subtasks(input.subtasks) : null,
     proof,
-    input.points > 0 && formatPoints(input.points),
+    input.points > 0 && formatPoints(input.points, input.words),
   );
 }

@@ -15,6 +15,7 @@ import {
   useRolesPageData,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
+import { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import { type TieredRole } from "@repo/hooks/role-tiers";
 import { roleRowValue } from "@repo/hooks/roles-view-model";
 import {
@@ -28,6 +29,7 @@ import {
   CLASS_MENTION_COPY,
   CONTROL_WORDS,
   ROLE_NAME_MAX_LENGTH,
+  PRESIDENCY_CLAIM_WORDS,
   ROLE_TIER_NAME_MAX_LENGTH,
   SELF_ASSIGNABLE_SECTION_CAPTION,
   can,
@@ -82,6 +84,8 @@ const opens = (
  * roles with how many hold each (the holder's name when one does), a long
  * tier folding under "4 more"; then Add a tier; then the roles outside the
  * tiers and Non-chapter business; then Groups and Transfer presidency.
+ * While the presidency is vacant, the page opens on who can claim it
+ * (`PresidencyStatus`); the claim itself is the shell's bar.
  * Zoho's grouped permission switches and Teachable's role counts are the
  * board's comparisons; StackAI's role-by-permission grid was turned down
  * (Paul, 2026-11-12).
@@ -208,6 +212,7 @@ function Overview({
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
+      <PresidencyStatus />
       {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
         <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader
@@ -345,6 +350,27 @@ function Overview({
         onAdd={list.addTier}
       />
     </div>
+  );
+}
+
+/**
+ * While the presidency is vacant (#7517): who can claim it, or that nobody
+ * can and Frapp support resolves it, as today's Roles tab banner said. A
+ * failed read says so, never "nobody". The claim is the shell's bar
+ * (`frapp/shell/shell-notices.tsx`), which the next officer sees without
+ * this page.
+ */
+function PresidencyStatus() {
+  const { line } = usePresidencyClaim();
+  if (line === null) return null;
+  return (
+    <section
+      aria-label={PRESIDENCY_CLAIM_WORDS.title}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
+      <SectionHeader title={PRESIDENCY_CLAIM_WORDS.title} />
+      <Footnote>{line}</Footnote>
+    </section>
   );
 }
 
