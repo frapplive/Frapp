@@ -146,13 +146,15 @@ describe("the shell's pages", () => {
       NEW_FRAPP_ROUTES.filter(
         // Start a council stands outside the shell (#7695): its own pane,
         // with no sidebar row and no shell header. So do joining and the
-        // steps after it (#6560), which come before the app.
+        // steps after it (#6560), and founding a chapter (#6562), which come
+        // before the app.
         (route) =>
           ![
             "/gallery",
             "/start-council",
             "/join",
             "/welcome",
+            "/found",
           ].includes(route),
       ).sort(),
     );

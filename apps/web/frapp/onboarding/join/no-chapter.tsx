@@ -15,12 +15,14 @@ import {
   START_COUNCIL_ENTRY,
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
-import {
-  CREATE_CHAPTER_PATH,
-  shouldSkipJoinForMember,
-} from "@/lib/auth/join-visit";
+import { shouldSkipJoinForMember } from "@/lib/auth/join-visit";
 import { useLeaveAccount } from "../../gate/use-leave-account";
-import { HOME_PATH, JOIN_PATH, START_COUNCIL_PATH } from "../../routes";
+import {
+  FOUND_PATH,
+  HOME_PATH,
+  JOIN_PATH,
+  START_COUNCIL_PATH,
+} from "../../routes";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { ErrorCard } from "../../ui/states";
@@ -181,8 +183,8 @@ export function NoChapter() {
               variant="quiet"
               className="fr:w-full fr:border-transparent fr:bg-transparent"
             >
-              {/* Today's chapter wizard, until 4.3 builds the founder's house. */}
-              <a href={CREATE_CHAPTER_PATH}>{JOIN_WORDS.startChapter}</a>
+              {/* The founder's house (Cutover 4.4, #6562). */}
+              <a href={FOUND_PATH}>{JOIN_WORDS.startChapter}</a>
             </Button>
           )}
           {current ? null : (

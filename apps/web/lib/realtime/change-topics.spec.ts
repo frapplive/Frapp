@@ -18,7 +18,7 @@ import { chapterPresenceTopic } from "@repo/hooks/presence-topics";
 /**
  * Pins the database → client change-ping contract.
  *
- * The other half is SQL: three trigger functions build these same topics, nine
+ * The other half is SQL: four trigger functions build these same topics, twelve
  * statement-level triggers fire them, and `realtime_messages_scoped_select`
  * authorises them by prefix. Drift between the halves does not fail loudly —
  * the channel still joins and still reports `SUBSCRIBED`, it simply never
@@ -151,6 +151,10 @@ const SCOPES = {
   event_attendance: {
     column: "event_id",
     authorise: "realtime_can_read_event_scope",
+  },
+  members: {
+    column: "chapter_id",
+    authorise: "realtime_can_read_chapter_scope",
   },
 } satisfies Record<ChangeTable, { column: string; authorise: string }>;
 
@@ -556,6 +560,7 @@ describe("change-ping topic contract", () => {
     expect(changeTopic("notifications", "u1")).toBe("notif:u1");
     expect(changeTopic("events", "c1")).toBe("events:c1");
     expect(changeTopic("event_attendance", "e1")).toBe("attendance:e1");
+    expect(changeTopic("members", "c1")).toBe("house:c1");
   });
 
   test("the event name is `change`", () => {
@@ -566,6 +571,7 @@ describe("change-ping topic contract", () => {
     expect(Object.keys(CHANGE_TOPIC_BUILDERS).sort()).toEqual([
       "event_attendance",
       "events",
+      "members",
       "notifications",
     ]);
     expect([...TABLES].sort()).toEqual(
@@ -579,7 +585,7 @@ describe("change-ping topic contract", () => {
       (table) => rolledBack(db, () => checkPingFunction(db, table)),
     );
 
-    test("the ping triggers are the nine enabled statement-level ones and no others", () =>
+    test("the ping triggers are the twelve enabled statement-level ones and no others", () =>
       rolledBack(db, () => checkPingTriggers(db)));
 
     test("the RLS policy admits each change topic only through its own scope check", () =>

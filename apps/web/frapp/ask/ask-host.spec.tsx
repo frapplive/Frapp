@@ -20,6 +20,11 @@ vi.mock("@repo/hooks", () => ({
     return {};
   },
 }));
+// The channel's half of the conversation has its own spec.
+vi.mock("./ask-in-channel", () => ({
+  AskInChannelBridge: ({ children }: { children: React.ReactNode }) =>
+    children,
+}));
 vi.mock("../shell/use-shell-access", () => ({
   useShellAccess: () => ({ access: { kind: "chapter" } }),
 }));

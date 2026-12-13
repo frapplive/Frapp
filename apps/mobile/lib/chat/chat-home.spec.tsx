@@ -376,6 +376,7 @@ vi.mock("@repo/hooks", async () => {
     CHANNEL_LEVEL_DETAIL: actual.CHANNEL_LEVEL_DETAIL,
     usePermissionList: () => permissionList.value,
     useMarkChannelRead: () => ({ mutate: markReadMutate }),
+    useSetChannelMute: () => ({ mutate: vi.fn() }),
     useSetChannelNotificationLevel: () => ({ mutateAsync: setLevelMutate }),
     useDeleteChannel: () => ({ mutateAsync: deleteMutateAsync }),
   };

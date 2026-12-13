@@ -18,6 +18,7 @@ import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import type { AskAccess } from "@repo/validation";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
 import { useShellAccess } from "../shell/use-shell-access";
+import { AskInChannelBridge } from "./ask-in-channel";
 
 /**
  * Frapp Intelligence's host in the new app (3E4, #7365): who has it, and its
@@ -88,7 +89,10 @@ export function AskHost({ children }: { children: ReactNode }) {
   );
   return (
     <AskConversationProvider scope={chapterId}>
-      <AskHostContext value={value}>{children}</AskHostContext>
+      <AskHostContext value={value}>
+        {/* `@Frapp` in a channel (#7370): the same conversation. */}
+        <AskInChannelBridge access={access}>{children}</AskInChannelBridge>
+      </AskHostContext>
     </AskConversationProvider>
   );
 }

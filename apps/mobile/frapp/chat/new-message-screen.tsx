@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
+import { useAiSurfaces } from "@/lib/ai/availability";
 import {
   keepNewMessageDraft,
   readNewMessageDraft,
@@ -93,6 +94,11 @@ const NEW_MESSAGE_DICTATION = { key: "new-message", tidy: false } as const;
  */
 export function NewMessageScreen() {
   const router = useRouter();
+  const askAccess = useAiSurfaces().askAccess;
+  const askHere = useMemo(
+    () => ({ access: askAccess, busy: false, where: "new" as const }),
+    [askAccess],
+  );
   const viewerId = useViewerUserId();
   const chapterId = useActiveChapterId();
   const roster = useChapterRoster();
@@ -435,6 +441,8 @@ export function NewMessageScreen() {
             ) : null}
           </ScrollView>
           <Composer
+            // No conversation yet to answer in (#7370): `@Frapp` is held.
+            ask={askHere}
             placeholder={
               picked.length > 0
                 ? COMPOSER_WORDS.personPlaceholder(toNames)

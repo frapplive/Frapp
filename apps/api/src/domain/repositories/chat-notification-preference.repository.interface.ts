@@ -11,7 +11,10 @@ export const CHAT_NOTIFICATION_PREFERENCE_REPOSITORY =
 export type ChatNotificationPreferenceRow = Pick<
   ChatNotificationPreference,
   'user_id' | 'chapter_id' | 'scope' | 'scope_id' | 'scope_kind' | 'level'
->;
+> &
+  // Every read selects it; optional so a row built in code (a stand-in, a
+  // test) needn't spell out the absence of a mute.
+  Partial<Pick<ChatNotificationPreference, 'muted_until'>>;
 
 /** A channel or kind row, whose level is always a push level (never `default`). */
 export type PushLevelPreferenceRow = ChatNotificationPreferenceRow & {
@@ -89,4 +92,16 @@ export interface IChatNotificationPreferenceRepository {
     channelId: string,
     level: ChatNotificationLevel,
   ): Promise<PushLevelPreferenceRow>;
+  /**
+   * Mute one channel until a time (#7833); `level` is what it does after.
+   * Clears nothing else: choosing a level ({@link upsertChannelLevel}) or
+   * following again ({@link deleteChannelLevel}) ends a mute.
+   */
+  setChannelMute(
+    userId: string,
+    chapterId: string,
+    channelId: string,
+    until: string,
+    level: ChatStoredLevel,
+  ): Promise<ChatNotificationPreferenceRow>;
 }

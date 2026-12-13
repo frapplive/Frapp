@@ -824,6 +824,7 @@ vi.mock("@repo/hooks", async () => ({
     data: sidebarState.levels,
     isError: sidebarState.levelsError,
   }),
+  useSetChannelMute: () => ({ mutate: vi.fn() }),
   useSetChannelNotificationLevel: () => ({
     isError: false,
     isPending: false,

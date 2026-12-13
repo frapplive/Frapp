@@ -41,8 +41,8 @@ import {
  *
  * Either opens only on text the member is typing, never on text put in the
  * box for them (a draft coming back, a pick), as web's does and the phone's
- * has since a tester's report of 2026-11-11. Frapp's own row is left out:
- * a question for Frapp is held in the new chat until it can ask.
+ * has since a tester's report of 2026-11-11. Frapp's own row comes first
+ * where Send would ask it (`offersAsk`, #7370), as web's does.
  *
  * The picks live where the draft's words do (`useChatChannel().draftPicks`,
  * #6844), so a draft that comes back after a restart still links what was
@@ -126,8 +126,11 @@ export function useMentionList({
   draftPicks,
   onDraftPicksChange,
   edit = null,
+  offersAsk = false,
 }: {
   field: RefObject<TextInput | null>;
+  /** Frapp is the list's first row: Send here would ask it (#7370). */
+  offersAsk?: boolean;
   text: string;
   write: (next: string) => void;
   mentions: ComposerMentions | null | undefined;
@@ -225,7 +228,7 @@ export function useMentionList({
   const rows: MentionRow[] =
     active && mentions
       ? mentionPickerRows(mentions.members, mentions.roles, active.query, {
-          ask: false,
+          ask: offersAsk,
         })
       : taskActive
         ? linkOptions
@@ -292,8 +295,7 @@ export function useMentionList({
       // Only this edit's: another opened since keeps its own.
       if (editKey !== null) {
         setEditHeld((was) => (was?.key === editKey ? null : was));
-      }
-      else if (!(draftPicks && onDraftPicksChange)) setHeld(NO_DRAFT_PICKS);
+      } else if (!(draftPicks && onDraftPicksChange)) setHeld(NO_DRAFT_PICKS);
     },
     fieldProps: {
       onChangeText: (next: string) => {

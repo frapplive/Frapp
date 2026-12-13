@@ -26,12 +26,12 @@ import { ErrorCard } from "../../ui/states";
 import { toast } from "../../ui/toast";
 import { House } from "../house";
 import { JoinFrame, JoinHeading, JoinHolding } from "./join-frame";
-import { joinFlowPath } from "./join-paths";
+import { FOUND_FLOW_PATH, joinFlowPath } from "./join-paths";
 import { endJoinFlow } from "./join-preview";
 import { OtherLinkForm } from "./other-link-form";
 
-/** Today's chapter wizard, until 4.3 builds the founder's house. */
-const CREATE_CHAPTER_PATH = "/create-chapter";
+/** Today's council wizard: founding a council isn't in the new Frapp yet. */
+const CREATE_COUNCIL_PATH = "/create-chapter";
 /** Today's sign-in, for a visit here with no invite and no account. */
 const SIGN_IN_PATH = "/sign-in";
 
@@ -169,10 +169,9 @@ export function NoChapter() {
               <Button
                 wide
                 label={JOIN_WORDS.startChapter}
-                onPress={() => {
-                  endJoinFlow();
-                  router.push(CREATE_CHAPTER_PATH);
-                }}
+                // The founder's house (Cutover 4.4, #6562), in the new
+                // Frapp: the flow stays latched there until the chapter.
+                onPress={() => router.push(FOUND_FLOW_PATH)}
               />
               {/* A council's officer starts it the same way (#5933). */}
               <Button
@@ -181,7 +180,7 @@ export function NoChapter() {
                 onPress={() => {
                   endJoinFlow();
                   router.push({
-                    pathname: CREATE_CHAPTER_PATH,
+                    pathname: CREATE_COUNCIL_PATH,
                     params: { kind: "council" },
                   });
                 }}
