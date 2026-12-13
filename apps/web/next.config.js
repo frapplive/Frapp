@@ -115,6 +115,11 @@ const nextConfig = {
   typescript: {
     tsconfigPath: "tsconfig.build.json",
   },
+  // The join link's preview picture (#6562, `app/join-card/route.tsx`) reads
+  // the static Figtree files at request time, which tracing can't see.
+  outputFileTracingIncludes: {
+    "/join-card": ["../../packages/theme/fonts/Figtree-*.ttf"],
+  },
   env: {
     /**
      * The Sentry environment tag, **derived** rather than configured.
