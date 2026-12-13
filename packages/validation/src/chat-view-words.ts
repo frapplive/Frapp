@@ -648,8 +648,9 @@ export const MORE_CARD_WORDS = {
   announcement: "Announcement",
   /**
    * New: a form's line once the viewer's answers are in. Today's card says
-   * it on its button ("Edit your answers"), which waits for the form's
-   * screens (#7590 part 3b).
+   * it only on its button; the new card says it here too, over its button
+   * (Edit your answers, or View your answers once closed), which opens the
+   * form (#7590 part 3b).
    */
   formAnswered: "You answered",
   /** A Find a time's time that was scheduled. */

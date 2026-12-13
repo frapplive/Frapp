@@ -1,5 +1,7 @@
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { blockActionLabel } from "./block-copy";
+import { CLOSE_CARD_FAILED_TITLE, canCloseCard } from "./card-closing";
+import type { ClosableCardKind } from "./chat-client";
 import { CHAT_MUTE_COPY } from "./chat-mute";
 import { CHAT_TIMEOUT_COPY } from "./chat-timeout";
 import {
@@ -7,7 +9,29 @@ import {
   REMOVE_GIF_FAVORITE_LABEL,
   type MessageActions,
 } from "./message-actions";
+import {
+  CLOSE_FIND_TIME_CONFIRM_BODY,
+  CLOSE_FIND_TIME_CONFIRM_LABEL,
+  CLOSE_FIND_TIME_CONFIRM_TITLE,
+  CLOSE_FIND_TIME_MENU_LABEL,
+  readFindTimePayload,
+} from "./find-times";
+import {
+  CLOSE_FORM_CONFIRM_BODY,
+  CLOSE_FORM_CONFIRM_LABEL,
+  CLOSE_FORM_CONFIRM_TITLE,
+  CLOSE_FORM_LABEL,
+  readFormPayload,
+} from "./forms";
 import { CLOSE_POLL_LABEL } from "./polls";
+import {
+  CLOSE_SIGNUP_CONFIRM_BODY,
+  CLOSE_SIGNUP_CONFIRM_LABEL,
+  CLOSE_SIGNUP_CONFIRM_TITLE,
+  CLOSE_SIGNUP_LABEL,
+  readSignupPayload,
+} from "./signups";
+import type { ChatMessage } from "./types";
 
 /**
  * One row of a message's menu, named for what it does. Web's right-click
@@ -23,6 +47,9 @@ export type MessageMenuRowId =
   | "save"
   | "unsave"
   | "closePoll"
+  | "closeSignup"
+  | "closeForm"
+  | "closeFindTime"
   | "flag"
   | "mention"
   | "pin"
@@ -71,6 +98,11 @@ export type MessageMenuRowsInput = {
   canRemind: boolean;
   /** An open poll the viewer may end early (`closablePoll`, #6804). */
   canClosePoll: boolean;
+  /**
+   * The open card the viewer may close early (#7590): a sign-up, a form or
+   * a Find a time (`closableCardKind`). Absent or `null`: no such row.
+   */
+  closeCard?: ClosableCardKind | null;
   /** A message that can be passed on (`MessageActions.canForward`, #6524). */
   canForward: boolean;
   /**
@@ -119,7 +151,9 @@ export type MessageMenuRowsInput = {
  * member may do is listed.
  *
  * An open poll's creator, and anyone who manages the channel, find Close
- * poll first among the rare rows (#6804). On web Forward leads the sharing
+ * poll first among the rare rows (#6804), and Close sign-ups, Close form or
+ * Close Find a time in its place on those cards (#7590), each asking
+ * today's question first. On web Forward leads the sharing
  * rows, before Copy link; on the phone it is a main row, right after Reply
  * in thread (`forwardIn`, #7028). Either way it is offered on the viewer's
  * own messages too (`spec/behavior/chat/README.md` § Forward).
@@ -156,6 +190,7 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
 
   const rare: MessageMenuRowId[] = [];
   if (input.canClosePoll) rare.push("closePoll");
+  if (input.closeCard) rare.push(CLOSE_CARD_ROW[input.closeCard]);
   if (input.canFlag) rare.push("flag");
   if (input.canMention) rare.push("mention");
   if (input.canPin) rare.push(input.pinned ? "unpin" : "pin");
@@ -188,6 +223,9 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   save: MESSAGE_MENU_WORDS.save,
   unsave: MESSAGE_MENU_WORDS.saved,
   closePoll: CLOSE_POLL_LABEL,
+  closeSignup: CLOSE_SIGNUP_LABEL,
+  closeForm: CLOSE_FORM_LABEL,
+  closeFindTime: CLOSE_FIND_TIME_MENU_LABEL,
   flag: MESSAGE_MENU_WORDS.flag,
   mention: MESSAGE_MENU_WORDS.mention,
   pin: MESSAGE_MENU_WORDS.pin,
@@ -206,6 +244,74 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   // Named for the sender where the app knows them (`blockActionLabel`).
   block: blockActionLabel(null),
   delete: MESSAGE_MENU_WORDS.delete,
+};
+
+/** Each closable card's row. */
+const CLOSE_CARD_ROW: Record<ClosableCardKind, MessageMenuRowId> = {
+  signup: "closeSignup",
+  form: "closeForm",
+  find_time: "closeFindTime",
+};
+
+/**
+ * Which card the viewer may close early from its menu (#7590): an open
+ * sign-up, form or Find a time on the server, which they posted or whose
+ * channel they manage (`canCloseCard`, today's rule on both apps), else
+ * `null`. A poll has its own row (`canClosePoll`). The API enforces it
+ * (`ChatService.closeCard`); this only keeps the menu honest.
+ */
+export function closableCardKind(
+  message: ChatMessage,
+  viewerId: string | null,
+  now: number,
+  canManageChannels: boolean,
+): ClosableCardKind | null {
+  const kind = message.kind;
+  const card =
+    kind === "signup"
+      ? readSignupPayload(message)
+      : kind === "form"
+        ? readFormPayload(message)
+        : kind === "find_time"
+          ? readFindTimePayload(message)
+          : null;
+  if (
+    !card ||
+    (kind !== "signup" && kind !== "form" && kind !== "find_time") ||
+    !canCloseCard(message, card, viewerId, now, canManageChannels)
+  ) {
+    return null;
+  }
+  return kind;
+}
+
+/**
+ * What Close asks before it closes a card (#7590), the words today's web
+ * dialogs and phone alerts use: closing stops every claim or answer and
+ * can't be undone. `failed` titles what a refusal says, then the reason.
+ */
+export const CLOSE_CARD_QUESTION: Record<
+  ClosableCardKind,
+  { title: string; body: string; confirm: string; failed: string }
+> = {
+  signup: {
+    title: CLOSE_SIGNUP_CONFIRM_TITLE,
+    body: CLOSE_SIGNUP_CONFIRM_BODY,
+    confirm: CLOSE_SIGNUP_CONFIRM_LABEL,
+    failed: CLOSE_CARD_FAILED_TITLE.signup,
+  },
+  form: {
+    title: CLOSE_FORM_CONFIRM_TITLE,
+    body: CLOSE_FORM_CONFIRM_BODY,
+    confirm: CLOSE_FORM_CONFIRM_LABEL,
+    failed: CLOSE_CARD_FAILED_TITLE.form,
+  },
+  find_time: {
+    title: CLOSE_FIND_TIME_CONFIRM_TITLE,
+    body: CLOSE_FIND_TIME_CONFIRM_BODY,
+    confirm: CLOSE_FIND_TIME_CONFIRM_LABEL,
+    failed: CLOSE_CARD_FAILED_TITLE.find_time,
+  },
 };
 
 /** The rows both apps draw in red: Block and Delete. */

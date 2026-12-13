@@ -239,6 +239,8 @@ function Thread({
     onNotAMember: markDeparted,
     nameFor,
     removePreview: writes.removePreview,
+    // As the channel's: a card closes early where it takes answers.
+    closeCard: takesAnswers ? writes.closeCard : null,
   });
   const { openActions, heldId } = messageActions;
   const picker = {

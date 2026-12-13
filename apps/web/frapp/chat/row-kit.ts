@@ -1,5 +1,6 @@
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { MessageFlagView } from "@repo/chat-core/flags";
+import type { FormPageView } from "@repo/chat-core/forms";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { MenuEntry } from "../ui/menu";
@@ -97,6 +98,12 @@ export type RowKit = {
       ) => void)
     | null;
   /**
+   * A Find a time's Schedule (#6335, #7590): opens New event filled in from
+   * the card and that time, beside the conversation, and links the event
+   * made to the card. Absent or `null` where nothing opens it.
+   */
+  scheduleFindTime?: ((message: ChatMessage, optionId: string) => void) | null;
+  /**
    * How many can read the conversation, for a poll's "24 of 47 voted";
    * `null` while that isn't known.
    */
@@ -106,4 +113,10 @@ export type RowKit = {
    * or already on the agenda, so only those rows subscribe to the 30s clock.
    */
   agenda?: RowAgendaKit | null;
+  /**
+   * Opens a form card's form to answer, or its creator's Responses, in the
+   * pane beside the conversation (#7590 part 3b). Absent where nothing
+   * hosts it, and the card then offers neither.
+   */
+  openForm?: ((message: ChatMessage, view: FormPageView) => void) | null;
 };
