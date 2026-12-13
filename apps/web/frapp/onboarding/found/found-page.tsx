@@ -243,12 +243,16 @@ export function FoundPage() {
         chapterName={chapterName}
         link={link}
         preview={(width) => (
-          <FoundHouse
-            house={house.data}
-            state="lit"
-            mark={mark}
-            width={width}
-          />
+          // The sheet draws in a portal, outside the page's accent scope, so
+          // the gable takes the chapter's colour from here.
+          <div style={accent}>
+            <FoundHouse
+              house={house.data}
+              state="lit"
+              mark={mark}
+              width={width}
+            />
+          </div>
         )}
         onDone={() => {
           setShared(true);

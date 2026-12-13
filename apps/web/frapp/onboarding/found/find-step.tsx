@@ -158,7 +158,7 @@ function SearchResults({
     results = (
       <ul
         aria-label={FOUND_WORDS.findTitle}
-        className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-0"
+        className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:max-h-picker-list fr:overflow-y-auto fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-0"
       >
         {rows.map((row) => {
           const name = directoryRowName(row);
@@ -231,12 +231,15 @@ function OnFrappPanel({
           gold
           eyebrow={FOUND_WORDS.eyebrow}
           title={FOUND_WORDS.onFrappTitle(name)}
-          line={FOUND_WORDS.onFrappLine}
         />
       }
       house={(width) => <House state="outline" width={width} />}
       panel={
         <>
+          {/* Two sentences, so it wraps rather than sit on the heading's one line. */}
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {FOUND_WORDS.onFrappLine}
+          </p>
           {pasting ? (
             <OtherLinkForm autoFocus />
           ) : (
