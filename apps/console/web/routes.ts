@@ -69,7 +69,7 @@ export const workIssueHref = (issue: number): string => `${WORK_PATH}#issue-${is
  * The Work page's sections, in order: what needs the reader first, then what moves on its own, then Done today, folded
  * (Paul, 2026-12-12, #7778: "I think need me … should probably live above the ones running").
  * Paul, 2026-12-11, #7646: "Running and Up Next should live at the top now, and Needs You should live below that".
- * Changed in #7778 by Paul, 2026-12-12: Needs you held 107 rows then and about 10 now, so it fits at the top.
+ * Changed in #7778 by pdcarlson, 2026-12-12: Needs you held 107 rows then and about 10 now, so it fits at the top.
  * Stitch (#7758) holds the pull requests Google's Stitch opened, each with its lane and its review: only when there is one.
  */
 export const WORK_SECTIONS = ["needs_you", "running", "up_next", "stitch", "done"] as const;

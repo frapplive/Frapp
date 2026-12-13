@@ -232,7 +232,7 @@ describe("the Work read (#7420)", () => {
     expect(find(data, "issue-10")?.trackWords).toBe("Plan done, Yes done, Build done, PR done, Checks now, Merged ahead");
   });
 
-  it("sorts rows into Running, Up next (numbered in queue order), Needs you and Done today, folded (#7646)", () => {
+  it("sorts rows into Needs you, Running, Up next (numbered in queue order) and Done today, folded (#7646, #7778)", () => {
     const data = workData(
       input({
         cards: [card(7, 1)],
