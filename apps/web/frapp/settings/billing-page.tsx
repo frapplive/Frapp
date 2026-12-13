@@ -1,7 +1,13 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import {
+  CHECKOUT_RETURN_WORDS,
+  readCheckoutOutcome,
+  useCheckoutReturn,
+} from "@repo/hooks/checkout-return";
 import {
   FRAPP_TEAM_EMAIL,
   PLAN_BILLING_WORDS as WORDS,
@@ -15,11 +21,18 @@ import {
 } from "@repo/hooks/plan-billing-settings";
 import type { SettingsPageView, SettingsPagesContext } from "@repo/hooks";
 import { CHAT_CARD_WORDS } from "@repo/validation";
+import { goWithinPage } from "@/lib/address/address";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { BillingInvoices } from "./billing-invoices";
@@ -36,10 +49,12 @@ import { RowValue } from "./notifications-page";
  * stays beta-off, and while it is the invoices row and its list stay away,
  * as today.
  *
- * The Stripe calls send what today's sends, return addresses included, so
- * Stripe brings the officer back to today's page, which waits out the
- * webhook (#860). The plan's heading and Cancel or close keep the element
- * ids Search lands on (`plan-panel-heading`, `plan-cancel-or-close`).
+ * The Stripe calls send what today's sends, return addresses included.
+ * Stripe's return (`/settings?tab=billing&checkout=…`) opens this page with
+ * its `checkout` carried (`settings-old-links.ts`), and the page waits out
+ * the webhook as today's does (#860, #7713; `useCheckoutReturn`). The
+ * plan's heading and Cancel or close keep the element ids Search lands on
+ * (`plan-panel-heading`, `plan-cancel-or-close`).
  */
 export function BillingPage({
   view: opened,
@@ -50,6 +65,7 @@ export function BillingPage({
 }) {
   const { isOffline } = useNetwork();
   const plan = usePlanBilling(isOffline);
+  const stripeReturn = useStripeReturn(plan.status);
   const [view, setView] = useState<"page" | "plan" | "invoices">(
     opened === "invoices" ? "invoices" : "page",
   );
@@ -86,7 +102,7 @@ export function BillingPage({
       <section className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={WORDS.title} />
         {plan.banner ? <LapseBanner line={plan.banner} /> : null}
-        <PlanRow plan={plan} />
+        <PlanRow plan={plan} stripeReturn={stripeReturn} />
       </section>
       <section className="fr:flex fr:flex-col fr:gap-1">
         <SectionHeader title={WORDS.planDetails} />
@@ -133,6 +149,31 @@ const opens = (
 
 type Plan = ReturnType<typeof usePlanBilling>;
 
+/**
+ * Stripe's return as this page reads it off the address (`?checkout=`), live
+ * as today's page reads it, and never stripped on its own, as today's never
+ * is: "I haven't paid yet" is how someone who never paid clears a stale
+ * marker, and it takes `checkout` off the address in place.
+ */
+function useStripeReturn(status: Plan["status"]) {
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const router = useRouter();
+  const outcome = readCheckoutOutcome(params.get("checkout"));
+  return {
+    ...useCheckoutReturn(outcome, status),
+    clear: () => {
+      const query = new URLSearchParams(params.toString());
+      query.delete("checkout");
+      const search = query.toString();
+      const href = search ? `${pathname}?${search}` : pathname;
+      if (!goWithinPage(href, "replace")) router.replace(href);
+    },
+  };
+}
+
+type StripeReturn = ReturnType<typeof useStripeReturn>;
+
 /** One line at the top of this page only, while the chapter is lapsed. */
 function LapseBanner({ line }: { line: string }) {
   // Not a live region: it is present whenever the chapter is lapsed, and
@@ -149,7 +190,13 @@ function LapseBanner({ line }: { line: string }) {
  * The plan: its name (the heading Search lands on), its status, the facts
  * that exist, and the one action its status calls for.
  */
-function PlanRow({ plan }: { plan: Plan }) {
+function PlanRow({
+  plan,
+  stripeReturn,
+}: {
+  plan: Plan;
+  stripeReturn: StripeReturn;
+}) {
   if (plan.loading) {
     return (
       <Skeleton label={WORDS.loading}>
@@ -182,10 +229,25 @@ function PlanRow({ plan }: { plan: Plan }) {
             }
             title={<span id="plan-panel-heading">{plan.name}</span>}
             meta={[label, plan.meta].filter(Boolean).join(" · ")}
-            trailing={plan.action ? <PlanActionSlot plan={plan} action={plan.action} /> : null}
+            trailing={
+              stripeReturn.awaiting ? (
+                stripeReturn.exhausted ? (
+                  <Button
+                    size="small"
+                    variant="quiet"
+                    onClick={stripeReturn.recheck}
+                  >
+                    {CHECKOUT_RETURN_WORDS.checkAgain}
+                  </Button>
+                ) : null
+              ) : plan.action ? (
+                <PlanActionSlot plan={plan} action={plan.action} />
+              ) : null
+            }
           />
         </Group>
       </section>
+      <StripeReturnLine stripeReturn={stripeReturn} />
       {plan.statusReadFailed ? (
         <EmptyLine
           action={
@@ -199,6 +261,47 @@ function PlanRow({ plan }: { plan: Plan }) {
       ) : null}
     </>
   );
+}
+
+/**
+ * What Stripe's return says under the plan (#860): the wait, in grey text in
+ * place of the plan's action while the webhook is awaited; once the bounded
+ * poll runs out, that Stripe hasn't confirmed, with no checkout button (a
+ * second attempt here would bill twice, and only its absence prevents it);
+ * "Payment cleared" once the status flips; and a cancelled checkout's line.
+ */
+function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
+  if (stripeReturn.awaiting) {
+    return stripeReturn.exhausted ? (
+      <EmptyLine
+        action={
+          <LinkButton onClick={stripeReturn.clear}>
+            {CHECKOUT_RETURN_WORDS.notPaid}
+          </LinkButton>
+        }
+      >
+        <span role="status">{CHECKOUT_RETURN_WORDS.notConfirmed}</span>
+      </EmptyLine>
+    ) : (
+      <EmptyLine>
+        <span role="status">{stripeReturn.waitLine}</span>
+      </EmptyLine>
+    );
+  }
+  if (stripeReturn.cleared) {
+    return (
+      <p
+        role="status"
+        className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:px-control-inset fr:py-3.5 fr:text-label fr:font-semibold fr:text-ok"
+      >
+        <Check aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+        {CHECKOUT_RETURN_WORDS.cleared}
+      </p>
+    );
+  }
+  return stripeReturn.cancelled ? (
+    <EmptyLine>{CHECKOUT_RETURN_WORDS.cancelled}</EmptyLine>
+  ) : null;
 }
 
 /**
@@ -252,10 +355,7 @@ function CancelOrClose({ cancel }: { cancel: Plan["cancel"] }) {
       </>
     );
   return (
-    <section
-      id="plan-cancel-or-close"
-      className="fr:flex fr:flex-col fr:gap-2"
-    >
+    <section id="plan-cancel-or-close" className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={WORDS.cancelTitle} />
       {cancel.kind === "loading" ? (
         <SkeletonLine width="long" size="meta" />

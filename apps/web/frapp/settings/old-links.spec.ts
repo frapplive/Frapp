@@ -48,13 +48,15 @@ describe("an old settings link at the window's address (3F10, #7452)", () => {
     expect(to.pathname).toBe("/preferences");
     expect(to.searchParams.get("section")).toBe("apps");
     expect(to.searchParams.get(CURRENT_APP_PARAM)).toBe("0");
-    const billing = new URL(
-      sent({ tab: "billing", checkout: "success" })!,
-      "http://frapp.test",
+  });
+
+  it("brings Stripe's return to Plan and billing with its outcome (#7713)", () => {
+    expect(sent({ tab: "billing", checkout: "success" })).toBe(
+      "/settings/chapter/billing?checkout=success",
     );
-    expect(billing.pathname).toBe("/settings");
-    expect(billing.searchParams.get("checkout")).toBe("success");
-    expect(billing.searchParams.get(CURRENT_APP_PARAM)).toBe("0");
+    expect(sent({ tab: "billing", checkout: "cancelled" })).toBe(
+      "/settings/chapter/billing?checkout=cancelled",
+    );
   });
 
   it("opens Logs once it is built, today's Logs until then", () => {
