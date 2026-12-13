@@ -86,6 +86,8 @@ const GLYPH = {
   edit: "edit-2",
   compose: "edit",
   camera: "camera",
+  /** Dictation in the composer (#7628). */
+  mic: "mic",
   reply: "corner-up-left",
   forward: "corner-up-right",
   copy: "copy",

@@ -28,6 +28,7 @@ export function SendButton({
   glyph,
   inert = false,
   onPress,
+  testID = "send-button",
 }: {
   label: string;
   ready: boolean;
@@ -37,6 +38,8 @@ export function SendButton({
   /** Grey with nothing to say: a press does nothing. */
   inert?: boolean;
   onPress: () => void;
+  /** Dictation's Done, drawn as Send in its place (#7628), names itself. */
+  testID?: string;
 }) {
   return (
     <Pressable
@@ -50,7 +53,7 @@ export function SendButton({
       disabled={inert || undefined}
       hitSlop={SEND_REACH}
       onPress={onPress}
-      testID="send-button"
+      testID={testID}
       style={({ pressed }) => [
         styles.send,
         {

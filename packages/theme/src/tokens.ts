@@ -905,12 +905,20 @@ export const composerAnatomy = {
   gap: space[2.5],
   /** The plus and Send, square. */
   control: size.control,
-  /** The type role the words are set in. */
-  field: "body",
+  /**
+   * The type role the words are set in: a point over a message's, as the
+   * old composer's (#7627; Paul, 2026-12-10, "feels smaller than the old one").
+   */
+  field: "bodyLarge",
   /** Above and below a line of words, so it sits centred in a control's height. */
-  fieldPad: (size.control - type.body.lineHeight) / 2,
-  /** The most the field grows to (about four lines) before it scrolls. */
-  fieldMax: size.fieldArea,
+  fieldPad: (size.control - type.bodyLarge.lineHeight) / 2,
+  /** How many lines the field grows to before it scrolls (#7627, the old composer's six). */
+  maxLines: 6,
+  /** The most the field grows to: six lines and the pad above and below them. */
+  fieldMax:
+    6 * type.bodyLarge.lineHeight + 2 * ((size.control - type.bodyLarge.lineHeight) / 2),
+  /** Between the words row and the tool row under it, while the box is two rows (#7627). */
+  rowGap: space[1],
   /** Between the parts over the box: a strip, the staged photos, a line. */
   lines: space[2],
   /**
@@ -939,7 +947,17 @@ export const composerAnatomy = {
     onOff: "textOff",
   },
   /** The glyph each control draws, by its semantic name (the phone's `Symbol` names). */
-  glyph: { plus: "plus", send: "send", save: "check" },
+  glyph: {
+    plus: "plus",
+    send: "send",
+    save: "check",
+    /** The phone's dictation (#7628): start it, stop it, keep the words. */
+    mic: "mic",
+    stop: "close",
+    done: "check",
+    /** The phone's camera beside the mic while the field is empty (#6503). */
+    camera: "camera",
+  },
 } as const satisfies Record<string, unknown> & {
   field: TypeRoleName;
   corner: keyof typeof radius;

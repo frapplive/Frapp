@@ -154,6 +154,8 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
           "fieldStart",
           "gap",
           "fieldPad",
+          "fieldMax",
+          "rowGap",
           "lines",
         ] as const
       ).map(

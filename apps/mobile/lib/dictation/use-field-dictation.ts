@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  useDictation,
-  type UseDictationOptions,
-} from "@/lib/dictation/use-dictation";
-import { joinDictated } from "./dictation-controls";
+import { useDictation, type UseDictationOptions } from "./use-dictation";
 
 /**
  * Dictation into one text field (#5276 Ask, #5772 chat): the room the field
  * has left, the words joined onto what the field holds when they land, and
- * the Original chip's state. Ask's sheet and every phone chat composer use
- * this, so the two can't drift.
+ * the Original chip's state. Ask's sheet, today's phone chat composers and
+ * the new tree's (#7628) use this, so they can't drift.
  *
  * - `max`: the field's own limit. `cap`: a smaller limit on one go, where the
  *   field is bigger than what the cleanup takes (chat's 10,000-character
@@ -105,4 +101,15 @@ export function useFieldDictation({
     restoreOriginal,
     clearOriginal: useCallback(() => setOriginal(null), []),
   };
+}
+
+/** Dictated words after what is already in the field, cut to `max`. */
+export function joinDictated(
+  before: string,
+  added: string,
+  max: number,
+): string {
+  const head = before.trimEnd();
+  const next = head ? `${head} ${added.trim()}` : added.trim();
+  return next.slice(0, max);
 }

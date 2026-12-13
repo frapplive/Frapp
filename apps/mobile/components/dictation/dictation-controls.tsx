@@ -23,6 +23,7 @@ import {
   type DictationLive,
   type DictationNotice as Notice,
 } from "@/lib/dictation/use-dictation";
+import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -47,31 +48,10 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * (`useDictationLive`), so a level sample redraws them and nothing else.
  *
  * Phone only: web has no mic (#5276; for chat, Paul 2026-11-21). The words
- * are this file's own, not `ASK_COPY`'s, for that reason.
+ * are `lib/dictation/dictation-words.ts`, not `ASK_COPY`'s, for that reason,
+ * shared with the new tree's composer (#7628).
  */
 
-export const DICTATION_COPY = {
-  dictate: "Dictate",
-  cancel: "Cancel dictation",
-  done: "Done",
-  listening: "Listening",
-  tidying: "Tidying your words",
-  original: "Original",
-  originalHint: "Puts back exactly what you said",
-  openSettings: "Open Settings",
-  notice: {
-    denied: "Frapp can't use the microphone or speech recognition.",
-    "no-speech": "Didn't catch anything.",
-    interrupted: "Dictation stopped.",
-    unavailable: "Dictation isn't available right now.",
-    failed: "Dictation stopped.",
-    full: "That's all that fits in one question.",
-    /** Chat's `full` when the message itself is full. */
-    fullMessage: "That's all one message can hold.",
-    /** Chat's `full` when one go reached what the cleanup takes. */
-    fullDictation: "That's all one dictation can hold.",
-  } satisfies Record<Notice | "fullMessage" | "fullDictation", string>,
-} as const;
 
 /** 32pt inside a 44pt field; the slop reaches 44. */
 export const DICTATION_MIC_SIZE = 32;
@@ -317,16 +297,6 @@ export function DictationNotice({
   );
 }
 
-/** Dictated words after what is already in the field, cut to `max`. */
-export function joinDictated(
-  before: string,
-  added: string,
-  max: number,
-): string {
-  const head = before.trimEnd();
-  const next = head ? `${head} ${added.trim()}` : added.trim();
-  return next.slice(0, max);
-}
 
 const styles = StyleSheet.create({
   mic: {

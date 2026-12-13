@@ -28,7 +28,6 @@ import {
 import { SignetTokens } from "@repo/theme/signet";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 import {
-  DICTATION_COPY,
   DictationDone,
   DictationHeard,
   DictationListening,
@@ -39,7 +38,8 @@ import {
   DICTATION_MIC_SIZE,
   FieldControl,
 } from "@/components/dictation/dictation-controls";
-import { useFieldDictation } from "@/components/dictation/use-field-dictation";
+import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
+import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import {
   CameraLineGlyph,
   CloseGlyph,
