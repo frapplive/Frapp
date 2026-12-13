@@ -104,6 +104,15 @@ const page = vi.hoisted(() => ({
   drawn: true,
   /** Who the viewer's block list hides. */
   blockedIds: [] as string[],
+  /** The channel's resolved background, as `useChatBackground` selects it. */
+  background: undefined as
+    | undefined
+    | {
+        background: string;
+        source: string;
+        photo_url: string | null;
+        paint: string;
+      },
   mark: null as null | { lastReadAt: string; count: number },
   kit: null as unknown,
   /** `useMentionChips` as a row under the conversation reads it. */
@@ -210,6 +219,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // The season's flair reads the chapter (`row-people.spec.tsx`).
   useHolidayFlair: () => false,
   useHanukkahCandles: () => null,
+  // The background reads the API; `chat-background.spec.tsx` draws it.
+  useChatBackground: () => ({ data: page.background }),
   // Send later's hook schedules through the API (`scheduled.spec.tsx`).
   useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
   // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
@@ -556,6 +567,7 @@ const press = (name: string) =>
 
 beforeEach(() => {
   page.blockedIds = [];
+  page.background = undefined;
   page.flag.mockClear();
   page.removePreview.mockClear();
   page.setDraft.mockClear();
@@ -1101,6 +1113,35 @@ describe("the conversation's density", () => {
     resetChatDensityForTests();
     render(<Conversation channel={{ ...CHANNEL, display_locked: true }} />);
     expect((page.kit as RowKit).density).toBe("cozy");
+  });
+});
+
+describe("the channel's background", () => {
+  it("draws the channel's background behind its messages", () => {
+    page.background = {
+      background: "gold-glow",
+      source: "channel",
+      photo_url: null,
+      paint: "gold-glow",
+    };
+    const { container } = render(<Conversation channel={CHANNEL} />);
+    const drawn = container.querySelector('[data-chat-background="gold-glow"]');
+    expect(drawn).not.toBeNull();
+    // The background comes first, so the messages' stage paints over it.
+    expect(drawn?.nextElementSibling?.className).toContain("fr:relative");
+  });
+
+  it("draws nothing for plain, and while the read is out", () => {
+    const { container, rerender } = render(<Conversation channel={CHANNEL} />);
+    expect(container.querySelector("[data-chat-background]")).toBeNull();
+    page.background = {
+      background: "plain",
+      source: "chapter",
+      photo_url: null,
+      paint: "plain",
+    };
+    rerender(<Conversation channel={CHANNEL} />);
+    expect(container.querySelector("[data-chat-background]")).toBeNull();
   });
 });
 

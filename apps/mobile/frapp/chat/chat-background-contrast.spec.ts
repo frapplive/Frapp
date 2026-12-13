@@ -17,7 +17,9 @@ import { color } from "../theme";
 /**
  * Chat backgrounds keep a message's text AA in the new look (#6851; Paul's
  * pick of 2026-12-03 on #6450 keeps backgrounds behind messages, and asks
- * for exactly this). The text colours the phone's new chat draws straight
+ * for exactly this), on the phone and on web's new chat
+ * (`apps/web/frapp/chat/chat-background.tsx`), which draws the same tokens
+ * over the same ground. The text colours the phone's new chat draws straight
  * on the conversation, measured against every pixel colour a built-in can
  * produce at its brightest (`chatBackgroundPaintSamples`) and against the
  * brightest pixel a photo can leave under its scrim (a pure white one). The

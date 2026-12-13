@@ -5,6 +5,7 @@ import {
   chatBackgroundPaintSamples,
   chatBackgroundPaints,
   chatBackgroundPhotoWorstPixelOn,
+  conversationBackgroundOf,
 } from "./chat-backgrounds";
 
 /**
@@ -158,5 +159,43 @@ describe("chat backgrounds", () => {
       expect(mark.x).toBeLessThan(layer.width);
       expect(mark.y).toBeLessThanOrEqual(layer.height);
     }
+  });
+});
+
+describe("conversationBackgroundOf", () => {
+  /** `useChatBackground`'s answer, as its `select` hands it on. */
+  const read = (paint: string, photo_url: string | null = null) => ({
+    background: paint,
+    source: "channel",
+    photo_url,
+    paint,
+  });
+
+  it("draws nothing while the read is out, and for plain", () => {
+    expect(conversationBackgroundOf(undefined)).toBeNull();
+    expect(conversationBackgroundOf(read("plain"))).toBeNull();
+  });
+
+  it("draws a picked built-in, Hanukkah's blue too", () => {
+    expect(conversationBackgroundOf(read("midnight"))).toEqual({
+      kind: "paint",
+      key: "midnight",
+    });
+    expect(conversationBackgroundOf(read("hanukkah"))).toEqual({
+      kind: "paint",
+      key: "hanukkah",
+    });
+  });
+
+  it("draws plain for a key this build doesn't know", () => {
+    expect(conversationBackgroundOf(read("aurora"))).toBeNull();
+    expect(conversationBackgroundOf(read("toString"))).toBeNull();
+  });
+
+  it("draws a photo at its address, and plain without one", () => {
+    expect(
+      conversationBackgroundOf(read("photo", "https://cdn.example/bg.jpg")),
+    ).toEqual({ kind: "photo", url: "https://cdn.example/bg.jpg" });
+    expect(conversationBackgroundOf(read("photo"))).toBeNull();
   });
 });

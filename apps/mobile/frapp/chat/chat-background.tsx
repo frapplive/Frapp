@@ -23,8 +23,10 @@ import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
   chatBackgroundPaints,
-  type ChatBackgroundBuiltInKey,
+  conversationBackgroundOf,
   type ChatBackgroundLayer,
+  type ChatBackgroundPickedKey,
+  type ConversationBackground,
 } from "@repo/chat-core/chat-backgrounds";
 import { useChatBackground, useCurrentChapter } from "@repo/hooks";
 import { chapterMarkFor } from "@repo/hooks/chapter-identity";
@@ -43,33 +45,26 @@ const PAINTS = chatBackgroundPaints(color.ground);
  */
 const STRIP = 1;
 
-type PickedKey = Exclude<ChatBackgroundBuiltInKey, "plain">;
-
-/** What a conversation draws behind its messages, when it is not plain. */
-export type ConversationBackground =
-  { kind: "paint"; key: PickedKey } | { kind: "photo"; url: string };
-
 /**
  * What sits behind a conversation's messages (#3973, kept in the new look
  * by Paul's pick of 2026-12-03 on #6450): the channel's own background, else
  * the chapter default, else plain; Holiday in season, and Hanukkah's blue on
  * its dates. `useChatBackground` (`@repo/hooks`) resolves all of that, the
- * read today's chat makes. `null` is plain: nothing to draw, so the screen's
- * own ground shows. That is also the answer until the read resolves, on any
- * failure, for a key this build doesn't know (a newer API), and for a photo
- * with no address.
+ * read today's chat makes, and `conversationBackgroundOf`
+ * (`@repo/chat-core/chat-backgrounds`, which web's new chat reads too) turns
+ * it into what to draw. `null` is plain: nothing to draw, so the screen's
+ * own ground shows.
  */
 export function useConversationBackground(
   channelId: string | null,
 ): ConversationBackground | null {
   const { data } = useChatBackground(channelId);
-  const stored = data?.paint ?? "plain";
-  const url = data?.photo_url ?? null;
-  return useMemo(() => {
-    if (stored === "photo") return url ? { kind: "photo", url } : null;
-    if (stored === "plain" || !Object.hasOwn(PAINTS, stored)) return null;
-    return { kind: "paint", key: stored as PickedKey };
-  }, [stored, url]);
+  const stored = data?.paint;
+  const url = data?.photo_url;
+  return useMemo(
+    () => conversationBackgroundOf({ paint: stored, photo_url: url }),
+    [stored, url],
+  );
 }
 
 /**
@@ -111,7 +106,7 @@ export function ChatBackground({
 
 type SnowLayer = Extract<ChatBackgroundLayer, { kind: "snow" }>;
 
-function Paint({ paintKey }: { paintKey: PickedKey }) {
+function Paint({ paintKey }: { paintKey: ChatBackgroundPickedKey }) {
   const paint = PAINTS[paintKey];
   const letters = useChapterLetters();
   const snowIndex = paint.layers.findIndex((layer) => layer.kind === "snow");

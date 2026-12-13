@@ -149,6 +149,7 @@ import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
+import { ChatBackground, useConversationBackground } from "./chat-background";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { ScheduledLine } from "./scheduled";
@@ -169,6 +170,7 @@ import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
+import { OverBackgroundContext } from "./over-background";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { useMessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
@@ -979,6 +981,9 @@ export function Conversation({
     setChannelLocked(channelId, displayLocked);
   }, [channelId, displayLocked]);
   const density = useChatDensity(channelId);
+  // What sits behind the messages. A task's pill and code paint an opaque
+  // fill over it (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channelId);
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -1430,62 +1435,71 @@ export function Conversation({
           }
         />
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
-        {chat.loadError && chat.messages.length === 0 ? (
-          <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
-            <ErrorCard
-              title={CHANNEL_VIEW_WORDS.failed}
-              error={chat.loadError}
-              onRetry={() =>
-                void queryClient.refetchQueries({
-                  queryKey: chatMessagesKey(channelId),
-                })
-              }
-            />
-          </div>
-        ) : (chat.isLoading && chat.messages.length === 0) ||
-          (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
-          <ConversationSkeleton />
-        ) : rows.length === 0 && thread.heldCount === 0 ? (
-          <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
-            <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
-          </div>
-        ) : (
-          <Timeline
-            channelId={channelId}
-            name={title}
-            rows={rows}
-            heldCount={thread.heldCount}
-            kit={kit}
-            byId={byId}
-            receipt={receipt}
-            albumOffer={albumOffer}
-            addingAgendaId={addingFrom}
-            mark={mark}
-            onMarkRead={markRead}
-            hasOlder={chat.hasOlder}
-            // A window whose read messages were all deleted since still holds
-            // the cursor: the "New" line never pages history for it (today's
-            // guard). Scrolling up still pages on.
-            olderMayHoldCursor={
-              chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-            }
-            isLoadingOlder={chat.isLoadingOlder}
-            olderError={Boolean(chat.olderError)}
-            loadOlder={() => void chat.loadOlder()}
-            landing={jumping.landing}
-            jumping={jumping.active}
-            movedIn={movedIn}
-            askPost={channelAsk ? askPostStage : null}
-            footer={
-              <p
-                aria-live="polite"
-                className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
-              >
-                {typing ? <EmojiText text={typing} /> : null}
-              </p>
-            }
-          />
-        )}
+        {/* The channel's background behind its messages (#3973); the
+            stage above it is positioned, so it paints over the background. */}
+        <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+          <ChatBackground background={background} />
+          <OverBackgroundContext.Provider value={background !== null}>
+            <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+              {chat.loadError && chat.messages.length === 0 ? (
+                <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
+                  <ErrorCard
+                    title={CHANNEL_VIEW_WORDS.failed}
+                    error={chat.loadError}
+                    onRetry={() =>
+                      void queryClient.refetchQueries({
+                        queryKey: chatMessagesKey(channelId),
+                      })
+                    }
+                  />
+                </div>
+              ) : (chat.isLoading && chat.messages.length === 0) ||
+                (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
+                <ConversationSkeleton />
+              ) : rows.length === 0 && thread.heldCount === 0 ? (
+                <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
+                  <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
+                </div>
+              ) : (
+                <Timeline
+                  channelId={channelId}
+                  name={title}
+                  rows={rows}
+                  heldCount={thread.heldCount}
+                  kit={kit}
+                  byId={byId}
+                  receipt={receipt}
+                  albumOffer={albumOffer}
+                  addingAgendaId={addingFrom}
+                  mark={mark}
+                  onMarkRead={markRead}
+                  hasOlder={chat.hasOlder}
+                  // A window whose read messages were all deleted since still holds
+                  // the cursor: the "New" line never pages history for it (today's
+                  // guard). Scrolling up still pages on.
+                  olderMayHoldCursor={
+                    chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+                  }
+                  isLoadingOlder={chat.isLoadingOlder}
+                  olderError={Boolean(chat.olderError)}
+                  loadOlder={() => void chat.loadOlder()}
+                  landing={jumping.landing}
+                  jumping={jumping.active}
+                  movedIn={movedIn}
+                  askPost={channelAsk ? askPostStage : null}
+                  footer={
+                    <p
+                      aria-live="polite"
+                      className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
+                    >
+                      {typing ? <EmojiText text={typing} /> : null}
+                    </p>
+                  }
+                />
+              )}
+            </div>
+          </OverBackgroundContext.Provider>
+        </div>
         {isAuditLog ? null : <ScheduledLine channelId={channelId} />}
         {canPost ? (
           <Composer
