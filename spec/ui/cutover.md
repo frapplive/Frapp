@@ -518,7 +518,10 @@ opens by itself on today's rule and markers (`decideWhatsNew`), so an entry show
 shown again in the other, and your menu's What's new row carries a dot while one waits. Over the page, beside the sidebar, the shell carries today's three notices
 on today's rules and markers, as glass bars (`frapp/shell/shell-notices.tsx`, 3H #7693): Get the
 desktop app in a computer's browser, Role preview while an officer views the app as a role, and Get
-the app in a phone's browser. Two pieces
+the app in a phone's browser. A fourth is new: "This chapter needs a new President" with Claim
+presidency, while the presidency is vacant and only for the officer who may claim it (#7517; the
+phone draws it as a pill over its screens, and the rule is
+[`rbac.md` § Presidency Transfer](../behavior/rbac.md#presidency-transfer)). Two pieces
 wait for their stage: the channel list, the Messages count and the bell read on load and on refetch,
 not live, until Stage 2 opens the realtime plumbing chat needs anyway ([#6450](https://github.com/frapplive/Frapp/issues/6450);
 live since 2026-12-03, when that plumbing opened);
@@ -641,7 +644,10 @@ The phone's shell carries the app-wide pieces as pills at the top of the window,
 whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
 as the phone records a meeting. Restart to update joins them once an over-the-air update has
 downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
-the chapter's colour like the desktop sidebar's. All stay over an open sheet, menu or dialog, and the connection
+the chapter's colour like the desktop sidebar's. While an officer views the chapter as a role, the
+Viewing as bar leads them, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552); while the
+presidency is vacant and the viewer may claim it, "This chapter needs a new President" joins them and
+opens the claim's confirm sheet (`frapp/shell/presidency-claim.tsx`, #7517). All stay over an open sheet, menu or dialog, and the connection
 pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It is the
 one screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as

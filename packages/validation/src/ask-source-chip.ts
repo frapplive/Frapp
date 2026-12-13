@@ -1,5 +1,6 @@
 import { formatAiAnswerDate } from "./ai-copy";
 import { askSourceMetaLine, type AskSource } from "./ask";
+import { DEFAULT_POINT_WORDS, type PointWords } from "./point-words";
 
 /**
  * What a source chip under an Ask answer reads (#4904, Paul 2026-11-13: a
@@ -21,8 +22,11 @@ export interface AskSourceChip {
   meta: string;
 }
 
-export function askSourceChip(source: AskSource): AskSourceChip {
-  const meta = askSourceMetaLine(source);
+export function askSourceChip(
+  source: AskSource,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): AskSourceChip {
+  const meta = askSourceMetaLine(source, words);
   const author = source.author?.trim();
   if (!author) return { name: source.title, when: null, meta };
   return {

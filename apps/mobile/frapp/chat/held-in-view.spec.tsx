@@ -14,12 +14,44 @@ import {
   heldLift,
   heldPlacement,
   heldRoom,
+  placeInSeen,
+  seenFrame,
   useHeldInView,
 } from "./held-in-view";
 
 /** The stub's window: an iPhone 17's 874 points. The sheet's top, at 37%. */
 const SHEET_TOP = 874 * (1 - 0.37);
 const LIST = { top: 100, height: 650 };
+
+describe("placing a row where it shows, under floating chrome (#7834)", () => {
+  // A 100-point header over the top, a 90-point composer over the foot.
+  const chrome = { top: 100, bottom: 90 };
+
+  it("takes what the chrome covers off the list's frame", () => {
+    expect(seenFrame({ top: 0, height: 874 }, chrome)).toEqual({
+      top: 100,
+      height: 684,
+    });
+  });
+
+  it("puts a top placement under the header, a foot one over the composer, and the middle in the middle of what shows", () => {
+    // scrollToIndex places a row at viewPosition × (length − row) +
+    // viewOffset from the inverted list's foot.
+    expect(placeInSeen({ viewPosition: 1 }, chrome).viewOffset).toBe(-100);
+    expect(placeInSeen({ viewPosition: 0 }, chrome).viewOffset).toBe(90);
+    expect(placeInSeen({ viewPosition: 0.5 }, chrome).viewOffset).toBe(-5);
+    // An offset of its own is kept, on top.
+    expect(
+      placeInSeen({ viewPosition: 0, viewOffset: 40 }, chrome).viewOffset,
+    ).toBe(130);
+  });
+
+  it("changes nothing where nothing floats", () => {
+    const none = { top: 0, bottom: 0 };
+    expect(placeInSeen({ viewPosition: 1 }, none).viewOffset).toBe(0);
+    expect(seenFrame(LIST, none)).toEqual(LIST);
+  });
+});
 
 describe("how far a held message moves (#6990)", () => {
   it("leaves a row already clear of the sheet", () => {

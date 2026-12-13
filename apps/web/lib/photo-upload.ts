@@ -31,16 +31,32 @@ export async function putPhotoWithPreview({
 }): Promise<string | null> {
   const [, previewStoragePath] = await Promise.all([
     put({ signedUrl, file, contentType }),
-    previewTicket && preview
-      ? put({
-          signedUrl: previewTicket.signedUrl,
-          file: new File([preview], "preview.jpg", { type: "image/jpeg" }),
-          contentType: "image/jpeg",
-        }).then(
-          () => previewTicket.storagePath,
-          () => null,
-        )
-      : null,
+    putPreviewCopy({ put, ticket: previewTicket, preview }),
   ]);
   return previewStoragePath;
+}
+
+/**
+ * PUTs a preview JPEG (a photo's smaller copy, or a video's first frame,
+ * #3478) to its ticket. Resolves to its storage path, or `null` when there is
+ * no copy or the PUT failed: a preview is best effort.
+ */
+export async function putPreviewCopy({
+  put,
+  ticket,
+  preview,
+}: {
+  put: PutSignedFile;
+  ticket: { signedUrl: string; storagePath: string } | null;
+  preview: Blob | null | undefined;
+}): Promise<string | null> {
+  if (!ticket || !preview) return null;
+  return put({
+    signedUrl: ticket.signedUrl,
+    file: new File([preview], "preview.jpg", { type: "image/jpeg" }),
+    contentType: "image/jpeg",
+  }).then(
+    () => ticket.storagePath,
+    () => null,
+  );
 }

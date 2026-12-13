@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Monitor, Smartphone, X } from "lucide-react";
 import {
@@ -8,7 +8,13 @@ import {
   useUserSettings,
   type DesktopPlatform,
 } from "@repo/hooks";
-import { openAppUrl } from "@repo/validation";
+import { usePresidencyClaim } from "@repo/hooks/presidency-claim";
+import {
+  CONTROL_WORDS,
+  PRESIDENCY_CLAIM_WORDS,
+  ROLE_PREVIEW_WORDS,
+  openAppUrl,
+} from "@repo/validation";
 import { useAppInstall } from "@/lib/app-install";
 import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
 import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
@@ -23,19 +29,19 @@ import {
 } from "@/lib/desktop/get-the-desktop-app";
 import { dismissGetTheApp, useGetTheAppDismissed } from "@/lib/get-the-app";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import {
-  activePreview,
-  useRolePreviewStore,
-} from "@/lib/stores/role-preview-store";
+import { activePreview } from "@repo/hooks/role-preview";
+import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Glass } from "../ui/glass";
 import { IconButton } from "../ui/icon-button";
 import { Group, Row } from "../ui/row";
+import { toast } from "../ui/toast";
 
 /**
- * The shell's three notices (3H, #7693; boards P3HShellNotices and
+ * The shell's notices (3H, #7693; boards P3HShellNotices and
  * P3HGetTheApp, Paul's yes of 2026-12-11), over the page beside the
  * sidebar. Each keeps today's rule for when it shows and how it goes away
  * (`components/layout/get-the-desktop-app-bar.tsx`,
@@ -43,12 +49,15 @@ import { Group, Row } from "../ui/row";
  * `components/roles/role-preview-banner.tsx`), reading the same browser
  * markers through the same `lib/` modules, so closing one in either app
  * closes it in both. Only the look is new: glass bars, as the shell's other
- * chrome is glass, instead of today's accent strips.
+ * chrome is glass, instead of today's accent strips. Claim presidency
+ * (#7517) joined them: today's claim was a banner on the Roles tab, which
+ * the new Settings lists only for `roles:manage`.
  */
 export function ShellNotices() {
   return (
     <>
       <RolePreviewBar />
+      <PresidencyClaimBar />
       <GetTheDesktopAppBar />
       <GetTheAppBar />
     </>
@@ -61,9 +70,10 @@ export const SHELL_NOTICE_WORDS = {
   downloadFor: (computer: string) => `Download for ${computer}`,
   openDesktop: "Open in the desktop app",
   closeDesktop: "Dismiss the Get the desktop app suggestion",
-  viewingAs: (role: string) => `Viewing as ${role}`,
-  previewLine: "Changes are off until you exit",
-  exitPreview: "Exit preview",
+  // The phone's Viewing as bar says the same (`ROLE_PREVIEW_WORDS`).
+  viewingAs: ROLE_PREVIEW_WORDS.viewingAs,
+  previewLine: ROLE_PREVIEW_WORDS.previewLine,
+  exitPreview: ROLE_PREVIEW_WORDS.exitPreview,
   appTitle: "Frapp works best in the app",
   // Store-facing words: Paul approves them (`writing.md` § Get the app),
   // so the board's shorter line gave way to today's.
@@ -211,6 +221,65 @@ function RolePreviewBar() {
         {SHELL_NOTICE_WORDS.exitPreview}
       </Button>
     </Glass>
+  );
+}
+
+/**
+ * This chapter needs a new President (#7517; spec/behavior/rbac.md
+ * § Presidency Transfer "Edge case"), on every page while the presidency is
+ * vacant, to the officer the status read says may claim it: the next one in
+ * line needn't hold `roles:manage`, so it can't wait on the Roles page.
+ * Nobody else sees it, and a failed read shows nothing. Claim presidency
+ * asks first. As Slack's and Google Workspace's "no owner" bars, it follows
+ * the member rather than waiting on a page they'd have to find. The phone's
+ * is a pill over its screens (`apps/mobile/frapp/shell/presidency-claim.tsx`).
+ */
+function PresidencyClaimBar() {
+  const presidency = usePresidencyClaim();
+  const [asking, setAsking] = useState(false);
+  if (!presidency.eligible) return null;
+  const words = PRESIDENCY_CLAIM_WORDS;
+  const claim = async () => {
+    setAsking(false);
+    const { line } = await presidency.claim();
+    toast({ line });
+  };
+  return (
+    <>
+      <Glass role="region" aria-label={words.title} className={BAR_CLASS}>
+        <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label">
+          <span className="fr:font-semibold fr:text-text">{words.title}</span>
+          <span className="fr:text-text-muted">
+            {" · "}
+            {presidency.line}
+          </span>
+        </p>
+        <Button
+          size="small"
+          variant="main"
+          pending={presidency.pending}
+          onClick={() => setAsking(true)}
+        >
+          {words.claim}
+        </Button>
+      </Glass>
+      <Dialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={words.confirmTitle}
+        line={words.confirmBody}
+        actions={
+          <>
+            <Button variant="quiet" onClick={() => setAsking(false)}>
+              {CONTROL_WORDS.cancel}
+            </Button>
+            <Button variant="main" onClick={() => void claim()}>
+              {words.claim}
+            </Button>
+          </>
+        }
+      />
+    </>
   );
 }
 

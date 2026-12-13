@@ -24,6 +24,15 @@ const state = vi.hoisted(() => ({
   downscale: vi.fn(),
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));

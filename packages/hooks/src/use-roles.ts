@@ -14,6 +14,7 @@ import {
 } from "./use-frapp-client";
 import { withHereMention } from "@repo/validation";
 import { rosterQueryKey } from "./use-members";
+import { myPermissionsQueryKey } from "./use-user";
 
 /**
  * Role write bodies, read from the contract rather than restated: `color` is a
@@ -261,6 +262,11 @@ export function useClaimPresidency() {
       queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
       queryClient.invalidateQueries({
         queryKey: ["chapters", "current", chapterId],
+      });
+      // The claimer is President now: their own permissions change at once,
+      // so Roles and the President's other tools open without a reload.
+      queryClient.invalidateQueries({
+        queryKey: myPermissionsQueryKey(chapterId),
       });
     },
   });

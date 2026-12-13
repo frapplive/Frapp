@@ -17,6 +17,7 @@ import { StartLine } from "./study/start-line";
 import { StudyLines } from "./study/study-lines";
 import { PrimerSheet, ZoneSheet } from "./study/study-sheets";
 import { STUDY_WORDS } from "./study/study-words";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * The study session behind Profile › Hours › Study, held by the Profile
@@ -42,7 +43,8 @@ export function useProfileStudy({ shown }: { shown: boolean }): {
     }),
     [],
   );
-  const study = useStudySession(sheets, { watchProximity: shown });
+  const words = usePointWords();
+  const study = useStudySession(sheets, { watchProximity: shown, words });
   const primer = (
     <PrimerSheet
       open={primerOpen}

@@ -39,6 +39,7 @@ import { toast } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * A task posted in a conversation (R6Cards), web's `TaskCard` on the phone:
@@ -66,6 +67,7 @@ export function TaskCard({
   confirmed: boolean;
   kit: RowKit;
 }) {
+  const words = usePointWords();
   const now = useNow();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
@@ -116,6 +118,7 @@ export function TaskCard({
     proofKind: live && !live.completed_at ? live.proof_kind : undefined,
     // Points as they are now: an officer can change them until paid (#4512).
     points: live?.point_reward ?? payload.point_reward ?? 0,
+    words,
   });
   const word = live ? taskStatusLabel(live) : null;
   const status = (next: "IN_PROGRESS" | "COMPLETED", failed: string) =>

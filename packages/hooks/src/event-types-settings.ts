@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import {
-  EVENT_TYPE_DELETE_CONSEQUENCE,
+  DEFAULT_POINT_WORDS,
   EVENT_TYPE_NAME_MAX_LENGTH,
-  EVENT_TYPE_POINTS_INVALID,
   EVENT_TYPES_MAX,
   TYPE_NAME_REQUIRED,
   can,
   describeEventTypeSets,
+  eventTypeDeleteConsequence,
   eventTypePoints,
+  eventTypePointsInvalid,
+  raised,
   tidyTypeName,
+  type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { errorCopy } from "./error-copy";
@@ -21,6 +24,7 @@ import {
   useUpdateEventType,
   type EventType,
 } from "./use-event-types";
+import { usePointWords } from "./use-point-words";
 import { useMyPermissions } from "./use-user";
 
 /**
@@ -38,13 +42,15 @@ export const EVENT_TYPES_WORDS = {
   title: "Event types",
   count: (count: number) =>
     count === 1 ? "1 type" : `${count.toLocaleString("en-US")} types`,
-  line: "Picking a type in New event fills in its points and attendance. Events already made keep their own.",
+  /** Each word that counts points takes the chapter's own (#7551). */
+  line: (words: PointWords) =>
+    `Picking a type in New event fills in its ${words.points} and attendance. Events already made keep their own.`,
   none: "No event types yet.",
   failed: "Couldn't load the event types.",
   newType: "New type",
   editType: "Edit type",
   name: "Name",
-  points: "Points",
+  points: (words: PointWords) => raised(words.points),
   attendance: "Attendance",
   optional: "Optional",
   required: "Required",
@@ -52,7 +58,7 @@ export const EVENT_TYPES_WORDS = {
   add: "Add type",
   delete: "Delete type",
   deleteTitle: (name: string) => `Delete ${name}?`,
-  deleteLine: EVENT_TYPE_DELETE_CONSEQUENCE,
+  deleteLine: eventTypeDeleteConsequence,
   deleteConfirm: "Delete",
   full: `A chapter can keep up to ${EVENT_TYPES_MAX} types.`,
   nameTaken: "A type already has that name.",
@@ -111,11 +117,12 @@ export function eventTypeDraftUnmet(
   draft: EventTypeFormDraft,
   type: EventType | null,
   types: readonly EventType[],
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): string | null {
   const name = tidyTypeName(draft.name);
   if (!name) return TYPE_NAME_REQUIRED;
   const points = eventTypePoints(draft.points);
-  if (points === undefined) return EVENT_TYPE_POINTS_INVALID;
+  if (points === undefined) return eventTypePointsInvalid(words);
   const key = name.toLocaleLowerCase();
   if (
     types.some(
@@ -154,7 +161,8 @@ export function useEventTypeForm({
   const create = useCreateEventType();
   const update = useUpdateEventType();
   const remove = useDeleteEventType();
-  const unmet = eventTypeDraftUnmet(draft, type, types);
+  const words = usePointWords();
+  const unmet = eventTypeDraftUnmet(draft, type, types, words);
   return {
     draft,
     set: (patch: Partial<EventTypeFormDraft>) =>

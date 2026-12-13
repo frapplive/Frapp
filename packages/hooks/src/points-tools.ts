@@ -6,7 +6,6 @@ import {
   formatMinutesRounded,
   formatWeekdayDay,
 } from "@repo/formatting";
-import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import {
   ADJUST_POINTS_LABEL,
   CONTROL_WORDS,
@@ -14,12 +13,16 @@ import {
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
   STUDY_ZONES_COPY,
+  studyZoneRulesLine,
   can,
   memberFallbackLabel,
   memberLabel,
   pointCategoryLabel,
+  pointsCountOf,
+  raised,
   signedPoints,
   type PointCategory,
+  type PointWords,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { errorCopy } from "./error-copy";
@@ -31,7 +34,6 @@ import {
   type ServiceStatus,
 } from "./profile-records";
 import { SETTINGS_INDEX, settingWebPath } from "./settings-search";
-import { useCurrentChapter } from "./use-chapters";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { ORG_POINTS_DEFAULTS, useOrgConfig } from "./use-org-config";
 import { useAdjustPoints, usePointsTransactions } from "./use-points";
@@ -44,6 +46,7 @@ import {
   useGeofences,
   useUpdateGeofence,
 } from "./use-study";
+import { usePointWords } from "./use-point-words";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
@@ -61,38 +64,10 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * study zones `geofences:manage`.
  */
 
-// ── The chapter's word for a point (#6531) ──────────────────────────────
-
-export type PointWords = { point: string; points: string };
-
-/** "1 point", "12 merits": a count in the chapter's own word. */
-export function pointsCountOf(count: number, words: PointWords): string {
-  const size = Math.abs(count);
-  return `${count.toLocaleString("en-US")} ${size === 1 ? words.point : words.points}`;
-}
-
-/** The chapter's words for a point from its member view, the default until read. */
-export function pointWordsOf(
-  chapter: Parameters<typeof memberViewVocabulary>[0],
-): PointWords {
-  const vocabulary = memberViewVocabulary(chapter);
-  return {
-    point: vocab("point", vocabulary),
-    points: vocab("points", vocabulary),
-  };
-}
-
-/** The chapter's words for a point, from the member view every member reads. */
-export function usePointWords(): PointWords {
-  return pointWordsOf(useCurrentChapter().data);
-}
+// The chapter's word for a point (#6531) is `./use-point-words`'s
+// `usePointWords`, and its counts are `@repo/validation`'s `point-words`.
 
 const OFFLINE = CHAPTER_CHANNELS_WORDS.offline;
-
-/** A word with its first letter raised: "points" → "Points". */
-export function raised(word: string): string {
-  return word.charAt(0).toUpperCase() + word.slice(1);
-}
 
 // ── Points ledger ───────────────────────────────────────────────────────
 
@@ -836,18 +811,12 @@ export function studyZones(data: unknown): StudyZoneModel[] {
   return zones;
 }
 
-/** "1 point every 30 minutes · 15 minute minimum", in the chapter's word. */
+/**
+ * "1 point every 30 minutes · 15 minute minimum", in the chapter's word: the
+ * one line every zone list says (`studyZoneRulesLine`).
+ */
 export function studyZoneLine(zone: StudyZoneModel, words: PointWords): string {
-  const minutes = zone.rules.minutes_per_point;
-  const amount = pointsCountOf(zone.rules.points_per_interval, words);
-  const rate =
-    minutes === 60
-      ? `${amount} an hour`
-      : `${amount} every ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  const least = zone.rules.min_session_minutes;
-  return [rate, least > 0 ? `${least} minute minimum` : null]
-    .filter(Boolean)
-    .join(" · ");
+  return studyZoneRulesLine(zone.rules, words);
 }
 
 /** An Earns box's unit, agreeing with what's in it, in the chapter's word. */

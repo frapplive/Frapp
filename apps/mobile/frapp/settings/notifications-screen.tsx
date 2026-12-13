@@ -15,6 +15,7 @@ import {
   useSetChapterChatLevel,
   type ChangedConversation,
 } from "@repo/hooks";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import {
   CHAT_CHAPTER_LEVEL_OPTIONS,
   chapterAlertsFootnote,
@@ -79,6 +80,7 @@ export function NotificationsScreen() {
   const council = useIsCouncil();
   const chapterFeatures = useServesChapterFeatures();
   const permissions = usePermissionList();
+  const words = usePointWords();
   const chapterName = useCurrentChapter().data?.name ?? "";
   const sync = useNotificationPreferencesSync();
   const level = useChapterChatLevel();
@@ -93,6 +95,7 @@ export function NotificationsScreen() {
     only: council
       ? (COUNCIL_NOTIFICATION_CATEGORIES as ReadonlySet<NotificationCategoryKey>)
       : undefined,
+    words,
   });
   // While a pick is in flight it shows as picked; a failure drops back.
   const shownLevel = setLevel.isPending ? setLevel.variables : level.data;

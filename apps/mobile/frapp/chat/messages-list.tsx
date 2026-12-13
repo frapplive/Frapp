@@ -37,7 +37,7 @@ import {
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
@@ -296,7 +296,9 @@ export function MessagesList({
     <View style={styles.list}>
       {field}
       {matching.length > 0 ? (
-        <Group>{matching.map((channel) => row(channel, false))}</Group>
+        <Group look="bare">
+          {matching.map((channel) => row(channel, false))}
+        </Group>
       ) : null}
       {hidden.length > 0 && !searching ? (
         <View style={styles.section}>
@@ -307,7 +309,9 @@ export function MessagesList({
             onFoldedChange={setHiddenFolded}
           />
           {hiddenFolded ? null : (
-            <Group>{hidden.map((channel) => row(channel, true))}</Group>
+            <Group look="bare">
+              {hidden.map((channel) => row(channel, true))}
+            </Group>
           )}
         </View>
       ) : null}
@@ -391,6 +395,9 @@ const styles = StyleSheet.create({
     paddingLeft: size.controlInset,
     paddingRight: size.controlInset,
     paddingVertical: space[1.5],
+    // On the background (a bare `Group`, #7834), the press fills a rounded
+    // patch, as a channel's row does.
+    borderRadius: radius.control,
   },
   pressed: { backgroundColor: color.fillHover },
   words: { flex: 1, gap: space[0.5] },

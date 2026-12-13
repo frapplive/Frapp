@@ -18,7 +18,6 @@ import {
   studyZoneUnit,
   studyZones,
   useAdjustPointsForm,
-  usePointWords,
   usePointsLedger,
   useServiceHistory,
   useStudyZoneForm,
@@ -28,6 +27,7 @@ import {
   type ReviewedOutcome,
   type StudyZoneModel,
 } from "@repo/hooks/points-tools";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { serviceSymbol } from "@repo/hooks/profile-records";
 import {

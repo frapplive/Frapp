@@ -22,6 +22,15 @@ const state = vi.hoisted(() => ({
   studySession: null as { id: string } | null,
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("react-native", async () => {
   const { reactNativeStub, RenderingFlatList } =
     await import("@/test/react-native-stub");
@@ -167,6 +176,7 @@ const field = (label: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pointWords.current = { point: "point", points: "points" };
   state.modules = new Set(["points", "hours"]);
   state.permissions = ["service:log"];
   state.workflows = undefined;
@@ -219,6 +229,19 @@ describe("Points", () => {
     expect(shown).toContain("Attendance · Sunday, November 29");
     expect(shown).toContain("+10");
     expect(shown).toContain("-5");
+  });
+});
+
+describe("the chapter's word for points (#7551)", () => {
+  it("names the tab and the total's unit in it", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    await draw(<ProfileScreen />);
+    expect(tabLabels()).toEqual(["About", "Merits", "Hours"]);
+    await press("Merits");
+    const shown = text();
+    expect(shown).toContain("164");
+    expect(shown).toContain(" merits");
+    expect(shown).not.toContain(" points");
   });
 });
 

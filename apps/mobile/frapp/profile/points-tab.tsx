@@ -8,6 +8,7 @@ import { color, size, space, text } from "../theme";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * Your Profile's Points tab on the phone (#6454 step 3D6, #7438; R9bRecord,
@@ -18,7 +19,8 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 export function PointsTab() {
   const points = useMyPoints("semester");
   const standing = useActivityStanding();
-  const record = pointsRecord(points.data);
+  const words = usePointWords();
+  const record = pointsRecord(points.data, new Date(), words);
   const place = standing.data?.points
     ? standingPlace(standing.data.points)
     : null;
@@ -27,7 +29,7 @@ export function PointsTab() {
     return (
       <View style={styles.inset}>
         <ErrorCard
-          title={WORDS.pointsFailed}
+          title={WORDS.pointsFailed(words)}
           error={points.error}
           onRetry={() => void points.refetch()}
           retrying={points.isFetching}
@@ -37,7 +39,7 @@ export function PointsTab() {
   }
   if (record.balance === null) {
     return (
-      <Skeleton label={WORDS.loadingPoints}>
+      <Skeleton label={WORDS.loadingPoints(words)}>
         <SkeletonRow lead="none" />
         <SkeletonRow lead="none" />
       </Skeleton>
@@ -53,7 +55,7 @@ export function PointsTab() {
           </Text>
           <Text
             style={styles.unit}
-          >{` ${WORDS.pointsUnit(record.balance)}`}</Text>
+          >{` ${WORDS.pointsUnit(record.balance, words)}`}</Text>
         </Text>
         <Text style={styles.meta}>
           {WORDS.thisSemester}
@@ -68,7 +70,7 @@ export function PointsTab() {
           count={record.lines.length > 0 ? record.lines.length : undefined}
         />
         {record.lines.length === 0 ? (
-          <EmptyLine line={WORDS.noPoints} />
+          <EmptyLine line={WORDS.noPoints(words)} />
         ) : (
           <Group>
             {record.lines.map((line) => (

@@ -44,6 +44,8 @@ import {
   type RepeatEditSeries,
   type RepeatRuleResult,
   type SeriesEventFields,
+  raised,
+  type PointWords,
 } from "@repo/validation";
 import { localDateTimeToIso } from "./dispatch";
 import {
@@ -912,7 +914,8 @@ export const EVENT_FORM_LABELS = {
   removeWho: (name: string) => `Remove ${name}`,
   calendarOnlyWho: "Everyone sees it on the calendar",
   required: "Required",
-  points: "Points for coming",
+  /** The chapter's word for points (#7551): "Merits for coming". */
+  points: (words: PointWords) => `${raised(words.points)} for coming`,
   details: "Details",
   detailsPlaceholder: "Add details",
   none: "None",

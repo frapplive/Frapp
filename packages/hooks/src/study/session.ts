@@ -23,6 +23,7 @@
  * locally is the wall-clock gap since that watermark. Nothing accumulates
  * across a pause, because the watermark stops moving.
  */
+import { DEFAULT_POINT_WORDS, type PointWords } from "@repo/validation";
 import { isRecord, num, records, str } from "../narrow";
 
 export type StudySessionStatus =
@@ -179,6 +180,7 @@ export function isReportingStale(
 export function settleIfEnded(
   response: unknown,
   activeSessionId: string | null,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ):
   | { ended: true; notice: string; session: StudySessionModel }
   | { ended: false } {
@@ -187,7 +189,7 @@ export function settleIfEnded(
   if (activeSessionId !== null && session.id !== activeSessionId) {
     return { ended: false };
   }
-  return { ended: true, notice: endedNotice(session), session };
+  return { ended: true, notice: endedNotice(session, words), session };
 }
 
 /**
@@ -197,16 +199,19 @@ export function settleIfEnded(
  * are not all failures: `COMPLETED` and `PAUSED_EXPIRED` both award points
  * (`study-sessions.md` § Points Award), so only two of the four read as a loss.
  */
-export function endedNotice(session: StudySessionModel): string {
+export function endedNotice(
+  session: StudySessionModel,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   switch (session.status) {
     case "COMPLETED":
-      return "Session ended. Your points are on the way once the chapter's minimum session length is met.";
+      return `Session ended. Your ${words.points} are on the way once the chapter's minimum session length is met.`;
     case "PAUSED_EXPIRED":
       return "Session closed while the app was in the background. You kept the time you studied before it paused.";
     case "EXPIRED":
-      return "Session ended: you left the study zone, or the app stopped reporting for 10 minutes. No points were awarded.";
+      return `Session ended: you left the study zone, or the app stopped reporting for 10 minutes. No ${words.points} were awarded.`;
     case "LOCATION_INVALID":
-      return "Session ended: your location couldn't be read accurately enough to confirm you were in the zone. No points were awarded.";
+      return `Session ended: your location couldn't be read accurately enough to confirm you were in the zone. No ${words.points} were awarded.`;
     default:
       return "Session ended.";
   }

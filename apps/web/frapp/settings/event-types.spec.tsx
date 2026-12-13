@@ -14,6 +14,15 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
@@ -110,6 +119,26 @@ describe("Settings › Chapter › Calendar › Event types", () => {
     state.update.mockReset();
     state.remove.mockReset();
     toast.mockReset();
+    pointWords.current = { point: "point", points: "points" };
+  });
+
+  it("says each type's points in the chapter's word, one and many (#7551)", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    state.types = [
+      social,
+      meeting,
+      { ...social, id: "t3", name: "Study", point_value: 1 },
+    ];
+    render(<EventTypesView />);
+    expect(screen.getByText("5 merits")).toBeInTheDocument();
+    expect(screen.getByText("1 merit")).toBeInTheDocument();
+    expect(screen.getByText("No merits · Required")).toBeInTheDocument();
+    expect(
+      screen.getByText(/fills in its merits and attendance/),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByText("Social"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("Merits")).toBeInTheDocument();
   });
 
   it("counts the types on its row", () => {

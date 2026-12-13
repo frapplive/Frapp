@@ -44,6 +44,8 @@ import { HoursTab, ServiceEntryPane } from "./hours-tab";
 import { usePhotoChange } from "./photo-change";
 import { PointsTab } from "./points-tab";
 import { StatusDialog } from "./status-dialog";
+import { usePointWords } from "@repo/hooks/use-point-words";
+import { pointsTitle } from "@repo/validation";
 
 /**
  * Your own Profile (#6454 step 3D5, #7437; R9bBeside, R9bStatus, R9bEdit,
@@ -89,6 +91,7 @@ export function ProfilePane({
   /** New's Log hours is open: drop its mark from the address. */
   onLogOpened?: () => void;
 }) {
+  const words = usePointWords();
   const me = useCurrentUser();
   const profile = ownProfileOf(me.data);
   const member = useMemberByUserId(profile?.id ?? "").data;
@@ -239,7 +242,8 @@ export function ProfilePane({
               onChange={pickTab}
               tabs={tabs.map((key) => ({
                 value: key,
-                label: WORDS[key],
+                // The Points tab in the chapter's own word (#7551).
+                label: key === "points" ? pointsTitle(words) : WORDS[key],
                 content:
                   key === "points" ? (
                     <PointsTab />

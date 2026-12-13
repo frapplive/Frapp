@@ -212,9 +212,12 @@ type IconButtonProps = {
   onPress: (event: GestureResponderEvent) => void;
   /**
    * `glass` floats over content: a header's back, close and More, the tab
-   * bar's plus. `plain` sits on a pane or inside a bar.
+   * bar's plus. `plain` sits on a pane or inside a bar. `inGlass` sits
+   * inside a piece of glass that is already there (a conversation's capsule
+   * header, #7834): no glass of its own, so glass never sits on glass, and
+   * the full text colour a glass button has.
    */
-  surface?: "glass" | "plain";
+  surface?: "glass" | "plain" | "inGlass";
   /** `on`: its thing is on, so it wears the chapter's colour. */
   tone?: "plain" | "on";
   /** Its menu or panel is open. */
@@ -251,7 +254,7 @@ export function IconButton({
   const tint =
     tone === "on"
       ? accent.text
-      : surface === "glass" || held
+      : surface !== "plain" || held
         ? color.text
         : color.textMuted;
   const face = (

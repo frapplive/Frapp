@@ -14,6 +14,15 @@ const state = vi.hoisted(() => ({
   toasts: [] as { line: string; lasting?: boolean }[],
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
@@ -132,6 +141,8 @@ describe("New task and Edit on the phone", () => {
   const give = () => named(TASK_FORM_LABELS.give)!;
 
   it("draws the board's rows in its order, under Cancel, the title and Give", async () => {
+    // A chapter that says "merits" (#7551) reads its word on the row.
+    pointWords.current = { point: "merit", points: "merits" };
     await draw(<NewTaskScreen onClose={onClose} />);
     const text = screenText(tree!);
     expect(text).toContain(TASK_FORM_LABELS.newTitle);
@@ -141,11 +152,13 @@ describe("New task and Edit on the phone", () => {
       TASK_FORM_LABELS.due,
       TASK_FORM_LABELS.repeats,
       TASK_FORM_LABELS.proof,
-      TASK_FORM_LABELS.points,
+      "Merits",
       TASK_FORM_LABELS.details,
     ].map((words) => text.indexOf(words));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).not.toContain("Points");
+    pointWords.current = { point: "point", points: "points" };
   });
 
   it("keeps Give greyed until there is a name and someone it's for", async () => {

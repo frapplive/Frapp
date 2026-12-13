@@ -14,6 +14,12 @@ import {
   eventDayNumber,
   type EventTiming,
 } from "./event-timing";
+import {
+  DEFAULT_POINT_WORDS,
+  pointWord,
+  raised,
+  type PointWords,
+} from "./point-words";
 import { proposedTaskRepeatLine } from "./repeat-draft";
 import { peopleCountLabel } from "./role-summary";
 import { TASK_NO_DUE_DATE_LABEL } from "./task-due";
@@ -113,6 +119,7 @@ export function actTaskFactLines(
     recurrence_rule?: string | null;
   },
   fromName: string | null,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): { kind: ActTaskFactKind; text: string }[] {
   const lines: { kind: ActTaskFactKind; text: string }[] = [];
   // How it repeats (#6666), first: it says when the task comes back.
@@ -123,7 +130,7 @@ export function actTaskFactLines(
     lines.push({
       kind: "points",
       // The same words a made task's points read in (`formatPoints`).
-      text: points === 1 ? "1 point" : `${points} points`,
+      text: pointsOf(points, words),
     });
   }
   if (task.proof_kind === "photo") {
@@ -143,6 +150,34 @@ export function actTaskFactLines(
   }
   return lines;
 }
+
+/**
+ * The words of a proposal that name points, in the chapter's own word
+ * (#7551): "Give merits", "Merits for coming". `ACT_COPY` keeps the default
+ * words under the same keys for the legacy screens.
+ */
+export function actPointsCopy(words: PointWords) {
+  const title = raised(words.points);
+  return {
+    field_amount: `${title} each`,
+    amount_hint: `A minus sign takes ${words.points} away.`,
+    bad_amount: `Enter a whole number of ${words.points} other than 0, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}.`,
+    no_reason: `Say what the ${words.points} are for.`,
+    field_task_points: title,
+    card_points_title_give: `Give ${words.points}`,
+    card_points_title_take: `Take away ${words.points}`,
+    points_label: `${title} for coming`,
+    bad_event_points: `Enter a whole number of ${words.points} from 0 to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}.`,
+    self_left_out: `You can't change your own ${words.points}, so you are left out.`,
+    give_points: `Give or take away ${words.points}`,
+    missing_amount: `Say how many ${words.points}.`,
+    too_many_members: `That is more members than one ${words.points} change can hold. Split it up.`,
+    over_limit: `That is more ${words.point} changes than your chapter allows in an hour. Take some members off, or raise the limit in Points settings.`,
+    partial: `Some members got their ${words.points} and the rest did not go through. Confirm again to finish. Nobody is changed twice.`,
+  } as const;
+}
+
+const ACT_DEFAULT_POINTS = actPointsCopy(DEFAULT_POINT_WORDS);
 
 /**
  * The words a proposal in the Ask conversation shows, shared so web and
@@ -183,15 +218,15 @@ export const ACT_COPY = {
   mine_only: "Only you see this.",
   no_members: "Add at least one member to confirm.",
   /** The points field under a points card's Edit (#5117). */
-  field_amount: "Points each",
-  amount_hint: "A minus sign takes points away.",
-  bad_amount: `Enter a whole number of points other than 0, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}.`,
-  no_reason: "Say what the points are for.",
+  field_amount: ACT_DEFAULT_POINTS.field_amount,
+  amount_hint: ACT_DEFAULT_POINTS.amount_hint,
+  bad_amount: ACT_DEFAULT_POINTS.bad_amount,
+  no_reason: ACT_DEFAULT_POINTS.no_reason,
   /** A task card's fields under its Edit on web (#5117). */
   field_task_name: "Task",
   field_details: "Details",
   /** A task card's points and proof fields under Edit (2026-11-22). */
-  field_task_points: "Points",
+  field_task_points: ACT_DEFAULT_POINTS.field_task_points,
   field_task_proof: "Proof to mark it done",
   /** A repeating task card's Edit (#6666): how it repeats, or not. */
   field_task_repeat: "Repeat",
@@ -208,10 +243,8 @@ export const ACT_COPY = {
   failed: "That didn't go through. Try again.",
   /** Why Confirm was refused, by the API's error code. */
   refused_confirm: {
-    "ai.suggestion.points.over_limit":
-      "That is more point changes than your chapter allows in an hour. Take some members off, or raise the limit in Points settings.",
-    "ai.suggestion.points.partial":
-      "Some members got their points and the rest did not go through. Confirm again to finish. Nobody is changed twice.",
+    "ai.suggestion.points.over_limit": ACT_DEFAULT_POINTS.over_limit,
+    "ai.suggestion.points.partial": ACT_DEFAULT_POINTS.partial,
     "ai.suggestion.points.no_members":
       "None of these members are in the chapter any more.",
     "ai.suggestion.incomplete":
@@ -220,13 +253,13 @@ export const ACT_COPY = {
   no_action: "That isn't something Frapp Intelligence can do for you here.",
   no_action_can: "It can:",
   action_labels: {
-    give_points: "Give or take away points",
+    give_points: ACT_DEFAULT_POINTS.give_points,
     create_task: "Create a task",
     create_event: "Create an event",
   } satisfies Record<ActAction, string>,
   missing: {
-    amount: "Say how many points.",
-    reason: "Say what the points are for.",
+    amount: ACT_DEFAULT_POINTS.missing_amount,
+    reason: ACT_DEFAULT_POINTS.no_reason,
     people: "Say who it is for.",
     title: "Say what it is called.",
     date: "Say which day.",
@@ -234,8 +267,7 @@ export const ACT_COPY = {
     attendance_access:
       "You can't see attendance for events, so name the members instead.",
     nobody_attended: "Nobody is marked as having attended that event.",
-    too_many_members:
-      "That is more members than one points change can hold. Split it up.",
+    too_many_members: ACT_DEFAULT_POINTS.too_many_members,
     invitees: "Say which roles or tiers are invited.",
     event_type: "Say which event type it is.",
     audience: "Say which role, tier, class or major it is for.",
@@ -243,8 +275,8 @@ export const ACT_COPY = {
       "I couldn't work out what to do from that. Try saying it another way.",
   } satisfies Record<ActMissing, string>,
   /** The card's top line, beside its kind's icon. */
-  card_points_title_give: "Give points",
-  card_points_title_take: "Take away points",
+  card_points_title_give: ACT_DEFAULT_POINTS.card_points_title_give,
+  card_points_title_take: ACT_DEFAULT_POINTS.card_points_title_take,
   card_task_title: "New task",
   card_event_title: "New event",
   field_reason: "Reason",
@@ -271,13 +303,13 @@ export const ACT_COPY = {
    * Points nobody said and nothing could be copied from (Paul, 2026-11-16,
    * #5148): the field is left empty and marked, and the card waits for it.
    */
-  points_label: "Points for coming",
+  points_label: ACT_DEFAULT_POINTS.points_label,
   points_missing: "You didn't say, and nothing matches. Enter 0 for none.",
-  bad_event_points: `Enter a whole number of points from 0 to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}.`,
+  bad_event_points: ACT_DEFAULT_POINTS.bad_event_points,
   event_push: "Everyone invited is notified once it's created.",
   points_push: "Each member is notified.",
   task_push: "They are notified once it's created.",
-  self_left_out: "You can't change your own points, so you are left out.",
+  self_left_out: ACT_DEFAULT_POINTS.self_left_out,
   done_task: "Task created.",
   done_event: "Event created.",
   /** A created task's link: Activity, where tasks live since #5948. */
@@ -298,9 +330,10 @@ function members(count: number): string {
   return count === 1 ? "1 member" : `${count} members`;
 }
 
-function points(amount: number): string {
+/** "5 points", "1 merit": an amount's size, in the chapter's word. */
+function pointsOf(amount: number, words: PointWords): string {
   const size = Math.abs(amount);
-  return size === 1 ? "1 point" : `${size} points`;
+  return `${size} ${pointWord(size, words)}`;
 }
 
 /**
@@ -316,31 +349,49 @@ export function actInvitedCountLine(
 }
 
 /** "Give 5 points to 42 members" / "Take 10 points away from 1 member". */
-export function actPointsHeadline(amount: number, count: number): string {
+export function actPointsHeadline(
+  amount: number,
+  count: number,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   return amount < 0
-    ? `Take ${points(amount)} away from ${members(count)}`
-    : `Give ${points(amount)} to ${members(count)}`;
+    ? `Take ${pointsOf(amount, words)} away from ${members(count)}`
+    : `Give ${pointsOf(amount, words)} to ${members(count)}`;
 }
 
 /** The size line of a points card: every bulk action says its size plainly. */
-export function actPointsTotalLine(amount: number, count: number): string {
+export function actPointsTotalLine(
+  amount: number,
+  count: number,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   if (count <= 1) return "";
   const total = Math.abs(amount) * count;
-  return `${total.toLocaleString("en-US")} points in all, in ${count} separate changes.`;
+  return `${total.toLocaleString("en-US")} ${words.points} in all, in ${count} separate changes.`;
 }
 
 /** A points card's named action: "Give 5 points" / "Take away 10 points". */
-export function actPointsAction(amount: number): string {
-  return amount < 0 ? `Take away ${points(amount)}` : `Give ${points(amount)}`;
+export function actPointsAction(
+  amount: number,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  return amount < 0
+    ? `Take away ${pointsOf(amount, words)}`
+    : `Give ${pointsOf(amount, words)}`;
 }
 
 /**
  * An event card's points line: "10 points", "10 points each time" for a
  * series, "No points" for 0.
  */
-export function actEventPointsLine(value: number, repeats: boolean): string {
-  if (value === 0) return "No points";
-  return repeats ? `${points(value)} each time` : points(value);
+export function actEventPointsLine(
+  value: number,
+  repeats: boolean,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  if (value === 0) return `No ${words.points}`;
+  const amount = pointsOf(value, words);
+  return repeats ? `${amount} each time` : amount;
 }
 
 /**
@@ -362,12 +413,13 @@ export function actPointsFromLine(
  */
 export function actEventPointsInput(
   input: string,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): { ok: true; value: number } | { ok: false; error: string } {
   const typed = input.trim().replace(/[,\s]/g, "");
   const value = /^\d+$/.test(typed) ? Number(typed) : Number.NaN;
   return Number.isSafeInteger(value) && value <= POINTS_ADJUSTMENT_MAX
     ? { ok: true, value }
-    : { ok: false, error: ACT_COPY.bad_event_points };
+    : { ok: false, error: actPointsCopy(words).bad_event_points };
 }
 
 /** What the card says once a points proposal was carried out. */
@@ -375,11 +427,12 @@ export function actPointsDoneLine(
   amount: number,
   adjusted: number,
   skipped: number,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): string {
   const done =
     amount < 0
-      ? `Took ${points(amount)} away from ${members(adjusted)}.`
-      : `Gave ${points(amount)} to ${members(adjusted)}.`;
+      ? `Took ${pointsOf(amount, words)} away from ${members(adjusted)}.`
+      : `Gave ${pointsOf(amount, words)} to ${members(adjusted)}.`;
   return skipped > 0
     ? `${done} ${members(skipped)} ${skipped === 1 ? "was" : "were"} left out because they are no longer in the chapter.`
     : done;
@@ -612,12 +665,15 @@ export function actAttendanceLine(
 }
 
 /** One note beside a proposal, in words. Null for a note this build does not know. */
-export function actNoteLine(note: {
-  type: string;
-  name?: string | null;
-  matched?: string | null;
-  count?: number | null;
-}): string | null {
+export function actNoteLine(
+  note: {
+    type: string;
+    name?: string | null;
+    matched?: string | null;
+    count?: number | null;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string | null {
   const name = note.name ?? "";
   switch (note.type) {
     case "matched_name":
@@ -629,30 +685,51 @@ export function actNoteLine(note: {
     case "role_members":
       return `"${name}" was read as the role, which ${members(note.count ?? 0)} ${note.count === 1 ? "holds" : "hold"}.`;
     case "self_left_out":
-      return ACT_COPY.self_left_out;
+      return actPointsCopy(words).self_left_out;
     default:
       return null;
   }
 }
 
 /** What an unclear request says, with a fallback for a value this build does not know. */
-export function actMissingLine(missing: string | null): string {
-  return (
-    (ACT_COPY.missing as Record<string, string>)[missing ?? ""] ??
-    ACT_COPY.missing.request
-  );
+export function actMissingLine(
+  missing: string | null,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  const copy = actPointsCopy(words);
+  const lines: Record<string, string> = {
+    ...ACT_COPY.missing,
+    amount: copy.missing_amount,
+    reason: copy.no_reason,
+    too_many_members: copy.too_many_members,
+  };
+  return lines[missing ?? ""] ?? ACT_COPY.missing.request;
 }
 
 /** An action's label, or null for an action this build does not know. */
-export function actActionLabel(action: string): string | null {
-  return (ACT_COPY.action_labels as Record<string, string>)[action] ?? null;
+export function actActionLabel(
+  action: string,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string | null {
+  const labels: Record<string, string> = {
+    ...ACT_COPY.action_labels,
+    give_points: actPointsCopy(words).give_points,
+  };
+  return labels[action] ?? null;
 }
 
 /** Why a Confirm was refused, or null for a code this build has no words for. */
-export function actConfirmRefusalLine(code: string | null): string | null {
-  return (
-    (ACT_COPY.refused_confirm as Record<string, string>)[code ?? ""] ?? null
-  );
+export function actConfirmRefusalLine(
+  code: string | null,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string | null {
+  const copy = actPointsCopy(words);
+  const lines: Record<string, string> = {
+    ...ACT_COPY.refused_confirm,
+    "ai.suggestion.points.over_limit": copy.over_limit,
+    "ai.suggestion.points.partial": copy.partial,
+  };
+  return lines[code ?? ""] ?? null;
 }
 
 /**
@@ -664,6 +741,7 @@ export function actPointsEdits(
   proposed: { amount: number; reason: string },
   amountInput: string,
   reasonInput: string,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ):
   | { ok: true; edits: { amount?: number; reason?: string } }
   | { ok: false; field: "amount" | "reason"; error: string } {
@@ -674,10 +752,20 @@ export function actPointsEdits(
     amount === 0 ||
     Math.abs(amount) > POINTS_ADJUSTMENT_MAX
   ) {
-    return { ok: false, field: "amount", error: ACT_COPY.bad_amount };
+    return {
+      ok: false,
+      field: "amount",
+      error: actPointsCopy(words).bad_amount,
+    };
   }
   const reason = reasonInput.trim().slice(0, POINTS_REASON_MAX_LENGTH);
-  if (!reason) return { ok: false, field: "reason", error: ACT_COPY.no_reason };
+  if (!reason) {
+    return {
+      ok: false,
+      field: "reason",
+      error: actPointsCopy(words).no_reason,
+    };
+  }
   return {
     ok: true,
     edits: {

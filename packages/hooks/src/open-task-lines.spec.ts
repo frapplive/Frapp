@@ -66,6 +66,14 @@ describe("openTaskLine", () => {
       openTaskLine(posting({ scope: "people", point_reward: null }), NOW),
     ).toBe("Due Friday");
   });
+
+  it("says points in the chapter's word (#7551)", () => {
+    const merits = { point: "merit", points: "merits" };
+    expect(openTaskLine(posting(), NOW, merits)).toBe("10 merits · Due Friday");
+    expect(openTaskLine(posting({ point_reward: 1 }), NOW, merits)).toBe(
+      "1 merit · Due Friday",
+    );
+  });
 });
 
 describe("openTaskWho", () => {

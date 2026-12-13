@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, Platform, View } from "react-native";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -10,7 +10,7 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 
 import { color, glass } from "@/frapp/theme";
-import { Glass, resolveGlassMode } from "@/frapp/ui/glass";
+import { Glass, GlassBackdrop, resolveGlassMode } from "@/frapp/ui/glass";
 import { FrappUi } from "@/frapp/ui/provider";
 
 const flat = (style: unknown): Record<string, unknown> =>
@@ -128,6 +128,46 @@ describe("Glass", () => {
     act(() => changed!(true));
     expect(blurs()).toBe(0);
     expect(frame().backgroundColor).toBe(color.float);
+  });
+
+  it("blurs on Android only where it is handed a target, and is tinted without one (#7834)", async () => {
+    const os = Platform.OS;
+    const version = Platform.Version;
+    Platform.OS = "android";
+    (Platform as { Version: number | string }).Version = 34;
+    try {
+      await draw();
+      expect(blurs()).toBe(0);
+      expect(frame().backgroundColor).toBe(glass.fillSolid);
+      const target = { current: null as View | null };
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <GlassBackdrop value={target}>
+              <Glass />
+            </GlassBackdrop>
+          </FrappUi>,
+        );
+      });
+      expect(blurs()).toBe(1);
+      // Before Android 12 expo-blur doesn't blur at all: near solid, not
+      // see-through and sharp.
+      (Platform as { Version: number | string }).Version = 30;
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <GlassBackdrop value={target}>
+              <Glass />
+            </GlassBackdrop>
+          </FrappUi>,
+        );
+      });
+      expect(blurs()).toBe(0);
+      expect(frame().backgroundColor).toBe(glass.fillSolid);
+    } finally {
+      Platform.OS = os;
+      (Platform as { Version: number | string }).Version = version;
+    }
   });
 
   it("a forced mode wins, so the gallery can show all four side by side", async () => {

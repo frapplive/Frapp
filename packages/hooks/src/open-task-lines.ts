@@ -10,7 +10,12 @@
 import { statusOf } from "@repo/api-sdk";
 import { formatDueLabel, formatPoints } from "@repo/formatting";
 import type { OpenTask } from "./use-open-tasks";
-import { openTaskScopeLabel, TASK_AUDIENCE_COPY } from "@repo/validation";
+import {
+  DEFAULT_POINT_WORDS,
+  openTaskScopeLabel,
+  TASK_AUDIENCE_COPY,
+  type PointWords,
+} from "@repo/validation";
 
 /**
  * The postings the board shows: open ones only, oldest due first as the
@@ -38,10 +43,15 @@ export function openTaskDue(posting: OpenTask, now: Date): string | null {
  * Friday". The role or group is named for a posting narrowed to one, as the
  * reason this member is seeing it; one open to the chapter, or to people
  * picked by name, needs no such word on a row the member already sees.
+ * Points are said in the chapter's word (#7551).
  */
-export function openTaskLine(posting: OpenTask, now: Date): string {
+export function openTaskLine(
+  posting: OpenTask,
+  now: Date,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   return [
-    posting.point_reward ? formatPoints(posting.point_reward) : null,
+    posting.point_reward ? formatPoints(posting.point_reward, words) : null,
     (posting.scope === "role" || posting.scope === "group") &&
     posting.scope_name
       ? posting.scope_name

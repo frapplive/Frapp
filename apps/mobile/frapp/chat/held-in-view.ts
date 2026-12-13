@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Keyboard, useWindowDimensions, type View } from "react-native";
 import { space, timing } from "../theme";
 import { SHORT_SHEET_SHARE } from "../ui/sheet";
@@ -15,6 +15,39 @@ import { SHORT_SHEET_SHARE } from "../ui/sheet";
 
 /** Where something is drawn in the window, as `measureInWindow` gives it. */
 export type Frame = { top: number; height: number };
+
+/** What floating chrome covers of the list's ends (`ConversationRoom`). */
+export type Chrome = { top: number; bottom: number };
+
+/**
+ * The part of the list that can be seen: the list runs under the glass
+ * header and the composer (#7834), so its frame less what they cover.
+ */
+export function seenFrame(list: Frame, chrome: Chrome): Frame {
+  return {
+    top: list.top + chrome.top,
+    height: Math.max(0, list.height - chrome.top - chrome.bottom),
+  };
+}
+
+/**
+ * A `scrollToIndex` placement made for the part of an inverted list that
+ * can be seen (`seenFrame`), in the whole list's terms: `viewPosition` 1
+ * lands under the header rather than behind it, 0 over the composer rather
+ * than under it, and 0.5 in the middle of what shows (#7834).
+ */
+export function placeInSeen(
+  placement: { viewPosition: number; viewOffset?: number },
+  chrome: Chrome,
+): { viewPosition: number; viewOffset: number } {
+  return {
+    ...placement,
+    viewOffset:
+      (placement.viewOffset ?? 0) +
+      chrome.bottom -
+      placement.viewPosition * (chrome.top + chrome.bottom),
+  };
+}
 
 /**
  * When the sheet and a closing keyboard have both come to rest, in ms: the
@@ -76,7 +109,9 @@ export function heldPlacement(
   if (lift > 0 || (tall && lift !== 0)) {
     return {
       viewPosition: 0,
-      viewOffset: Math.round(list.top + list.height - visibleBottom(list, sheetTop)),
+      viewOffset: Math.round(
+        list.top + list.height - visibleBottom(list, sheetTop),
+      ),
     };
   }
   if (lift < 0) return { viewPosition: 1 };
@@ -98,6 +133,11 @@ export function useHeldInView(
     messageId: string,
     placement: { viewPosition: number; viewOffset?: number },
   ) => void,
+  /**
+   * What the floating chrome covers, read when the list is measured: the
+   * room and the placement are worked out on the part that can be seen.
+   */
+  chrome?: RefObject<Chrome>,
 ) {
   const wrap = useRef<View>(null);
   const heldRow = useRef<View>(null);
@@ -115,18 +155,23 @@ export function useHeldInView(
     let drawn: ReturnType<typeof setTimeout> | null = null;
     Keyboard.dismiss();
     const settle = setTimeout(() => {
-      void frameOf(wrap.current).then((list) => {
+      const seen = (frame: Frame | null) =>
+        frame && chrome ? seenFrame(frame, chrome.current) : frame;
+      void frameOf(wrap.current).then((measured) => {
+        const list = seen(measured);
         if (!live || !list) return;
         setRoom(heldRoom(list, sheetTop));
         // The row is measured once the room is drawn under it.
         drawn = setTimeout(() => {
-          void Promise.all([frameOf(wrap.current), frameOf(heldRow.current)]).then(
-            ([now, row]) => {
-              if (!live || !now || !row) return;
-              const placement = heldPlacement(now, row, sheetTop);
-              if (placement) revealRef.current(heldId, placement);
-            },
-          );
+          void Promise.all([
+            frameOf(wrap.current),
+            frameOf(heldRow.current),
+          ]).then(([measured, row]) => {
+            const now = seen(measured);
+            if (!live || !now || !row) return;
+            const placement = heldPlacement(now, row, sheetTop);
+            if (placement) revealRef.current(heldId, placement);
+          });
         }, 0);
       });
     }, HELD_SETTLE_MS);
@@ -135,7 +180,7 @@ export function useHeldInView(
       clearTimeout(settle);
       if (drawn !== null) clearTimeout(drawn);
     };
-  }, [heldId, sheetTop]);
+  }, [heldId, sheetTop, chrome]);
   return { wrap, heldRow, room };
 }
 

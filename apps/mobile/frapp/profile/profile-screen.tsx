@@ -23,7 +23,7 @@ import {
 } from "@repo/hooks/profile-records";
 import { useProfileOpening } from "@repo/hooks/use-profile-opening";
 import { formatPhone } from "@repo/formatting";
-import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
+import { PREVIEW_WORDS, SHELL_WORDS, pointsTitle } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { useChapterModules } from "../chat/chapter-modules";
 import { useRingProofAllowed } from "../dev/ring-proof";
@@ -52,6 +52,7 @@ import { usePhotoChange } from "./photo-change";
 import { PointsTab } from "./points-tab";
 import { StatusSheet } from "./status-sheet";
 import { useProfileStudy } from "./study-panel";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * The Profile tab is your page (R9bPhones, #6454 step 3D5, #7437): web's
@@ -89,6 +90,7 @@ export function ProfileScreen({
   /** New's Log hours is open: drop its mark from the route. */
   onLogOpened?: () => void;
 } = {}) {
+  const words = usePointWords();
   const router = useRouter();
   const open = useShellNav();
   const { signOut } = useAuthSession();
@@ -345,7 +347,8 @@ export function ProfileScreen({
             onChange={pickTab}
             tabs={tabs.map((key) => ({
               value: key,
-              label: WORDS[key],
+              // The Points tab in the chapter's own word (#7551).
+              label: key === "points" ? pointsTitle(words) : WORDS[key],
               content:
                 key === "points" ? (
                   <PointsTab />

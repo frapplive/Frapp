@@ -4,12 +4,13 @@ import React, { createContext, useContext } from "react";
 
 /**
  * "View as a role" (#4072): while an officer previews a role, the permission
- * set every screen reads in place of their own. `null` when no preview runs,
- * which is always the case on mobile: only the web dashboard provides one.
+ * set every screen reads in place of their own. `null` when no preview runs.
+ * Both apps provide one: web from `frapp-client-provider.tsx`, the phone
+ * (since #7552) from `lib/frapp-client.tsx`.
  *
  * It changes what {@link useMyPermissions} hands to screens, never the cached
- * query or the session. The API still answers as the officer; the web
- * client refuses writes while a preview runs (`frapp-client-provider.tsx`).
+ * query or the session. The API still answers as the officer; each app's
+ * client refuses writes while a preview runs (`./role-preview`).
  */
 const PermissionPreviewContext = createContext<readonly string[] | null>(null);
 
