@@ -123,6 +123,13 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
   {
+    date: "2026-12-12",
+    title: "New in this update",
+    changes: [
+      "On Windows, closing the desktop app now tucks it into the tray by the clock, and a switch keeps it on the taskbar.",
+    ],
+  },
+  {
     date: "2026-12-11",
     title: "New in this update",
     changes: [
