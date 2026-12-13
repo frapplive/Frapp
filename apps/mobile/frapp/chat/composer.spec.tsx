@@ -719,10 +719,13 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(state.shots).toEqual([]);
   });
 
-  it("brings back a shot Android stranded behind the camera, unsent", async () => {
+  it("brings back a shot Android stranded behind the camera, unsent, when asked", async () => {
     const chat = chatOf();
     state.recovered = [{ previewUri: "file:///kept.jpg", width: 1, height: 1 }];
-    await mount(chat);
+    const attach = await mount(chat);
+    // Only the composer asks, as it opens: never a screen without one.
+    expect(chat.addPhotos).not.toHaveBeenCalled();
+    await act(async () => attach.recoverShot!());
     expect(chat.addPhotos).toHaveBeenCalledWith([
       expect.objectContaining({ previewUri: "file:///kept.jpg" }),
     ]);
@@ -1833,18 +1836,47 @@ describe("the phone composer's mic, camera and two rows", () => {
     expect(bar().flexWrap).toBeUndefined();
   });
 
-  it("goes to two rows once the words run past one line", async () => {
-    await draw({ draft: "hi" });
+  it("goes to two rows once the words wrap, and stays there until they get shorter", async () => {
+    const onDraft = vi.fn();
+    const line = "Who's driving to the game on Saturday?";
+    await draw({ draft: line, onDraft });
     const field = byId("composer-field")[0]!;
-    await act(async () =>
-      field.props.onContentSizeChange({
-        nativeEvent: { contentSize: { width: 200, height: 80 } },
-      }),
-    );
-    expect(
+    const wraps = () =>
       Object.assign({}, ...[byId("composer-bar")[0]!.props.style].flat(3))
-        .flexWrap,
-    ).toBe("wrap");
+        .flexWrap === "wrap";
+    const measure = (height: number) =>
+      act(async () =>
+        byId("composer-field")[0]!.props.onContentSizeChange({
+          nativeEvent: { contentSize: { width: 200, height } },
+        }),
+      );
+    await measure(80);
+    expect(wraps()).toBe(true);
+    // Two rows give the field more room: the line fits on one again, and
+    // the box stays two rows rather than flipping back and forth.
+    await measure(composerAnatomy.control);
+    expect(wraps()).toBe(true);
+    expect(byId("composer-field")[0]).toBe(field);
+    // Shorter words: one row again.
+    await act(async () => {
+      tree!.update(ui({ draft: "Who's driving?", onDraft }));
+    });
+    expect(wraps()).toBe(false);
+  });
+
+  it("lets go of the field before listening, so its blur reaches the shape and the @ list", async () => {
+    const blur = vi.fn();
+    await act(async () => {
+      tree = create(ui({ draft: "hi" }), {
+        createNodeMock: (element) =>
+          (element.props as { testID?: string }).testID === "composer-field"
+            ? { blur }
+            : {},
+      });
+    });
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    expect(blur).toHaveBeenCalledOnce();
+    expect(state.dictation.start).toHaveBeenCalledOnce();
   });
 
   it("animates the change between one row and two, unless the member asked for less motion", async () => {
@@ -1870,7 +1902,10 @@ describe("the phone composer's mic, camera and two rows", () => {
     );
     expect(style.fontSize).toBe(16);
     expect(style.maxHeight).toBe(composerAnatomy.fieldMax);
-    expect(composerAnatomy.fieldMax).toBe(6 * 22 + 2 * composerAnatomy.fieldPad);
+    expect(composerAnatomy.maxLines).toBe(6);
+    expect(composerAnatomy.fieldMax).toBe(
+      composerAnatomy.maxLines * 22 + 2 * composerAnatomy.fieldPad,
+    );
   });
 });
 

@@ -519,8 +519,9 @@ export const size = {
   /** A toast. */
   toast: 360,
   /**
-   * A text area before it grows, and the most a one-row composer grows to
-   * (about four lines) before it scrolls.
+   * A text area before it grows, and the most a one-row field grows to
+   * (about four lines) before it scrolls: Ask's, a pane's. The chat
+   * composer grows to its own `composerAnatomy.fieldMax` (#7627).
    */
   fieldArea: 96,
   /**
@@ -894,6 +895,9 @@ export type TypeRoleName = keyof typeof type;
  * (`radius.send`, #7599). A line of words is centred in a control's height
  * by `fieldPad` above and below it.
  */
+/** How many lines the composer's field grows to before it scrolls (#7627). */
+const COMPOSER_MAX_LINES = 6;
+
 export const composerAnatomy = {
   /** The box with one line in it, inside its edge. */
   height: size.composer,
@@ -913,10 +917,11 @@ export const composerAnatomy = {
   /** Above and below a line of words, so it sits centred in a control's height. */
   fieldPad: (size.control - type.bodyLarge.lineHeight) / 2,
   /** How many lines the field grows to before it scrolls (#7627, the old composer's six). */
-  maxLines: 6,
+  maxLines: COMPOSER_MAX_LINES,
   /** The most the field grows to: six lines and the pad above and below them. */
   fieldMax:
-    6 * type.bodyLarge.lineHeight + 2 * ((size.control - type.bodyLarge.lineHeight) / 2),
+    COMPOSER_MAX_LINES * type.bodyLarge.lineHeight +
+    (size.control - type.bodyLarge.lineHeight),
   /** Between the words row and the tool row under it, while the box is two rows (#7627). */
   rowGap: space[1],
   /** Between the parts over the box: a strip, the staged photos, a line. */
@@ -954,7 +959,6 @@ export const composerAnatomy = {
     /** The phone's dictation (#7628): start it, stop it, keep the words. */
     mic: "mic",
     stop: "close",
-    done: "check",
     /** The phone's camera beside the mic while the field is empty (#6503). */
     camera: "camera",
   },

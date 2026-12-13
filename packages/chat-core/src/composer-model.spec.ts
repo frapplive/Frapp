@@ -61,7 +61,11 @@ describe("the composer's shape and its tools (#7627)", () => {
   });
 
   it("hides the camera once anything is written, and with photos not allowed", () => {
+    expect(phone({}).box).toContain("camera");
     expect(phone({ text: "hi" }).box).not.toContain("camera");
+    expect(
+      phone({ adds: { photos: false, gif: true, forms: 0 } }).box,
+    ).not.toContain("camera");
     expect(phone({ target: "edit", text: "" }).box).not.toContain("camera");
     expect(phone({ hold: "h" }).box).not.toContain("camera");
   });
@@ -72,6 +76,14 @@ describe("the composer's shape and its tools (#7627)", () => {
     expect(phone({ target: "minutes" }).box).not.toContain("mic");
     expect(phone({ roomLeft: 0 }).box).not.toContain("mic");
     expect(phone({ canSend: false }).box).not.toContain("mic");
+    // Nothing lands in a field that waits: busy, or an edit or forward out.
+    expect(phone({ busy: true }).box).not.toContain("mic");
+    expect(phone({ target: "edit", sending: "edit" }).box).not.toContain(
+      "mic",
+    );
+    expect(
+      phone({ target: "forward", sending: "forward" }).box,
+    ).not.toContain("mic");
   });
 
   it("swaps the box while listening and holds Send while tidying", () => {

@@ -54,7 +54,10 @@ import { toast } from "../ui/toast";
 import { useUi } from "../ui/provider";
 import { useScreenBottomPad } from "@/lib/keyboard";
 import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
-import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
+import {
+  dictationCleanup,
+  useFieldDictation,
+} from "@/lib/dictation/use-field-dictation";
 import type { ComposerAttach } from "./composer-attach";
 import {
   DictationControl,
@@ -70,12 +73,9 @@ import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
 const PLUS_REACH = touchReach(anatomy.control, { width: anatomy.control });
 
-/** Dictation's cleanup where nothing may reach Frapp Intelligence: the words as heard. */
-const KEEP_AS_HEARD = async (): Promise<string | null> => null;
-
 /**
- * Past one line: the field's content is taller than one line and its pad,
- * by more than half a line (the type role's line height is the step).
+ * Past one line: the field's content is taller than one line and its pad
+ * by more than the pad again (a second line adds a whole line height).
  */
 const ONE_LINE_UNDER = anatomy.control + anatomy.fieldPad;
 
@@ -163,8 +163,8 @@ export type ComposerSend = {
  * One row at rest, two while writing (#7627, Paul's shape C of
  * 2026-12-10, after Slack's phone composer): the field on top and, under
  * it, the plus at the start and the camera, the mic and Send at the end.
- * The model decides the shape (focus, more than one line, or anything
- * waiting over the field); the field keeps its place in one keyed row that
+ * The model decides the shape (focus, more than one line, a reply, edit,
+ * forward or minutes over the field, or staged photos); the field keeps its place in one keyed row that
  * wraps, so it never remounts and keeps its focus as the box changes. The
  * change animates unless the member asked their phone for less motion; the
  * timeline is inverted, so a taller box lifts it from the foot and the
@@ -357,15 +357,33 @@ export function Composer({
     setValue: write,
     max: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
     cap: ASK_DICTATION_MAX_LENGTH,
-    clean: dictation?.tidy ? cleanDictation : KEEP_AS_HEARD,
+    clean: dictationCleanup(dictation?.tidy ?? false, cleanDictation),
     target: `${dictation?.key ?? ""}|${targetKey ?? ""}`,
   });
   const phase = voice.dictation.phase;
   const dictating = phase !== "idle";
+  // A shot Android stranded behind the camera comes back to the tray as
+  // the composer opens: only where the member can write (#6503).
+  const recoverShot = attach?.recoverShot ?? null;
+  useEffect(() => {
+    recoverShot?.();
+  }, [recoverShot]);
   // Whether the field has focus, and whether its words run past one line:
   // the box's shape follows them (#7627).
   const [focused, setFocused] = useState(false);
-  const [tall, setTall] = useState(false);
+  // The field's words wrapped, and how long they were when they did. The
+  // field is wider in two rows than in one, so a line that wraps in one row
+  // fits in two: the box stays two rows until the words get shorter than
+  // when they wrapped, or it would flip between the two for ever.
+  const [wrappedAt, setWrappedAt] = useState<number | null>(null);
+  if (wrappedAt !== null && text.length < wrappedAt && !text.includes("\n")) {
+    // Shorter now: measured again as it draws (`onContentSizeChange`).
+    setWrappedAt(null);
+  }
+  const tall = wrappedAt !== null;
+  // The field goes while dictation listens or tidies, and an unmounted
+  // field says no blur: it comes back let go.
+  if (dictating && focused) setFocused(false);
   const { reduceMotion } = useUi();
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
@@ -637,9 +655,14 @@ export function Composer({
           list.fieldProps.onBlur();
           setFocused(false);
         }}
-        onContentSizeChange={(event) =>
-          setTall(event.nativeEvent.contentSize.height > ONE_LINE_UNDER)
-        }
+        onContentSizeChange={(event) => {
+          if (
+            wrappedAt === null &&
+            event.nativeEvent.contentSize.height > ONE_LINE_UNDER
+          ) {
+            setWrappedAt(text.length);
+          }
+        }}
         placeholder={placeholder}
         placeholderTextColor={color.textFaint}
         accessibilityLabel={placeholder}
@@ -676,8 +699,10 @@ export function Composer({
         label={DICTATION_COPY.dictate}
         glyph={anatomy.glyph.mic}
         onPress={() => {
-          // The field goes while dictation listens; it comes back let go.
-          setFocused(false);
+          // The field lets go first, so its blur reaches everything that
+          // follows its focus (the box's shape, the `@` list), whether or
+          // not dictation then starts (a refused microphone doesn't).
+          field.current?.blur();
           voice.start();
         }}
       />
@@ -729,11 +754,9 @@ export function Composer({
   const drawBox = () => {
     const at = model.box.indexOf("field");
     if (at < 0) return model.box.map((part) => boxParts[part]);
-    const stacked = model.shape === "stacked";
+    const stacked = model.rows !== null;
     const lead = stacked ? [] : model.box.slice(0, at);
-    const tools = stacked
-      ? model.box.filter((part) => part !== "field")
-      : model.box.slice(at + 1);
+    const tools = model.rows ? model.rows.tools : model.box.slice(at + 1);
     const plusFirst = tools[0] === "plus";
     return [
       ...lead.map((part) => boxParts[part]),
@@ -865,7 +888,7 @@ export function Composer({
     ),
     box: (
       <View key="box" testID="composer-box" style={styles.lines}>
-        {list.open ? (
+        {list.open && !dictating ? (
           <MentionList
             rows={list.rows}
             mentions={mentions}

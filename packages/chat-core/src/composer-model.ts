@@ -240,17 +240,22 @@ export function composerModel(input: ComposerInput): ComposerModel {
     !fieldLocked &&
     input.sending === null &&
     input.roomLeft > 0;
-  // The camera sits beside the mic only while nothing is written (#6464).
+  // The camera sits beside the mic only while nothing is written (#6464),
+  // and only where the plus could add a photo.
   const camera =
-    input.offers.camera && adds && input.text.trim().length === 0;
+    input.offers.camera &&
+    adds &&
+    input.adds.photos &&
+    input.text.trim().length === 0;
   const plusPart: ComposerBoxPart[] = plus ? ["plus"] : [];
   const tools: ComposerBoxPart[] = [
     ...(camera ? (["camera"] as const) : []),
     ...(mic ? (["mic"] as const) : []),
     "send",
   ];
-  // Two rows while the member writes, or once there is more than one line
-  // or something waiting over the field; one row at rest. Focus, not the
+  // Two rows while the member writes, or once there is more than one line,
+  // a reply, edit, forward or minutes over the field, or staged photos; one
+  // row at rest. A line of status or a dictation notice doesn't stack it. Focus, not the
   // keyboard: a hardware keyboard never raises the soft one.
   const stacked =
     input.stacks &&

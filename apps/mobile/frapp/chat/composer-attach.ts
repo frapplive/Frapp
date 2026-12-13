@@ -76,6 +76,12 @@ export type ComposerAttach = {
   /** Why the camera is greyed: `photoOff`'s reasons. */
   cameraOff?: string | null;
   /**
+   * Brings back a shot Android stranded behind the camera, unsent. The
+   * composer calls it as it mounts, so only a conversation the member can
+   * write in takes one (a refusal line in its place doesn't).
+   */
+  recoverShot?: (() => void) | null;
+  /**
    * The GIF picker, where this server has GIF search set up; else `null`.
    * `off` greys its row offline, since search needs the network.
    */
@@ -176,19 +182,21 @@ export function useComposerAttach(
   );
   // A shot Android stranded by closing Frapp behind the camera comes back
   // to this channel's tray, unsent, as today's thread brings it back
-  // (`recoverChatPhotos` takes only this channel's own shot).
+  // (`recoverChatPhotos` takes only this channel's own shot), while the
+  // tray has room for it. The refs keep it one function for the channel,
+  // so the composer asks once as it mounts.
   const stageRef = useRef(stage);
+  const roomRef = useRef(room);
   useEffect(() => {
     stageRef.current = stage;
-  }, [stage]);
-  useEffect(() => {
-    let live = true;
+    roomRef.current = room;
+  }, [stage, room]);
+  const recoverShot = useCallback(() => {
     void recoverChatPhotos(channelId).then((recovered) => {
-      if (live && recovered) stageRef.current(recovered);
+      if (recovered && roomRef.current >= recovered.length) {
+        stageRef.current(recovered);
+      }
     });
-    return () => {
-      live = false;
-    };
   }, [channelId]);
 
   const { provider } = gifs;
@@ -227,6 +235,7 @@ export function useComposerAttach(
     photoOff,
     takePhoto,
     cameraOff: photoOff,
+    recoverShot,
     removePhoto,
     retryPhoto,
     gif: gifs.available

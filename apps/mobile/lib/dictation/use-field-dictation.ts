@@ -113,3 +113,19 @@ export function joinDictated(
   const next = head ? `${head} ${added.trim()}` : added.trim();
   return next.slice(0, max);
 }
+
+/** Dictation's cleanup where nothing may reach Frapp Intelligence: the words as heard. */
+const KEEP_AS_HEARD = async (): Promise<string | null> => null;
+
+/**
+ * Which cleanup a chat composer's dictation runs (#5772, #7628): Frapp's
+ * tidy pass only where the conversation allows it, never a direct
+ * conversation's words (#5826), else the words as heard. Today's composer
+ * and the new tree's both choose here, so the rule is said once.
+ */
+export function dictationCleanup(
+  tidy: boolean,
+  clean: UseDictationOptions["clean"],
+): UseDictationOptions["clean"] {
+  return tidy ? clean : KEEP_AS_HEARD;
+}
