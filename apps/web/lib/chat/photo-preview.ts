@@ -81,7 +81,7 @@ export async function describeChatPhoto(
   }
 }
 
-function fitted(
+export function fitted(
   width: number,
   height: number,
   edge: number,
@@ -93,8 +93,13 @@ function fitted(
   };
 }
 
-function thumbhashOf(
-  bitmap: ImageBitmap,
+/**
+ * A ThumbHash of `source` drawn at `width` x `height`, base64, or null when
+ * the canvas can't read it. A video's poster frame (#3478) goes through it
+ * too, so a video's blur matches a photo's.
+ */
+export function thumbhashOf(
+  source: CanvasImageSource,
   width: number,
   height: number,
 ): string | null {
@@ -105,7 +110,7 @@ function thumbhashOf(
     canvas.height = size.height;
     const context = canvas.getContext("2d");
     if (!context) return null;
-    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    context.drawImage(source, 0, 0, size.width, size.height);
     const pixels = context.getImageData(0, 0, size.width, size.height);
     return bytesToBase64(rgbaToThumbHash(size.width, size.height, pixels.data));
   } catch {
@@ -113,8 +118,13 @@ function thumbhashOf(
   }
 }
 
-async function previewOf(
-  bitmap: ImageBitmap,
+/**
+ * The preview JPEG of `source` at most {@link PREVIEW_MAX_EDGE} on its longest
+ * edge, or null when the canvas can't make one. A video's poster frame
+ * (#3478) is made by it too, so a poster and a photo's copy match.
+ */
+export async function previewOf(
+  source: CanvasImageSource,
   width: number,
   height: number,
 ): Promise<Blob | null> {
@@ -126,7 +136,7 @@ async function previewOf(
     const context = canvas.getContext("2d");
     if (!context) return null;
     context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    context.drawImage(source, 0, 0, size.width, size.height);
     return await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/jpeg", PREVIEW_JPEG_QUALITY),
     );
