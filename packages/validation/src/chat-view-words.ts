@@ -627,10 +627,6 @@ export const SIDE_PANE_WORDS = {
   whoCanPost: "Who can post",
   category: "Category",
   noCategory: "None",
-  made: "Made",
-  /** "September 2 by Elias Brandt", or the day alone. */
-  madeBy: (day: string, name: string | null) =>
-    name ? `${day} by ${name}` : day,
   /** After the first faces under Members: "and 41 more". */
   andMore: (count: number) => `and ${count} more`,
   seeAll: "See all",

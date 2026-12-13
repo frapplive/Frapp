@@ -134,3 +134,33 @@ describe("(auth) layout and the new Frapp's joining", () => {
     },
   );
 });
+
+/**
+ * Founding in the new Frapp (Cutover 4.4, #6562): `POST /v1/chapters/onboard`
+ * flips the membership count to 1 under the founder, so `/x/found` is let
+ * stand wherever today's `/create-chapter` is, and the new chapter list
+ * wherever today's picker is.
+ */
+describe("(auth) layout and the new Frapp's founding", () => {
+  it.each([
+    ["join", "/x/found"],
+    ["terms", "/x/found"],
+    ["tabs", "/x/found"],
+    ["join", "/x/chapters"],
+    ["tabs", "/x/chapters"],
+  ])("lets %s stand on %s", (destination, path) => {
+    gate.destination = destination;
+    vi.mocked(usePathname).mockReturnValue(path);
+    const tree = render();
+    expect(redirectTarget(tree)).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("still sends a member who owes the Terms off the chapter list", () => {
+    gate.destination = "terms";
+    vi.mocked(usePathname).mockReturnValue("/x/chapters");
+    const tree = render();
+    expect(redirectTarget(tree)).toBe("/terms");
+    act(() => tree.unmount());
+  });
+});

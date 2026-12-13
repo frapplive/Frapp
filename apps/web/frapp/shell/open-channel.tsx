@@ -33,16 +33,37 @@ type OpenChannel = {
   channelId: string | null;
   /** The chat page says what it shows, and `null` as it leaves. */
   show: (channelId: string | null) => void;
+  /**
+   * A channel whose Details the sidebar asked for (its right click's
+   * Channel details or Edit channel, #7833), until its conversation opens
+   * them and says so with `detailsOpened`.
+   */
+  detailsAsked: string | null;
+  askDetails: (channelId: string) => void;
+  detailsOpened: () => void;
 };
 
 const OpenChannelContext = createContext<OpenChannel>({
   channelId: null,
   show: () => undefined,
+  detailsAsked: null,
+  askDetails: () => undefined,
+  detailsOpened: () => undefined,
 });
 
 export function OpenChannelProvider({ children }: { children: ReactNode }) {
   const [channelId, setChannelId] = useState<string | null>(null);
-  const value = useMemo(() => ({ channelId, show: setChannelId }), [channelId]);
+  const [detailsAsked, setDetailsAsked] = useState<string | null>(null);
+  const value = useMemo(
+    () => ({
+      channelId,
+      show: setChannelId,
+      detailsAsked,
+      askDetails: setDetailsAsked,
+      detailsOpened: () => setDetailsAsked(null),
+    }),
+    [channelId, detailsAsked],
+  );
   return <OpenChannelContext value={value}>{children}</OpenChannelContext>;
 }
 

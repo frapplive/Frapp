@@ -686,6 +686,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMarkMessageUnread: () => markUnread,
     useRequestChatUploadUrl: () => requestUploadUrl,
     useChannelNotificationPreferences: () => ({ data: NOTIFICATION_PREFS }),
+    useSetChannelMute: () => ({ mutate: vi.fn() }),
     useSetChannelNotificationLevel: () => setNotificationLevel,
     // The header's channel menu (#6535): nothing pinned, and its writes.
     useSidebarPreferences: () => ({

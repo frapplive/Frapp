@@ -73,7 +73,7 @@ describe("NoChapter", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: JOIN_WORDS.startChapter }),
-    ).toHaveAttribute("href", "/chat?setup=chapter");
+    ).toHaveAttribute("href", "/found");
   });
 
   it("shows an invite sent to the account's email first, opening its own house", async () => {

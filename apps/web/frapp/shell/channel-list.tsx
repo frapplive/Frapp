@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Hash,
   ListFilter,
+  Plus,
 } from "lucide-react";
 import {
   useCallback,
@@ -41,10 +42,14 @@ import {
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
+  usePermissionList,
+  CHAPTER_CHANNELS_WORDS,
   type ChannelListFilterKind,
+  type ChapterCategoryRow,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
+  canCreateChannel,
   isDirectChannel,
   moreUnreadLabel,
   showAllLabel,
@@ -58,6 +63,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { toast } from "../ui/toast";
+import { useChannelRowMenus } from "./channel-menu";
 import { Count, UnreadDot } from "./count";
 
 /**
@@ -119,9 +125,13 @@ const SECTION_BUTTON_CLASS =
  * Direct messages are not here; they are the Messages page.
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
- * right end of the line over the list, and a right click on the list opens
- * the same entries as a shortcut (no board draws where they are turned on;
- * #6670). The symbol wears the chapter's colour while a filter is on.
+ * right end of the line over the list, and a right click on the list's
+ * empty space opens the same entries as a shortcut (no board draws where
+ * they are turned on; #6670). The symbol wears the chapter's colour while a
+ * filter is on. A right click on a channel opens that channel's own menu
+ * (`useChannelRowMenus`, #7833), and the + beside the filter symbol makes a
+ * channel, for whoever may (Paul's pick, 12-13: one + at the top, no hover
+ * + on the headings).
  */
 export function ChannelList({
   openChannelId,
@@ -190,6 +200,19 @@ export function ChannelList({
     });
   }, [inputSections, preferences, openChannelId, unread, muted, quiets]);
 
+  // Each row's own menu on right click (#7833): the rows' unread state is
+  // read when a menu opens, as the row draws it.
+  const isUnread = (channelId: string) => {
+    const counts = unread?.get(channelId);
+    return counts ? countsLookUnread(false, counts, quiets(channelId)) : false;
+  };
+  const menus = useChannelRowMenus({
+    onOpen,
+    categories: (categoriesQuery.data ?? []) as ChapterCategoryRow[],
+    isUnread,
+  });
+  const canCreate = canCreateChannel(usePermissionList());
+
   // The entries and their rule are shared with the phone
   // (`channelListFilterMenu`); only the glyphs are web's.
   const filterMenu = channelListFilterMenu({
@@ -218,6 +241,15 @@ export function ChannelList({
       ) : (
         <span className="fr:flex-1" />
       )}
+      {canCreate ? (
+        <IconButton
+          size="small"
+          label={CHAPTER_CHANNELS_WORDS.newChannel}
+          onClick={menus.newChannel}
+        >
+          <Plus aria-hidden="true" />
+        </IconButton>
+      ) : null}
       <Menu
         label={FILTER_CHANNELS_LABEL}
         entries={listMenu}
@@ -254,6 +286,7 @@ export function ChannelList({
     return (
       <>
         {head}
+        {menus.dialogs}
         {body}
       </>
     );
@@ -280,7 +313,8 @@ export function ChannelList({
     // Unread only is one flat list: its headings would be all it kept.
     if (!preferences.filters.unreadOnly) {
       const Chevron = section.collapsed ? ChevronRight : ChevronDown;
-      rows.push(
+      const headingMenu = menus.sectionEntriesFor(section.key);
+      const heading = (
         <button
           key={`section-${section.key}`}
           type="button"
@@ -301,7 +335,22 @@ export function ChannelList({
           <span aria-hidden="true" className="fr:truncate">
             <EmojiText text={section.label} />
           </span>
-        </button>,
+        </button>
+      );
+      // A category's heading offers New channel there to whoever may make
+      // one; any other heading keeps the list's filters on a right click.
+      rows.push(
+        headingMenu.length > 0 ? (
+          <ContextMenu
+            key={`section-${section.key}`}
+            entries={headingMenu}
+            label={section.label}
+          >
+            {heading}
+          </ContextMenu>
+        ) : (
+          heading
+        ),
       );
     }
     for (const channel of section.rows) {
@@ -313,37 +362,42 @@ export function ChannelList({
       const current = channel.id === openChannelId;
       const state = current ? "current" : looksUnread ? "unread" : "read";
       rows.push(
-        <button
+        <ContextMenu
           key={`${section.key}-${channel.id}`}
-          type="button"
-          aria-current={current ? "page" : undefined}
-          data-unread={looksUnread && !current ? "true" : undefined}
-          onClick={() => onOpen(channel.id)}
-          className={cn(
-            CHANNEL_ROW_BASE_CLASS,
-            CHANNEL_ROW_CLASSES[state],
-            FOCUS_CLASS,
-          )}
+          entries={() => menus.entriesFor(channel)}
+          label={channel.name}
         >
-          <Hash
-            aria-hidden="true"
+          <button
+            type="button"
+            aria-current={current ? "page" : undefined}
+            data-unread={looksUnread && !current ? "true" : undefined}
+            onClick={() => onOpen(channel.id)}
             className={cn(
-              "fr:size-icon-small fr:shrink-0",
-              current ? "fr:text-accent-text" : "fr:text-text-faint",
+              CHANNEL_ROW_BASE_CLASS,
+              CHANNEL_ROW_CLASSES[state],
+              FOCUS_CLASS,
             )}
-          />
-          <span className="fr:min-w-0 fr:flex-1 fr:truncate">
-            <EmojiText text={channel.name} />
-          </span>
-          {counts && looksUnread ? (
-            <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
-          ) : null}
-          {addressed > 0 ? (
-            <Count count={addressed} size="small" />
-          ) : looksUnread ? (
-            <UnreadDot className="fr:mr-1.5" />
-          ) : null}
-        </button>,
+          >
+            <Hash
+              aria-hidden="true"
+              className={cn(
+                "fr:size-icon-small fr:shrink-0",
+                current ? "fr:text-accent-text" : "fr:text-text-faint",
+              )}
+            />
+            <span className="fr:min-w-0 fr:flex-1 fr:truncate">
+              <EmojiText text={channel.name} />
+            </span>
+            {counts && looksUnread ? (
+              <span className="fr:sr-only">{unreadAnnouncement(counts)}</span>
+            ) : null}
+            {addressed > 0 ? (
+              <Count count={addressed} size="small" />
+            ) : looksUnread ? (
+              <UnreadDot className="fr:mr-1.5" />
+            ) : null}
+          </button>
+        </ContextMenu>,
       );
     }
   }
@@ -351,6 +405,7 @@ export function ChannelList({
   return (
     <>
       {head}
+      {menus.dialogs}
       <ChannelScroller menu={listMenu} label={CHANNEL_LIST_WORDS.list}>
         {rows}
         {listed.length === 0 ? (

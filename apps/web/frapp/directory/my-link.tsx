@@ -7,6 +7,18 @@ import { copyText } from "../ui/copy";
 import { toast } from "../ui/toast";
 
 /**
+ * A chapter link's address on this site (`mintJoinUrl`), or null when the
+ * token can't make one. The founder's Bring them in shares it too (#6562).
+ */
+export function joinUrlFor(token: string): string | null {
+  try {
+    return mintJoinUrl(window.location.origin, token);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A member's own copy of the chapter link (#6560), for someone who can't
  * invite: whoever opens it sees them as who saved them a seat. Officers keep
  * the Invite dialog and its per-role links. Null when there is nothing to
@@ -21,10 +33,8 @@ export function useMyLinkItem(canInvite: boolean) {
     label: WORDS.copyLink,
     icon: <Link />,
     onSelect: () => {
-      let url: string;
-      try {
-        url = mintJoinUrl(window.location.origin, token);
-      } catch {
+      const url = joinUrlFor(token);
+      if (!url) {
         toast({ line: WORDS.copyLinkFailed });
         return;
       }

@@ -530,7 +530,8 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
       <Row
         size="compact"
         title={row.title}
-        meta={notify.nowLabel ?? undefined}
+        // A mute for a while says when it ends (#7833); a pick ends it.
+        meta={notify.mutedLabel ?? notify.nowLabel ?? undefined}
         trailing={opens}
         onOpen={notify.known ? () => setOpen(true) : undefined}
       />

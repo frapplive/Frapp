@@ -8,6 +8,34 @@
 export const JOIN_FLOW_PATH = "/x/join";
 export const WELCOME_FLOW_PATH = "/x/welcome";
 
+/**
+ * The founder's path on the phone (Cutover 4.4, #6562): one route, its five
+ * screens as state (`FOUND_STEPS` in `@repo/hooks/founding`). Founding flips
+ * the account's membership count to 1 mid-flow, so every gate spares this
+ * path by its exact name, as it spares today's `/create-chapter`
+ * (`app/(auth)/_layout.tsx`, `lib/onboarding/use-onboarding-redirect.ts`);
+ * a sibling route for the later screens would be yanked into the app.
+ */
+export const FOUND_FLOW_PATH = "/x/found";
+
+/**
+ * Which chapter to open, on the phone's new tree: the account's chapters,
+ * for a member of several with none chosen (the gate's `choose-chapter`).
+ * Today's `/chapter-picker` keeps working beside it.
+ */
+export const CHOOSE_CHAPTER_PATH = "/x/chapters";
+
+/**
+ * The new Frapp's routes in `(auth)` that every gate lets stand, whatever
+ * it says, as it lets today's `/create-chapter` and `/chapter-picker`
+ * stand: founding changes the gate's answer under the founder, and choosing
+ * a chapter is reached on purpose.
+ */
+export const DELIBERATE_NEW_FRAPP_PATHS: readonly string[] = [
+  FOUND_FLOW_PATH,
+  CHOOSE_CHAPTER_PATH,
+];
+
 /** The join flow, on an invite when there is one. */
 export function joinFlowPath(token?: string | null): string {
   return token

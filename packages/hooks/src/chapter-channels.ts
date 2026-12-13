@@ -312,14 +312,22 @@ export function useNewChannelForm({
   categories,
   tell,
   onDone,
+  startCategoryId = null,
 }: {
   categories: readonly ChapterCategoryRow[];
   tell: Told;
   onDone: (channelId: string | null) => void;
+  /**
+   * The category it opens on: the one a channel's or a category's right
+   * click asked from ("New channel in Rush", #7833), else none.
+   */
+  startCategoryId?: string | null;
 }) {
   const createChannel = useCreateChannel();
   const [name, setName] = useState("");
-  const [categoryId, setCategoryId] = useState<string>(IN_NO_CATEGORY);
+  const [categoryId, setCategoryId] = useState<string>(
+    startCategoryId ?? IN_NO_CATEGORY,
+  );
   const [isPrivate, setPrivate] = useState(false);
   const trimmed = name.trim();
   const tooLong = trimmed.length > CHANNEL_NAME_MAX;

@@ -5,7 +5,8 @@ import type { User } from "@supabase/supabase-js";
 import { getLiveSessionUser } from "@/lib/auth/rejected-session";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-export type JoinSessionState = "checking" | "signed-out" | "signed-in" | "failed";
+export type JoinSessionState =
+  "checking" | "signed-out" | "signed-in" | "failed";
 
 /**
  * Who is signed in on a join page (Cutover 4.2, #6560): asked of Auth, not

@@ -174,6 +174,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
       source: "member_default",
     })),
   }),
+  useSetChannelMute: () => ({ mutate: vi.fn() }),
   useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
   useNameGroupConversation: () => ({ mutate: page.rename, isPending: false }),
   // A forward's and minutes' Send go through `useChannelPass`

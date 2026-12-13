@@ -397,6 +397,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
           scope_id: null,
           scope_kind: null,
           level: 'default',
+          muted_until: null,
         },
       ]);
       // The chunk that succeeded is unaffected.
@@ -746,6 +747,7 @@ describe('SupabaseChatNotificationPreferenceRepository — tenant scope', () => 
               scope_id: null,
               scope_kind: null,
               level: 'default',
+              muted_until: null,
             },
           ],
         ],

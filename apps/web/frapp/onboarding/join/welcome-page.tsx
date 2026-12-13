@@ -62,9 +62,10 @@ export function WelcomePage() {
   );
 
   const user = me.data as
-    | { display_name?: string | null; avatar_url?: string | null }
-    | undefined;
-  const style = accent ? (chapterAccentVars(accent) as CSSProperties) : undefined;
+    { display_name?: string | null; avatar_url?: string | null } | undefined;
+  const style = accent
+    ? (chapterAccentVars(accent) as CSSProperties)
+    : undefined;
 
   if (!steps) return <Window accent={style}>{null}</Window>;
 
@@ -73,7 +74,10 @@ export function WelcomePage() {
       <Window accent={style}>
         <FrontDoor
           firstName={joinFirstName(user?.display_name)}
-          face={{ name: user?.display_name ?? null, photo: user?.avatar_url ?? null }}
+          face={{
+            name: user?.display_name ?? null,
+            photo: user?.avatar_url ?? null,
+          }}
           onOpen={() => markSeen.mutate()}
           onInside={() => goTo(nextJoinStep(steps, "front-door"))}
         />

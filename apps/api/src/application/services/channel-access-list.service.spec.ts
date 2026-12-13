@@ -59,6 +59,43 @@ describe('ChannelAccessListService.listOptions', () => {
   });
 });
 
+describe('ChannelAccessListService.namesFor (#7833)', () => {
+  it('names only the entries asked for, with no member lists, an empty role included', async () => {
+    const service = new ChannelAccessListService(
+      {
+        findByChapter: jest
+          .fn()
+          .mockResolvedValue([
+            role('r-chair', 'Rush Chair'),
+            role('r-alumni', 'Alumni'),
+          ]),
+      } as unknown as IRoleRepository,
+      {
+        findByChapter: jest.fn().mockResolvedValue([]),
+      } as unknown as IRoleTierRepository,
+      {
+        findByChapter: jest
+          .fn()
+          .mockResolvedValue([
+            { chapter_id: 'ch-1', user_id: 'u1', role_ids: ['r-chair'] },
+          ]),
+      } as unknown as IMemberRepository,
+      {} as IChatCategoryRepository,
+      createChapterGroupRepoMock(),
+    );
+
+    const names = await service.namesFor('ch-1', [
+      'role:r-alumni',
+      'role:gone',
+    ]);
+    expect(names).toEqual([
+      expect.objectContaining({ entry: 'role:r-alumni', name: 'Alumni' }),
+    ]);
+    expect(names[0]).not.toHaveProperty('user_ids');
+    expect(await service.namesFor('ch-1', [])).toEqual([]);
+  });
+});
+
 describe('ChannelAccessListService.listOptions — groups (#4076)', () => {
   it('offers groups after tiers and roles with who is in them, hiding an automatic one nobody is in and every class year and major', async () => {
     const groups = createChapterGroupRepoMock();
