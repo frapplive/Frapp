@@ -1,5 +1,4 @@
 import {
-  act,
   cleanup,
   render,
   screen,
