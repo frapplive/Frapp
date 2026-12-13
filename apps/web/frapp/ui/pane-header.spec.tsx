@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
@@ -140,6 +140,49 @@ describe("a pane header folded tight", () => {
     const trigger = screen.getByRole("button", { name: /Record answer/ });
     // The hover word's machinery wraps it: Radix marks its trigger.
     expect(trigger).toHaveAttribute("data-state");
+  });
+
+  it("shows a folded action's words on hover, as an icon button's", async () => {
+    width.current = 360;
+    render(header());
+    fireEvent.focus(screen.getByRole("button", { name: "New prospect" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "New prospect",
+    );
+  });
+
+  it("lets a tight action without a glyph truncate its words, not run past the edge", () => {
+    width.current = 360;
+    render(
+      <PaneHeader
+        title="Task"
+        action={<Button variant="main">Mark as done for everyone</Button>}
+      />,
+    );
+    const button = screen.getByRole("button", {
+      name: "Mark as done for everyone",
+    });
+    expect(button).toHaveClass("fr:shrink");
+    expect(button).not.toHaveClass("fr:shrink-0");
+    expect(button.firstElementChild).toHaveClass("fr:truncate");
+  });
+
+  it("leaves a button drawn as its link alone", () => {
+    width.current = 360;
+    render(
+      <PaneHeader
+        title="Files"
+        action={
+          <Button variant="main" asChild glyph={<span data-testid="glyph" />}>
+            <a href="/download">Download</a>
+          </Button>
+        }
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Download" })).toHaveTextContent(
+      "Download",
+    );
+    expect(screen.queryByTestId("glyph")).toBeNull();
   });
 
   it("keeps a two-view switch in a header that is only narrow", () => {
