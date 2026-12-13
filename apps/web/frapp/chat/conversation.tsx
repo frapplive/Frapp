@@ -5,7 +5,7 @@ import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
-import { visibleReactions } from "@repo/chat-core/blocks";
+import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   forwardTargetLine,
@@ -15,16 +15,14 @@ import {
 } from "@repo/chat-core/forward";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
-  canChangeMessagePin,
   channelAllowsReplies,
   channelAllowsThreadReplies,
   channelAllowsThreads,
   copyableText,
-  messageActionsFor,
-  opensThread,
   replyTargetId,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
+import { messageMenuInputFor } from "@repo/chat-core/message-menu";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import {
@@ -116,7 +114,11 @@ import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { closeAddress, pushAddress } from "@/lib/address/address";
+import {
+  closeAddress,
+  consumeAddressParam,
+  pushAddress,
+} from "@/lib/address/address";
 import {
   CHAT_MESSAGE_PARAM,
   CHAT_THREAD_PARAM,
@@ -492,10 +494,15 @@ export function Conversation({
     meeting,
     toast,
   });
+  // A forward's copy goes on the agenda only where the viewer's block list
+  // clears its author, as Copy text copies it (#6997).
   const addToAgenda = useCallback(
     (message: ChatMessage) =>
-      addMessageToAgenda(message, copyableText(message)),
-    [addMessageToAgenda],
+      addMessageToAgenda(
+        message,
+        copyableText(withForwardedMasked(message, blockState, viewerId)),
+      ),
+    [addMessageToAgenda, blockState, viewerId],
   );
   const openMeeting = useCallback(() => setAsked("meeting"), [setAsked]);
   const agenda = useMemo(
@@ -520,11 +527,15 @@ export function Conversation({
   );
   const { loadOlder, loadNewer } = chat;
   // Beside `thread=`, `message=` is a reply in that thread (#4975), which
-  // this timeline never holds, so it isn't sought here (follow-up #7194
-  // scrolls the thread to it).
-  const named = params.get(CHAT_THREAD_PARAM)
-    ? null
-    : params.get(CHAT_MESSAGE_PARAM);
+  // this timeline never holds: the thread pane scrolls to it instead
+  // (#7194), and takes it off the address once it has.
+  const threadNamed = params.get(CHAT_THREAD_PARAM);
+  const named = threadNamed ? null : params.get(CHAT_MESSAGE_PARAM);
+  const threadSeek = threadNamed ? params.get(CHAT_MESSAGE_PARAM) : null;
+  const threadSought = useCallback(
+    (messageId: string) => consumeAddressParam(CHAT_MESSAGE_PARAM, messageId),
+    [],
+  );
   // The live read of who is signed in, not the id kept from the last
   // visit: until it answers, the rows may be the kept screenful.
   const liveViewerId = useViewerUserId();
@@ -759,41 +770,40 @@ export function Conversation({
 
   const menuOf = useCallback(
     (message: ChatMessage, photos?: readonly ViewerImage[]) => {
-      const actions = messageActionsFor(message, viewerId, {
-        isMember,
-        canReply,
-        canPost,
-        canManageChannel: canManage,
-        inAuditLog: isAuditLog,
-      });
+      // The rules both apps share (#6997), Copy text's masking among them.
+      const { actions, copyText, rows } = messageMenuInputFor(
+        message,
+        viewerId,
+        {
+          isMember,
+          canReply,
+          canPost,
+          canManageChannel: canManage,
+          inAuditLog: isAuditLog,
+          blockState,
+          saved: saved.has(message.id),
+          threads,
+          forwardIn: "rare",
+        },
+      );
       if (!actions.canOpen) return [];
-      const own = !!viewerId && message.sender_id === viewerId;
-      const copyText = copyableText(message);
       const more = extrasFor(message, actions);
+      // In a direct conversation too, Pin is offered as today (Paul,
+      // 2026-12-03, #6450): its pinned list opens from its three dots.
       return messageMenu({
         ...more,
-        own,
+        ...rows,
         actions,
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
         sentAt: message.created_at,
-        saved: saved.has(message.id),
-        // In a direct conversation too, as today (Paul, 2026-12-03, #6450):
-        // its pinned list opens from its three dots.
-        canPin: canChangeMessagePin(message, canManage, isAuditLog),
-        pinned: message.is_pinned,
-        canMarkUnread: actions.canReport && message.kind !== "imported",
-        canCopyLink: !message.thread_root_id,
-        canThread: threads && opensThread(message),
-        canRemind: !message.is_deleted,
         canClosePoll:
           takesAnswers &&
           closablePoll(message, viewerId, {
             pollsGate,
             canManageChannels: canManage,
           }),
-        canForward: actions.canForward,
         // The channel's next meeting takes any message that has words and
         // isn't on its agenda yet, until the meeting is over (#7689). Read
         // the clock lazily when the menu opens so 30s ticks never rebuild kit.
@@ -841,6 +851,7 @@ export function Conversation({
       canPost,
       canManage,
       isAuditLog,
+      blockState,
       takesAnswers,
       saved,
       toggleSaved,
@@ -1120,6 +1131,8 @@ export function Conversation({
         rootId={side.rootId}
         heldRoot={byId.get(side.rootId) ?? null}
         tools={threadTools}
+        seek={threadSeek}
+        onSought={threadSought}
         onClose={closeThread}
         back={backToConversation}
       />

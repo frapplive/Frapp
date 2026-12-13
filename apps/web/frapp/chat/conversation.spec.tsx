@@ -50,9 +50,12 @@ import {
   MINUTES_CARD_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
-import { closeAddress } from "@/lib/address/address";
+import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import {
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+} from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
@@ -97,6 +100,8 @@ const page = vi.hoisted(() => ({
   loadOlder: (() => undefined) as (...args: unknown[]) => unknown,
   /** Whether the block list draws the loaded messages (deleted ones it doesn't). */
   drawn: true,
+  /** Who the viewer's block list hides. */
+  blockedIds: [] as string[],
   mark: null as null | { lastReadAt: string; count: number },
   kit: null as unknown,
   /** `useMentionChips` as a row under the conversation reads it. */
@@ -108,6 +113,10 @@ const page = vi.hoisted(() => ({
   ],
   mentionRoles: [{ name: "New Member" }],
   threadTools: null as unknown,
+  /** What the thread pane was given to seek, and how it lets it go. */
+  threadSeek: undefined as
+    | undefined
+    | { seek: string | null; onSought?: (id: string) => void },
   edit: vi.fn(async () => undefined),
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
   draftPicks: { people: [], links: [] } as unknown,
@@ -367,7 +376,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
     },
     blockState: {
       status: "ready",
-      ids: new Set(),
+      ids: new Set(page.blockedIds),
       unblocked: new Set(),
       cleared: new Set(),
     },
@@ -458,8 +467,13 @@ vi.mock("./members-pane", () => ({
   MembersPane: () => <div data-testid="pane">members</div>,
 }));
 vi.mock("./thread-pane", () => ({
-  ThreadPane: (props: { tools: unknown }) => {
+  ThreadPane: (props: {
+    tools: unknown;
+    seek?: string | null;
+    onSought?: (id: string) => void;
+  }) => {
     page.threadTools = props.tools;
+    page.threadSeek = { seek: props.seek ?? null, onSought: props.onSought };
     return null;
   },
 }));
@@ -537,6 +551,7 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.blockedIds = [];
   page.flag.mockClear();
   page.removePreview.mockClear();
   page.setDraft.mockClear();
@@ -575,6 +590,7 @@ beforeEach(() => {
   page.mark = null;
   page.kit = null;
   page.threadTools = null;
+  page.threadSeek = undefined;
   page.act = vi.fn(async () => undefined);
   page.timeline = null;
   page.composer = null;
@@ -1060,6 +1076,50 @@ describe("pins are a channel's", () => {
   });
 });
 
+describe("Copy text on a forward (#6997)", () => {
+  const labels = (entries: readonly MenuEntry[]): string[] =>
+    entries.flatMap((entry) =>
+      entry === "separator"
+        ? []
+        : [entry.label, ...labels(entry.submenu ?? [])],
+    );
+  // A realtime echo the server hasn't masked: the copy's words are there,
+  // and only the viewer's block list can hide them.
+  const forward = (): ChatMessage =>
+    normalizeRow({
+      id: "f1",
+      channel_id: "c1",
+      sender_id: "u2",
+      content: "",
+      created_at: "2026-11-28T19:02:00Z",
+      forwarded_from: {
+        message_id: "m9",
+        channel_id: "c7",
+        sender_id: "u3",
+        author_name: null,
+        content: "words the list hides",
+        gif: null,
+        attachment_count: 0,
+        created_at: "2026-11-28T19:00:00Z",
+      },
+    } as Parameters<typeof normalizeRow>[0]);
+
+  it("offers no Copy text where the block list hides the forward's author", () => {
+    page.blockedIds = ["u3"];
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(forward()))).not.toContain(
+      MESSAGE_MENU_WORDS.copyText,
+    );
+  });
+
+  it("copies the forward's words where the list clears its author", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(forward()))).toContain(
+      MESSAGE_MENU_WORDS.copyText,
+    );
+  });
+});
+
 describe("today's rows on a message (#7590)", () => {
   const labels = (entries: readonly MenuEntry[]): string[] =>
     entries.flatMap((entry) =>
@@ -1181,6 +1241,26 @@ describe("today's rows on a message (#7590)", () => {
         flaggedBy: "Person u3",
       },
     );
+  });
+});
+
+describe("a link to a thread's reply (#7194)", () => {
+  it("hands the reply to the thread pane, not the timeline, and takes it off the address once there", () => {
+    page.params = new URLSearchParams({ thread: "m1", message: "r3" });
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.threadSeek?.seek).toBe("r3");
+    expect(page.timeline).toMatchObject({ landing: null });
+    page.threadSeek?.onSought?.("r3");
+    expect(consumeAddressParam).toHaveBeenCalledWith(
+      CHAT_MESSAGE_PARAM,
+      "r3",
+    );
+  });
+
+  it("gives the thread pane nothing to seek for a thread named alone", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.threadSeek?.seek).toBeNull();
   });
 });
 

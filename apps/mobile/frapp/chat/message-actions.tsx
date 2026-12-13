@@ -1,6 +1,6 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import { blockActionLabel } from "@repo/chat-core/block-copy";
-import { withForwardedMasked, type BlockState } from "@repo/chat-core/blocks";
+import type { BlockState } from "@repo/chat-core/blocks";
 import { canMuteSender, muteOfferedIn } from "@repo/chat-core/chat-mute";
 import {
   canTimeOutSender,
@@ -20,15 +20,14 @@ import {
   DELETE_MESSAGE_CONFIRM_BODY,
   DELETE_MESSAGE_CONFIRM_LABEL,
   DELETE_MESSAGE_CONFIRM_TITLE,
-  canChangeMessagePin,
-  copyableText,
-  isOwnMessage,
-  messageActionsFor,
-  opensThread,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
-import { messageMenuRows, savePhotosLabel } from "@repo/chat-core/message-menu";
+import {
+  messageMenuInputFor,
+  messageMenuRows,
+  savePhotosLabel,
+} from "@repo/chat-core/message-menu";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
@@ -308,47 +307,38 @@ export function useMessageActions(input: MessageActionsInput): {
 
   const entries = useMemo(() => {
     if (!acting) return [];
-    const actions = messageActionsFor(acting, viewerId, {
+    // The rules web's menu reads too (#6997): what the message offers, the
+    // masked Copy text (a forward's copy is copied only where the block
+    // list clears its author, as its card draws it, #4864) and the rows'
+    // shared conditions.
+    const base = messageMenuInputFor(acting, viewerId, {
       // Only Block reads it.
       isMember: isMember ?? (() => null),
       canReply,
       canPost,
       canManageChannel: canManage,
       inAuditLog: isAuditLog,
+      blockState,
+      saved: saved.has(acting.id),
+      threads: !!openThread,
+      // The phone's place for it: after Reply in thread (R6Phones).
+      forwardIn: "main",
     });
+    const { actions, copyText } = base;
     if (!actions.canOpen) return [];
-    // A forward's copy is copied only where the block list clears its
-    // author, as its card draws it (#4864).
-    const copyText = copyableText(
-      withForwardedMasked(acting, blockState, viewerId),
-    );
-    const own = isOwnMessage(acting, viewerId);
     // The rules web's menu reads too (`@repo/chat-core/message-extras`).
     const name = nameFor ? resolveAuthorName(acting, nameFor) : null;
     const target = senderTarget(acting, name, isMember ?? (() => null));
     const starrable = starrableGif(acting, blockState, viewerId, gifs);
     const starred = starrable ? isStarred(starrable.id) : false;
     const rows = messageMenuRows({
-      own,
-      actions,
-      canCopyText: !!copyText,
+      ...base.rows,
       // A build without the media library draws no Save (`canSavePhotos`).
       canSavePhotos:
         !acting.is_deleted && actingPhotos.length > 0 && canSavePhotos(),
-      saved: saved.has(acting.id),
-      canPin: !!setPinned && canChangeMessagePin(acting, canManage, isAuditLog),
-      pinned: !!acting.is_pinned,
-      // The unread count never counts the viewer's own, an imported row or
-      // a blocked member's, so moving the cursor there would change nothing.
-      canMarkUnread:
-        !!markUnread && actions.canReport && acting.kind !== "imported",
-      canCopyLink: !acting.thread_root_id,
-      // Web's condition (`conversation.tsx`): where threads are offered.
-      canThread: !!openThread && opensThread(acting),
-      // Web's condition (`conversation.tsx`): a message that is still there.
-      // A deleted one has no sheet today (`canOpenMessageActions`), so this
-      // only holds the two apps to one rule if that ever changes.
-      canRemind: !acting.is_deleted,
+      // Each row only where this screen gave its handler.
+      canPin: !!setPinned && base.rows.canPin,
+      canMarkUnread: !!markUnread && base.rows.canMarkUnread,
       // Web's rule (`canAddMessageToAgenda`), read as the sheet opens.
       canAddToAgenda: canAddMessageToAgenda(
         meeting,
@@ -356,10 +346,6 @@ export function useMessageActions(input: MessageActionsInput): {
         acting,
         copyText,
       ),
-      canClosePoll: false,
-      canForward: actions.canForward,
-      // The phone's place for it: after Reply in thread (R6Phones).
-      forwardIn: "main",
       canFlag:
         !!flag && canFlagMessage(acting, viewerId, canManage, isAuditLog),
       canMention:

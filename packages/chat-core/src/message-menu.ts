@@ -1,13 +1,21 @@
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import { blockActionLabel } from "./block-copy";
+import { withForwardedMasked, type BlockState } from "./blocks";
 import { CHAT_MUTE_COPY } from "./chat-mute";
 import { CHAT_TIMEOUT_COPY } from "./chat-timeout";
 import {
   ADD_GIF_FAVORITE_LABEL,
   REMOVE_GIF_FAVORITE_LABEL,
+  canChangeMessagePin,
+  copyableText,
+  isOwnMessage,
+  messageActionsFor,
+  opensThread,
   type MessageActions,
+  type MessageActionsContext,
 } from "./message-actions";
 import { CLOSE_POLL_LABEL } from "./polls";
+import type { ChatMessage } from "./types";
 
 /**
  * One row of a message's menu, named for what it does. Web's right-click
@@ -109,6 +117,82 @@ export type MessageMenuRowsInput = {
   /** Block the sender (#2687): `MessageActions.canBlock`. */
   canBlock?: boolean;
 };
+
+/** What the open conversation adds to {@link messageMenuInputFor}. */
+export type MessageMenuContext = MessageActionsContext & {
+  /** The viewer's block list, which masks a forward's copy (#4864). */
+  blockState: BlockState;
+  /** The viewer has saved the message. */
+  saved: boolean;
+  /** The conversation offers threads and the app can open one. */
+  threads: boolean;
+  /** Where Forward sits in this app ({@link MessageMenuRowsInput.forwardIn}). */
+  forwardIn: MessageMenuRowsInput["forwardIn"];
+};
+
+/** The menu's inputs on one message, derived once for both apps. */
+export type MessageMenuFor = {
+  /** What the message offers (`messageActionsFor`); nothing when `!canOpen`. */
+  actions: MessageActions;
+  /**
+   * The words Copy text copies, or `null` where there are none. A forward's
+   * copy is copied only where the viewer's block list clears its author, as
+   * its card draws it (`withForwardedMasked`, #6997).
+   */
+  copyText: string | null;
+  /**
+   * The rows' inputs every conversation shares. Each app sets what only it
+   * knows on top (Close poll, Flag, the moderation rows) and narrows a row
+   * it has no handler for; a thread narrows pin, Copy link, Mark unread and
+   * its own thread.
+   */
+  rows: MessageMenuRowsInput;
+};
+
+/**
+ * One place for the rules behind a message's menu (#6997): what it offers,
+ * the masked Copy text, Pin for `channels:manage`, Mark unread on someone
+ * else's message the unread count would count (never an imported row),
+ * Copy link on a channel's own message, Reply in thread where threads are
+ * offered, Remind me on a message still there, and Forward. Web's menu, its
+ * thread pane and the phone's press-and-hold sheet all start here, so the
+ * rules can't drift between them.
+ */
+export function messageMenuInputFor(
+  message: ChatMessage,
+  viewerId: string | null,
+  context: MessageMenuContext,
+): MessageMenuFor {
+  const actions = messageActionsFor(message, viewerId, context);
+  const copyText = copyableText(
+    withForwardedMasked(message, context.blockState, viewerId),
+  );
+  return {
+    actions,
+    copyText,
+    rows: {
+      own: isOwnMessage(message, viewerId),
+      actions,
+      canCopyText: !!copyText,
+      saved: context.saved,
+      canPin: canChangeMessagePin(
+        message,
+        context.canManageChannel,
+        context.inAuditLog,
+      ),
+      pinned: !!message.is_pinned,
+      // The unread count never counts the viewer's own, an imported row or
+      // a blocked member's, so moving the cursor there would change nothing.
+      canMarkUnread: actions.canReport && message.kind !== "imported",
+      canCopyLink: !message.thread_root_id,
+      canThread: context.threads && opensThread(message),
+      canRemind: !message.is_deleted,
+      canClosePoll: false,
+      canForward: actions.canForward,
+      forwardIn: context.forwardIn,
+    },
+  };
+}
 
 /**
  * The rows of a message's menu (R6Menu, R6Phones), in order: `main`, the

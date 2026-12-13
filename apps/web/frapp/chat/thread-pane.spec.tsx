@@ -22,6 +22,7 @@ import {
   closeLabel,
   moreLabel,
 } from "@repo/validation";
+import { scrollWithin } from "../ui/scroll-within";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -32,6 +33,8 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * lives); these pin what the pane draws and which write each act sends.
  */
 const thread = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+// jsdom lays nothing out: a link's reply is scrolled to with this.
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
   useMessageThread: () => thread.current,
 }));
@@ -213,6 +216,7 @@ beforeEach(() => {
     followState: null,
     metaError: null,
     isLoading: false,
+    isReadingReplies: false,
     repliesError: null,
     retryLoad: vi.fn(),
     refreshRoot: vi.fn(),
@@ -232,6 +236,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.mocked(scrollWithin).mockClear();
   network.isOffline = false;
   toasts.lines = [];
   gifs.available = false;
@@ -822,5 +827,75 @@ describe("emoji in people's names (#6796)", () => {
     const line = screen.getByText(/^Sam/, { selector: "p" });
     expect(line).toHaveTextContent("Sam 🏈");
     expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+  });
+});
+
+describe("a link to a reply (#7194)", () => {
+  const litRows = () =>
+    [...document.querySelectorAll("[data-message-id]")]
+      .filter((row) => row.className.includes("fr:bg-fill-active"))
+      .map((row) => row.getAttribute("data-message-id"));
+
+  it("scrolls to the reply, lights it, and lets the link go", () => {
+    const onSought = vi.fn();
+    pane({ seek: "r1", onSought });
+    const [row, options] = vi.mocked(scrollWithin).mock.calls[0] ?? [];
+    expect((row as HTMLElement).dataset.messageId).toBe("r1");
+    expect(options).toMatchObject({ block: "center" });
+    expect(litRows()).toEqual(["r1"]);
+    expect(onSought).toHaveBeenCalledWith("r1");
+  });
+
+  it("pages back for a reply older than the loaded ones, then goes to it", () => {
+    const onSought = vi.fn();
+    thread.current = { ...thread.current, hasOlder: true };
+    const view = pane({ seek: "r0", onSought });
+    expect(thread.current.loadOlder).toHaveBeenCalledTimes(1);
+    expect(onSought).not.toHaveBeenCalled();
+    // The older page lands with the reply in it.
+    thread.current = {
+      ...thread.current,
+      hasOlder: false,
+      messages: [message("r0", "u3", "first reply"), ...REPLIES],
+    };
+    view.rerender(
+      <ThreadPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        rootId="root"
+        heldRoot={null}
+        tools={tools()}
+        onClose={vi.fn()}
+        seek="r0"
+        onSought={onSought}
+      />,
+    );
+    expect(litRows()).toEqual(["r0"]);
+    expect(onSought).toHaveBeenCalledWith("r0");
+  });
+
+  it("waits while the replies are being read, and lets a reply that is gone go", () => {
+    const onSought = vi.fn();
+    thread.current = { ...thread.current, isReadingReplies: true };
+    const view = pane({ seek: "gone", onSought });
+    expect(onSought).not.toHaveBeenCalled();
+    thread.current = { ...thread.current, isReadingReplies: false };
+    view.rerender(
+      <ThreadPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        rootId="root"
+        heldRoot={null}
+        tools={tools()}
+        onClose={vi.fn()}
+        seek="gone"
+        onSought={onSought}
+      />,
+    );
+    expect(thread.current.loadOlder).not.toHaveBeenCalled();
+    expect(scrollWithin).not.toHaveBeenCalled();
+    expect(onSought).toHaveBeenCalledWith("gone");
   });
 });
