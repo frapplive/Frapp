@@ -306,9 +306,31 @@ export function rosterSites(row, list) {
 // ---------------------------------------------------------------------------
 // COLLECTED.
 
-/** `export const metadata` titles, single- or double-quoted, plus a marker for generateMetadata. */
+/**
+ * The helpers a page's generateMetadata may hand its titles to, with where
+ * those titles come from. Each is taught here on purpose, so a computed title
+ * is never a blind spot.
+ *
+ * - `joinPreviewMetadata` (`apps/web/frapp/onboarding/join/invite-preview.ts`,
+ *   #6562): an invite link's preview, titled by `FOUND_WORDS.previewTitle`
+ *   ("Marcus saved you a seat at Northfield") or `PLAIN_PREVIEW_TITLE`
+ *   ("There is a seat for you"), neither of which names the product.
+ */
+export const WEB_TITLE_HELPERS = ["joinPreviewMetadata"];
+
+/**
+ * `export const metadata` titles, single- or double-quoted. A generateMetadata
+ * page gives the title literals it holds, and a marker unless it hands its
+ * titles to a helper in `WEB_TITLE_HELPERS`.
+ */
 export function webMetadataTitles(source) {
-  const titles = /export (?:async )?function generateMetadata/.test(source) ? ["__generateMetadata__"] : [];
+  const titles = [];
+  if (/export (?:async )?function generateMetadata/.test(source)) {
+    for (const title of source.matchAll(/title:\s*["']([^"']+)["']/g)) titles.push(title[1]);
+    if (!WEB_TITLE_HELPERS.some((helper) => new RegExp(`\\b${helper}\\(`).test(source))) {
+      titles.push("__generateMetadata__");
+    }
+  }
   if (!/export const metadata/.test(source)) return titles;
   for (const block of source.matchAll(/export const metadata(?:\s*:\s*Metadata)?\s*=\s*\{([\s\S]*?)\}/g)) {
     for (const title of block[1].matchAll(/title:\s*["']([^"']+)["']/g)) titles.push(title[1]);
@@ -1010,6 +1032,15 @@ test("permissionStrings reads JSON and unquoted JS keys, and skips a disabled pr
 test("metadata collectors read single quotes and refuse generateMetadata", () => {
   assert.deepEqual(webMetadataTitles("export const metadata = {\n  title: 'Signet — Admin'\n}"), ["Signet — Admin"]);
   assert.deepEqual(webMetadataTitles("export async function generateMetadata() {}"), ["__generateMetadata__"]);
+  // A helper the collector was taught passes; its literal titles still count.
+  assert.deepEqual(
+    webMetadataTitles('export async function generateMetadata() {\n  return joinPreviewMetadata(p, o, { title: "Join your chapter" });\n}'),
+    ["Join your chapter"],
+  );
+  assert.deepEqual(
+    webMetadataTitles('export async function generateMetadata() {\n  return joinPreviewMetadata(p, o, { title: "Join Frapp" });\n}'),
+    ["Join Frapp"],
+  );
   assert.deepEqual(landingMetadataTitles("export const metadata = {\n  title: 'Signet — Privacy',\n};\n"), ["Signet — Privacy"]);
   assert.deepEqual(landingMetadataTitles("const x = { title: 'Frapp' };"), []);
 });
