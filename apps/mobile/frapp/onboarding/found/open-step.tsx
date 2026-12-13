@@ -4,8 +4,12 @@ import {
   useChannels,
   type House as HouseRead,
 } from "@repo/hooks";
-import { founderClassName, foundingChannelChips } from "@repo/hooks/founding";
-import { FOUND_WORDS, JOIN_WORDS, isDirectChannel } from "@repo/validation";
+import {
+  founderClassName,
+  foundingChannelChips,
+  foundingChannelNames,
+} from "@repo/hooks/founding";
+import { FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { space } from "../../theme";
 import { Button } from "../../ui/button";
 import { Chip } from "../../ui/chip";
@@ -13,21 +17,6 @@ import { Symbol } from "../../ui/symbol";
 import { House } from "../house";
 import { JoinHeading } from "../join/join-frame";
 import { FoundFrame } from "./found-frame";
-
-/** The seeded channels' names, in the order the list keeps them. */
-export function channelNames(channels: unknown): string[] {
-  if (!Array.isArray(channels)) return [];
-  return (
-    channels as { name?: unknown; type?: string; hidden?: boolean | null }[]
-  )
-    .filter(
-      (channel) =>
-        typeof channel.name === "string" &&
-        !channel.hidden &&
-        !isDirectChannel({ type: channel.type ?? "" }),
-    )
-    .map((channel) => channel.name as string);
-}
 
 /**
  * The chapter is open, on the phone (`mf2`): the house builds, the
@@ -39,7 +28,7 @@ export function OpenStep({
   name,
   school,
   logoUrl,
-  branding,
+  mark,
   house,
   dimmed = false,
   onBringThemIn,
@@ -48,7 +37,11 @@ export function OpenStep({
   name: string;
   school: string;
   logoUrl: string | null;
-  branding: Record<string, unknown>;
+  /**
+   * The gable's chapter, as `chapters.name` will name it
+   * (`foundingMarkChapter`); `name` is the headings' own.
+   */
+  mark: { name: string; branding: Record<string, unknown> };
   /** The new chapter's house; undefined until it's read. */
   house: HouseRead | undefined;
   dimmed?: boolean;
@@ -56,7 +49,7 @@ export function OpenStep({
   onLater: () => void;
 }) {
   const channels = useChannels();
-  const { chips, more } = foundingChannelChips(channelNames(channels.data));
+  const { chips, more } = foundingChannelChips(foundingChannelNames(channels.data));
   return (
     <FoundFrame
       dimmed={dimmed}
@@ -74,7 +67,7 @@ export function OpenStep({
           input={house ? houseInputFrom(house) : null}
           state={house ? "arriving" : "blueprint"}
           width={width}
-          chapter={{ name, branding, logoUrl }}
+          chapter={{ ...mark, logoUrl }}
         />
       )}
       body={

@@ -193,6 +193,8 @@ export * from "./invite-token";
 // The join flow's words, web and the phone (Cutover 4.2, #6560).
 export * from "./join-words";
 export * from "./found-words";
+// Which chapter to open, web and the phone (Cutover 4.4, #6562).
+export * from "./choose-chapter-words";
 export * from "./last-year";
 export * from "./legal";
 // The words and date labels the minutes screens share on web and mobile.

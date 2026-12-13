@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { accentSwatchGroups, blueprintHouseInput } from "@repo/hooks";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
-  foundChapterBody,
   foundingChapterName,
+  foundingMarkChapter,
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
@@ -24,7 +24,7 @@ const DARK_HOUSE = blueprintHouseInput();
 /**
  * The chapter's colour, on the phone (`mf1`): the house with its rooms
  * dark, the chapter's mark in the gable repainting the moment a swatch is
- * tapped, the organization's own colours first, then the rest. Add a logo
+ * tapped (named and branded as the chapter will be, `foundingMarkChapter`), the organization's own colours first, then the rest. Add a logo
  * picks one now and sends it once the chapter exists (the logo routes act
  * on the active chapter). Open <chapter> makes it, with today's Terms line
  * under it: the press is the founder's acceptance (`foundChapterBody`).
@@ -61,7 +61,7 @@ export function ColourStep({
     choice.matchedOrgName ?? choice.identity.name,
   );
   const swatches = [...groups.organization, ...groups.more];
-  const branding = foundChapterBody(choice).branding as Record<string, unknown>;
+  const mark = foundingMarkChapter(choice);
   const picked = (swatch: AccentSwatch) =>
     swatch.hex.toLowerCase() === choice.identity.colorAccent.toLowerCase();
 
@@ -81,7 +81,7 @@ export function ColourStep({
             input={DARK_HOUSE}
             state="lit"
             width={width}
-            chapter={{ name, branding, logoUrl: logoUri }}
+            chapter={{ ...mark, logoUrl: logoUri }}
           />
         </AccentPreview>
       )}

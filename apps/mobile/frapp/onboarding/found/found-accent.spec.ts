@@ -14,6 +14,12 @@ describe("previewAccent", () => {
     expect(dark.text).toBe(accent.text);
   });
 
+  it("inks the letters with whichever contrasts more, as web does", () => {
+    // A mid grey the ground passes 3:1 on, but the text reads better on.
+    const grey = previewAccent("#6a6a6a", accent);
+    expect(grey.onPrimary.toLowerCase()).toBe(color.text.toLowerCase());
+  });
+
   it("leaves the colour as it is for one that isn't a colour", () => {
     expect(previewAccent("", accent)).toBe(accent);
     expect(previewAccent("not a colour", accent)).toBe(accent);

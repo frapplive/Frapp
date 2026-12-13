@@ -586,6 +586,9 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "The chapter, created and configured."
+          },
           "409": {
             "description": "`chapter.already_on_frapp`: a chapter on Frapp already links `directory_id`, so a second copy is refused (#6562)."
           },

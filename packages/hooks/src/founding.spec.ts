@@ -3,6 +3,11 @@ import { EMPTY_CHAPTER_IDENTITY } from "./chapter-identity";
 import {
   choiceByHand,
   choiceFromDirectoryRow,
+  directoryRowName,
+  foundingChannelNames,
+  foundingMarkChapter,
+  foundingMarkInk,
+  isAlreadyOnFrapp,
   foundChapterBody,
   founderClassName,
   foundingArrival,
@@ -184,5 +189,49 @@ describe("foundingShareText", () => {
       "Grab your seat https://x/join?token=t",
     );
     expect(foundingShareText("", "https://x")).toBe("https://x");
+  });
+});
+
+describe("the pieces both apps share (#6562 review)", () => {
+  it("names a row the same on both apps", () => {
+    expect(directoryRowName(ROW)).toBe("Phi Gamma Delta · Tau Nu");
+    expect(
+      directoryRowName({ ...ROW, org_name: "", org_letters: "ΣΧ", chapter_designation: null }),
+    ).toBe("ΣΧ");
+  });
+
+  it("tells the 409 that sends the founder back to Find", () => {
+    expect(isAlreadyOnFrapp({ code: "chapter.already_on_frapp" })).toBe(true);
+    expect(isAlreadyOnFrapp({ code: "chapter.start_daily_limit" })).toBe(false);
+    expect(isAlreadyOnFrapp(new Error("x"))).toBe(false);
+  });
+
+  it("draws the gable under the name the chapter will have", () => {
+    const choice = choiceByHand({
+      org: "Northfield",
+      chapter: "Alpha",
+      school: "Ridge State",
+      archetype: "ifc",
+    });
+    expect(foundingMarkChapter(choice).name).toBe("Northfield");
+  });
+
+  it("picks the ink that contrasts more, on both apps", () => {
+    const inks = { light: "#F5F5F5", dark: "#111111" };
+    expect(foundingMarkInk("#1D2F6F", inks)).toBe("#F5F5F5");
+    expect(foundingMarkInk("#F2C14E", inks)).toBe("#111111");
+    expect(foundingMarkInk("nope", inks)).toBeNull();
+  });
+
+  it("names the channels without direct messages or hidden ones", () => {
+    expect(
+      foundingChannelNames([
+        { name: "general", type: "PUBLIC" },
+        { name: "dm", type: "DM" },
+        { name: "secret", type: "PUBLIC", hidden: true },
+        { name: "announcements", type: "PUBLIC" },
+      ]),
+    ).toEqual(["general", "announcements"]);
+    expect(foundingChannelNames(undefined)).toEqual([]);
   });
 });

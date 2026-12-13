@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { JoinPage } from "@/frapp/onboarding/join/join-page";
 import {
+  isLinkPreviewer,
   joinPreviewMetadata,
   originFromHeaders,
 } from "@/frapp/onboarding/join/invite-preview";
@@ -15,10 +16,12 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
+  const requestHeaders = await headers();
   return joinPreviewMetadata(
     searchParams,
-    async () => originFromHeaders(await headers()),
+    async () => originFromHeaders(requestHeaders),
     { title: "Join your chapter" },
+    { fetchPreview: isLinkPreviewer(requestHeaders) },
   );
 }
 

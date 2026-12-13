@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { components } from "@repo/api-sdk/types";
 import {
   fetchInvitePreview,
+  isLinkPreviewer,
   joinPreviewMetadata,
   originFromHeaders,
   PLAIN_PREVIEW_TITLE,
@@ -175,6 +176,36 @@ describe("joinPreviewMetadata", () => {
     ).toEqual(base);
     expect(await joinPreviewMetadata(Promise.resolve({}), origin)).toEqual({});
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("only a link previewer asks the API (#6562 review)", () => {
+  const origin = async () => "https://app.frapp.test";
+
+  it("draws the plain title for a person's visit, without asking", async () => {
+    const fetchImpl = answering(LIVE);
+    vi.stubGlobal("fetch", fetchImpl);
+    const metadata = await joinPreviewMetadata(
+      Promise.resolve({ token: "tok" }),
+      origin,
+      {},
+      { fetchPreview: false },
+    );
+    expect(metadata.openGraph).toMatchObject({ title: PLAIN_PREVIEW_TITLE });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("tells a previewer from a person by the user agent", () => {
+    const previewer = (ua: string) =>
+      isLinkPreviewer(new Headers({ "user-agent": ua }));
+    expect(previewer("facebookexternalhit/1.1")).toBe(true);
+    expect(previewer("Slackbot-LinkExpanding 1.0")).toBe(true);
+    expect(
+      previewer(
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      ),
+    ).toBe(false);
+    expect(isLinkPreviewer(new Headers())).toBe(false);
   });
 });
 

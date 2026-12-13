@@ -94,6 +94,7 @@ export class ChapterController {
     summary:
       'Create and configure a chapter from the onboarding wizard (archetype, branding, default channels, welcome message)',
   })
+  @ApiCreatedResponse({ description: 'The chapter, created and configured.' })
   @ApiConflictResponse({
     description:
       '`chapter.already_on_frapp`: a chapter on Frapp already links `directory_id`, so a second copy is refused (#6562).',

@@ -21,7 +21,7 @@ export function MovingStep({
   name,
   school,
   logoUrl,
-  branding,
+  mark,
   house,
   openedAt,
   onOpenChapter,
@@ -30,7 +30,11 @@ export function MovingStep({
   name: string;
   school: string;
   logoUrl: string | null;
-  branding: Record<string, unknown>;
+  /**
+   * The gable's chapter, as `chapters.name` will name it
+   * (`foundingMarkChapter`); `name` is the headings' own.
+   */
+  mark: { name: string; branding: Record<string, unknown> };
   house: HouseRead | undefined;
   /** When the share screen opened: who joined since is new. */
   openedAt: string | null;
@@ -69,7 +73,7 @@ export function MovingStep({
                 : "lit"
           }
           width={width}
-          chapter={{ name, branding, logoUrl }}
+          chapter={{ ...mark, logoUrl }}
         />
       )}
       body={

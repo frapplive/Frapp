@@ -9,7 +9,14 @@
  * spec read the same rules.
  */
 
-import { getArchetype, orgDefaultAccent } from "@repo/org-archetypes";
+import { codeOf } from "@repo/api-sdk";
+import { contrastRatio, parseHex } from "@repo/color";
+import {
+  getArchetype,
+  orgDefaultAccent,
+  orgHidesGreekLetters,
+} from "@repo/org-archetypes";
+import { isDirectChannel } from "@repo/validation";
 import {
   EMPTY_CHAPTER_IDENTITY,
   chapterIdentityBranding,
@@ -34,11 +41,36 @@ export const FOUND_STEPS = [
 export type FoundStep = (typeof FOUND_STEPS)[number];
 
 /**
- * Where the founder's path starts: `/found` on both apps, inside the new
- * Frapp's pre-chapter tree (web `app/(frapp)/(standalone)/x/found`, the phone
- * `app/(auth)/(frapp)/x/found`).
+ * Web's address for the founder's path: `/found`, which the preview rewrite
+ * serves from `app/(frapp)/(standalone)/x/found`. The phone's route is
+ * `/x/found` (`FOUND_FLOW_PATH` in `apps/mobile/frapp/onboarding/join/join-paths.ts`),
+ * since expo-router has no rewrite; its gate exemptions key on that.
  */
 export const FOUND_PATH = "/found";
+
+/**
+ * The API's refusal to found a chapter whose directory row a chapter on
+ * Frapp already links (`CHAPTER_ALREADY_ON_FRAPP_CODE` in
+ * `chapter-onboarding.service.ts`).
+ */
+export const CHAPTER_ALREADY_ON_FRAPP_CODE = "chapter.already_on_frapp";
+
+/** Whether an onboarding error is that refusal: the founder goes back to Find. */
+export function isAlreadyOnFrapp(error: unknown): boolean {
+  return codeOf(error) === CHAPTER_ALREADY_ON_FRAPP_CODE;
+}
+
+/**
+ * A directory row's name on Find your chapter, both apps alike:
+ * "Phi Gamma Delta · Tau Nu", the organization's letters standing in for a
+ * row with no name unless the organization hides them.
+ */
+export function directoryRowName(row: ChapterDirectoryResult): string {
+  const org =
+    row.org_name ||
+    (orgHidesGreekLetters(row.org_name) ? "" : (row.org_letters ?? ""));
+  return [org, row.chapter_designation].filter(Boolean).join(" · ");
+}
 
 /**
  * What a founder picked or typed: the identity form both of today's wizards
@@ -173,12 +205,65 @@ export function foundChapterBody(choice: FoundingChoice): FoundChapterBody {
   };
 }
 
+/**
+ * The chapter as the house's gable draws it before it exists: the name and
+ * branding the onboarding body sends (`chapters.name`, so the mark reads the
+ * same once the chapter opens), with an organization that hides its letters
+ * keeping them out of the mark here too.
+ */
+export function foundingMarkChapter(choice: FoundingChoice): {
+  name: string;
+  branding: Record<string, unknown>;
+} {
+  return {
+    name: choice.identity.name.trim() || foundingChapterName(choice.identity),
+    branding: foundChapterBody(choice).branding as Record<string, unknown>,
+  };
+}
+
+/**
+ * The letters' colour on the picked colour before the chapter's palette is
+ * derived (the accent engine runs on the server): whichever of the app's two
+ * inks contrasts more with it, the same rule on both apps. Null for a value
+ * that isn't a colour.
+ */
+export function foundingMarkInk(
+  seed: string,
+  inks: { light: string; dark: string },
+): string | null {
+  const rgb = parseHex(seed);
+  const light = parseHex(inks.light);
+  const dark = parseHex(inks.dark);
+  if (!rgb || !light || !dark) return null;
+  return contrastRatio(light, rgb) >= contrastRatio(dark, rgb)
+    ? inks.light
+    : inks.dark;
+}
+
 /** Whether the founder can go on from the colour step. */
 export function foundingChoiceIsComplete(choice: FoundingChoice): boolean {
   return (
     choice.identity.name.trim().length >= 2 &&
     choice.identity.university.trim().length >= 2
   );
+}
+
+/**
+ * The chapter's channels the open screen names (`mf2`), in the order the
+ * list keeps them: no direct messages, nothing hidden.
+ */
+export function foundingChannelNames(channels: unknown): string[] {
+  if (!Array.isArray(channels)) return [];
+  return (
+    channels as { name?: unknown; type?: string; hidden?: boolean | null }[]
+  )
+    .filter(
+      (channel) =>
+        typeof channel.name === "string" &&
+        !channel.hidden &&
+        !isDirectChannel({ type: channel.type ?? "" }),
+    )
+    .map((channel) => channel.name as string);
 }
 
 /**

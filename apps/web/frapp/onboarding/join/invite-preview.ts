@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { userAgentFromString } from "next/server";
 import { normalizeApiBaseUrl } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk/types";
 import { normalizeHex } from "@repo/color";
@@ -139,10 +140,21 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
  * fallback on a preview deployment is the deployment's own URL, which
  * Vercel's protection keeps a crawler out of.
  */
+/**
+ * Whether a request is a link previewer's (GroupMe, iMessage, Slack, the
+ * Facebook and X fetchers), by its user agent, as Next itself decides which
+ * requests get their metadata before the page streams.
+ */
+export function isLinkPreviewer(requestHeaders: Headers): boolean {
+  return userAgentFromString(requestHeaders.get("user-agent") ?? undefined)
+    .isBot;
+}
+
 export async function joinPreviewMetadata(
   searchParams: SearchParams,
   origin: () => Promise<string | null>,
   base: Metadata = {},
+  options: { fetchPreview?: boolean } = {},
 ): Promise<Metadata> {
   const query = await searchParams;
   const token = extractInviteTokenFromQuery((key) => {
@@ -150,8 +162,13 @@ export async function joinPreviewMetadata(
     return Array.isArray(value) ? value[0] : value;
   });
   if (!token) return base;
+  // Only a link previewer reads these tags, and the API counts the
+  // invite-details read per caller address, which from here is the web
+  // server's: so a person opening the link costs it nothing (the page's own
+  // client reads the card from their address), and only a previewer's visit
+  // asks the API (#6562 review).
   const [preview, host] = await Promise.all([
-    fetchInvitePreview(token),
+    options.fetchPreview === false ? null : fetchInvitePreview(token),
     origin(),
   ]);
   const title = previewTitle(preview);

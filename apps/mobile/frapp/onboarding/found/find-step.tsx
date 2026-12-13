@@ -9,11 +9,14 @@ import {
 import {
   choiceByHand,
   choiceFromDirectoryRow,
+  directoryRowName,
   foundingChoiceIsComplete,
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { ARCHETYPES, type ArchetypeKey } from "@repo/org-archetypes";
 import { FOUND_WORDS } from "@repo/validation";
+import { useHoldSwipeBack } from "@/lib/back-target";
+import { useBackToClose } from "@/lib/overlay";
 import { color, radius, size, space, text, timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
@@ -32,20 +35,15 @@ const KINDS = Object.values(ARCHETYPES).map((archetype) => ({
   label: archetype.label,
 }));
 
-/** A row's name: the organization, then its chapter when it has one. */
-export function directoryRowName(row: ChapterDirectoryResult): string {
-  return row.chapter_designation
-    ? `${row.org_name} ${row.chapter_designation}`
-    : row.org_name;
-}
-
 /**
  * Find your chapter, on the phone (`M-Found`): Frapp speaking (the gold
  * eyebrow) over the house's dashed blueprint, the search, then one row per
  * directory match with whether it's on Frapp. A row already on Frapp opens a
  * small panel that leads to joining, never to founding a second copy (#6562).
  * Not listed turns to the form for describing it by hand, which goes on the
- * same house. Web's `find-step.tsx`.
+ * same house. Web's `find-step.tsx`. The panel and the form are this one
+ * route's state, so Android's back and the iOS swipe come back to the search
+ * from either, as their drawn Back does, rather than leaving the flow.
  */
 export function FindStep({
   previous,
@@ -61,6 +59,12 @@ export function FindStep({
   const [query, setQuery] = useState("");
   const [onFrapp, setOnFrapp] = useState<ChapterDirectoryResult | null>(null);
   const [byHand, setByHand] = useState(false);
+  const aside = byHand || onFrapp !== null;
+  useBackToClose(aside, () => {
+    setByHand(false);
+    setOnFrapp(null);
+  });
+  useHoldSwipeBack(aside);
 
   if (byHand) {
     return (

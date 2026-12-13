@@ -19,12 +19,15 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import {
   FOUNDING_HOUSE_REREAD_MS,
   foundChapterBody,
+  foundingChannelNames,
+  isAlreadyOnFrapp,
   foundingChapterName,
   foundingChoiceIsComplete,
   type FoundStep,
   type FoundingChoice,
 } from "@repo/hooks/founding";
-import { FOUND_WORDS, isAnnouncementChannel } from "@repo/validation";
+import { FOUND_WORDS } from "@repo/validation";
+import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { downscaleImage } from "@/lib/downscale-image";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
@@ -36,17 +39,6 @@ import { FindStep } from "./find-step";
 import { foundingMark, pickedAccentStyle } from "./found-look";
 import { FoundHouse, MovingScreen, OpenScreen } from "./house-steps";
 import { ShareSheet, useFoundingLink } from "./share-sheet";
-
-/** The API's refusal to found a chapter the directory row already has on Frapp. */
-const ALREADY_ON_FRAPP = "chapter.already_on_frapp";
-
-export function isAlreadyOnFrapp(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: unknown }).code === ALREADY_ON_FRAPP
-  );
-}
 
 type Channel = {
   id: string;
@@ -117,13 +109,10 @@ export function FoundPage() {
   const listed = (
     Array.isArray(channels.data) ? channels.data : []
   ) as Channel[];
-  const seeded = listed.filter(
-    (channel) => channel.type !== "DM" && channel.type !== "GROUP_DM",
-  );
 
   /** Into the app, in the chapter's Announcements (or chat, without one). */
   const goInside = () => {
-    const announcements = seeded.find(isAnnouncementChannel);
+    const announcements = announcementsChannelOf(listed);
     router.replace(announcements ? chatAddress(announcements.id) : CHAT_PATH);
   };
 
@@ -147,8 +136,15 @@ export function FoundPage() {
       setOpenError(errorCopy(error));
       return;
     }
-    // Best effort, as for today's wizard: the chapter exists either way.
-    await selectChapter(id);
+    // The chapter exists either way. If it couldn't be made the active one,
+    // everything after this (the logo, the house, the link, the channels)
+    // would act on whichever chapter still is, so go into the app instead,
+    // as the phone does; the chapter switcher has the new one.
+    if (!(await selectChapter(id))) {
+      setOpening(false);
+      router.replace(CHAT_PATH);
+      return;
+    }
     // After the switch, so the logo routes resolve the new chapter. A failed
     // upload doesn't undo an opened chapter: Settings has the same control.
     if (logo) {
@@ -228,7 +224,7 @@ export function FoundPage() {
     ) : (
       <OpenScreen
         {...screen}
-        channelNames={seeded.map((channel) => channel.name)}
+        channelNames={foundingChannelNames(listed)}
         onBringThemIn={() => setStep("share")}
         onLater={goInside}
       />

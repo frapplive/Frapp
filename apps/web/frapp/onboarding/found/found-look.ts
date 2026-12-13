@@ -1,9 +1,8 @@
 import type { CSSProperties } from "react";
-import { contrastRatio, parseHex } from "@repo/color";
 import type { HouseInput } from "@repo/hooks/house-layout";
 import {
-  foundChapterBody,
-  foundingChapterName,
+  foundingMarkChapter,
+  foundingMarkInk,
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { accent, color } from "@repo/theme/tokens";
@@ -31,14 +30,8 @@ export const FOUNDER_SEAT_HOUSE: HouseInput = Object.freeze({
  * palette takes over (`useChapterAccent`).
  */
 export function pickedAccentStyle(hex: string): CSSProperties | undefined {
-  const rgb = parseHex(hex);
-  if (!rgb) return undefined;
-  const light = parseHex(color.text);
-  const dark = parseHex(accent.onPrimary);
-  const on =
-    light && dark && contrastRatio(light, rgb) >= contrastRatio(dark, rgb)
-      ? color.text
-      : accent.onPrimary;
+  const on = foundingMarkInk(hex, { light: color.text, dark: accent.onPrimary });
+  if (!on) return undefined;
   return {
     "--accent-primary": hex,
     "--accent-on-primary": on,
@@ -54,11 +47,5 @@ export function foundingMark(
   branding: Record<string, unknown>;
   logoUrl: string | null;
 } {
-  return {
-    name: choice.identity.name.trim() || foundingChapterName(choice.identity),
-    // The body's branding: an organization that hides its letters keeps them
-    // out of the mark here too.
-    branding: foundChapterBody(choice).branding as Record<string, unknown>,
-    logoUrl,
-  };
+  return { ...foundingMarkChapter(choice), logoUrl };
 }

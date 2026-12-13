@@ -60,7 +60,9 @@ export async function GET(request: NextRequest) {
     headers: {
       "Cache-Control": model.outline
         ? "public, max-age=300, s-maxage=300"
-        : "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
+        : // An hour at most: a link revoked, or its sharer gone, stops
+          // showing the chapter's card within the hour (#6562 review).
+          "public, max-age=300, s-maxage=3600",
     },
   });
 }

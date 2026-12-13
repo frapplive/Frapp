@@ -38,7 +38,8 @@ vi.mock("@/lib/supabase", () => ({ getSupabaseClient: () => state.supabase }));
 
 import { CHANGE_EVENT } from "@repo/chat-core/change-topics";
 import { houseKey } from "@repo/hooks";
-import { HOUSE_LIVE_INTERVAL_MS, useHouseLive } from "./use-house-live";
+import { FOUNDING_HOUSE_REREAD_MS } from "@repo/hooks/founding";
+import { useHouseLive } from "./use-house-live";
 
 /** Fires the broadcast handler the hook gave its channel. */
 function ping() {
@@ -90,14 +91,14 @@ describe("useHouseLive", () => {
 
   it("heals a missed ping on the interval and when the app comes back", () => {
     const { unmount } = renderHook(() => useHouseLive("ch-north"));
-    vi.advanceTimersByTime(HOUSE_LIVE_INTERVAL_MS);
+    vi.advanceTimersByTime(FOUNDING_HOUSE_REREAD_MS);
     expect(state.invalidate).toHaveBeenCalledTimes(1);
     for (const listener of state.appStateListeners) listener("background");
     expect(state.invalidate).toHaveBeenCalledTimes(1);
     for (const listener of state.appStateListeners) listener("active");
     expect(state.invalidate).toHaveBeenCalledTimes(2);
     unmount();
-    vi.advanceTimersByTime(HOUSE_LIVE_INTERVAL_MS * 3);
+    vi.advanceTimersByTime(FOUNDING_HOUSE_REREAD_MS * 3);
     expect(state.invalidate).toHaveBeenCalledTimes(2);
     expect(state.appStateListeners.size).toBe(0);
   });
@@ -105,7 +106,7 @@ describe("useHouseLive", () => {
   it("attaches nothing without a chapter, or while off", () => {
     renderHook(() => useHouseLive(null)).unmount();
     renderHook(() => useHouseLive("ch-north", { enabled: false })).unmount();
-    vi.advanceTimersByTime(HOUSE_LIVE_INTERVAL_MS * 2);
+    vi.advanceTimersByTime(FOUNDING_HOUSE_REREAD_MS * 2);
     expect(state.attach).not.toHaveBeenCalled();
     expect(state.invalidate).not.toHaveBeenCalled();
   });

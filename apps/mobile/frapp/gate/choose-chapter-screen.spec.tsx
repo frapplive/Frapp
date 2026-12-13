@@ -10,7 +10,11 @@ const state = vi.hoisted(() => ({
     error: null as unknown,
     refetch: vi.fn(async () => undefined),
   },
-  select: vi.fn<(id: string) => Promise<boolean>>(async () => true),
+  select: vi.fn<
+    (id: string, options?: { onRefused?: () => void }) => Promise<boolean>
+  >(async () => true),
+  signOut: vi.fn(async () => undefined),
+  endJoinFlow: vi.fn(),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -24,19 +28,27 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 vi.mock("@/lib/auth-session", () => ({
-  useAuthSession: () => ({ status: "authenticated", chapterId: null }),
+  useAuthSession: () => ({
+    status: "authenticated",
+    chapterId: null,
+    signOut: state.signOut,
+  }),
 }));
+vi.mock("../onboarding/join/join-preview", async () => {
+  const actual = await vi.importActual<
+    typeof import("../onboarding/join/join-preview")
+  >("../onboarding/join/join-preview");
+  return { ...actual, endJoinFlow: state.endJoinFlow };
+});
 vi.mock("@/lib/select-chapter", () => ({
   useSelectChapter: () => state.select,
 }));
 
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
+import { CHOOSE_CHAPTER_WORDS } from "@repo/validation";
 import { FrappUi } from "../ui/provider";
-import {
-  CHOOSE_CHAPTER_WORDS,
-  ChooseChapterScreen,
-} from "./choose-chapter-screen";
+import { ChooseChapterScreen } from "./choose-chapter-screen";
 
 /** Made up: a member of Northfield and Ridge State, neither open yet. */
 const member = (id: string, name: string, university: string) => ({
@@ -87,8 +99,51 @@ describe("the phone's new chapter list (#6562)", () => {
   it("opens the pressed chapter through the chapter switch, then the app", async () => {
     draw();
     await press.press(/Ridge/);
-    expect(state.select).toHaveBeenCalledWith("c-ridge");
+    expect(state.select).toHaveBeenCalledWith("c-ridge", expect.anything());
     expect(router.replace).toHaveBeenCalledWith("/x/chat");
+  });
+
+  it("ends the join layout's latch once the switch takes, before the app", async () => {
+    draw();
+    await press.press(/Ridge/);
+    expect(state.endJoinFlow).toHaveBeenCalledTimes(1);
+    expect(state.endJoinFlow.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(router.replace).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("keeps the latch when the switch fails", async () => {
+    state.select.mockImplementation(async () => false);
+    draw();
+    await press.press(/Ridge/);
+    expect(state.endJoinFlow).not.toHaveBeenCalled();
+  });
+
+  it("reads the list again when the server refuses the switch, and says so", async () => {
+    state.select.mockImplementation(async (_id, options) => {
+      options?.onRefused?.();
+      return false;
+    });
+    draw();
+    await press.press(/Northfield/);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(state.chapters.refetch).toHaveBeenCalledTimes(1);
+    expect(screenText(tree!)).toContain(CHOOSE_CHAPTER_WORDS.refused);
+    expect(screenText(tree!)).not.toContain(CHOOSE_CHAPTER_WORDS.failed);
+  });
+
+  it("signs out, even while a switch is still on its way", async () => {
+    state.select.mockImplementation(() => new Promise<boolean>(() => {}));
+    draw();
+    await press.press(/Northfield/);
+    const [signOut] = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === CHOOSE_CHAPTER_WORDS.signOut &&
+        typeof node.props.onPress === "function",
+    );
+    expect(signOut!.props.accessibilityState?.disabled).toBeFalsy();
+    await press.press(CHOOSE_CHAPTER_WORDS.signOut);
+    expect(state.signOut).toHaveBeenCalledTimes(1);
   });
 
   it("says so when the switch fails, and leaves the list up", async () => {
@@ -96,6 +151,7 @@ describe("the phone's new chapter list (#6562)", () => {
     draw();
     await press.press(/Northfield/);
     expect(router.replace).not.toHaveBeenCalled();
+    expect(state.chapters.refetch).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(CHOOSE_CHAPTER_WORDS.failed);
   });
 

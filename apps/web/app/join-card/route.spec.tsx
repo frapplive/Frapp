@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 
 describe("GET /join-card", () => {
-  it("draws a live link's picture, cached for a day at the edge", async () => {
+  it("draws a live link's picture, cached for an hour at most, so a revoked link stops showing it", async () => {
     fetchInvitePreview.mockResolvedValue({
       chapterName: "Northfield",
       mark: "N",
@@ -31,7 +31,10 @@ describe("GET /join-card", () => {
     expect(fetchInvitePreview).toHaveBeenCalledWith("tok-1");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
-    expect(response.headers.get("cache-control")).toContain("s-maxage=86400");
+    expect(response.headers.get("cache-control")).toContain("s-maxage=3600");
+    expect(response.headers.get("cache-control")).not.toContain(
+      "stale-while-revalidate",
+    );
     const body = new Uint8Array(await response.arrayBuffer());
     // A PNG's signature.
     expect(Array.from(body.slice(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);

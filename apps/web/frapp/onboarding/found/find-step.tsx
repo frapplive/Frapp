@@ -10,10 +10,11 @@ import {
 import {
   choiceByHand,
   choiceFromDirectoryRow,
+  directoryRowName,
   foundingChoiceIsComplete,
   type FoundingChoice,
 } from "@repo/hooks/founding";
-import { ARCHETYPES, orgHidesGreekLetters } from "@repo/org-archetypes";
+import { ARCHETYPES } from "@repo/org-archetypes";
 import { timing } from "@repo/theme/tokens";
 import { FOUND_WORDS } from "@repo/validation";
 import { Button } from "../../ui/button";
@@ -34,17 +35,6 @@ const KIND_OPTIONS: readonly PickerOption<string>[] = Object.values(
   ARCHETYPES,
 ).map((archetype) => ({ value: archetype.key, label: archetype.label }));
 
-/**
- * How a directory row is named: the organization, then its chapter, as
- * today's wizard reads a row; an organization that never shows its letters
- * (FIJI) is never named by them.
- */
-export function directoryRowName(row: ChapterDirectoryResult): string {
-  const org =
-    row.org_name ||
-    (orgHidesGreekLetters(row.org_name) ? "" : (row.org_letters ?? ""));
-  return [org, row.chapter_designation].filter(Boolean).join(" · ");
-}
 
 /**
  * Find your chapter (`M-Found` 1): Frapp speaking in gold over the house's

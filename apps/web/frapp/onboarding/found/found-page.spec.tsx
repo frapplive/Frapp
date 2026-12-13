@@ -8,7 +8,8 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accentSwatchGroups } from "@repo/hooks";
+import { accentSwatchGroups, houseKey } from "@repo/hooks";
+import { FOUNDING_HOUSE_REREAD_MS } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
 
 /**
@@ -45,7 +46,8 @@ const state = vi.hoisted(() => ({
   house: undefined as unknown,
   channels: [] as unknown[],
   link: null as { token: string } | null,
-  makeLink: vi.fn(),
+  linkEnabled: [] as boolean[],
+  houseQueries: [] as { refetchInterval?: unknown; enabled?: boolean }[],
   realtime: vi.fn(),
   replace: vi.fn(),
 }));
@@ -55,10 +57,16 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useQuery: (options: { queryKey: readonly unknown[]; enabled?: boolean }) =>
-    options.queryKey[0] === "house" && options.enabled
+  useQuery: (options: {
+    queryKey: readonly unknown[];
+    enabled?: boolean;
+    refetchInterval?: unknown;
+  }) => {
+    if (options.queryKey[0] === "house") state.houseQueries.push(options);
+    return options.queryKey[0] === "house" && options.enabled
       ? { data: state.house }
-      : { data: undefined },
+      : { data: undefined };
+  },
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -77,12 +85,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChannels: () => ({ data: state.channels }),
   useChapterAccent: () => null,
   useFrappClient: () => ({}),
-  useMyChapterLinkShare: () => ({
-    data: state.link,
-    isSuccess: true,
-    isError: false,
-  }),
-  useCreateChapterLink: () => ({ mutate: state.makeLink, isError: false }),
+  useFounderChapterLink: (enabled: boolean) => {
+    state.linkEnabled.push(enabled);
+    return state.link && enabled
+      ? { token: state.link.token, state: "ready" }
+      : { token: null, state: "waiting" };
+  },
 }));
 vi.mock("@/lib/auth/select-chapter", () => ({
   useSelectChapter: () => state.select,
@@ -126,6 +134,8 @@ beforeEach(() => {
     { id: "dm", name: "dm", type: "DM", is_read_only: false },
   ];
   state.link = { token: "tok-1" };
+  state.linkEnabled = [];
+  state.houseQueries = [];
   state.onboard.mockImplementation(async () => ({ id: "c1" }));
 });
 afterEach(cleanup);
@@ -330,13 +340,20 @@ describe("Bring them in, and the rooms lighting", () => {
       await screen.findByRole("heading", { name: FOUND_WORDS.movingTitle }),
     ).toBeInTheDocument();
     expect(screen.getByText(FOUND_WORDS.waitingLine)).toBeInTheDocument();
+    // The house's change ping re-reads the house, and a re-read every
+    // FOUNDING_HOUSE_REREAD_MS heals a ping that never came.
     expect(state.realtime).toHaveBeenLastCalledWith(
       expect.objectContaining({
         table: "members",
         scopeId: "c1",
         enabled: true,
+        invalidate: [houseKey("c1")],
       }),
     );
+    expect(state.houseQueries.at(-1)).toMatchObject({
+      enabled: true,
+      refetchInterval: FOUNDING_HOUSE_REREAD_MS,
+    });
     Reflect.deleteProperty(navigator, "share");
   });
 
@@ -373,11 +390,10 @@ describe("Bring them in, and the rooms lighting", () => {
     ).not.toBeNull();
   });
 
-  it("makes the chapter's link when the new chapter has none yet", async () => {
-    state.link = null;
+  it("asks for the founder's link only once the chapter is open", async () => {
     await toOpen();
-    await act(async () => undefined);
-    expect(state.makeLink).toHaveBeenCalledTimes(1);
+    expect(state.linkEnabled[0]).toBe(false);
+    expect(state.linkEnabled.at(-1)).toBe(true);
   });
 
   it("lands Later in the chapter's Announcements", async () => {

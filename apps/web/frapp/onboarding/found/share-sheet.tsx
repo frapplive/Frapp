@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useCreateChapterLink, useMyChapterLinkShare } from "@repo/hooks";
+import { useState, type ReactNode } from "react";
+import { useFounderChapterLink } from "@repo/hooks";
 import { foundingShareText } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
 import { joinUrlFor } from "../../directory/my-link";
@@ -11,33 +11,18 @@ import { Dialog } from "../../ui/dialog";
 import { Field, TextField } from "../../ui/field";
 
 /**
- * The founder's own copy of the chapter link (#6560's
- * `GET /v1/invites/chapter-link/mine`). A chapter that has just opened has
- * no chapter link yet, and only an officer makes one, which the founder is:
- * so the first time the copy comes back empty, it makes the chapter's link
- * for its default role, and the copy follows (the write refreshes every
- * invite read).
+ * The founder's own copy of the chapter link as an address
+ * (`useFounderChapterLink`, shared with the phone). An address that can't be
+ * built (a public `http:` origin) reads as failed, never a crash.
  */
 export function useFoundingLink(enabled: boolean): {
   url: string | null;
   state: "ready" | "waiting" | "failed";
 } {
-  const mine = useMyChapterLinkShare({ enabled });
-  const make = useCreateChapterLink();
-  const asked = useRef(false);
-  const missing = enabled && mine.isSuccess && mine.data === null;
-  useEffect(() => {
-    if (!missing || asked.current) return;
-    asked.current = true;
-    make.mutate(undefined);
-  }, [missing, make]);
-  const token = mine.data?.token ?? null;
-  const url = token ? joinUrlFor(token) : null;
-  if (url) return { url, state: "ready" };
-  if (mine.isError || make.isError || (token && !url)) {
-    return { url: null, state: "failed" };
-  }
-  return { url: null, state: "waiting" };
+  const link = useFounderChapterLink(enabled);
+  if (!link.token) return { url: null, state: link.state };
+  const url = joinUrlFor(link.token);
+  return url ? { url, state: "ready" } : { url: null, state: "failed" };
 }
 
 /**

@@ -1,7 +1,8 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-import { Share } from "react-native";
+import { BackHandler, Share } from "react-native";
+import { NavigationContext } from "expo-router/react-navigation";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const state = vi.hoisted(() => ({
@@ -13,12 +14,12 @@ const state = vi.hoisted(() => ({
   select: vi.fn<(id: string) => Promise<boolean>>(async () => true),
   house: undefined as unknown,
   channels: [] as unknown[],
-  mine: {
-    data: { token: "tok-marcus" } as unknown,
-    isSuccess: true,
-    isError: false,
+  link: {
+    token: "tok-marcus" as string | null,
+    state: "ready" as "ready" | "waiting" | "failed",
   },
-  makeLink: vi.fn(),
+  linkThrows: false,
+  houseLive: vi.fn(),
   pickLogo: vi.fn(async (): Promise<unknown> => ({ status: "cancelled" })),
   setLogo: vi.fn(async (): Promise<unknown> => ({ status: "updated" })),
   searched: [] as string[],
@@ -48,8 +49,24 @@ vi.mock("@repo/hooks", async () => {
     useChannels: () => ({ data: state.channels }),
     useRequestChapterLogoUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useConfirmChapterLogo: () => ({ mutateAsync: vi.fn() }),
-    useMyChapterLinkShare: () => state.mine,
-    useCreateChapterLink: () => ({ mutate: state.makeLink, isError: false }),
+    useFounderChapterLink: () => state.link,
+  };
+});
+vi.mock("./use-house-live", () => ({
+  useHouseLive: (chapterId: string | null, options?: { enabled?: boolean }) =>
+    state.houseLive(chapterId, options),
+}));
+vi.mock("@/lib/onboarding/chapter-wizard/invite-link", async () => {
+  const actual = await vi.importActual<
+    typeof import("@/lib/onboarding/chapter-wizard/invite-link")
+  >("@/lib/onboarding/chapter-wizard/invite-link");
+  return {
+    ...actual,
+    // A build on a public http: origin, which `mintJoinUrl` refuses.
+    webJoinUrl: (token: string) => {
+      if (state.linkThrows) throw new Error("http: origin");
+      return actual.webJoinUrl(token);
+    },
   };
 });
 vi.mock("@/lib/auth-session", () => ({
@@ -68,7 +85,7 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
   setPickedChapterLogo: () => state.setLogo(),
 }));
 
-import { FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, FOUND_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
@@ -140,11 +157,8 @@ describe("the phone's founder's path", () => {
     state.search = { data: [], isPending: false, isError: false };
     state.house = undefined;
     state.channels = [];
-    state.mine = {
-      data: { token: "tok-marcus" },
-      isSuccess: true,
-      isError: false,
-    };
+    state.link = { token: "tok-marcus", state: "ready" };
+    state.linkThrows = false;
     state.searched = [];
     state.onboard.mockImplementation(async () => ({ id: "ch-north" }));
     state.select.mockImplementation(async () => true);
@@ -154,19 +168,54 @@ describe("the phone's founder's path", () => {
     tree = undefined;
   });
 
+  // The flow's screen on the stack, for the iOS swipe it holds.
+  const navigation = { setOptions: vi.fn(), getParent: () => undefined };
   function draw() {
     const client = new QueryClient();
     act(() => {
       tree = create(
-        <QueryClientProvider client={client}>
-          <FrappUi>
-            <FoundFlow />
-          </FrappUi>
-        </QueryClientProvider>,
+        <NavigationContext.Provider value={navigation as never}>
+          <QueryClientProvider client={client}>
+            <FrappUi>
+              <FoundFlow />
+            </FrappUi>
+          </QueryClientProvider>
+        </NavigationContext.Provider>,
       );
     });
     return screenText(tree!);
   }
+  /** Android's back: the newest listener still subscribed answers it. */
+  async function pressBack() {
+    const added = vi.mocked(BackHandler.addEventListener).mock;
+    const live = added.calls
+      .map(([event, handler], index) => ({ event, handler, index }))
+      .filter(
+        ({ event, index }) =>
+          event === "hardwareBackPress" &&
+          vi.mocked(added.results[index]!.value.remove).mock.calls.length ===
+            0,
+      );
+    const newest = live[live.length - 1];
+    if (!newest) throw new Error("Nothing answers back");
+    await act(async () => {
+      (newest.handler as () => boolean)();
+    });
+  }
+  /** Whether the swipe is held right now, by the last word on it. */
+  const swipeHeld = () =>
+    navigation.setOptions.mock.calls.at(-1)?.[0]?.gestureEnabled === false;
+  /** The chapter the house's gable draws, wherever a house is on screen. */
+  const gableNames = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type !== "string" &&
+          typeof node.props.chapter?.name === "string",
+      )
+      .map((node) => node.props.chapter.name as string);
+  /** The last word `useHouseLive` got, on the last render. */
+  const houseLiveNow = () => state.houseLive.mock.calls.at(-1);
   const words = () => screenText(tree!);
   async function type(label: string, value: string) {
     const [field] = tree!.root.findAll(
@@ -181,7 +230,7 @@ describe("the phone's founder's path", () => {
     state.search.data = [NORTHFIELD, LAKEVIEW];
     draw();
     await type(FOUND_WORDS.findLabel, "North");
-    await press.press(/Phi Gamma Delta Northfield/);
+    await press.press(/Phi Gamma Delta · Northfield/);
   }
 
   it("opens on Find your chapter, Frapp speaking over the blueprint", () => {
@@ -207,9 +256,9 @@ describe("the phone's founder's path", () => {
     state.search.data = [LAKEVIEW];
     draw();
     await type(FOUND_WORDS.findLabel, "Lake");
-    await press.press(/Phi Gamma Delta Lakeview/);
+    await press.press(/Phi Gamma Delta · Lakeview/);
     expect(words()).toContain(
-      FOUND_WORDS.onFrappTitle("Phi Gamma Delta Lakeview"),
+      FOUND_WORDS.onFrappTitle("Phi Gamma Delta · Lakeview"),
     );
     expect(words()).toContain(FOUND_WORDS.onFrappLine);
     expect(words()).not.toContain(FOUND_WORDS.colourTitle("Lakeview"));
@@ -342,12 +391,136 @@ describe("the phone's founder's path", () => {
     expect(state.select).not.toHaveBeenCalled();
   });
 
-  it("Later goes into the app, the flow ended", async () => {
+  it("Later goes into the chapter's Announcements, the flow ended", async () => {
     await toColour();
     state.house = newHouse();
+    state.channels = [
+      {
+        id: "c-ann",
+        name: "Announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+      },
+    ];
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.later);
     expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.push).toHaveBeenCalledWith(
+      expect.stringContaining("channel=c-ann"),
+    );
+  });
+
+  it("draws the gable's chapter as chapters.name will name it, on every step", async () => {
+    await toColour();
+    // The heading is the chapter's; the mark is the organization's name.
+    expect(words()).toContain(FOUND_WORDS.colourTitle("Northfield"));
+    expect(gableNames()).toEqual(["Phi Gamma Delta"]);
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(gableNames()).toEqual(["Phi Gamma Delta"]);
+    await press.press(FOUND_WORDS.bringThemIn);
+    expect(new Set(gableNames())).toEqual(new Set(["Phi Gamma Delta"]));
+    await press.press(FOUND_WORDS.share);
+    expect(gableNames()).toEqual(["Phi Gamma Delta"]);
+  });
+
+  it("watches the house on the share sheet and while they move in, not before", async () => {
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(houseLiveNow()).toEqual(["ch-north", { enabled: false }]);
+    await press.press(FOUND_WORDS.bringThemIn);
+    expect(houseLiveNow()).toEqual(["ch-north", { enabled: true }]);
+    await press.press(FOUND_WORDS.share);
+    expect(words()).toContain(FOUND_WORDS.movingTitle);
+    expect(houseLiveNow()).toEqual(["ch-north", { enabled: true }]);
+  });
+
+  it("counts a copied link as shared: closing the sheet then watches them move in", async () => {
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    await press.press(FOUND_WORDS.copy);
+    expect(words()).not.toContain(FOUND_WORDS.movingTitle);
+    await press.press(CONTROL_WORDS.close);
+    expect(words()).toContain(FOUND_WORDS.movingTitle);
+  });
+
+  it("closes an unshared sheet back to the open house", async () => {
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    await press.press(CONTROL_WORDS.close);
+    expect(words()).toContain(FOUND_WORDS.bringThemIn);
+    expect(words()).not.toContain(FOUND_WORDS.movingTitle);
+  });
+
+  it("says the link failed when the build's origin can't carry one, never throwing", async () => {
+    state.linkThrows = true;
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    expect(words()).toContain(FOUND_WORDS.linkFailed);
+    await press.press(FOUND_WORDS.share);
+    expect(Share.share).not.toHaveBeenCalled();
+  });
+
+  it("holds the swipe on the colour step, and back steps back to Find", async () => {
+    await toColour();
+    expect(swipeHeld()).toBe(true);
+    await pressBack();
+    expect(words()).toContain(FOUND_WORDS.findTitle);
+    expect(swipeHeld()).toBe(false);
+  });
+
+  it("steps back from the by-hand form and an on-Frapp row to the search", async () => {
+    state.search.data = [LAKEVIEW];
+    draw();
+    await press.press(FOUND_WORDS.notListed);
+    expect(swipeHeld()).toBe(true);
+    await pressBack();
+    expect(words()).toContain(FOUND_WORDS.notListed);
+    expect(words()).not.toContain(FOUND_WORDS.byHandTitle);
+    await type(FOUND_WORDS.findLabel, "Lake");
+    await press.press(/Phi Gamma Delta · Lakeview/);
+    await pressBack();
+    expect(words()).not.toContain(FOUND_WORDS.onFrappLine);
+    expect(swipeHeld()).toBe(false);
+  });
+
+  it("once the chapter exists, back goes into the app at it, the flow ended", async () => {
+    await toColour();
+    state.house = newHouse();
+    state.channels = [
+      {
+        id: "c-ann",
+        name: "Announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+      },
+    ];
+    await press.press(FOUND_WORDS.open("Northfield"));
+    expect(swipeHeld()).toBe(true);
+    await pressBack();
+    expect(router.replace).toHaveBeenCalledWith("/x/chat");
+    expect(router.replace).not.toHaveBeenCalledWith("/x/join");
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.push).toHaveBeenCalledWith(
+      expect.stringContaining("channel=c-ann"),
+    );
+  });
+
+  it("with Bring them in up, back closes the sheet rather than leaving", async () => {
+    await toColour();
+    state.house = newHouse();
+    await press.press(FOUND_WORDS.open("Northfield"));
+    await press.press(FOUND_WORDS.bringThemIn);
+    await pressBack();
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(words()).toContain(FOUND_WORDS.bringThemIn);
   });
 
   it("shares the founder's link with the message, then watches them move in", async () => {
@@ -402,13 +575,13 @@ describe("the phone's founder's path", () => {
     );
   });
 
-  it("makes the chapter link when the new chapter has none yet", async () => {
-    state.mine = { data: null, isSuccess: true, isError: false };
+  it("holds Share until the founder's link is there", async () => {
+    state.link = { token: null, state: "waiting" };
     await toColour();
     state.house = newHouse();
     await press.press(FOUND_WORDS.open("Northfield"));
     await press.press(FOUND_WORDS.bringThemIn);
-    expect(state.makeLink).toHaveBeenCalledTimes(1);
+    expect(words()).not.toContain(FOUND_WORDS.linkFailed);
     await press.press(FOUND_WORDS.share);
     expect(Share.share).not.toHaveBeenCalled();
   });

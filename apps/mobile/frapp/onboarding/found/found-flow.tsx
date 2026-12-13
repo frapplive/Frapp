@@ -1,7 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { codeOf } from "@repo/api-sdk";
 import {
   CHANNEL_LIST_KEY,
   useActiveChapterId,
@@ -18,12 +17,16 @@ import {
   foundChapterBody,
   foundingChapterName,
   foundingChoiceIsComplete,
+  foundingMarkChapter,
+  isAlreadyOnFrapp,
   type FoundStep,
   type FoundingChoice,
 } from "@repo/hooks/founding";
 import { FOUND_WORDS } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { useAuthSession } from "@/lib/auth-session";
+import { useHoldSwipeBack } from "@/lib/back-target";
+import { useBackToClose } from "@/lib/overlay";
 import { onboardedChapterId } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   pickChapterLogo,
@@ -39,9 +42,6 @@ import { MovingStep } from "./moving-step";
 import { OpenStep } from "./open-step";
 import { ShareSheet } from "./share-sheet";
 import { useHouseLive } from "./use-house-live";
-
-/** The API's word for a directory row someone else founded meanwhile. */
-export const ALREADY_ON_FRAPP_CODE = "chapter.already_on_frapp";
 
 /** Today's sign-in, for a visit here with no account. */
 const SIGN_IN_PATH = "/sign-in";
@@ -63,6 +63,13 @@ const OPEN_FAILED =
  * chapter). Billing is off: the path ends at the chapter. There is no chat
  * display step (`G-Found`, #6459). The officer checklist that follows
  * founding is #6563, not built yet.
+ *
+ * Going back: the steps are one route, so the iOS swipe is held off them
+ * (it would pop the whole flow and drop the choice) and Android's back steps
+ * through them instead: the colour step back to Find, as its Back does. Once
+ * the chapter exists there is no before to go back to, so back goes into
+ * the app at it, as Later does, ending the join latch on the way; with Bring
+ * them in up, back closes the sheet (the sheet's own).
  */
 export function FoundFlow() {
   const router = useRouter();
@@ -90,18 +97,59 @@ export function FoundFlow() {
   const open = chapterId !== null && activeChapterId === chapterId;
   const house = useHouse({ enabled: open }).data;
   const channels = useChannels({ enabled: open });
-  useHouseLive(chapterId, { enabled: open && step === "moving" });
+  // The sheet too: a brother can tap the link while it's still up.
+  useHouseLive(chapterId, {
+    enabled: open && (step === "share" || step === "moving"),
+  });
+  const announcements = announcementsChannelOf(
+    Array.isArray(channels.data)
+      ? (channels.data as {
+          id: string;
+          name: string;
+          type: string;
+          is_read_only?: boolean | null;
+        }[])
+      : [],
+  );
 
   useEffect(() => {
     if (status === "unauthenticated") router.replace(SIGN_IN_PATH);
   }, [status, router]);
 
   /** Into the app, at the chapter: the flow's latch ends there. */
-  const intoApp = (path?: string) => {
-    endJoinFlow();
-    router.replace(HOME_PATH);
-    if (path) router.push(path);
-  };
+  const intoApp = useCallback(
+    (path?: string) => {
+      endJoinFlow();
+      router.replace(HOME_PATH);
+      if (path) router.push(path);
+    },
+    [router],
+  );
+  /** Into the app at the new chapter's Announcements, once it's read. */
+  const announcementsId = announcements?.id ?? null;
+  const enterChapter = useCallback(
+    () => intoApp(announcementsId ? channelPath(announcementsId) : undefined),
+    [intoApp, announcementsId],
+  );
+
+  const founded = chapterId !== null;
+  const goBack = useCallback(() => {
+    if (founded) {
+      enterChapter();
+      return;
+    }
+    // Held while the chapter is being made: it may exist a moment later.
+    if (opening) return;
+    setError(null);
+    setStep("find");
+  }, [founded, enterChapter, opening]);
+  // Android's back: the colour step's, and the open and moving screens'.
+  // Bring them in's sheet answers it itself while it is up.
+  useBackToClose(
+    step === "colour" || (founded && (step === "open" || step === "moving")),
+    goBack,
+  );
+  useHoldSwipeBack(step === "colour" || founded);
 
   const pickLogo = async () => {
     const picked = await pickChapterLogo();
@@ -136,7 +184,7 @@ export function FoundFlow() {
         if (sent.status === "refused") toast({ line: FOUND_WORDS.logoFailed });
       }
     } catch (caught) {
-      if (codeOf(caught) === ALREADY_ON_FRAPP_CODE) {
+      if (isAlreadyOnFrapp(caught)) {
         // Someone founded this row while the founder picked a colour: back
         // to Find, where its row now leads to joining.
         setNotice(FOUND_WORDS.alreadyOnFrapp);
@@ -166,7 +214,8 @@ export function FoundFlow() {
 
   const name = foundingChapterName(choice.identity);
   const school = choice.identity.university.trim();
-  const branding = foundChapterBody(choice).branding as Record<string, unknown>;
+  // The gable's chapter: named as `chapters.name` will be, not the heading.
+  const mark = foundingMarkChapter(choice);
 
   if (step === "colour") {
     return (
@@ -196,29 +245,16 @@ export function FoundFlow() {
   const founder =
     (me.data as { display_name?: string | null } | undefined)?.display_name ??
     null;
-  const announcements = announcementsChannelOf(
-    Array.isArray(channels.data)
-      ? (channels.data as {
-          id: string;
-          name: string;
-          type: string;
-          is_read_only?: boolean | null;
-        }[])
-      : [],
-  );
-
   if (step === "moving") {
     return (
       <MovingStep
         name={name}
         school={school}
         logoUrl={logoUrl}
-        branding={branding}
+        mark={mark}
         house={house}
         openedAt={openedAt}
-        onOpenChapter={() =>
-          intoApp(announcements ? channelPath(announcements.id) : undefined)
-        }
+        onOpenChapter={enterChapter}
         onShareAgain={() => setStep("share")}
       />
     );
@@ -230,27 +266,28 @@ export function FoundFlow() {
         name={name}
         school={school}
         logoUrl={logoUrl}
-        branding={branding}
+        mark={mark}
         house={house}
         dimmed={step === "share"}
         onBringThemIn={() => {
           setOpenedAt((since) => since ?? new Date().toISOString());
           setStep("share");
         }}
-        onLater={() => intoApp()}
+        onLater={enterChapter}
       />
       <ShareSheet
         open={step === "share"}
         name={name}
         founder={founder}
         house={house}
-        branding={branding}
+        mark={mark}
         logoUrl={logoUrl}
         onClose={() => setStep(shared ? "moving" : "open")}
         onShared={() => {
           setShared(true);
           setStep("moving");
         }}
+        onCopied={() => setShared(true)}
       />
     </>
   );

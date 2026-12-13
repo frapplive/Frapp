@@ -2,12 +2,10 @@ import { useEffect, useMemo } from "react";
 import { AppState } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { houseKey } from "@repo/hooks";
+import { FOUNDING_HOUSE_REREAD_MS } from "@repo/hooks/founding";
 import { CHANGE_EVENT, changeTopic } from "@repo/chat-core/change-topics";
 import { attachTopicChannel } from "@repo/chat-core/topic-attach";
 import { getSupabaseClient } from "@/lib/supabase";
-
-/** How often the house is read again while it's watched, should a ping be missed. */
-export const HOUSE_LIVE_INTERVAL_MS = 30_000;
 
 /**
  * Keeps the chapter's house fresh while the founder watches brothers move in
@@ -16,7 +14,9 @@ export const HOUSE_LIVE_INTERVAL_MS = 30_000;
  * nothing, so each one marks the house's read stale and `useHouse` reads it
  * again. A ping can be missed (the app in the background, a dropped socket),
  * so the house is also read again when the app comes back to the front, and
- * every {@link HOUSE_LIVE_INTERVAL_MS} while it is watched.
+ * every {@link FOUNDING_HOUSE_REREAD_MS} while it is watched (web's
+ * interval too). The flow watches it on the share sheet as well as on the
+ * moving-in screen: a brother can tap the link while the sheet is still up.
  *
  * The topic goes through `attachTopicChannel`, which frees it before every
  * attach and waits out a refused private join (realtime-resilience § 1).
@@ -49,7 +49,7 @@ export function useHouseLive(
     const readAgain = () => {
       void queryClient.invalidateQueries({ queryKey: houseKey(chapterId) });
     };
-    const timer = setInterval(readAgain, HOUSE_LIVE_INTERVAL_MS);
+    const timer = setInterval(readAgain, FOUNDING_HOUSE_REREAD_MS);
     const subscription = AppState.addEventListener("change", (next) => {
       if (next === "active") readAgain();
     });
