@@ -21,12 +21,14 @@
 export const CI_CHECKS = [
   // Shared packages compile.
   "packages-build",
-  // ESLint + TypeScript (all workspaces); `npm run build -w apps/api`
-  // (`nest build`, as the API image runs it); landing plus `@repo/validation`,
-  // `@repo/color`, `@repo/formatting`, `@repo/observability`,
-  // `@repo/chapter-theme`, `@repo/theme` and `@repo/api-sdk` unit tests;
-  // plus `npm run check:brand-assets` and `npm run check:edge-functions`
-  // (Deno fmt, lint, check and test over `supabase/functions/`).
+  // ESLint + TypeScript (all workspaces) + `npm run check:ui-rules`;
+  // `npm run build -w apps/api` (`nest build`, as the API image runs it);
+  // landing, `apps/desktop`, `frapp-console`, plus `@repo/validation`,
+  // `@repo/color`, `@repo/formatting`, `@repo/org-archetypes`,
+  // `@repo/observability`, `@repo/chapter-theme`, `@repo/theme` and
+  // `@repo/api-sdk` unit tests; plus `npm run check:brand-assets` and
+  // `npm run check:edge-functions` (Deno fmt, lint, check and test over
+  // `supabase/functions/`).
   "lint-and-typecheck",
   // `docker build -f apps/api/Dockerfile .` — the API image compile path.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`, #7326).
@@ -41,9 +43,11 @@ export const CI_CHECKS = [
   "api-contract-check",
   // Migration filename + promotion/rollback doc validation.
   "migration-safety",
-  // Mobile iOS production bundle (`expo export`, before any package build) +
-  // lint + typecheck + Vitest unit tests + `expo prebuild`. Skipped on a PR
-  // whose every file is outside what it reads (`changes.mobile`).
+  // `check:expo-sdk-line` + mobile iOS production bundle (`expo export`, before
+  // any package build) + lint + typecheck + Vitest unit tests +
+  // `check:mobile-native-version` + `check:mobile-native-declarations` +
+  // `expo prebuild`. Skipped on a PR whose every file is outside what it reads
+  // (`changes.mobile`).
   "mobile-validate",
   // The mobile Vitest suite again with TZ=Asia/Tokyo (#1058), split out of
   // mobile-validate to run beside it. Same `changes.mobile` gate. ROLLOUT: same
@@ -73,7 +77,8 @@ export const CI_CHECKS = [
   // secret-scan.
   "clean-checkout-typecheck",
   // npm audit gate (#618): any high/critical advisory not allowlisted in
-  // scripts/npm-audit-allowlist.json fails. ROLLOUT: same caveat as secret-scan.
+  // scripts/npm-audit-allowlist.json fails. Path-gated on PRs and in the merge
+  // queue by `changes.deps` (#6571). ROLLOUT: same caveat as secret-scan.
   "dependency-audit",
   // supabase/seed/chapter_directory.csv: canonical #RRGGBB colors, real
   // archetypes, no duplicate natural keys (#840). Blocking because the accent
@@ -115,13 +120,18 @@ export const CI_CHECKS = [
   // Every migration applied from empty to PGlite, asserting RLS on every
   // `public` table, the chat hot-path policies, an append-only
   // `chapter_audit_log` and `pg_temp` pinned last in `SECURITY DEFINER`
-  // functions (`scripts/pglite/`). Required since #2538.
+  // functions (`scripts/pglite/`), followed by `check:role-lock-race -- --apply-migrations`
+  // against two real Postgres connections (#4862) and `apps/web/lib/realtime/change-topics.spec.ts`
+  // (#2593). Required since #2538.
   // Its `changes.pglite` filter must list every file the check reads, or a
   // missed input merges green. ROLLOUT: same caveat as secret-scan.
   "pglite-migrations",
-  // NOT here on purpose: `duplicate-detection` (jscpd) is advisory, because a
-  // repo-wide percentage is too coarse to block on (docs/ci-cd/quality-gates.md
-  // § jscpd).
+  // NOT here on purpose: `duplicate-detection` (jscpd, advisory, PR/push only —
+  // a repo-wide percentage is too coarse to block on, docs/ci-cd/quality-gates.md
+  // § jscpd), `migration-lock-safety` (Squawk, advisory, PR/push only),
+  // `console-machine` (path-gated on `changes.console`, Ubuntu 24.04 machine
+  // script check, #6610), and `main-caches` (cache-warming on queue-tested
+  // `main` pushes only).
 ];
 
 // Empty on purpose: no docs check is required, and a gate that only demands a

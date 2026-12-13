@@ -58,35 +58,28 @@ is reused for up to 5 minutes;
 
 ## CI parity checklist
 
-Before pushing, run the rows your change touches. Every job here is a required check except those
-in the last row; path-gated jobs are still required.
+1. **Start with the core local gate:** run `npm run ci:local-gate` ([`package.json`](../../../package.json), [`scripts/run-local-ci-gate.mjs`](../../../scripts/run-local-ci-gate.mjs)). It runs the secret scan (with `--soft-missing`, so it passes silently when `gitleaks` is not installed), monorepo lint, monorepo type-check, API unit tests, API contract freshness check, migration safety with a commit range, and npm audit (`--soft-network`).
+2. **Run extra jobs your change touches:** see the CI job roster and required/path-gating posture in [`docs/ops/github-branch-protection-runbook.md` § Required Status Checks](../../../docs/ops/github-branch-protection-runbook.md#required-status-checks) (sourced from [`scripts/ci/lib/required-checks.mjs`](../../../scripts/ci/lib/required-checks.mjs)) and inspect the matching job ID directly in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) for exact per-job commands.
 
-| CI job | Run locally |
-|--------|-------------|
-| `lint-and-typecheck` | `npm run check-types`, `npm run build -w apps/api` (full `nest build`, which catches what `tsc --noEmit` misses), `npm run lint`, `npm run check:brand-assets`, `npm run check:edge-functions` (Deno, for `supabase/functions/`; installs its pinned Deno on first use), and `npm run test -w <ws>` for `apps/landing`, `@repo/validation`, `@repo/color`, `@repo/formatting`, `@repo/org-archetypes`, `@repo/observability`, `@repo/chapter-theme`, `@repo/theme`, `@repo/api-sdk` |
-| `clean-checkout-typecheck` | `npm run check-types` and `npm run lint` on a tree with no prebuilt `packages/*/dist`. This guards the `^build` wiring in `turbo.json` |
-| `api-tests` | `npm run test -w apps/api`, `npm run test:e2e -w apps/api`, `npm run test:ai-evals -w apps/api` |
-| `web-tests` (path-gated) | `npm run test -w apps/web`, plus `-w packages/hooks`, `-w packages/chat-core`. The job runs on any `packages/**` change |
-| `mobile-validate` | `npm run check:expo-sdk-line`, `npm run lint -w apps/mobile`, `npm run check-types -w apps/mobile`, `npm run test -w apps/mobile` and again with `TZ=Asia/Tokyo`. For `app.json` or dependency changes, or an edit to a file that requests an OS permission (the gate's `requestedBy` roster), run `npm run check:mobile-native-declarations` (it refuses to run while a generated `apps/mobile/ios` or `android` exists). For `app.json` or dependency changes, also run `npx expo prebuild --no-install --clean --platform all` in `apps/mobile`. For `app.json`, `app.config.js` or dependency changes, run `npm run check:mobile-native-version` (after `npm ci`; set `BASE_SHA=$(git merge-base origin/main HEAD)` to judge your change as CI does). When a change moves modules or touches a `@repo/*` package's exports, run `npx expo export --platform ios --output-dir /tmp/mobile-bundle` in `apps/mobile`; CI runs it before the packages are built, so a local `packages/*/dist` can hide a resolution failure ([`docs/mobile/testing.md` § Gotchas](../../../docs/mobile/testing.md#gotchas)) |
-| `api-docker-build` (path-gated) | `docker build -f apps/api/Dockerfile .` (CI also boots the image and probes `/health`) |
-| `api-contract-check` (path-gated) | `npm run check:api-contract` and `npm run check:api-breaking:shipped` (blocking once a shipped mobile build is listed; run `bash scripts/install-oasdiff.sh` first). CI also runs the advisory `check:api-breaking` against the PR base |
-| `dependency-cruiser` | `npm run check:dep-cruiser`, then `npm run check:dep-cruiser:rules`, which proves the `modules/` wiring rules still fire (the real tree gives them nothing to catch) |
-| `migration-safety` | `npm run check:migration-safety -- --base "$(git merge-base origin/main HEAD)" --head HEAD` |
-| `dependency-audit` | `npm run check:npm-audit`. Add `-- --soft-network` when offline. Fails on any high/critical advisory not in `scripts/npm-audit-allowlist.json` |
-| `secret-scan` | `npm run check:secrets -- --base "$(git merge-base origin/main HEAD)" --head HEAD` |
-| `ci-scripts-tests` | `npm run test:ci-scripts`. Its first step in CI is the hold guard, which has no local run: red with "On hold: #N carries parked" is the owner's hold, not a test failure |
-| `chapter-directory-seed` (path-gated) | `npm run check:chapter-directory-seed` |
-| `web-responsive-floor` (path-gated) | `npm run test:floor -w apps/web` (every dashboard route at 375px without horizontal scroll) |
-| `landing-fold` (path-gated) | `npm run test:fold -w apps/landing` (fold geometry; the widths each check measures are in [`fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts)'s header) |
-| `pglite-migrations` (path-gated) | `npm run check:pglite-migrations` (every migration from empty, plus the RLS posture), then `npm run check:role-lock-race` against local Supabase (role delete vs member-roles save on two real connections; CI applies the migrations to a `pgvector/pgvector:pg17` service container with `-- --apply-migrations`), then `npx vitest run lib/realtime/change-topics.spec.ts` in `apps/web` (the change-ping contract against the applied migrations) |
-| `web-production-build` | The Vercel-parity build below |
-| `packages-build` | `npx turbo run build --filter='./packages/*'` |
-| `changes` | Nothing to run locally. It computes the path filter for the path-gated jobs and is required because they need it |
-| Run in CI but not required | The advisory `migration-lock-safety` (`npm run check:migration-lock-safety`) and `duplicate-detection` (`npm run check:duplication`), on PRs only, not in the merge queue |
+### Local execution notes (what YAML alone does not explain)
 
-Mobile specs that assert calendar days must build dates with local-time constructors, not ISO
-strings ending in `Z`. CI runs in UTC and again in Asia/Tokyo so a timezone bug shows up in one of
-the two.
+- **API Nest build:** `npm run build -w apps/api` runs `nest build` (as `lint-and-typecheck` and the API image do), catching emit and decorator errors that `tsc` (`check-types`) misses.
+- **Dependency-cruiser rule self-test:** `npm run check:dep-cruiser:rules` proves the `modules/` wiring rules still fire (run alongside `npm run check:dep-cruiser` in `dependency-cruiser`).
+- **API AI evals:** `npm run test:ai-evals -w apps/api` runs in `api-tests` alongside `test` and `test:e2e`, and is not part of `ci:local-gate`.
+- **Browser floor and fold suites:** `npm run test:floor -w apps/web` (`web-responsive-floor`) and `npm run test:fold -w apps/landing` (`landing-fold`) — see [Browser suites](#browser-suites).
+- **Timezone parity (`TZ=Asia/Tokyo`):** Mobile specs that assert calendar days must build dates with local-time constructors, not ISO strings ending in `Z`. CI runs `apps/mobile` in UTC (`mobile-validate`) and again with `TZ=Asia/Tokyo` (`mobile-tests-tokyo`) so timezone bugs surface in one of the two.
+- **Commit-range `BASE_SHA` and `--base`/`--head`:**
+  - `npm run check:mobile-native-version`: run after `npm ci` with `BASE_SHA=$(git merge-base origin/main HEAD)` to judge your branch as CI does.
+  - `npm run check:migration-safety` and `npm run check:secrets`: pass `-- --base "$(git merge-base origin/main HEAD)" --head HEAD` so commit-range rules run (`npm run ci:local-gate` threads these automatically).
+- **Prebuilt package traps:**
+  - `clean-checkout-typecheck` guards `turbo.json`'s `^build` wiring on a tree with no prebuilt `packages/*/dist`.
+  - `mobile-validate` runs `npx expo export --platform ios` *before* `packages/*` are built, so a local `packages/*/dist` can hide a resolution failure ([`docs/mobile/testing.md` § Gotchas](../../../docs/mobile/testing.md#gotchas)).
+- **Mobile native declarations order:** `npm run check:mobile-native-declarations` refuses to run while a generated `apps/mobile/ios` or `android` directory exists — run it before `npx expo prebuild --no-install --clean --platform all`.
+- **Two-connection role-lock race (`-- --apply-migrations`):** `npm run check:role-lock-race` runs directly against local Supabase (which already has migrations applied); against a bare Postgres container (`DATABASE_URL=...`), pass `-- --apply-migrations` as `pglite-migrations` does in CI.
+- **Tooling & offline flags:**
+  - `npm run check:api-breaking:shipped` requires `bash scripts/install-oasdiff.sh` first.
+  - `npm run check:npm-audit -- --soft-network` avoids failing when offline.
+  - `ci-scripts-tests` runs the PR/queue hold guard (`scripts/ci/pr-hold-guard.mjs`) first in CI, which has no local run: red with `"On hold: #N carries parked"` is the owner's hold, not a test failure.
 
 ### Browser suites
 

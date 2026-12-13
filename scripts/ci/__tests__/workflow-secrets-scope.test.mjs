@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { workflowFiles } from "./helpers/workflow-yaml.mjs";
+import { actionFiles, workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 // #2518: every secret this repo holds must be reachable only by code merged to
 // `main`.
@@ -39,10 +39,11 @@ import { workflowFiles } from "./helpers/workflow-yaml.mjs";
 //   C. No secret is referenced outside a job. A workflow-level `env:` may read
 //      `secrets` and hands the value to every job, and no environment can gate
 //      it, because environment secrets exist only inside a job that named one.
-//   D. A job that references a secret runs third-party actions only by commit
-//      SHA, including inside the local composite actions it calls (#2647). A
-//      tag or branch is the publisher's to move, and the moved code would run
-//      with the job's credentials without any review in this repo seeing it.
+//   D. Every workflow job and local composite action runs third-party actions
+//      only by commit SHA (originally secret-bearing jobs in #2647, now global).
+//      A tag or branch is the publisher's to move, and the moved code would run
+//      in CI or with the job's credentials without any review in this repo
+//      seeing it.
 //
 // "References a secret" includes the dynamic forms, `secrets['NAME']` and
 // `toJSON(secrets)`, which dump what a name would have picked out.
@@ -448,31 +449,45 @@ describe("workflow secrets scope (#2518)", () => {
     );
   });
 
-  it("D: a job that references a secret runs third-party actions only by commit SHA (#2647)", () => {
+  it("D: every workflow job and composite action runs third-party actions only by commit SHA (#2647)", () => {
     const offenders = [];
     const seen = new Set();
     for (const wf of workflows) {
       for (const job of wf.jobs) {
-        if (secretsOf(job.body).length === 0) continue;
         for (const { ref, via } of actionRefsOf(job.body)) {
           seen.add(ref.split("@")[0]);
           if (pinningOf(ref) === "unpinned") offenders.push(`${wf.name} / ${job.id}${via}: ${ref}`);
         }
       }
     }
-    // Non-vacuity: the two actions #2647 pinned sit inside credential jobs, one
-    // level down in a local composite action, so the walk must reach them.
+    for (const action of actionFiles()) {
+      const lines = codeLines(action.text);
+      const where = `.github/actions/${action.name}/${action.file}`;
+      for (const image of dockerImagesOf(lines)) {
+        seen.add(image.split("@")[0]);
+        if (pinningOf(image) === "unpinned") offenders.push(`${where}: ${image}`);
+      }
+      for (const { ref, via } of actionRefsOf(lines)) {
+        seen.add(ref.split("@")[0]);
+        if (pinningOf(ref) === "unpinned") offenders.push(`${where}${via}: ${ref}`);
+      }
+    }
+    // Non-vacuity: verify both secret-bearing third-party actions (one level
+    // down in local composite actions) and non-secret workflow actions are seen.
     assert.ok(seen.has("Infisical/secrets-action"), "the Infisical inject must be seen in a credential job");
     assert.ok(seen.has("supabase/setup-cli"), "setup-cli must be seen in a credential job");
+    assert.ok(seen.has("dorny/paths-filter"), "dorny/paths-filter must be seen in a non-secret job");
+    assert.ok(seen.has("docker/setup-buildx-action"), "docker/setup-buildx-action must be seen in a non-secret job");
+    assert.ok(seen.has("docker/build-push-action"), "docker/build-push-action must be seen in a non-secret job");
+    assert.ok(seen.has("lycheeverse/lychee-action"), "lycheeverse/lychee-action must be seen in a non-secret job");
     assert.deepEqual(
       offenders,
       [],
-      "A job that holds credentials runs a third-party action by a tag or branch, which its " +
-        "publisher can move to new code that then runs with those credentials, unreviewed. Pin " +
-        "the full commit SHA with the version in a trailing comment " +
-        "(`uses: owner/action@<40-hex sha> # v1.2.3`), resolved with " +
-        "`git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>` (take the `^{}` " +
-        "line for an annotated tag).",
+      "A workflow job or composite action runs a third-party action by a tag or branch, which its " +
+        "publisher can move to new code that then runs unreviewed. Pin the full commit SHA with " +
+        "the version in a trailing comment (`uses: owner/action@<40-hex sha> # v1.2.3`), resolved " +
+        "with `git ls-remote https://github.com/<owner>/<action> refs/tags/<tag>` (take the " +
+        "`^{}` line for an annotated tag).",
     );
   });
 

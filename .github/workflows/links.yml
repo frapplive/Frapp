@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: links-${{ github.ref }}
   # Cancellable on a PR ref, NEVER on main. `github.ref` is `refs/heads/main`
@@ -83,7 +86,7 @@ jobs:
       # grow. What those files actually lost is the backticked-path check, and
       # nothing replaces it (see docs/ci-cd/docs-ci.md).
       - name: Check internal markdown links
-        uses: lycheeverse/lychee-action@v2
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           args: "--offline --include-fragments --no-progress --exclude-path spec/ui/reference/app --exclude-path spec/ui/reference/onboarding docs spec .claude AGENTS.md README.md CONTRIBUTING.md apps/web/AGENTS.md apps/landing/AGENTS.md .github/pull_request_template.md"
           fail: true

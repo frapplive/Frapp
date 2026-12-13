@@ -297,6 +297,8 @@ export function showAllLabel(count: number): string {
 
 /** The composer (R6Composer, R15Messages). */
 export const COMPOSER_WORDS = {
+  /** The phone's camera beside the mic while nothing is written (#6503). */
+  takePhoto: "Take a photo",
   /** The field's placeholder in a channel: "Message # Brothers". */
   channelPlaceholder: (name: string) => `Message # ${name}`,
   /** And in a direct conversation: "Message Maya Kim". */

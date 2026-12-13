@@ -104,22 +104,19 @@ CI runs as domain-specific parallel jobs on every PR to `main`. Each job is an i
 
 ### CI Job Matrix
 
-The roster is not restated here. Every check name, what it validates, and whether it blocks a merge
-or only reports are in
-[`github-branch-protection-runbook.md`](../../docs/ops/github-branch-protection-runbook.md)
-**§ Required Status Checks** — the single hand-kept copy of the `CI_CHECKS` / `DOCS_CHECKS` /
-`DRIFT_CHECKS` arrays in
-[`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs). **Nothing asserts
-that copy.** `npm run check:doc-tables` used to compare the two; it was deleted along with the other
-docs gates, so the roster now stays true only because whoever edits the arrays remembers to edit the
-runbook in the same change. Where they disagree, `required-checks.mjs` is the source and the runbook
-is the stale one. What follows is the CI *model* those checks implement.
+The roster and job steps are not restated here. Required check names live in the `CI_CHECKS` /
+`DOCS_CHECKS` / `DRIFT_CHECKS` arrays in
+[`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs), and exact per-job
+steps live in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml). For branch-protection
+procedures, path-gating governance rules, and rollout caveats, see
+[`github-branch-protection-runbook.md`](../../docs/ops/github-branch-protection-runbook.md). What
+follows is the CI *model* those checks implement.
 
 `web-tests` and `web-responsive-floor` are **path-gated and still required**, which is only a contradiction if you assume a skip blocks. It does not: GitHub reports a job skipped by a *job-level* conditional as *Success*, and `success` / `skipped` / `neutral` all satisfy a required check. `changes` is required for a different and less obvious reason — a required check whose `needs:` parent fails is skipped and *may not block merging*, so a non-required parent would leave both satisfiable without ever running. See the ADR-15 amendment in [`../architecture/adr/adr-15.md`](../architecture/adr/adr-15.md).
 
-The runbook's roster states the *intended* set — every entry in it is a line in `CI_CHECKS` /
-`DOCS_CHECKS` / `DRIFT_CHECKS` in [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs),
-with no exceptions in that direction — `buildProtectionPayload` appends nothing to the roster, it PUTs the arrays as
+The `CI_CHECKS` / `DOCS_CHECKS` / `DRIFT_CHECKS` arrays in
+[`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) state the
+*intended* set — `buildProtectionPayload` appends nothing to the roster, it PUTs the arrays as
 they stand. (`branch-policy` was the exception this paragraph used to name. It was deleted with the
 `production` branch in #1340.)
 Live branch protection is whatever an admin last applied and can lag the script, so no doc claims

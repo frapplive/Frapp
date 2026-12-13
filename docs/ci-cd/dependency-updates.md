@@ -3,7 +3,7 @@
 Facts for Dependabot's schedule and grouping, the npm it resolves the lockfile with, the rule behind its ignore list, the write-ups behind several ignore entries, and the dependency-tree traps they guard against. The full ignore list is [`.github/dependabot.yml`](../../.github/dependabot.yml), where every entry sits under a comment giving its reason; an entry with no section here (the NestJS 12 hold, the `postcss` pin) is explained only there. Router: [`agent-infra.md`](agent-infra.md). Cite this file and a heading, never `§N`.
 
 Config: [`.github/dependabot.yml`](../../.github/dependabot.yml). This is the automated half of
-the supply-chain story; the blocking half is `npm run check:npm-audit` (CI job `dependency-audit`; [`testing` skill → CI parity checklist](../../.claude/skills/testing/SKILL.md#ci-parity-checklist)), which fails CI on any
+the supply-chain story; the blocking half is `npm run check:npm-audit` (CI job `dependency-audit` in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml); required roster in [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs)), which fails CI on any
 non-allowlisted high/critical advisory.
 
 **One ecosystem entry, at the root.** `apps/*` and `packages/*` are npm workspaces resolving through
@@ -500,4 +500,4 @@ itself read. Read that alongside § *The ignore list is a runtime constraint, no
 above: security PRs for the React/RN/Expo set are suppressed there deliberately, and with the
 repo-level toggle off no alert is being raised for anything else either — so `npm run
 check:npm-audit` in CI is the only vulnerability signal this repo actually has today, and unlike a
-Dependabot alert it is a **blocking** CI gate (see the `dependency-audit` row in the [`testing` skill → CI parity checklist](../../.claude/skills/testing/SKILL.md#ci-parity-checklist)).
+Dependabot alert it is a **blocking** CI gate (the `dependency-audit` job in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), listed in [`scripts/ci/lib/required-checks.mjs`](../../scripts/ci/lib/required-checks.mjs) and [`github-branch-protection-runbook.md` § Required Status Checks](../ops/github-branch-protection-runbook.md#required-status-checks)).

@@ -14,6 +14,7 @@ import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
   can,
   COMPOSER_WORDS,
+  isDirectChannel,
   MESSAGE_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
@@ -494,6 +495,12 @@ function Thread({
             hold={isOffline ? SIDE_PANE_WORDS.offline : null}
             onTyping={thread.emitTyping}
             attach={gifAttach}
+            // A thread's words are its own: they never land in the
+            // channel's, and a direct conversation's are never tidied.
+            dictation={{
+              key: `${channelId}|${rootId}`,
+              tidy: !isDirectChannel(channel),
+            }}
           />
         ) : (
           // The composer keeps itself clear of the home bar (#7626); the

@@ -217,6 +217,8 @@
   --spacing-composer-field-start: 20px;
   --spacing-composer-gap: 10px;
   --spacing-composer-field-pad: 7px;
+  --spacing-composer-field-max: 146px;
+  --spacing-composer-row-gap: 4px;
   --spacing-composer-lines: 8px;
 
   /* Radius */

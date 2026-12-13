@@ -56,6 +56,7 @@ import {
   type RecordMentionPick,
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
+import { COMPOSER_SURFACES } from "@repo/chat-core/composer-states";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -377,6 +378,14 @@ export function Composer({
       gif: Boolean(onSendGif) && gifs.available,
       forms: formRows.length,
     },
+    // Web's box stays one row and grows, with no mic or camera (#7627):
+    // focus and line count don't change its shape.
+    focused: false,
+    multiline: false,
+    ...COMPOSER_SURFACES.web,
+    dictation: "idle",
+    roomLeft: 0,
+    dictated: false,
   });
   const takesPhotos = model.adds && Boolean(uploadTo);
   const takesGif = model.adds && Boolean(onSendGif) && gifs.available;
@@ -758,7 +767,7 @@ export function Composer({
         }
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
+        className="fr:max-h-composer-field-max fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-composer-field-pad fr:text-body-large fr:text-text fr:outline-none fr:read-only:text-text-muted fr:placeholder:truncate fr:placeholder:text-text-faint"
       />
       <EmojiPicker
         open={picking}
@@ -799,6 +808,8 @@ export function Composer({
       </p>
     ),
     error: null,
+    // Web has no mic (#5276; Paul, 2026-11-21), so nothing is dictated here.
+    dictated: null,
     staged: (
       <ul
         key="staged"

@@ -8,18 +8,21 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
   editUnchanged,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
 import { useRecordMentionLabelFor } from "@repo/hooks";
+import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   apiTextLength,
+  ASK_DICTATION_MAX_LENGTH,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
@@ -33,6 +36,7 @@ import {
 import {
   color,
   composerAnatomy as anatomy,
+  motion,
   opacity,
   radius,
   sendCorner,
@@ -46,8 +50,20 @@ import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
 import { SendButton } from "../ui/send-button";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { toast } from "../ui/toast";
+import { useUi } from "../ui/provider";
 import { useScreenBottomPad } from "@/lib/keyboard";
+import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
+import {
+  dictationCleanup,
+  useFieldDictation,
+} from "@/lib/dictation/use-field-dictation";
 import type { ComposerAttach } from "./composer-attach";
+import {
+  DictationControl,
+  DictationHeard,
+  DictationOver,
+} from "./composer-dictation";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
@@ -56,6 +72,20 @@ import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
 const PLUS_REACH = touchReach(anatomy.control, { width: anatomy.control });
+
+/**
+ * Past one line: the field's content is taller than one line and its pad
+ * by more than the pad again (a second line adds a whole line height).
+ */
+const ONE_LINE_UNDER = anatomy.control + anatomy.fieldPad;
+
+/**
+ * What dictation needs from the screen (#7628): what the words are for (the
+ * channel, and the thread's first message in a thread), so words heard for
+ * one draft never land in another; and whether they go to Frapp
+ * Intelligence to be tidied, which a direct conversation's never do (#5826).
+ */
+export type ComposerDictation = { key: string; tidy: boolean };
 
 /** Each form's row symbol, as web's `CREATE_ICONS`. */
 const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
@@ -130,6 +160,24 @@ export type ComposerSend = {
  * does. The composer owns its bottom edge (`useScreenBottomPad`): the
  * screens it sits in add no inset under it.
  *
+ * One row at rest, two while writing (#7627, Paul's shape C of
+ * 2026-12-10, after Slack's phone composer): the field on top and, under
+ * it, the plus at the start and the camera, the mic and Send at the end.
+ * The model decides the shape (focus, more than one line, a reply, edit,
+ * forward or minutes over the field, or staged photos); the field keeps its place in one keyed row that
+ * wraps, so it never remounts and keeps its focus as the box changes. The
+ * change animates unless the member asked their phone for less motion; the
+ * timeline is inverted, so a taller box lifts it from the foot and the
+ * newest message stays where it was.
+ *
+ * The mic (#7628) is today's app's dictation, on the same hook
+ * (`useFieldDictation`): while it listens the box is cancel, the words as
+ * heard and Done; Done lands them in the field, tidied where the screen
+ * allows (never in a direct conversation), with an Original chip over the
+ * box that puts back what was said. The camera (#6503) sits beside it while
+ * nothing is written and takes one photo into the tray, which waits there
+ * to be sent like a picked one.
+ *
  * A new message's composer (#6989) says what its send still `needs`
  * (someone to send it to) once Send is pressed without it, and waits
  * `busy`, dimmed with its words still in it, while the conversation starts:
@@ -155,6 +203,7 @@ export function Composer({
   onForward,
   onSendMinutes,
   onSaveEdit,
+  dictation = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -218,6 +267,8 @@ export function Composer({
     text: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
+  /** The mic, where the screen offers it (#7628); without it, no mic. */
+  dictation?: ComposerDictation | null;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
@@ -279,23 +330,61 @@ export function Composer({
   }
   const editNow = editing && edit?.of === editingId ? edit : null;
   const text = editing ? (editNow?.text ?? "") : draft;
+  const write = (body: string) => {
+    setHeld(null);
+    setSaid(null);
+    if (editing) {
+      setEdit((was) => (was ? { ...was, text: body } : was));
+    } else {
+      onDraft(body);
+    }
+  };
   const list = useMentionList({
     field,
     text,
-    write: (body) => {
-      setHeld(null);
-      setSaid(null);
-      if (editing) {
-        setEdit((was) => (was ? { ...was, text: body } : was));
-      } else {
-        onDraft(body);
-      }
-    },
+    write,
     mentions,
     draftPicks,
     onDraftPicksChange,
     edit: editNow ? { key: editNow.of, links: editNow.links } : null,
   });
+  // Dictation (#7628): what the words are for, so a channel, thread, reply
+  // or edit changed mid-dictation drops them; one go is capped by what the
+  // cleanup takes, as well as by the message.
+  const cleanDictation = useCleanDictation();
+  const voice = useFieldDictation({
+    value: text,
+    setValue: write,
+    max: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    cap: ASK_DICTATION_MAX_LENGTH,
+    clean: dictationCleanup(dictation?.tidy ?? false, cleanDictation),
+    target: `${dictation?.key ?? ""}|${targetKey ?? ""}`,
+  });
+  const phase = voice.dictation.phase;
+  const dictating = phase !== "idle";
+  // A shot Android stranded behind the camera comes back to the tray as
+  // the composer opens: only where the member can write (#6503).
+  const recoverShot = attach?.recoverShot ?? null;
+  useEffect(() => {
+    recoverShot?.();
+  }, [recoverShot]);
+  // Whether the field has focus, and whether its words run past one line:
+  // the box's shape follows them (#7627).
+  const [focused, setFocused] = useState(false);
+  // The field's words wrapped, and how long they were when they did. The
+  // field is wider in two rows than in one, so a line that wraps in one row
+  // fits in two: the box stays two rows until the words get shorter than
+  // when they wrapped, or it would flip between the two for ever.
+  const [wrappedAt, setWrappedAt] = useState<number | null>(null);
+  if (wrappedAt !== null && text.length < wrappedAt && !text.includes("\n")) {
+    // Shorter now: measured again as it draws (`onContentSizeChange`).
+    setWrappedAt(null);
+  }
+  const tall = wrappedAt !== null;
+  // The field goes while dictation listens or tidies, and an unmounted
+  // field says no blur: it comes back let go.
+  if (dictating && focused) setFocused(false);
+  const { reduceMotion } = useUi();
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
   if (!needs && needsSaid) setNeedsSaid(false);
@@ -335,6 +424,21 @@ export function Composer({
       gif: gif !== null && gif.off === null,
       forms: formRows.length,
     },
+    focused: focused && !dictating,
+    multiline: text.includes("\n") || tall,
+    stacks: true,
+    offers: {
+      mic: dictation !== null && voice.dictation.available,
+      camera: Boolean(attach?.takePhoto),
+    },
+    dictation:
+      phase === "listening"
+        ? "listening"
+        : phase === "cleaning"
+          ? "tidying"
+          : "idle",
+    roomLeft: voice.roomLeft,
+    dictated: voice.dictation.notice !== null || voice.original !== null,
   });
   const photos = model.wordsOnly ? [] : staged;
   const createRows = model.adds ? formRows : [];
@@ -357,6 +461,9 @@ export function Composer({
       case "send":
         break;
     }
+    // A send takes the Original chip and a dictation notice with it.
+    voice.clearOriginal();
+    voice.dictation.dismiss();
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = text.trim();
     if (editing) {
@@ -499,6 +606,175 @@ export function Composer({
   // The composer owns its bottom edge: a gap over the keyboard, or clear of
   // the home bar (#7626). The screens it sits in add nothing under it.
   const bottom = useScreenBottomPad(anatomy.edge);
+  const takePhoto = attach?.takePhoto ?? null;
+  const cameraOff = attach?.cameraOff ?? null;
+  const boxParts = {
+    plus: hasPlus ? (
+      <View
+        key="plus"
+        ref={plusButton}
+        collapsable={false}
+        testID="composer-plus"
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add
+          }
+          accessibilityState={{
+            expanded: gifOnly ? pickingGif : plusAt !== null,
+          }}
+          hitSlop={PLUS_REACH}
+          onPress={openPlus}
+          style={({ pressed }) => [
+            styles.plus,
+            (pressed || plusAt !== null || (gifOnly && pickingGif)) &&
+              styles.plusHeld,
+          ]}
+        >
+          <Symbol name={anatomy.glyph.plus} tint={color.textMuted} />
+        </Pressable>
+      </View>
+    ) : null,
+    field: (
+      <TextInput
+        key="field"
+        ref={field}
+        testID="composer-field"
+        value={text}
+        {...list.fieldProps}
+        onChangeText={(body) => {
+          list.fieldProps.onChangeText(body);
+          if (body && !editing) onTyping?.();
+        }}
+        onFocus={() => {
+          list.fieldProps.onFocus();
+          setFocused(true);
+        }}
+        onBlur={() => {
+          list.fieldProps.onBlur();
+          setFocused(false);
+        }}
+        onContentSizeChange={(event) => {
+          if (
+            wrappedAt === null &&
+            event.nativeEvent.contentSize.height > ONE_LINE_UNDER
+          ) {
+            setWrappedAt(text.length);
+          }
+        }}
+        placeholder={placeholder}
+        placeholderTextColor={color.textFaint}
+        accessibilityLabel={placeholder}
+        multiline
+        editable={!model.fieldLocked}
+        accessibilityState={{ busy: model.fieldLocked }}
+        style={[
+          styles.field,
+          model.shape === "stacked" && styles.fieldStacked,
+          busy && styles.fieldBusy,
+        ]}
+      />
+    ),
+    camera: takePhoto ? (
+      <DictationControl
+        key="camera"
+        testID="composer-camera"
+        label={COMPOSER_WORDS.takePhoto}
+        glyph={anatomy.glyph.camera}
+        off={cameraOff}
+        onPress={() => {
+          if (cameraOff !== null) {
+            toast({ line: cameraOff });
+            return;
+          }
+          takePhoto();
+        }}
+      />
+    ) : null,
+    mic: (
+      <DictationControl
+        key="mic"
+        testID="composer-mic"
+        label={DICTATION_COPY.dictate}
+        glyph={anatomy.glyph.mic}
+        onPress={() => {
+          // The field lets go first, so its blur reaches everything that
+          // follows its focus (the box's shape, the `@` list), whether or
+          // not dictation then starts (a refused microphone doesn't).
+          field.current?.blur();
+          voice.start();
+        }}
+      />
+    ),
+    cancel: (
+      <DictationControl
+        key="cancel"
+        testID="composer-cancel"
+        label={DICTATION_COPY.cancel}
+        glyph={anatomy.glyph.stop}
+        onPress={voice.dictation.cancel}
+      />
+    ),
+    heard: (
+      <DictationHeard
+        key="heard"
+        live={voice.dictation.live}
+        tidying={phase === "cleaning"}
+      />
+    ),
+    done: (
+      <SendButton
+        key="done"
+        testID="composer-done"
+        label={DICTATION_COPY.done}
+        ready
+        why={null}
+        glyph="save"
+        onPress={voice.dictation.finish}
+      />
+    ),
+    send: (
+      <SendButton
+        key="send"
+        label={model.send.label}
+        ready={model.send.state === "ready"}
+        why={model.send.why}
+        glyph={model.send.glyph}
+        inert={model.send.press === "wait"}
+        onPress={send}
+      />
+    ),
+  };
+  // The box (#7627): what comes before the field, the field, then the
+  // tools in one row of their own. Stacked, the plus joins the tools at
+  // their start and the rest sit at their end; the field is never moved or
+  // remounted as the shape changes, so it keeps its focus (a focused field
+  // taken out of its parent loses it on iOS).
+  const drawBox = () => {
+    const at = model.box.indexOf("field");
+    if (at < 0) return model.box.map((part) => boxParts[part]);
+    const stacked = model.rows !== null;
+    const lead = stacked ? [] : model.box.slice(0, at);
+    const tools = model.rows ? model.rows.tools : model.box.slice(at + 1);
+    const plusFirst = tools[0] === "plus";
+    return [
+      ...lead.map((part) => boxParts[part]),
+      boxParts.field,
+      <View
+        key="tools"
+        style={[styles.tools, stacked && styles.toolsStacked]}
+      >
+        {stacked
+          ? [
+              ...(plusFirst ? [boxParts.plus] : []),
+              <View key="spacer" style={styles.spacer} />,
+              ...tools.slice(plusFirst ? 1 : 0).map((part) => boxParts[part]),
+            ]
+          : tools.map((part) => boxParts[part])}
+      </View>,
+    ];
+  };
   // The strip's remove waits while its own forward is out.
   const stripWaits = forwardOut && passing !== null;
   const parts = {
@@ -586,6 +862,20 @@ export function Composer({
         </View>
       </View>
     ) : null,
+    dictated: (
+      <DictationOver
+        key="dictated"
+        notice={dictating ? null : voice.dictation.notice}
+        fullText={
+          voice.fullBy === "cap"
+            ? DICTATION_COPY.notice.fullDictation
+            : DICTATION_COPY.notice.fullMessage
+        }
+        onDismiss={voice.dictation.dismiss}
+        original={!dictating && voice.original !== null}
+        onOriginal={voice.restoreOriginal}
+      />
+    ),
     status: (
       <Text
         key="status"
@@ -598,65 +888,31 @@ export function Composer({
     ),
     box: (
       <View key="box" testID="composer-box" style={styles.lines}>
-        {list.open ? (
+        {list.open && !dictating ? (
           <MentionList
             rows={list.rows}
             mentions={mentions}
             onPick={list.pick}
           />
         ) : null}
-        <View
-          style={[styles.bar, hasPlus && styles.barWithPlus]}
+        <Animated.View
+          // The field never moves between one row and two: only what is
+          // around it comes and goes, so it keeps its focus (#7627).
+          layout={
+            reduceMotion
+              ? undefined
+              : LinearTransition.duration(motion.standard.duration)
+          }
+          style={[
+            styles.bar,
+            (hasPlus || model.shape === "stacked" || dictating) &&
+              styles.barWithPlus,
+            model.shape === "stacked" && styles.barStacked,
+          ]}
           testID="composer-bar"
         >
-          {hasPlus ? (
-            <View ref={plusButton} collapsable={false} testID="composer-plus">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add
-                }
-                accessibilityState={{
-                  expanded: gifOnly ? pickingGif : plusAt !== null,
-                }}
-                hitSlop={PLUS_REACH}
-                onPress={openPlus}
-                style={({ pressed }) => [
-                  styles.plus,
-                  (pressed || plusAt !== null || (gifOnly && pickingGif)) &&
-                    styles.plusHeld,
-                ]}
-              >
-                <Symbol name={anatomy.glyph.plus} tint={color.textMuted} />
-              </Pressable>
-            </View>
-          ) : null}
-          <TextInput
-            ref={field}
-            testID="composer-field"
-            value={text}
-            {...list.fieldProps}
-            onChangeText={(body) => {
-              list.fieldProps.onChangeText(body);
-              if (body && !editing) onTyping?.();
-            }}
-            placeholder={placeholder}
-            placeholderTextColor={color.textFaint}
-            accessibilityLabel={placeholder}
-            multiline
-            editable={!model.fieldLocked}
-            accessibilityState={{ busy: model.fieldLocked }}
-            style={[styles.field, busy && styles.fieldBusy]}
-          />
-          <SendButton
-            label={model.send.label}
-            ready={model.send.state === "ready"}
-            why={model.send.why}
-            glyph={model.send.glyph}
-            inert={model.send.press === "wait"}
-            onPress={send}
-          />
-        </View>
+          {drawBox()}
+        </Animated.View>
       </View>
     ),
   };
@@ -731,6 +987,11 @@ const styles = StyleSheet.create({
   },
   // The plus sits at the field's start, so the bar's inset is the send's.
   barWithPlus: { paddingLeft: anatomy.inset },
+  // Two rows (#7627): the words across the top, the tools wrapping under.
+  barStacked: { flexWrap: "wrap", rowGap: anatomy.rowGap },
+  tools: { flexDirection: "row", alignItems: "flex-end", gap: anatomy.gap },
+  toolsStacked: { flexBasis: "100%" },
+  spacer: { flex: 1 },
   plus: {
     width: anatomy.control,
     height: anatomy.control,
@@ -751,6 +1012,12 @@ const styles = StyleSheet.create({
     ...(Platform.OS === "android"
       ? { textAlignVertical: "center" as const }
       : {}),
+  },
+  // The words row: the field takes the whole width, its words at the
+  // box's own start.
+  fieldStacked: {
+    flexBasis: "100%",
+    paddingHorizontal: anatomy.fieldStart - anatomy.inset,
   },
   fieldBusy: { opacity: opacity.disabled },
 });

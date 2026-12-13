@@ -74,7 +74,7 @@ import {
 } from "@/components/sheet-scaffold";
 import { useActActions, useMayAct } from "@/lib/ai/availability";
 import { useChapterBranding } from "@/lib/chapter-branding";
-import { useFieldDictation } from "@/components/dictation/use-field-dictation";
+import { useFieldDictation } from "@/lib/dictation/use-field-dictation";
 import { fontFamilyFor, tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";

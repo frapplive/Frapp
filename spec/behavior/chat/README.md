@@ -1331,6 +1331,7 @@ On Done the words land in the box after anything already typed, to read, edit an
 In a channel they are tidied by Frapp's AI first, with an Original chip that puts back the words as spoken; in a DM or group DM they land as heard.
 When they are tidied, what the cleanup needs, its limits and its notices: [`../ai.md` § Dictation](../ai.md#dictation).
 Web has no mic in chat (Paul 2026-11-21: phone only for now), as web's Ask has none.
+The new look's composer (#7628) keeps all of it, drawn in the new look: the mic sits beside Send (with the camera before it while nothing is written, #6503), and while it listens the box is cancel, the words as heard with the elapsed time, and Done. A forward's or minutes' note takes no dictation.
 
 ### Link previews and embeds
 

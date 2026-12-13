@@ -15,6 +15,59 @@ const state = vi.hoisted(() => ({
   modules: "ready" as "ready" | "loading" | "offline" | "error",
   // The home bar's inset (#7626: the composer owns its bottom edge).
   inset: 0,
+  // Dictation (#7628): whether this phone has a recogniser, what it is
+  // doing, and what the composer handed it.
+  dictation: {
+    available: true,
+    phase: "idle" as "idle" | "listening" | "cleaning",
+    notice: null as string | null,
+    words: "",
+    options: null as null | {
+      clean: (text: string, o: { signal: AbortSignal }) => Promise<unknown>;
+      onText: (text: string, heard: string) => void;
+      room: number;
+    },
+    start: vi.fn(),
+    finish: vi.fn(),
+    cancel: vi.fn(),
+    dismiss: vi.fn(),
+  },
+  // The camera (#6503): what a shot returns, and a shot Android stranded.
+  shot: null as unknown,
+  shots: [] as string[],
+  recovered: null as unknown,
+}));
+
+/** Whether the member asked their phone for less motion. */
+const motionAsked = vi.hoisted(() => ({ reduce: false }));
+vi.mock("@/lib/use-reduce-motion", () => ({
+  useReduceMotion: () => motionAsked.reduce,
+}));
+
+/** The tidy pass the channel's composer hands dictation (#7628). */
+const tidy = vi.hoisted(() => async () => "Tidied.");
+vi.mock("@repo/hooks/use-ask-dictation", () => ({
+  useCleanDictation: () => tidy,
+}));
+vi.mock("@/lib/dictation/use-dictation", () => ({
+  useDictation: (options: NonNullable<typeof state.dictation.options>) => {
+    state.dictation.options = options;
+    const live = {
+      get: () => ({ words: state.dictation.words, levels: [], seconds: 3 }),
+      subscribe: () => () => undefined,
+    };
+    return {
+      available: state.dictation.available,
+      phase: state.dictation.phase,
+      live,
+      notice: state.dictation.notice,
+      start: state.dictation.start,
+      finish: state.dictation.finish,
+      cancel: state.dictation.cancel,
+      dismiss: state.dictation.dismiss,
+    };
+  },
+  useDictationLive: (live: { get: () => unknown }) => live.get(),
 }));
 
 vi.mock("react-native-safe-area-context", () => ({
@@ -91,8 +144,16 @@ vi.mock("@repo/hooks", () => ({
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
+vi.mock("@/lib/camera-settings", () => ({
+  offerCameraSettings: (reason: string) => state.toasts.push(`settings:${reason}`),
+}));
 vi.mock("@/lib/chat/attachment-upload", () => ({
   CHAT_PHOTO_LIMIT: 3,
+  takeChatPhotoFor: async (channelId: string) => {
+    state.shots.push(channelId);
+    return state.shot;
+  },
+  recoverChatPhotos: async () => state.recovered,
   pickChatPhotos: async (limit: number) => {
     state.picks.push(limit);
     return state.pick;
@@ -132,7 +193,7 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
-  COMPOSER_STATES,
+  statesFor,
   composerStateSends,
   composerStateTarget,
   type ComposerState,
@@ -144,6 +205,7 @@ import {
   useThreadGifAttach,
 } from "./composer-attach";
 import { stagedPhotoName } from "./staged-photos";
+import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
 
 function photo(
   key: string,
@@ -159,6 +221,23 @@ function photo(
     reason: status === "failed" ? "It didn't upload." : null,
   };
 }
+
+// Each test starts with a phone that can dictate, idle, and no camera shot.
+beforeEach(() => {
+  Object.assign(state.dictation, {
+    available: true,
+    phase: "idle",
+    notice: null,
+    words: "",
+    options: null,
+  });
+  for (const fn of ["start", "finish", "cancel", "dismiss"] as const) {
+    state.dictation[fn].mockClear();
+  }
+  state.shot = null;
+  state.shots = [];
+  state.recovered = null;
+});
 
 function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
   return {
@@ -607,6 +686,49 @@ describe("what the plus adds (useComposerAttach)", () => {
   it("offers no forms without a way to open one", async () => {
     const attach = await mount(chatOf());
     expect(attach.create).toBeNull();
+  });
+
+  it("stages the camera's shot in the tray, for this channel, and sends nothing (#6503)", async () => {
+    const chat = chatOf();
+    const shot = { previewUri: "file:///shot.jpg", width: 10, height: 10 };
+    state.shot = { status: "picked", photos: [shot] };
+    const attach = await mount(chat);
+    expect(attach.cameraOff).toBeNull();
+    await act(async () => attach.takePhoto!());
+    expect(state.shots).toEqual(["ch1"]);
+    expect(chat.addPhotos).toHaveBeenCalledOnce();
+    expect(vi.mocked(chat.addPhotos).mock.calls[0]![0]).toEqual([
+      expect.objectContaining({ previewUri: "file:///shot.jpg" }),
+    ]);
+    expect(chat.sendGif).not.toHaveBeenCalled();
+  });
+
+  it("offers Settings when the camera is off for Frapp", async () => {
+    state.shot = { status: "blocked", reason: "Turn the camera on." };
+    const attach = await mount(chatOf());
+    await act(async () => attach.takePhoto!());
+    expect(state.toasts).toEqual(["settings:Turn the camera on."]);
+  });
+
+  it("greys the camera offline, as Photo is, and opens nothing", async () => {
+    state.offline = true;
+    const attach = await mount(chatOf());
+    expect(attach.cameraOff).toBe(attach.photoOff);
+    expect(attach.cameraOff).not.toBeNull();
+    await act(async () => attach.takePhoto!());
+    expect(state.shots).toEqual([]);
+  });
+
+  it("brings back a shot Android stranded behind the camera, unsent, when asked", async () => {
+    const chat = chatOf();
+    state.recovered = [{ previewUri: "file:///kept.jpg", width: 1, height: 1 }];
+    const attach = await mount(chat);
+    // Only the composer asks, as it opens: never a screen without one.
+    expect(chat.addPhotos).not.toHaveBeenCalled();
+    await act(async () => attach.recoverShot!());
+    expect(chat.addPhotos).toHaveBeenCalledWith([
+      expect.objectContaining({ previewUri: "file:///kept.jpg" }),
+    ]);
   });
 
   it("offers Poll, Event and Task, by the role, the modules and the connection (4g3)", async () => {
@@ -1392,6 +1514,12 @@ describe("the phone's composer against the shared composer states", () => {
 
   const drawState = async (s: ComposerState) => {
     const { input } = s;
+    state.dictation.phase =
+      input.dictation === "listening"
+        ? "listening"
+        : input.dictation === "tidying"
+          ? "cleaning"
+          : "idle";
     const handlers = {
       onSend: vi.fn(),
       onSaveEdit: vi.fn(async () => undefined),
@@ -1404,6 +1532,8 @@ describe("the phone's composer against the shared composer states", () => {
         photo(`p${i}`, input.uploading ? "uploading" : "ready"),
       ),
       pickPhotos: input.adds.photos ? vi.fn() : null,
+      takePhoto: input.adds.photos ? vi.fn() : null,
+      cameraOff: null,
       gif: input.adds.gif
         ? { provider: "KLIPY", send: vi.fn(), off: null }
         : null,
@@ -1422,6 +1552,7 @@ describe("the phone's composer against the shared composer states", () => {
           busy={input.busy}
           attach={attach}
           target={composerStateTarget(input.target)}
+          dictation={{ key: "c1", tidy: true }}
           {...handlers}
         />
       </FrappUi>
@@ -1429,14 +1560,18 @@ describe("the phone's composer against the shared composer states", () => {
     await act(async () => {
       tree = create(ui);
     });
-    // An edit opens on the message's words; the state's are typed over them.
-    if (input.target === "edit") {
-      const field = tree!.root.find(
+    const field = () =>
+      tree!.root.find(
         (node) =>
           typeof node.type === "string" &&
           node.props.testID === "composer-field",
       );
-      await act(async () => field.props.onChangeText(input.text));
+    // An edit opens on the message's words; the state's are typed over them.
+    if (input.target === "edit") {
+      await act(async () => field().props.onChangeText(input.text));
+    }
+    if (input.focused && input.dictation === "idle") {
+      await act(async () => field().props.onFocus());
     }
     return handlers;
   };
@@ -1453,23 +1588,56 @@ describe("the phone's composer against the shared composer states", () => {
       (node) =>
         typeof node.type === "string" && node.props.testID === "send-button",
     );
+  const barStyle = () =>
+    Object.assign(
+      {},
+      ...[
+        tree!.root.find(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.testID === "composer-bar",
+        ).props.style,
+      ].flat(3),
+    ) as Record<string, unknown>;
 
-  it.each(COMPOSER_STATES.map((s) => [s.name, s] as const))(
+  it.each(statesFor("phone").map((s) => [s.name, s] as const))(
     "%s",
     async (_name, s) => {
       const handlers = await drawState(s);
-      const parts = ["drop", "error", "staged", "target", "status", "box"];
+      const parts = [
+        "drop",
+        "error",
+        "staged",
+        "target",
+        "status",
+        "dictated",
+        "box",
+      ];
       expect(inOrder(parts.map((part) => `composer-${part}`))).toEqual(
         s.expect.parts.map((part) => `composer-${part}`),
       );
       const box = {
         plus: "composer-plus",
         field: "composer-field",
+        camera: "composer-camera",
+        mic: "composer-mic",
         send: "send-button",
+        cancel: "composer-cancel",
+        heard: "composer-heard",
+        done: "composer-done",
       };
       expect(inOrder(Object.values(box))).toEqual(
-        s.expect.box.map((part) => box[part]),
+        s.expect.box.phone.map((part) => box[part]),
       );
+      // Two rows wrap the box; one row doesn't.
+      expect(barStyle().flexWrap === "wrap").toBe(
+        s.expect.shape === "stacked",
+      );
+      if (!s.expect.box.phone.includes("send")) {
+        // Dictation's Done stands where Send was; nothing sends.
+        expect(handlers.onSend).not.toHaveBeenCalled();
+        return;
+      }
       expect(send().props.accessibilityState.disabled).toBe(
         s.expect.send === "off",
       );
@@ -1515,6 +1683,230 @@ describe("the phone's composer against the shared composer states", () => {
       }
     },
   );
+});
+
+/**
+ * Dictation, the camera and the box's two shapes in the phone's composer
+ * (#7627, #7628, #6503): what the shared states can't say.
+ */
+describe("the phone composer's mic, camera and two rows", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    state.toasts = [];
+  });
+  type Props = Partial<Parameters<typeof Composer>[0]>;
+  const ui = (over: Props) => (
+    <FrappUi>
+      <Composer
+        placeholder="Message # Brothers"
+        draft=""
+        onDraft={vi.fn()}
+        onSend={vi.fn()}
+        canSend
+        error={null}
+        mentions={null}
+        dictation={{ key: "c1", tidy: true }}
+        {...over}
+      />
+    </FrappUi>
+  );
+  const draw = async (over: Props = {}) => {
+    await act(async () => {
+      tree = create(ui(over));
+    });
+  };
+  const byId = (id: string) =>
+    tree!.root.findAll(
+      (node) => typeof node.type === "string" && node.props.testID === id,
+    );
+
+  it("tidies a channel's words and never a direct conversation's (#5826)", async () => {
+    await draw();
+    expect(state.dictation.options!.clean).toBe(tidy);
+    await act(async () => {
+      tree!.update(ui({ dictation: { key: "d1", tidy: false } }));
+    });
+    expect(state.dictation.options!.clean).not.toBe(tidy);
+    await expect(
+      state.dictation.options!.clean("um hi", {
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it("draws no mic where the screen offers none, or the phone can't dictate", async () => {
+    await draw({ dictation: null });
+    expect(byId("composer-mic")).toHaveLength(0);
+    act(() => tree!.unmount());
+    state.dictation.available = false;
+    await draw();
+    expect(byId("composer-mic")).toHaveLength(0);
+  });
+
+  it("drops a dictation when the conversation or what waits over the field changes", async () => {
+    await draw();
+    expect(state.dictation.cancel).not.toHaveBeenCalled();
+    await act(async () => {
+      tree!.update(ui({ dictation: { key: "c2", tidy: true } }));
+    });
+    expect(state.dictation.cancel).toHaveBeenCalledOnce();
+    await act(async () => {
+      tree!.update(
+        ui({
+          dictation: { key: "c2", tidy: true },
+          target: { kind: "reply", messageId: "m1", name: "Alex", text: "Hi" },
+        }),
+      );
+    });
+    expect(state.dictation.cancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts listening from the mic, and lands the words with an Original chip", async () => {
+    const onDraft = vi.fn();
+    await draw({ onDraft });
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    expect(state.dictation.start).toHaveBeenCalledOnce();
+    await act(async () =>
+      state.dictation.options!.onText("Rides at six.", "um rides at six"),
+    );
+    expect(onDraft).toHaveBeenLastCalledWith("Rides at six.");
+    await act(async () => {
+      tree!.update(ui({ onDraft, draft: "Rides at six." }));
+    });
+    const chip = byId("composer-original");
+    expect(chip).toHaveLength(1);
+    await act(async () => chip[0]!.props.onPress());
+    expect(onDraft).toHaveBeenLastCalledWith("um rides at six");
+  });
+
+  it("says why a try ended short over the box, with Open Settings for a refused microphone", async () => {
+    state.dictation.notice = "denied";
+    await draw();
+    expect(byId("composer-dictated")).toHaveLength(1);
+    expect(screenText(tree!)).toContain(DICTATION_COPY.notice.denied);
+    expect(screenText(tree!)).toContain(DICTATION_COPY.openSettings);
+  });
+
+  it("while listening: cancel, the words heard and Done, which keeps them", async () => {
+    state.dictation.phase = "listening";
+    state.dictation.words = "rides at";
+    await draw({ draft: "x" });
+    expect(byId("composer-field")).toHaveLength(0);
+    expect(screenText(tree!)).toContain("rides at");
+    await act(async () => byId("composer-done")[0]!.props.onPress());
+    expect(state.dictation.finish).toHaveBeenCalledOnce();
+    await act(async () => byId("composer-cancel")[0]!.props.onPress());
+    expect(state.dictation.cancel).toHaveBeenCalledOnce();
+  });
+
+  it("puts the camera beside the mic only while nothing is written, and says why it is grey", async () => {
+    const takePhoto = vi.fn();
+    const attach = attachOf({ takePhoto, cameraOff: null });
+    await draw({ attach });
+    await act(async () => byId("composer-camera")[0]!.props.onPress());
+    expect(takePhoto).toHaveBeenCalledOnce();
+    await act(async () => {
+      tree!.update(ui({ attach, draft: "hi" }));
+    });
+    expect(byId("composer-camera")).toHaveLength(0);
+    const grey = attachOf({ takePhoto, cameraOff: "Reconnect first" });
+    await act(async () => {
+      tree!.update(ui({ attach: grey }));
+    });
+    const camera = byId("composer-camera")[0]!;
+    expect(camera.props.accessibilityState).toEqual({ disabled: true });
+    await act(async () => camera.props.onPress());
+    expect(takePhoto).toHaveBeenCalledOnce();
+    expect(state.toasts).toContain("Reconnect first");
+  });
+
+  it("goes to two rows on focus and back on blur, without remounting the field", async () => {
+    await draw({ draft: "hi" });
+    const field = byId("composer-field")[0]!;
+    const bar = () =>
+      Object.assign({}, ...[byId("composer-bar")[0]!.props.style].flat(3));
+    expect(bar().flexWrap).toBeUndefined();
+    await act(async () => field.props.onFocus());
+    expect(bar().flexWrap).toBe("wrap");
+    // The same field, still mounted: it keeps its focus on the phone.
+    expect(byId("composer-field")[0]).toBe(field);
+    await act(async () => field.props.onBlur());
+    expect(bar().flexWrap).toBeUndefined();
+  });
+
+  it("goes to two rows once the words wrap, and stays there until they get shorter", async () => {
+    const onDraft = vi.fn();
+    const line = "Who's driving to the game on Saturday?";
+    await draw({ draft: line, onDraft });
+    const field = byId("composer-field")[0]!;
+    const wraps = () =>
+      Object.assign({}, ...[byId("composer-bar")[0]!.props.style].flat(3))
+        .flexWrap === "wrap";
+    const measure = (height: number) =>
+      act(async () =>
+        byId("composer-field")[0]!.props.onContentSizeChange({
+          nativeEvent: { contentSize: { width: 200, height } },
+        }),
+      );
+    await measure(80);
+    expect(wraps()).toBe(true);
+    // Two rows give the field more room: the line fits on one again, and
+    // the box stays two rows rather than flipping back and forth.
+    await measure(composerAnatomy.control);
+    expect(wraps()).toBe(true);
+    expect(byId("composer-field")[0]).toBe(field);
+    // Shorter words: one row again.
+    await act(async () => {
+      tree!.update(ui({ draft: "Who's driving?", onDraft }));
+    });
+    expect(wraps()).toBe(false);
+  });
+
+  it("lets go of the field before listening, so its blur reaches the shape and the @ list", async () => {
+    const blur = vi.fn();
+    await act(async () => {
+      tree = create(ui({ draft: "hi" }), {
+        createNodeMock: (element) =>
+          (element.props as { testID?: string }).testID === "composer-field"
+            ? { blur }
+            : {},
+      });
+    });
+    await act(async () => byId("composer-mic")[0]!.props.onPress());
+    expect(blur).toHaveBeenCalledOnce();
+    expect(state.dictation.start).toHaveBeenCalledOnce();
+  });
+
+  it("animates the change between one row and two, unless the member asked for less motion", async () => {
+    await draw();
+    expect(byId("composer-bar")[0]!.props.layout).toMatchObject({
+      animation: "LinearTransition",
+    });
+    act(() => tree!.unmount());
+    motionAsked.reduce = true;
+    try {
+      await draw();
+      expect(byId("composer-bar")[0]!.props.layout).toBeUndefined();
+    } finally {
+      motionAsked.reduce = false;
+    }
+  });
+
+  it("sets the words a point over a message's and grows to six lines", async () => {
+    await draw();
+    const style = Object.assign(
+      {},
+      ...[byId("composer-field")[0]!.props.style].flat(3),
+    );
+    expect(style.fontSize).toBe(16);
+    expect(style.maxHeight).toBe(composerAnatomy.fieldMax);
+    expect(composerAnatomy.maxLines).toBe(6);
+    expect(composerAnatomy.fieldMax).toBe(
+      composerAnatomy.maxLines * 22 + 2 * composerAnatomy.fieldPad,
+    );
+  });
 });
 
 /**
