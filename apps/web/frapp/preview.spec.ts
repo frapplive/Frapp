@@ -38,6 +38,7 @@ import {
   MEETING_ADDRESSES,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
+  FOUND_TODAY,
   NEW_ADDRESS_ROUTES,
   OPEN_ROUTES,
   PREFERENCES_REDIRECT,
@@ -471,6 +472,24 @@ describe("new Frapp preview routing", () => {
     ]).toEqual([...RETURN_ADDRESS_PARAMS["/chat"]]);
   });
 
+  it("sends /found to today's chapter wizard where today's app answers (4.4, #6562)", () => {
+    expect(FOUND_TODAY.to).toBe(CREATE_CHAPTER_PATH);
+    expect(NEW_FRAPP_ROUTES).toContain(FOUND_TODAY.from);
+    const rules = newFrappRedirects().filter(
+      (rule) => rule.source === FOUND_TODAY.from,
+    );
+    expect(rules).toEqual([
+      expect.objectContaining({
+        destination: CREATE_CHAPTER_PATH,
+        missing: [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }],
+      }),
+      expect.objectContaining({
+        destination: CREATE_CHAPTER_PATH,
+        has: [{ type: "query", key: CURRENT_APP_PARAM }],
+      }),
+    ]);
+  });
+
   it("keeps the public pages apart from the member's pages", () => {
     for (const route of PUBLIC_ROUTES) {
       expect(NEW_FRAPP_ROUTES).not.toContain(route);
@@ -504,7 +523,9 @@ describe("new Frapp preview routing", () => {
       // `/preferences` on to Settings (3F10, #7452).
       1 +
       3 +
-      Object.keys(NEW_ADDRESS_ROUTES).length * 3;
+      Object.keys(NEW_ADDRESS_ROUTES).length * 3 +
+      // `/found` to today's chapter wizard (4.4, #6562).
+      2;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
         source: "/x",

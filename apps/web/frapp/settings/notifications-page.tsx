@@ -454,6 +454,8 @@ function ConversationLevelRow({ row }: { row: ChangedConversation }) {
           label={row.title}
           disabled={!notify.known}
           value={notify.picked}
+          // A mute for a while says when it ends (#7833); a pick ends it.
+          placeholder={notify.mutedLabel ?? undefined}
           options={notify.levels}
           onChange={notify.pick}
         />

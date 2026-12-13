@@ -26,6 +26,14 @@ import { Timeline } from "./timeline";
 
 // Photos and files fetch their own links; not what this list is about.
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+// What this member asked Frapp here (#7370), as the host would hold it.
+const askTurns = vi.hoisted(() => ({ places: [] as object[] }));
+vi.mock("../ask/ask-in-channel", () => ({
+  useChannelAskTurns: () => askTurns.places,
+  ChannelAskTurn: ({ id }: { id: string }) => (
+    <p data-ask-turn={id}>asked {id}</p>
+  ),
+}));
 // jsdom has no layout: the open's landing scrolls the list with this.
 vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
 
@@ -520,7 +528,9 @@ describe("reply quotes", () => {
     });
     expect(screen.queryByText("Original message not loaded")).toBeNull();
     expect(
-      screen.getByRole("button", { name: /Maya Kim.*bring chairs to the hall/ }),
+      screen.getByRole("button", {
+        name: /Maya Kim.*bring chairs to the hall/,
+      }),
     ).toBeInTheDocument();
 
     // Parent author is renamed while message objects stay identical
@@ -533,7 +543,9 @@ describe("reply quotes", () => {
       kit: quoteKit({ "member-2": "Maya Park" }),
     });
     expect(
-      screen.getByRole("button", { name: /Maya Park.*bring chairs to the hall/ }),
+      screen.getByRole("button", {
+        name: /Maya Park.*bring chairs to the hall/,
+      }),
     ).toBeInTheDocument();
 
     // Parent is edited
@@ -563,5 +575,49 @@ describe("reply quotes", () => {
     expect(
       screen.getByRole("button", { name: /Maya Park.*Message deleted/ }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("what this member asked Frapp here (#7370)", () => {
+  afterEach(() => {
+    askTurns.places = [];
+  });
+
+  it("draws each turn under the message newest when it was asked, and above them all when older", () => {
+    askTurns.places = [
+      {
+        id: "t1",
+        origin: {
+          channelId: "general",
+          at: "2026-12-03T10:05:00Z",
+          after: "client-a",
+        },
+      },
+      {
+        id: "t2",
+        origin: {
+          channelId: "general",
+          at: "2026-12-03T09:00:00Z",
+          after: null,
+        },
+      },
+    ];
+    const { redraw } = draw([message("a", "10:00"), message("b", "10:10")]);
+    const order = () =>
+      Array.from(
+        document.querySelectorAll("[data-ask-turn], [data-row-index]"),
+      ).map((node) => node.getAttribute("data-ask-turn") ?? node.textContent);
+    expect(order()[0]).toBe("t2");
+    expect(order()[2]).toBe("t1");
+    // A new message lands under the turn, never above it.
+    redraw({
+      rows: rows([
+        message("a", "10:00"),
+        message("b", "10:10"),
+        message("c", "10:20"),
+      ]),
+    });
+    expect(order()[2]).toBe("t1");
+    expect(order()).toHaveLength(5);
   });
 });

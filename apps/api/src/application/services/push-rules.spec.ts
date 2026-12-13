@@ -86,6 +86,103 @@ describe('resolveLevel', () => {
       ),
     ).toEqual({ level: 'mentions', source: 'default' });
   });
+
+  describe('a timed mute (#7833)', () => {
+    const now = Date.parse('2026-12-13T18:00:00Z');
+    const later = '2026-12-13T19:00:00Z';
+    const earlier = '2026-12-13T17:00:00Z';
+
+    it('is off while it runs, whatever the row says', () => {
+      expect(
+        resolveLevelWithSource(
+          ch('random'),
+          'text',
+          prefs([
+            {
+              scope: 'channel',
+              scope_id: 'ch-1',
+              level: 'all',
+              muted_until: later,
+            },
+          ]),
+          now,
+        ),
+      ).toEqual({ level: 'off', source: 'channel' });
+    });
+
+    it("gives back the member's own level once it ends", () => {
+      expect(
+        resolveLevel(
+          ch('random'),
+          'text',
+          prefs([
+            {
+              scope: 'channel',
+              scope_id: 'ch-1',
+              level: 'mentions',
+              muted_until: earlier,
+            },
+          ]),
+          now,
+        ),
+      ).toBe('mentions');
+    });
+
+    it("follows the member's setting again once a mute-only row ends", () => {
+      expect(
+        resolveLevelWithSource(
+          ch('general'),
+          'text',
+          prefs([
+            {
+              scope: 'channel',
+              scope_id: 'ch-1',
+              level: 'default',
+              muted_until: earlier,
+            },
+            { scope: 'chapter', level: 'mentions' },
+          ]),
+          now,
+        ),
+      ).toEqual({ level: 'mentions', source: 'chapter' });
+    });
+
+    it('reads a time that does not parse as no mute', () => {
+      expect(
+        resolveLevel(
+          ch('random'),
+          'text',
+          prefs([
+            {
+              scope: 'channel',
+              scope_id: 'ch-1',
+              level: 'all',
+              muted_until: 'not a time',
+            },
+          ]),
+          now,
+        ),
+      ).toBe('all');
+    });
+
+    it('reaches a DM too', () => {
+      expect(
+        resolveLevel(
+          ch('dm', { type: 'DM' }),
+          'text',
+          prefs([
+            {
+              scope: 'channel',
+              scope_id: 'ch-1',
+              level: 'default',
+              muted_until: later,
+            },
+          ]),
+          now,
+        ),
+      ).toBe('off');
+    });
+  });
 });
 
 describe('decidePush', () => {

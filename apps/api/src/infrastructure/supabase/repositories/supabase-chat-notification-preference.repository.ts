@@ -34,6 +34,14 @@ import type {
  */
 export const PREFERENCE_PAGE_SIZE = 500;
 
+/**
+ * The columns every read here selects: {@link ChatNotificationPreferenceRow}.
+ * `muted_until` rides along because a running mute decides a channel's level
+ * (#7833), in the worker and in the member's own reads alike.
+ */
+const PREFERENCE_COLUMNS =
+  'user_id, chapter_id, scope, scope_id, scope_kind, level, muted_until';
+
 @Injectable()
 export class SupabaseChatNotificationPreferenceRepository implements IChatNotificationPreferenceRepository {
   private readonly logger = new Logger(
@@ -114,6 +122,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
               scope_id: null,
               scope_kind: null,
               level: 'default',
+              muted_until: null,
             },
           ]);
         }
@@ -195,7 +204,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
           this.supabase
             .from('chat_notification_preferences')
             .select(
-              'user_id, chapter_id, scope, scope_id, scope_kind, level',
+              PREFERENCE_COLUMNS,
               withCount ? { count: 'exact' } : undefined,
             )
             .in('user_id', chunk)
@@ -305,7 +314,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       .upsert(row, {
         onConflict: 'user_id,chapter_id,scope,scope_id,scope_kind',
       })
-      .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
+      .select(PREFERENCE_COLUMNS)
       .maybeSingle();
 
     if (error) throw new SupabaseQueryError(error);
@@ -379,7 +388,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   ): Promise<ChatNotificationPreferenceRow[]> {
     let query = this.supabase
       .from('chat_notification_preferences')
-      .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
+      .select(PREFERENCE_COLUMNS)
       .eq('user_id', userId)
       .eq('chapter_id', chapterId);
     if (scope) query = query.eq('scope', scope);
@@ -425,7 +434,7 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
     const { data, error } = await this.supabase
       .from('chat_notification_preferences')
       .upsert(row, { onConflict: 'user_id,chapter_id,scope,scope_kind' })
-      .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
+      .select(PREFERENCE_COLUMNS)
       .maybeSingle();
 
     if (error) throw new SupabaseQueryError(error);
@@ -480,12 +489,15 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       // must clear it rather than leave whatever was there.
       scope_kind: null,
       level,
+      // Choosing a level ends a running mute: the choice is what the member
+      // asked for now (#7833).
+      muted_until: null,
     };
 
     const { data, error } = await this.supabase
       .from('chat_notification_preferences')
       .upsert(row, { onConflict: 'user_id,chapter_id,scope,scope_id' })
-      .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
+      .select(PREFERENCE_COLUMNS)
       .maybeSingle();
 
     if (error) throw new SupabaseQueryError(error);
@@ -496,5 +508,44 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
       );
     }
     return { ...data, level };
+  }
+
+  /**
+   * Mute one channel until `until` (#7833). `level` is what the channel does
+   * once the mute ends: the member's own level for it, or `default` where
+   * they had none, which reads as no row at all. Same upsert target as
+   * {@link upsertChannelLevel}.
+   */
+  async setChannelMute(
+    userId: string,
+    chapterId: string,
+    channelId: string,
+    until: string,
+    level: ChatStoredLevel,
+  ): Promise<ChatNotificationPreferenceRow> {
+    const row: TablesInsert<'chat_notification_preferences'> = {
+      user_id: userId,
+      chapter_id: chapterId,
+      scope: 'channel',
+      scope_id: channelId,
+      scope_kind: null,
+      level,
+      muted_until: until,
+    };
+
+    const { data, error } = await this.supabase
+      .from('chat_notification_preferences')
+      .upsert(row, { onConflict: 'user_id,chapter_id,scope,scope_id' })
+      .select(PREFERENCE_COLUMNS)
+      .maybeSingle();
+
+    if (error) throw new SupabaseQueryError(error);
+    if (!data) {
+      throw new Error(
+        'chat-prefs: mute returned no row for ' +
+          `user ${userId}, channel ${channelId}`,
+      );
+    }
+    return data;
   }
 }

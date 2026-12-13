@@ -28,7 +28,6 @@ import {
 import {
   ARCHETYPES,
   orgColorsFor,
-  orgDefaultAccent,
   orgHidingGreekLettersIn,
   type ArchetypeKey,
 } from "@repo/org-archetypes";
@@ -81,12 +80,12 @@ import {
   EMPTY_CHAPTER_IDENTITY,
   chapterIdentityBranding,
   chapterIdentityIsValid,
-  directoryMatchMarkFields,
   lettersHiddenBy,
   normalizeAccentInput,
   withOrgName,
   type ChapterIdentityForm,
 } from "@repo/hooks/chapter-identity";
+import { identityFromDirectoryRow } from "@repo/hooks/founding";
 import { onboardedChapterId } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   INVITE_ROLE,
@@ -291,23 +290,8 @@ function CreateChapter() {
     setMatchedOrgName(row.org_name ?? null);
     setArchetype(known);
     setAsksArchetype(known === null);
-    setIdentity({
-      name: row.org_name ?? "",
-      university: row.university ?? "",
-      greekLetters: row.org_letters ?? "",
-      // The directory knows letters, not whether an organization shows them:
-      // the row's profile decides, and a row picked before this one undoes
-      // what it set however the name was edited since.
-      ...directoryMatchMarkFields(row.org_name, matchedOrgName, identity),
-      designation: row.chapter_designation ?? "",
-      schoolShort: row.university_short ?? "",
-      foundedYear: row.founded_year ? String(row.founded_year) : "",
-      // The organization's own first color wins over the directory's: most
-      // directory rows hold one placeholder gold (`orgDefaultAccent`).
-      colorAccent: normalizeAccentInput(
-        orgDefaultAccent(row.org_name) ?? row.default_colors?.accent,
-      ),
-    });
+    // The row's identity as both setups fill it (`identityFromDirectoryRow`).
+    setIdentity(identityFromDirectoryRow(row, { identity, matchedOrgName }));
     setDetailsOpen(false);
     setAcceptedLegal(false);
     setError(null);

@@ -13,6 +13,7 @@ import {
 } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { putSignedUpload } from "./put-signed-upload";
+import { isAlreadyOnFrapp } from "./founding";
 import {
   readSignedUpload,
   type CouncilType,
@@ -187,6 +188,14 @@ export function useOnboardChapter() {
       // The wizard's checkbox is also the officer's own acceptance (#2302).
       markLegalAcceptanceRecorded(queryClient);
       queryClient.invalidateQueries({ queryKey: chapterQueryKey() });
+    },
+    onError: (error) => {
+      // Someone founded this row meanwhile (409, #6562): the cached search
+      // still says it isn't on Frapp, so a retyped search would lead back
+      // into founding it. Read the directory again.
+      if (isAlreadyOnFrapp(error)) {
+        queryClient.invalidateQueries({ queryKey: ["chapter-directory"] });
+      }
     },
   });
 }

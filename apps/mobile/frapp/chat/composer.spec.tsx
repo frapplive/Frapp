@@ -145,7 +145,8 @@ vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@/lib/camera-settings", () => ({
-  offerCameraSettings: (reason: string) => state.toasts.push(`settings:${reason}`),
+  offerCameraSettings: (reason: string) =>
+    state.toasts.push(`settings:${reason}`),
 }));
 vi.mock("@/lib/chat/attachment-upload", () => ({
   CHAT_PHOTO_LIMIT: 3,
@@ -171,6 +172,8 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import {
+  ASK_COPY,
+  ASK_POST_COPY,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
@@ -1526,6 +1529,7 @@ describe("the phone's composer against the shared composer states", () => {
       onForward: vi.fn(async () => undefined),
       onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
+      post: vi.fn(),
     };
     const attach = attachOf({
       photos: Array.from({ length: input.files }, (_, i) =>
@@ -1552,6 +1556,16 @@ describe("the phone's composer against the shared composer states", () => {
           busy={input.busy}
           attach={attach}
           target={composerStateTarget(input.target)}
+          askPost={
+            input.target === "ask"
+              ? {
+                  lines: [],
+                  warned: false,
+                  posting: false,
+                  post: handlers.post,
+                }
+              : null
+          }
           dictation={{ key: "c1", tidy: true }}
           {...handlers}
         />
@@ -1630,9 +1644,7 @@ describe("the phone's composer against the shared composer states", () => {
         s.expect.box.phone.map((part) => box[part]),
       );
       // Two rows wrap the box; one row doesn't.
-      expect(barStyle().flexWrap === "wrap").toBe(
-        s.expect.shape === "stacked",
-      );
+      expect(barStyle().flexWrap === "wrap").toBe(s.expect.shape === "stacked");
       if (!s.expect.box.phone.includes("send")) {
         // Dictation's Done stands where Send was; nothing sends.
         expect(handlers.onSend).not.toHaveBeenCalled();
@@ -1657,6 +1669,7 @@ describe("the phone's composer against the shared composer states", () => {
         save: handlers.onSaveEdit,
         forward: handlers.onForward,
         minutes: handlers.onSendMinutes,
+        post: handlers.post,
       };
       const went = Object.values(calls).reduce(
         (sum, handler) => sum + handler.mock.calls.length,
@@ -1960,5 +1973,152 @@ describe("the phone composer's edges", () => {
     vi.mocked(Keyboard.isVisible).mockReturnValue(true);
     const style = await wrap();
     expect(style.paddingBottom).toBe(composerAnatomy.edge);
+  });
+});
+
+/**
+ * `@Frapp` in the phone's channel composer (3E9, #7370): asked, never
+ * posted, for a member with Ask; held while that isn't known, or from a
+ * thread's reply; and an answer waiting in the strip posts with Send.
+ */
+describe("asking Frapp from the phone's composer", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  type Props = Partial<Parameters<typeof Composer>[0]>;
+  const draw = async (over: Props = {}) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Composer
+            placeholder="Message # Brothers"
+            draft="@Frapp when is formal?"
+            onDraft={vi.fn()}
+            onSend={vi.fn()}
+            canSend
+            error={null}
+            mentions={null}
+            {...over}
+          />
+        </FrappUi>,
+      );
+    });
+  };
+  const sendButton = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "send-button",
+    );
+  const pressSend = () => act(async () => sendButton().props.onPress());
+
+  it("says first that only the asker will see it, then asks and posts nothing", async () => {
+    const onSend = vi.fn();
+    const onDraft = vi.fn();
+    const send = vi.fn();
+    await draw({
+      onSend,
+      onDraft,
+      ask: { access: "yes", busy: false, send },
+    });
+    expect(screenText(tree!)).toContain(ASK_COPY.only_you_hint);
+    expect(sendButton().props.accessibilityLabel).toBe(
+      ASK_COPY.send_from_channel,
+    );
+    await pressSend();
+    expect(send).toHaveBeenCalledWith("when is formal?");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onDraft).toHaveBeenLastCalledWith("");
+  });
+
+  it("holds it while it isn't known whether the member has Ask", async () => {
+    const onSend = vi.fn();
+    const send = vi.fn();
+    await draw({ onSend, ask: { access: "unknown", busy: false, send } });
+    await pressSend();
+    expect(send).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.ask_unknown);
+  });
+
+  it("holds it in a thread's reply, with where to ask instead", async () => {
+    const onSend = vi.fn();
+    await draw({ onSend, ask: { access: "yes", busy: false } });
+    await pressSend();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_reply);
+  });
+
+  it("posts @Frapp as words for a member without Ask", async () => {
+    const onSend = vi.fn();
+    await draw({ onSend, ask: { access: "no", busy: false } });
+    await pressSend();
+    expect(onSend).toHaveBeenCalledOnce();
+  });
+
+  it("posts an answer waiting in the strip with what was written, Post anyway when warned", async () => {
+    const post = vi.fn();
+    await draw({
+      draft: "bring a date",
+      target: {
+        kind: "ask",
+        turnId: "t1",
+        question: "when is formal?",
+        text: "Formal is Saturday, April 11.",
+      },
+      askPost: {
+        lines: ["Not everyone here can open: Cabinet."],
+        warned: true,
+        posting: false,
+        post,
+      },
+    });
+    const words = screenText(tree!);
+    expect(words).toContain("Formal is Saturday, April 11.");
+    expect(words).toContain("Not everyone here can open: Cabinet.");
+    expect(sendButton().props.accessibilityLabel).toBe(
+      ASK_POST_COPY.post_anyway,
+    );
+    await pressSend();
+    expect(post).toHaveBeenCalledWith("bring a date", []);
+  });
+
+  it("holds @Frapp in the note beside an answer or a forward, and in New message", async () => {
+    const post = vi.fn();
+    await draw({
+      draft: "@Frapp who else is going?",
+      ask: { access: "yes", busy: false, send: vi.fn() },
+      target: {
+        kind: "ask",
+        turnId: "t1",
+        question: "when is formal?",
+        text: "Saturday.",
+      },
+      askPost: { lines: [], warned: false, posting: false, post },
+    });
+    await pressSend();
+    expect(post).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_note);
+    act(() => tree!.unmount());
+
+    const onForward = vi.fn(async () => undefined);
+    await draw({
+      ask: { access: "yes", busy: false, send: vi.fn() },
+      target: { kind: "forward", messageId: "m1", name: "Sam", text: "Hi" },
+      onForward,
+    });
+    // Send forwards; it never reads as asking Frapp.
+    expect(sendButton().props.accessibilityLabel).toBe(COMPOSER_WORDS.send);
+    await pressSend();
+    expect(onForward).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_note);
+    act(() => tree!.unmount());
+
+    const onSend = vi.fn();
+    await draw({ onSend, ask: { access: "yes", busy: false, where: "new" } });
+    await pressSend();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_new);
   });
 });

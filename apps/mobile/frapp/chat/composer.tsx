@@ -11,10 +11,11 @@ import {
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { composerModel } from "@repo/chat-core/composer-model";
 import {
+  composerTargetKey,
   editUnchanged,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
-import { useRecordMentionLabelFor } from "@repo/hooks";
+import { useRecordMentionLabelFor, type AskPostInComposer } from "@repo/hooks";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
@@ -23,12 +24,18 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   apiTextLength,
   ASK_DICTATION_MAX_LENGTH,
+  ASK_MENTION_NAME,
+  ASK_POST_COPY,
+  askMentionQuestion,
+  askElsewhereRefusal,
+  readChannelAsk,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
+  type AskAccess,
   type DraftPicks,
   type MentionPick,
   type RecordMentionPick,
@@ -87,6 +94,25 @@ const ONE_LINE_UNDER = anatomy.control + anatomy.fieldPad;
  * Intelligence to be tidied, which a direct conversation's never do (#5826).
  */
 export type ComposerDictation = { key: string; tidy: boolean };
+
+/**
+ * `@Frapp` where this composer writes (#4713, 3E9 #7370): whether the
+ * member has Ask, and, in a channel, how to ask. A channel's Send asks a
+ * message naming `@Frapp` instead of posting it, for a member with Ask;
+ * without `send` (a thread's reply) there is nowhere to draw the answer, so
+ * such a message is held with where to ask instead. Held while Ask isn't
+ * known; ordinary words without it.
+ */
+export type ComposerAsk = {
+  access: AskAccess;
+  busy: boolean;
+  send?: (question: string) => void;
+  /** Without `send`: where this box is, for the line that says where to ask. */
+  where?: "reply" | "new";
+};
+
+/** No chapter names read yet: `@Frapp` is read on its own. */
+const NO_NAMES: readonly string[] = [];
 
 /** Each form's row symbol, as web's `CREATE_ICONS`. */
 const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
@@ -205,6 +231,8 @@ export function Composer({
   onSendMinutes,
   onSaveEdit,
   dictation = null,
+  ask = null,
+  askPost = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -270,6 +298,10 @@ export function Composer({
   ) => Promise<void>;
   /** The mic, where the screen offers it (#7628); without it, no mic. */
   dictation?: ComposerDictation | null;
+  /** `@Frapp` here (#7370); without it, `@Frapp` is ordinary words. */
+  ask?: ComposerAsk | null;
+  /** The answer waiting in the strip, with `target` "ask". */
+  askPost?: AskPostInComposer | null;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
@@ -277,16 +309,16 @@ export function Composer({
   // A forward and minutes go the same way: a note, or none, and no outbox.
   const passing = forwarding ?? minutes;
   const editing = target?.kind === "edit" ? target : null;
+  const answer = target?.kind === "ask" ? target : null;
+  const askNames = mentions?.spacedNames ?? NO_NAMES;
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
   // next one starts clean.
   // Keyed by kind and message, as web keys its strip: a reply staged on the
   // message a forward failed for doesn't inherit the forward's line.
-  const targetKey = target
-    ? `${target.kind}:${target.kind === "minutes" ? target.meetingId : target.messageId}`
-    : null;
+  const targetKey = target ? composerTargetKey(target) : null;
   const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
-  const heldLine = held && held.of === targetKey ? held.line : null;
+  const heldLine = held && held.of === (targetKey ?? "") ? held.line : null;
   // What a press on a grey Send said; drawn only while it is still why.
   const [said, setSaid] = useState<string | null>(null);
   // A forward or an edit on its way. While a forward is out the field and
@@ -296,7 +328,8 @@ export function Composer({
   // edit takes the strip meanwhile: the words in it are the note.
   const [sending, setSending] = useState<"forward" | "edit" | null>(null);
   // Minutes on their way count as a forward's: the note goes with them.
-  const forwardOut = sending === "forward";
+  const forwardOut =
+    sending === "forward" || Boolean(answer && askPost?.posting);
   // What waits now, for an answer to read: another message can be picked
   // while one is on its way.
   const waitingId = useRef<string | null>(null);
@@ -348,6 +381,13 @@ export function Composer({
     draftPicks,
     onDraftPicksChange,
     edit: editNow ? { key: editNow.of, links: editNow.links } : null,
+    // Frapp's row, where Send would ask it (#7370).
+    offersAsk:
+      Boolean(ask?.send) &&
+      ask?.access === "yes" &&
+      !editing &&
+      !passing &&
+      !answer,
   });
   // Dictation (#7628): what the words are for, so a channel, thread, reply
   // or edit changed mid-dictation drops them; one go is capped by what the
@@ -415,7 +455,13 @@ export function Composer({
     needsSaid,
     canSend,
     busy,
-    sending,
+    sending: answer && askPost?.posting ? "post" : sending,
+    asking:
+      Boolean(ask?.send) &&
+      ask?.access === "yes" &&
+      !answer &&
+      askMentionQuestion(text, askNames) !== null,
+    warned: Boolean(answer && askPost?.warned),
     held: heldLine,
     said,
     error,
@@ -497,6 +543,76 @@ export function Composer({
         .catch((error: unknown) => setHeld({ of, line: errorCopy(error) }))
         .finally(() => setSending(null));
       return;
+    }
+    if (answer) {
+      // An answer posted for everyone here, with what is written going as
+      // a message after it; the field keeps the words until it has posted.
+      if (!askPost) return;
+      const of = composerTargetKey(answer);
+      // Words posted with it are for everyone: never a question for Frapp.
+      const refusal = askElsewhereRefusal(
+        text,
+        askNames,
+        ask?.access ?? "no",
+        "note",
+      );
+      if (refusal) {
+        setHeld({ of, line: refusal });
+        return;
+      }
+      const note = list.bodyFor(shown);
+      if (apiTextLength(note) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld({
+          of,
+          line: tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        });
+        return;
+      }
+      setHeld(null);
+      askPost.post(note, list.picksFor(shown));
+      return;
+    }
+    if (ask && ask.access !== "no") {
+      // A question for Frapp is never posted (#4713): asked from a channel,
+      // held with where to ask from a thread's reply. Each refusal keeps the
+      // words and says what to change.
+      const of = targetKey ?? "";
+      if (ask.send && !passing) {
+        const reading = readChannelAsk({
+          text,
+          names: askNames,
+          access: ask.access,
+          attachments: staged.length,
+          busy: ask.busy,
+        });
+        if (reading.kind === "refused") {
+          setHeld({ of, line: reading.reason });
+          return;
+        }
+        if (reading.kind === "ask") {
+          setHeld(null);
+          setSaid(null);
+          // A reply staged was context for a message that isn't being sent.
+          if (target?.kind === "reply") onCancelTarget?.();
+          ask.send(reading.question);
+          onDraft("");
+          list.clearPicks();
+          return;
+        }
+      } else {
+        // Nowhere to draw an answer: a thread's reply, New message, or the
+        // note carried with a forward or minutes, which everyone sees.
+        const refusal = askElsewhereRefusal(
+          text,
+          askNames,
+          ask.access,
+          passing ? "note" : (ask.where ?? "reply"),
+        );
+        if (refusal) {
+          setHeld({ of, line: refusal });
+          return;
+        }
+      }
     }
     if (passing) {
       const go =
@@ -774,7 +890,7 @@ export function Composer({
     ];
   };
   // The strip's remove waits while its own forward is out.
-  const stripWaits = forwardOut && passing !== null;
+  const stripWaits = forwardOut && (passing !== null || answer !== null);
   const over = model.parts.filter((part) => part !== "box");
   const parts = {
     drop: null,
@@ -803,6 +919,11 @@ export function Composer({
           <Text numberOfLines={1} style={styles.targetTitle}>
             {target.kind === "edit" ? (
               COMPOSER_WORDS.editing
+            ) : target.kind === "ask" ? (
+              <>
+                {`${ASK_MENTION_NAME} · `}
+                <Text style={styles.targetName}>{target.question}</Text>
+              </>
             ) : target.kind === "minutes" ? (
               <>
                 {`${MINUTES_CARD_WORDS.type} · `}
@@ -828,6 +949,13 @@ export function Composer({
               {emojiText(target.text, "meta")}
             </Text>
           ) : null}
+          {target.kind === "ask"
+            ? askPost?.lines.map((line) => (
+                <Text key={line} style={styles.targetAskLine}>
+                  {line}
+                </Text>
+              ))
+            : null}
         </View>
         {/* While a forward is on its way its remove waits: dimmed, out of
               a touch's and a screen reader's reach, and deaf to a press
@@ -850,7 +978,9 @@ export function Composer({
                   ? COMPOSER_WORDS.stopEditing
                   : target.kind === "minutes"
                     ? MINUTES_CARD_WORDS.dontSend
-                    : COMPOSER_WORDS.stopForwarding
+                    : target.kind === "ask"
+                      ? ASK_POST_COPY.cancel
+                      : COMPOSER_WORDS.stopForwarding
             }
             onPress={() => {
               if (stripWaits) return;
@@ -1003,6 +1133,7 @@ const styles = StyleSheet.create({
   targetTitle: { ...text("meta"), color: color.textMuted },
   targetName: { ...text("meta", "semibold"), color: color.text },
   targetLine: { ...text("meta"), color: color.textFaint },
+  targetAskLine: { ...text("meta"), color: color.text, marginTop: space[1] },
   waiting: { opacity: opacity.disabled },
   // One line of words fills the box exactly: the field is a control tall,
   // its line centred by `fieldPad`, so the words sit level with the plus and

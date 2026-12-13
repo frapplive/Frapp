@@ -136,6 +136,13 @@ export const color = {
   /** Frapp's own gold, only where Frapp speaks as itself (principle 25). */
   houseGold: "#e7c86b",
   houseGoldWash: "rgba(231, 200, 107, 0.14)",
+  /**
+   * An answer Frapp drew in a channel for its asker alone (R11Channel,
+   * R11Phones frame 5; #7370): a dashed line of the house gold and a faint
+   * wash of it, so "only you" reads before a word of it does.
+   */
+  houseGoldLine: "rgba(231, 200, 107, 0.34)",
+  houseGoldPrivate: "rgba(231, 200, 107, 0.05)",
 
   /**
    * The house of rooms (onboarding, #6559; boards `L-House2`, `M-Found`,

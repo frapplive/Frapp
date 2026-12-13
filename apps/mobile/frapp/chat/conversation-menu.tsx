@@ -36,7 +36,12 @@ type ConversationMenuInput = {
   /** Already hidden from the member's list: Hide isn't offered again. */
   hidden: boolean;
   /** How it notifies you, once that has been read. */
-  notify: { known: boolean; nowLabel: string | null };
+  notify: {
+    known: boolean;
+    nowLabel: string | null;
+    /** "Muted until 3:40 PM" while a mute for a while runs (#7833). */
+    mutedLabel?: string | null;
+  };
   /** Pinned to the top of the member's list, `null` until their pins are read. */
   pinnedToTop: boolean | null;
   on: {
@@ -80,7 +85,8 @@ function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   rows.push(pinnedRow(on.pinned), {
     label: SIDE_PANE_WORDS.notifications,
     icon: "notifications",
-    detail: notify.nowLabel ?? undefined,
+    // A mute for a while says when it ends (#7833); a pick ends it.
+    detail: notify.mutedLabel ?? notify.nowLabel ?? undefined,
     disabled: !notify.known,
     onSelect: on.notify,
   });

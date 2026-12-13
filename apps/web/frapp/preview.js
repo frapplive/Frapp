@@ -54,6 +54,12 @@ export const NEW_FRAPP_PREFIX = "/x";
  * has no page there, so leaving the preview lands on Recruitment
  * (`NEW_ADDRESS_ROUTES`).
  *
+ * `/found` is founding a chapter (Cutover 4.4, #6562), outside the shell
+ * like joining: an account with no chapter finds its chapter, picks its
+ * colour and opens its house there, and `/join`'s Start a chapter leads to
+ * it. Today's app has no page at the address (its chapter wizard opens over
+ * chat), so without the switch it goes there (`FOUND_TODAY`).
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
@@ -76,8 +82,22 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/join",
   "/welcome",
   "/bid-night",
+  "/found",
   "/gallery",
 ]);
+
+/**
+ * `/found` where today's app answers it (no cookie, or marked for today's
+ * app, as the preview gate leaves): today's chapter wizard, which opens over
+ * chat (`CREATE_CHAPTER_PATH` in `lib/auth/join-visit.ts`, written out
+ * because Node loads this file; `preview.spec.ts` keeps them equal). Not a
+ * `NEW_ADDRESS_ROUTES` entry: that list holds pages under a route both apps
+ * serve, and today's app serves nothing at `/found`.
+ */
+export const FOUND_TODAY = Object.freeze({
+  from: "/found",
+  to: "/chat?setup=chapter",
+});
 
 /**
  * The new app's public pages (3G9, #7422): a chapter's interest form at
@@ -624,6 +644,18 @@ export function newFrappRedirects() {
         permanent: false,
       },
     ]),
+    {
+      source: FOUND_TODAY.from,
+      missing: ON,
+      destination: FOUND_TODAY.to,
+      permanent: false,
+    },
+    {
+      source: FOUND_TODAY.from,
+      has: [{ type: "query", key: CURRENT_APP_PARAM }],
+      destination: FOUND_TODAY.to,
+      permanent: false,
+    },
     {
       source: NEW_FRAPP_PREFIX,
       missing: ON,

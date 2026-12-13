@@ -13,7 +13,12 @@ import {
 /** The chapter's house, as `GET /v1/house` serves it (#6559). */
 export type House = components["schemas"]["HouseDto"];
 
-const houseKey = (chapterId: string | null | undefined) =>
+/**
+ * The house's cache key. The house's change ping (`house:<chapter>`, #6562)
+ * invalidates it, so a screen that listens re-reads the house when a member
+ * moves in.
+ */
+export const houseKey = (chapterId: string | null | undefined) =>
   ["house", chapterId] as const;
 
 /** The read useHouse makes, for a screen that loads it ahead. */

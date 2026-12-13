@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useWindowForm } from "../../shell/use-window-form";
 import { cn } from "../../ui/cn";
 import { Window } from "../../ui/window";
@@ -18,6 +18,7 @@ export function JoinFrame({
   heading,
   house,
   panel,
+  accent,
 }: {
   /** What this screen is, for a screen reader. */
   label: string;
@@ -27,11 +28,16 @@ export function JoinFrame({
   house: (width: number) => ReactNode;
   /** The count and the buttons. */
   panel: ReactNode;
+  /**
+   * The chapter's palette (`chapterAccentVars`), for a house in its colour:
+   * the founder's, live as they pick it (Cutover 4.4, #6562).
+   */
+  accent?: CSSProperties;
 }) {
   const form = useWindowForm();
   const stacked = form === "rail";
   return (
-    <Window>
+    <Window accent={accent}>
       <main
         aria-label={label}
         className={cn(
@@ -89,7 +95,9 @@ export function JoinHeading({
       >
         {eyebrow}
       </p>
-      <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">{title}</h1>
+      <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+        {title}
+      </h1>
       {line ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted">
           {lead}

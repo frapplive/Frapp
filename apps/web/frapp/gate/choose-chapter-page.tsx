@@ -2,16 +2,11 @@
 
 import { useState } from "react";
 import type { ChapterMembershipSummary } from "@repo/hooks";
-import { SWITCH_CHAPTER_FAILED } from "@repo/validation";
+import { CHOOSE_CHAPTER_WORDS } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { ChapterMark } from "../shell/chapter-mark";
 import { Group, Row } from "../ui/row";
 import { GateFrame } from "./gate-frame";
-
-export const CHOOSE_CHAPTER_WORDS = {
-  title: "Open a chapter",
-  failed: SWITCH_CHAPTER_FAILED,
-} as const;
 
 /**
  * Which chapter to open, for a member of several with none chosen yet: a

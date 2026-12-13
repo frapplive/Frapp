@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMPOSER_WORDS } from "@repo/validation";
+import { ASK_COPY, ASK_POST_COPY, COMPOSER_WORDS } from "@repo/validation";
 import { COMPOSER_AT_REST, composerModel } from "./composer-model";
 import {
   COMPOSER_STATE_WORDS,
@@ -78,12 +78,10 @@ describe("the composer's shape and its tools (#7627)", () => {
     expect(phone({ canSend: false }).box).not.toContain("mic");
     // Nothing lands in a field that waits: busy, or an edit or forward out.
     expect(phone({ busy: true }).box).not.toContain("mic");
-    expect(phone({ target: "edit", sending: "edit" }).box).not.toContain(
+    expect(phone({ target: "edit", sending: "edit" }).box).not.toContain("mic");
+    expect(phone({ target: "forward", sending: "forward" }).box).not.toContain(
       "mic",
     );
-    expect(
-      phone({ target: "forward", sending: "forward" }).box,
-    ).not.toContain("mic");
   });
 
   it("swaps the box while listening and holds Send while tidying", () => {
@@ -204,5 +202,31 @@ describe("the composer model", () => {
     const model = at({ text: COMPOSER_STATE_WORDS.edited, target: "edit" });
     expect(model.send.glyph).toBe("save");
     expect(model.send.label).toBe(COMPOSER_WORDS.saveEdit);
+  });
+});
+
+describe("asking Frapp and posting its answer (#7370)", () => {
+  it("says before Send that a question naming @Frapp is for the asker alone", () => {
+    const model = composerModel({
+      ...COMPOSER_AT_REST,
+      text: "@Frapp when is formal?",
+      asking: true,
+    });
+    expect(model.status).toEqual([ASK_COPY.only_you_hint]);
+    expect(model.send.label).toBe(ASK_COPY.send_from_channel);
+    expect(model.send.press).toBe("send");
+  });
+
+  it("posts an answer waiting with or without a note, Post anyway when warned", () => {
+    const waiting = { ...COMPOSER_AT_REST, target: "ask" as const };
+    expect(composerModel(waiting).send.label).toBe(ASK_POST_COPY.post);
+    expect(composerModel(waiting).send.press).toBe("send");
+    expect(composerModel({ ...waiting, warned: true }).send.label).toBe(
+      ASK_POST_COPY.post_anyway,
+    );
+    const posting = composerModel({ ...waiting, sending: "post" });
+    expect(posting.fieldLocked).toBe(true);
+    expect(posting.send.press).toBe("wait");
+    expect(composerModel(waiting).wordsOnly).toBe(true);
   });
 });

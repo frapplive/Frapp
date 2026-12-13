@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Calendar, CircleCheck, FileText, Users } from "lucide-react";
+import { Calendar, CircleCheck, FileText, Sparkle, Users } from "lucide-react";
 import {
   recordMentionFact,
   taskMentionFacts,
@@ -20,6 +20,7 @@ import {
   type TaskMentionOption,
 } from "@repo/hooks";
 import {
+  ASK_COPY,
   activeMentionQuery,
   activeTaskMentionQuery,
   COMPOSER_WORDS,
@@ -65,8 +66,9 @@ import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
  * without taking the focus. With no row to offer it isn't drawn, so Enter
  * sends as ever.
  *
- * Frapp's own row (#4713) is left out: a question for Frapp is held in the
- * new chat until it can ask (`COMPOSER_WORDS.notHereYet`).
+ * Frapp's own row (#4713, #7370) comes first where Send would ask it
+ * (`offersAsk`: a channel's composer, for a member with Ask), with what
+ * picking it does beside it ("Only you see the answer"), as today's does.
  *
  * The same hook runs the `+` list (R6Composer, "Linking an event, task or
  * document"; #6450 step 3e, #6843), with the same keys: typing `+` lists the
@@ -163,8 +165,11 @@ export function useMentionList({
   seed = null,
   draftPicks,
   onDraftPicksChange,
+  offersAsk = false,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
+  /** Frapp is the list's first row: Send here would ask it (#7370). */
+  offersAsk?: boolean;
   text: string;
   write: (next: string) => void;
   mentions: ComposerMentions | null | undefined;
@@ -263,7 +268,7 @@ export function useMentionList({
     ? []
     : active && mentions
       ? mentionPickerRows(mentions.members, mentions.roles, active.query, {
-          ask: false,
+          ask: offersAsk,
         })
       : linkOptions;
   const open = rows.length > 0;
@@ -509,6 +514,23 @@ function MentionRowBody({
         when={null}
         kind="document"
       />
+    );
+  }
+  if (row.kind === "ask") {
+    // Frapp's own mark in its gold, so the first row reads as Frapp at a
+    // glance, and what picking it does said before it is picked.
+    return (
+      <>
+        <span
+          aria-hidden="true"
+          data-mention-ask
+          className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:rounded-full fr:bg-house-gold-wash fr:text-house-gold fr:[&>svg]:size-icon-small"
+        >
+          <Sparkle />
+        </span>
+        <span className="fr:min-w-0 fr:flex-1 fr:truncate">{row.label}</span>
+        <Trailing words={ASK_COPY.mention_hint} />
+      </>
     );
   }
   if (!mentions) return null;
