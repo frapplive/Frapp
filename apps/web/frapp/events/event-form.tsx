@@ -89,7 +89,7 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { pointsInputProblem } from "@repo/chat-core/points-input";
+import { formProblemText } from "@repo/chat-core/points-input";
 
 type Problem = { field: EventFormField; text: string } | null;
 
@@ -525,11 +525,7 @@ function EventFormFrame({
   const unmet = grants.hold ?? eventFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (field: EventFormField) =>
-    problem?.field === field
-      ? field === "points"
-        ? pointsInputProblem(words)
-        : problem.text
-      : null;
+    problem?.field === field ? formProblemText(problem, words) : null;
   const pickedType = types.find((type) => type.id === draft.eventTypeId);
   const colour = eventColorOf(pickedType?.color_key);
   const startIso = localDateTimeToIso(draft.date, draft.startTime || "00:00");

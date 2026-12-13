@@ -32,3 +32,16 @@ export function pointsInputProblem(words: PointWords): string {
  * returns, which a screen that knows the chapter's word says in it instead.
  */
 export const POINTS_INPUT_PROBLEM = pointsInputProblem(DEFAULT_POINT_WORDS);
+
+/**
+ * A form check's problem as the screen says it: the points field's in the
+ * chapter's word, any other as the check wrote it. The checks return the
+ * default words, since they can't read the chapter; each form screen (event
+ * and task, web and phone) says its problem through this one rule.
+ */
+export function formProblemText(
+  problem: { field: string; text: string },
+  words: PointWords,
+): string {
+  return problem.field === "points" ? pointsInputProblem(words) : problem.text;
+}

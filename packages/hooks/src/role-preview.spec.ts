@@ -33,9 +33,30 @@ describe("writes during View as a role (#4072)", () => {
       "/v1/notifications/n1/read",
       "/v1/push-tokens",
       "/v1/users/me/whats-new",
+      "/v1/channels/abc/threads/m1/read",
+      "/v1/activity/card/seen",
+      "/v1/nudges/n1/seen",
+      "/v1/analytics/events",
+      "/v1/study-sessions/heartbeat",
+      "/v1/study-sessions/pause",
+      "/v1/study-sessions/resume",
     ]) {
       expect(isPreviewBlockedWrite("POST", `${API}${path}`)).toBe(false);
     }
+    // The officer's own running work and the preview switch, on the verbs they use.
+    expect(
+      isPreviewBlockedWrite("PUT", `${API}/v1/meetings/m1/live-recording`),
+    ).toBe(false);
+    expect(
+      isPreviewBlockedWrite("DELETE", `${API}/v1/meetings/m1/live-recording`),
+    ).toBe(false);
+    expect(isPreviewBlockedWrite("PUT", `${API}/v1/users/me/new-frapp`)).toBe(
+      false,
+    );
+    // Starting or stopping a study session is the officer's own act: still refused.
+    expect(
+      isPreviewBlockedWrite("POST", `${API}/v1/study-sessions/start`),
+    ).toBe(true);
   });
 
   it("words the refusal for the officer", () => {

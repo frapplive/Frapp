@@ -470,6 +470,15 @@ describe("the phone's Roles and permissions", () => {
     });
 
     it("views the app as the role, from Chat", async () => {
+      // A member holding the role also holds Everyone: the preview is both.
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-all", "Everyone", null, 9, {
+          permissions: ["chat:read"],
+          is_system: true,
+          system_key: "EVERYONE",
+        }),
+      ];
       await draw(<RolesPageScreen view="role" item="r-rec" />);
       await press("View as Recruitment Chair");
       expect(rolePreviewStore.get()).toMatchObject({
@@ -478,6 +487,11 @@ describe("the phone's Roles and permissions", () => {
         roleName: "Recruitment Chair",
         returnTo: "/x/settings-page?page=roles&view=role&item=r-rec",
       });
+      expect([...rolePreviewStore.get()!.permissions].sort()).toEqual([
+        "chat:read",
+        "events:create",
+        "members:view",
+      ]);
       expect(router.dismissTo).toHaveBeenCalledWith("/x/chat");
     });
 

@@ -74,7 +74,7 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { pointsInputProblem } from "@repo/chat-core/points-input";
+import { formProblemText } from "@repo/chat-core/points-input";
 
 type Problem = { field: TaskFormField; text: string } | null;
 
@@ -439,11 +439,7 @@ function TaskFormFrame({
   const unmet = hold ?? taskFormUnmet(draft);
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (field: TaskFormField) =>
-    problem?.field === field
-      ? field === "points"
-        ? pointsInputProblem(words)
-        : problem.text
-      : null;
+    problem?.field === field ? formProblemText(problem, words) : null;
   const first =
     (draft.due
       ? taskFirstDue(

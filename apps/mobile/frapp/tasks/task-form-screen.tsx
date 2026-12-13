@@ -72,7 +72,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { pointsInputProblem } from "@repo/chat-core/points-input";
+import { formProblemText } from "@repo/chat-core/points-input";
 
 type Problem = { field: TaskFormField; text: string } | null;
 
@@ -468,9 +468,7 @@ function TaskFormFrame({
   // A refused points field says so in the chapter's word (#7551).
   const problemOf = (...fields: TaskFormField[]) =>
     problem && fields.includes(problem.field)
-      ? problem.field === "points"
-        ? pointsInputProblem(words)
-        : problem.text
+      ? formProblemText(problem, words)
       : null;
   const first =
     (draft.due

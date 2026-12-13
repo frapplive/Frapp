@@ -34,18 +34,28 @@ export function activePreview(
 
 /**
  * Writes a preview still lets through: the bookkeeping the app does on its
- * own while the officer reads (marking a channel, Activity or a
- * notification read, registering this device for pushes, the What's new
- * marker). They change nothing anyone else sees, and refusing them would
- * only leave unread badges stuck and errors in the console. Anything else
- * is something the officer did, and a preview is for looking.
+ * own while the officer reads (marking a channel, a thread, Activity, a
+ * nudge or a notification read or seen, registering this device for
+ * pushes, the What's new marker, product analytics), the officer's own
+ * work that keeps running underneath the preview (a study session's
+ * heartbeat, pause and resume, so it isn't expired and its points lost;
+ * a minutes recording's live marker), and leaving the new Frapp's preview
+ * switch. They change nothing a preview is meant to show, and refusing
+ * them would leave unread badges stuck, end a study session unpaid, or
+ * trap the officer. Anything else is something the officer did, and a
+ * preview is for looking.
  */
 const BOOKKEEPING_WRITES = [
   /\/v1\/channels\/[^/]+\/read$/,
-  /\/v1\/activity\/(reads|unread-since)$/,
+  /\/v1\/channels\/[^/]+\/threads\/[^/]+\/read$/,
+  /\/v1\/activity\/(reads|unread-since|card\/seen)$/,
+  /\/v1\/nudges\/[^/]+\/seen$/,
   /\/v1\/notifications\/(read|[^/]+\/read)$/,
   /\/v1\/push-tokens(\/[^/]+)?$/,
-  /\/v1\/users\/me\/whats-new$/,
+  /\/v1\/users\/me\/(whats-new|new-frapp)$/,
+  /\/v1\/analytics\/events$/,
+  /\/v1\/study-sessions\/(heartbeat|pause|resume)$/,
+  /\/v1\/meetings\/[^/]+\/live-recording$/,
 ];
 
 export function isPreviewBlockedWrite(method: string, url: string): boolean {

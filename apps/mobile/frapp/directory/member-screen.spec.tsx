@@ -138,7 +138,7 @@ import { FrappClientProvider } from "@repo/hooks";
 import { useRouter } from "expo-router";
 import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
-import { MEMBER_CONTACT_COPY } from "@repo/validation";
+import { DEFAULT_POINT_WORDS, MEMBER_CONTACT_COPY } from "@repo/validation";
 import { MemberScreen } from "@/frapp/directory/member-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -317,7 +317,7 @@ describe("a member's page on the phone", () => {
     expect(labels()).toContain(WORDS.email);
     expect(labels()).not.toContain(WORDS.call);
     expect(text()).toContain("Halden Partners");
-    expect(text()).not.toContain(WORDS.points);
+    expect(text()).not.toContain(WORDS.points(DEFAULT_POINT_WORDS));
   });
 
   it("gives a member who may do nothing rare only Block behind ...", async () => {

@@ -66,7 +66,7 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
   ),
 );
 
-import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
+import { PRESIDENCY_CLAIM_WORDS, pickRoleColor } from "@repo/validation";
 import { act } from "react";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
@@ -494,6 +494,26 @@ describe("Roles and permissions", () => {
       ).toBeInTheDocument();
     });
 
+    it("saves a hex still in the field when the chooser closes", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Custom color" }),
+      );
+      const hex = screen.getByRole("textbox", { name: "Hex" });
+      await userEvent.clear(hex);
+      // Pasted, never Enter or Tab: Escape closes the chooser straight away.
+      await userEvent.type(hex, "#4A90E2");
+      await userEvent.keyboard("{Escape}");
+      expect(state.updateRole).toHaveBeenCalledTimes(1);
+      const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
+        body: { color: string };
+      };
+      expect(saved.body.color.toUpperCase()).toBe(
+        pickRoleColor("#4A90E2")!.hex.toUpperCase(),
+      );
+    });
+
     it("says a hex that isn't one, and saves nothing", async () => {
       render(<RolesPage context={context()} view="role" item="r-rec" />);
       await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
@@ -525,6 +545,15 @@ describe("Roles and permissions", () => {
     });
 
     it("views the app as the role, and Exit comes back to it", async () => {
+      // A member holding the role also holds Everyone: the preview is both.
+      state.roles = [
+        ...state.roles,
+        fixtures.roleFixture("r-all", "Everyone", null, 9, {
+          permissions: ["chat:read"],
+          is_system: true,
+          system_key: "EVERYONE",
+        }),
+      ];
       render(<RolesPage context={context()} view="role" item="r-rec" />);
       await userEvent.click(
         screen.getByRole("button", { name: /View as Recruitment Chair/ }),
@@ -536,6 +565,11 @@ describe("Roles and permissions", () => {
         roleName: "Recruitment Chair",
         returnTo: "/settings/chapter/roles?view=role&item=r-rec",
       });
+      expect([...preview!.permissions].sort()).toEqual([
+        "chat:read",
+        "events:create",
+        "members:view",
+      ]);
       expect(push).toHaveBeenCalledWith("/chat");
       act(() => useRolePreviewStore.getState().stop());
     });

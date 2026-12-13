@@ -219,6 +219,17 @@ describe("the event card", () => {
     expect(screen.getByText("Event · Tentative · Required")).toBeTruthy();
   });
 
+  it("says the event's points in the chapter's word (#7551)", () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    try {
+      data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
+      draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+      expect(screen.getByText(/· Chapter house · 5 merits$/)).toBeTruthy();
+    } finally {
+      pointWords.current = { point: "point", points: "points" };
+    }
+  });
+
   it("draws its type, name, when, where and points, and opens the event", () => {
     data.event = {
       data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
@@ -512,6 +523,20 @@ describe("the task card", () => {
     });
     draw(message({ kind: "task", payload: TASK_PAYLOAD }));
     expect(screen.getByText("For you · 5 points")).toBeTruthy();
+  });
+
+  it("says the task's points in the chapter's word (#7551)", () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    try {
+      data.task = liveTask({ assignee_id: "b", point_reward: 1 });
+      data.permissions = ["tasks:manage"];
+      draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+      expect(
+        screen.getByText("For Person b · A photo when done · 1 merit"),
+      ).toBeTruthy();
+    } finally {
+      pointWords.current = { point: "point", points: "points" };
+    }
   });
 
   it("names whom it is for now, and its points now, after an officer's edit", () => {

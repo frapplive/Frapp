@@ -24,7 +24,11 @@
  * `formatDueLabel`, `formatDueOn` and `formatEventWindow`.
  */
 
-import { DEFAULT_POINT_WORDS, type PointWords } from "@repo/validation";
+import {
+  DEFAULT_POINT_WORDS,
+  pointWord,
+  type PointWords,
+} from "@repo/validation";
 import { parseInstantOrBareLocalNoon } from "./bare-date";
 import { dayDelta } from "./calendar-days";
 import { parseInstant, readInstant } from "./instant";
@@ -202,7 +206,7 @@ export function formatPoints(
   value: number,
   words: PointWords = DEFAULT_POINT_WORDS,
 ): string {
-  return `${value} ${value === 1 ? words.point : words.points}`;
+  return `${value} ${pointWord(value, words)}`;
 }
 
 /**

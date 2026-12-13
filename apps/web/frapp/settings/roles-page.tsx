@@ -353,7 +353,6 @@ function Overview({
   );
 }
 
-/** One muted line under a group: what its rows share. */
 /**
  * While the presidency is vacant (#7517): who can claim it, or that nobody
  * can and Frapp support resolves it, as today's Roles tab banner said. A
@@ -375,6 +374,7 @@ function PresidencyStatus() {
   );
 }
 
+/** One muted line under a group: what its rows share. */
 function Footnote({ children }: { children: ReactNode }) {
   return (
     <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>

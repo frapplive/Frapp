@@ -93,5 +93,18 @@ describe("usePresidencyClaim", () => {
       ok: false,
       line: "Couldn't claim presidency. Someone already claimed the presidency.",
     });
+
+    // The API's 403 when the claimer's role is no longer the eligible one.
+    state.mutateAsync.mockRejectedValueOnce({
+      status: 403,
+      message: "Only the next eligible officer can claim the presidency",
+    });
+    await act(async () => {
+      outcome = await result.current.claim();
+    });
+    expect(outcome).toEqual({
+      ok: false,
+      line: "Couldn't claim presidency. Your role can't do this. Ask an officer if you need it.",
+    });
   });
 });

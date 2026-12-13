@@ -5,8 +5,10 @@ import { formatDay, formatDueLabel } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
   can,
+  DEFAULT_POINT_WORDS,
   memberLabel,
   TASK_AUDIENCE_COPY,
+  type PointWords,
 } from "@repo/validation";
 import {
   nextTapSequence,
@@ -37,6 +39,7 @@ import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
+import { usePointWords } from "./use-point-words";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
 import { useTasks } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -302,6 +305,7 @@ function dueSections(
 function upForGrabsSection(
   postings: readonly OpenTask[],
   now: Date,
+  words: PointWords,
 ): TaskViewSection[] {
   if (postings.length === 0) return [];
   return [
@@ -314,7 +318,7 @@ function upForGrabsSection(
         key: `open:${posting.id}`,
         openTaskId: posting.id,
         title: posting.title,
-        meta: openTaskLine(posting, now),
+        meta: openTaskLine(posting, now, words),
         canClaim: posting.viewer_can_claim === true,
       })),
     },
@@ -389,8 +393,11 @@ export function calendarTaskView(input: {
   canManage: boolean;
   nameOf: (userId: string) => string;
   now: Date;
+  /** The chapter's word for points (#7551); the default when left out. */
+  pointWords?: PointWords;
 }): TaskViewSection[] {
   const { tasks, scope, viewerId, canManage, now } = input;
+  const words = input.pointWords ?? DEFAULT_POINT_WORDS;
   const open = selectOpenTasks([...input.open]);
   const lines = { viewerId, nameOf: input.nameOf, now };
 
@@ -399,6 +406,7 @@ export function calendarTaskView(input: {
     return upForGrabsSection(
       open.filter((posting) => posting.viewer_can_claim === true),
       now,
+      words,
     );
   }
 
@@ -462,6 +470,7 @@ export function calendarTaskView(input: {
       ...upForGrabsSection(
         open.filter((posting) => posting.viewer_can_claim === true),
         now,
+        words,
       ),
     );
     return sections;
@@ -493,6 +502,7 @@ export function calendarTaskView(input: {
       ...upForGrabsSection(
         open.filter((posting) => posting.created_by === viewerId),
         now,
+        words,
       ),
     );
     return sections;
@@ -505,7 +515,7 @@ export function calendarTaskView(input: {
       "chapter",
     ),
   );
-  sections.push(...upForGrabsSection(open, now));
+  sections.push(...upForGrabsSection(open, now, words));
   return sections;
 }
 
@@ -558,6 +568,8 @@ export function useCalendarTaskView(
       ),
   });
   const { nameFor } = useMemberDisplayNames();
+  // Read by its two words, so the list isn't rebuilt on every render.
+  const { point, points } = usePointWords();
   // Suggested waits for the minutes that name its rows; a failed read
   // still lists them, unnamed, opening today's minutes page.
   const meetingsWait =
@@ -575,6 +587,7 @@ export function useCalendarTaskView(
             canManage,
             nameOf: (userId) => memberLabel(nameFor(userId) ?? null, userId),
             now: new Date(nowMs),
+            pointWords: { point, points },
           })
         : [],
     [
@@ -589,6 +602,8 @@ export function useCalendarTaskView(
       canManage,
       nameFor,
       nowMs,
+      point,
+      points,
     ],
   );
   return {

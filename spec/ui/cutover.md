@@ -644,7 +644,10 @@ The phone's shell carries the app-wide pieces as pills at the top of the window,
 whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
 as the phone records a meeting. Restart to update joins them once an over-the-air update has
 downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
-the chapter's colour like the desktop sidebar's. All stay over an open sheet, menu or dialog, and the connection
+the chapter's colour like the desktop sidebar's. While an officer views the chapter as a role, the
+Viewing as bar leads them, with Exit preview (`frapp/shell/role-preview-bar.tsx`, #7552); while the
+presidency is vacant and the viewer may claim it, "This chapter needs a new President" joins them and
+opens the claim's confirm sheet (`frapp/shell/presidency-claim.tsx`, #7517). All stay over an open sheet, menu or dialog, and the connection
 pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It is the
 one screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as

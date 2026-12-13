@@ -294,15 +294,22 @@ export function useRoleColorPicker(
   const custom = (color: string | null) =>
     color !== null && !isRoleColorSwatch(color);
 
-  /** Opening starts on the saved colour; closing applies Custom's, once. */
+  /**
+   * Opening starts on the saved colour; closing applies Custom's, once. A
+   * hex still in the field when the chooser closes (Escape, a click or a
+   * swipe away, before the field was left) counts as committed, so a pasted
+   * colour isn't lost; one that isn't a colour is dropped.
+   */
   const setOpen = (next: boolean) => {
     if (next) {
       setCustomOpen(custom(value));
       setHsv(roleColorPickerStart(value));
       setHexText(value ?? "");
       setHexInvalid(false);
-    } else if (draft && draft.hex !== value) {
-      onPick(draft.hex);
+    } else {
+      const typed = customOpen ? commitRoleColorHex(hexText, shown) : null;
+      const final = typed && typed !== "invalid" ? typed : draft;
+      if (final && final.hex !== value) onPick(final.hex);
     }
     setDraft(null);
     setOpenState(next);

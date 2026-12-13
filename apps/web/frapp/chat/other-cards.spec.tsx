@@ -70,6 +70,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 // The hours card reads its entry through `@repo/hooks/card-service-entry`,
 // which takes these two from their own modules.
+// The source chip names points in the chapter's word (#7551).
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => ({ point: "point", points: "points" }),
+  pointWordsOf: () => ({ point: "point", points: "points" }),
+}));
 vi.mock("@repo/hooks/use-service-entries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-service-entries")>()),
   useServiceEntry: (id: string) => {
