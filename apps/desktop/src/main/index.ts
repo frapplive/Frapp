@@ -29,7 +29,7 @@ import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
 import { awayMode, MIN_SIZE, windowIsAway } from "../shared/window-state";
-import { loadCloseChoice, saveCloseChoice } from "./close-choice-store";
+import { loadCloseChoice, loadKeepOnTaskbar, saveCloseChoice } from "./close-choice-store";
 import { installContextMenu } from "./context-menu";
 import { installLinuxEntry } from "./linux-entry";
 import { installAppMenu, launchedHidden } from "./menu";
@@ -228,8 +228,8 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
 
   win.once("ready-to-show", () => {
     if (!options.hidden) reveal(win);
-    // Out of sight on Windows is on the taskbar, where the unread mark shows.
-    else if (awayMode(process.platform) === "minimize") win.minimize();
+    // Out of sight is the tray, or the Windows taskbar when the member keeps it there.
+    else if (awayMode(process.platform, loadKeepOnTaskbar()) === "minimize") win.minimize();
   });
   // Closing the window keeps Frapp running for notifications; Quit ends it.
   // Windows signing out or shutting down closes windows without `before-quit`;
@@ -267,7 +267,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
 
 /** Takes the window out of sight while Frapp keeps running (`awayMode`). */
 function putAway(win: BrowserWindow): void {
-  if (awayMode(process.platform) === "minimize") win.minimize();
+  if (awayMode(process.platform, loadKeepOnTaskbar()) === "minimize") win.minimize();
   else win.hide();
 }
 

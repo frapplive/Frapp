@@ -40,11 +40,14 @@ describe("restoreBounds", () => {
   });
 });
 
-describe("a closed window on each system (#6603)", () => {
-  it("minimizes on Windows, where only a taskbar button carries the unread mark", () => {
-    expect(awayMode("win32")).toBe("minimize");
-    expect(awayMode("darwin")).toBe("hide");
-    expect(awayMode("linux")).toBe("hide");
+describe("a closed window on each system (#6603, #7808)", () => {
+  it("hides in the tray, and minimizes only on Windows with the taskbar switch on", () => {
+    expect(awayMode("win32", false)).toBe("hide");
+    expect(awayMode("win32", true)).toBe("minimize");
+    expect(awayMode("darwin", false)).toBe("hide");
+    expect(awayMode("darwin", true)).toBe("hide");
+    expect(awayMode("linux", false)).toBe("hide");
+    expect(awayMode("linux", true)).toBe("hide");
   });
 
   it("counts a hidden, minimized or missing window as put away", () => {
