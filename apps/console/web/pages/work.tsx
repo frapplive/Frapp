@@ -396,9 +396,9 @@ function Row({ row, tied, marked, open, pending, said, drag, presses, menu }: Ro
  * Review opens the plan's card inside the row (Answer an agent's question, the same way: #7600), Build gives a yes again,
  * Fix starts a fix at once, Granted marks a missing thing put right, Restart gives a stuck claim back with a fresh plan,
  * Give back gives it back to the board, Open leads where its label says, and Merge opens the
- * pull request on GitHub in a new tab. Sections (#7646): Running, Up next (numbered, and the owner reorders it by
- * dragging a row or with the arrow keys on its grip), Needs you (fixes and merges first, reviews last; everything stuck
- * is here, marked red on its row), and Done today, folded. A row that waits on another hangs under
+ * pull request on GitHub in a new tab. Sections (#7778, `WORK_SECTIONS`): Needs you (fixes and merges first, reviews
+ * last; everything stuck is here, marked red on its row), Running, Up next (numbered, and the owner reorders it by
+ * dragging a row or with the arrow keys on its grip), Stitch, and Done today, folded. A row that waits on another hangs under
  * it; what else it waits on is a small chip. A running row shows its agent at work (`RunRow`). No press moves
  * the reader to another page but Open, which says where it leads: each says what came of it on its row. Every word comes from the server.
  */
