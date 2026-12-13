@@ -1,5 +1,9 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CLOSE_SIGNUP_CONFIRM_LABEL,
+  CLOSE_SIGNUP_LABEL,
+} from "@repo/chat-core/signups";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
@@ -64,6 +68,9 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   useSetMessageReminder: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("./forward-picker", () => ({ ForwardPicker: () => null }));
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ askAccess: "no" }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -813,6 +820,36 @@ describe("a thread on the phone", () => {
     expect(actOnCard).toHaveBeenCalledWith(rootId, "vote", {
       option_id: "b",
     });
+  });
+
+  it("closes its own sign-up early from the held card, through the thread's write (#7590)", async () => {
+    const closeCard = vi.fn(async () => undefined);
+    state.writes = { ...state.writes, closeCard };
+    state.chapter = { enabled_modules: {}, subscription_status: "active" };
+    state.thread = {
+      ...state.thread,
+      root: message("u2", "Car wash", {
+        kind: "signup",
+        payload: {
+          title: "Car wash",
+          slots: [{ id: "s1", label: "Friday", capacity: 2 }],
+        },
+        actions: [],
+        thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+      } as Partial<ChatMessage>),
+    };
+    const rootId = (state.thread.root as ChatMessage).id;
+    await draw(rootId);
+    // The first message's card, which holds its own press (`openActions`).
+    const held = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onLongPress === "function" &&
+        node.props.accessibilityLabel === undefined,
+    );
+    await act(async () => held[0]!.props.onLongPress());
+    await press(CLOSE_SIGNUP_LABEL);
+    await press(CLOSE_SIGNUP_CONFIRM_LABEL);
+    expect(closeCard).toHaveBeenCalledWith(rootId, "signup");
   });
 
   it("answers nothing in an archived channel's thread", async () => {

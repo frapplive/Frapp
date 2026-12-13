@@ -14,6 +14,7 @@ import {
   declaredPackages,
   dependabotIgnoreEntries,
   dependabotIgnoreNames,
+  dependabotUpdateEntries,
   globMatches,
   lockfileCopies,
   main,
@@ -654,4 +655,38 @@ test("dependabotIgnoreEntries reads non-npm ecosystems and plural directories li
     () => dependabotIgnoreEntries(text, { ecosystem: "docker", directory: "/missing" }),
     /no docker entry/,
   );
+});
+
+test("dependabotUpdateEntries parses inline directories: [...] lists", () => {
+  const text = `updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions-minor-and-patch:
+        patterns: ["*"]
+        exclude-patterns: ["Infisical/secrets-action"]
+        update-types: [minor, patch]
+      github-actions-major:
+        group-by: dependency-name
+        patterns: ["*"]
+        update-types: [major]
+`;
+  const [entry] = dependabotUpdateEntries(text);
+  assert.equal(entry.ecosystem, "github-actions");
+  assert.deepEqual(entry.directories, ["/", "/.github/actions/*"]);
+  assert.equal(entry.cooldown["default-days"], "7");
+  assert.deepEqual(entry.groups["github-actions-minor-and-patch"], {
+    patterns: ["*"],
+    excludePatterns: ["Infisical/secrets-action"],
+    updateTypes: ["minor", "patch"],
+    groupBy: null,
+  });
+  assert.deepEqual(entry.groups["github-actions-major"], {
+    patterns: ["*"],
+    excludePatterns: [],
+    updateTypes: ["major"],
+    groupBy: "dependency-name",
+  });
 });

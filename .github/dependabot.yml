@@ -18,9 +18,10 @@
 # `@stripe/react-stripe-js` (majors grouped; their minors already share the
 # weekly PR). See those groups below.
 #
-# Safety net: CI (`npm ci`, lint, type-check, unit + E2E suites) plus the
-# blocking high/critical audit gate (`npm run check:npm-audit`, #618) is what
-# makes auto-updates safe to merge. Docs: docs/ci-cd/dependency-updates.md.
+# Safety net (npm): CI (`npm ci`, lint, type-check, unit + E2E suites) plus
+# the blocking high/critical audit gate (`npm run check:npm-audit`, #618) is
+# what makes npm auto-updates safe to merge. For `github-actions` safety-net
+# limits, see docs/ci-cd/dependency-updates.md.
 version: 2
 
 updates:
@@ -541,10 +542,11 @@ updates:
 
   # ── GitHub Actions: workflows and composite actions ────────────────────────
   # Covers every external `uses:` reference in `.github/workflows/` and
-  # `.github/actions/`. Minor and patch bumps collapse into one weekly PR to
-  # keep babysitting load bounded; majors stay individual. Third-party actions
-  # keep their 40-char commit SHA and trailing `# vX.Y.Z` comment enforced by
-  # `workflow-secrets-scope.test.mjs` (Rule D) and `action-runtime-floor.test.mjs`.
+  # `.github/actions/`. Minor and patch bumps collapse into one weekly PR
+  # (excluding `Infisical/secrets-action`, which carries a hard-coded pin test
+  # and doc assertion and runs in no PR workflow); majors group by
+  # `dependency-name` so each action gets one PR spanning every directory.
+  # Action pinning and Node 24 runtime-floor rules: .github/actions/README.md.
   - package-ecosystem: github-actions
     directories:
       - "/"
@@ -554,6 +556,8 @@ updates:
       day: monday
       time: "09:00"
       timezone: Etc/UTC
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 4
     labels:
       - "area:deps"
@@ -564,6 +568,14 @@ updates:
       github-actions-minor-and-patch:
         patterns:
           - "*"
+        exclude-patterns:
+          - "Infisical/secrets-action"
         update-types:
           - minor
           - patch
+      github-actions-major:
+        group-by: dependency-name
+        patterns:
+          - "*"
+        update-types:
+          - major

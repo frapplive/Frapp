@@ -597,11 +597,12 @@ thread summary opens the thread, the channel's title opens its details, with its
 them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
-#7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
+#7037 and #7090: Poll, Event and Task) over the conversation, a form a card opens
+(`/x/form?channel=&message=`, its poster's Responses at `&view=responses`, #7590), New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 added Appearance
 (`/x/appearance`, since 3F10 a page of Settings at `/x/settings-page?page=appearance`, and the route
 gone), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
-attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
+attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too, and a Find a time's Schedule as `/x/event-new?schedule=<key>`, #7590), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
 Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
 (`/x/service-entry?entry=<id>`), and 3F1 (#6456) your

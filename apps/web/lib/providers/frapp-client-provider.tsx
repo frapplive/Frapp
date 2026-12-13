@@ -141,6 +141,9 @@ export function FrappProvider({
       // Inside the desktop app, which shell this is (#6611); unset in a
       // browser, where the API reads the dashboard from `Origin`.
       clientVersion: desktopClientVersion(),
+      // Which build of the dashboard is calling, for the API's speed
+      // recorder (#7512); empty on a laptop, where no commit is named.
+      clientBuild: webBuild(),
       // A 401 means the API no longer accepts this session (an account
       // deleted elsewhere, most often). One sign-out owns that outcome for
       // every screen: `lib/auth/rejected-session.ts`.
@@ -259,4 +262,10 @@ export function FrappProvider({
       </PermissionPreviewProvider>
     </FrappClientProvider>
   );
+}
+
+/** The first seven characters of the commit this build was made from, or none. */
+function webBuild(): string | undefined {
+  const release = process.env.NEXT_PUBLIC_SENTRY_RELEASE;
+  return release ? release.slice(0, 7).toLowerCase() : undefined;
 }

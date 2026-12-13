@@ -3,6 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { useShapeFollow } from "../shape";
 import { color } from "../theme";
 import { Toaster } from "../ui/toast";
+import { ChannelAskBridge } from "../ask/ask-in-channel";
 
 /**
  * The new Frapp's phone shell: the ground under every new screen, and the
@@ -16,7 +17,8 @@ export function FrappShell({ children }: { children: ReactNode }) {
   useShapeFollow();
   return (
     <View style={styles.root}>
-      {children}
+      {/* `@Frapp` in a channel (#7370): held once above every screen. */}
+      <ChannelAskBridge>{children}</ChannelAskBridge>
       <Toaster />
     </View>
   );

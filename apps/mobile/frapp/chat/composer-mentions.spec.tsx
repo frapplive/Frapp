@@ -69,6 +69,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import {
+  ASK_COPY,
   COMPOSER_WORDS,
   mentionRoleHint,
   NO_DRAFT_PICKS,
@@ -77,7 +78,11 @@ import {
   taskMentionToken,
   type DraftPicks,
 } from "@repo/validation";
-import { Composer, type ComposerSend } from "@/frapp/chat/composer";
+import {
+  Composer,
+  type ComposerAsk,
+  type ComposerSend,
+} from "@/frapp/chat/composer";
 import type { ComposerMentions } from "@/frapp/chat/use-mention-list";
 import { menuParts } from "@/frapp/ui/menu";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -137,7 +142,13 @@ const MENTIONS: ComposerMentions = {
  */
 let kept: { draft: string; picks: DraftPicks };
 
-function Harness({ onSend }: { onSend: (send: ComposerSend) => void }) {
+function Harness({
+  onSend,
+  ask = null,
+}: {
+  onSend: (send: ComposerSend) => void;
+  ask?: ComposerAsk | null;
+}) {
   const [draft, setDraft] = useState(kept.draft);
   const [picks, setPicks] = useState(kept.picks);
   return (
@@ -163,6 +174,7 @@ function Harness({ onSend }: { onSend: (send: ComposerSend) => void }) {
         canSend
         error={null}
         mentions={MENTIONS}
+        ask={ask}
         draftPicks={picks}
         onDraftPicksChange={(change) => {
           kept.picks = change(kept.picks);
@@ -203,9 +215,9 @@ afterEach(() => {
   tree = undefined;
 });
 
-const draw = async () => {
+const draw = async (ask: ComposerAsk | null = null) => {
   await act(async () => {
-    tree = create(<Harness onSend={onSend} />);
+    tree = create(<Harness onSend={onSend} ask={ask} />);
   });
 };
 const field = () =>
@@ -546,6 +558,25 @@ describe("events and documents in the phone's + list (#6843)", () => {
       expect.objectContaining({
         body: `${recordMentionToken("event", MEETING)} see ${recordMentionToken("document", POLICY)}`,
       }),
+    );
+  });
+});
+
+/** Frapp's own row, first, where Send would ask it (#7370). */
+describe("Frapp in the phone's @ list", () => {
+  it("is the first row for a member with Ask, and missing without", async () => {
+    await draw({ access: "yes", busy: false, send: vi.fn() });
+    await focus();
+    await type("@");
+    expect(options()[0]).toContain("Frapp");
+    expect(options()[0]).toContain(ASK_COPY.mention_hint);
+    act(() => tree?.unmount());
+
+    await draw({ access: "no", busy: false });
+    await focus();
+    await type("@");
+    expect(options().some((row) => row.includes(ASK_COPY.mention_hint))).toBe(
+      false,
     );
   });
 });

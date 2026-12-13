@@ -17,7 +17,9 @@ import type { ThreadRow } from "@repo/chat-core/blocks";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
+  ASK_TURNS_ABOVE_ALL,
   arrivalDays,
+  placeAskTurns,
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
@@ -27,6 +29,7 @@ import {
   useNewMessages,
   type MovedIn,
   type NewMessagesMark,
+  type AskPostStage,
   type NewMessagesRow,
 } from "@repo/hooks";
 import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
@@ -38,6 +41,7 @@ import { scrollWithin } from "../ui/scroll-within";
 import type { AlbumOfferKit } from "./album-offer";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
+import { ChannelAskTurn, useChannelAskTurns } from "../ask/ask-in-channel";
 
 /** How near the top an older page starts loading, in pixels. */
 const LOAD_OLDER_WITHIN = 400;
@@ -75,6 +79,7 @@ export function Timeline({
   jumping = false,
   footer,
   movedIn,
+  askPost = null,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -124,6 +129,8 @@ export function Timeline({
    * arrived (`placeMovedIn`); the chapter's default channel passes them.
    */
   movedIn?: readonly MovedIn[];
+  /** "Post for everyone here" under what this member asked Frapp here (#7370). */
+  askPost?: AskPostStage | null;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const atBottom = useRef(true);
@@ -160,6 +167,28 @@ export function Timeline({
     };
   };
   const [awayFromBottom, setAwayFromBottom] = useState(false);
+  // What this member asked Frapp here (#7370), each under the message that
+  // was newest when it was asked (`placeAskTurns`), for them alone: drawn,
+  // never one of the rows, so the new-messages count and the jumps are the
+  // messages' alone.
+  const askTurns = useChannelAskTurns(channelId);
+  const askTurnsByRow = useMemo(
+    () =>
+      placeAskTurns(
+        rows.map(({ row }) => ({
+          key: row.message.client_message_id,
+          at: row.message.created_at,
+        })),
+        askTurns,
+      ),
+    [rows, askTurns],
+  );
+  const turnsUnder = (key: string) =>
+    askTurnsByRow
+      .get(key)
+      ?.map((turn) => (
+        <ChannelAskTurn key={turn.id} id={turn.id} post={askPost} />
+      ));
 
   const newRows = useMemo<NewMessagesRow[]>(
     () =>
@@ -388,6 +417,7 @@ export function Timeline({
               {MESSAGE_WORDS.hiddenCount(heldCount)}
             </p>
           ) : null}
+          {turnsUnder(ASK_TURNS_ABOVE_ALL)}
           {rows.map((decorated, index) => {
             const { row } = decorated;
             const key = row.message.client_message_id;
@@ -429,6 +459,7 @@ export function Timeline({
                     kit={kit}
                   />
                 </div>
+                {turnsUnder(key)}
               </Fragment>
             );
           })}

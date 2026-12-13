@@ -550,6 +550,9 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
   It has a message's shape (Frapp's crest where an avatar goes, the name, then the words) on the app's own background, with no frame.
   What sets it apart is said, not coloured: "Only you can see this" beside the name, and the member's own question quoted above the answer, since no message of theirs is there to show what was asked.
   While it works it shows the same one line Ask shows.
+  Changed in #7370 by Shawn (shawnatomklein-eng), 2026-12-13, for the new look (R11Channel, R11Phones frame 5): the answer sits in a dashed frame of Frapp's house gold with a faint gold wash, its first line the crest, "Frapp Intelligence" and "Only you can see this", then the question quoted, then the answer, with Post for everyone here and Dismiss at its foot.
+  On web the frame is inset to the messages' words; on the phone it spans the messages' width.
+  It replaces "no frame" in the new chat only; today's chat keeps the shape above until the cutover.
 - **It is a turn of the one conversation, not a message.**
   The same turn is in Ask when the member opens it, and a follow-up there or from the channel leans on it ([One conversation](#one-conversation)).
   It is never a row in the channel's messages: nothing is sent to the chat service, stored or synced, so it is gone on reload and is not on the member's other devices (keeping a conversation waits on #4704).
@@ -575,6 +578,7 @@ Slack draws a slash command's reply this way ("Only visible to you"), and Discor
 - **Not while editing a message,** which saves a message already posted, and **not in a thread's reply box.**
   A thread has no place to draw a private answer, so for a member with Ask a reply that names `@Frapp` is refused with "Ask @Frapp from the channel, not from a reply." and the words stay.
   It is refused, not posted, because a member who expects a private answer must not find their question in the thread for everyone.
+  In the new chat (#7370) the same holds for New message, before there is a conversation to answer in ("Ask @Frapp once the conversation has started, or take @Frapp out to send this."), and for the note sent with a forward or minutes.
 - **A member without Ask** (Ask off for the chapter, no `ai:use`, or a server with no AI) gets no Frapp in the list, and their `@Frapp` is ordinary text.
   It still reaches nobody ([`chat/README.md` § Mentions](chat/README.md#mentions)).
 - **Until the app knows which of the two a member is, a message that names `@Frapp` is held.**
@@ -621,6 +625,11 @@ Neither says what the wider audience could not open, which is what Paul's rule a
 - **Pressing it asks first, and writes nothing.**
   One line, "Checking who can open the sources", stands in the action's place.
   Then, where the action was: "Everyone here will see your question and this answer.", with Post and Cancel.
+  Changed in #7370 by Shawn (shawnatomklein-eng), 2026-12-13, for the new chat: once checked, the answer waits in the message box's strip, as a forward or minutes do ("Frapp · " and the question, the answer's first line, then what posting does and the warning), and the box's Send posts it, reading Post, or Post anyway when warned.
+  Words written in the box go as an ordinary message after the posted answer, as a forward's note does, and only once it has posted; the strip's ×, Escape, Dismiss, or a reply, edit or forward taking the strip, cancels and posts nothing, the words staying in the box.
+  A check that fails puts the action back with why.
+  Those words are for everyone, so while an answer waits they never name `@Frapp`: "Take @Frapp out to send this. Ask Frapp on its own." (the same for a forward's or minutes' note), and Frapp leaves the `@` list.
+  Today's chat keeps the block above until the cutover.
 - **The warning.**
   When the answer drew on something not everyone who can read the channel can open, the same block says "Not everyone here can open: Your tasks and Exec minutes."
   (three names, then a count), and the button reads Post anyway.

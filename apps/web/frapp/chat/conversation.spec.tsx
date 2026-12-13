@@ -17,6 +17,12 @@ import {
   CLOSE_POLL_LABEL,
 } from "@repo/chat-core/polls";
 import {
+  CLOSE_SIGNUP_CONFIRM_BODY,
+  CLOSE_SIGNUP_CONFIRM_LABEL,
+  CLOSE_SIGNUP_CONFIRM_TITLE,
+  CLOSE_SIGNUP_LABEL,
+} from "@repo/chat-core/signups";
+import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
@@ -85,6 +91,14 @@ const page = vi.hoisted(() => ({
   ),
   composer: null as Record<string, unknown> | null,
   toast: vi.fn(),
+  /** Close sign-ups, form and Find a time (#7590). */
+  closeCard: vi.fn<(...args: unknown[]) => Promise<void>>(
+    async () => undefined,
+  ),
+  /** Find a time's link of a made event (#7590). */
+  linkFindTime: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
+  /** The New event a Schedule opened, as the conversation drew it. */
+  eventPane: null as null | Record<string, unknown>,
   leave: vi.fn(),
   rename: vi.fn(),
   setLevel: vi.fn(),
@@ -126,7 +140,15 @@ const page = vi.hoisted(() => ({
     landing: unknown;
     jumping: boolean;
     hasOlder?: boolean;
-    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
+    albumOffer?: {
+      anchorId: string;
+      kit: {
+        onMake: () => void;
+        onKeep: (() => void) | null;
+        keeping: boolean;
+        onDismiss: () => void;
+      };
+    } | null;
   },
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
@@ -182,8 +204,26 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useForwardMessage: () => ({ mutateAsync: page.forward }),
   useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
 }));
+const askWire = vi.hoisted(() => ({
+  setTarget: null as ((target: unknown) => void) | null,
+  askPost: null as object | null,
+  cancel: vi.fn(),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
+  useAskPostStage: () => ({
+    turnId: null,
+    turn: null,
+    flow: { stage: "idle", restricted: [], changed: false, error: null },
+    stage: () => undefined,
+    cancel: () => undefined,
+  }),
+  // What the post wiring is handed, and hands back (#7370).
+  useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+    askWire.setTarget = input.setTarget;
+    return { askPost: askWire.askPost, cancel: askWire.cancel };
+  },
   useBookmarkedMessageIds: () => new Set<string>(),
   useBookmarkMessage: () => ({ mutate: vi.fn() }),
   useUnbookmarkMessage: () => ({ mutate: vi.fn() }),
@@ -322,12 +362,21 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     setPinned: vi.fn(async () => undefined),
     act: page.act,
     closePoll: page.closePoll,
+    closeCard: page.closeCard,
+    scheduleFindTime: page.linkFindTime,
+    trackEventCard: vi.fn(),
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
     postEvent: vi.fn(async () => ({ ok: true })),
     postTask: vi.fn(async () => ({ ok: true })),
   }),
+}));
+vi.mock("../events/event-form", () => ({
+  NewEventPane: (props: Record<string, unknown>) => {
+    page.eventPane = props;
+    return <div data-testid="pane">new event</div>;
+  },
 }));
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
@@ -382,7 +431,15 @@ vi.mock("./timeline", () => ({
     landing: unknown;
     jumping: boolean;
     hasOlder: boolean;
-    albumOffer?: { anchorId: string; kit: { onMake: () => void; onKeep: (() => void) | null; keeping: boolean; onDismiss: () => void } } | null;
+    albumOffer?: {
+      anchorId: string;
+      kit: {
+        onMake: () => void;
+        onKeep: (() => void) | null;
+        keeping: boolean;
+        onDismiss: () => void;
+      };
+    } | null;
     footer?: ReactNode;
     movedIn?: unknown;
   }) => {
@@ -511,6 +568,9 @@ beforeEach(() => {
   page.keepAlbum = vi.fn();
   page.albumDialog = null;
   page.closePoll.mockClear();
+  page.closeCard.mockClear();
+  page.linkFindTime.mockClear();
+  page.eventPane = null;
   page.modules = {};
   page.sendPoll.mockClear();
   page.params = new URLSearchParams();
@@ -1962,13 +2022,13 @@ describe("the channel's next meeting in its header (#7689)", () => {
       page.meeting = MEETING;
       render(<Conversation channel={CHANNEL} />);
       const entry = message("m1");
-      expect(
-        menuLabels((page.kit as RowKit).menuOf(entry)),
-      ).toContain(MESSAGE_MENU_WORDS.addToAgenda);
+      expect(menuLabels((page.kit as RowKit).menuOf(entry))).toContain(
+        MESSAGE_MENU_WORDS.addToAgenda,
+      );
       vi.setSystemTime(new Date("2099-01-03T00:35:00.000Z"));
-      expect(
-        menuLabels((page.kit as RowKit).menuOf(entry)),
-      ).not.toContain(MESSAGE_MENU_WORDS.addToAgenda);
+      expect(menuLabels((page.kit as RowKit).menuOf(entry))).not.toContain(
+        MESSAGE_MENU_WORDS.addToAgenda,
+      );
     } finally {
       vi.useRealTimers();
     }
@@ -2014,5 +2074,195 @@ describe("who moved in, in the chapter's default channel (#6560)", () => {
     render(<Conversation channel={CHANNEL} />);
     expect(page.houseAsked.every((asked) => !asked)).toBe(true);
     expect(page.movedIn).toBeUndefined();
+  });
+});
+
+describe("closing a card early and Find a time's Schedule (#7590)", () => {
+  const card = (
+    kind: "signup" | "find_time",
+    sender: string,
+    extra: Record<string, unknown> = {},
+  ): ChatMessage =>
+    normalizeRow({
+      id: kind === "signup" ? "s1" : "f1",
+      channel_id: "c1",
+      sender_id: sender,
+      kind,
+      content: "Rides",
+      payload:
+        kind === "signup"
+          ? { title: "Rides", slots: [{ id: "a", label: "Car 1" }] }
+          : {
+              title: "Formal planning",
+              duration_minutes: 60,
+              options: [{ id: "o1", starts_at: "2099-01-01T19:00:00Z" }],
+            },
+      created_at: "2026-11-28T19:02:00Z",
+      ...extra,
+    } as Parameters<typeof normalizeRow>[0]);
+  const labels = (entries: readonly MenuEntry[]): string[] =>
+    entries.flatMap((entry) =>
+      entry === "separator"
+        ? []
+        : [entry.label, ...labels(entry.submenu ?? [])],
+    );
+  const find = (
+    entries: readonly MenuEntry[],
+    label: string,
+  ): Exclude<MenuEntry, "separator"> | undefined => {
+    for (const entry of entries) {
+      if (entry === "separator") continue;
+      if (entry.label === label) return entry;
+      const inner = find(entry.submenu ?? [], label);
+      if (inner) return inner;
+    }
+    return undefined;
+  };
+
+  it("offers Close sign-ups to its poster and to whoever manages the channel, and nobody else", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const menuOf = (page.kit as RowKit).menuOf;
+    expect(labels(menuOf(card("signup", "u1")))).toContain(CLOSE_SIGNUP_LABEL);
+    expect(labels(menuOf(card("signup", "u2")))).not.toContain(
+      CLOSE_SIGNUP_LABEL,
+    );
+    expect(labels(menuOf(card("find_time", "u1")))).toContain(
+      "Close Find a time",
+    );
+    cleanup();
+    page.permissions = ["channels:manage"];
+    render(<Conversation channel={CHANNEL} />);
+    expect(labels((page.kit as RowKit).menuOf(card("signup", "u2")))).toContain(
+      CLOSE_SIGNUP_LABEL,
+    );
+  });
+
+  it("offers no Close in the audit log, even to whoever manages it", () => {
+    page.permissions = ["channels:manage"];
+    render(<Conversation channel={{ ...CHANNEL, is_audit_log: true }} />);
+    const menuOf = (page.kit as RowKit).menuOf;
+    const signup = labels(menuOf(card("signup", "u1")));
+    // The menu still opens; it only has no Close rows.
+    expect(signup.length).toBeGreaterThan(0);
+    expect(signup).not.toContain(CLOSE_SIGNUP_LABEL);
+    expect(labels(menuOf(card("find_time", "u1")))).not.toContain(
+      "Close Find a time",
+    );
+    const poll = normalizeRow({
+      id: "p1",
+      channel_id: "c1",
+      sender_id: "u1",
+      kind: "poll",
+      content: "wings or pizza",
+      payload: {
+        question: "wings or pizza",
+        options: [
+          { id: "a", label: "wings" },
+          { id: "b", label: "pizza" },
+        ],
+        closes_at: "2099-01-01T00:00:00Z",
+      },
+      created_at: "2026-11-28T19:02:00Z",
+    } as Parameters<typeof normalizeRow>[0]);
+    expect(labels(menuOf(poll))).not.toContain(CLOSE_POLL_LABEL);
+  });
+
+  it("asks today's question first, then closes the card", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={CHANNEL} />);
+    act(() =>
+      find(
+        (page.kit as RowKit).menuOf(card("signup", "u1")),
+        CLOSE_SIGNUP_LABEL,
+      )!.onSelect(),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: CLOSE_SIGNUP_CONFIRM_TITLE,
+    });
+    expect(within(dialog).getByText(CLOSE_SIGNUP_CONFIRM_BODY)).toBeTruthy();
+    expect(page.closeCard).not.toHaveBeenCalled();
+    await user.click(
+      within(dialog).getByRole("button", { name: CLOSE_SIGNUP_CONFIRM_LABEL }),
+    );
+    expect(page.closeCard).toHaveBeenCalledWith("s1", null, "signup");
+  });
+
+  it("gives a thread the same close and the same Schedule", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    const tools = page.threadTools as ThreadTools;
+    void tools.closeCard("r1", "m1", "form");
+    expect(page.closeCard).toHaveBeenCalledWith("r1", "m1", "form");
+    expect(tools.scheduleFindTime).toBe((page.kit as RowKit).scheduleFindTime);
+  });
+
+  it("opens New event filled in from a time, and links the event it makes", () => {
+    render(<Conversation channel={CHANNEL} />);
+    act(() =>
+      (page.kit as RowKit).scheduleFindTime!(card("find_time", "u1"), "o1"),
+    );
+    expect(screen.getByTestId("pane").textContent).toBe("new event");
+    const pane = page.eventPane as {
+      template: { key: string; channelId: string; draft: { name: string } };
+      onCreated: (id: string | null, name: string) => void;
+    };
+    expect(pane.template).toMatchObject({
+      key: "find-time:f1:o1",
+      channelId: "c1",
+      draft: { name: "Formal planning" },
+    });
+    act(() => pane.onCreated("ev-1", "Formal planning"));
+    expect(page.linkFindTime).toHaveBeenCalledWith({
+      channelId: "c1",
+      messageId: "f1",
+      optionId: "o1",
+      threadRootId: null,
+      eventId: "ev-1",
+    });
+    expect(screen.queryByText("new event")).toBeNull();
+  });
+
+  it("says the event stands unlinked when its answer lost the id", () => {
+    render(<Conversation channel={CHANNEL} />);
+    act(() =>
+      (page.kit as RowKit).scheduleFindTime!(card("find_time", "u1"), "o1"),
+    );
+    const pane = page.eventPane as {
+      onCreated: (id: string | null, name: string) => void;
+    };
+    act(() => pane.onCreated(null, "Formal planning"));
+    expect(page.linkFindTime).not.toHaveBeenCalled();
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: "Couldn't link the event. Formal planning is on the calendar, but Find a time couldn't link to it.",
+    });
+  });
+});
+
+describe("an answer waiting to be posted here (#7370)", () => {
+  afterEach(() => {
+    askWire.askPost = null;
+    askWire.cancel.mockReset();
+  });
+
+  it("hands the composer the strip, its post, and a remove that gives the post up", () => {
+    const askPost = {
+      lines: ["L"],
+      warned: false,
+      posting: false,
+      post: vi.fn(),
+    };
+    askWire.askPost = askPost;
+    render(<Conversation channel={CHANNEL} />);
+    const answer = {
+      kind: "ask",
+      turnId: "t1",
+      question: "when is formal",
+      text: "Saturday.",
+    };
+    act(() => askWire.setTarget!(answer));
+    expect(page.composer!.target).toEqual(answer);
+    expect(page.composer!.askPost).toBe(askPost);
+    act(() => (page.composer!.onCancelTarget as () => void)());
+    expect(askWire.cancel).toHaveBeenCalledOnce();
   });
 });

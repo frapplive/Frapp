@@ -89,6 +89,7 @@ import {
   readNotices,
   type HeavyCommandNotice,
 } from "./heavy-command-notices";
+import { CLOSE_CARD_FAILED_TITLE } from "./card-closing";
 import { memberFacingRefusal, POLLS_OFF_COPY } from "./polls";
 import { OUTBOX_ANALYTICS_EVENTS } from "./outbox-analytics";
 import {
@@ -1509,12 +1510,7 @@ export async function closeCard(
   ctx: ChatActionContext,
   args: CloseCardArgs,
 ): Promise<void> {
-  const title =
-    args.kind === "form"
-      ? "Couldn't close the form"
-      : args.kind === "find_time"
-        ? "Couldn't close Find a time"
-        : "Couldn't close sign-ups";
+  const title = CLOSE_CARD_FAILED_TITLE[args.kind ?? "signup"];
   await writeHeldRow(ctx, args, title, () =>
     ctx.apiClient.POST("/v1/channels/messages/{messageId}/close", {
       params: { path: { messageId: args.messageId } },

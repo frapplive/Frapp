@@ -60,7 +60,7 @@ export function MessageCard({
         <FindTimeCard message={message} payload={card.payload} kit={kit} />
       );
     case "form":
-      return <FormCard message={message} payload={card.payload} />;
+      return <FormCard message={message} payload={card.payload} kit={kit} />;
     case "ask_answer":
       return (
         <AskAnswerCard message={message} posted={card.payload} kit={kit} />
