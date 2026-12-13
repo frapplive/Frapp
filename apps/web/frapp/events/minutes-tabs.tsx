@@ -634,7 +634,8 @@ function DraftTellRow({
           autoFocus
           onChange={(event) => setEditing(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") {
+            // Enter that ends an IME composition picks the word, not Save.
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
               event.preventDefault();
               save();
             } else if (event.key === "Escape") {
@@ -690,6 +691,9 @@ function DraftTellRow({
           row={row}
           onPick={(to) => onChange((item) => withTellRecipient(item, to))}
         />
+        {row.note ? (
+          <span className="fr:text-meta fr:text-text-muted">{row.note}</span>
+        ) : null}
       </div>
       <MoreMenu size="small" label={moreLabel(row.message)} entries={entries} />
     </div>

@@ -100,10 +100,7 @@ export function RecordingScreen({
   // minutes posted from another device, transcription turned off): the pill
   // opens this screen for it, so it never waits on the meeting's read.
   const heldHere = recorderMeetingId(state) === meetingId;
-  const ours =
-    state.phase !== "idle" && state.subject.meetingId === meetingId
-      ? state
-      : null;
+  const ours = heldHere && state.phase !== "idle" ? state : null;
   const live = ours?.phase === "recording" ? ours : null;
   const paused = live?.paused != null;
   const levels = useRecorderLevels(!!live && !paused);

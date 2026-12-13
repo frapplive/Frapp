@@ -1006,7 +1006,7 @@ describe("an event's screen on the phone", () => {
     };
     const items = [DRAFT_ITEMS[0]!, told];
     const minutes = draftMinutes();
-    minutes.tasks = minutesDraftTasksOf(items, (id) => id);
+    minutes.tasks = minutesDraftTasksOf(items, (id) => id, null);
     minutes.editor.draft.content.action_items = items;
     state.minutes = minutes;
     await draw();
@@ -1116,7 +1116,8 @@ describe("an event's screen on the phone", () => {
     state.minutes = minutes;
     await draw();
     await press(MINUTES_DRAFT_COPY.post);
-    expect(minutes.editor.post).toHaveBeenCalled();
+    // The tabs show To tell, so their Post sends those messages (#7531).
+    expect(minutes.editor.post).toHaveBeenCalledWith({ sendMessages: true });
     const selected = tree!.root.find(
       (node) =>
         node.props.accessibilityRole === "tab" &&
@@ -1163,6 +1164,32 @@ describe("an event's screen on the phone", () => {
     ).find((entry) => entry.label === AI_SUGGESTION_COPY.dismiss);
     await act(async () => dismiss!.onSelect!());
     expect(shown.dismiss).toHaveBeenCalled();
+  });
+
+  it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    state.card = card({
+      who: { kind: "invited" },
+      whoLabel: "Everyone invited",
+    } as Partial<SuggestedTaskCard>);
+    await draw();
+    const menu = tree!.root.find(
+      (node) =>
+        Array.isArray(node.props.entries) &&
+        String(node.props.label ?? "").includes("Book the bus"),
+    );
+    const change = (
+      menu.props.entries as { label?: string; onSelect?: () => void }[]
+    ).find((entry) => entry.label === AI_SUGGESTION_COPY.change);
+    await act(async () => change!.onSelect!());
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "Remove Everyone invited" &&
+          typeof node.props.onPress === "function",
+      ),
+    ).not.toHaveLength(0);
   });
 
   it("sends a suggestion to the next meeting's agenda, with Undo", async () => {

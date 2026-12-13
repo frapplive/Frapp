@@ -232,13 +232,13 @@ describe("writing minutes by hand", () => {
     render(<EventsPlace />);
     await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
     await waitFor(() => expect(state.post).toHaveBeenCalled());
-    // The new look's post makes the named action items tasks (#6449, #7289)
-    // and sends the To tell messages first (#7531).
+    // The new look's post makes the named action items tasks (#6449, #7289).
+    // The one-page editor never shows To tell, so it sends no messages
+    // (#7531).
     expect(state.post).toHaveBeenCalledWith({
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
       createTasks: true,
-      sendMessages: true,
     });
     expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
     expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");

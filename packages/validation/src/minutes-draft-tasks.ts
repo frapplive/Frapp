@@ -2,6 +2,8 @@ import { meetingDueLabel } from "./meeting-copy";
 import {
   MEETING_ACTION_ITEM_PEOPLE_MAX,
   MEETING_TELL_MESSAGE_MAX_LENGTH,
+  MINUTES_MESSAGES_PER_POST_MAX,
+  meetingTellIsReady,
   type MeetingActionItem,
 } from "./meetings";
 import {
@@ -17,6 +19,12 @@ import { TASK_AUDIENCE_COPY } from "./task-audience";
  * editor before Post minutes, so "Lines with a name become tasks when it
  * posts". Web and the phone draw what this answers, in its order and its
  * words.
+ *
+ * The Tasks tab has three groups, in this order: To tell, the messages Post
+ * sends from the viewer (#7531, as `MinutesMessagesService` sends them: never
+ * to the viewer, at most `MINUTES_MESSAGES_PER_POST_MAX`, and one with nobody
+ * picked yet becomes a task instead); Has someone, what becomes a task when
+ * it posts; and Nobody named, what stays in the minutes.
  *
  * An action item is for one of: one member (`owner_user_id`), several named
  * members (`assignee_ids`, two to 25), everyone the meeting invites
@@ -39,7 +47,7 @@ export const MINUTES_DRAFT_COPY = {
   badge: MINUTES_NOT_YET_COPY.draftRow,
   /** The phone's bar, over "Not posted yet". */
   barTitle: MINUTES_PAGE_EDITOR_COPY.draftShort,
-  barLine: MINUTES_NOT_YET_COPY.notPostedYet,
+  barLine: MINUTES_NOT_YET_COPY.notPosted,
   edit: "Edit",
   post: MINUTES_PAGE_EDITOR_COPY.post,
   posting: MINUTES_PAGE_EDITOR_COPY.posting,
@@ -50,6 +58,8 @@ export const MINUTES_DRAFT_COPY = {
   toTell: "To tell",
   /** After To tell's count. */
   sentWhenPosts: "Sent from you when it posts",
+  /** Under a To tell row with nobody picked yet: what Post does with it. */
+  taskUnlessPicked: "A task when it posts, unless you pick someone",
   hasSomeone: "Has someone",
   nobodyNamed: "Nobody named",
   /** After Nobody named's count. */
@@ -203,11 +213,25 @@ export interface MinutesDraftTellRow {
    * chat by the screen, and an open one says Pick who to tell.
    */
   toLabel: string | null;
+  /**
+   * The row's line under its message, or null: an open one says it becomes
+   * a task at Post unless someone is picked, since the post sends nothing
+   * without a recipient.
+   */
+  note: string | null;
 }
 
-/** A draft's Tasks tab: what becomes a task at Post, then what doesn't. */
+/**
+ * A draft's Tasks tab: what Post sends as messages, what becomes a task at
+ * Post, then what doesn't.
+ */
 export interface MinutesDraftTasks {
-  /** To tell: sent as messages when it posts, before any task is made. */
+  /**
+   * To tell: sent from the viewer as messages when it posts, before any task
+   * is made. Only the items the post would send, plus those with nobody
+   * picked yet (each saying it becomes a task unless someone is picked); a
+   * tell to the viewer, or past the post's cap, is listed as a task.
+   */
   tell: MinutesDraftTellRow[];
   /** Has someone: one member, several, or everyone invited. */
   named: MinutesDraftTaskRow[];
@@ -218,26 +242,41 @@ export interface MinutesDraftTasks {
 }
 
 /**
- * A draft's action items as the Tasks tab lays them out (R7Draft): those
- * with someone named, then those with nobody, each in the minutes' order.
- * A row still being typed in the editor (no words yet) is left out.
+ * A draft's action items as the Tasks tab lays them out (R7Draft), each
+ * group in the minutes' order: To tell, then those with someone named, then
+ * those with nobody. To tell mirrors what the viewer's Post would send
+ * (`MinutesMessagesService.sendPosted`): a tell to `viewerId` (the poster is
+ * never sent their own news), one with a blank message, or one past
+ * {@link MINUTES_MESSAGES_PER_POST_MAX} is grouped as a task like any item.
+ * One with nobody picked yet stays under To tell, saying it becomes a task
+ * at Post unless someone is picked. A row still being typed in the editor
+ * (no words yet) is left out.
  */
 export function minutesDraftTasksOf(
   items: readonly MeetingActionItem[],
   nameOf: (userId: string) => string,
+  viewerId: string | null,
   now: Date = new Date(),
 ): MinutesDraftTasks {
   const tell: MinutesDraftTellRow[] = [];
+  let sending = 0;
   const rows = items.flatMap((item, index): MinutesDraftTaskRow[] => {
     const title = item.text.trim();
     if (!title) return [];
-    if (item.tell) {
-      const to = minutesTellToOf(item.tell);
+    const to = item.tell ? minutesTellToOf(item.tell) : null;
+    const open = to?.kind === "open" && !!item.tell?.message.trim();
+    const sends =
+      meetingTellIsReady(item.tell) &&
+      !(viewerId && item.tell.to_user_id === viewerId) &&
+      sending < MINUTES_MESSAGES_PER_POST_MAX;
+    if (item.tell && to && (open || sends)) {
+      if (sends) sending += 1;
       tell.push({
         index,
         message: item.tell.message,
         to,
         toLabel: to.kind === "member" ? nameOf(to.userId) : null,
+        note: open ? MINUTES_DRAFT_COPY.taskUnlessPicked : null,
       });
       return [];
     }

@@ -10,17 +10,16 @@
 const ONLY_YOU = "Only you";
 /**
  * A draft isn't posted: members can't read it, but officers who edit
- * minutes can open it (`meetings.md` § Draft visibility), so the words say
+ * minutes can open it (`meetings.md` § Who can read minutes), so the words say
  * where it stands rather than "Only you can see it", which wasn't true (#7532).
  */
 const NOT_POSTED_YET = "Not posted yet";
 const DRAFT_NOT_POSTED = `Draft · ${NOT_POSTED_YET}`;
 
 export const MINUTES_NOT_YET_COPY = {
-  /** The phone's draft bar's second line, under Draft. */
-  notPostedYet: NOT_POSTED_YET,
   heading: "Minutes",
-  notPosted: "Not posted yet",
+  /** The event page's row, and the phone's draft bar's line under Draft. */
+  notPosted: NOT_POSTED_YET,
   ask: "Ask for them",
   asked: "Asked",
   /** Named for a screen reader once the member asked. */

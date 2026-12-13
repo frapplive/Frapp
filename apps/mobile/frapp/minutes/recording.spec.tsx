@@ -50,13 +50,15 @@ vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useMeeting: () => ({
     isPending: state.meetingPending,
-    data: state.meetingPending ? undefined : {
-      id: "m1",
-      status: "draft",
-      can_edit: true,
-      event_id: "e1",
-      event_name: "Chapter",
-    },
+    data: state.meetingPending
+      ? undefined
+      : {
+          id: "m1",
+          status: "draft",
+          can_edit: true,
+          event_id: "e1",
+          event_name: "Chapter",
+        },
   }),
   useMeetingRecording: () => ({ data: null, isSuccess: true }),
   useMyPermissions: () => ({ data: { permissions: ["meetings:record"] } }),
@@ -72,34 +74,41 @@ vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
   useRecorderRow: (args: { ensureConsent: () => Promise<boolean> }) => {
     state.rowArgs = args;
     return {
-    shown: true,
-    view: {
-      title: null,
-      clock: state.recorder.phase === "recording" ? "24:18" : null,
-      text: state.recorder.phase === "idle" ? "Ready to record" : "",
-      tone: "quiet",
-    },
-    primary: state.primary,
-    actions: state.actions,
-    run: state.run,
-    finish: state.finish,
-    busy: false,
-    keptFile: state.keptFile,
-    notice: {
-      asked: state.asked,
-      onPhone: true,
-      maxSeconds: 7200,
-      start: state.start,
-    },
-  };
+      shown: true,
+      view: {
+        title: null,
+        clock: state.recorder.phase === "recording" ? "24:18" : null,
+        text: state.recorder.phase === "idle" ? "Ready to record" : "",
+        tone: "quiet",
+      },
+      primary: state.primary,
+      actions: state.actions,
+      run: state.run,
+      finish: state.finish,
+      busy: false,
+      keptFile: state.keptFile,
+      notice: {
+        asked: state.asked,
+        onPhone: true,
+        maxSeconds: 7200,
+        start: state.start,
+      },
+    };
   },
 }));
-vi.mock("@/frapp/ask/meet-sheet", () => ({
-  useMeetGate: () => ({
-    ensureConsent: state.ensureConsent,
-    consentSheet: null,
-  }),
-}));
+vi.mock("@/frapp/ask/meet-sheet", async () => {
+  const { createElement } = await import("react");
+  const { Text } = await import("react-native");
+  const sheet = createElement(Text, null, "Meet Frapp Intelligence sheet");
+  return {
+    useMeetGate: () => ({
+      ensureConsent: state.ensureConsent,
+      // Drawn, so the spec proves the screen mounts the question: without
+      // it, ensureConsent would wait for an answer that never comes.
+      consentSheet: sheet,
+    }),
+  };
+});
 vi.mock("@/lib/minutes/playback/use-playback", () => ({
   usePlayback: () => ({
     available: true,
@@ -293,6 +302,7 @@ describe("the recording screen", () => {
 
   it("asks Meet Frapp Intelligence before a recording is written out (#7569)", async () => {
     await drawScreen();
+    expect(screenText(tree!)).toContain("Meet Frapp Intelligence sheet");
     state.ensureConsent.mockResolvedValue(true);
     await expect(state.rowArgs!.ensureConsent()).resolves.toBe(true);
     expect(state.ensureConsent).toHaveBeenCalledTimes(1);
@@ -347,7 +357,9 @@ describe("the recording screen", () => {
       (node) => node.props.accessibilityLabel === "Add a note to the recording",
     )[0]!;
     state.add.mockReturnValue(true);
-    await act(async () => field.props.onChangeText("Formal moves to February 20"));
+    await act(async () =>
+      field.props.onChangeText("Formal moves to February 20"),
+    );
     await act(async () =>
       tree!.root
         .findAll(
@@ -393,7 +405,11 @@ describe("the Minutes bar", () => {
 
   it("starts the minutes and opens the recording screen on Record", async () => {
     state.bar = { line: "Nobody yet", draftId: null };
-    state.startMinutes.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    state.startMinutes.mockResolvedValue({
+      id: "m9",
+      eventName: "Chapter",
+      existing: false,
+    });
     await drawBar();
     const words = screenText(tree!);
     expect(words).toContain("Minutes");
@@ -403,7 +419,9 @@ describe("the Minutes bar", () => {
       kind: "event",
       event: { id: "e1", name: "Chapter" },
     });
-    expect(state.push).toHaveBeenCalledWith("/x/recording?meeting=m9&event=e1&record=1");
+    expect(state.push).toHaveBeenCalledWith(
+      "/x/recording?meeting=m9&event=e1&record=1",
+    );
   });
 
   it("opens the officer's own draft on Write, without starting another", async () => {

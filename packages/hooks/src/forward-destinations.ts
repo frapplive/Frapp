@@ -81,6 +81,44 @@ export interface ForwardPerson {
 }
 
 /**
+ * Where the people a picker offers in place of direct conversations stand
+ * (`people`): while they load or fail to, the picker says so, never that
+ * there is nobody to pick.
+ */
+export interface ForwardPeopleRead {
+  loading: boolean;
+  failed: boolean;
+  error?: unknown;
+  retrying?: boolean;
+  retry?: () => void;
+}
+
+/**
+ * A draft's To tell picker's people (#7531): every member the finder lists
+ * but the viewer, who is never told their own news (the post skips them).
+ * Null while the viewer isn't known yet, so the viewer is never offered:
+ * the picker waits as it does for the members.
+ */
+export function tellPeopleOf(
+  choices: readonly { kind: string; id: string; name: string }[],
+  viewerId: string | null,
+): ForwardPerson[] | null {
+  if (!viewerId) return null;
+  return choices
+    .filter((choice) => choice.kind === "person" && choice.id !== viewerId)
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/** Whom a To tell pick sends to: the member picked, or the conversation. */
+export function tellRecipientOf(
+  destination: ForwardDestination,
+): { userId: string } | { channelId: string } {
+  return destination.userId
+    ? { userId: destination.userId }
+    : { channelId: destination.id };
+}
+
+/**
  * Every conversation the viewer can post in: channels A to Z, then direct
  * messages A to Z. The current channel is offered too (as Discord does). A
  * row whose `can_post` is false is left out, and so is the audit log, which

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MeetingActionItem } from "./meetings";
+import { MINUTES_MESSAGES_PER_POST_MAX, type MeetingActionItem } from "./meetings";
 import {
   MINUTES_DRAFT_COPY,
   actionItemWhoHas,
@@ -135,6 +135,7 @@ describe("a draft's Tasks tab", () => {
         item({ text: "Bring two tables", assignee_ids: [SAM, MAYA] }),
       ],
       nameOf,
+      null,
       new Date("2026-11-29T20:00:00"),
     );
     expect(tasks.total).toBe(4);
@@ -176,6 +177,7 @@ describe("a draft's To tell (#7531)", () => {
         tell({}),
       ],
       nameOf,
+      SAM,
     );
     expect(tasks.total).toBe(4);
     expect(tasks.named.map((row) => row.index)).toEqual([0]);
@@ -186,19 +188,79 @@ describe("a draft's To tell (#7531)", () => {
         message: "The retreat moved to Saturday.",
         to: { kind: "member", userId: TESS },
         toLabel: "Tess Vaughn",
+        note: null,
       },
       {
         index: 2,
         message: "The retreat moved to Saturday.",
         to: { kind: "channel", channelId: CHANNEL },
         toLabel: null,
+        note: null,
       },
       {
         index: 3,
         message: "The retreat moved to Saturday.",
         to: { kind: "open" },
         toLabel: null,
+        // Nobody picked: the post sends nothing, so it says it becomes a task.
+        note: MINUTES_DRAFT_COPY.taskUnlessPicked,
       },
+    ]);
+  });
+
+  it("lists a tell to the viewer as a task, since the post never sends their own news", () => {
+    const tasks = minutesDraftTasksOf(
+      [tell({ to_user_id: TESS }), tell({ to_user_id: SAM })],
+      nameOf,
+      TESS,
+    );
+    expect(tasks.tell.map((row) => row.index)).toEqual([1]);
+    expect(tasks.nobody.map((row) => row.index)).toEqual([0]);
+    expect(tasks.total).toBe(2);
+  });
+
+  it("lists a conversation's tell under To tell while the viewer isn't known yet", () => {
+    const tasks = minutesDraftTasksOf(
+      [tell({ to_channel_id: CHANNEL })],
+      nameOf,
+      null,
+    );
+    expect(tasks.tell.map((row) => row.index)).toEqual([0]);
+  });
+
+  it("lists a tell with a blank message as a task, as the post would", () => {
+    const tasks = minutesDraftTasksOf(
+      [tell({ message: "   ", to_user_id: TESS }), tell({ message: " " })],
+      nameOf,
+      SAM,
+    );
+    expect(tasks.tell).toEqual([]);
+    expect(tasks.nobody.map((row) => row.index)).toEqual([0, 1]);
+  });
+
+  it(`lists only the first ${MINUTES_MESSAGES_PER_POST_MAX} sendable tells under To tell; the rest are tasks`, () => {
+    const many = Array.from(
+      { length: MINUTES_MESSAGES_PER_POST_MAX + 2 },
+      (_, n) =>
+        item({
+          text: `Tell number ${n}`,
+          tell: {
+            message: `News ${n}`,
+            to_user_id: n === 0 ? SAM : TESS,
+            to_channel_id: null,
+          },
+        }),
+    );
+    // One with nobody picked yet sends nothing, so it uses no place.
+    const tasks = minutesDraftTasksOf([tell({}), ...many], nameOf, SAM);
+    // The tell to the viewer (index 1) is a task and uses no place either.
+    expect(tasks.tell.map((row) => row.index)).toEqual([
+      0,
+      ...Array.from({ length: MINUTES_MESSAGES_PER_POST_MAX }, (_, n) => n + 2),
+    ]);
+    expect(tasks.nobody.map((row) => row.index)).toEqual([
+      1,
+      MINUTES_MESSAGES_PER_POST_MAX + 2,
     ]);
   });
 
@@ -228,7 +290,7 @@ describe("a draft's To tell (#7531)", () => {
   it("makes it a task by clearing the message, so it falls into the task sections", () => {
     const task = withoutTell(tell({ to_user_id: TESS }));
     expect(task.tell).toBeNull();
-    const tasks = minutesDraftTasksOf([task], nameOf);
+    const tasks = minutesDraftTasksOf([task], nameOf, SAM);
     expect(tasks.tell).toEqual([]);
     expect(tasks.nobody.map((row) => row.title)).toEqual([
       "Tell Tess the retreat moved",

@@ -1,6 +1,7 @@
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -727,7 +728,7 @@ function draftMinutes(
     savedLine: "Saved at 9:41 PM",
     summary: { ...base.summary, yours: [] },
     notes: base.notes,
-    tasks: minutesDraftTasksOf(items, (id) => NAMES[id] ?? id),
+    tasks: minutesDraftTasksOf(items, (id) => NAMES[id] ?? id, null),
     editor: {
       draft: { meeting_type: "chapter", other_label: "", content },
       dirty: false,
@@ -857,6 +858,8 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
     await waitFor(() => expect(post).toHaveBeenCalled());
+    // The tabs show To tell, so their Post sends those messages (#7531).
+    expect(post).toHaveBeenCalledWith({ sendMessages: true });
     expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
     expect(state.replace).toHaveBeenCalledWith({ tab: "tasks" });
   });
@@ -944,6 +947,14 @@ describe("a draft's To tell (#7531)", () => {
         items[2],
       ],
     });
+    // The pick stays on the row, so the focus goes back to its chip.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: 'Who gets "The retreat moved to Saturday.", Pick who to tell',
+        }),
+      ),
+    );
     await open();
     await userEvent.click(
       within(screen.getByRole("dialog", { name: "Who to tell" })).getByRole(
@@ -980,7 +991,11 @@ describe("a draft's To tell (#7531)", () => {
     );
     const field = screen.getByRole("textbox", { name: "Message" });
     await userEvent.clear(field);
-    await userEvent.type(field, "Retreat is Saturday now.{Enter}");
+    await userEvent.type(field, "Retreat is Saturday now.");
+    // Enter that ends an IME composition picks the word, never Save.
+    fireEvent.keyDown(field, { key: "Enter", isComposing: true });
+    expect(edit).not.toHaveBeenCalled();
+    await userEvent.type(field, "{Enter}");
     expect(edit).toHaveBeenLastCalledWith({
       action_items: [
         items[0],
@@ -1119,6 +1134,24 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
         .value,
     ).toBe("Bring two folding tables");
+  });
+
+  it("keeps Everyone invited when Change before creating opens the form (#7533)", async () => {
+    state.card = card({
+      who: { kind: "invited" },
+      whoLabel: "Everyone invited",
+    });
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove Everyone invited" }),
+    ).toBeTruthy();
   });
 
   it("sends it to the next meeting's agenda, with Undo in the toast", async () => {

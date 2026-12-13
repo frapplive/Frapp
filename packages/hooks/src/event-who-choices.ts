@@ -45,6 +45,10 @@ export interface WhoChoices {
   nameOf: (kind: "role" | "person", id: string) => string;
   loading: boolean;
   failed: boolean;
+  /** The members read's failure, and a way to read them again. */
+  error?: unknown;
+  retrying?: boolean;
+  retry?: () => void;
 }
 
 const byName = (a: { name: string }, b: { name: string }) =>
@@ -137,5 +141,8 @@ export function useWhoChoices(
     loading:
       membersQuery.isLoading || (roles && (rolesQuery.isLoading || tiersQuery.isLoading)),
     failed: membersQuery.isError,
+    error: membersQuery.error ?? undefined,
+    retrying: membersQuery.isFetching,
+    retry: () => void membersQuery.refetch(),
   };
 }

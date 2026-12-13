@@ -151,6 +151,37 @@ describe("Forward to (#6524)", () => {
     expect(page.refetch).toHaveBeenCalledOnce();
   });
 
+  it("waits on the people a To tell offers, and says when they couldn't be read (#7531)", async () => {
+    page.channels = [];
+    const retry = vi.fn();
+    const { unmount } = render(
+      <ForwardPicker
+        open
+        viewerId="u1"
+        people={[]}
+        peopleRead={{ loading: true, failed: false }}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    // Loading: never "nowhere to post", though no person is listed yet.
+    expect(within(dialog()).queryByRole("status")).toBeNull();
+    unmount();
+    render(
+      <ForwardPicker
+        open
+        viewerId="u1"
+        people={[]}
+        peopleRead={{ loading: false, failed: true, retry }}
+        onPick={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(within(dialog()).queryByText(FORWARD_NO_DESTINATIONS)).toBeNull();
+    await userEvent.click(within(dialog()).getByRole("button"));
+    expect(retry).toHaveBeenCalledOnce();
+  });
+
   it("leaves the focus where the pick put it, and gives it back to what opened it on a close without one", async () => {
     const user = userEvent.setup();
     // A pick hands the focus on as the conversation does to its composer:

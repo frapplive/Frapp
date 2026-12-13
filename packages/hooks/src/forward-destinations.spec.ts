@@ -6,6 +6,8 @@ import {
   filterForwardDestinations,
   forwardDestinations,
   forwardFailureBody,
+  tellPeopleOf,
+  tellRecipientOf,
 } from "./forward-destinations";
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
@@ -109,5 +111,29 @@ describe("forwardFailureBody", () => {
     expect(forwardFailureBody(new TypeError("Network request failed"))).toBe(
       FORWARD_RETRY_BODY,
     );
+  });
+});
+
+describe("a draft's To tell picker (#7531)", () => {
+  const choices = [
+    { kind: "role", id: "r1", name: "Officers" },
+    { kind: "person", id: VIEWER, name: "Viewer Self" },
+    { kind: "person", id: ALICE, name: "Alice Chen" },
+  ];
+
+  it("offers every member but the viewer, and nobody until the viewer is known", () => {
+    expect(tellPeopleOf(choices, VIEWER)).toEqual([
+      { id: ALICE, name: "Alice Chen" },
+    ]);
+    expect(tellPeopleOf(choices, null)).toBeNull();
+  });
+
+  it("sends to the member picked, or to the conversation", () => {
+    expect(
+      tellRecipientOf({ id: ALICE, label: "Alice Chen", direct: true, userId: ALICE }),
+    ).toEqual({ userId: ALICE });
+    expect(
+      tellRecipientOf({ id: "c-random", label: "#random", direct: false }),
+    ).toEqual({ channelId: "c-random" });
   });
 });

@@ -175,7 +175,7 @@ export function EventPage({ eventId }: { eventId: string }) {
                 variant="main"
                 pending={draft.editor.posting}
                 onClick={async () => {
-                  if (!(await draft.editor.post())) return;
+                  if (!(await draft.editor.post({ sendMessages: true }))) return;
                   toast({ line: MINUTES_DRAFT_COPY.postedToast });
                   // Posted minutes open on Tasks, where the named items now
                   // stand as tasks.

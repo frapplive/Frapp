@@ -643,6 +643,7 @@ function DraftTellRow({
             onPick={(to) => onChange((item) => withTellRecipient(item, to))}
           />
         </View>
+        {row.note ? <Text style={styles.draftNote}>{row.note}</Text> : null}
       </View>
       <MoreMenu
         label={MINUTES_DRAFT_COPY.more(row.message)}
@@ -876,6 +877,7 @@ const styles = StyleSheet.create({
   draftWords: { flex: 1, gap: space[2] },
   draftTitle: { ...text("body", "semibold"), color: color.text },
   draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  draftNote: { ...text("meta"), color: color.textMuted },
   editSheet: {
     gap: space[3],
     paddingHorizontal: size.screenInset,

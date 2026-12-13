@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import { useViewerUserId } from "@repo/hooks";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import {
+  tellPeopleOf,
+  tellRecipientOf,
+} from "@repo/hooks/forward-destinations";
 import { useMinutesTellLabel } from "@repo/hooks/minutes-tell";
 import {
   MINUTES_DRAFT_COPY,
@@ -27,12 +31,13 @@ export function TellRecipientChip({
 }) {
   const [open, setOpen] = useState(false);
   const shown = useMinutesTellLabel(row);
-  // The members and the viewer are read only once the sheet asks.
-  const viewerId = useViewerUserId({ enabled: open });
-  const { choices } = useWhoChoices({ roles: false, enabled: open });
+  // The viewer is read at once (the app has them already), so they are
+  // never offered while the sheet opens; the members only once it asks.
+  const viewerId = useViewerUserId();
+  const who = useWhoChoices({ roles: false, enabled: open });
   const people = useMemo(
-    () => choices.filter((choice) => choice.kind === "person"),
-    [choices],
+    () => tellPeopleOf(who.choices, viewerId),
+    [who.choices, viewerId],
   );
   return (
     <>
@@ -48,15 +53,17 @@ export function TellRecipientChip({
         open={open}
         title={MINUTES_DRAFT_COPY.tellPickerTitle}
         viewerId={viewerId}
-        people={people}
+        people={people ?? []}
+        peopleRead={{
+          // The viewer not known yet waits too, so they are never offered.
+          loading: who.loading || people === null,
+          failed: who.failed,
+          error: who.error,
+          retrying: who.retrying,
+          retry: who.retry,
+        }}
         onClose={() => setOpen(false)}
-        onPick={(destination) =>
-          onPick(
-            destination.userId
-              ? { userId: destination.userId }
-              : { channelId: destination.id },
-          )
-        }
+        onPick={(destination) => onPick(tellRecipientOf(destination))}
       />
     </>
   );

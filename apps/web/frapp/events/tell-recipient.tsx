@@ -3,6 +3,10 @@
 import { useMemo, useState } from "react";
 import { useViewerUserId } from "@repo/hooks";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
+import {
+  tellPeopleOf,
+  tellRecipientOf,
+} from "@repo/hooks/forward-destinations";
 import { useMinutesTellLabel } from "@repo/hooks/minutes-tell";
 import {
   MINUTES_DRAFT_COPY,
@@ -29,52 +33,42 @@ export function TellRecipientChip({
 }) {
   const [open, setOpen] = useState(false);
   const shown = useMinutesTellLabel(row);
-  const label = MINUTES_DRAFT_COPY.tellTo(row.message);
+  const viewerId = useViewerUserId();
+  // The members are read only once the picker asks; the picker itself reads
+  // the chat only while open.
+  const who = useWhoChoices({ roles: false, enabled: open });
+  const people = useMemo(
+    () => tellPeopleOf(who.choices, viewerId),
+    [who.choices, viewerId],
+  );
   return (
     <>
       <PickerPill
         size="chip"
-        label={label}
+        label={MINUTES_DRAFT_COPY.tellTo(row.message)}
         shown={shown}
         placeholder={MINUTES_DRAFT_COPY.pickWhoToTell}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
       />
-      {/* Mounted only while it asks, so the draft reads nobody's chat until then. */}
-      {open ? (
-        <TellPicker onPick={onPick} onClose={() => setOpen(false)} />
-      ) : null}
+      <ForwardPicker
+        open={open}
+        title={MINUTES_DRAFT_COPY.tellPickerTitle}
+        viewerId={viewerId}
+        people={people ?? []}
+        peopleRead={{
+          // The viewer not known yet waits too, so they are never offered.
+          loading: who.loading || people === null,
+          failed: who.failed,
+          error: who.error,
+          retrying: who.retrying,
+          retry: who.retry,
+        }}
+        // The pick stays on this row, so the focus goes back to the chip.
+        focusBackOnPick
+        onClose={() => setOpen(false)}
+        onPick={(destination) => onPick(tellRecipientOf(destination))}
+      />
     </>
-  );
-}
-
-function TellPicker({
-  onPick,
-  onClose,
-}: {
-  onPick: (to: { userId: string } | { channelId: string }) => void;
-  onClose: () => void;
-}) {
-  const viewerId = useViewerUserId();
-  const { choices } = useWhoChoices({ roles: false });
-  const people = useMemo(
-    () => choices.filter((choice) => choice.kind === "person"),
-    [choices],
-  );
-  return (
-    <ForwardPicker
-      open
-      title={MINUTES_DRAFT_COPY.tellPickerTitle}
-      viewerId={viewerId}
-      people={people}
-      onClose={onClose}
-      onPick={(destination) =>
-        onPick(
-          destination.userId
-            ? { userId: destination.userId }
-            : { channelId: destination.id },
-        )
-      }
-    />
   );
 }

@@ -22,10 +22,6 @@ import { RECORDING_MEETING_PARAM, recordingPath, SHELL_PATHS } from "./places";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 
-/**
- * Today's minutes screen, which draws the recorder's controls too: the pill
- * steps aside there as well as on the new recording screen (#7282).
- */
 // Today's minutes screen, where the pill still steps aside while legacy
 // exists (its own recorder row is on screen there). Nothing here opens it.
 const LEGACY_MINUTES_PATH = "/minutes-details";

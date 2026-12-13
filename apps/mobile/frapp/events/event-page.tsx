@@ -223,7 +223,7 @@ export function EventScreen({
                 : MINUTES_DRAFT_COPY.post,
               pending: draft.editor.posting,
               onPress: () =>
-                void draft.editor.post().then((posted) => {
+                void draft.editor.post({ sendMessages: true }).then((posted) => {
                   if (!posted) return;
                   toast({ line: MINUTES_DRAFT_COPY.postedToast });
                   setTab("tasks");

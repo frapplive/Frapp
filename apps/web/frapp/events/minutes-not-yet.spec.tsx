@@ -32,7 +32,8 @@ const state = vi.hoisted(() => ({
 vi.mock("../ask/meet-dialog", () => ({
   useMeetGate: () => ({
     ensureConsent: state.ensureConsent,
-    consentDialog: null,
+    // Drawn, so the spec proves the upload mounts the question.
+    consentDialog: "Meet Frapp Intelligence dialog",
   }),
 }));
 
@@ -279,6 +280,7 @@ describe("the start card", () => {
     state.card = card({ meetingId: "m1" });
     state.ensureConsent.mockResolvedValueOnce(false);
     show(start);
+    expect(screen.getByText("Meet Frapp Intelligence dialog")).toBeTruthy();
     const upload = screen.getByRole("button", { name: "Upload a recording" });
     await userEvent.click(upload);
     expect(state.ensureConsent).toHaveBeenCalledTimes(1);

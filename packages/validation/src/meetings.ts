@@ -328,6 +328,27 @@ export type MeetingVote = z.infer<typeof MeetingVoteSchema>;
 export type MeetingDecision = z.infer<typeof MeetingDecisionSchema>;
 export type MeetingActionItem = z.infer<typeof MeetingActionItemSchema>;
 export type MeetingActionItemTell = z.infer<typeof MeetingActionItemTellSchema>;
+
+/**
+ * The most messages one post sends (`MinutesMessagesService`). A chapter
+ * meeting's news rarely runs past a handful; the rest of a longer list stay
+ * ordinary items, so one request can't send a member's name across the
+ * chapter at once. The draft's Tasks tab reads it too, so what it lists
+ * under To tell is what the post sends.
+ */
+export const MINUTES_MESSAGES_PER_POST_MAX = 20;
+
+/**
+ * Whether a post can send this item's message: it has words and someone to
+ * send them to. One without is an ordinary item at posting, suggested as a
+ * task. The poster is never sent their own news; the caller drops a tell to
+ * them.
+ */
+export function meetingTellIsReady(
+  tell: MeetingActionItemTell | null | undefined,
+): tell is MeetingActionItemTell {
+  return !!tell?.message.trim() && !!(tell.to_user_id || tell.to_channel_id);
+}
 export type MeetingTabledItem = z.infer<typeof MeetingTabledItemSchema>;
 export type MeetingDateItem = z.infer<typeof MeetingDateItemSchema>;
 export type MeetingContent = z.infer<typeof MeetingContentSchema>;
