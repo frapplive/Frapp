@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { resetWords } from "../kit/meter.js";
 
+import { WORK_SECTIONS } from "../routes.js";
 import type { DecisionCard, ShellData, WorkData, WorkRow, WorkStop } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 import { reordered } from "./work.js";
@@ -128,6 +129,8 @@ const rowEl = (key: string) => document.getElementById(key) as HTMLElement;
 describe("the Work page (#7420)", () => {
   it("draws its sections in order, the slot dots, each row's track in words, and Done today folded", async () => {
     await opened();
+    // The fixture is in the server's order (`WORK_SECTIONS`, #7778: Needs you first), so the page and the constant can't drift apart.
+    expect(DATA.sections.map((one) => one.key)).toEqual(WORK_SECTIONS.filter((key) => DATA.sections.some((one) => one.key === key)));
     expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual(["Needs you 3", "Running 1", "Up next 2"]);
     expect(document.querySelector("details.wfold summary")?.textContent).toBe("Done today 1");
     expect((document.querySelector("details.wfold") as HTMLDetailsElement).open).toBe(false);
