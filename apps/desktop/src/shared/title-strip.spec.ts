@@ -83,7 +83,7 @@ describe("the window's title strip", () => {
   });
 
   it("rounds a fractional content size up, so no strip of the window shows past the view (#7671)", () => {
-    // 1,750 px at 125 %: 1,400 DIPs wide; 1,001 px tall: 800.8 DIPs.
+    // A guard: Electron reports whole DIPs, but a fractional size must never round short.
     expect(appViewBounds({ width: 1399.2, height: 800.8 })).toEqual({
       x: 0,
       y: TITLE_STRIP_HEIGHT,

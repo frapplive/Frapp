@@ -42,7 +42,7 @@ import { usePaneHeaderFold } from "./narrow";
  * tight header truncates its words rather than run past the pane's edge.
  */
 const BUTTON_BASE_CLASS =
-  "fr:inline-flex fr:shrink-0 fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
+  "fr:inline-flex fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border fr:text-label fr:font-bold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:opacity-disabled";
 
 /**
  * A variant at rest and under the pointer. `cn` doesn't merge, so a button
@@ -107,12 +107,18 @@ export type ButtonProps = ComponentPropsWithRef<"button"> & {
    * (a plus for New). Its words stay its accessible name.
    */
   glyph?: ReactNode;
+  /**
+   * The word a folded button shows on hover, when its words aren't plain
+   * text (a menu's trigger, which carries its chevron). Plain words need
+   * none: they are the word.
+   */
+  glyphWord?: string;
 };
 
 /** In a tight header: the glyph alone, a square as tall as the button. */
 const BUTTON_GLYPH_SIZE_CLASSES = {
-  base: "fr:size-control fr:px-0",
-  small: "fr:size-control-small fr:px-0",
+  base: "fr:size-control fr:px-0 fr:[&>svg]:size-icon",
+  small: "fr:size-control-small fr:px-0 fr:[&>svg]:size-icon",
 } as const satisfies Record<ButtonSize, string>;
 
 export function Button({
@@ -122,6 +128,7 @@ export function Button({
   pending = false,
   asChild = false,
   glyph,
+  glyphWord,
   className,
   children,
   onClick,
@@ -136,14 +143,23 @@ export function Button({
   const folded = tight && glyph !== undefined;
   // Folded, the words are the name, and the word on hover unless a reason
   // is showing instead.
-  const foldedWord =
-    folded && typeof children === "string" ? children : undefined;
+  const foldedWord = folded
+    ? typeof children === "string"
+      ? children
+      : glyphWord
+    : undefined;
   const reasonId = useId();
   // Whether the word shows. It is ours, not the tooltip's, so a press can
   // open it: a tap in Safari brings no hover and no focus, only a click.
   const [saying, setSaying] = useState(false);
-  // Met, then unmet again later: the old press doesn't show the new reason.
-  // A folded button's own word stays, shown on hover as an icon button's is.
+  // Met, then unmet again later: the old press doesn't show the new reason,
+  // and a reason met closes. A folded button's own word is shown on hover
+  // as an icon button's is, so it closes only when its reason comes or goes.
+  const [sayingFor, setSayingFor] = useState(unmet);
+  if (sayingFor !== unmet) {
+    setSayingFor(unmet);
+    if (saying) setSaying(false);
+  }
   if (saying && !unmet && !foldedWord) setSaying(false);
 
   // The tooltip closes on a press; a press on a greyed button is asking for
@@ -167,7 +183,9 @@ export function Button({
         onOpenChange={sayingChange}
         // A button that can be greyed keeps one tree, met or not; one that
         // never can carries no tooltip at all.
-        steady={unmet !== undefined || foldedWord !== undefined}
+        // A button that can fold keeps one tree too, so crossing the fold
+        // doesn't drop its focus.
+        steady={unmet !== undefined || glyph !== undefined}
       >
         <Element
           type={asChild ? undefined : (type ?? "button")}
@@ -181,8 +199,11 @@ export function Button({
             held
               ? BUTTON_HELD_CLASSES[variant]
               : BUTTON_VARIANT_CLASSES[variant],
-            folded ? BUTTON_GLYPH_SIZE_CLASSES[size] : BUTTON_SIZE_CLASSES[size],
-            tight && !folded && "fr:min-w-0 fr:shrink",
+            folded
+              ? BUTTON_GLYPH_SIZE_CLASSES[size]
+              : BUTTON_SIZE_CLASSES[size],
+            // `cn` doesn't merge, so the shrink is one or the other.
+            tight && !folded ? "fr:min-w-0 fr:shrink" : "fr:shrink-0",
             FOCUS_CLASS,
             className,
           )}

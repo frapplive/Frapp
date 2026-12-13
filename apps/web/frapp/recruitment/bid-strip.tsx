@@ -123,6 +123,7 @@ export function useProspectBid(
           <Button
             variant="main"
             glyph={<MessageSquareReply aria-hidden="true" />}
+            glyphWord={STRIP.recordAnswer}
             pending={bid.decline.pending}
           >
             {STRIP.recordAnswer}

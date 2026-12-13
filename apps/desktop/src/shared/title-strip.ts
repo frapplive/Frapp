@@ -142,11 +142,12 @@ export function keepViewFitted(
 /**
  * Where the web app's view sits in a window whose content is this size.
  *
- * The size is the window's content view's own bounds, in DIPs, which on a
- * fractional display scale (125 %, 150 %) can come out fractional. Rounding
- * down there leaves a pixel or more of the window uncovered at the right
- * and the bottom (#7671), so each edge rounds up: a view a fraction too
- * big is clipped by its window, where one too small shows what is behind.
+ * The size is the window's content view's own bounds, in DIPs (#7671: no
+ * longer `getContentSize()`, which Windows works out from the frame and
+ * can leave short of what is drawn). Electron reports those bounds as whole
+ * numbers, so the rounding up is only a guard: should a size ever come in
+ * fractional, a view a fraction too big is clipped by its window, where one
+ * a fraction too small would show what is behind it.
  */
 export function appViewBounds(content: { width: number; height: number }): {
   x: number;

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
 import { Button } from "./button";
 import { HoverWords } from "./hover-word";
+import { Pane } from "./pane";
 import { NewButton, PaneHeader } from "./pane-header";
 import { ViewSwitch } from "./segments";
 
@@ -102,6 +103,43 @@ describe("a pane header folded tight", () => {
     );
     expect(screen.queryByTestId("glyph")).toBeNull();
     expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
+  });
+
+  it("never folds tight in a side pane, which is always that narrow", () => {
+    width.current = 360;
+    render(<Pane width="side">{header()}</Pane>);
+    expect(screen.getByText("64 open")).toBeInTheDocument();
+    expect(screen.queryByTestId("glyph")).toBeNull();
+  });
+
+  it("keeps the focus on a main action as the header folds tight", () => {
+    width.current = 1000;
+    const { rerender } = render(header());
+    const create = screen.getByRole("button", { name: "New prospect" });
+    create.focus();
+    width.current = 360;
+    rerender(<>{header()}</>);
+    expect(screen.getByRole("button", { name: "New prospect" })).toBe(create);
+    expect(create).toHaveFocus();
+  });
+
+  it("shows a folded menu trigger's word, given as its glyph word", () => {
+    width.current = 360;
+    render(
+      <HoverWords>
+        <PaneHeader
+          title="Sam"
+          action={
+            <Button variant="main" glyph={<span />} glyphWord="Record answer">
+              Record answer <span aria-hidden="true">v</span>
+            </Button>
+          }
+        />
+      </HoverWords>,
+    );
+    const trigger = screen.getByRole("button", { name: /Record answer/ });
+    // The hover word's machinery wraps it: Radix marks its trigger.
+    expect(trigger).toHaveAttribute("data-state");
   });
 
   it("keeps a two-view switch in a header that is only narrow", () => {

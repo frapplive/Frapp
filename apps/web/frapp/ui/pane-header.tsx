@@ -31,6 +31,7 @@ import {
   usePaneHeaderNarrow,
   type PaneHeaderFold,
 } from "./narrow";
+import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
 
 /**
@@ -75,17 +76,20 @@ import { Popover } from "./popover";
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
 /**
- * Folds again below this: a pane that shares a narrow window with a side
- * pane (about 360 at 1,040, #7670).
+ * Folds again below this, in a pane that fills: one that shares a narrow
+ * window with a side pane (about 360 at 1,040, #7670). A `list` or `side`
+ * pane is always narrower and is drawn for its width, so it never folds
+ * tight.
  */
 const TIGHT_WIDTH = size.paneNarrow - size.row * 2;
 
 function useFold<T extends HTMLElement>() {
   const { ref, width } = useElementWidth<T>();
+  const fills = usePaneWidth() === "fill";
   const fold: PaneHeaderFold =
     width === null || width >= FOLD_WIDTH
       ? "wide"
-      : width >= TIGHT_WIDTH
+      : width >= TIGHT_WIDTH || !fills
         ? "narrow"
         : "tight";
   return { ref, fold, narrow: fold !== "wide" };
@@ -296,8 +300,9 @@ export function PaneHeader({
                 </h1>
                 {fold === "tight" ? null : (
                   // Tight, the quiet line is left out: squeezed it shows a
-                  // letter and an ellipsis and costs the title its room.
-                  // What it links to stays behind Filter (#7670).
+                  // letter and an ellipsis and costs the title its room
+                  // (#7670). Its link goes with it: Recruitment's "N closed"
+                  // is reached then from List's Filter, by Stage.
                   <p className="fr:m-0 fr:min-w-0 fr:shrink-100 fr:truncate fr:text-meta fr:text-text-muted">
                     <EmojiText text={meta} />
                     {metaLink ? <> · {metaLink}</> : null}
