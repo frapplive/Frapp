@@ -365,36 +365,53 @@ describe('DocumentTextExtractor', () => {
     ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
   });
 
-  it('skips a Word document whose cumulative entries or entry count exceed the ZIP limits', async () => {
-    const multiPart = await zip({
-      '[Content_Types].xml': '<Types/>',
-      'word/document.xml':
-        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hi</w:t></w:r></w:p></w:body></w:document>',
-      'word/media/part1.bin': ' '.repeat(12 * 1024 * 1024),
-      'word/media/part2.bin': ' '.repeat(12 * 1024 * 1024),
-      'word/media/part3.bin': ' '.repeat(12 * 1024 * 1024),
-    });
-    expect(multiPart.byteLength).toBeLessThan(1024 * 1024);
-    await expect(
-      extractor.extract({
-        bytes: multiPart,
-        contentType: DOCX_TYPE,
-        fileName: 'multi-part.docx',
-      }),
-    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+  describe('ZIP limits', () => {
+    // The extractor counts the bytes it actually inflates, not the sizes an
+    // entry declares, so the size fixture has to really unpack past 32 MiB.
+    // Compressing 36 MiB in pure JS is most of the cost (~0.6 s locally, many
+    // times that on a loaded merge-queue runner, #7801), so both fixtures are
+    // built once here, under their own timeout, and each test's 5 s budget
+    // covers only the extractor.
+    const FIXTURE_TIMEOUT_MS = 30_000;
+    let multiPart: Uint8Array;
+    let manyEntries: Uint8Array;
 
-    const manyEntries = await zip(
-      Object.fromEntries(
-        Array.from({ length: 1_001 }, (_, i) => [`word/p${i}.xml`, 'x']),
-      ),
-    );
-    await expect(
-      extractor.extract({
-        bytes: manyEntries,
-        contentType: DOCX_TYPE,
-        fileName: 'many-entries.docx',
-      }),
-    ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    beforeAll(async () => {
+      multiPart = await zip({
+        '[Content_Types].xml': '<Types/>',
+        'word/document.xml':
+          '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Hi</w:t></w:r></w:p></w:body></w:document>',
+        'word/media/part1.bin': ' '.repeat(12 * 1024 * 1024),
+        'word/media/part2.bin': ' '.repeat(12 * 1024 * 1024),
+        'word/media/part3.bin': ' '.repeat(12 * 1024 * 1024),
+      });
+      manyEntries = await zip(
+        Object.fromEntries(
+          Array.from({ length: 1_001 }, (_, i) => [`word/p${i}.xml`, 'x']),
+        ),
+      );
+    }, FIXTURE_TIMEOUT_MS);
+
+    it('skips a Word document whose entries unpack past the cumulative limit', async () => {
+      expect(multiPart.byteLength).toBeLessThan(1024 * 1024);
+      await expect(
+        extractor.extract({
+          bytes: multiPart,
+          contentType: DOCX_TYPE,
+          fileName: 'multi-part.docx',
+        }),
+      ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    });
+
+    it('skips a Word document with more entries than the ZIP limit', async () => {
+      await expect(
+        extractor.extract({
+          bytes: manyEntries,
+          contentType: DOCX_TYPE,
+          fileName: 'many-entries.docx',
+        }),
+      ).resolves.toEqual({ status: 'skipped', reason: 'too_large' });
+    });
   });
 
   it('skips a damaged Word document as unreadable', async () => {
