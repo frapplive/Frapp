@@ -1,6 +1,7 @@
 import {
   CanActivate,
   Controller,
+  ExecutionContext,
   Get,
   INestApplication,
   Injectable,
@@ -8,6 +9,8 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { configureApp } from '../../bootstrap';
 import { countedTrip } from '../../infrastructure/observability/request-trips';
@@ -25,9 +28,12 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Stands in for a sign-in or permission guard that reads the database. */
 @Injectable()
 class ReadingGuard implements CanActivate {
-  async canActivate(): Promise<boolean> {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     await countedTrip('auth', () => wait(15));
-    return true;
+    const req = context
+      .switchToHttp()
+      .getRequest<{ headers: Record<string, string> }>();
+    return req.headers['x-refuse'] !== '1';
   }
 }
 
@@ -41,6 +47,12 @@ class ThingsController {
       countedTrip('db', () => wait(20)),
     ]);
     return { id: thingId };
+  }
+
+  @Get('slow/:thingId')
+  async slow(): Promise<{ ok: true }> {
+    await wait(300);
+    return { ok: true };
   }
 }
 
@@ -146,6 +158,39 @@ describe('requestTripsMiddleware feeding the speed recorder (#7512)', () => {
     const recorded = routes();
     expect(recorded.get('OPTIONS (unmatched)')?.calls).toEqual([1, 0, 0, 0]);
     expect(recorded.get('GET (unmatched)')?.calls).toEqual([0, 0, 1, 0]);
+  });
+
+  it('keeps no version or hidden mark from a request a guard refused', async () => {
+    routeSpeed.recorder.take(Date.now(), true);
+    await request(app.getHttpServer())
+      .get('/v1/things/1')
+      .set('x-refuse', '1')
+      .set('x-client-version', 'ios/9.9.9+1')
+      .expect(403);
+    const callers = routeSpeed.recorder
+      .take(Date.now(), true)
+      .flatMap((minute) => minute.callers);
+    expect(callers).toEqual([
+      expect.objectContaining({ app: 'mobile', version: '', hidden: 0 }),
+    ]);
+  });
+
+  it('counts a request whose caller went away before the answer, as 499', async () => {
+    routes();
+    const server = app.getHttpServer() as http.Server;
+    if (!server.listening) await new Promise<void>((r) => server.listen(0, r));
+    const { port } = server.address() as AddressInfo;
+    await new Promise<void>((resolve) => {
+      const req = http.get({ port, path: '/v1/things/slow/1' });
+      req.on('error', () => resolve());
+      setTimeout(() => {
+        req.destroy();
+        resolve();
+      }, 60);
+    });
+    await wait(400);
+    const route = routes().get('GET /v1/things/slow/:thingId');
+    expect(route?.calls).toEqual([0, 0, 1, 0]);
   });
 
   it('records nothing while it is off', async () => {

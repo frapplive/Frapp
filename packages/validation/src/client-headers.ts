@@ -40,8 +40,9 @@ export const CLIENT_APP_HEADER = "x-client-app";
 export const CLIENT_BUILD_HEADER = "x-client-build";
 
 /**
- * Sent as `1` by a browser tab that is hidden when it calls, so the speed
- * recorder (#7512) can show which clients keep calling while nobody is
- * looking at them (#7463's tab that read `/v1/bootstrap` all night).
+ * Sent by a browser tab on every call, `1` while it is hidden and `0` while
+ * it is seen, so the speed recorder (#7512) can show which clients keep
+ * calling while nobody is looking at them (#7463's tab that read
+ * `/v1/bootstrap` all night).
  */
 export const CLIENT_HIDDEN_HEADER = "x-client-hidden";

@@ -43,12 +43,23 @@ export function requestTripsMiddleware(
     // Read inside the run, so the listener holds this request's own store.
     const trips = currentTrips();
     if (trips && (root || log || recording)) {
-      response.once('finish', () => {
-        if (recording) {
+      if (recording) {
+        // A request whose caller went away first (a closed tab, a phone that
+        // lost signal, Cloud Run's timeout) ends in `close` with no
+        // `finish`; it is counted too, as 499, since Cloud Run counts it and
+        // it is often the slowest.
+        let recorded = false;
+        const record = () => {
+          if (recorded) return;
+          recorded = true;
           routeSpeed.record(
             speedSample(request, response, trips, waitMs, performance.now()),
           );
-        }
+        };
+        response.once('finish', record);
+        response.once('close', record);
+      }
+      response.once('finish', () => {
         if (!root && !log) return;
         const attributes = tripAttributes(trips);
         root?.setAttributes(attributes);
@@ -97,14 +108,20 @@ export function speedSample(
   const handlerMs = Math.max(0, endedAt - checksEnd);
   const dbMs = Math.min(handlerMs, callWallAt(trips, endedAt).handler);
   const seen = requestAppSeen(request);
+  // Versions and the hidden mark are the caller's own words, so only a
+  // request that passed its checks (a signed-in member's, on a matched
+  // route) may add a version to the minute's callers; anyone could
+  // otherwise fill them with made-up ones (#7512).
+  const passed = trips.checksDoneAt !== undefined;
   const build = getHeaderValue(request.headers, CLIENT_BUILD_HEADER);
-  const version =
-    seen?.version ??
-    (seen?.app === 'web' && build && WEB_BUILD.test(build) ? build : '');
+  const version = !passed
+    ? ''
+    : (seen?.version ??
+      (seen?.app === 'web' && build && WEB_BUILD.test(build) ? build : ''));
   return {
     at: Date.now(),
     route: routeTemplateOf(request),
-    status: response.statusCode,
+    status: response.writableFinished ? response.statusCode : 499,
     totalMs,
     waitMs,
     checksMs,
@@ -118,6 +135,7 @@ export function speedSample(
     heldMisses: trips.heldMisses,
     app: seen?.app ?? 'other',
     version,
-    hidden: getHeaderValue(request.headers, CLIENT_HIDDEN_HEADER) === '1',
+    hidden:
+      passed && getHeaderValue(request.headers, CLIENT_HIDDEN_HEADER) === '1',
   };
 }

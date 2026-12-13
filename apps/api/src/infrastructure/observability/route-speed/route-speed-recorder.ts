@@ -1,3 +1,4 @@
+import { httpStatusClass } from '@repo/observability';
 import {
   SPEED_BUCKETS,
   speedBucket,
@@ -47,7 +48,7 @@ export interface RequestSample {
 /** One route's minute, as sent. */
 export interface RouteMinute {
   route: string;
-  /** Answers by status class: 2xx, 3xx, 4xx, 5xx (anything else counts as 5xx). */
+  /** Answers by status class: 2xx, 3xx, 4xx, 5xx (a status that is no HTTP status counts as 5xx). */
   calls: [number, number, number, number];
   /** Every answer's time in `speed-buckets.ts`' buckets. */
   counts: SparseCounts;
@@ -109,14 +110,12 @@ interface Minute {
   callers: Map<string, CallerMinute>;
 }
 
-const classOf = (status: number) =>
-  status >= 200 && status < 300
-    ? 0
-    : status >= 300 && status < 400
-      ? 1
-      : status >= 400 && status < 500
-        ? 2
-        : 3;
+/** The `calls` slot an answer counts in; a 1xx (never a final answer here) counts with the 2xx. */
+const SLOT: Record<string, number> = { '3xx': 1, '4xx': 2, '5xx': 3 };
+const classOf = (status: number) => {
+  const slot = httpStatusClass(status);
+  return slot === undefined ? 3 : (SLOT[slot] ?? 0);
+};
 
 const round = (ms: number) => Math.round(ms * 10) / 10;
 

@@ -239,15 +239,24 @@ describe("createFrappClient client version", () => {
     expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("1");
   });
 
-  it("sends no hidden mark from a visible tab or off the browser", async () => {
+  it("marks a visible tab 0, so the cached preflight covers both", async () => {
     stubFetch();
     const client = createFrappClient({ baseUrl: "http://api.test" });
     vi.stubGlobal("document", { visibilityState: "visible" });
 
     await client.GET("/v1/client-policy");
 
-    expect(sentRequest().headers.has(CLIENT_HIDDEN_HEADER)).toBe(false);
+    expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("0");
     expect(sentRequest().headers.has(CLIENT_BUILD_HEADER)).toBe(false);
+  });
+
+  it("sends no hidden mark off the browser", async () => {
+    stubFetch();
+    const client = createFrappClient({ baseUrl: "http://api.test" });
+
+    await client.GET("/v1/client-policy");
+
+    expect(sentRequest().headers.has(CLIENT_HIDDEN_HEADER)).toBe(false);
   });
 
   it("sends the device's zone so pushes can name local times", async () => {

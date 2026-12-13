@@ -58,7 +58,11 @@ export interface RequestTrips {
   /** Calls in flight now, and since when at least one has been. */
   inFlight: number;
   busySince: number;
-  /** Request-context lookups answered from a held or in-flight read, and read afresh (#7512). */
+  /**
+   * Request-context lookups (`requestContextLookups`) answered from a held
+   * or in-flight read, and read afresh (#7512). The other joined lookups
+   * are not counted here.
+   */
   heldHits: number;
   heldMisses: number;
 }
@@ -209,6 +213,18 @@ export function callWallAt(
     ...trips.callWallMs,
     [side]: trips.callWallMs[side] + open,
   };
+}
+
+/**
+ * Waits on a call another request started (a joined lookup), counting the
+ * wait as call time in this request's split, but not as a trip of its own:
+ * the request that started it counted that (#7512).
+ */
+export function awaitShared<T>(call: Promise<T>): Promise<T> {
+  const trips = storage.getStore();
+  if (!trips) return call;
+  callStarted(trips, performance.now());
+  return call.finally(() => callEnded(trips, performance.now()));
 }
 
 /**

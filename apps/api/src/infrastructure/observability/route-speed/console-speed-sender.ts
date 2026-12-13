@@ -20,9 +20,19 @@ import type { MinuteReport, RouteSpeedRecorder } from './route-speed-recorder';
 
 export const CONSOLE_ORIGIN = 'https://console.frapp.live';
 export const INGEST_PATH = '/ingest/api-speed';
-/** About half an hour of minutes waits for a console that is down. */
+/**
+ * The most minutes kept for a console that can't be reached: half an hour
+ * of a busy instance (a quiet one sends no report for an empty minute).
+ * They live in memory, so an instance that stops while the console is down
+ * loses them.
+ */
 export const MOST_MINUTES_HELD = 30;
-const POST_TIMEOUT_MS = 10_000;
+/**
+ * A post and its token fit inside the ten seconds Cloud Run gives a stopping
+ * instance, so the last minutes still go.
+ */
+const POST_TIMEOUT_MS = 5_000;
+const TOKEN_TIMEOUT_MS = 3_000;
 const TOKEN_MARGIN_MS = 5 * 60_000;
 const METADATA_IDENTITY =
   'http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity';
@@ -55,7 +65,7 @@ export class IdentityTokens {
     const url = `${METADATA_IDENTITY}?audience=${encodeURIComponent(this.audience)}&format=full`;
     const response = await this.fetchImpl(url, {
       headers: { 'Metadata-Flavor': 'Google' },
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
@@ -65,10 +75,10 @@ export class IdentityTokens {
     }
     const token = (await response.text()).trim();
     const expires = expiryOf(token);
-    this.cached = {
-      token,
-      until: (expires ?? this.now() + 30 * 60_000) - TOKEN_MARGIN_MS,
-    };
+    // A token whose expiry can't be read is used once and never kept: a
+    // kept dead token would fail every post until it was dropped.
+    this.cached =
+      expires === null ? null : { token, until: expires - TOKEN_MARGIN_MS };
     return token;
   }
 }
@@ -85,7 +95,7 @@ export function expiryOf(token: string): number | null {
     ).exp;
     return typeof exp === 'number' ? exp * 1000 : null;
   } catch {
-    // caught-failure-exempt: a token whose payload doesn't parse is kept for the default half hour; the console refuses it if it is bad
+    // caught-failure-exempt: a token whose payload doesn't parse is used once and not kept; the console refuses it if it is bad
     return null;
   }
 }
