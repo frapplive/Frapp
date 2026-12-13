@@ -124,8 +124,8 @@ export function copyForErrorCode(code: string | null): string | null {
   if (code === "task.resubmit_needs_change") {
     return "This task was sent back. Add proof or reply to the officer, then mark it done.";
   }
-  // Refused in the browser, never by the API: the web client turns writes
-  // away while an officer views the app as a role (#4072).
+  // Refused in the app, never by the API: web's and the phone's clients turn
+  // writes away while an officer views the app as a role (#4072).
   if (code === "client.role_preview") {
     return "You're viewing as a role. Exit the preview to make changes.";
   }

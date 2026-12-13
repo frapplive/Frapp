@@ -1,10 +1,8 @@
 "use client";
 
 import { useMyPermissions } from "@repo/hooks";
-import {
-  activePreview,
-  useRolePreviewStore,
-} from "@/lib/stores/role-preview-store";
+import { activePreview } from "@repo/hooks/role-preview";
+import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { useShellCached } from "@/lib/shell-cache/shell-cache-sync";
 import { readIsOffline } from "@/components/shared/async-states";
 import { useNetwork } from "@/lib/providers/network-provider";

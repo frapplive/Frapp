@@ -1,17 +1,26 @@
 import { useMemo, useState } from "react";
+import { hsvToHex, type Hsv } from "@repo/color";
 import {
+  ROLE_COLOR_PICKER_COPY,
   ROLE_COLOR_SWATCHES,
   SELF_ASSIGNABLE_REFUSAL_COPY,
   SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
+  commitRoleColorHex,
   deleteRoleConfirm,
   isEveryoneRole,
+  isRoleColorSwatch,
   outsideTiersHeading,
+  pickRoleColor,
   roleColorLabel,
+  roleColorPickNote,
+  roleColorPickerStart,
   selfAssignableRefusal,
+  type RoleColorPick,
 } from "@repo/validation";
 import { useOverrideOverlay } from "./permission-overlay";
 import {
   isWildcardRole,
+  previewPermissions,
   reachesOutside,
   reachesRole,
   reachesTier,
@@ -164,6 +173,14 @@ export function useRoleView(
     rename: (name: string) =>
       updateRole.mutateAsync({ id: role.id, body: { name } }),
     menu: editable && !everyone ? rolesMenu(steps, removal) : [],
+    /**
+     * View as this role (#4072): what a member holding only it (and the
+     * Everyone role) can do, or `null` where it isn't offered. Anyone who
+     * can edit roles may look, at any role but the President's, which can
+     * do everything; looking changes nothing, so the rank rules that guard
+     * edits don't apply.
+     */
+    viewAs: canManage && !wildcard ? previewPermissions(role, roles) : null,
     confirming,
     setConfirming,
     confirmWords: deleteRoleConfirm(role.name),
@@ -231,16 +248,30 @@ export function roleTierChoices(
 }
 
 /**
- * Color: the thirty readable swatches by hue, then the chapter's own
- * colours (`chapterColors`, from `useChapterRoleColors`) that aren't among
- * them. A pick closes the chooser and saves only a change.
+ * Color (#5966): No color, Custom, the thirty readable swatches by hue,
+ * then the chapter's own colours (`chapterColors`, from
+ * `useChapterRoleColors`) that aren't among them. A swatch closes the
+ * chooser and saves only a change.
+ *
+ * Custom is a saturation and brightness square, a hue bar and a hex field.
+ * A colour set there goes through `pickRoleColor`, so one that wouldn't
+ * read is made lighter and red or gold moves to the nearest allowed hue,
+ * with one line saying so (`roleColorPickNote`). It shows as it's set and
+ * applies once, when the chooser closes, however many drags it took, as
+ * iOS's colour picker does, so a drag is one save, not one per step. A
+ * saved custom colour shows Custom pressed, open on its own colour.
  */
 export function useRoleColorPicker(
   value: string | null,
   onPick: (color: string | null) => void,
   chapterColors: readonly string[],
 ) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(false);
+  const [draft, setDraft] = useState<RoleColorPick | null>(null);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [hsv, setHsv] = useState<Hsv>(() => roleColorPickerStart(value));
+  const [hexText, setHexText] = useState(value ?? "");
+  const [hexInvalid, setHexInvalid] = useState(false);
   const swatches = useMemo(
     () => [
       ...ROLE_COLOR_SWATCHES.map((swatch) => ({
@@ -258,15 +289,82 @@ export function useRoleColorPicker(
     ],
     [chapterColors],
   );
+  /** What the chooser shows: Custom's colour while it's set, else the saved one. */
+  const shown = draft?.hex ?? value;
+  const custom = (color: string | null) =>
+    color !== null && !isRoleColorSwatch(color);
+
+  /** Opening starts on the saved colour; closing applies Custom's, once. */
+  const setOpen = (next: boolean) => {
+    if (next) {
+      setCustomOpen(custom(value));
+      setHsv(roleColorPickerStart(value));
+      setHexText(value ?? "");
+      setHexInvalid(false);
+    } else if (draft && draft.hex !== value) {
+      onPick(draft.hex);
+    }
+    setDraft(null);
+    setOpenState(next);
+  };
+
+  /** Custom's colour as the square or the bar set it. */
+  const move = (next: Hsv) => {
+    setHsv(next);
+    setHexInvalid(false);
+    const made = pickRoleColor(hsvToHex(next));
+    if (!made) return;
+    setDraft(made);
+    setHexText(made.hex);
+  };
+
+  /**
+   * The hex field's text on Enter, Done or leaving it: the field and the
+   * thumbs go to the colour that will be saved, which the note explains.
+   */
+  const commitHex = () => {
+    const made = commitRoleColorHex(hexText, shown);
+    if (made === null) return;
+    if (made === "invalid") {
+      setHexInvalid(true);
+      return;
+    }
+    setHexInvalid(false);
+    setHexText(made.hex);
+    setHsv(roleColorPickerStart(made.hex));
+    setDraft(made);
+  };
+
   return {
     open,
     setOpen,
     swatches,
+    shown,
     pick: (next: string | null) => {
-      setOpen(false);
+      setDraft(null);
+      setOpenState(false);
       if (next !== value) onPick(next);
     },
-    same: (hex: string) => value?.toUpperCase() === hex.toUpperCase(),
+    same: (hex: string) => shown?.toUpperCase() === hex.toUpperCase(),
+    /** Custom is pressed while the colour shown is none of the thirty. */
+    customPressed: custom(shown),
+    custom: {
+      open: customOpen,
+      toggle: () => setCustomOpen(!customOpen),
+      hsv,
+      move,
+      hexText,
+      setHexText: (text: string) => {
+        setHexText(text);
+        setHexInvalid(false);
+      },
+      commitHex,
+      hexInvalid,
+      /** The one line under the field: a typing mistake, or what changed. */
+      note: hexInvalid
+        ? ROLE_COLOR_PICKER_COPY.hexInvalid
+        : roleColorPickNote(draft),
+    },
   };
 }
 

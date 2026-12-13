@@ -15,10 +15,12 @@ import { useIndicatorDismissal } from "@/lib/connection/use-indicator-dismissal"
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { recordingBarView } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+import { useRolePreview } from "@/lib/role-preview-store";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { RECORDING_MEETING_PARAM, recordingPath, SHELL_PATHS } from "./places";
+import { RolePreviewBar } from "./role-preview-bar";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 
@@ -65,6 +67,9 @@ const MINUTES_PATH = "/minutes-details";
  * app draws the same state (`components/update-ready-pill.tsx`), in the
  * words the desktop app's sidebar says it with. Its symbol takes the
  * chapter's colour, as that control does.
+ *
+ * View as a role's bar leads while a preview runs (#7552,
+ * `./role-preview-bar.tsx`).
  */
 export function StatusPills() {
   const insets = useSafeAreaInsets();
@@ -98,13 +103,17 @@ export function StatusPills() {
     recording !== null && meetingId !== null && !onItsScreen;
   const update = useRestartToUpdate();
   const accent = useAccent();
-  if (!showsConnection && !showsRecording && !update.shown) return null;
+  const previewing = useRolePreview() !== null;
+  if (!previewing && !showsConnection && !showsRecording && !update.shown) {
+    return null;
+  }
 
   return (
     <View
       pointerEvents="box-none"
       style={[styles.overlay, { top: insets.top + space[1] }]}
     >
+      {previewing ? <RolePreviewBar /> : null}
       {showsConnection ? (
         // Announced rather than merely drawn: the row is the live region,
         // so the sentence and its Dismiss are read together.

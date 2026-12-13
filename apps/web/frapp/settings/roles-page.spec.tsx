@@ -9,7 +9,14 @@ const { state, toast, hooks, fixtures } = await vi.hoisted(async () => {
   return { state, toast: vi.fn(), hooks, fixtures };
 });
 
+const push = vi.hoisted(() => vi.fn());
+
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+  usePathname: () => "/settings/chapter/roles",
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -47,6 +54,9 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
   ),
 );
 
+import { act } from "react";
+import { useChapterStore } from "@/lib/stores/chapter-store";
+import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { RolesPage } from "./roles-page";
 
 const context = () => ({ permissions: state.permissions });
@@ -67,6 +77,9 @@ describe("Roles and permissions", () => {
         ]),
       ],
     });
+    push.mockReset();
+    useRolePreviewStore.setState({ preview: null });
+    useChapterStore.setState({ activeChapterId: "c1" });
     for (const fn of [
       ...fixtures.rolesSpecMutations(state),
       state.refetch,
@@ -383,6 +396,117 @@ describe("Roles and permissions", () => {
     it("says a role that was deleted", () => {
       render(<RolesPage context={context()} view="role" item="r-gone" />);
       expect(screen.getByText(/This role was deleted/)).toBeInTheDocument();
+    });
+
+    it("saves a swatch at once, and shows the saved one pressed", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
+      expect(
+        await screen.findByRole("button", { name: "No color" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await userEvent.click(screen.getByRole("button", { name: "Sky" }));
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { color: "#5CC8F0" },
+      });
+    });
+
+    it("saves a custom colour once, when the chooser closes, and says what it changed", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
+      const custom = await screen.findByRole("button", {
+        name: "Custom color",
+      });
+      expect(custom).toHaveAttribute("aria-pressed", "false");
+      await userEvent.click(custom);
+      const hex = screen.getByRole("textbox", { name: "Hex" });
+      await userEvent.clear(hex);
+      // Too dark to read on Frapp's surfaces: made lighter, and said so.
+      await userEvent.type(hex, "#1A237E{Enter}");
+      expect(
+        screen.getByText("Made lighter so names stay readable."),
+      ).toBeInTheDocument();
+      expect(custom).toHaveAttribute("aria-pressed", "true");
+      expect(state.updateRole).not.toHaveBeenCalled();
+      await userEvent.keyboard("{Escape}");
+      expect(state.updateRole).toHaveBeenCalledTimes(1);
+      const saved = vi.mocked(state.updateRole).mock.calls[0]![0] as {
+        body: { color: string };
+      };
+      expect(saved.body.color).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(saved.body.color.toUpperCase()).not.toBe("#1A237E");
+    });
+
+    it("moves red to the nearest allowed hue, and says why", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Custom color" }),
+      );
+      const hex = screen.getByRole("textbox", { name: "Hex" });
+      await userEvent.clear(hex);
+      await userEvent.type(hex, "#FF0000{Enter}");
+      expect(
+        screen.getByText(/This is the nearest color you can use\./),
+      ).toBeInTheDocument();
+    });
+
+    it("says a hex that isn't one, and saves nothing", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Custom color" }),
+      );
+      const hex = screen.getByRole("textbox", { name: "Hex" });
+      await userEvent.clear(hex);
+      await userEvent.type(hex, "teal{Enter}");
+      expect(
+        screen.getByText("Enter a hex color, like #4A90E2."),
+      ).toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+      expect(state.updateRole).not.toHaveBeenCalled();
+    });
+
+    it("opens Custom pressed on a saved custom colour", async () => {
+      state.roles = state.roles.map((role) =>
+        role.id === "r-rec" ? { ...role, color: "#7FDBCB" } : role,
+      );
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: /^Color, / }));
+      expect(
+        await screen.findByRole("button", { name: "Custom color" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("textbox", { name: "Hex" })).toHaveValue(
+        "#7FDBCB",
+      );
+    });
+
+    it("views the app as the role, and Exit comes back to it", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(
+        screen.getByRole("button", { name: /View as Recruitment Chair/ }),
+      );
+      const preview = useRolePreviewStore.getState().preview;
+      expect(preview).toMatchObject({
+        chapterId: "c1",
+        roleId: "r-rec",
+        roleName: "Recruitment Chair",
+        returnTo: "/settings/chapter/roles?view=role&item=r-rec",
+      });
+      expect(push).toHaveBeenCalledWith("/chat");
+      act(() => useRolePreviewStore.getState().stop());
+    });
+
+    it("offers no View as on the President's role, nor to who can't manage roles", () => {
+      const { unmount } = render(
+        <RolesPage context={context()} view="role" item="r-pres" />,
+      );
+      expect(screen.queryByRole("button", { name: /View as/ })).toBeNull();
+      unmount();
+      state.permissions = ["members:view"];
+      state.viewer = "u-casey";
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      expect(screen.queryByRole("button", { name: /View as/ })).toBeNull();
     });
 
     it("locks the President's role, which only moves by transfer", () => {

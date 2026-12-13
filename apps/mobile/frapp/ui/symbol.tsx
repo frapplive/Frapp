@@ -115,6 +115,13 @@ const GLYPH = {
   /** Your own list's order, not a message's pin (web's `list-start`, `list-x`). */
   pinToTop: "chevrons-up",
   unpinFromTop: "chevrons-down",
+  /** One place up or down a list: a role's or tier's Move up and Move down (web's Lucide arrows). */
+  arrowUp: "arrow-up",
+  arrowDown: "arrow-down",
+  /** View as a role (web's Lucide `eye`). */
+  viewAs: "eye",
+  /** A role's Custom color (web's Lucide `droplet`). */
+  customTint: "droplet",
   /** A conversation leaves your own list; nothing is deleted. */
   hide: "eye-off",
   report: "flag",

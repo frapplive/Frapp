@@ -47,8 +47,8 @@ export function useOffline(): boolean {
 }
 
 const MENU_ICONS = {
-  moveUp: "pinToTop",
-  moveDown: "unpinFromTop",
+  moveUp: "arrowUp",
+  moveDown: "arrowDown",
   delete: "delete",
 } as const;
 

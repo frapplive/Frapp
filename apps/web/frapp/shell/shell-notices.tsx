@@ -8,7 +8,7 @@ import {
   useUserSettings,
   type DesktopPlatform,
 } from "@repo/hooks";
-import { openAppUrl } from "@repo/validation";
+import { ROLE_PREVIEW_WORDS, openAppUrl } from "@repo/validation";
 import { useAppInstall } from "@/lib/app-install";
 import { desktopAppName, desktopOpenLink } from "@/lib/desktop/bridge";
 import { desktopDownloadUrl } from "@/lib/desktop/desktop-versions";
@@ -23,10 +23,8 @@ import {
 } from "@/lib/desktop/get-the-desktop-app";
 import { dismissGetTheApp, useGetTheAppDismissed } from "@/lib/get-the-app";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import {
-  activePreview,
-  useRolePreviewStore,
-} from "@/lib/stores/role-preview-store";
+import { activePreview } from "@repo/hooks/role-preview";
+import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
 import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
@@ -61,9 +59,10 @@ export const SHELL_NOTICE_WORDS = {
   downloadFor: (computer: string) => `Download for ${computer}`,
   openDesktop: "Open in the desktop app",
   closeDesktop: "Dismiss the Get the desktop app suggestion",
-  viewingAs: (role: string) => `Viewing as ${role}`,
-  previewLine: "Changes are off until you exit",
-  exitPreview: "Exit preview",
+  // The phone's Viewing as bar says the same (`ROLE_PREVIEW_WORDS`).
+  viewingAs: ROLE_PREVIEW_WORDS.viewingAs,
+  previewLine: ROLE_PREVIEW_WORDS.previewLine,
+  exitPreview: ROLE_PREVIEW_WORDS.exitPreview,
   appTitle: "Frapp works best in the app",
   // Store-facing words: Paul approves them (`writing.md` § Get the app),
   // so the board's shorter line gave way to today's.
