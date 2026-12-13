@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { classifyMessage } from "@repo/chat-core/blocks";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -39,10 +38,13 @@ import { toast } from "../ui/toast";
 import {
   ChannelMissing,
   ConversationFrame,
+  ConversationStage,
+  InRoom,
   useScreenChannel,
   type ScreenChannel,
+  WithConversationRoom,
 } from "./screen-channel";
-import { Composer, type ComposerSend } from "./composer";
+import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
 import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
@@ -96,7 +98,7 @@ export function ThreadScreen({
   if (!channel) {
     return (
       <ConversationFrame
-        header={<Header lead="back" title={SIDE_PANE_WORDS.thread} />}
+        header={<Header capsule lead="back" title={SIDE_PANE_WORDS.thread} />}
       >
         <ChannelMissing channels={channels} />
       </ConversationFrame>
@@ -112,7 +114,6 @@ function Thread({
   channel: ScreenChannel;
   rootId: string;
 }) {
-  const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const channelId = channel.id;
   const viewerId = useViewerUserId();
@@ -353,114 +354,128 @@ function Thread({
   let body;
   if (!root && thread.metaError) {
     body = (
-      <View style={styles.center}>
+      <InRoom style={styles.center}>
         <ErrorCard
           title={SIDE_PANE_WORDS.threadFailed}
           error={thread.metaError}
           onRetry={thread.retryLoad}
         />
-      </View>
+      </InRoom>
     );
   } else if (!root || rootView === "held") {
     body = (
-      <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
-        <SkeletonRow />
-        <SkeletonRow width="short" />
-      </Skeleton>
+      <InRoom>
+        <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+          <SkeletonRow />
+          <SkeletonRow width="short" />
+        </Skeleton>
+      </InRoom>
     );
   } else {
     body = (
       <MentionChipTargetsContext.Provider value={mentionTargets}>
         <SeeReactionsContext.Provider value={reactors.open}>
           <PickReactionContext.Provider value={picker.open}>
-            <ScrollView
-              ref={list}
-              accessibilityLabel={SIDE_PANE_WORDS.thread}
-              style={styles.fill}
-              contentContainerStyle={styles.list}
-              keyboardShouldPersistTaps="handled"
-              keyboardDismissMode="on-drag"
-              scrollEventThrottle={64}
-              onScroll={({ nativeEvent }) => {
-                const { contentOffset, contentSize, layoutMeasurement } =
-                  nativeEvent;
-                atEnd.current =
-                  contentSize.height -
-                    contentOffset.y -
-                    layoutMeasurement.height <
-                  AT_END_WITHIN;
-              }}
-              onContentSizeChange={() => {
-                if (atEnd.current)
-                  list.current?.scrollToEnd({ animated: false });
-              }}
-            >
-              <MessageRow
-                message={root}
-                startsRun
-                endsRun
-                tombstone={rootView === "tombstone"}
-                kit={kit}
-              />
-              <ReplyLine count={shown} />
-              {thread.hasOlder ? (
-                <View style={styles.earlier}>
-                  <Button
-                    size="base"
-                    variant="quiet"
-                    label={SIDE_PANE_WORDS.earlierReplies}
-                    pending={thread.isLoadingOlder}
-                    onPress={() => {
-                      atEnd.current = false;
-                      void thread
-                        .loadOlder()
-                        .then(({ error }) => setOlderFailed(Boolean(error)));
-                    }}
+            <WithConversationRoom>
+              {(room) => (
+                <ScrollView
+                  ref={list}
+                  accessibilityLabel={SIDE_PANE_WORDS.thread}
+                  style={styles.fill}
+                  // The glass header and the composer float over its ends
+                  // (#7834): it keeps their room, and scrolls under both.
+                  contentContainerStyle={{
+                    paddingTop: space[1.5] + room.top,
+                    paddingBottom: room.bottom,
+                  }}
+                  scrollIndicatorInsets={{ top: room.top, bottom: room.bottom }}
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
+                  scrollEventThrottle={64}
+                  onScroll={({ nativeEvent }) => {
+                    const { contentOffset, contentSize, layoutMeasurement } =
+                      nativeEvent;
+                    atEnd.current =
+                      contentSize.height -
+                        contentOffset.y -
+                        layoutMeasurement.height <
+                      AT_END_WITHIN;
+                  }}
+                  onContentSizeChange={() => {
+                    if (atEnd.current)
+                      list.current?.scrollToEnd({ animated: false });
+                  }}
+                >
+                  <MessageRow
+                    message={root}
+                    startsRun
+                    endsRun
+                    tombstone={rootView === "tombstone"}
+                    kit={kit}
                   />
-                  {olderFailed ? (
-                    <Text style={styles.earlierFailed}>
-                      {SIDE_PANE_WORDS.earlierFailed}
+                  <ReplyLine count={shown} />
+                  {thread.hasOlder ? (
+                    <View style={styles.earlier}>
+                      <Button
+                        size="base"
+                        variant="quiet"
+                        label={SIDE_PANE_WORDS.earlierReplies}
+                        pending={thread.isLoadingOlder}
+                        onPress={() => {
+                          atEnd.current = false;
+                          void thread
+                            .loadOlder()
+                            .then(({ error }) =>
+                              setOlderFailed(Boolean(error)),
+                            );
+                        }}
+                      />
+                      {olderFailed ? (
+                        <Text style={styles.earlierFailed}>
+                          {SIDE_PANE_WORDS.earlierFailed}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
+                  {thread.repliesError && rows.length === 0 ? (
+                    <View style={styles.inset}>
+                      <ErrorCard
+                        title={SIDE_PANE_WORDS.threadFailed}
+                        error={thread.repliesError}
+                        onRetry={thread.retryLoad}
+                      />
+                    </View>
+                  ) : thread.isLoading && rows.length === 0 ? (
+                    <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+                      <SkeletonRow />
+                    </Skeleton>
+                  ) : rows.length === 0 && blocked.heldCount === 0 ? (
+                    <EmptyLine line={SIDE_PANE_WORDS.noReplies} />
+                  ) : null}
+                  {blocked.heldCount > 0 ? (
+                    <Text style={styles.held}>
+                      {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
                     </Text>
                   ) : null}
-                </View>
-              ) : null}
-              {thread.repliesError && rows.length === 0 ? (
-                <View style={styles.inset}>
-                  <ErrorCard
-                    title={SIDE_PANE_WORDS.threadFailed}
-                    error={thread.repliesError}
-                    onRetry={thread.retryLoad}
+                  {rows.map(({ row, startsRun, endsRun }) => (
+                    <MessageRow
+                      key={row.message.client_message_id}
+                      message={row.message}
+                      startsRun={startsRun}
+                      endsRun={endsRun}
+                      tombstone={row.visibility === "tombstone"}
+                      kit={kit}
+                    />
+                  ))}
+                  <TypingLine
+                    typingUsers={thread.typingUsers}
+                    blockState={blockState}
+                    viewerId={viewerId}
+                    nameOf={(id) => people.nameOf?.(id) ?? ""}
                   />
-                </View>
-              ) : thread.isLoading && rows.length === 0 ? (
-                <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
-                  <SkeletonRow />
-                </Skeleton>
-              ) : rows.length === 0 && blocked.heldCount === 0 ? (
-                <EmptyLine line={SIDE_PANE_WORDS.noReplies} />
-              ) : null}
-              {blocked.heldCount > 0 ? (
-                <Text style={styles.held}>
-                  {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
-                </Text>
-              ) : null}
-              {rows.map(({ row, startsRun, endsRun }) => (
-                <MessageRow
-                  key={row.message.client_message_id}
-                  message={row.message}
-                  startsRun={startsRun}
-                  endsRun={endsRun}
-                  tombstone={row.visibility === "tombstone"}
-                  kit={kit}
-                />
-              ))}
-              <TypingLine
-                typingUsers={thread.typingUsers}
-                blockState={blockState}
-                viewerId={viewerId}
-                nameOf={(id) => people.nameOf?.(id) ?? ""}
-              />
-            </ScrollView>
+                </ScrollView>
+              )}
+            </WithConversationRoom>
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>
@@ -471,6 +486,7 @@ function Thread({
     <ConversationFrame
       header={
         <Header
+          capsule
           lead="back"
           backTo={`# ${channel.name}`}
           // The first message's first line (`threadTitle`), "Thread" without.
@@ -482,35 +498,34 @@ function Thread({
       }
     >
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-        <View style={styles.fill}>{body}</View>
-        {canReply ? (
-          <Composer
-            placeholder={SIDE_PANE_WORDS.threadPlaceholder}
-            draft={draft}
-            onDraft={setDraft}
-            onSend={sendDraft}
-            canSend={!!viewerId}
-            mentions={composerMentions}
-            error={null}
-            hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-            onTyping={thread.emitTyping}
-            attach={gifAttach}
-            // A thread's words are its own: they never land in the
-            // channel's, and a direct conversation's are never tidied.
-            dictation={{
-              key: `${channelId}|${rootId}`,
-              tidy: !isDirectChannel(channel),
-            }}
-          />
-        ) : (
-          // The composer keeps itself clear of the home bar (#7626); the
-          // line in its place does the same.
-          <View style={{ paddingBottom: insets.bottom }}>
-            <Text style={styles.refusal}>
-              {COMPOSER_WORDS.readOnly(channel.name)}
-            </Text>
-          </View>
-        )}
+        <ConversationStage
+          foot={
+            canReply ? (
+              <Composer
+                placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+                draft={draft}
+                onDraft={setDraft}
+                onSend={sendDraft}
+                canSend={!!viewerId}
+                mentions={composerMentions}
+                error={null}
+                hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+                onTyping={thread.emitTyping}
+                attach={gifAttach}
+                // A thread's words are its own: they never land in the
+                // channel's, and a direct conversation's are never tidied.
+                dictation={{
+                  key: `${channelId}|${rootId}`,
+                  tidy: !isDirectChannel(channel),
+                }}
+              />
+            ) : (
+              <ComposerRefusal line={COMPOSER_WORDS.readOnly(channel.name)} />
+            )
+          }
+        >
+          {body}
+        </ConversationStage>
       </KeyboardAvoidingArea>
       {reactors.sheet}
       {picker.node}
@@ -532,10 +547,7 @@ function ReplyLine({ count }: { count: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  // No foot: the composer owns the gap over it (`composerAnatomy.above`, #7626).
-  list: { paddingTop: space[1.5] },
   center: {
-    flex: 1,
     justifyContent: "center",
     paddingHorizontal: size.screenInset,
   },
@@ -560,12 +572,5 @@ const styles = StyleSheet.create({
     color: color.textFaint,
     textAlign: "center",
     paddingVertical: space[2],
-  },
-  refusal: {
-    ...text("meta"),
-    color: color.textMuted,
-    textAlign: "center",
-    paddingHorizontal: size.screenInset,
-    paddingVertical: space[3],
   },
 });

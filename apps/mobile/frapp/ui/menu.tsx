@@ -318,8 +318,11 @@ type MoreMenuProps = {
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /** `glass` in a header, over content; `plain` on a row or a pane. */
-  surface?: "glass" | "plain";
+  /**
+   * `glass` in a header, over content; `inGlass` inside a capsule header;
+   * `plain` on a row or a pane (`IconButton`'s surfaces).
+   */
+  surface?: "glass" | "plain" | "inGlass";
   size?: Extract<ControlSize, "base" | "large">;
 };
 
