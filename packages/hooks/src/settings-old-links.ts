@@ -107,9 +107,11 @@ export const CHAT_REPORTS_HOME: SettingHome = TOOL_VIEWS["chat:reports"]!;
 
 /**
  * Chapter settings' parameters the new Settings reads. `from` rode on old
- * links (`?from=app`) and means nothing now. Any other parameter (a
- * channel, a tool, a zone, a ledger's member, New, Discord's or Stripe's
- * return) names something only today's page acts on.
+ * links (`?from=app`) and means nothing now. `checkout` is Stripe's return
+ * (`billingReturnUrl`), which Plan and billing reads to wait out the
+ * webhook (#860, #7713): it is carried there and to no other page. Any
+ * other parameter (a channel, a tool, a zone, a ledger's member, New,
+ * Discord's return) names something only today's page acts on.
  */
 const READ_ON_SETTINGS = [
   "tab",
@@ -123,7 +125,24 @@ const READ_ON_SETTINGS = [
   "setting",
   "module",
   "from",
+  "checkout",
 ] as const;
+
+/**
+ * Stripe's return (`/settings?tab=billing&checkout=…`) on Plan and billing,
+ * carrying `checkout` for the page's wait. A `checkout` on any other page
+ * stays on today's, which is the page that reads it there.
+ */
+function withCheckout(
+  link: OldSettingsLink,
+  checkout: string | undefined,
+): OldSettingsLink {
+  if (checkout === undefined) return link;
+  if (link.to !== "page" || link.home.page !== "billing" || link.home.view) {
+    return { to: "today" };
+  }
+  return { ...link, carry: { ...link.carry, checkout } };
+}
 
 /**
  * Discord import (3H step 5, #7697): today's `tool=discord-import` opens
@@ -308,7 +327,7 @@ export function oldSettingsWebLink(query: Query): OldSettingsLink | null {
   if (!keys.some((key) => key !== "from")) return null;
   if (query.tool === DISCORD_IMPORT_TOOL) return discordImportLink(query);
   return readsAll(query, READ_ON_SETTINGS)
-    ? chapterLink(query)
+    ? withCheckout(chapterLink(query), query.checkout)
     : { to: "today" };
 }
 

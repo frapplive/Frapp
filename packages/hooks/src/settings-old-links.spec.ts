@@ -133,6 +133,25 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     expect(web(search)).toBe(path);
   });
 
+  // Stripe's return (#7713) opens Plan and billing, carrying `checkout`
+  // for its wait on the webhook.
+  it.each([
+    [
+      "tab=billing&checkout=success",
+      "/settings/chapter/billing?checkout=success",
+    ],
+    [
+      "tab=billing&checkout=cancelled",
+      "/settings/chapter/billing?checkout=cancelled",
+    ],
+    [
+      "tab=billing&checkout=returned",
+      "/settings/chapter/billing?checkout=returned",
+    ],
+  ])("/settings?%s opens %s", (search, path) => {
+    expect(web(search)).toBe(path);
+  });
+
   it.each([
     // Only today's page opens one channel's settings, a study zone's
     // editor, the ledger on one member and New.
@@ -142,8 +161,9 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     "tab=geofences&page=study-zones&zone=z1",
     "tab=points&page=points-ledger&member=m1",
     "tab=roles&new=1",
-    // Stripe's return.
-    "tab=billing&checkout=success",
+    // Stripe's return names Plan and billing's wait, and no other page's.
+    "tab=roles&checkout=success",
+    "tab=billing&page=invoices&checkout=success",
   ])("keeps /settings?%s on today's page", (search) => {
     expect(web(search)).toBe("today");
     expect(
