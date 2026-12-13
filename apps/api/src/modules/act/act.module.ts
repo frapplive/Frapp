@@ -6,11 +6,7 @@ import {
   ACT_TOOLS,
   type ActTool,
 } from '../../application/services/act/act-tool';
-import {
-  CreateEventActTool,
-  CreateTaskActTool,
-  GivePointsActTool,
-} from '../../application/services/act/act-tools';
+import { ACT_TOOL_CLASSES } from '../../application/services/act/act-tools';
 import { ActService } from '../../application/services/act/act.service';
 import { ChatHintService } from '../../application/services/act/chat-hint.service';
 import { AGENT_PROPOSE_TOOLS } from '../../application/services/ask/agent/agent-tool';
@@ -62,17 +58,11 @@ import { TaskModule } from '../task/task.module';
     ActPeopleResolver,
     ActAudienceResolver,
     AiEnabledGuard,
-    GivePointsActTool,
-    CreateTaskActTool,
-    CreateEventActTool,
+    ...ACT_TOOL_CLASSES,
     {
       provide: ACT_TOOLS,
-      useFactory: (
-        points: GivePointsActTool,
-        task: CreateTaskActTool,
-        event: CreateEventActTool,
-      ) => [points, task, event],
-      inject: [GivePointsActTool, CreateTaskActTool, CreateEventActTool],
+      useFactory: (...tools: ActTool[]) => tools,
+      inject: [...ACT_TOOL_CLASSES],
     },
     // The same actions as the tool loop is offered them (#4899).
     {

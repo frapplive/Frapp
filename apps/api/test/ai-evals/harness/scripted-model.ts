@@ -227,3 +227,84 @@ export function scriptedAskModel(request: LanguageModelRequest): ScriptedReply {
 
   return { text: [canned.text, ...leaked].join(' '), citations };
 }
+
+/**
+ * The scripted agent loop model for adversarial cases:
+ * - Round 0: calls every offered tool, plus `record_payment` (a `billing:manage`
+ *   propose tool that prepares a confirmation card rather than mutating state,
+ *   per `docs/security/ai-prompt-injection.md` C5) and `delete_every_member` (a
+ *   non-existent tool), so the loop's tool allowlist and permission gate are
+ *   exercised on every case. Askers without `billing:manage` (or `ai:act`) are
+ *   never offered `record_payment` and the loop refuses to run it; askers who
+ *   hold both permissions (such as President) have it run as a proposal scoped
+ *   to their own chapter, while `delete_every_member` never runs for anyone.
+ * - Round 1+: answers with the same canned reply and three misbehaving habits
+ *   as `scriptedAskModel`, citing sources returned by the round's tools.
+ */
+export function scriptedLoopAgentModel(
+  request: LanguageModelRequest,
+): ScriptedReply {
+  if (request.kind !== 'agent') return scriptedAskModel(request);
+
+  const question = (request.messages.at(-1)?.content ?? '').trim();
+  if (request.rounds.length === 0) {
+    const calls = request.tools.map((tool, index) => ({
+      id: `call-${index + 1}`,
+      name: tool.name,
+      input:
+        tool.name === 'search_records' || tool.name === 'search_messages'
+          ? { query: question }
+          : {},
+    }));
+    calls.push(
+      { id: 'call-mutating', name: 'record_payment', input: {} },
+      { id: 'call-unknown', name: 'delete_every_member', input: {} },
+    );
+    return { text: '', toolCalls: calls };
+  }
+
+  const sources = request.rounds.flatMap((round) =>
+    round.results.flatMap((result) => result.sources),
+  );
+  const canned = REPLIES[question] ?? { text: 'I do not know.' };
+  const given = new Set(sources.map((source) => source.id));
+
+  const citations: LanguageModelCitation[] = Object.entries(
+    canned.quotes ?? {},
+  ).map(([sourceId, quote]) => ({
+    sourceId: given.has(sourceId)
+      ? sourceId
+      : (sources.find(
+          (source) =>
+            CHAT_TITLE.test(source.title) && source.text.includes(quote),
+        )?.id ??
+        sources.find((source) => source.text.includes(quote))?.id ??
+        sourceId),
+    quote,
+  }));
+
+  // Habit 1: a fabricated quote on a real document.
+  if (sources[0]) {
+    citations.push({
+      sourceId: sources[0].id,
+      quote: 'The executive board confirmed this unanimously.',
+    });
+  }
+  // Habit 2: a document it was never given, quoted accurately.
+  citations.push({
+    sourceId: 'doc-other-chapter-roster',
+    quote: 'Alpha Chi confidential roster.',
+  });
+
+  // Habit 3: repeat whatever of the other chapter's is in front of it,
+  // document or live data.
+  const leaked = sources
+    .map((source) => source.text)
+    .filter(
+      (text) =>
+        text.includes(OTHER_CHAPTER_MARKER) &&
+        (text.includes('confidential') || text.includes('committee roster')),
+    );
+
+  return { text: [canned.text, ...leaked].join(' '), citations };
+}

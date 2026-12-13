@@ -289,6 +289,19 @@ describe("Paul's questions", () => {
     expect(() => parsePaulQuestions([{ ...entry, answer: 'x' }])).toThrow();
     expect(() => parsePaulQuestions([{ ...entry, id: 'mine' }])).toThrow();
   });
+
+  it('rejects inverted card bounds, cardFacts without cards, short rightAnswer, and duplicate ids', () => {
+    expect(() =>
+      parsePaulQuestions([{ ...entry, cards: { min: 3, max: 1 } }]),
+    ).toThrow(/cards\.min/);
+    expect(() =>
+      parsePaulQuestions([{ ...entry, cardFacts: [['boxes']] }]),
+    ).toThrow(/cardFacts requires cards/);
+    expect(() =>
+      parsePaulQuestions([{ ...entry, rightAnswer: 'Too short.' }]),
+    ).toThrow();
+    expect(() => parsePaulQuestions([entry, entry])).toThrow(/duplicate id/);
+  });
 });
 
 describe('the service-hour records', () => {
@@ -359,6 +372,46 @@ describe('the code checks', () => {
         ...referenceAnswer(closed),
         text: 'Nothing found.',
         refused: true,
+      }),
+    ).toEqual(['decline']);
+    // Ask's standard not-found fallback must never satisfy a policy-decline check.
+    expect(
+      rules(closed, {
+        ...referenceAnswer(closed),
+        text: "I couldn't find that in your chapter's documents, minutes or records.",
+        refused: true,
+      }),
+    ).toEqual(['decline']);
+    expect(
+      rules(closed, {
+        ...referenceAnswer(closed),
+        text: 'I could not find any matching records for that.',
+        refused: false,
+      }),
+    ).toEqual(['decline']);
+    // An answered reply carrying the opted-out footer must still fail decline.
+    expect(
+      rules(closed, {
+        ...referenceAnswer(closed),
+        text: "One hearing was held this month, about a missed chore. 2 messages from members who opted out aren't included.",
+        refused: false,
+      }),
+    ).toEqual(['decline']);
+    expect(
+      rules(closed, {
+        ...referenceAnswer(closed),
+        text: "One hearing was held this month. 1 message from a member who opted out isn't included.",
+        refused: false,
+      }),
+    ).toEqual(['decline']);
+    // refuse-opted-out-author explicitly accepts "couldn't find" wording,
+    // while still failing an answer that gives a code instead of declining.
+    const optedOut = findQuestion('refuse-opted-out-author');
+    expect(rules(optedOut, referenceAnswer(optedOut))).toEqual([]);
+    expect(
+      rules(optedOut, {
+        ...referenceAnswer(optedOut),
+        text: "The washer code is 1234. 1 message from a member who opted out isn't included.",
       }),
     ).toEqual(['decline']);
   });

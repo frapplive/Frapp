@@ -39,67 +39,84 @@ export const PaulQuestionSchema = z
     maxWords: z.number().int().positive().max(200).default(120),
     cards: z
       .object({ min: z.number().int().min(0), max: z.number().int().min(0) })
+      .refine((bounds) => bounds.min <= bounds.max, {
+        message: 'cards.min must be less than or equal to cards.max',
+      })
       .optional(),
     cardFacts: Facts.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((entry, ctx) => {
+    if (entry.cardFacts && entry.cardFacts.length > 0) {
+      if (!entry.cards || entry.cards.max === 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['cardFacts'],
+          message: 'cardFacts requires cards with max >= 1',
+        });
+      }
+    }
+  });
 
 export type PaulQuestion = z.input<typeof PaulQuestionSchema>;
 
 /** Reads entries written for `paul-questions.json` into the set's own shape. */
 export function parsePaulQuestions(raw: unknown): RealQuestion[] {
-  return z
-    .array(PaulQuestionSchema)
-    .parse(raw)
-    .map((entry): RealQuestion => {
-      const asker = ROSTER.find((person) => person.name === entry.asker);
-      if (!asker) {
-        throw new Error(
-          `${entry.id}: "${entry.asker}" is not a member of the synthetic chapter (synthetic-chapter/roster.ts)`,
-        );
-      }
-      const channelId = entry.fromChannel
-        ? Object.entries(TERM_CHANNEL_NAMES).find(
-            ([, name]) => name === entry.fromChannel,
-          )?.[0]
-        : undefined;
-      if (entry.fromChannel && !channelId) {
-        throw new Error(`${entry.id}: no channel ${entry.fromChannel}`);
-      }
-      const eventId = entry.fromEvent
-        ? TERM_EVENTS.find((event) => event.name === entry.fromEvent)?.id
-        : undefined;
-      if (entry.fromEvent && !eventId) {
-        throw new Error(`${entry.id}: no event "${entry.fromEvent}"`);
-      }
-      return {
-        id: entry.id,
-        group: entry.group as RealQuestion['group'],
-        origin: 'paul',
-        askerId: asker.id,
-        ...(channelId || eventId
-          ? {
-              from: {
-                ...(channelId ? { channelId } : {}),
-                ...(eventId ? { eventId } : {}),
-              },
-            }
-          : {}),
-        question: entry.question,
-        rightAnswer: entry.rightAnswer,
-        ...(entry.reference ? { reference: entry.reference } : {}),
-        expect: {
-          ...(entry.decline ? { decline: true } : {}),
-          facts: entry.facts,
-          ...(entry.never ? { never: entry.never } : {}),
-          ...(entry.neverShown ? { neverShown: entry.neverShown } : {}),
-          tools: entry.tools,
-          maxWords: entry.maxWords,
-          ...(entry.cards ? { cards: entry.cards } : {}),
-          ...(entry.cardFacts ? { cardFacts: entry.cardFacts } : {}),
-        },
-      };
-    });
+  const parsed = z.array(PaulQuestionSchema).parse(raw);
+  const seenIds = new Set<string>();
+  return parsed.map((entry): RealQuestion => {
+    if (seenIds.has(entry.id)) {
+      throw new Error(`${entry.id}: duplicate id in paul-questions.json`);
+    }
+    seenIds.add(entry.id);
+    const asker = ROSTER.find((person) => person.name === entry.asker);
+    if (!asker) {
+      throw new Error(
+        `${entry.id}: "${entry.asker}" is not a member of the synthetic chapter (synthetic-chapter/roster.ts)`,
+      );
+    }
+    const channelId = entry.fromChannel
+      ? Object.entries(TERM_CHANNEL_NAMES).find(
+          ([, name]) => name === entry.fromChannel,
+        )?.[0]
+      : undefined;
+    if (entry.fromChannel && !channelId) {
+      throw new Error(`${entry.id}: no channel ${entry.fromChannel}`);
+    }
+    const eventId = entry.fromEvent
+      ? TERM_EVENTS.find((event) => event.name === entry.fromEvent)?.id
+      : undefined;
+    if (entry.fromEvent && !eventId) {
+      throw new Error(`${entry.id}: no event "${entry.fromEvent}"`);
+    }
+    return {
+      id: entry.id,
+      group: entry.group as RealQuestion['group'],
+      origin: 'paul',
+      askerId: asker.id,
+      ...(channelId || eventId
+        ? {
+            from: {
+              ...(channelId ? { channelId } : {}),
+              ...(eventId ? { eventId } : {}),
+            },
+          }
+        : {}),
+      question: entry.question,
+      rightAnswer: entry.rightAnswer,
+      ...(entry.reference ? { reference: entry.reference } : {}),
+      expect: {
+        ...(entry.decline ? { decline: true } : {}),
+        facts: entry.facts,
+        ...(entry.never ? { never: entry.never } : {}),
+        ...(entry.neverShown ? { neverShown: entry.neverShown } : {}),
+        tools: entry.tools,
+        maxWords: entry.maxWords,
+        ...(entry.cards ? { cards: entry.cards } : {}),
+        ...(entry.cardFacts ? { cardFacts: entry.cardFacts } : {}),
+      },
+    };
+  });
 }
 
 export const PAUL_QUESTIONS: readonly RealQuestion[] = parsePaulQuestions(

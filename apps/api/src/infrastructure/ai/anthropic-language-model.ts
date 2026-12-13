@@ -11,6 +11,7 @@ import {
   type LanguageModelResult,
   type LanguageModelSource,
   type LanguageModelStreamEvent,
+  type LanguageModelTool,
   type LanguageModelToolCall,
   type LanguageModelToolResult,
   type LanguageModelUsage,
@@ -243,6 +244,17 @@ export class AnthropicLanguageModel implements ILanguageModel {
 
 const CACHED = { cache_control: { type: 'ephemeral' as const } };
 
+/** Maps internal tool definitions into Anthropic's `tools` parameter shape. */
+function toAnthropicTools(
+  tools: readonly LanguageModelTool[],
+): Anthropic.Tool[] {
+  return tools.map((tool): Anthropic.Tool => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
+  }));
+}
+
 /** One round of a tool loop, as the Messages API takes it. */
 function agentParams(
   request: AgentLanguageModelRequest,
@@ -307,13 +319,7 @@ function agentParams(
     messages,
     ...(request.tools.length === 0
       ? {}
-      : {
-          tools: request.tools.map((tool): Anthropic.Tool => ({
-            name: tool.name,
-            description: tool.description,
-            input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
-          })),
-        }),
+      : { tools: toAnthropicTools(request.tools) }),
     // `none` is not a forced choice, which current models reject: it only
     // takes the tools away for a round.
     ...(request.mustAnswer && request.tools.length > 0
@@ -431,6 +437,31 @@ export async function providerAcceptsSchema(
       output_config: {
         format: { type: 'json_schema', schema: toProviderSchema(schema) },
       },
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) {
+      return { ok: false, said: `${error.status} ${error.message}` };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Probes Anthropic with one or more `ask.agent` tool definitions (`toModelTool`)
+ * at 1 max output token to verify the provider accepts the tool input schemas.
+ */
+export async function providerAcceptsTools(
+  apiKey: string,
+  model: string,
+  tools: readonly LanguageModelTool[],
+): Promise<{ ok: true } | { ok: false; said: string }> {
+  try {
+    await new Anthropic({ apiKey }).messages.create({
+      model,
+      max_tokens: 1,
+      messages: [{ role: 'user', content: 'Reply with an empty answer.' }],
+      tools: toAnthropicTools(tools),
     });
     return { ok: true };
   } catch (error) {
