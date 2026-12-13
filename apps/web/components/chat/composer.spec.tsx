@@ -3632,7 +3632,11 @@ describe("attaching a video (#3478)", () => {
       message_id: "m",
       preview_upload_url: "https://example.test/upload-preview",
       preview_storage_path: "chapters/c/chat/ch/m/preview/preview.jpg",
-      resumable: { bucket: "chat", path: "chapters/c/chat/ch/m/clip.mp4", token: "t" },
+      resumable: {
+        bucket: "chat",
+        path: "chapters/c/chat/ch/m/clip.mp4",
+        token: "t",
+      },
     }));
     mockUploadSignedUrl.mockReset();
     mockUploadSignedUrl.mockImplementation(async () => undefined);
@@ -3651,14 +3655,17 @@ describe("attaching a video (#3478)", () => {
   async function attach(file: File) {
     const user = userEvent.setup();
     const { container } = render(<Composer {...baseProps()} />);
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const input =
+      container.querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(input, file);
     return { user, container };
   }
 
   it("offers videos in the picker", () => {
     const { container } = render(<Composer {...baseProps()} />);
-    const accept = container.querySelector('input[type="file"]')!.getAttribute("accept")!;
+    const accept = container
+      .querySelector('input[type="file"]')!
+      .getAttribute("accept")!;
     expect(accept).toContain(".mp4");
     expect(accept).toContain(".mov");
     expect(accept).toContain(".webm");
@@ -3668,7 +3675,11 @@ describe("attaching a video (#3478)", () => {
     let progress: ((sent: number, total: number) => void) | undefined;
     let finish: () => void = () => {};
     mockUploadResumable.mockImplementation(
-      (_source: unknown, _target: unknown, options: { onProgress?: typeof progress }) => {
+      (
+        _source: unknown,
+        _target: unknown,
+        options: { onProgress?: typeof progress },
+      ) => {
         progress = options.onProgress;
         return new Promise<void>((resolve) => {
           finish = resolve;
@@ -3681,7 +3692,11 @@ describe("attaching a video (#3478)", () => {
     const [source, target] = mockUploadResumable.mock.calls[0]!;
     expect((source as { blob: Blob }).blob).toBe(stripped);
     expect(target).toEqual(
-      expect.objectContaining({ bucket: "chat", token: "t", contentType: "video/mp4" }),
+      expect.objectContaining({
+        bucket: "chat",
+        token: "t",
+        contentType: "video/mp4",
+      }),
     );
     expect(mockRequestUploadUrl).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -3699,12 +3714,19 @@ describe("attaching a video (#3478)", () => {
     );
 
     act(() => progress?.(50, 100));
-    expect(screen.getByTestId("staged-video-ring")).toHaveAttribute("data-progress", "50");
+    expect(screen.getByTestId("staged-video-ring")).toHaveAttribute(
+      "data-progress",
+      "50",
+    );
     expect(screen.getByText("1:15")).toBeInTheDocument();
 
     await act(async () => finish());
-    await waitFor(() => expect(screen.queryByTestId("staged-video-ring")).toBeNull());
-    expect(screen.getByRole("button", { name: "Remove clip.mp4" })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByTestId("staged-video-ring")).toBeNull(),
+    );
+    expect(
+      screen.getByRole("button", { name: "Remove clip.mp4" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("1:15")).toBeInTheDocument();
   });
 
@@ -3718,15 +3740,36 @@ describe("attaching a video (#3478)", () => {
     );
     const { user } = await attach(videoFile());
     await waitFor(() => expect(signal).toBeDefined());
-    await user.click(screen.getByRole("button", { name: "Cancel upload of clip.mp4" }));
+    await user.click(
+      screen.getByRole("button", { name: "Cancel upload of clip.mp4" }),
+    );
     expect(signal?.aborted).toBe(true);
     expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("stops the upload when the composer unmounts (a channel switch)", async () => {
+    let signal: AbortSignal | undefined;
+    mockUploadResumable.mockImplementation(
+      (_s: unknown, _t: unknown, options: { signal?: AbortSignal }) => {
+        signal = options.signal;
+        return new Promise<void>(() => {});
+      },
+    );
+    const user = userEvent.setup();
+    const { container, unmount } = render(<Composer {...baseProps()} />);
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, videoFile());
+    await waitFor(() => expect(signal).toBeDefined());
+    unmount();
+    expect(signal?.aborted).toBe(true);
   });
 
   it("refuses a video over 100 MB before preparing it", async () => {
     await attach(videoFile("big.mov", "video/quicktime", 101 * 1024 * 1024));
     expect(mockToast).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Video too large", description: "Videos can be up to 100 MB." }),
+      expect.objectContaining({
+        title: "Video too large",
+        description: "Videos can be up to 100 MB.",
+      }),
     );
     expect(mockPrepareVideo).not.toHaveBeenCalled();
     expect(mockRequestUploadUrl).not.toHaveBeenCalled();
@@ -3754,7 +3797,8 @@ describe("attaching a video (#3478)", () => {
     await waitFor(() =>
       expect(mockToast).toHaveBeenCalledWith(
         expect.objectContaining({
-          description: "Frapp couldn't remove its location data, so it wasn't sent.",
+          description:
+            "Frapp couldn't remove its location data, so it wasn't sent.",
         }),
       ),
     );

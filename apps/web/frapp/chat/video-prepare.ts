@@ -1,21 +1,22 @@
-import { MAX_VIDEO_SECONDS } from "@repo/validation";
+import { MAX_VIDEO_LENGTH_LABEL, MAX_VIDEO_SECONDS } from "@repo/validation";
+import { previewOf, thumbhashOf } from "@/lib/chat/photo-preview";
 import {
-  fitted,
-  PREVIEW_JPEG_QUALITY,
-  PREVIEW_MAX_EDGE,
-  thumbhashOf,
-} from "@/lib/chat/photo-preview";
-import { stripVideoLocation } from "./video-location";
+  assertNoLocationText,
+  sniffVideoContainer,
+  stripVideoLocation,
+} from "./video-location";
 
 /**
  * Everything the web sends with a chat video (#3478), made in the browser
  * from the picked file before any byte is uploaded:
  *
  * - the file itself, with its location and device data stripped
- *   (`stripVideoLocation`, MP4 and QuickTime; a WebM is sent as picked, as
- *   browsers write none),
+ *   (`stripVideoLocation`, MP4 and QuickTime, told apart by their bytes, never
+ *   by the name). A WebM is sent as picked, after a scan of its bytes for a
+ *   location tag refuses one converted from a phone's video; a browser's own
+ *   recording carries none,
  * - its length in whole seconds, which the API checks against 3 minutes,
- * - a first-frame poster JPEG at most {@link PREVIEW_MAX_EDGE} on its longest
+ * - a first-frame poster JPEG at most 1280 px on its longest
  *   edge, with the photo pipeline's ThumbHash, width and height, so the
  *   thread draws the video's shape and blur before anything loads.
  *
@@ -60,7 +61,7 @@ export const VIDEO_REFUSAL_COPY: Record<
   },
   "too-long": {
     title: "Video too long",
-    description: "Videos can be up to 3 minutes.",
+    description: `Videos can be up to ${MAX_VIDEO_LENGTH_LABEL}.`,
   },
   unprepared: {
     title: "Can't send this video",
@@ -68,10 +69,11 @@ export const VIDEO_REFUSAL_COPY: Record<
   },
 };
 
-/** How long a file gets to show its first frame before it's called unplayable. */
+/** How long a file gets to load its header before it's called unplayable. */
 const LOAD_TIMEOUT_MS = 15_000;
 
-const STRIPPED_TYPES = new Set(["video/mp4", "video/quicktime"]);
+/** How long the poster frame gets; a slow one only costs the poster. */
+const POSTER_TIMEOUT_MS = 5_000;
 
 function once(
   video: HTMLVideoElement,
@@ -117,21 +119,14 @@ async function posterOf(
   try {
     // A hair past 0, so a file whose first frame is black after a fade-in
     // still shows a picture, and never past the middle of a short clip.
-    const seeked = once(video, "seeked");
+    const seeked = once(video, "seeked", POSTER_TIMEOUT_MS);
     video.currentTime = Math.min(0.1, seconds / 2);
     await seeked;
-    const size = fitted(width, height, PREVIEW_MAX_EDGE);
-    const canvas = document.createElement("canvas");
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const context = canvas.getContext("2d");
-    if (!context) return { poster: null, thumbhash: null };
-    context.imageSmoothingQuality = "high";
-    context.drawImage(video, 0, 0, size.width, size.height);
-    const poster = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", PREVIEW_JPEG_QUALITY),
-    );
-    return { poster, thumbhash: thumbhashOf(canvas, size.width, size.height) };
+    const [poster, thumbhash] = await Promise.all([
+      previewOf(video, width, height),
+      Promise.resolve().then(() => thumbhashOf(video, width, height)),
+    ]);
+    return { poster, thumbhash };
   } catch {
     // A poster is best effort: the video still sends, and draws as a plain
     // tile with its length.
@@ -154,7 +149,9 @@ export async function prepareChatVideo(
   video.playsInline = true;
   video.preload = "auto";
   try {
-    const loaded = once(video, "loadeddata");
+    // `loadedmetadata`, not `loadeddata`: iPhone Safari loads no frame of a
+    // video that isn't playing, and the size and length are all this needs.
+    const loaded = once(video, "loadedmetadata");
     video.src = url;
     try {
       await loaded;
@@ -171,16 +168,22 @@ export async function prepareChatVideo(
     const seconds = Math.max(1, Math.round(duration));
     if (seconds > MAX_VIDEO_SECONDS) throw new VideoRefusedError("too-long");
 
-    const { poster, thumbhash } = await posterOf(video, width, height, duration);
+    const { poster, thumbhash } = await posterOf(
+      video,
+      width,
+      height,
+      duration,
+    );
 
     let blob: Blob = file;
-    if (STRIPPED_TYPES.has(contentType)) {
-      try {
-        blob = (await stripVideoLocation(file)).blob;
-      } catch (error) {
-        // Any failure here fails closed, a `VideoPrepareError` or not.
-        throw new VideoRefusedError("unprepared", error);
-      }
+    try {
+      const container = await sniffVideoContainer(file);
+      if (container === "isobmff") blob = (await stripVideoLocation(file)).blob;
+      else if (container === "webm") await assertNoLocationText(file);
+      else throw new Error(`unknown container for ${contentType}`);
+    } catch (error) {
+      // Any failure here fails closed, a `VideoPrepareError` or not.
+      throw new VideoRefusedError("unprepared", error);
     }
     return { blob, seconds, width, height, poster, thumbhash };
   } finally {

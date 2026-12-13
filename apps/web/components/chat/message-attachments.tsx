@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
 import { blurStyle, storedSize, usePhotoSource } from "@/lib/photo-image";
 import { formatTimer } from "@repo/formatting";
-import { MessageVideo, VideoMarks } from "./message-video";
+import { MessageVideo, UNSIZED_VIDEO_BOX, VideoMarks } from "./message-video";
 
 interface MessageAttachmentsProps {
   channelId: string;
@@ -136,7 +136,9 @@ export function MessageAttachments({
     );
   }
 
-  if (query.isError || !query.data) {
+  // A failed background re-read (a video asking for fresh URLs, offline)
+  // keeps what was read before; only a read that never landed is an error.
+  if (!query.data) {
     return (
       <p className="mt-1 text-caption text-destructive">
         {count === 1 ? "Attachment" : `${count} attachments`} couldn&apos;t be
@@ -165,7 +167,9 @@ export function MessageAttachments({
 
   // A video's length: its row's, else the message's stamp, matched by order
   // among the message's videos (both lists keep the send order).
-  const videoRows = query.data.filter((row) => isPlayableVideo(row.content_type));
+  const videoRows = query.data.filter((row) =>
+    isPlayableVideo(row.content_type),
+  );
   const secondsOf = (attachment: MessageAttachment) =>
     attachment.duration_seconds ??
     videos[videoRows.indexOf(attachment)]?.seconds ??
@@ -176,6 +180,20 @@ export function MessageAttachments({
       href={attachment.download_url}
       target="_blank"
       rel="noreferrer"
+      // The server still forces `Content-Disposition: attachment`
+      // on every signed URL (`ChatAttachmentService.listMessageAttachments`
+      // passes `forceDownload: true` — spec/behavior/chat/README.md's
+      // "trust boundary" section is explicit this is a security
+      // mitigation, not a UX one: it's what keeps a member-uploaded
+      // object whose declared MIME lied about its content from
+      // rendering as HTML). That disposition header already carries
+      // a filename of its own (the storage object's basename, not
+      // `row.filename`), so this attribute is a harmless no-op for
+      // the actual deployment shape here: a cross-origin Supabase
+      // Storage signed URL, for which browsers ignore `download`'s
+      // suggested-filename value per the HTML spec — only
+      // same-origin / `blob:` / `data:` URLs honour it. Left in case
+      // that ever changes; it costs nothing today.
       download={attachment.filename}
       className={rowClass}
     >
@@ -203,7 +221,13 @@ export function MessageAttachments({
                 seconds={secondsOf(attachment)}
                 boxStyle={photoBoxStyle}
                 frameClassName={PHOTO_FRAME_CLASS}
-                onNeedFreshUrl={() => void query.refetch()}
+                onNeedFreshUrl={async () => {
+                  const fresh = await query.refetch();
+                  return (
+                    fresh.data?.find((row) => row.id === attachment.id)
+                      ?.download_url ?? null
+                  );
+                }}
                 fallback={fileRow(attachment)}
               />
             </li>
@@ -224,45 +248,20 @@ export function MessageAttachments({
               >
                 {preview(attachment)}
               </button>
-            ) : (
+            ) : isImage ? (
+              // Where nothing hosts the viewer, a photo downloads like a
+              // file (the same forced download as `fileRow`).
               <a
                 href={attachment.download_url}
                 target="_blank"
                 rel="noreferrer"
-                // The server still forces `Content-Disposition: attachment`
-                // on every signed URL (`ChatAttachmentService.listMessageAttachments`
-                // passes `forceDownload: true` — spec/behavior/chat/README.md's
-                // "trust boundary" section is explicit this is a security
-                // mitigation, not a UX one: it's what keeps a member-uploaded
-                // object whose declared MIME lied about its content from
-                // rendering as HTML). That disposition header already carries
-                // a filename of its own (the storage object's basename, not
-                // `row.filename`), so this attribute is a harmless no-op for
-                // the actual deployment shape here: a cross-origin Supabase
-                // Storage signed URL, for which browsers ignore `download`'s
-                // suggested-filename value per the HTML spec — only
-                // same-origin / `blob:` / `data:` URLs honour it. Left in case
-                // that ever changes; it costs nothing today.
                 download={attachment.filename}
-                className={isImage ? imageClass : rowClass}
+                className={imageClass}
               >
-                {isImage ? (
-                  preview(attachment)
-                ) : (
-                  <>
-                    <AttachGlyph
-                      className="h-4 w-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{attachment.filename}</span>
-                    {attachment.byte_size != null ? (
-                      <span className="shrink-0 text-muted-foreground">
-                        {formatBytes(attachment.byte_size)}
-                      </span>
-                    ) : null}
-                  </>
-                )}
+                {preview(attachment)}
               </a>
+            ) : (
+              fileRow(attachment)
             )}
           </li>
         );
@@ -383,16 +382,19 @@ function PendingAttachments({
           <li key={`video-${index}`}>
             <span
               data-testid="attachment-video-box"
-              className={cn(PHOTO_FRAME_CLASS, "relative max-w-full bg-surface-1")}
+              className={cn(
+                PHOTO_FRAME_CLASS,
+                "relative max-w-full bg-surface-1",
+              )}
               style={{
-                ...(size
-                  ? photoBoxStyle(size)
-                  : { aspectRatio: "16 / 9", width: "320px" }),
+                ...(size ? photoBoxStyle(size) : UNSIZED_VIDEO_BOX),
                 ...blurStyle(thumbhashPlaceholderUrl(video.thumbhash)),
               }}
             >
               <VideoMarks
-                length={video.seconds != null ? formatTimer(video.seconds) : null}
+                length={
+                  video.seconds != null ? formatTimer(video.seconds) : null
+                }
               />
             </span>
           </li>

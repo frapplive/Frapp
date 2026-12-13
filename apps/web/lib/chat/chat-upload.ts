@@ -9,7 +9,11 @@ import {
 } from "@repo/validation";
 import type { PreparedVideo } from "@/frapp/chat/video-prepare";
 import { describeChatPhoto } from "./photo-preview";
-import { putPhotoWithPreview, type PutSignedFile } from "../photo-upload";
+import {
+  putPhotoWithPreview,
+  putPreviewCopy,
+  type PutSignedFile,
+} from "../photo-upload";
 
 /** The upload-URL mint: `useRequestChatUploadUrl().mutateAsync`. */
 export type MintChatUpload = (input: {
@@ -127,20 +131,13 @@ export async function uploadChatVideo({
   });
   const { storagePath } = readSignedUpload(signed);
   const resumable = readResumableUpload(signed);
-  if (!resumable) throw new Error("Upload URL response missing a resumable target.");
-  const posterTicket = prepared.poster ? readPreviewUpload(signed) : null;
-
-  const posterPath =
-    posterTicket && prepared.poster
-      ? await put({
-          signedUrl: posterTicket.signedUrl,
-          file: new File([prepared.poster], "preview.jpg", { type: "image/jpeg" }),
-          contentType: "image/jpeg",
-        }).then(
-          () => posterTicket.storagePath,
-          () => null,
-        )
-      : null;
+  if (!resumable)
+    throw new Error("Upload URL response missing a resumable target.");
+  const posterPath = await putPreviewCopy({
+    put,
+    ticket: prepared.poster ? readPreviewUpload(signed) : null,
+    preview: prepared.poster,
+  });
   signal?.throwIfAborted();
 
   await uploadResumable(

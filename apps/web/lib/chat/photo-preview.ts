@@ -118,8 +118,13 @@ export function thumbhashOf(
   }
 }
 
-async function previewOf(
-  bitmap: ImageBitmap,
+/**
+ * The preview JPEG of `source` at most {@link PREVIEW_MAX_EDGE} on its longest
+ * edge, or null when the canvas can't make one. A video's poster frame
+ * (#3478) is made by it too, so a poster and a photo's copy match.
+ */
+export async function previewOf(
+  source: CanvasImageSource,
   width: number,
   height: number,
 ): Promise<Blob | null> {
@@ -131,7 +136,7 @@ async function previewOf(
     const context = canvas.getContext("2d");
     if (!context) return null;
     context.imageSmoothingQuality = "high";
-    context.drawImage(bitmap, 0, 0, size.width, size.height);
+    context.drawImage(source, 0, 0, size.width, size.height);
     return await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, "image/jpeg", PREVIEW_JPEG_QUALITY),
     );

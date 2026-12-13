@@ -94,14 +94,28 @@ describe("readResumableUpload", () => {
       readResumableUpload({
         upload_url: "https://storage.example/put?token=t",
         storage_path: "chapters/c/chat/ch/m/clip.mp4",
-        resumable: { bucket: "chat", path: "chapters/c/chat/ch/m/clip.mp4", token: "t" },
+        resumable: {
+          bucket: "chat",
+          path: "chapters/c/chat/ch/m/clip.mp4",
+          token: "t",
+        },
       }),
-    ).toEqual({ bucket: "chat", path: "chapters/c/chat/ch/m/clip.mp4", token: "t" });
+    ).toEqual({
+      bucket: "chat",
+      path: "chapters/c/chat/ch/m/clip.mp4",
+      token: "t",
+    });
   });
 
   it("answers null for a ticket without one or with a blank field", () => {
-    expect(readResumableUpload({ upload_url: "u", storage_path: "p" })).toBeNull();
+    expect(
+      readResumableUpload({ upload_url: "u", storage_path: "p" }),
+    ).toBeNull();
     expect(readResumableUpload(null)).toBeNull();
-    expect(readResumableUpload({ resumable: { bucket: "chat", path: "p", token: "" } })).toBeNull();
+    expect(
+      readResumableUpload({
+        resumable: { bucket: "chat", path: "p", token: "" },
+      }),
+    ).toBeNull();
   });
 });

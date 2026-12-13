@@ -280,6 +280,8 @@ These cause most of the iterations, so they come first.
   `StateBlock`); no centred spinner, no generic card. (11-05, P4.3)
 - **Pending is gray text or a dim in place.** No spinner row, no "sending" line, nothing that moves the
   layout; the typing line is reserved so the chat doesn't jump. (11-06, 11-11, P4.2)
+  Changed 2026-12-07 by Paul (#3478): a video uploading in the composer's tray dims its frame and shows a
+  ring that fills with what has gone up, since a video's upload runs for minutes; the tile keeps its size.
 - **Empty states keep the real layout at zero** and put the first action where the first item would go.
   A done state or a search miss is one inline line; a card survives only for errors. Don't "customise the
   shit that was already bad" with nicer copy on the same card. Hide features a member can't use or set

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import type { MessageAttachment } from "@repo/hooks";
 import { formatTimer } from "@repo/formatting";
 import { PlayGlyph } from "./chat-glyphs";
@@ -25,9 +25,20 @@ import { blurStyle, storedSize } from "@/lib/photo-image";
  * the player keeps the URL it started with: a new one never replaces the
  * source mid-play. If playback errors (the URL expired on a paused video, or
  * the file is one this browser can't decode), it asks for fresh URLs once and
- * resumes where it was; a second error draws the file row, so the file is
- * still there to download.
+ * resumes where it was. When that read fails, brings back the same URL, or
+ * the fresh one errors too, it draws the file row, so the file is still
+ * there to download.
  */
+
+/**
+ * The box of a video with no stored size (an imported one): 16:9 at 320 px
+ * wide, the width a link card's video takes, and the same box while it loads
+ * and once loaded, so the row never jumps.
+ */
+export const UNSIZED_VIDEO_BOX: CSSProperties = {
+  aspectRatio: "16 / 9",
+  width: "320px",
+};
 export function MessageVideo({
   attachment,
   seconds,
@@ -42,38 +53,29 @@ export function MessageVideo({
   /** The photo box rule: as wide as it is at the height cap, never wider than the column. */
   boxStyle: (size: { width: number; height: number }) => CSSProperties;
   frameClassName: string;
-  /** Refetches the message's attachments, minting new signed URLs. */
-  onNeedFreshUrl: () => void;
+  /**
+   * Re-reads the message's attachments, minting new signed URLs, and
+   * answers this video's new URL, or null when the read failed.
+   */
+  onNeedFreshUrl: () => Promise<string | null>;
   /** What draws when the video can't be played here: the file row. */
   fallback: React.ReactNode;
 }) {
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
-  const retry = useRef<{ at: number; waitingFor: string } | null>(null);
-  const video = useRef<HTMLVideoElement>(null);
-
-  // A fresh URL arrived after an error: pick up where it stopped.
-  useEffect(() => {
-    const pending = retry.current;
-    if (!pending || attachment.download_url === pending.waitingFor) return;
-    setSrc(attachment.download_url);
-  }, [attachment.download_url]);
+  // Where playback stopped when it errored: set while the one retry runs.
+  const retry = useRef<{ at: number } | null>(null);
 
   if (failed) return <>{fallback}</>;
 
   const size = storedSize(attachment.width, attachment.height);
-  const style: CSSProperties = size
-    ? boxStyle(size)
-    : // An imported video has no stored size: a 16:9 box, as wide as a
-      // photo at the height cap would be.
-      { aspectRatio: "16 / 9", width: "320px" };
+  const style: CSSProperties = size ? boxStyle(size) : UNSIZED_VIDEO_BOX;
   const length = seconds != null ? formatTimer(seconds) : null;
 
   if (src) {
     return (
       <span className={cn(frameClassName, "max-w-full bg-black")} style={style}>
         <video
-          ref={video}
           src={src}
           poster={attachment.preview_url ?? undefined}
           controls
@@ -95,11 +97,12 @@ export function MessageVideo({
               setFailed(true);
               return;
             }
-            retry.current = {
-              at: event.currentTarget.currentTime,
-              waitingFor: src,
-            };
-            onNeedFreshUrl();
+            const stoppedAt = event.currentTarget.currentTime;
+            retry.current = { at: stoppedAt };
+            void onNeedFreshUrl().then((fresh) => {
+              if (!fresh || fresh === src) setFailed(true);
+              else setSrc(fresh);
+            });
           }}
         />
       </span>
@@ -109,9 +112,17 @@ export function MessageVideo({
   return (
     <button
       type="button"
-      aria-label={length ? `Play ${attachment.filename}, ${length}` : `Play ${attachment.filename}`}
+      aria-label={
+        length
+          ? `Play ${attachment.filename}, ${length}`
+          : `Play ${attachment.filename}`
+      }
       onClick={() => setSrc(attachment.download_url)}
-      className={cn(frameClassName, FOCUS_RING, "relative max-w-full bg-surface-1")}
+      className={cn(
+        frameClassName,
+        FOCUS_RING,
+        "group relative max-w-full bg-surface-1",
+      )}
       style={style}
       data-testid="message-video"
     >
@@ -143,8 +154,10 @@ export function VideoMarks({ length }: { length: string | null }) {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 flex items-center justify-center"
       >
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white">
-          <PlayGlyph className="h-5 w-5" />
+        {/* The video link card's play button (`link-preview-card.tsx`), so a
+            sent video and a YouTube link read as the same control. */}
+        <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white transition-colors group-hover:bg-black/70">
+          <PlayGlyph className="size-6" />
         </span>
       </span>
       {length ? (

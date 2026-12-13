@@ -889,9 +889,19 @@ export function Composer({
   );
   const objectUrlsRef = useRef(new Set<string>());
   const cancelledUploadsRef = useRef(new Set<string>());
+  // A video's upload runs for minutes, so leaving the channel (which
+  // remounts the composer) stops it rather than finishing an upload nobody
+  // will send (#3478).
+  const videoAbortsRef = useRef(new Set<AbortController>());
+  const unmountedRef = useRef(false);
   useEffect(() => {
     const urls = objectUrlsRef.current;
+    const aborts = videoAbortsRef.current;
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
+      for (const abort of aborts) abort.abort();
+      aborts.clear();
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
     };
@@ -1590,6 +1600,7 @@ export function Composer({
     async (file: File, contentType: string) => {
       const key = `${file.name}:${file.size}:${Math.random().toString(36).slice(2)}`;
       const abort = new AbortController();
+      videoAbortsRef.current.add(abort);
       const update = (change: (row: UploadingFile) => UploadingFile) =>
         setUploading((current) =>
           current.map((row) => (row.key === key ? change(row) : row)),
@@ -1609,7 +1620,9 @@ export function Composer({
         // Measured, its first frame drawn and its location data stripped
         // before a byte leaves the browser (#3478).
         const prepared = await prepareChatVideo(file, contentType);
-        if (cancelledUploadsRef.current.has(key)) return;
+        if (cancelledUploadsRef.current.has(key) || unmountedRef.current) {
+          return;
+        }
         const posterUrl = prepared.poster
           ? localPreviewUrl(prepared.poster)
           : null;
@@ -1645,7 +1658,17 @@ export function Composer({
         }
         setPending((current) => [...current, attachment]);
       } catch (err) {
-        if (cancelledUploadsRef.current.has(key)) return;
+        if (cancelledUploadsRef.current.has(key) || abort.signal.aborted) {
+          return;
+        }
+        // A refusal the member can't fix by trimming the video may be a
+        // file this browser or the location strip doesn't handle yet: report
+        // why, so a pattern shows up before members give up on sending.
+        if (err instanceof VideoRefusedError && err.refusal !== "too-long") {
+          Sentry.captureException(err.cause ?? err, {
+            tags: { chat_video_refused: err.refusal },
+          });
+        }
         toast(
           err instanceof VideoRefusedError
             ? { ...VIDEO_REFUSAL_COPY[err.refusal], variant: "destructive" }
@@ -1656,6 +1679,7 @@ export function Composer({
               },
         );
       } finally {
+        videoAbortsRef.current.delete(abort);
         cancelledUploadsRef.current.delete(key);
         setUploading((current) => current.filter((row) => row.key !== key));
       }
