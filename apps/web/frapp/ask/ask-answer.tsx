@@ -72,6 +72,7 @@ import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
 import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * What the member asked, in a bubble on the right in the chapter's colour
@@ -635,7 +636,8 @@ function CitationMarker({
  * name, so a long thread stays short.
  */
 function SourceChip({ number, source }: { number: number; source: AskSource }) {
-  const { name: words, when, meta } = askSourceChip(source);
+  const pointWords = usePointWords();
+  const { name: words, when, meta } = askSourceChip(source, pointWords);
   const backwork = askSourceBackworkId(source) !== null;
   return (
     <li className="fr:max-w-full fr:min-w-0">

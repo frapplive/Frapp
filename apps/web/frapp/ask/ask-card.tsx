@@ -73,6 +73,7 @@ import {
   actInvitedCountLine,
   actMissingLine,
   actPointsAction,
+  actPointsCopy,
   actPointsFromLine,
   actPointsHeadline,
   actPointsTotalLine,
@@ -111,6 +112,7 @@ import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
 import { PointsMembers, TaskFromPicker, TaskWhoPill } from "./ask-card-parts";
 import { ReportAnswerDialog } from "./report-answer-dialog";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * A request's card in Frapp Intelligence (R11Card, R15Ask states 6 and 7;
@@ -182,6 +184,7 @@ export function AskProposalCard({
   onProposal: (proposal: ActResponse) => void;
   onResolved: (resolution: AskProposalResolution) => void;
 }) {
+  const words = usePointWords();
   const eventPick = useAskEventPick(proposal, onProposal);
   if (resolution) {
     return (
@@ -219,7 +222,7 @@ export function AskProposalCard({
   }
   if (proposal.status === "no_action") {
     const labels = proposal.available_actions.flatMap((action) => {
-      const label = actActionLabel(action);
+      const label = actActionLabel(action, words);
       return label ? [label] : [];
     });
     return (
@@ -244,7 +247,7 @@ export function AskProposalCard({
   // as an answer.
   return (
     <p className="fr:m-0 fr:text-body fr:text-text">
-      {actMissingLine(proposal.missing)}
+      {actMissingLine(proposal.missing, words)}
     </p>
   );
 }
@@ -492,13 +495,14 @@ function LiveCard({
   notes: ActResponse["notes"];
   ends: AskCardEnds;
 }) {
-  const card = useAskProposalCard(suggestion, ends);
+  const words = usePointWords();
+  const card = useAskProposalCard(suggestion, ends, words);
   const { nameFor, typistLabelFor } = useMemberDisplayNames();
   // A member with no name set, or before the roster is read, reads as the
   // timeline names them; only one the read roster doesn't hold has left.
   const nameOf = (userId: string) =>
     nameFor(userId) ?? typistLabelFor(userId) ?? ACT_COPY.former_member;
-  const noteLines = askCardNoteLines(notes, nameOf);
+  const noteLines = askCardNoteLines(notes, nameOf, words);
   const [editing, setEditing] = useAskCardKept(suggestion.id, "editing", false);
   const [fieldProblem, setFieldProblem] = useState<AskCardFieldProblem>(null);
   const [flag, setFlag] = useState<AskCardFlag | null>(null);
@@ -762,6 +766,7 @@ function PointsCard({
   notes,
   nameOf,
 }: CardState) {
+  const words = usePointWords();
   const points = suggestion.points!;
   const me = useViewerUserId();
   const roster = useChapterRoster().data;
@@ -783,8 +788,8 @@ function PointsCard({
   const shownAmount = askPointsShownAmount(points, editing, amount);
   const title =
     shownAmount < 0
-      ? ACT_COPY.card_points_title_take
-      : ACT_COPY.card_points_title_give;
+      ? actPointsCopy(words).card_points_title_take
+      : actPointsCopy(words).card_points_title_give;
   const addable = (roster ?? [])
     .map((row) => row.user_id)
     .filter((id): id is string => !!id && id !== me && !targets.includes(id));
@@ -797,6 +802,7 @@ function PointsCard({
       editing,
       amount,
       reason,
+      words,
     });
     if (!read.ok) {
       if ("flag" in read) setFlag(read.flag);
@@ -821,14 +827,19 @@ function PointsCard({
       onDismiss={() => void card.dismiss()}
     >
       <div className="fr:flex fr:flex-col fr:gap-0.5">
-        <CardTitle>{actPointsHeadline(shownAmount, targets.length)}</CardTitle>
+        <CardTitle>
+          {actPointsHeadline(shownAmount, targets.length, words)}
+        </CardTitle>
         <p className="fr:m-0 fr:min-h-5 fr:text-meta fr:text-text-muted">
-          {actPointsTotalLine(shownAmount, targets.length)}
+          {actPointsTotalLine(shownAmount, targets.length, words)}
         </p>
       </div>
       {editing ? (
         <div className="fr:flex fr:flex-col fr:gap-3">
-          <Field label={ACT_COPY.field_amount} error={problemOf("amount")}>
+          <Field
+            label={actPointsCopy(words).field_amount}
+            error={problemOf("amount")}
+          >
             <TextField
               size="base"
               inputMode="numeric"
@@ -841,7 +852,7 @@ function PointsCard({
             />
             {problemOf("amount") ? null : (
               <p className="fr:mx-0 fr:mt-2 fr:mb-0 fr:text-meta fr:text-text-muted">
-                {ACT_COPY.amount_hint}
+                {actPointsCopy(words).amount_hint}
               </p>
             )}
           </Field>
@@ -888,7 +899,7 @@ function PointsCard({
       <CardFoot
         push={ACT_COPY.points_push}
         problem={card.problem}
-        action={actPointsAction(shownAmount)}
+        action={actPointsAction(shownAmount, words)}
         accepting={card.accepting}
         busy={card.busy}
         onConfirm={() => void confirm()}
@@ -920,6 +931,7 @@ function TaskCard({
   setFlag,
   notes,
 }: CardState) {
+  const words = usePointWords();
   const task = suggestion.task!;
   const whoRead = useWhoDirectory({ groups: true });
   const directory = whoRead.directory;
@@ -992,6 +1004,7 @@ function TaskCard({
       proof,
       from: fromShown,
       repeatRule: repeatsShown ? repeatRule : null,
+      words,
     });
     if (!read.ok) {
       if ("flag" in read) setFlag(read.flag);
@@ -1006,6 +1019,7 @@ function TaskCard({
       ? { ...task, recurrence_rule: repeatRule, due_date: dueDay }
       : { ...task, recurrence_rule: undefined },
     followerName(fromShown, directory),
+    words,
   );
 
   return (
@@ -1101,12 +1115,15 @@ function TaskCard({
         </FactRow>
         {editing ? (
           <>
-            <FactRow icon={Award} label={ACT_COPY.field_task_points}>
+            <FactRow
+              icon={Award}
+              label={actPointsCopy(words).field_task_points}
+            >
               <TextField
                 size="base"
                 inputMode="numeric"
                 placeholder="0"
-                aria-label={ACT_COPY.field_task_points}
+                aria-label={actPointsCopy(words).field_task_points}
                 aria-invalid={fieldProblem?.field === "taskPoints" || undefined}
                 value={taskPoints}
                 disabled={card.busy}
@@ -1198,6 +1215,7 @@ function EventCard({
   setFieldProblem,
   notes,
 }: CardState) {
+  const words = usePointWords();
   const event = suggestion.new_event!;
   const viewerId = useViewerUserId();
   const types = useEventTypes().data ?? [];
@@ -1241,7 +1259,7 @@ function EventCard({
   const colour = eventColorOf(type?.color_key);
 
   async function confirm() {
-    const read = askEventPointsEdit(event, eventPoints);
+    const read = askEventPointsEdit(event, eventPoints, words);
     if (!read.ok) {
       if ("error" in read) {
         setFieldProblem({ field: "eventPoints", error: read.error });
@@ -1360,13 +1378,13 @@ function EventCard({
             ) : null}
           </FactRow>
         ) : null}
-        <FactRow icon={Star} label={ACT_COPY.field_task_points}>
+        <FactRow icon={Star} label={actPointsCopy(words).field_task_points}>
           {needsPoints ? (
             <>
               <TextField
                 size="base"
                 inputMode="numeric"
-                aria-label={ACT_COPY.points_label}
+                aria-label={actPointsCopy(words).points_label}
                 aria-invalid={pointsProblem ? true : undefined}
                 aria-describedby={`${suggestion.id}-points-hint`}
                 value={eventPoints}
@@ -1393,6 +1411,7 @@ function EventCard({
               {actEventPointsLine(
                 event.point_value ?? 0,
                 !!event.recurrence_rule,
+                words,
               )}
               {actPointsFromLine(event.points_from) ? (
                 <span className="fr:basis-full fr:text-meta fr:text-text-muted">

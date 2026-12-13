@@ -75,6 +75,7 @@ import {
 import { useMemberPhoneReach } from "./member-phone-reach";
 import { useStandings, DEFAULT_STANDINGS_WINDOW } from "./standings";
 import { useCurrentChapter } from "./use-chapters";
+import { pointWordsOf } from "./use-point-words";
 import { useInvitedList } from "./use-invites";
 import { useMemberSearch, useMembers, type MemberProfile } from "./use-members";
 import {
@@ -143,6 +144,7 @@ export function useDirectory(input: {
   const words = memberViewVocabulary(chapter.data);
   const classWord = vocab("class", words);
   const orderWord = vocab("order", words);
+  const pointWords = pointWordsOf(chapter.data);
   const membersRead = useMembers();
   const rolesRead = useRoles();
   const tiersRead = useRoleTiers();
@@ -207,6 +209,7 @@ export function useDirectory(input: {
     classWord: keepsClasses ? orderWord : null,
     points: input.pointsOn,
     service: input.serviceOn,
+    words: pointWords,
   });
   const sort: DirectorySort = offeredSort(input.sort, sortOptions);
   // Each active's place in the whole chapter, 1 to N (#6529, decision 7):
@@ -223,7 +226,7 @@ export function useDirectory(input: {
   // a whole class as it was before every later drop too.
   const lastDrop = useRef(0);
   const metric = list === "actives" ? sortStanding(sort) : null;
-  const standings = useStandings(metric, window);
+  const standings = useStandings(metric, window, pointWords);
 
   // A line waits for the roles and the tiers (note 275); a failed tier read
   // ranks without them rather than waiting for ever.
@@ -638,6 +641,8 @@ export function useDirectory(input: {
     givableRolesFor,
     sort,
     sortOptions,
+    /** The chapter's word for points (#7551). */
+    pointWords,
     standing: metric
       ? {
           isLoading: standings.isLoading,

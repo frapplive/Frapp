@@ -8,6 +8,7 @@ import {
   useEventTypesSettings,
   type EventType,
 } from "@repo/hooks";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { CONTROL_WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -63,6 +64,7 @@ function tell(line: string) {
 export function EventTypesView() {
   const { query, types, canManage, full } = useEventTypesSettings();
   const { isOffline } = useNetwork();
+  const words = usePointWords();
   // `null` closed, "new" for New type, else the type being edited.
   const [editing, setEditing] = useState<EventType | "new" | null>(null);
 
@@ -88,7 +90,7 @@ export function EventTypesView() {
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
       <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {WORDS.line}
+        {WORDS.line(words)}
       </p>
       {canManage ? (
         <div>
@@ -112,7 +114,7 @@ export function EventTypesView() {
                 key={type.id}
                 lead={colour ? <EventDot type={colour} /> : undefined}
                 title={type.name}
-                meta={WORDS.describe(type)}
+                meta={WORDS.describe(type, words)}
                 onOpen={canManage ? () => setEditing(type) : undefined}
                 trailing={
                   canManage ? (
@@ -165,6 +167,7 @@ function EventTypeForm({
   onClose: () => void;
 }) {
   const { isOffline } = useNetwork();
+  const words = usePointWords();
   const form = useEventTypeForm({ type, types, tell });
   const [confirming, setConfirming] = useState(false);
   const unmet = isOffline ? WORDS.offline : form.unmet;
@@ -176,7 +179,7 @@ function EventTypeForm({
           {WORDS.deleteTitle(type.name)}
         </p>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {WORDS.deleteLine}
+          {WORDS.deleteLine(words)}
         </p>
         <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
           <Button variant="quiet" onClick={() => setConfirming(false)}>
@@ -219,7 +222,7 @@ function EventTypeForm({
           onChange={(event) => form.set({ name: event.target.value })}
         />
       </Field>
-      <Field label={WORDS.points}>
+      <Field label={WORDS.points(words)}>
         <NumberField
           value={form.draft.points}
           onChange={(points) => form.set({ points })}

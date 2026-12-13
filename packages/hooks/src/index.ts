@@ -247,6 +247,8 @@ export * from "./use-org-config";
 export * from "./use-own-status-at";
 export * from "./use-photo-albums";
 export * from "./use-pledge-classes";
+// The chapter's own word for a point, which every count of them reads (#7551).
+export * from "./use-point-words";
 export * from "./use-points";
 export * from "./use-query-online";
 export * from "./use-render-window";

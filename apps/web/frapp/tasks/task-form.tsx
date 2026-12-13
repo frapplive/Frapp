@@ -73,6 +73,8 @@ import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { usePointWords } from "@repo/hooks/use-point-words";
+import { pointsInputProblem } from "@repo/chat-core/points-input";
 
 type Problem = { field: TaskFormField; text: string } | null;
 
@@ -428,14 +430,20 @@ function TaskFormFrame({
   /** A one-off task starts no series on an edit. */
   repeatEditable?: boolean;
 }) {
+  const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const titleRef = useFocusFirst();
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const unmet = hold ?? taskFormUnmet(draft);
+  // A refused points field says so in the chapter's word (#7551).
   const problemOf = (field: TaskFormField) =>
-    problem?.field === field ? problem.text : null;
+    problem?.field === field
+      ? field === "points"
+        ? pointsInputProblem(words)
+        : problem.text
+      : null;
   const first =
     (draft.due
       ? taskFirstDue(
@@ -592,13 +600,13 @@ function TaskFormFrame({
       </PropertyRow>
       {givesPoints ? (
         <PropertyRow
-          label={TASK_FORM_LABELS.points}
+          label={TASK_FORM_LABELS.points(words)}
           problem={problemOf("points")}
         >
           <TextField
             size="base"
             inputMode="numeric"
-            aria-label={TASK_FORM_LABELS.points}
+            aria-label={TASK_FORM_LABELS.points(words)}
             placeholder="0"
             value={draft.pointsInput}
             onChange={(event) =>

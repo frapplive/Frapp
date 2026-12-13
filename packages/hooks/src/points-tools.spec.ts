@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { pointsCountOf } from "@repo/validation";
+import { pointWordsOf } from "./use-point-words";
 import {
   ADJUST_WORDS,
   POINTS_LEDGER_WORDS,
@@ -11,8 +13,6 @@ import {
   ledgerMemberOptions,
   ledgerTitle,
   olderLedgerCursor,
-  pointWordsOf,
-  pointsCountOf,
   proofUrlOf,
   reviewedEntries,
   reviewedEntryMeta,

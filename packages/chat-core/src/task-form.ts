@@ -18,6 +18,8 @@ import {
   tooLongRefusal,
   type RepeatDraft,
   type TaskProofKind,
+  raised,
+  type PointWords,
 } from "@repo/validation";
 import { pointsFromInput, POINTS_INPUT_PROBLEM } from "./points-input";
 
@@ -419,7 +421,8 @@ export const TASK_FORM_LABELS = {
   clearTime: "Take off the time",
   repeats: "Repeats",
   proof: "Proof",
-  points: "Points",
+  /** The chapter's word for points (#7551): "Merits". */
+  points: (words: PointWords) => raised(words.points),
   details: "Details",
   detailsPlaceholder: "Add details",
   none: "None",

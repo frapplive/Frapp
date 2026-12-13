@@ -21,10 +21,10 @@ import {
   SERVICE_HISTORY_WORDS,
   STUDY_ZONES_WORDS,
   ledgerTitle,
-  usePointWords,
   usePointsToolShown,
   type PointsToolView,
 } from "@repo/hooks/points-tools";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import type { GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";

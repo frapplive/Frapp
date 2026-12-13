@@ -50,6 +50,7 @@ import { AskAnswerCards, AskCardFold, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * How the turns on the page open what an answer points at, given once by
@@ -592,7 +593,8 @@ function CitationMarker({
  */
 function SourceChip({ number, source }: { number: number; source: AskSource }) {
   const { opens, pending, open } = useSourceOpener(source);
-  const { name: words, when, meta } = askSourceChip(source);
+  const pointWords = usePointWords();
+  const { name: words, when, meta } = askSourceChip(source, pointWords);
   const backwork = askSourceBackworkId(source) !== null;
   const label = [`Source ${number}: ${words}`, meta].filter(Boolean).join(", ");
   const face = (

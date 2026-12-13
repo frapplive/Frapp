@@ -1,4 +1,9 @@
-import { POINTS_ADJUSTMENT_MAX } from "@repo/validation";
+import {
+  DEFAULT_POINT_WORDS,
+  POINTS_ADJUSTMENT_MAX,
+  raised,
+  type PointWords,
+} from "@repo/validation";
 
 /**
  * A points field as typed, for the new app's New event and New task forms
@@ -14,5 +19,16 @@ export function pointsFromInput(input: string): number | null {
   return points <= POINTS_ADJUSTMENT_MAX ? points : null;
 }
 
-/** What a points field says when {@link pointsFromInput} refuses it. */
-export const POINTS_INPUT_PROBLEM = `Points must be a whole number, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}`;
+/**
+ * What a points field says when {@link pointsFromInput} refuses it, in the
+ * chapter's word (#7551): "Merits must be a whole number, up to 100,000".
+ */
+export function pointsInputProblem(words: PointWords): string {
+  return `${raised(words.points)} must be a whole number, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}`;
+}
+
+/**
+ * {@link pointsInputProblem} in the default words: what a form's check
+ * returns, which a screen that knows the chapter's word says in it instead.
+ */
+export const POINTS_INPUT_PROBLEM = pointsInputProblem(DEFAULT_POINT_WORDS);

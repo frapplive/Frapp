@@ -71,6 +71,8 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { usePointWords } from "@repo/hooks/use-point-words";
+import { pointsInputProblem } from "@repo/chat-core/points-input";
 
 type Problem = { field: TaskFormField; text: string } | null;
 
@@ -457,13 +459,19 @@ function TaskFormFrame({
   /** Edit's series question, drawn over the form. */
   question?: ReactNode;
 }) {
+  const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
   const [finding, setFinding] = useState(false);
   const unmet = hold ?? taskFormUnmet(draft);
+  // A refused points field says so in the chapter's word (#7551).
   const problemOf = (...fields: TaskFormField[]) =>
-    problem && fields.includes(problem.field) ? problem.text : null;
+    problem && fields.includes(problem.field)
+      ? problem.field === "points"
+        ? pointsInputProblem(words)
+        : problem.text
+      : null;
   const first =
     (draft.due
       ? taskFirstDue(
@@ -583,7 +591,7 @@ function TaskFormFrame({
           {givesPoints ? (
             <TypedRow
               numeric
-              title={TASK_FORM_LABELS.points}
+              title={TASK_FORM_LABELS.points(words)}
               placeholder="0"
               value={draft.pointsInput}
               onChange={(pointsInput) => update({ ...draft, pointsInput })}

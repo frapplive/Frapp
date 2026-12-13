@@ -18,11 +18,13 @@ import { dayDelta, parseInstantOrBareLocalNoon } from "@repo/formatting";
 import {
   findMentionSpans,
   matchMentionCandidate,
+  raised,
   roleColor,
   spacedMentionNames,
   SYSTEM_SENDER_ID,
   withoutObjectReplacement,
   type MentionCandidate,
+  type PointWords,
   type RoleColorHex,
 } from "@repo/validation";
 
@@ -192,6 +194,19 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, string> = {
   recap: "Weekly recap",
   other: "Notice",
 };
+
+/**
+ * {@link NOTIFICATION_KIND_LABEL}, with a points notice named in the
+ * chapter's own word ("Merits", #7551).
+ */
+export function notificationKindLabel(
+  kind: NotificationKind,
+  words: PointWords,
+): string {
+  return kind === "points"
+    ? raised(words.points)
+    : NOTIFICATION_KIND_LABEL[kind];
+}
 
 /** The fields of a `GET /v1/notifications` row this module reads. */
 export interface NotificationRowInput {

@@ -306,6 +306,8 @@ export * from "./photo-viewer";
 // on web and phone (#5950).
 export * from "./point-category";
 export * from "./point-history";
+// The chapter's own word for a point, which counts and labels take (#7551).
+export * from "./point-words";
 // Claiming a vacant presidency, on both apps' shells and Roles pages (#7517).
 export * from "./presidency-claim";
 export * from "./profile-copy";

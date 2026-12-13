@@ -35,6 +35,7 @@ import {
   CardType,
 } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * A task posted in a conversation (R6Cards): its title, its status once it
@@ -65,6 +66,7 @@ export function TaskCard({
   confirmed: boolean;
   kit: RowKit;
 }) {
+  const words = usePointWords();
   const now = useNow();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
@@ -121,6 +123,7 @@ export function TaskCard({
     proofKind: live && !live.completed_at ? live.proof_kind : undefined,
     // Points as they are now: an officer can change them until paid (#4512).
     points: live?.point_reward ?? payload.point_reward ?? 0,
+    words,
   });
   const word = live ? taskStatusLabel(live) : null;
 

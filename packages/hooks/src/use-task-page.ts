@@ -16,6 +16,8 @@ import {
   taskMarkDoneCheck,
   type TaskMarkDoneDraft,
   type TaskProofKind,
+  DEFAULT_POINT_WORDS,
+  type PointWords,
 } from "@repo/validation";
 import { extensionDueWords } from "./activity-rows";
 import { useMemberDisplayNames } from "./use-members";
@@ -46,6 +48,7 @@ import { extensionLines, type ExtensionLine } from "./task-more-time";
 import { taskHandedInLine } from "./task-review";
 import { useTask, useTasks, useUpdateTaskStatus } from "./use-tasks";
 import { useMyPermissions, useViewerUserId } from "./use-user";
+import { usePointWords } from "./use-point-words";
 
 /**
  * A task's page in the new look (cutover 3A8, #7007; boards R3Task,
@@ -303,14 +306,17 @@ export function taskPagePerson(
 }
 
 /** The head's quiet line, in the board's order. */
-export function taskPageMeta(parts: {
-  meeting: string | null;
-  givenBy: string | null;
-  proofKind: TaskProofKind;
-  points: number | null;
-  /** "6 people", for a member's copy of a group task. */
-  group: string | null;
-}): string | null {
+export function taskPageMeta(
+  parts: {
+    meeting: string | null;
+    givenBy: string | null;
+    proofKind: TaskProofKind;
+    points: number | null;
+    /** "6 people", for a member's copy of a group task. */
+    group: string | null;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string | null {
   const needs =
     parts.proofKind === "photo" || parts.proofKind === "link"
       ? TASK_PAGE_WORDS.needs[parts.proofKind]
@@ -320,7 +326,7 @@ export function taskPageMeta(parts: {
     parts.givenBy,
     parts.group,
     needs,
-    parts.points ? formatPointsChip(parts.points) : null,
+    parts.points ? formatPointsChip(parts.points, words) : null,
   ]
     .filter((part): part is string => !!part)
     .join(" · ");
@@ -344,6 +350,7 @@ export function markDoneProblem(
 }
 
 export function useTaskPage(taskId: string): TaskPage {
+  const words = usePointWords();
   const now = new Date(useNow());
   const read = useTask(taskId);
   const viewerId = useViewerUserId();
@@ -445,13 +452,16 @@ export function useTaskPage(taskId: string): TaskPage {
     dueUrgent:
       !task.isDone &&
       (task.isOverdue || (mine && task.fixedDeadline && !!task.dueDay)),
-    meta: taskPageMeta({
-      meeting: meeting.data?.event_name ?? null,
-      givenBy,
-      proofKind: task.proofKind,
-      points: task.pointReward,
-      group: canManage ? null : rowGroupLabel(task),
-    }),
+    meta: taskPageMeta(
+      {
+        meeting: meeting.data?.event_name ?? null,
+        givenBy,
+        proofKind: task.proofKind,
+        points: task.pointReward,
+        group: canManage ? null : rowGroupLabel(task),
+      },
+      words,
+    ),
     statusLabel: taskStatusLabel(status),
     statusTone: taskStatusTone(status),
     sentBack: sentBack
