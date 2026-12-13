@@ -1,9 +1,11 @@
 import { formatDueTimeLabel } from "@repo/formatting";
 import {
   channelLevelSource,
+  raised,
   shownNotificationCategories,
   type ChatNotificationLevel,
   type NotificationCategoryKey,
+  type PointWords,
 } from "@repo/validation";
 
 /**
@@ -106,14 +108,24 @@ export type NotificationCategoryRow = {
  */
 export function notificationCategoryRows(
   permissions: readonly string[] | null | undefined,
-  options: { only?: ReadonlySet<NotificationCategoryKey> } = {},
+  options: {
+    only?: ReadonlySet<NotificationCategoryKey>;
+    /** The chapter's word for points (#7551): "Merits you earn or lose". */
+    words?: PointWords;
+  } = {},
 ): NotificationCategoryRow[] {
   const shown = new Set(
     shownNotificationCategories(permissions).map((category) => category.key),
   );
   return CATEGORY_ROW_ORDER.filter(
     (key) => shown.has(key) && (!options.only || options.only.has(key)),
-  ).map((key) => ({ key, label: CATEGORY_ROW_LABELS[key] }));
+  ).map((key) => ({
+    key,
+    label:
+      key === "points" && options.words
+        ? `${raised(options.words.points)} you earn or lose`
+        : CATEGORY_ROW_LABELS[key],
+  }));
 }
 
 /** `HH:mm` or `HH:mm:ss` as the time field writes it: "11:00 PM". */

@@ -7,7 +7,12 @@
  * `geofences: false` while still enabling `hours` — a chapter that never
  * administers zones from the app still has members who study in them.
  */
-import { isValidZoneOutline, studyZoneRulesLine } from "@repo/validation";
+import {
+  DEFAULT_POINT_WORDS,
+  isValidZoneOutline,
+  studyZoneRulesLine,
+  type PointWords,
+} from "@repo/validation";
 import { num, records, str } from "../narrow";
 
 /** One corner of a zone's outline, as `study_geofences.coordinates` stores it. */
@@ -102,10 +107,16 @@ export function findZone(
 }
 
 /** What a zone pays, "1 point every 30 minutes · 15 minute minimum", as web says it. */
-export function zoneRewardCopy(zone: StudyZoneModel): string {
-  return studyZoneRulesLine({
-    points_per_interval: zone.pointsPerInterval,
-    minutes_per_point: zone.minutesPerPoint,
-    min_session_minutes: zone.minSessionMinutes,
-  });
+export function zoneRewardCopy(
+  zone: StudyZoneModel,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
+  return studyZoneRulesLine(
+    {
+      points_per_interval: zone.pointsPerInterval,
+      minutes_per_point: zone.minutesPerPoint,
+      min_session_minutes: zone.minSessionMinutes,
+    },
+    words,
+  );
 }

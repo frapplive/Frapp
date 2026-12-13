@@ -23,7 +23,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { AttachGlyph, ReactionGlyph, SendArrowGlyph } from "./chat-glyphs";
+import {
+  AttachGlyph,
+  PlayGlyph,
+  ReactionGlyph,
+  SendArrowGlyph,
+} from "./chat-glyphs";
 import {
   CHAT_FILE_LIMIT,
   COMPOSER_BOX_CLASS,
@@ -61,8 +66,15 @@ import * as Sentry from "@sentry/nextjs";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import {
   uploadChatFile,
+  uploadChatVideo,
   uploadFailureDescription,
 } from "@/lib/chat/chat-upload";
+import {
+  prepareChatVideo,
+  VIDEO_REFUSAL_COPY,
+  VideoRefusedError,
+} from "@/frapp/chat/video-prepare";
+import { formatTimer } from "@repo/formatting";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 // Imported, never restated. A structural copy of this shape is assignable even
 // when it is missing a field, so a hand-written `{ ok, error? }` silently erases
@@ -79,6 +91,8 @@ import {
 import {
   ASK_COPY,
   MAX_UPLOAD_LABEL,
+  MAX_VIDEO_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_LABEL,
   acceptAttribute,
   askMentionQuestion,
   inspectUploadFile,
@@ -522,10 +536,20 @@ type UploadingFile = {
   key: string;
   filename: string;
   previewUrl: string | null;
+  /**
+   * A video (#3478): its length once the browser has read it, and how much
+   * has gone up, 0 to 1, once the upload starts. Null before each is known.
+   */
+  video?: { seconds: number | null; progress: number | null };
+  /** Stops a video's upload when the member removes it from the tray. */
+  abort?: AbortController;
 };
 
+/** Every type the attach picker offers: files and photos, then videos. */
+const CHAT_ACCEPT = `${acceptAttribute("document")},${acceptAttribute("video")}`;
+
 /** An object URL for a picked image, or null where the browser has none. */
-function localPreviewUrl(file: File): string | null {
+function localPreviewUrl(file: Blob): string | null {
   if (typeof URL.createObjectURL !== "function") return null;
   try {
     return URL.createObjectURL(file);
@@ -543,30 +567,55 @@ function StagedThumbnail({
   src,
   filename,
   uploading = false,
+  video,
   removeLabel,
   onRemove,
 }: {
-  src: string;
+  /** Null for a video whose first frame isn't drawn yet, or couldn't be. */
+  src: string | null;
   filename: string;
   uploading?: boolean;
+  /**
+   * A video (#3478): its first frame with its length on the corner, and,
+   * while it uploads, a ring filling with what has gone up. Only the picture
+   * fades, so the ring reads at full strength (the owner's pick, 2026-12-07:
+   * a dim tile with a progress ring, in place of the pending rule's plain
+   * fade).
+   */
+  video?: { seconds: number | null; progress: number | null };
   removeLabel: string;
   onRemove: () => void;
 }) {
+  const label = uploading ? `${filename}, uploading` : filename;
   return (
     <li
       className={cn(
         "relative h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border bg-popover transition-opacity",
-        uploading && "opacity-45",
+        uploading && !video && "opacity-45",
       )}
       aria-busy={uploading || undefined}
     >
-      {/* A plain <img>: the src is a blob: URL, which next/image can't load. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt={uploading ? `${filename}, uploading` : filename}
-        className="h-full w-full object-cover"
-      />
+      {src ? (
+        /* A plain <img>: the src is a blob: URL, which next/image can't load. */
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={src}
+          alt={label}
+          className={cn(
+            "h-full w-full object-cover transition-opacity",
+            uploading && video && "opacity-45",
+          )}
+        />
+      ) : (
+        <span role="img" aria-label={label} className="block h-full w-full" />
+      )}
+      {video ? (
+        <StagedVideoMarks
+          seconds={video.seconds}
+          progress={uploading ? video.progress : null}
+          uploading={uploading}
+        />
+      ) : null}
       <button
         type="button"
         aria-label={removeLabel}
@@ -577,6 +626,73 @@ function StagedThumbnail({
         <span aria-hidden="true">×</span>
       </button>
     </li>
+  );
+}
+
+/**
+ * What sits over a staged video's frame: a ring while it uploads (empty
+ * until the browser has read the file, then filling), a play mark once it's
+ * up, and its length in the corner once known.
+ */
+function StagedVideoMarks({
+  seconds,
+  progress,
+  uploading,
+}: {
+  seconds: number | null;
+  progress: number | null;
+  uploading: boolean;
+}) {
+  const radius = 9;
+  const circumference = 2 * Math.PI * radius;
+  const filled = Math.min(1, Math.max(0, progress ?? 0));
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 flex items-center justify-center"
+      >
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white">
+          {uploading ? (
+            <svg
+              viewBox="0 0 24 24"
+              className="h-6 w-6 -rotate-90"
+              data-testid="staged-video-ring"
+              data-progress={Math.round(filled * 100)}
+            >
+              <circle
+                cx="12"
+                cy="12"
+                r={radius}
+                fill="none"
+                stroke="currentColor"
+                strokeOpacity={0.3}
+                strokeWidth={2.5}
+              />
+              <circle
+                cx="12"
+                cy="12"
+                r={radius}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={circumference * (1 - filled)}
+                className="transition-[stroke-dashoffset] duration-200"
+              />
+            </svg>
+          ) : (
+            <PlayGlyph className="h-3.5 w-3.5" />
+          )}
+        </span>
+      </span>
+      {seconds != null ? (
+        <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded-sm bg-black/55 px-1 text-caption font-medium tabular-nums text-white">
+          {formatTimer(seconds)}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -773,9 +889,19 @@ export function Composer({
   );
   const objectUrlsRef = useRef(new Set<string>());
   const cancelledUploadsRef = useRef(new Set<string>());
+  // A video's upload runs for minutes, so leaving the channel (which
+  // remounts the composer) stops it rather than finishing an upload nobody
+  // will send (#3478).
+  const videoAbortsRef = useRef(new Set<AbortController>());
+  const unmountedRef = useRef(false);
   useEffect(() => {
     const urls = objectUrlsRef.current;
+    const aborts = videoAbortsRef.current;
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
+      for (const abort of aborts) abort.abort();
+      aborts.clear();
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
     };
@@ -1470,6 +1596,97 @@ export function Composer({
     [channelId, requestUploadUrl, toast, uploadSignedUrl],
   );
 
+  const uploadVideo = useCallback(
+    async (file: File, contentType: string) => {
+      const key = `${file.name}:${file.size}:${Math.random().toString(36).slice(2)}`;
+      const abort = new AbortController();
+      videoAbortsRef.current.add(abort);
+      const update = (change: (row: UploadingFile) => UploadingFile) =>
+        setUploading((current) =>
+          current.map((row) => (row.key === key ? change(row) : row)),
+        );
+      uploadsStartedRef.current += 1;
+      setUploading((current) => [
+        ...current,
+        {
+          key,
+          filename: file.name,
+          previewUrl: null,
+          video: { seconds: null, progress: null },
+          abort,
+        },
+      ]);
+      try {
+        // Measured, its first frame drawn and its location data stripped
+        // before a byte leaves the browser (#3478).
+        const prepared = await prepareChatVideo(file, contentType);
+        if (cancelledUploadsRef.current.has(key) || unmountedRef.current) {
+          return;
+        }
+        const posterUrl = prepared.poster
+          ? localPreviewUrl(prepared.poster)
+          : null;
+        if (posterUrl) objectUrlsRef.current.add(posterUrl);
+        update((row) => ({
+          ...row,
+          previewUrl: posterUrl,
+          video: { seconds: prepared.seconds, progress: 0 },
+        }));
+        const attachment = await uploadChatVideo({
+          file,
+          prepared,
+          contentType,
+          channelId,
+          mint: requestUploadUrl.mutateAsync,
+          put: uploadSignedUrl.mutateAsync,
+          supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+          signal: abort.signal,
+          onProgress: (sent, total) =>
+            update((row) => ({
+              ...row,
+              video: {
+                seconds: row.video?.seconds ?? prepared.seconds,
+                progress: total > 0 ? sent / total : 0,
+              },
+            })),
+        });
+        if (cancelledUploadsRef.current.has(key)) return;
+        if (posterUrl) {
+          setPreviews((current) =>
+            new Map(current).set(attachment.storagePath, posterUrl),
+          );
+        }
+        setPending((current) => [...current, attachment]);
+      } catch (err) {
+        if (cancelledUploadsRef.current.has(key) || abort.signal.aborted) {
+          return;
+        }
+        // A refusal the member can't fix by trimming the video may be a
+        // file this browser or the location strip doesn't handle yet: report
+        // why, so a pattern shows up before members give up on sending.
+        if (err instanceof VideoRefusedError && err.refusal !== "too-long") {
+          Sentry.captureException(err.cause ?? err, {
+            tags: { chat_video_refused: err.refusal },
+          });
+        }
+        toast(
+          err instanceof VideoRefusedError
+            ? { ...VIDEO_REFUSAL_COPY[err.refusal], variant: "destructive" }
+            : {
+                title: "Couldn't upload video",
+                description: uploadFailureDescription(err),
+                variant: "destructive",
+              },
+        );
+      } finally {
+        videoAbortsRef.current.delete(abort);
+        cancelledUploadsRef.current.delete(key);
+        setUploading((current) => current.filter((row) => row.key !== key));
+      }
+    },
+    [channelId, requestUploadUrl, toast, uploadSignedUrl],
+  );
+
   const stagedCount = pending.length + uploading.length;
 
   // The + menu (#3865): what it offers, what it greys and why.
@@ -1524,26 +1741,45 @@ export function Composer({
     (files: File[]) => {
       if (files.length === 0) return;
       const room = Math.max(0, CHAT_FILE_LIMIT - stagedCount);
-      let refused: "size" | "type" | null = null;
+      let refused: "size" | "video-size" | "type" | null = null;
       let taken = 0;
       for (const file of files) {
-        const inspected = inspectUploadFile("document", file);
+        // A video (#3478) has its own kind and its own 100 MB ceiling.
+        const asVideo = inspectUploadFile(
+          "video",
+          file,
+          MAX_VIDEO_UPLOAD_BYTES,
+        );
+        if (!asVideo.ok && asVideo.reason === "size") {
+          refused ??= "video-size";
+          continue;
+        }
+        const inspected = asVideo.ok
+          ? asVideo
+          : inspectUploadFile("document", file);
         if (!inspected.ok) {
           refused ??= inspected.reason === "size" ? "size" : "type";
           continue;
         }
         if (taken >= room) continue;
         taken += 1;
-        void uploadOne(file, inspected.contentType);
+        if (asVideo.ok) void uploadVideo(file, asVideo.contentType);
+        else void uploadOne(file, inspected.contentType);
       }
       if (refused) {
         toast({
           title:
-            refused === "size" ? "File too large" : "File type not allowed",
+            refused === "type"
+              ? "File type not allowed"
+              : refused === "video-size"
+                ? "Video too large"
+                : "File too large",
           description:
-            refused === "size"
-              ? `Attachments can be up to ${MAX_UPLOAD_LABEL}.`
-              : "Chat accepts PDFs, Office files, text, CSV, and common images (no SVG).",
+            refused === "type"
+              ? "Chat takes photos, videos (MP4, MOV, WebM), PDFs, Office files, text and CSV. No SVG."
+              : refused === "video-size"
+                ? `Videos can be up to ${MAX_VIDEO_UPLOAD_LABEL}.`
+                : `Photos and files can be up to ${MAX_UPLOAD_LABEL}.`,
           variant: "destructive",
         });
       } else if (files.length > room) {
@@ -1556,7 +1792,7 @@ export function Composer({
         });
       }
     },
-    [stagedCount, toast, uploadOne],
+    [stagedCount, toast, uploadOne, uploadVideo],
   );
   useLayoutEffect(() => {
     attachFilesRef.current = attachFiles;
@@ -1603,6 +1839,7 @@ export function Composer({
     cancelledUploadsRef.current.add(key);
     setUploading((current) => {
       const row = current.find((entry) => entry.key === key);
+      row?.abort?.abort();
       if (row?.previewUrl) {
         URL.revokeObjectURL(row.previewUrl);
         objectUrlsRef.current.delete(row.previewUrl);
@@ -1860,12 +2097,16 @@ export function Composer({
               aria-label={`${stagedCount} file${stagedCount === 1 ? "" : "s"} attached`}
             >
               {pending.map((attachment) => {
-                const preview = previews.get(attachment.storagePath);
-                return preview ? (
+                const preview = previews.get(attachment.storagePath) ?? null;
+                const seconds = attachment.durationSeconds ?? null;
+                return preview || seconds != null ? (
                   <StagedThumbnail
                     key={attachment.storagePath}
                     src={preview}
                     filename={attachment.filename}
+                    video={
+                      seconds != null ? { seconds, progress: null } : undefined
+                    }
                     removeLabel={`Remove ${attachment.filename}`}
                     onRemove={() => removePending(attachment.storagePath)}
                   />
@@ -1879,11 +2120,12 @@ export function Composer({
                 );
               })}
               {uploading.map((file) =>
-                file.previewUrl ? (
+                file.previewUrl || file.video ? (
                   <StagedThumbnail
                     key={file.key}
                     src={file.previewUrl}
                     filename={file.filename}
+                    video={file.video}
                     uploading
                     removeLabel={`Cancel upload of ${file.filename}`}
                     onRemove={() => cancelUpload(file.key)}
@@ -1954,7 +2196,7 @@ export function Composer({
               <input
                 ref={fileInput}
                 type="file"
-                accept={acceptAttribute("document")}
+                accept={CHAT_ACCEPT}
                 multiple
                 className="sr-only"
                 onChange={(event) => void handleAttach(event)}

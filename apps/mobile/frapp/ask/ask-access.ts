@@ -3,6 +3,7 @@ import { useAskStatus } from "@repo/hooks";
 import type { AskAccess } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { useAuthSession } from "@/lib/auth-session";
+import { useRolePreview } from "@/lib/role-preview-store";
 
 /**
  * Who has Frapp Intelligence on the phone's new Ask page (3E5, #7366), and
@@ -10,8 +11,9 @@ import { useAuthSession } from "@/lib/auth-session";
  *
  * **Who has it** is the server's answer, read the way both apps read it
  * (`useAiSurfaces`): the server has AI, the president has it on, and the
- * member holds `ai:use`. A council has none yet (#5933). The phone has no
- * viewing-as-a-role, so web's preview rule has nothing to read here.
+ * member holds `ai:use`. A council has none yet (#5933). An officer viewing
+ * the chapter as a role doesn't either, as on web: asking is a POST, which
+ * the preview refuses (#7552).
  *
  * **The one conversation** is already held once above both trees, by
  * `AskConversationHost` (`lib/ask/ask-conversation.tsx`), so the thread is
@@ -19,7 +21,9 @@ import { useAuthSession } from "@/lib/auth-session";
  * adds no second provider.
  */
 export function useAskAccess(): AskAccess {
-  const access = useAiSurfaces().askAccess;
+  const previewing = useRolePreview() !== null;
+  const surfaces = useAiSurfaces().askAccess;
+  const access: AskAccess = previewing ? "no" : surfaces;
   // Read whether answers are being saved as soon as Ask is known, so the
   // saved line is in place when the page opens, not under the field after
   // the first question could already have gone.

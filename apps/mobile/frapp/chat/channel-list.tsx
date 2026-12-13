@@ -348,12 +348,16 @@ export function ChannelList({
           }
           entries={menus.sectionEntriesFor(section.key)}
         />
-        {rows.length > 0 ? <Group>{rows}</Group> : null}
+        {rows.length > 0 ? <Group look="bare">{rows}</Group> : null}
       </View>,
     );
   }
   if (unreadOnly && flat.length > 0) {
-    blocks.push(<Group key="unread-rows">{flat}</Group>);
+    blocks.push(
+      <Group key="unread-rows" look="bare">
+        {flat}
+      </Group>,
+    );
   }
 
   return (

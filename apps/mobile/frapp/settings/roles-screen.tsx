@@ -8,6 +8,7 @@ import {
   memberCountLabel,
   outsideTiersFootnote,
   outsideTiersHeading,
+  PRESIDENCY_CLAIM_WORDS,
   ROLE_NAME_MAX_LENGTH,
   ROLE_TIER_NAME_MAX_LENGTH,
   SELF_ASSIGNABLE_SECTION_CAPTION,
@@ -26,6 +27,7 @@ import {
   useRolesPageData,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
+import { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import { type TieredRole } from "@repo/hooks/role-tiers";
 import { roleRowValue } from "@repo/hooks/roles-view-model";
 import {
@@ -71,7 +73,8 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  * (`apps/web/frapp/settings/roles-page.tsx`): a group per tier with Add
  * role, its Permissions row and its roles with who holds them, a long tier
  * folding under "4 more"; Add a tier; the roles outside the tiers and
- * Non-chapter business; then Groups and Transfer presidency. A tier, a
+ * Non-chapter business; then Groups and Transfer presidency. While the
+ * presidency is vacant it opens on who can claim it. A tier, a
  * role, Groups and Transfer presidency are screens of their own
  * (`view=tier|role|groups|transfer`, `item=<id>`).
  *
@@ -168,6 +171,7 @@ function Overview({ data }: { data: RolesPageData }) {
 
   return (
     <View style={rolesStyles.groups}>
+      <PresidencyStatus />
       {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
         <View key={tier.id}>
           <SectionHeader
@@ -385,6 +389,22 @@ export function GroupsScreen() {
         </View>
       )}
     </Screen>
+  );
+}
+
+/**
+ * While the presidency is vacant (#7517), as web's `PresidencyStatus`: who
+ * can claim it, or that nobody can, and a failed read apart from both. The
+ * claim is the shell's pill (`frapp/shell/status-pills.tsx`).
+ */
+function PresidencyStatus() {
+  const { line } = usePresidencyClaim();
+  if (line === null) return null;
+  return (
+    <View>
+      <SectionHeader title={PRESIDENCY_CLAIM_WORDS.title} />
+      <Footnote>{line}</Footnote>
+    </View>
   );
 }
 

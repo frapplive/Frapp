@@ -37,6 +37,15 @@ const state = vi.hoisted(() => ({
   target: null as unknown,
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@repo/hooks/channel-meeting", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/channel-meeting")>()),
   useShowsInOptions: () => [
@@ -122,6 +131,7 @@ beforeEach(() => {
   state.createEvent.mockClear();
   state.updateEvent.mockClear();
   state.createTask.mockClear();
+  pointWords.current = { point: "point", points: "points" };
 });
 afterEach(cleanup);
 
@@ -350,5 +360,26 @@ describe("Find a time instead", () => {
     expect(
       screen.queryByRole("button", { name: EVENT_FORM_LABELS.findTime }),
     ).toBeNull();
+  });
+});
+
+describe("the chapter's word for points (#7551)", () => {
+  it("names Points for coming in the chapter's word, and refuses in it", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    const user = userEvent.setup();
+    render(<NewEventPane onClose={vi.fn()} onCreated={vi.fn()} />);
+    const field = screen.getByRole("textbox", { name: "Merits for coming" });
+    expect(screen.queryByText("Points for coming")).toBeNull();
+    await user.type(
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
+      "Alumni dinner",
+    );
+    await user.clear(field);
+    await user.type(field, "lots");
+    await user.click(main(EVENT_FORM_LABELS.create));
+    expect(
+      await screen.findByText(/^Merits must be a whole number/),
+    ).toBeDefined();
+    expect(state.createEvent).not.toHaveBeenCalled();
   });
 });

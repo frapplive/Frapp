@@ -24,11 +24,11 @@ import {
   useNotifications,
 } from "@repo/hooks";
 import {
-  NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
   groupNotificationsBySource,
   notificationChatTarget,
   notificationBadgeLook,
+  notificationKindLabel,
   notificationLook,
   notificationNoticeGlyph,
   notificationTarget,
@@ -72,6 +72,7 @@ import {
   CHAT_REPORTS_HOME,
   oldSettingsWebPath,
 } from "@repo/hooks/settings-old-links";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {
@@ -273,6 +274,7 @@ const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
  * (R10Bell's Approve and Decline), which needs the backend brief (B0).
  */
 export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
+  const words = usePointWords();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>("all");
   const notifications = useNotifications();
@@ -345,7 +347,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           const content = (
             <>
               <span className="fr:sr-only">
-                {`${NOTIFICATION_KIND_LABEL[look.kind]}, `}
+                {`${notificationKindLabel(look.kind, words)}, `}
               </span>
               <span className="fr:flex fr:w-2 fr:shrink-0 fr:justify-center fr:pt-3.5">
                 {unread ? <UnreadDot /> : null}
@@ -401,7 +403,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
               onClick={() => openEntry(entry)}
               aria-label={[
                 unread ? NOTIFICATIONS_WORDS.unread : null,
-                NOTIFICATION_KIND_LABEL[look.kind],
+                notificationKindLabel(look.kind, words),
                 title,
                 row.body,
                 when?.time,

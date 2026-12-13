@@ -36,6 +36,7 @@ import {
 } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 import { openBodyLink } from "./open-link";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /** Faces of who checked in, before the count says the rest. */
 const FACES_SHOWN = 3;
@@ -62,6 +63,7 @@ export function EventCard({
   payload: EventPayload;
   kit: RowKit;
 }) {
+  const words = usePointWords();
   const now = useNow();
   const requiredOf = useRequiredOfViewer();
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
@@ -80,7 +82,7 @@ export function EventCard({
   const roster = useAttendance(seesRoster && !gone ? payload.event_id : "");
   const there = checkedInUserIds(roster.data);
   const event = liveEventCard(payload, gone ? null : current);
-  const facts = eventCardFacts(event, new Date(now));
+  const facts = eventCardFacts(event, new Date(now), words);
 
   return (
     <CardShell stripe={eventTypeColorKeyOrNull(type?.color_key) ?? "plain"}>

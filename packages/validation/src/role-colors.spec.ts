@@ -389,6 +389,11 @@ describe("commitRoleColorHex", () => {
     expect(commitRoleColorHex("blue", null)).toBe("invalid");
   });
 
+  it("does nothing for an empty field, with or without a color", () => {
+    expect(commitRoleColorHex("", null)).toBeNull();
+    expect(commitRoleColorHex("  ", "#10B981")).toBeNull();
+  });
+
   it("makes the pick, even when it adjusts to the color already shown", () => {
     const shown = pickRoleColor("#FF0000")!.hex;
     const pick = commitRoleColorHex("#FF0000", shown);

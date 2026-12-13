@@ -1,4 +1,5 @@
 import { POINTS_ADJUSTMENT_MAX } from "./field-limits";
+import { DEFAULT_POINT_WORDS, pointWord, type PointWords } from "./point-words";
 import {
   EVENT_ALL_DAY_LABEL,
   EVENT_TENTATIVE_LABEL,
@@ -103,14 +104,17 @@ export function eventTypeFromForm(
 }
 
 /** `"10 points · Required"`: what picking a type sets, in its menu row. */
-export function describeEventTypeSets(type: {
-  point_value: number;
-  is_mandatory: boolean;
-}): string {
+export function describeEventTypeSets(
+  type: {
+    point_value: number;
+    is_mandatory: boolean;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   const points =
     type.point_value === 0
-      ? "No points"
-      : `${type.point_value} ${type.point_value === 1 ? "point" : "points"}`;
+      ? `No ${words.points}`
+      : `${type.point_value} ${pointWord(type.point_value, words)}`;
   return type.is_mandatory ? `${points} · Required` : points;
 }
 

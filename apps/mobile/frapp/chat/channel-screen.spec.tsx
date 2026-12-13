@@ -465,7 +465,7 @@ import {
   JUMP_SEEKING_COPY,
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
-import { color, radius } from "@/frapp/theme";
+import { color, radius, space } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -624,6 +624,42 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  it("floats its glass header and composer over the list, which keeps their room at its ends (#7834)", async () => {
+    await draw();
+    const byTestId = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      )[0]!;
+    const header = byTestId("conversation-header");
+    const foot = byTestId("conversation-foot");
+    // The header is the capsule: its glass, holding the way back.
+    expect(
+      header.findAll(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "glass",
+      ),
+    ).toHaveLength(1);
+    expect(
+      foot.findAll((node) => (node.type as unknown) === "TextInput"),
+    ).toHaveLength(1);
+    await act(async () => {
+      header.props.onLayout({ nativeEvent: { layout: { height: 100 } } });
+      foot.props.onLayout({ nativeEvent: { layout: { height: 90 } } });
+    });
+    const list = tree!.root.findAll(
+      (node) =>
+        node.props.inverted === true && node.props.contentContainerStyle,
+    )[0]!;
+    const padded = Object.assign(
+      {},
+      ...[list.props.contentContainerStyle].flat(Infinity).filter(Boolean),
+    ) as { paddingTop?: number; paddingBottom?: number };
+    // Flipped, as the list is: its top is the foot, the composer's room.
+    expect(padded.paddingTop).toBe(90);
+    // The head: the header's height and the gap under the capsule.
+    expect(padded.paddingBottom).toBe(space[2] + 100 + space[2]);
+  });
 
   describe("a card's answers", () => {
     const POLL = {
@@ -2193,25 +2229,36 @@ describe("a channel on the phone", () => {
       expect(colourOf(DAY)).toBe(color.textFaint);
     });
 
-    it("sits behind the messages only: under the list, not the composer", async () => {
+    it("sits behind the messages, which run under the floating composer (#7834)", async () => {
       state.background = { ch1: { paint: "midnight", photo_url: null } };
       await draw();
       const [drawn] = behind("chat-background-midnight");
       expect(drawn).toBeDefined();
-      // The view that holds it holds the messages and nothing else: the
-      // composer is that view's sibling, so the background can't reach
-      // under it.
+      // The composer floats in the conversation's foot, over the messages
+      // and their background: the background is never inside the foot, and
+      // it is drawn before it, so it stays behind.
+      const [foot] = tree!.root.findAll(
+        (each) => each.props.testID === "conversation-foot",
+      );
+      expect(foot).toBeDefined();
+      expect(
+        foot!.findAll((each) => (each.type as unknown) === "TextInput"),
+      ).toHaveLength(1);
+      expect(
+        foot!.findAll(
+          (each) => each.props.testID === "chat-background-midnight",
+        ),
+      ).toHaveLength(0);
       let holder = drawn!.parent;
-      while (holder && (holder.type as unknown) !== "View") {
+      while (holder && !holder.findAll((each) => each === foot).length) {
         holder = holder.parent;
       }
       expect(screenText({ root: holder } as never)).toContain("Count me in");
-      expect(
-        holder!.findAll((each) => (each.type as unknown) === "TextInput"),
-      ).toHaveLength(0);
-      expect(
-        tree!.root.findAll((each) => (each.type as unknown) === "TextInput"),
-      ).toHaveLength(1);
+      const order = holder!.findAll(
+        (each) =>
+          each === foot || each.props.testID === "chat-background-midnight",
+      );
+      expect(order[0]?.props.testID).toBe("chat-background-midnight");
     });
 
     it("keeps faint words faint over it: the paints are dim enough (#6971)", async () => {
@@ -2730,7 +2777,13 @@ describe("a channel on the phone", () => {
       await draw({ resume: true });
       expect(state.scrolledTo).toEqual(["m1"]);
       // `viewPosition: 1` is the top of the screen on the inverted list.
-      expect(state.placements).toEqual([{ viewPosition: 1, animated: false }]);
+      // At the top of what shows: under the glass header, not behind it
+      // (#7834).
+      expect(state.placements).toEqual([
+        { viewPosition: 1, animated: false, viewOffset: expect.any(Number) },
+      ]);
+      const [placed] = state.placements as { viewOffset: number }[];
+      expect(placed!.viewOffset).toBeLessThan(0);
     });
 
     it("opens at the place rather than on the New line", async () => {

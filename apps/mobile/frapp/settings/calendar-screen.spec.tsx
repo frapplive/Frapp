@@ -11,6 +11,15 @@ const state = vi.hoisted(() => ({
   offline: false,
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -102,6 +111,7 @@ describe("the phone's Chapter › Calendar", () => {
     state.types = [SOCIAL];
     state.failed = false;
     state.offline = false;
+    pointWords.current = { point: "point", points: "points" };
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -153,6 +163,20 @@ describe("the phone's Chapter › Calendar", () => {
     const said = screenText(tree!);
     expect(said).toContain("Social");
     expect(said).toContain("5 points");
+  });
+
+  it("says each type's points in the chapter's word, one and many (#7551)", async () => {
+    pointWords.current = { point: "merit", points: "merits" };
+    state.types = [
+      SOCIAL,
+      { ...SOCIAL, id: "t3", name: "Study", point_value: 1 },
+    ];
+    await draw(<CalendarEventTypesScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("5 merits");
+    expect(said).toContain("1 merit");
+    expect(said).toContain("fills in its merits and attendance");
+    expect(said).not.toContain("points");
   });
 
   it("edits a type from its row and saves it", async () => {

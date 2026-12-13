@@ -30,6 +30,15 @@ const answered = (data: unknown) => ({
   refetch: vi.fn(),
 });
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("./use-events", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./use-events")>()),
   useEvents: () => answered(reads.events),

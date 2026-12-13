@@ -60,3 +60,25 @@ export function readPreviewUpload(
       }
     : null;
 }
+
+/**
+ * The resumable half of a chat video's upload ticket (#3478): the bucket,
+ * object path and token for Storage's resumable route, which survives a
+ * dropped connection. Null when the API minted none (any file but a video).
+ */
+export function readResumableUpload(
+  signed: unknown,
+): { bucket: string; path: string; token: string } | null {
+  if (!signed || typeof signed !== "object") return null;
+  const resumable = (signed as Record<string, unknown>).resumable;
+  if (!resumable || typeof resumable !== "object") return null;
+  const rec = resumable as Record<string, unknown>;
+  return typeof rec.bucket === "string" &&
+    rec.bucket.length > 0 &&
+    typeof rec.path === "string" &&
+    rec.path.length > 0 &&
+    typeof rec.token === "string" &&
+    rec.token.length > 0
+    ? { bucket: rec.bucket, path: rec.path, token: rec.token }
+    : null;
+}

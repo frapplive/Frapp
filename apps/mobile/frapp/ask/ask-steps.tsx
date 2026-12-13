@@ -12,6 +12,7 @@ import {
 import { color, opacity, space, text } from "../theme";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * One symbol per kind of read, the phone's names for web's
@@ -51,10 +52,11 @@ export function AskSteps({
 }: {
   turn: AskThinkingTurn & { steps?: readonly AskWorkStep[] | undefined };
 }) {
+  const pointWords = usePointWords();
   const [open, setOpen] = useState(false);
   const line = askThinkingLine(turn);
   if (!line) return null;
-  const rows = askReadRows(turn.steps ?? []);
+  const rows = askReadRows(turn.steps ?? [], pointWords);
   const words = (
     <>
       {line.thinking ? (

@@ -24,6 +24,7 @@ import { HoverWord } from "../ui/hover-word";
 import { toast } from "../ui/toast";
 import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * An answer's sources (R11Answer): the numbered marker after each cited
@@ -167,7 +168,8 @@ export function SourceChip({
   number: number;
   source: AskSource;
 }) {
-  const { name: words, when, meta } = askSourceChip(source);
+  const pointWords = usePointWords();
+  const { name: words, when, meta } = askSourceChip(source, pointWords);
   const backwork = askSourceBackworkId(source) !== null;
   return (
     <li className="fr:max-w-full fr:min-w-0">

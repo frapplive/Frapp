@@ -340,6 +340,17 @@ describe("points wording (#4135)", () => {
     expect(formatPoints(0)).toBe("0 points");
     expect(formatPointsChip(5)).toBe("+5 pts");
   });
+
+  it("writes the chapter's own word, singular for 1 (#7551)", () => {
+    const merits = { point: "merit", points: "merits" };
+    expect(formatPoints(1, merits)).toBe("1 merit");
+    expect(formatPoints(4, merits)).toBe("4 merits");
+    expect(formatPointsChip(3, merits)).toBe("+3 merits");
+    expect(formatPointsChip(1, merits)).toBe("+1 merit");
+    expect(formatPointsChip(3, { point: "point", points: "points" })).toBe(
+      "+3 pts",
+    );
+  });
 });
 
 describe("isDueOverdue (#4133)", () => {

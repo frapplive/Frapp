@@ -93,6 +93,8 @@ export * from "./own-custom-fields";
 export * from "./pay-errors";
 export * from "./permission-preview";
 export * from "./pledge-class-roster";
+// Claiming a vacant presidency from either app's shell (#7517).
+export * from "./presidency-claim";
 export * from "./profile-stats";
 export * from "./put-signed-upload";
 export * from "./read-cursor";
@@ -109,6 +111,7 @@ export * from "./resources-browse";
 export * from "./resources-changed";
 export * from "./resources-minutes";
 export * from "./resources-view";
+export * from "./role-preview";
 export * from "./roles-page";
 export * from "./rush-bids";
 export * from "./rush-card";
@@ -246,6 +249,8 @@ export * from "./use-org-config";
 export * from "./use-own-status-at";
 export * from "./use-photo-albums";
 export * from "./use-pledge-classes";
+// The chapter's own word for a point, which every count of them reads (#7551).
+export * from "./use-point-words";
 export * from "./use-points";
 export * from "./use-query-online";
 export * from "./use-render-window";

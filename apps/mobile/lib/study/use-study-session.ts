@@ -13,7 +13,7 @@ import {
   useStudyHeartbeat,
   useStudySessions,
 } from "@repo/hooks";
-import { can, isModuleEnabled } from "@repo/validation";
+import { can, isModuleEnabled, type PointWords } from "@repo/validation";
 import { statusOf } from "@repo/api-sdk";
 import {
   isActiveSessionConflict,
@@ -168,16 +168,23 @@ export type StudySessionOptions = {
    * while Study isn't shown: no GPS reads for a card nobody sees.
    */
   watchProximity?: boolean;
+  /**
+   * The chapter's word for points (#7551), for the notice a session's end
+   * leaves; the new Frapp passes it, today's Study screen keeps "points".
+   */
+  words?: PointWords;
 };
 
 export function useStudySession(
   sheets: StudySheets,
-  { watchProximity = true }: StudySessionOptions = {},
+  { watchProximity = true, words }: StudySessionOptions = {},
 ) {
   /** The screen's sheet callbacks, readable without re-creating the handlers. */
   const sheetsRef = useRef(sheets);
+  const wordsRef = useRef(words);
   useEffect(() => {
     sheetsRef.current = sheets;
+    wordsRef.current = words;
   });
 
   const chapterQuery = useCurrentChapter();
@@ -601,7 +608,11 @@ export function useStudySession(
       // that payload can sit stale for as long as the app stays foregrounded.
       if (!hoursEnabledRef.current) void apiRef.current.refetchChapter();
 
-      const settled = settleIfEnded(response, sessionIdRef.current);
+      const settled = settleIfEnded(
+        response,
+        sessionIdRef.current,
+        wordsRef.current,
+      );
       if (settled.ended) {
         appliedSeqRef.current = seq;
         setSession(null);

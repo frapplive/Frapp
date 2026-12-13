@@ -46,6 +46,11 @@ vi.mock("react-native", async () => {
   return reactNativeStub;
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+// The source chip names points in the chapter's word (#7551).
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => ({ point: "point", points: "points" }),
+  pointWordsOf: () => ({ point: "point", points: "points" }),
+}));
 vi.mock("./open-link", () => ({
   openBodyLink: (href: string) => data.opened.push(href),
 }));

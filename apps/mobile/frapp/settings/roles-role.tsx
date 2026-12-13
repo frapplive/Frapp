@@ -1,7 +1,21 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
 import { useRouter } from "expo-router";
-import { useChapterRoleColors, useIsPermissionHidden } from "@repo/hooks";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { hsvToHex, type Hsv } from "@repo/color";
+import {
+  useActiveChapterId,
+  useChapterRoleColors,
+  useIsPermissionHidden,
+} from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -22,12 +36,18 @@ import {
   useRoleView,
 } from "@repo/hooks/use-role-view";
 import {
+  ROLE_COLOR_HUE_STOPS,
+  ROLE_COLOR_PICKER_COPY,
   ROLE_NAME_MAX_LENGTH,
+  ROLE_PREVIEW_WORDS,
   isActiveRole,
   roleColorLabel,
   roleColorOrNull,
 } from "@repo/validation";
-import { color, size, space } from "../theme";
+import { rolePreviewStore } from "@/lib/role-preview-store";
+import { HOME_PATH, settingsPageRoute } from "../shell/places";
+import { color, radius, scrollbar, size, space, text } from "../theme";
+import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
 import { Picker, PickerPill } from "../ui/picker";
@@ -59,7 +79,9 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * Members and Can be @mentioned, each saved the moment it changes, then
  * its permissions, each with On or Off and a sheet of three answers (the
  * same as the tier, On, Off). One set apart from its tier wears the
- * chapter's colour on its value and says "Set for this role".
+ * chapter's colour on its value and says "Set for this role". View as
+ * <role> sits where web's does, and the phone's preview runs as web's
+ * (`lib/role-preview-store.ts`, the bar in `frapp/shell/role-preview-bar.tsx`).
  */
 export function RoleScreen({ roleId }: { roleId: string | undefined }) {
   const data = useRolesPageData();
@@ -198,6 +220,9 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
             />
           )}
         </Group>
+        {view.viewAs ? (
+          <ViewAsRow role={role} permissions={view.viewAs} />
+        ) : null}
         {view.tier && !view.wildcard ? (
           <OverrideList
             role={role}
@@ -251,7 +276,51 @@ function TierPicker({
   );
 }
 
-/** Color, as web's: No color, the thirty swatches, the chapter's own. */
+/**
+ * View as <role>, as web's: starts the preview with Exit coming back to
+ * this role's screen, then goes down to Chat, where every member lands.
+ */
+function ViewAsRow({
+  role,
+  permissions,
+}: {
+  role: TieredRole;
+  permissions: readonly string[];
+}) {
+  const router = useRouter();
+  const chapterId = useActiveChapterId();
+  return (
+    <Group>
+      <Row
+        size="compact"
+        lead={<Symbol name="viewAs" size="small" tint={color.textMuted} />}
+        title={ROLE_PREVIEW_WORDS.viewAs(role.name)}
+        meta={ROLE_PREVIEW_WORDS.viewAsLine}
+        onOpen={() => {
+          if (!chapterId) return;
+          rolePreviewStore.start({
+            chapterId,
+            roleId: role.id,
+            roleName: role.name,
+            permissions,
+            returnTo: settingsPageRoute(
+              { id: "roles" },
+              { view: "role", item: role.id },
+            ),
+          });
+          router.dismissTo(HOME_PATH);
+        }}
+      />
+    </Group>
+  );
+}
+
+/**
+ * Color, as web's: No color and Custom, the thirty swatches, the chapter's
+ * own. A swatch applies on the tap and closes the sheet; Custom applies
+ * once, when the sheet closes, however many drags it took
+ * (`useRoleColorPicker`).
+ */
 function ColorPicker({
   value,
   disabled,
@@ -261,11 +330,8 @@ function ColorPicker({
   disabled: boolean;
   onPick: (next: string | null) => void;
 }) {
-  const { open, setOpen, swatches, pick, same } = useRoleColorPicker(
-    value,
-    onPick,
-    useChapterRoleColors(),
-  );
+  const picker = useRoleColorPicker(value, onPick, useChapterRoleColors());
+  const { open, setOpen, swatches, pick, same, shown, custom } = picker;
   return (
     <>
       <PickerPill
@@ -282,7 +348,11 @@ function ColorPicker({
         onClose={() => setOpen(false)}
         title={ROLES_PAGE_WORDS.color}
       >
-        <View style={styles.colors}>
+        <ScrollView
+          indicatorStyle={scrollbar.indicatorOnPhone}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.colors}
+        >
           <Group>
             <Row
               size="compact"
@@ -293,11 +363,36 @@ function ColorPicker({
                   tint={color.textMuted}
                 />
               }
-              title={roleColorLabel(null)}
-              current={value === null}
+              title={ROLE_COLOR_PICKER_COPY.none}
+              current={shown === null}
               onOpen={() => pick(null)}
             />
+            <Row
+              size="compact"
+              lead={
+                picker.customPressed ? (
+                  <ColorDot hex={shown} />
+                ) : (
+                  <Symbol
+                    name="customTint"
+                    size="small"
+                    tint={color.textMuted}
+                  />
+                )
+              }
+              title={ROLE_COLOR_PICKER_COPY.custom}
+              current={picker.customPressed}
+              trailing={
+                <Symbol
+                  name={custom.open ? "expand" : "open"}
+                  size="small"
+                  tint={color.textFaint}
+                />
+              }
+              onOpen={custom.toggle}
+            />
           </Group>
+          {custom.open ? <CustomColor custom={custom} /> : null}
           <View style={styles.grid} accessibilityRole="radiogroup">
             {swatches.map((swatch) => (
               <Pressable
@@ -314,9 +409,187 @@ function ColorPicker({
               />
             ))}
           </View>
-        </View>
+        </ScrollView>
       </Sheet>
     </>
+  );
+}
+
+type CustomState = ReturnType<typeof useRoleColorPicker>["custom"];
+
+/**
+ * A square's or a bar's thumb, in the colour it sits on, centred on its
+ * point: a box of no size at the point, holding the thumb in its middle.
+ */
+function Thumb({
+  hex,
+  at,
+}: {
+  hex: string;
+  /** The point; a bar's thumb spans its height (`top` and `bottom` 0). */
+  at: { left: number; top: number; bottom?: number; height?: number };
+}) {
+  return (
+    <View pointerEvents="none" style={[styles.thumbAt, at]}>
+      <View style={[styles.thumb, { backgroundColor: hex }]} />
+    </View>
+  );
+}
+
+/** The square's two ends: no saturation at full brightness, and no brightness. */
+const SQUARE_LIGHT = hsvToHex({ h: 0, s: 0, v: 1 });
+const SQUARE_DARK = hsvToHex({ h: 0, s: 0, v: 0 });
+/** The square's shape, as web's (`fr:aspect-3/2`). */
+const SQUARE_ASPECT = 3 / 2;
+
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+
+/**
+ * Custom on the phone, as web's: the square and the bar follow a finger,
+ * and the hex field takes its text on Done or on leaving it. The line under
+ * the field says when the colour was made lighter or moved off red or gold.
+ */
+function CustomColor({ custom }: { custom: CustomState }) {
+  const { hsv, move } = custom;
+  const [width, setWidth] = useState(0);
+  const height = width / SQUARE_ASPECT;
+  const pure = hsvToHex({ h: hsv.h, s: 1, v: 1 });
+  const percent = (n: number) => Math.round(n * 100);
+  const onLayout = (event: LayoutChangeEvent) =>
+    setWidth(event.nativeEvent.layout.width);
+  const squareAt = (x: number, y: number): Hsv => ({
+    ...hsv,
+    s: clamp(x / Math.max(width, 1)),
+    v: 1 - clamp(y / Math.max(height, 1)),
+  });
+  const hueAt = (x: number): Hsv => ({
+    ...hsv,
+    h: Math.min(clamp(x / Math.max(width, 1)) * 360, 359),
+  });
+  // JS-thread callbacks: the colour is React state. `minDistance(0)` takes
+  // a tap as well as a drag.
+  const squarePan = Gesture.Pan()
+    .runOnJS(true)
+    .minDistance(0)
+    .onBegin((event) => move(squareAt(event.x, event.y)))
+    .onUpdate((event) => move(squareAt(event.x, event.y)));
+  const huePan = Gesture.Pan()
+    .runOnJS(true)
+    .minDistance(0)
+    .onBegin((event) => move(hueAt(event.x)))
+    .onUpdate((event) => move(hueAt(event.x)));
+  const step = (change: Partial<Hsv>) => move({ ...hsv, ...change });
+  // Where the thumbs sit: saturation across and brightness up the square,
+  // the hue along the bar.
+  const squareX = hsv.s * width;
+  const squareY = (1 - hsv.v) * height;
+  const hueX = (hsv.h / 360) * width;
+
+  return (
+    <View style={styles.custom} onLayout={onLayout}>
+      <GestureDetector gesture={squarePan}>
+        <View
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={ROLE_COLOR_PICKER_COPY.square}
+          accessibilityValue={{
+            text: `Saturation ${percent(hsv.s)}%, brightness ${percent(hsv.v)}%`,
+          }}
+          accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+          onAccessibilityAction={(event) =>
+            step({
+              v: clamp(
+                hsv.v +
+                  (event.nativeEvent.actionName === "increment" ? 0.1 : -0.1),
+              ),
+            })
+          }
+          style={styles.square}
+        >
+          {width > 0 ? (
+            <Svg width={width} height={height}>
+              <Defs>
+                <LinearGradient id="sat" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor={SQUARE_LIGHT} />
+                  <Stop offset="1" stopColor={pure} />
+                </LinearGradient>
+                <LinearGradient id="val" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor={SQUARE_DARK} stopOpacity="0" />
+                  <Stop offset="1" stopColor={SQUARE_DARK} stopOpacity="1" />
+                </LinearGradient>
+              </Defs>
+              <Rect width={width} height={height} fill="url(#sat)" />
+              <Rect width={width} height={height} fill="url(#val)" />
+            </Svg>
+          ) : null}
+          <Thumb
+            hex={hsvToHex(hsv)}
+            at={{ left: squareX, top: squareY, height: 0 }}
+          />
+        </View>
+      </GestureDetector>
+      <GestureDetector gesture={huePan}>
+        <View
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={ROLE_COLOR_PICKER_COPY.hue}
+          accessibilityValue={{ text: `${Math.round(hsv.h)} degrees` }}
+          accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+          onAccessibilityAction={(event) =>
+            step({
+              h:
+                (hsv.h +
+                  (event.nativeEvent.actionName === "increment" ? 10 : -10) +
+                  360) %
+                360,
+            })
+          }
+          style={styles.hueTouch}
+        >
+          {width > 0 ? (
+            <Svg width={width} height={space[3]}>
+              <Defs>
+                <LinearGradient id="hue" x1="0" y1="0" x2="1" y2="0">
+                  {ROLE_COLOR_HUE_STOPS.map((h) => (
+                    <Stop
+                      key={h}
+                      offset={String(h / 360)}
+                      stopColor={hsvToHex({ h, s: 1, v: 1 })}
+                    />
+                  ))}
+                </LinearGradient>
+              </Defs>
+              <Rect
+                width={width}
+                height={space[3]}
+                rx={space[3] / 2}
+                fill="url(#hue)"
+              />
+            </Svg>
+          ) : null}
+          <Thumb hex={pure} at={{ left: hueX, top: 0, bottom: 0 }} />
+        </View>
+      </GestureDetector>
+      <Field
+        label={ROLE_COLOR_PICKER_COPY.hex}
+        error={custom.hexInvalid ? custom.note : null}
+      >
+        <TextField
+          value={custom.hexText}
+          onChangeText={custom.setHexText}
+          onSubmitEditing={custom.commitHex}
+          onBlur={custom.commitHex}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          returnKeyType="done"
+        />
+      </Field>
+      {!custom.hexInvalid && custom.note ? (
+        <Text accessibilityLiveRegion="polite" style={styles.note}>
+          {custom.note}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
@@ -448,6 +721,29 @@ function OwnSwitches({
 
 const styles = StyleSheet.create({
   colors: { gap: space[4], paddingHorizontal: size.screenInset },
+  custom: { gap: space[3] },
+  square: {
+    width: "100%",
+    aspectRatio: SQUARE_ASPECT,
+    // The thumb sits over the edge at the ends, as web's does.
+    overflow: "visible",
+  },
+  hueTouch: { height: size.touch, justifyContent: "center" },
+  thumbAt: {
+    position: "absolute",
+    width: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  thumb: {
+    width: size.icon,
+    height: size.icon,
+    borderRadius: radius.full,
+    borderWidth: 2,
+    borderColor: color.text,
+  },
+  note: { ...text("small"), color: color.textMuted },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: space[3] },
   swatch: {
     width: size.control,
