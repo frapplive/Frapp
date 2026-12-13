@@ -192,6 +192,7 @@ export * from "./invite-paste";
 export * from "./invite-token";
 // The join flow's words, web and the phone (Cutover 4.2, #6560).
 export * from "./join-words";
+export * from "./found-words";
 export * from "./last-year";
 export * from "./legal";
 // The words and date labels the minutes screens share on web and mobile.
