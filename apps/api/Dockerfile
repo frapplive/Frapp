@@ -1,7 +1,7 @@
 # Build context: repo root (run: docker build -f apps/api/Dockerfile .)
 #
 # Stage 1: Install ALL dependencies (dev included, needed for build)
-FROM node:24-alpine AS deps
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
@@ -15,7 +15,7 @@ COPY packages/typescript-config/package.json ./packages/typescript-config/
 RUN npm ci --workspace=apps/api --workspace=packages/validation --workspace=packages/org-archetypes --workspace=packages/chapter-theme --workspace=packages/color --workspace=packages/formatting --workspace=packages/observability --workspace=packages/typescript-config --include-workspace-root
 
 # Stage 2: Compile TypeScript
-FROM node:24-alpine AS builder
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS builder
 WORKDIR /app
 COPY --from=deps /app/ ./
 COPY packages/typescript-config/ ./packages/typescript-config/
@@ -83,7 +83,7 @@ ARG DEPLOYED_GIT_COMMIT
 RUN --mount=type=secret,id=sentry_auth_token node apps/api/dist/infrastructure/observability/upload-sentry-sourcemaps.js
 
 # Stage 3: Production-only dependencies (clean install, no dev deps)
-FROM node:24-alpine AS prod-deps
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json ./apps/api/
@@ -113,7 +113,7 @@ RUN npm ci --omit=dev --workspace=apps/api --workspace=packages/validation --wor
        packages/observability/node_modules
 
 # Stage 4: Minimal production image
-FROM node:24-alpine AS runner
+FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runner
 WORKDIR /app
 RUN addgroup -S frapp && adduser -S frapp -G frapp
 
