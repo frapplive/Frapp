@@ -232,10 +232,10 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.report.mockResolvedValue({ already_reported: false });
   });
 
-  // Resources reads both (3C13, #7305): `type=minutes` stands in Minutes and
-  // `new=1` opens Upload; `new=minutes` stays on today's page
-  // (`LEGACY_ADDRESS_VALUES`, held by `preview.spec.ts`).
-  it("starts New minutes and Upload at the addresses Resources and today's page read", () => {
+  // Resources reads both: `new=1` opens Upload (3C13, #7305), and
+  // `type=minutes&new=minutes` opens New minutes over the Minutes folder
+  // (#7713).
+  it("starts New minutes and Upload at the addresses Resources reads", () => {
     state.access = "no";
     state.permissions = ["meetings:record", "chapter_docs:upload"];
     render(<AskPage />);
