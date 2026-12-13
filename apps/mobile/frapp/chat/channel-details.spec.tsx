@@ -19,6 +19,14 @@ const state = vi.hoisted(() => ({
   accessNames: [] as unknown[],
   namesAsked: [] as boolean[],
   update: vi.fn(),
+  /** The channel's background, as `useChatBackground` selects it. */
+  background: undefined as
+    | undefined
+    | { background: string; source: string; photo_url: null; paint: string },
+  saveBackground: vi.fn(),
+  setBackground: vi.fn(),
+  requestPhotoUrl: vi.fn(),
+  setLock: vi.fn(),
 }));
 
 // The picker's list draws its rows here, as a phone does.
@@ -61,6 +69,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useDeleteChannel: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
+  useChatBackground: () => ({ data: state.background }),
+  useChapterChatBackground: () => ({
+    data: { background: "gold-glow", holiday_season: false },
+  }),
+  useSetChannelBackground: () => ({ mutateAsync: state.setBackground }),
+  useRequestChatBackgroundPhotoUrl: () => ({
+    mutateAsync: state.requestPhotoUrl,
+  }),
+  useSetChannelDisplayLock: () => ({ mutate: state.setLock, isPending: false }),
+}));
+vi.mock("@/lib/chat/chat-background-photo", () => ({
+  saveChatBackgroundPick: (...args: unknown[]) => state.saveBackground(...args),
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: false }),
 }));
 vi.mock("expo-router", () => ({
   router: { push: vi.fn(), dismissTo: vi.fn() },
@@ -73,6 +96,8 @@ import {
   FOLLOW_MY_SETTING_LABEL,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { getLockedChannels, setChannelLocked } from "@repo/chat-core/density";
+import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import { ChannelDetails } from "@/frapp/chat/channel-details";
 import type { ScreenChannel } from "@/frapp/chat/screen-channel";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -108,6 +133,16 @@ describe("a channel's details on the phone", () => {
     state.accessNames = [];
     state.namesAsked = [];
     state.update = vi.fn().mockResolvedValue({});
+    state.background = {
+      background: "gold-glow",
+      source: "chapter",
+      photo_url: null,
+      paint: "gold-glow",
+    };
+    state.saveBackground = vi.fn().mockResolvedValue({ status: "saved" });
+    state.setBackground = vi.fn().mockResolvedValue({});
+    state.requestPhotoUrl = vi.fn().mockResolvedValue({});
+    state.setLock = vi.fn();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -115,11 +150,15 @@ describe("a channel's details on the phone", () => {
     vi.useRealTimers();
   });
 
-  const draw = async (channel: ScreenChannel = CHANNEL, canManage = false) => {
+  const draw = async (
+    channel: ScreenChannel = CHANNEL,
+    canManage = false,
+    look: { canLockDisplay?: boolean; canSetBackground?: boolean } = {},
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ChannelDetails channel={channel} canManage={canManage} />
+          <ChannelDetails channel={channel} canManage={canManage} {...look} />
         </FrappUi>,
       );
     });
@@ -277,5 +316,110 @@ describe("a channel's details on the phone", () => {
     expect(screenText(tree!).split("\n")[0]).toBe(
       SIDE_PANE_WORDS.notifications,
     );
+  });
+
+  describe("how the channel looks (#7590)", () => {
+    afterEach(() => {
+      resetChatDensityForTests();
+      setChannelLocked("c1", false);
+    });
+
+    it("sets this channel's display on this phone, as web's details", async () => {
+      await draw();
+      expect(screenText(tree!)).toContain(
+        "Applies to this channel on this phone.",
+      );
+      act(() => pressable("Display, Your default (Cozy)").props.onPress());
+      act(() => pressable("Compact here").props.onPress());
+      expect(pressable("Display, Compact here")).toBeTruthy();
+    });
+
+    it("can't be picked in an Always-formal channel, and says why", async () => {
+      setChannelLocked("c1", true);
+      await draw();
+      expect(pressable("Display, Always formal").props.disabled).toBe(true);
+      expect(screenText(tree!)).toContain("Always formal: everyone sees");
+    });
+
+    it("offers Always formal only to whoever may set it, and saves it", async () => {
+      await draw();
+      expect(tree!.root.findAllByType(Switch)).toHaveLength(1);
+      act(() => tree?.unmount());
+      await draw(CHANNEL, false, { canLockDisplay: true });
+      const always = tree!.root
+        .findAllByType(Switch)
+        .find((node) => node.props.accessibilityLabel === "Always formal");
+      act(() => always!.props.onValueChange(true));
+      expect(state.setLock).toHaveBeenCalledWith(
+        { id: "c1", locked: true },
+        expect.anything(),
+      );
+      const [, handlers] = state.setLock.mock.calls[0] as [
+        unknown,
+        { onSuccess: () => void },
+      ];
+      handlers.onSuccess();
+      expect(getLockedChannels().has("c1")).toBe(true);
+    });
+
+    it("sets the channel's own background through the phone's save", async () => {
+      await draw();
+      expect(labelled("Background, Chapter default (Gold glow)")).toHaveLength(
+        0,
+      );
+      act(() => tree?.unmount());
+      await draw(CHANNEL, false, { canSetBackground: true });
+      act(() =>
+        pressable("Background, Chapter default (Gold glow)").props.onPress(),
+      );
+      await act(async () => pressable("Photo").props.onPress());
+      expect(state.saveBackground).toHaveBeenCalledWith(
+        "photo",
+        expect.objectContaining({
+          requestPhotoUrl: expect.any(Function),
+          save: expect.any(Function),
+        }),
+      );
+      const [, deps] = state.saveBackground.mock.calls[0] as [
+        unknown,
+        {
+          requestPhotoUrl: (args: object) => Promise<unknown>;
+          save: (args: object) => Promise<unknown>;
+        },
+      ];
+      await deps.requestPhotoUrl({
+        filename: "a.jpg",
+        contentType: "image/jpeg",
+      });
+      expect(state.requestPhotoUrl).toHaveBeenCalledWith({
+        scope: "channel",
+        filename: "a.jpg",
+        contentType: "image/jpeg",
+      });
+      await deps.save({ background: "photo", storagePath: "p/a.jpg" });
+      expect(state.setBackground).toHaveBeenCalledWith({
+        channelId: "c1",
+        background: "photo",
+        storagePath: "p/a.jpg",
+      });
+    });
+
+    it("follows the chapter default again with null", async () => {
+      state.background = {
+        background: "midnight",
+        source: "channel",
+        photo_url: null,
+        paint: "midnight",
+      };
+      await draw(CHANNEL, false, { canSetBackground: true });
+      act(() => pressable("Background, Midnight").props.onPress());
+      await act(async () =>
+        pressable("Chapter default (Gold glow)").props.onPress(),
+      );
+      expect(state.saveBackground).toHaveBeenCalledWith(
+        null,
+        expect.anything(),
+      );
+    });
   });
 });

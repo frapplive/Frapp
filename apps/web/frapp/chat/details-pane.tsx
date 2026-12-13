@@ -1,10 +1,15 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
+  CHANNEL_LOOK_WORDS,
+  CHAPTER_PROFILE_WORDS,
   DELETE_CHANNEL_LABEL,
+  channelBackgroundPicker,
+  channelDisplayPicker,
+  chatBackgroundErrorCopy,
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
@@ -14,12 +19,17 @@ import {
   useChannelAlbumRow,
   useChannelDetailsEdit,
   useChannelMembers,
+  useChapterChatBackground,
+  useChatBackground,
   useMemberDisplayNames,
   useNotificationLevel,
+  useSetChannelBackground,
+  useSetChannelDisplayLock,
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
 } from "@repo/hooks";
+import { setChannelLocked } from "@repo/chat-core/density";
 import {
   takesChannelAccessLists,
   type ChannelAccessQuestion,
@@ -27,9 +37,18 @@ import {
 import {
   CHANNEL_SETTINGS_COPY,
   SIDE_PANE_WORDS,
+  acceptAttribute,
   channelAlbumLine,
+  inspectUploadFile,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import {
+  setChannelDensity,
+  useChannelDensityOverride,
+  useChannelDisplayLocked,
+  useChatDensity,
+} from "@/lib/chat/chat-density";
+import { useNetwork } from "@/lib/providers/network-provider";
 import { SavedField } from "../settings/saved-field";
 import { Button } from "../ui/button";
 import { EmojiText } from "../ui/emoji";
@@ -76,6 +95,8 @@ const SECTION_CLASS =
 export function DetailsPane({
   channel,
   canManage,
+  canLockDisplay = false,
+  canSetBackground = false,
   onSeeMembers,
   onSeePinned,
   onClose,
@@ -84,6 +105,10 @@ export function DetailsPane({
   channel: ChatChannel;
   /** `channels:manage`: may change the channel here. */
   canManage: boolean;
+  /** May set Always formal (`canSetChannelDisplayLock`). */
+  canLockDisplay?: boolean;
+  /** May set the channel's own background (`canSetChannelBackground`). */
+  canSetBackground?: boolean;
   /** Opens Members in this pane's place. */
   onSeeMembers: () => void;
   /** Opens the pinned messages in this pane's place. */
@@ -237,6 +262,8 @@ export function DetailsPane({
                 onCheckedChange={(pinned) => setPinned({ channelId, pinned })}
               />
             </div>
+            <DisplayRows channelId={channelId} canLock={canLockDisplay} />
+            {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
           </Group>
 
           <h2 className={SECTION_CLASS}>{SIDE_PANE_WORDS.theChannel}</h2>
@@ -446,6 +473,159 @@ function ChannelSettingsGroup({
         </SettingRow>
       </Group>
     </>
+  );
+}
+
+/**
+ * Display (#3787): this channel's density on this browser, then Always
+ * formal for whoever may set it. In an Always-formal channel the pick is
+ * shown but can't be made, and says why.
+ */
+function DisplayRows({
+  channelId,
+  canLock,
+}: {
+  channelId: string;
+  canLock: boolean;
+}) {
+  const fallback = useChatDensity();
+  const override = useChannelDensityOverride(channelId);
+  const locked = useChannelDisplayLocked(channelId);
+  const display = channelDisplayPicker({
+    fallback,
+    override,
+    locked,
+    here: "web",
+  });
+  return (
+    <>
+      <SettingRow title={CHANNEL_LOOK_WORDS.display} meta={display.meta}>
+        <Picker<string>
+          size="chip"
+          align="end"
+          label={CHANNEL_LOOK_WORDS.display}
+          disabled={display.disabled}
+          value={display.value}
+          placeholder={CHANNEL_LOOK_WORDS.alwaysFormal}
+          options={display.options}
+          onChange={(next) => setChannelDensity(channelId, display.saved(next))}
+        />
+      </SettingRow>
+      {canLock ? (
+        <AlwaysFormalRow channelId={channelId} locked={locked} />
+      ) : null}
+    </>
+  );
+}
+
+/** Always formal (#3787), for the channel's creator or an officer. */
+function AlwaysFormalRow({
+  channelId,
+  locked,
+}: {
+  channelId: string;
+  locked: boolean;
+}) {
+  const setLock = useSetChannelDisplayLock();
+  return (
+    <SettingRow
+      title={CHANNEL_LOOK_WORDS.alwaysFormal}
+      meta={CHANNEL_LOOK_WORDS.alwaysFormalLine}
+    >
+      <Switch
+        label={CHANNEL_LOOK_WORDS.alwaysFormal}
+        checked={locked}
+        disabled={setLock.isPending}
+        onCheckedChange={(next) =>
+          setLock.mutate(
+            { id: channelId, locked: next },
+            {
+              onSuccess: () => setChannelLocked(channelId, next),
+              onError: () =>
+                toast({ line: CHANNEL_LOOK_WORDS.alwaysFormalFailed }),
+            },
+          )
+        }
+      />
+    </SettingRow>
+  );
+}
+
+/**
+ * Background (#4031): the channel's own, or the chapter default, for
+ * whoever manages channels. A pick saves at once; Photo asks for one first
+ * and uploads it. A save that fails says why and the pick goes back.
+ */
+function BackgroundRow({ channelId }: { channelId: string }) {
+  const read = useChatBackground(channelId);
+  const chapterDefault = useChapterChatBackground();
+  const set = useSetChannelBackground();
+  const { isOffline } = useNetwork();
+  const input = useRef<HTMLInputElement | null>(null);
+  const [picking, setPicking] = useState<string | null>(null);
+  const picker = channelBackgroundPicker({
+    channel: read.data,
+    chapterDefault: chapterDefault.data,
+    now: new Date(),
+  });
+  const save = (
+    value: string,
+    photo?: { body: Blob; filename: string; contentType: string },
+  ) => {
+    setPicking(value);
+    set
+      .mutateAsync({ channelId, background: picker.saved(value), photo })
+      .catch((error: unknown) =>
+        toast({ line: chatBackgroundErrorCopy(error) }),
+      )
+      .finally(() => setPicking(null));
+  };
+  return (
+    <SettingRow
+      title={CHANNEL_LOOK_WORDS.background}
+      meta={CHANNEL_LOOK_WORDS.backgroundLine}
+    >
+      <Picker<string>
+        size="chip"
+        align="end"
+        label={CHANNEL_LOOK_WORDS.background}
+        disabled={isOffline || set.isPending || picker.value === null}
+        value={picking ?? picker.value}
+        placeholder={CHANNEL_LOOK_WORDS.background}
+        options={picker.options}
+        onChange={(next) => {
+          if (next === "photo") input.current?.click();
+          else save(next);
+        }}
+      />
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={acceptAttribute("image")}
+        aria-label={CHAPTER_PROFILE_WORDS.photo}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          const inspected = inspectUploadFile("image", file);
+          if (!inspected.ok) {
+            toast({
+              line:
+                inspected.reason === "size"
+                  ? CHAPTER_PROFILE_WORDS.photoTooLarge
+                  : CHAPTER_PROFILE_WORDS.photoWrongType,
+            });
+            return;
+          }
+          save("photo", {
+            body: file,
+            filename: file.name,
+            contentType: inspected.contentType,
+          });
+        }}
+      />
+    </SettingRow>
   );
 }
 

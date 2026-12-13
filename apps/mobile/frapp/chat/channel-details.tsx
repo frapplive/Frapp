@@ -3,7 +3,10 @@ import { router } from "expo-router";
 import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import {
   CHANNEL_EDIT_WORDS,
+  CHANNEL_LOOK_WORDS,
   DELETE_CHANNEL_LABEL,
+  channelBackgroundPicker,
+  channelDisplayPicker,
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
@@ -11,7 +14,12 @@ import {
   useChannelAccessNames,
   useChannelAlbumRow,
   useChannelDetailsEdit,
+  useChapterChatBackground,
+  useChatBackground,
   useNotificationLevel,
+  useRequestChatBackgroundPhotoUrl,
+  useSetChannelBackground,
+  useSetChannelDisplayLock,
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
@@ -27,6 +35,15 @@ import {
   channelAlbumLine,
   type ChannelNotificationPick,
 } from "@repo/validation";
+import { setChannelLocked } from "@repo/chat-core/density";
+import { saveChatBackgroundPick } from "@/lib/chat/chat-background-photo";
+import {
+  setChannelDensity,
+  useChannelDensityOverride,
+  useChannelDisplayLocked,
+  useChatDensity,
+} from "@/lib/chat/chat-density";
+import { useConnection } from "@/lib/connection/use-connection";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { emojiText } from "../ui/emoji";
@@ -67,10 +84,16 @@ import type { ScreenChannel } from "./screen-channel";
 export function ChannelDetails({
   channel,
   canManage,
+  canLockDisplay = false,
+  canSetBackground = false,
 }: {
   channel: ScreenChannel;
   /** `channels:manage`: may change the channel here. */
   canManage: boolean;
+  /** May set Always formal (`canSetChannelDisplayLock`). */
+  canLockDisplay?: boolean;
+  /** May set the channel's own background (`canSetChannelBackground`). */
+  canSetBackground?: boolean;
 }) {
   const channelId = channel.id;
   // The audit log is Frapp's own: read here, never changed (#3909).
@@ -233,6 +256,8 @@ export function ChannelDetails({
             />
           }
         />
+        <DisplayRows channelId={channelId} canLock={canLockDisplay} />
+        {canSetBackground ? <BackgroundRow channelId={channelId} /> : null}
       </Group>
 
       <View>
@@ -394,6 +419,142 @@ function ChannelSettingsGroup({
         />
       </Group>
     </View>
+  );
+}
+
+/**
+ * Display (#3787): this channel's density on this phone, then Always formal
+ * for whoever may set it, as web's details pane. In an Always-formal
+ * channel the pick is shown but can't be made, and says why.
+ */
+function DisplayRows({
+  channelId,
+  canLock,
+}: {
+  channelId: string;
+  canLock: boolean;
+}) {
+  const fallback = useChatDensity();
+  const override = useChannelDensityOverride(channelId);
+  const locked = useChannelDisplayLocked(channelId);
+  const display = channelDisplayPicker({
+    fallback,
+    override,
+    locked,
+    here: "phone",
+  });
+  return (
+    <>
+      <Row
+        size="large"
+        title={CHANNEL_LOOK_WORDS.display}
+        meta={display.meta}
+        trailing={
+          <Picker<string>
+            size="chip"
+            label={CHANNEL_LOOK_WORDS.display}
+            placeholder={CHANNEL_LOOK_WORDS.alwaysFormal}
+            disabled={display.disabled}
+            value={display.value}
+            options={display.options}
+            onChange={(next) =>
+              setChannelDensity(channelId, display.saved(next))
+            }
+          />
+        }
+      />
+      {canLock ? (
+        <AlwaysFormalRow channelId={channelId} locked={locked} />
+      ) : null}
+    </>
+  );
+}
+
+/** Always formal (#3787), for the channel's creator or an officer. */
+function AlwaysFormalRow({
+  channelId,
+  locked,
+}: {
+  channelId: string;
+  locked: boolean;
+}) {
+  const setLock = useSetChannelDisplayLock();
+  return (
+    <Row
+      size="large"
+      title={CHANNEL_LOOK_WORDS.alwaysFormal}
+      meta={CHANNEL_LOOK_WORDS.alwaysFormalLine}
+      trailing={
+        <Switch
+          label={CHANNEL_LOOK_WORDS.alwaysFormal}
+          checked={locked}
+          disabled={setLock.isPending}
+          onCheckedChange={(next) =>
+            setLock.mutate(
+              { id: channelId, locked: next },
+              {
+                onSuccess: () => setChannelLocked(channelId, next),
+                onError: () =>
+                  toast({ line: CHANNEL_LOOK_WORDS.alwaysFormalFailed }),
+              },
+            )
+          }
+        />
+      }
+    />
+  );
+}
+
+/**
+ * Background (#4031): the channel's own, or the chapter default, for
+ * whoever manages channels, as web's details pane. A pick saves at once;
+ * Photo opens the library and uploads the one picked. A save that fails
+ * says why and the pick goes back.
+ */
+function BackgroundRow({ channelId }: { channelId: string }) {
+  const read = useChatBackground(channelId);
+  const chapterDefault = useChapterChatBackground();
+  const set = useSetChannelBackground();
+  const requestPhotoUrl = useRequestChatBackgroundPhotoUrl();
+  const { isOffline } = useConnection();
+  const [picking, setPicking] = useState<string | null>(null);
+  const picker = channelBackgroundPicker({
+    channel: read.data,
+    chapterDefault: chapterDefault.data,
+    now: new Date(),
+  });
+  const pick = async (value: string) => {
+    setPicking(value);
+    const result = await saveChatBackgroundPick(picker.saved(value), {
+      requestPhotoUrl: ({ filename, contentType }) =>
+        requestPhotoUrl.mutateAsync({
+          scope: "channel",
+          filename,
+          contentType,
+        }),
+      save: ({ background, storagePath }) =>
+        set.mutateAsync({ channelId, background, storagePath }),
+    });
+    setPicking(null);
+    if (result.status === "refused") toast({ line: result.reason });
+  };
+  return (
+    <Row
+      size="large"
+      title={CHANNEL_LOOK_WORDS.background}
+      meta={CHANNEL_LOOK_WORDS.backgroundLine}
+      trailing={
+        <Picker<string>
+          size="chip"
+          label={CHANNEL_LOOK_WORDS.background}
+          placeholder={CHANNEL_LOOK_WORDS.background}
+          disabled={isOffline || picking !== null || picker.value === null}
+          value={picking ?? picker.value}
+          options={picker.options}
+          onChange={(next) => void pick(next)}
+        />
+      }
+    />
   );
 }
 

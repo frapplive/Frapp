@@ -201,6 +201,7 @@ Added 2026-11-06, owner request ([#2252](https://github.com/pdcarlson/Frapp/issu
   Paul's opt-in OK is [his comment there](https://github.com/pdcarlson/Frapp/issues/3787#issuecomment-6771881257)).
   Cozy stays the default; nobody is put on Bubbles.
 - **A channel can have its own display**, per device like the default: the channel's menu (web: the header's ⋯ → Display; mobile: long-press the channel → Display, or in the open channel a tap on its name → Display, or the header's ⋯ → Display, #6535) offers "Your default (…)", then Cozy, Compact or Bubbles "here".
+  The new look keeps it with the channel's other settings: Display in the channel's details, its density picker under "Applies to this channel on this browser." (on this phone), on web's details pane and the phone's details screen alike (`channelDisplayPicker` in `@repo/hooks/channel-look`, #7590).
   Unset, the channel follows the default.
   Kept as one map of channel id to density under its own key in `@repo/chat-core/density`, so the default's key is unchanged.
 - **A new member picks their display while setting up** (added 2026-11-10, Winston's decision on [#3787](https://github.com/pdcarlson/Frapp/issues/3787#issuecomment-6760395975)): a founder gets a `Pick your chat display` step in chapter setup on both surfaces (#4056), and a member who joined finds the same choice under the welcome card's Finish your profile ([`onboarding.md`](../onboarding.md#after-joining)). Until #5627 the web first-run tour and mobile s03 each carried the step.
@@ -222,7 +223,7 @@ Added 2026-11-10 ([#3787](https://github.com/pdcarlson/Frapp/issues/3787), Winst
   It is set when the channel is created (`display_locked` on `POST /v1/channels`;
   web Chat settings' create form has an `Always formal` switch) or later through `PUT /v1/channels/:id/display-lock` (`{ display_locked }`), which answers 403 for anyone else (checked before anything about the channel is said) and 400 on a DM or group DM.
   The route needs only chapter membership, so a creator without `channels:manage` can reach it;
-  the service decides (`ChatService.setDisplayLock`), and the clients offer the switch by the same rule (`canSetChannelDisplayLock` in `@repo/hooks`): web in the open channel's ⋯ → Display, mobile in a channel row's long-press → Display.
+  the service decides (`ChatService.setDisplayLock`), and the clients offer the switch by the same rule (`canSetChannelDisplayLock` in `@repo/hooks`): web in the open channel's ⋯ → Display, mobile in a channel row's long-press → Display; the new look as an Always formal switch under Display in the channel's details, on both apps.
 - **How the clients apply it.**
   Every thread row asks its channel's density by id, so each client copies the locked ids from the channel list into `@repo/chat-core/density` (`syncLockedChannels`) whenever the list loads, and the density hooks resolve a locked channel to the formal display (`resolveChannelDensity`).
   Mobile also takes the lock from a channel's own read when its thread opens, for a thread reached before chat home loaded the list.
@@ -238,7 +239,7 @@ A message thread (#3785) opened from the channel shows the same background behin
   The chapter has one default background, set in Chat settings on web and Settings → Chat background on mobile, by whoever edits the chapter profile (`CHAPTER_PROFILE_PERMISSIONS`, the same people who set the logo).
   Every chapter starts on Plain.
 - **Channel override.**
-  A channel can have its own background, set from the channel menu by `channels:manage`: Background in web's channel menu, and in the channel row's long-press menu on mobile, beside Display (#4031).
+  A channel can have its own background, set from the channel menu by `channels:manage`: Background in web's channel menu, and in the channel row's long-press menu on mobile, beside Display (#4031). The new look offers it in the channel's details under Display, Chapter default first and named for what it draws now, then each built-in and Photo (`channelBackgroundPicker`, #7590).
   Both clients offer it by one rule (`canSetChannelBackground` in `@repo/hooks`, over `channelTakesBackground` in `@repo/validation`, which the API applies too), so neither offers it on a channel that can't take a background.
   A photo also needs the setter's own right to post in the channel (below), which only the save checks.
   "Chapter default" clears it.

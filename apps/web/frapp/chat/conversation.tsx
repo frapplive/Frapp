@@ -63,6 +63,8 @@ import {
   useSidebarPreferences,
   useUnbookmarkMessage,
   useViewerUserId,
+  canSetChannelBackground,
+  canSetChannelDisplayLock,
   conversationTitle,
   useNotificationLevel,
   useComposerSendLater,
@@ -1224,6 +1226,12 @@ export function Conversation({
       <DetailsPane
         channel={channel}
         canManage={canManage}
+        canLockDisplay={canSetChannelDisplayLock(
+          channel,
+          viewerId,
+          permissions,
+        )}
+        canSetBackground={canSetChannelBackground(channel, permissions)}
         onSeeMembers={showMembers}
         onSeePinned={() => setAsked("pinned")}
         onClose={() => setAsked(null)}
