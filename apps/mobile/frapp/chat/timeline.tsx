@@ -18,6 +18,7 @@ import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import {
   arrivalDays,
+  ASK_TURNS_ABOVE_ALL,
   MARK_AS_READ_LABEL,
   NEW_MESSAGES_DIVIDER_LABEL,
   newMessagesCountLabel,
@@ -52,6 +53,7 @@ import { useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
+import { AskPlacement, AskTurnsUnder } from "../ask/ask-in-channel";
 
 type Item = DecoratedRow<ThreadRow>;
 
@@ -356,6 +358,10 @@ export function Timeline({
             kit={kit}
             lit={item.row.message.id === landingId}
           />
+          {/* What this member asked Frapp here, under the message newest
+              when it was asked (#7370): in this row's cell, so it stays
+              under it as new messages arrive. */}
+          <AskTurnsUnder rowKey={key} />
         </View>
       );
     },
@@ -404,41 +410,53 @@ export function Timeline({
           {MESSAGE_WORDS.hiddenCount(heldCount)}
         </Text>
       ) : null}
+      <AskTurnsUnder rowKey={ASK_TURNS_ABOVE_ALL} />
     </View>
+  );
+  // Where what was asked here sits, by the rows' keys, oldest first.
+  const askRows = useMemo(
+    () =>
+      rows.map(({ row }) => ({
+        key: row.message.client_message_id,
+        at: row.message.created_at,
+      })),
+    [rows],
   );
 
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
-      <FlatList
-        key={channelId}
-        ref={listRef}
-        inverted
-        data={items}
-        keyExtractor={(item) => item.row.message.client_message_id}
-        renderItem={renderItem}
-        accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
-        ListFooterComponent={top}
-        // The foot of the inverted list: room for the sheet while a
-        // message is held.
-        ListHeaderComponent={
-          <>
-            {movedInBefore(rows.length).tiles}
-            {room > 0 ? (
-              <View style={{ height: room }} testID="held-room" />
-            ) : null}
-          </>
-        }
-        onEndReached={onEndReached}
-        onEndReachedThreshold={0.5}
-        onScrollBeginDrag={onScrollBeginDrag}
-        onScrollToIndexFailed={onScrollToIndexFailed}
-        maintainVisibleContentPosition={MAINTAIN_POSITION}
-        viewabilityConfigCallbackPairs={viewabilityPairs}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        indicatorStyle={scrollbar.indicatorOnPhone}
-        contentContainerStyle={styles.content}
-      />
+      <AskPlacement rows={askRows}>
+        <FlatList
+          key={channelId}
+          ref={listRef}
+          inverted
+          data={items}
+          keyExtractor={(item) => item.row.message.client_message_id}
+          renderItem={renderItem}
+          accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
+          ListFooterComponent={top}
+          // The foot of the inverted list: room for the sheet while a
+          // message is held.
+          ListHeaderComponent={
+            <>
+              {movedInBefore(rows.length).tiles}
+              {room > 0 ? (
+                <View style={{ height: room }} testID="held-room" />
+              ) : null}
+            </>
+          }
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.5}
+          onScrollBeginDrag={onScrollBeginDrag}
+          onScrollToIndexFailed={onScrollToIndexFailed}
+          maintainVisibleContentPosition={MAINTAIN_POSITION}
+          viewabilityConfigCallbackPairs={viewabilityPairs}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          indicatorStyle={scrollbar.indicatorOnPhone}
+          contentContainerStyle={styles.content}
+        />
+      </AskPlacement>
       {unread.direction ? (
         <NewPill
           count={unread.count}

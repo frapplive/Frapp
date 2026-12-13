@@ -105,7 +105,9 @@ const read = (fields: Partial<AskWorkStep>): AskWorkStep => ({
 /** The line above an answer (R6AskSteps3), as web's. */
 describe("AskSteps on the phone", () => {
   it("says Thinking while Frapp works, and nothing for a turn not sent yet", () => {
-    draw(<AskSteps turn={{ phase: "working", step: "search", answer: null }} />);
+    draw(
+      <AskSteps turn={{ phase: "working", step: "search", answer: null }} />,
+    );
     expect(screenText(tree!)).toContain("Thinking");
     act(() =>
       tree!.update(

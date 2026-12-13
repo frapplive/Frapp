@@ -110,6 +110,19 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
+vi.mock("../ask/ask-in-channel", () => ({
+  useChannelAsk: () => ({
+    access: "no",
+    send: null,
+    busy: false,
+    store: null,
+    dismiss: () => undefined,
+    provide: (_stage: unknown, children: unknown) => children,
+    sheets: null,
+  }),
+  AskPlacement: ({ children }: { children: unknown }) => children,
+  AskTurnsUnder: () => null,
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -134,6 +147,16 @@ vi.mock("@repo/hooks", async () => {
       "@repo/validation",
     );
   return {
+    ASK_TURNS_ABOVE_ALL: "",
+    // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
+    useAskPostStage: () => ({
+      turnId: null,
+      turn: null,
+      flow: { stage: "idle", restricted: [], changed: false, error: null },
+      stage: () => undefined,
+      cancel: () => undefined,
+    }),
+    useAskPostInComposer: () => ({ askPost: null, cancel: () => undefined }),
     ...names,
     ...hide,
     ...naming,

@@ -7,6 +7,7 @@ import {
   type TaskMentionOption,
 } from "@repo/hooks";
 import {
+  ASK_COPY,
   COMPOSER_WORDS,
   mentionRoleHint,
   peopleCountLabel,
@@ -119,6 +120,19 @@ function RowBody({
       />
     );
   }
+  if (row.kind === "ask") {
+    // Frapp's own mark in its gold, so the first row reads as Frapp at a
+    // glance, and what picking it does said before it is picked (#7370).
+    return (
+      <>
+        <View style={[styles.glyph, styles.askGlyph]} testID="mention-ask">
+          <Symbol name="ask" size="small" tint={color.houseGold} />
+        </View>
+        <Name words={row.label} />
+        <Trailing words={ASK_COPY.mention_hint} />
+      </>
+    );
+  }
   if (!mentions) return null;
   if (row.kind === "member") {
     const { member } = row;
@@ -229,6 +243,10 @@ const styles = StyleSheet.create({
     height: size.faceSmall,
     alignItems: "center",
     justifyContent: "center",
+  },
+  askGlyph: {
+    borderRadius: size.faceSmall / 2,
+    backgroundColor: color.houseGoldWash,
   },
   name: { flex: 1, ...text("body", "medium"), color: color.text },
   muted: { color: color.textMuted },

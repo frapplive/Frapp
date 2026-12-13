@@ -33,6 +33,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
   movedInArrivals,
+  useAskPostInComposer,
+  useAskPostStage,
   resolveAuthorLabel,
   useHouse,
   useConversationOpenMark,
@@ -94,6 +96,7 @@ import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
+import { useChannelAsk } from "../ask/ask-in-channel";
 import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
@@ -461,8 +464,62 @@ function Conversation({
     [mentionDraft, setMentionDraft, setDraftPicks],
   );
   const { cancel: cancelForward } = forward;
+  // `@Frapp` from this channel's composer (#4713, #7370): asked, not sent,
+  // and drawn here for this member alone under the message newest now.
+  const channelAsk = useChannelAsk(channel.id);
+  const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
+  const askSend = channelAsk.send;
+  const composerAsk = useMemo(
+    () => ({
+      access: channelAsk.access,
+      busy: channelAsk.busy,
+      send: askSend
+        ? (question: string) => askSend(question, newestKey)
+        : undefined,
+    }),
+    [channelAsk.access, channelAsk.busy, askSend, newestKey],
+  );
+  // "Post for everyone here": checked from the turn, then waiting in the
+  // strip (over a reply, an edit or a forward, which it takes the place
+  // of) until Send posts it, with what was written going after it.
+  const askPostStage = useAskPostStage({
+    channelId: channel.id,
+    store: channelAsk.store,
+    dismiss: channelAsk.dismiss,
+  });
+  const [askTarget, setAskTarget] = useState<ComposerTarget | null>(null);
+  const { send: sendNote } = chat;
+  const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
+    stage: askPostStage,
+    target: askTarget,
+    setTarget: setAskTarget,
+    sendNote: (note, mentionPicks) =>
+      void sendNote(note, { mentionPicks }).catch((error: unknown) =>
+        toast({ line: errorCopy(error) }),
+      ),
+  });
+  const [askSeen, setAskSeen] = useState(askTarget);
+  if (askTarget !== askSeen) {
+    setAskSeen(askTarget);
+    if (askTarget) setStaged(null);
+  }
+  // The answer arriving in the strip takes it from a forward waiting, and a
+  // forward arriving takes it from the answer: each only as it arrives.
+  const askWas = useRef(askTarget);
+  useEffect(() => {
+    const was = askWas.current;
+    askWas.current = askTarget;
+    if (askTarget && !was) cancelForward();
+  }, [askTarget, cancelForward]);
+  const forwardWas = useRef(forwardWaiting);
+  useEffect(() => {
+    const was = forwardWas.current;
+    forwardWas.current = forwardWaiting;
+    if (forwardWaiting && forwardWaiting !== was) cancelAskPost();
+  }, [forwardWaiting, cancelAskPost]);
   const startReply = useCallback(
     (message: ChatMessage) => {
+      cancelAskPost();
       cancelForward();
       setStaged({
         kind: "reply",
@@ -471,14 +528,15 @@ function Conversation({
         text: replyPreviewText(message),
       });
     },
-    [cancelForward, nameFor],
+    [cancelAskPost, cancelForward, nameFor],
   );
   const startEdit = useCallback(
     (message: ChatMessage) => {
+      cancelAskPost();
       cancelForward();
       setStaged({ kind: "edit", messageId: message.id, text: message.content });
     },
-    [cancelForward],
+    [cancelAskPost, cancelForward],
   );
   // A staged message deleted underneath it takes the strip with it.
   const stagedGone =
@@ -487,7 +545,7 @@ function Conversation({
       (message) => message.id === staged.messageId && message.is_deleted,
     );
   if (stagedGone) setStaged(null);
-  const target = forward.target ?? staged;
+  const target = askTarget ?? forward.target ?? staged;
   // The reply a send carries, at its thread's root (`replyTargetId`), and
   // the strip it closes. Read off the loaded message, which a reply to a
   // reply points past.
@@ -730,9 +788,10 @@ function Conversation({
     [edit, whileOut],
   );
   const cancelTarget = useCallback(() => {
-    if (forward.target) forward.cancel();
+    if (askTarget) cancelAskPost();
+    else if (forward.target) forward.cancel();
     else setStaged(null);
-  }, [forward]);
+  }, [askTarget, cancelAskPost, forward]);
   // The words New message was sent with: this conversation's first send,
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
@@ -836,7 +895,7 @@ function Conversation({
       <View style={styles.fill}>
         <ChatBackground background={background} />
         <OverBackgroundContext.Provider value={background !== null}>
-          {body}
+          {channelAsk.provide(askPostStage, body)}
         </OverBackgroundContext.Provider>
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       </View>
@@ -881,8 +940,11 @@ function Conversation({
           // Tidied only where Frapp Intelligence may read the words: never
           // a direct conversation's (#5826).
           dictation={{ key: channel.id, tidy: !direct }}
+          ask={composerAsk}
+          askPost={askPost}
         />
       )}
+      {channelAsk.sheets}
     </KeyboardAvoidingArea>
   );
 }

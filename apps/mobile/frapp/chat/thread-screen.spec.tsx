@@ -64,6 +64,9 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   useSetMessageReminder: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("./forward-picker", () => ({ ForwardPicker: () => null }));
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ askAccess: "no" }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
