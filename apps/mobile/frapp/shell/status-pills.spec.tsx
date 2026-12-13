@@ -12,6 +12,7 @@ import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import {
   CONNECTION_DISMISS_HINT,
   CONTROL_WORDS,
+  PRESIDENCY_CLAIM_WORDS,
   RESTART_TO_UPDATE_WORDS,
 } from "@repo/validation";
 import type { RecorderState } from "@/lib/minutes/recorder/machine";
@@ -35,6 +36,23 @@ const update = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/updates/update-ready", () => ({
   useRestartToUpdate: () => update,
+}));
+// Who may claim a vacant presidency, a failed read and the refusals' words
+// are `@repo/hooks/presidency-claim.spec.tsx`'s; here only the pill.
+const presidency = vi.hoisted(() => ({
+  needsPresident: false,
+  eligible: false,
+  line: null as string | null,
+  pending: false,
+  claim: vi.fn(),
+}));
+vi.mock("@repo/hooks/presidency-claim", () => ({
+  usePresidencyClaim: () => presidency,
+}));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  toast,
 }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -68,6 +86,9 @@ describe("the new Frapp's status pills", () => {
     session.state = { phase: "idle", refusal: null };
     connection.state = "ONLINE";
     update.shown = false;
+    presidency.needsPresident = false;
+    presidency.eligible = false;
+    presidency.line = null;
     vi.mocked(usePathname).mockReturnValue("/x/chat");
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
   });
@@ -235,6 +256,57 @@ describe("the new Frapp's status pills", () => {
     const labels = pills().map((pill) => pill.props.accessibilityLabel);
     expect(labels).toHaveLength(3);
     expect(labels[2]).toBe(RESTART_TO_UPDATE_WORDS.restart);
+  });
+
+  it("offers a vacant presidency to the officer who may claim it, and asks first (#7517)", async () => {
+    presidency.needsPresident = true;
+    presidency.eligible = true;
+    presidency.line =
+      "As the highest-ranked remaining officer (Vice President), you can claim the presidency now.";
+    presidency.claim.mockResolvedValue({
+      ok: true,
+      line: PRESIDENCY_CLAIM_WORDS.claimed,
+    });
+    act(() => {
+      tree = create(
+        <FrappUi over={<StatusPills />}>
+          <Text>The screen</Text>
+        </FrappUi>,
+      );
+    });
+    const pill = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === PRESIDENCY_CLAIM_WORDS.title,
+    );
+    act(() => pill.props.onPress());
+    expect(presidency.claim).not.toHaveBeenCalled();
+    // The sheet says who can claim it, then web's confirm.
+    const text = screenText(tree!);
+    expect(text).toContain(PRESIDENCY_CLAIM_WORDS.confirmTitle);
+    expect(text).toContain("(Vice President)");
+    expect(text).toContain(PRESIDENCY_CLAIM_WORDS.confirmBody);
+    const claim = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === PRESIDENCY_CLAIM_WORDS.claim,
+    );
+    await act(async () => {
+      claim.props.onPress();
+    });
+    expect(presidency.claim).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({
+      line: PRESIDENCY_CLAIM_WORDS.claimed,
+    });
+  });
+
+  it("shows no presidency pill to a member who can't claim it, or on a failed read", () => {
+    presidency.needsPresident = true;
+    presidency.line = PRESIDENCY_CLAIM_WORDS.onlyRole("Vice President");
+    expect(draw().toJSON()).toBeNull();
+    act(() => tree!.unmount());
+    presidency.line = PRESIDENCY_CLAIM_WORDS.checkFailed;
+    expect(draw().toJSON()).toBeNull();
   });
 
   it("gives the recording pill no dismiss: it shows for as long as it records", () => {

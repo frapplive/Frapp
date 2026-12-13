@@ -91,6 +91,8 @@ export * from "./own-custom-fields";
 export * from "./pay-errors";
 export * from "./permission-preview";
 export * from "./pledge-class-roster";
+// Claiming a vacant presidency from either app's shell (#7517).
+export * from "./presidency-claim";
 export * from "./profile-stats";
 export * from "./put-signed-upload";
 export * from "./read-cursor";

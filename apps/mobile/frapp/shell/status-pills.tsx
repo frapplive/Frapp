@@ -3,10 +3,12 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import {
   CONNECTION_DISMISS_HINT,
   CONTROL_WORDS,
   MEETING_RECORDER_COPY,
+  PRESIDENCY_CLAIM_WORDS,
   RESTART_TO_UPDATE_WORDS,
   connectionIndicator,
 } from "@repo/validation";
@@ -19,6 +21,7 @@ import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { RECORDING_MEETING_PARAM, recordingPath, SHELL_PATHS } from "./places";
+import { PresidencyClaimSheet } from "./presidency-claim";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 
@@ -59,6 +62,12 @@ const MINUTES_PATH = "/minutes-details";
  * today's minutes screen instead, which has its Delete, Cancel and Write it
  * out, until meetings' later steps rebuild them.
  *
+ * This chapter needs a new President (#7517) follows the recording, while
+ * the presidency is vacant and only for the officer the status read says
+ * may claim it; a press opens its confirm (`PresidencyClaimSheet`). It is
+ * web's shell bar (`apps/web/frapp/shell/shell-notices.tsx`): the next
+ * officer needn't hold `roles:manage`, so the claim can't wait on Settings.
+ *
  * Restart to update comes last, once an over-the-air update has downloaded
  * (#7103): a press restarts into it, Dismiss hides it until a newer one
  * downloads. `lib/updates/update-ready.ts` says when it is offered; today's
@@ -98,7 +107,16 @@ export function StatusPills() {
     recording !== null && meetingId !== null && !onItsScreen;
   const update = useRestartToUpdate();
   const accent = useAccent();
-  if (!showsConnection && !showsRecording && !update.shown) return null;
+  const presidency = usePresidencyClaim();
+  const [claiming, setClaiming] = useState(false);
+  if (
+    !showsConnection &&
+    !showsRecording &&
+    !presidency.eligible &&
+    !update.shown
+  ) {
+    return null;
+  }
 
   return (
     <View
@@ -178,6 +196,27 @@ export function StatusPills() {
             {recording.label}
           </Text>
         </Pressable>
+      ) : null}
+      {presidency.eligible ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={PRESIDENCY_CLAIM_WORDS.title}
+          accessibilityHint={PRESIDENCY_CLAIM_WORDS.claim}
+          onPress={() => setClaiming(true)}
+          style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
+        >
+          <View style={[styles.dot, styles.dotWarn]} />
+          <Text style={styles.words} numberOfLines={1}>
+            {PRESIDENCY_CLAIM_WORDS.title}
+          </Text>
+        </Pressable>
+      ) : null}
+      {claiming && presidency.eligible ? (
+        <PresidencyClaimSheet
+          open
+          onClose={() => setClaiming(false)}
+          presidency={presidency}
+        />
       ) : null}
       {update.shown ? (
         <View

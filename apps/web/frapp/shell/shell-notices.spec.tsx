@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRODUCTION_NATIVE_APP, type NativeApp } from "@repo/validation";
 
@@ -15,6 +15,22 @@ const state = vi.hoisted(() => ({
   settings: { isPending: false, data: { desktop_app_mac: false } as Record<string, boolean> },
 }));
 
+const presidency = vi.hoisted(() => ({
+  eligible: false,
+  line: null as string | null,
+  pending: false,
+  claim: vi.fn(),
+}));
+// The claim's own rules (who is eligible, a failed read, the refusals'
+// words) are `@repo/hooks/presidency-claim.spec.tsx`'s.
+vi.mock("@repo/hooks/presidency-claim", () => ({
+  usePresidencyClaim: () => ({
+    needsPresident: presidency.line !== null,
+    ...presidency,
+  }),
+}));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@/lib/use-phone-platform", () => ({
   usePhonePlatform: () => state.phone,
@@ -52,6 +68,10 @@ beforeEach(() => {
     linux: null,
   };
   state.settings = { isPending: false, data: { desktop_app_mac: false } };
+  presidency.eligible = false;
+  presidency.line = null;
+  presidency.claim.mockReset();
+  toast.mockReset();
   useChapterStore.setState({ activeChapterId: "c1" });
   useRolePreviewStore.setState({ preview: null });
   vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.frapp.live");
@@ -156,5 +176,42 @@ describe("ShellNotices", () => {
     first.unmount();
     render(<ShellNotices />);
     expect(screen.queryByRole("region", { name: "Frapp works best in the app" })).toBeNull();
+  });
+
+  it("offers a vacant presidency to the officer who may claim it, and asks first (#7517)", async () => {
+    onComputer(MAC);
+    state.downloads = { windows: null, mac: null, linux: null };
+    presidency.eligible = true;
+    presidency.line =
+      "As the highest-ranked remaining officer (Vice President), you can claim the presidency now.";
+    presidency.claim.mockResolvedValue({
+      ok: false,
+      line: "Couldn't claim presidency. Someone already claimed the presidency.",
+    });
+    render(<ShellNotices />);
+    const bar = screen.getByRole("region", { name: "This chapter needs a new President" });
+    expect(bar.textContent).toContain("(Vice President)");
+    fireEvent.click(screen.getByRole("button", { name: "Claim presidency" }));
+    expect(presidency.claim).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", { name: "Claim the presidency?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Claim presidency" }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        line: "Couldn't claim presidency. Someone already claimed the presidency.",
+      }),
+    );
+    expect(presidency.claim).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows nothing of the presidency to a member who can't claim it, or on a failed read", () => {
+    onComputer(MAC);
+    state.downloads = { windows: null, mac: null, linux: null };
+    presidency.line = "Only a member holding the Vice President role can claim it right now.";
+    const first = render(<ShellNotices />);
+    expect(first.container).toBeEmptyDOMElement();
+    first.unmount();
+    presidency.line = "Couldn't check who can claim it. Retry in a moment.";
+    const { container } = render(<ShellNotices />);
+    expect(container).toBeEmptyDOMElement();
   });
 });

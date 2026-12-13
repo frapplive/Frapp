@@ -19,6 +19,17 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/frapp/ui/toast", () => ({ toast }));
+// The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
+const presidency = vi.hoisted(() => ({ line: null as string | null }));
+vi.mock("@repo/hooks/presidency-claim", () => ({
+  usePresidencyClaim: () => ({
+    needsPresident: presidency.line !== null,
+    eligible: false,
+    line: presidency.line,
+    pending: false,
+    claim: vi.fn(),
+  }),
+}));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -58,6 +69,7 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) => {
   );
 });
 
+import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import { RolesPageScreen } from "@/frapp/settings/roles-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -69,6 +81,7 @@ describe("the phone's Roles and permissions", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    presidency.line = null;
     fixtures.seedRolesSpec(state, {
       groups: [
         fixtures.roleGroupFixture("g-2", "major", "Biology", false, [
@@ -120,6 +133,35 @@ describe("the phone's Roles and permissions", () => {
         each.props.accessibilityLabel === label &&
         typeof each.props.onValueChange === "function",
     );
+
+  it("opens on who can claim a vacant presidency, as web's page does (#7517)", async () => {
+    await draw(<RolesPageScreen />);
+    expect(screenText(tree!)).not.toContain(PRESIDENCY_CLAIM_WORDS.title);
+    act(() => tree!.unmount());
+
+    presidency.line = PRESIDENCY_CLAIM_WORDS.nobody;
+    await draw(<RolesPageScreen />);
+    let said = screenText(tree!);
+    expect(said.indexOf(PRESIDENCY_CLAIM_WORDS.title)).toBe(
+      said.indexOf("This chapter"),
+    );
+    expect(said.indexOf(PRESIDENCY_CLAIM_WORDS.title)).toBeLessThan(
+      said.indexOf("Exec board"),
+    );
+    expect(said).toContain(
+      "No eligible officer role was found. Contact Frapp support to resolve this.",
+    );
+    // The claim is the shell's pill, never a button here.
+    expect(named(PRESIDENCY_CLAIM_WORDS.claim)).toHaveLength(0);
+    act(() => tree!.unmount());
+
+    presidency.line = PRESIDENCY_CLAIM_WORDS.checkFailed;
+    await draw(<RolesPageScreen />);
+    said = screenText(tree!);
+    expect(said).toContain(
+      "Couldn't check who can claim it. Retry in a moment.",
+    );
+  });
 
   it("draws web's groups in web's order, with counts and holders", async () => {
     await draw(<RolesPageScreen />);

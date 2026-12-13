@@ -9,7 +9,19 @@ const { state, toast, hooks, fixtures } = await vi.hoisted(async () => {
   return { state, toast: vi.fn(), hooks, fixtures };
 });
 
+const presidency = vi.hoisted(() => ({ line: null as string | null }));
+
 vi.mock("../ui/toast", () => ({ toast }));
+// The claim's own rules are `@repo/hooks/presidency-claim.spec.tsx`'s.
+vi.mock("@repo/hooks/presidency-claim", () => ({
+  usePresidencyClaim: () => ({
+    needsPresident: presidency.line !== null,
+    eligible: false,
+    line: presidency.line,
+    pending: false,
+    claim: vi.fn(),
+  }),
+}));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
@@ -47,6 +59,7 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
   ),
 );
 
+import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import { RolesPage } from "./roles-page";
 
 const context = () => ({ permissions: state.permissions });
@@ -54,6 +67,7 @@ const context = () => ({ permissions: state.permissions });
 /** Settings › Chapter › Roles and permissions (3F5, #7447; R15Settings). */
 describe("Roles and permissions", () => {
   beforeEach(() => {
+    presidency.line = null;
     fixtures.seedRolesSpec(state, {
       over: { "r-vp": { permissions: ["events:create", "roles:manage"] } },
       extraRoles: [fixtures.roleFixture("r-alum", "Alumni", null, 0)],
@@ -101,6 +115,35 @@ describe("Roles and permissions", () => {
     expect(
       screen.getByRole("button", { name: "Transfer presidency" }),
     ).toBeInTheDocument();
+  });
+
+  it("says nothing of the presidency while it is held", () => {
+    render(<RolesPage context={context()} />);
+    expect(
+      screen.queryByRole("region", { name: PRESIDENCY_CLAIM_WORDS.title }),
+    ).toBeNull();
+  });
+
+  it("opens on who can claim a vacant presidency, and keeps a failed read apart (#7517)", () => {
+    presidency.line = PRESIDENCY_CLAIM_WORDS.nobody;
+    const { unmount } = render(<RolesPage context={context()} />);
+    const status = screen.getByRole("region", {
+      name: PRESIDENCY_CLAIM_WORDS.title,
+    });
+    expect(status).toHaveTextContent(
+      "No eligible officer role was found. Contact Frapp support to resolve this.",
+    );
+    // The claim is the shell's bar, never a button here.
+    expect(
+      within(status).queryByRole("button", { name: "Claim presidency" }),
+    ).toBeNull();
+    unmount();
+
+    presidency.line = PRESIDENCY_CLAIM_WORDS.checkFailed;
+    render(<RolesPage context={context()} />);
+    expect(
+      screen.getByRole("region", { name: PRESIDENCY_CLAIM_WORDS.title }),
+    ).toHaveTextContent("Couldn't check who can claim it. Retry in a moment.");
   });
 
   it("folds a long tier under N more, and opens it", async () => {

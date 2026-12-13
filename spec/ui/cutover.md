@@ -518,7 +518,10 @@ opens by itself on today's rule and markers (`decideWhatsNew`), so an entry show
 shown again in the other, and your menu's What's new row carries a dot while one waits. Over the page, beside the sidebar, the shell carries today's three notices
 on today's rules and markers, as glass bars (`frapp/shell/shell-notices.tsx`, 3H #7693): Get the
 desktop app in a computer's browser, Role preview while an officer views the app as a role, and Get
-the app in a phone's browser. Two pieces
+the app in a phone's browser. A fourth is new: "This chapter needs a new President" with Claim
+presidency, while the presidency is vacant and only for the officer who may claim it (#7517; the
+phone draws it as a pill over its screens, and the rule is
+[`rbac.md` § Presidency Transfer](../behavior/rbac.md#presidency-transfer)). Two pieces
 wait for their stage: the channel list, the Messages count and the bell read on load and on refetch,
 not live, until Stage 2 opens the realtime plumbing chat needs anyway ([#6450](https://github.com/frapplive/Frapp/issues/6450);
 live since 2026-12-03, when that plumbing opened);
