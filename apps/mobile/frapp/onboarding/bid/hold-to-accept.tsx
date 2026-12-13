@@ -16,19 +16,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { BID_WORDS } from "@repo/validation";
 import { commitHaptic, pressHaptic } from "@/lib/haptics";
-import { color, motion, radius, size, space, text } from "../../theme";
+import { color, motion, radius, size, space, text, timing } from "../../theme";
 import { Button } from "../../ui/button";
 import { useAccent, useUi } from "../../ui/provider";
-import { BID_LOCAL_WORDS } from "./bid-local-words";
-
-/**
- * How long the press is held before it accepts (`M-Bid` 2: "fills in the
- * chapter colour over 1.3 seconds").
- * TODO(#6561): move to `timing.holdToAccept` in `@repo/theme/tokens`; the
- * phone builder may not edit packages, so the lint's ask waits for that.
- */
-// eslint-disable-next-line no-restricted-syntax -- TODO(#6561): token pending in @repo/theme
-export const HOLD_TO_ACCEPT_MS = 1300;
 
 /**
  * Hold to accept (`M-Bid` 2; Cutover 4.3, #6561): a white bar that fills in
@@ -76,13 +66,13 @@ export function HoldToAccept({
     pressHaptic();
     cancelAnimation(fill);
     fill.set(
-      withTiming(1, { duration: HOLD_TO_ACCEPT_MS, easing: Easing.linear }),
+      withTiming(1, { duration: timing.holdToAccept, easing: Easing.linear }),
     );
     stop();
     timer.current = setTimeout(() => {
       timer.current = null;
       accept();
-    }, HOLD_TO_ACCEPT_MS);
+    }, timing.holdToAccept);
   }, [accept, fill, pending, stop]);
 
   const pressOut = useCallback(() => {
@@ -102,7 +92,7 @@ export function HoldToAccept({
       <Button
         wide
         variant="main"
-        label={BID_LOCAL_WORDS.accept}
+        label={BID_WORDS.accept}
         accessibilityLabel={BID_WORDS.holdToAccept}
         pending={pending}
         onPress={accept}
@@ -115,7 +105,7 @@ export function HoldToAccept({
       testID="hold-to-accept"
       accessibilityRole="button"
       accessibilityLabel={BID_WORDS.holdToAccept}
-      accessibilityHint={BID_LOCAL_WORDS.holdHint}
+      accessibilityHint={BID_WORDS.holdHint}
       accessibilityState={{ disabled: pending, busy: pending }}
       accessibilityActions={[{ name: "activate" }]}
       onAccessibilityAction={(event: AccessibilityActionEvent) => {

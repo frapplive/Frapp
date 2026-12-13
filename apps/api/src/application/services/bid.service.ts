@@ -88,6 +88,11 @@ export interface BidJoined {
   class: BidClass | null;
   class_yes: number;
   class_size: number;
+  /**
+   * The class's own channel, which the welcome ends in; null when none was
+   * made (no class, no group for it, or nobody to post as).
+   */
+  class_channel_id: string | null;
   /** For the name step: the PNM record's names, or nulls. */
   prefill: { first_name: string | null; last_name: string | null };
 }
@@ -388,9 +393,10 @@ export class BidService {
     member: Member,
     now: Date,
   ): Promise<BidJoined> {
-    const [{ klass, counts, size }, pnm] = await Promise.all([
+    const [{ klass, counts, size }, pnm, channelId] = await Promise.all([
       this.welcome.tally(row.chapter_id, row.pledge_class_id, now),
       this.pnmOf(row),
+      this.welcome.classChannelId(row.chapter_id, row.pledge_class_id),
     ]);
     return {
       status: 'joined',
@@ -399,6 +405,7 @@ export class BidService {
       class: klass ? { id: klass.id, name: klass.name } : null,
       class_yes: counts.yes,
       class_size: size,
+      class_channel_id: channelId,
       prefill: {
         first_name: pnm
           ? pnm.preferred_name?.trim() || pnm.first_name.trim() || null

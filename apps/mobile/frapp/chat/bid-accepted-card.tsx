@@ -1,54 +1,11 @@
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import type { ChatMessage } from "@repo/chat-core/types";
+import type { BidAcceptedPayload } from "@repo/chat-core/bid-accepted";
 import { BID_WORDS } from "@repo/validation";
-import { BID_LOCAL_WORDS } from "../onboarding/bid/bid-local-words";
 import { channelPath } from "../shell/places";
 import { color, elevation, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { useAccent } from "../ui/provider";
-
-/**
- * The `bid_accepted` payload (#6561, `BidWelcomeService`).
- * TODO(#6561): move the reader to `@repo/chat-core`'s `readDrawnCard`, so
- * web and the phone read it from one place.
- */
-export type BidAcceptedPayload = {
-  candidate_id: string | null;
-  display_name: string;
-  class_id: string | null;
-  class_name: string | null;
-  class_yes: number;
-  class_size: number;
-  class_channel_id: string | null;
-};
-
-const count = (value: unknown): number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0
-    ? Math.floor(value)
-    : 0;
-const words = (value: unknown): string | null =>
-  typeof value === "string" && value.trim() ? value.trim() : null;
-
-/** The card's payload, or null when it isn't one this build can draw. */
-export function readBidAcceptedPayload(
-  message: Pick<ChatMessage, "kind" | "payload" | "is_deleted">,
-): BidAcceptedPayload | null {
-  if (message.kind !== "bid_accepted" || message.is_deleted) return null;
-  const payload = message.payload;
-  if (!payload || typeof payload !== "object") return null;
-  const name = words(payload.display_name);
-  if (!name) return null;
-  return {
-    candidate_id: words(payload.candidate_id),
-    display_name: name,
-    class_id: words(payload.class_id),
-    class_name: words(payload.class_name),
-    class_yes: count(payload.class_yes),
-    class_size: count(payload.class_size),
-    class_channel_id: words(payload.class_channel_id),
-  };
-}
 
 /** The most rooms the card's floor draws; a bigger class shows its count only. */
 const FLOOR_ROOMS_MAX = 12;
@@ -70,8 +27,8 @@ export function BidAcceptedCard({ payload }: { payload: BidAcceptedPayload }) {
   const of = Math.max(payload.class_size, payload.class_yes);
   const lit = Math.min(payload.class_yes, of);
   const rooms = of > 0 && of <= FLOOR_ROOMS_MAX ? of : 0;
-  const title = BID_LOCAL_WORDS.saidYes(payload.display_name);
-  const detail = BID_LOCAL_WORDS.classCount(payload.class_name, lit, of);
+  const title = BID_WORDS.saidYes(payload.display_name);
+  const detail = BID_WORDS.classCount(payload.class_name, lit, of);
   const channelId = payload.class_channel_id;
   return (
     <View
@@ -121,7 +78,7 @@ export function BidAcceptedCard({ payload }: { payload: BidAcceptedPayload }) {
           size="base"
           variant="quiet"
           label={BID_WORDS.sayWelcome}
-          accessibilityLabel={BID_LOCAL_WORDS.rushCardLabel(
+          accessibilityLabel={BID_WORDS.rushCardLabel(
             BID_WORDS.rushCard(
               payload.display_name,
               payload.class_name,

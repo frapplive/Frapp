@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
 import { statusOf } from "@repo/api-sdk";
 import {
+  bidNightInput,
   useActiveChapterId,
   useBidNight,
   useChapterAccent,
@@ -17,31 +18,9 @@ import { BID_WORDS } from "@repo/validation";
 import { layoutHouse } from "@repo/hooks/house-layout";
 import { house, timing } from "@repo/theme/tokens";
 import { House } from "../onboarding/house";
-import { bidNightInput, isBidOut } from "../onboarding/bid/bid-house";
 import { ChapterMark } from "../shell/chapter-mark";
 import { ErrorCard } from "../ui/states";
 import { Window } from "../ui/window";
-
-/**
- * Bid night's words beyond `BID_WORDS`.
- *
- * TODO(#6561): move to BID_WORDS.
- */
-export const BID_NIGHT_WORDS = {
-  /** "Northfield · Bid night". */
-  eyebrow: (chapter: string) => `${chapter} · ${BID_WORDS.bidNight}`,
-  /** The chair turned the screen off (the API's 403). */
-  offTitle: "Bid night is off",
-  offLine: "The recruitment chair turned it off in Recruitment settings.",
-  /** No `rush:manage`: the screen is the chair's to put up. */
-  notYoursTitle: "Bid night is for whoever runs recruitment",
-  notYoursLine: "Ask your recruitment chair to put it on the screen.",
-  /** No class picked for bids yet. */
-  unnamed: "New members",
-  /** The address under the code, as the room reads it. */
-  addressOf: (url: string) =>
-    url.replace(/^https?:\/\//, "").replace(/\/$/, ""),
-} as const;
 
 /**
  * Bid night (Cutover 4.3, #6561; `N-BidStates`, "Bid night, on the
@@ -78,8 +57,8 @@ export function BidNightPage() {
   if (!access.manage) {
     body = permissions.isPending ? null : (
       <Notice
-        title={BID_NIGHT_WORDS.notYoursTitle}
-        line={BID_NIGHT_WORDS.notYoursLine}
+        title={BID_WORDS.bidNightNotYoursTitle}
+        line={BID_WORDS.bidNightNotYoursLine}
       />
     );
   } else if (!chapterId || night.isPending) {
@@ -88,8 +67,8 @@ export function BidNightPage() {
     body =
       statusOf(night.error) === 403 ? (
         <Notice
-          title={BID_NIGHT_WORDS.offTitle}
-          line={BID_NIGHT_WORDS.offLine}
+          title={BID_WORDS.bidNightOffTitle}
+          line={BID_WORDS.bidNightOffLine}
         />
       ) : (
         <div className="fr:m-auto fr:w-dialog fr:max-w-full">
@@ -223,7 +202,6 @@ function Screen({
         {houseWidth > 0 ? (
           <House
             input={input}
-            waiting={isBidOut}
             state={fresh ? "newFaces" : "lit"}
             flicker
             faceless
@@ -245,12 +223,12 @@ function Screen({
               logoUrl={logoUrl}
             />
             <p className="fr:m-0 fr:truncate fr:text-body-large fr:font-semibold fr:text-text-muted">
-              {BID_NIGHT_WORDS.eyebrow(chapterName ?? "")}
+              {BID_WORDS.bidNightEyebrow(chapterName ?? "")}
             </p>
           </div>
           <div className="fr:flex fr:flex-col fr:gap-2">
             <h1 className="fr:m-0 fr:text-display-large fr:font-bold fr:break-words fr:text-text">
-              {className ?? BID_NIGHT_WORDS.unnamed}
+              {className ?? BID_WORDS.bidNightUnnamed}
             </h1>
             <p
               role="status"
@@ -299,7 +277,7 @@ function BidCode({ url }: { url: string }) {
           {BID_WORDS.openBid}
         </p>
         <p className="fr:m-0 fr:truncate fr:text-body-large fr:text-text-muted">
-          {BID_NIGHT_WORDS.addressOf(url)}
+          {BID_WORDS.bidNightAddress(url)}
         </p>
       </div>
     </div>

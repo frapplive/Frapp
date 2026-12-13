@@ -1,7 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BID_WORDS } from "@repo/validation";
-import { BID_NIGHT_WORDS } from "./bid-night-page";
 
 /**
  * Bid night on the projector (Cutover 4.3, #6561): counts only, never a
@@ -89,7 +88,7 @@ describe("bid night", () => {
   it("shows the class, the count and the code: counts only", () => {
     const { container } = render(<BidNightPage />);
     expect(
-      screen.getByText(BID_NIGHT_WORDS.eyebrow("Northfield")),
+      screen.getByText(BID_WORDS.bidNightEyebrow("Northfield")),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Spring 2027" }),
@@ -112,9 +111,9 @@ describe("bid night", () => {
     state.night = read(undefined, { isError: true, error: { status: 403 } });
     render(<BidNightPage />);
     expect(
-      screen.getByRole("heading", { name: BID_NIGHT_WORDS.offTitle }),
+      screen.getByRole("heading", { name: BID_WORDS.bidNightOffTitle }),
     ).toBeInTheDocument();
-    expect(screen.getByText(BID_NIGHT_WORDS.offLine)).toBeInTheDocument();
+    expect(screen.getByText(BID_WORDS.bidNightOffLine)).toBeInTheDocument();
   });
 
   it("asks nothing of the API for someone who doesn't run recruitment", () => {
@@ -122,7 +121,7 @@ describe("bid night", () => {
     render(<BidNightPage />);
     expect(state.enabled.every((on) => on === false)).toBe(true);
     expect(
-      screen.getByRole("heading", { name: BID_NIGHT_WORDS.notYoursTitle }),
+      screen.getByRole("heading", { name: BID_WORDS.bidNightNotYoursTitle }),
     ).toBeInTheDocument();
   });
 });

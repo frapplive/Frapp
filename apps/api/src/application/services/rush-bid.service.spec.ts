@@ -11,6 +11,7 @@ import type { RushSettingsService } from './rush-settings.service';
 import type { InviteService } from './invite.service';
 import type { BidPnm } from '#domain/repositories/rush-bid.repository.interface';
 import type { BidWelcomeService } from './bid-welcome.service';
+import type { InviteCardService } from './invite-card.service';
 import {
   CHAPTER,
   FakeBids,
@@ -28,6 +29,13 @@ const OFFICER = 'officer-1';
 const LATER = new Date('2026-11-26T15:00:00Z');
 const AFTER_EXPIRY = new Date('2026-12-02T15:00:00Z');
 
+/** The house with no names, as the confirm page reads it (#6561). */
+const HOUSE = {
+  classes: [{ id: 'class-spring', name: 'Spring 2027' }],
+  members: [],
+  invited_pending: 0,
+};
+
 describe('RushBidService (#5973)', () => {
   let bids: FakeBids;
   let email: {
@@ -44,7 +52,8 @@ describe('RushBidService (#5973)', () => {
     newMemberRoleId: jest.Mock;
     bidClass: jest.Mock;
   };
-  let welcome: { postAcceptedCard: jest.Mock };
+  let welcome: { postAcceptedCard: jest.Mock; tally: jest.Mock };
+  let inviteCard: { anonymousHouse: jest.Mock };
   let service: RushBidService;
   /** The recording officer's display name; '' is the real unset case. */
   let memberName: string;
@@ -68,7 +77,15 @@ describe('RushBidService (#5973)', () => {
       newMemberRoleId: jest.fn().mockResolvedValue('role-new-member'),
       bidClass: jest.fn().mockResolvedValue(null),
     };
-    welcome = { postAcceptedCard: jest.fn().mockResolvedValue(undefined) };
+    welcome = {
+      postAcceptedCard: jest.fn().mockResolvedValue(undefined),
+      tally: jest.fn().mockResolvedValue({
+        klass: { id: 'class-spring', name: 'Spring 2027' },
+        counts: { yes: 3, out: 2 },
+        size: 5,
+      }),
+    };
+    inviteCard = { anonymousHouse: jest.fn().mockResolvedValue(HOUSE) };
     const pipelineRepo = {
       findCandidate: jest.fn(() => Promise.resolve(bids.candidate)),
     };
@@ -105,6 +122,7 @@ describe('RushBidService (#5973)', () => {
       invites as unknown as InviteService,
       config as unknown as ConfigService,
       welcome as unknown as BidWelcomeService,
+      inviteCard as unknown as InviteCardService,
     );
   });
 
@@ -459,7 +477,17 @@ describe('RushBidService (#5973)', () => {
         recorded_by_name: 'Chris',
         expires_at: '2026-12-01T15:00:00.000Z',
         status: 'waiting',
+        // What the page draws (#6561): when it was marked, the class's
+        // count and the house with no names, while it waits.
+        recorded_at: bids.candidate.bid_acceptance_recorded_at,
+        class: { id: 'class-spring', name: 'Spring 2027' },
+        class_yes: 3,
+        class_size: 5,
+        house: HOUSE,
       });
+      expect(bids.candidate.bid_acceptance_recorded_at).toEqual(
+        expect.any(String),
+      );
       expect(bids.candidate.bid_state).toBe('extended');
 
       await expect(service.confirmByToken(token, LATER)).resolves.toMatchObject(
@@ -498,6 +526,21 @@ describe('RushBidService (#5973)', () => {
         NotFoundException,
       );
       expect(bids.candidate.bid_state).toBe('rescinded');
+    });
+
+    it('previews a closed confirm with no house, and drops a part that fails to read', async () => {
+      const token = await recorded();
+      welcome.tally.mockRejectedValueOnce(new Error('down'));
+      await expect(
+        service.previewByToken(token, AFTER_EXPIRY),
+      ).resolves.toMatchObject({
+        status: 'closed',
+        house: null,
+        class: null,
+        class_yes: 0,
+        class_size: 0,
+      });
+      expect(inviteCard.anonymousHouse).not.toHaveBeenCalled();
     });
 
     it('says closed, and changes nothing, once the day has passed', async () => {

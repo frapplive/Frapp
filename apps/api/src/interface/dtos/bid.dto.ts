@@ -199,7 +199,7 @@ export class BidPrefillDto {
  * fields are set, since OpenAPI unions read poorly in both clients:
  *
  * - `joined`: `chapter_id`, `member_id`, `class`, `class_yes`, `class_size`,
- *   `prefill`. A retry or a second tap answers it again.
+ *   `class_channel_id`, `prefill`. A retry or a second tap answers it again.
  * - `wrong_account`: `masked_email`. Nothing changed.
  * - `closed`: `reason`. Nothing changed.
  */
@@ -223,6 +223,15 @@ export class BidAcceptResultDto {
     description: 'The class’s bids in play: accepted, and still out.',
   })
   class_size?: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description:
+      'On `joined`: the class’s own channel, where the welcome ends; null when none was made.',
+  })
+  class_channel_id?: string | null;
 
   @ApiPropertyOptional({
     type: BidPrefillDto,

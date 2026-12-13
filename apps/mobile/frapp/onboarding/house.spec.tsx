@@ -94,6 +94,38 @@ describe("House on the phone", () => {
     expect(rooms("mine")).toHaveLength(1);
   });
 
+  // A bid still out (#6561) is a dashed, empty room on its class's floor,
+  // as web draws it, never an invite on the unlabelled floor.
+  it("draws a room kept for a bid still out dashed, with no face", async () => {
+    await draw(
+      <House
+        input={{
+          ...INPUT,
+          invitedPending: 0,
+          residents: [
+            ...INPUT.residents,
+            {
+              id: "out",
+              name: "Hidden Name",
+              photo: null,
+              classId: "c2",
+              joinedAt: "",
+              waiting: true,
+            },
+          ],
+        }}
+        state="lit"
+        chapter={{ name: "Northfield" }}
+      />,
+    );
+    expect(rooms("waiting")).toHaveLength(1);
+    expect(rooms("dark")).toHaveLength(0);
+    const words = tree!.root
+      .findAllByType(Text)
+      .map((node) => [node.props.children].flat().join(""));
+    expect(words).not.toContain("HN");
+  });
+
   it("names each class's floor and shows initials for a member with no photo", async () => {
     await draw(
       <House input={INPUT} state="lit" chapter={{ name: "Northfield" }} />,

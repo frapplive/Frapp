@@ -1,11 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ChatMessage } from "@repo/chat-core/types";
-import {
-  BidAcceptedCard,
-  readBidAcceptedPayload,
-  sayWelcomeHref,
-} from "./bid-accepted-card";
+import { BidAcceptedCard, sayWelcomeHref } from "./bid-accepted-card";
 
 /**
  * The # Rush card for a yes to a bid (Cutover 4.3, #6561; `N-BidStates`):
@@ -24,28 +19,7 @@ const PAYLOAD = {
   class_channel_id: "chan-s27",
 };
 
-const card = (payload: unknown, extra: Partial<ChatMessage> = {}) =>
-  ({
-    kind: "bid_accepted",
-    payload,
-    is_deleted: false,
-    ...extra,
-  }) as ChatMessage;
-
 describe("the # Rush card", () => {
-  it("reads the payload, and nothing else", () => {
-    expect(readBidAcceptedPayload(card(PAYLOAD))).toEqual(PAYLOAD);
-    expect(readBidAcceptedPayload(card({ display_name: "Leo" }))).toBeNull();
-    expect(
-      readBidAcceptedPayload(card(PAYLOAD, { is_deleted: true })),
-    ).toBeNull();
-    expect(
-      readBidAcceptedPayload(
-        card(PAYLOAD, { kind: "text" } as Partial<ChatMessage>),
-      ),
-    ).toBeNull();
-  });
-
   it("lights the yeses, rings the newest, and dashes the bids still out", () => {
     const { container } = render(<BidAcceptedCard payload={PAYLOAD} />);
     const rooms = Array.from(container.querySelectorAll("[data-bid-room]")).map(

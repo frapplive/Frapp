@@ -8,10 +8,10 @@ vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 import { BID_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
-import { BID_LOCAL_WORDS } from "../onboarding/bid/bid-local-words";
 import { channelPath } from "../shell/places";
 import { FrappUi } from "../ui/provider";
-import { BidAcceptedCard, readBidAcceptedPayload } from "./bid-accepted-card";
+import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
+import { BidAcceptedCard } from "./bid-accepted-card";
 
 const MESSAGE = {
   kind: "bid_accepted" as const,
@@ -68,8 +68,8 @@ describe("the # Rush card for a yes to a bid", () => {
 
   it("draws the floor, Leo Park said yes, and Spring 2027 · 3 of 5", () => {
     const words = draw();
-    expect(words).toContain(BID_LOCAL_WORDS.saidYes("Leo Park"));
-    expect(words).toContain(BID_LOCAL_WORDS.classCount("Spring 2027", 3, 5));
+    expect(words).toContain(BID_WORDS.saidYes("Leo Park"));
+    expect(words).toContain(BID_WORDS.classCount("Spring 2027", 3, 5));
     expect(rooms("bid-card-room-lit")).toBe(3);
     expect(rooms("bid-card-room-out")).toBe(2);
   });
@@ -77,7 +77,7 @@ describe("the # Rush card for a yes to a bid", () => {
   it("Say welcome opens the class's channel", async () => {
     draw();
     await press.press(
-      BID_LOCAL_WORDS.rushCardLabel(
+      BID_WORDS.rushCardLabel(
         BID_WORDS.rushCard("Leo Park", "Spring 2027", 3, 5),
       ),
     );

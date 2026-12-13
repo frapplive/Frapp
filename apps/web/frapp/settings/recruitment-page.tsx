@@ -212,22 +212,7 @@ function Rules() {
 /**
  * Bids (Cutover 4.3, #6561): the class a yes moves a new member into, and
  * whether bid night's screen (`/bid-night`, counts only) may be put up.
- *
- * TODO(#6561): move these words to RECRUITMENT_WORDS.
  */
-export const BID_RULE_WORDS = {
-  heading: "Bids",
-  classLabel: "New member class",
-  classHint: "Where a yes to a bid moves in",
-  pickOne: "Pick a class",
-  noneYet: "Add a class in Members first",
-  classFailed: "Couldn't change the new member class",
-  nightLabel: "Bid night screen",
-  nightHint:
-    "How many have said yes, for a screen the room can see. Never names.",
-  nightFailed: "Couldn't change bid night",
-} as const;
-
 function BidRules({ locked }: { locked: boolean }) {
   const settings = useRushSettings();
   const classes = usePledgeClasses();
@@ -246,17 +231,17 @@ function BidRules({ locked }: { locked: boolean }) {
   const on = data.bid_night_screen ?? true;
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      <SectionHeader title={BID_RULE_WORDS.heading} />
+      <SectionHeader title={WORDS.bids.heading} />
       <Group>
         <PickRow
-          title={BID_RULE_WORDS.classLabel}
-          meta={BID_RULE_WORDS.classHint}
+          title={WORDS.bids.classLabel}
+          meta={WORDS.bids.classHint}
           value={picked}
           options={options}
           placeholder={
             classes.isSuccess && options.length === 0
-              ? BID_RULE_WORDS.noneYet
-              : BID_RULE_WORDS.pickOne
+              ? WORDS.bids.noneYet
+              : WORDS.bids.pickOne
           }
           disabled={locked || save.isPending || options.length === 0}
           onPick={(next) =>
@@ -264,27 +249,25 @@ function BidRules({ locked }: { locked: boolean }) {
               { new_member_class_id: next },
               {
                 onError: (error) =>
-                  tell(`${BID_RULE_WORDS.classFailed}. ${errorCopy(error)}`),
+                  tell(`${WORDS.bids.classFailed}. ${errorCopy(error)}`),
               },
             )
           }
         />
         <Row
-          title={BID_RULE_WORDS.nightLabel}
-          meta={BID_RULE_WORDS.nightHint}
+          title={WORDS.bids.nightLabel}
+          meta={WORDS.bids.nightHint}
           trailing={
             <Switch
               checked={on}
-              label={BID_RULE_WORDS.nightLabel}
+              label={WORDS.bids.nightLabel}
               disabled={locked || save.isPending}
               onCheckedChange={(next) =>
                 save.mutate(
                   { bid_night_screen: next },
                   {
                     onError: (error) =>
-                      tell(
-                        `${BID_RULE_WORDS.nightFailed}. ${errorCopy(error)}`,
-                      ),
+                      tell(`${WORDS.bids.nightFailed}. ${errorCopy(error)}`),
                   },
                 )
               }

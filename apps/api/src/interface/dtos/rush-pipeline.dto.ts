@@ -18,6 +18,8 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { HouseClassDto } from './house.dto';
+import { InviteHouseDto } from './invite.dto';
 import {
   RUSH_CLOSED_REASONS,
   RUSH_CONTACT_KINDS,
@@ -948,6 +950,42 @@ export class RushBidConfirmationPreviewDto implements RushBidConfirmationPreview
       'On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out.',
   })
   invite_sent?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description:
+      'The page’s read only (#6561): when the member recorded the yes ("Dev Patel marked your paper bid · February 10, 9:14 PM").',
+  })
+  recorded_at?: string | null;
+
+  @ApiPropertyOptional({
+    type: HouseClassDto,
+    nullable: true,
+    description: 'The page’s read only (#6561): the bid’s class.',
+  })
+  class?: HouseClassDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes").',
+  })
+  class_yes?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'The page’s read only (#6561): the class’s bids in play, accepted and still out.',
+  })
+  class_size?: number;
+
+  @ApiPropertyOptional({
+    type: InviteHouseDto,
+    nullable: true,
+    description:
+      'The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting.',
+  })
+  house?: InviteHouseDto | null;
 }
 
 /** `POST /v1/rush/bid-confirmations/disown`: "That wasn't me" (#6561). */

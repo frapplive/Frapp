@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
+  bidHouseInput,
   joinErrorCopy,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
@@ -22,7 +23,6 @@ import {
 } from "../join/join-frame";
 import { JOIN_FLOW_PATH } from "../join/join-paths";
 import { SignInWays } from "../join/sign-in-ways";
-import { BID_LOCAL_WORDS } from "./bid-local-words";
 
 /** `/x/bid-confirm?token=…`: the paper bid's confirm link on the phone. */
 export function BidConfirmScreen() {
@@ -31,13 +31,13 @@ export function BidConfirmScreen() {
   if (!token) {
     return (
       <JoinFrame
-        label={BID_LOCAL_WORDS.unknownTitle}
+        label={BID_WORDS.goneTitle}
         heading={
           <JoinHeading
             gold
             eyebrow={JOIN_WORDS.noChapterEyebrow}
-            title={BID_LOCAL_WORDS.unknownTitle}
-            line={JOIN_WORDS.unknownLine}
+            title={BID_WORDS.goneTitle}
+            line={BID_WORDS.goneLine}
           />
         }
         house={(width) => <House state="greyed" width={width} />}
@@ -118,13 +118,13 @@ export function BidConfirm({ token }: { token: string }) {
     if (statusOf(preview.error) === 404) {
       return (
         <JoinFrame
-          label={BID_LOCAL_WORDS.unknownTitle}
+          label={BID_WORDS.goneTitle}
           heading={
             <JoinHeading
               gold
               eyebrow={JOIN_WORDS.noChapterEyebrow}
-              title={BID_LOCAL_WORDS.unknownTitle}
-              line={JOIN_WORDS.unknownLine}
+              title={BID_WORDS.goneTitle}
+              line={BID_WORDS.goneLine}
             />
           }
           house={(width) => <House state="greyed" width={width} />}
@@ -154,30 +154,44 @@ export function BidConfirm({ token }: { token: string }) {
 
   let panel: React.ReactNode;
   let title: string = BID_WORDS.confirmTitle;
-  let line: string | null = BID_LOCAL_WORDS.confirmLine(
+  let line: string | null = BID_WORDS.markedBy(
     card?.recorded_by_name ?? null,
-    null,
+    card?.recorded_at ?? null,
   );
-  let houseState: "outline" | "greyed" = "outline";
+  // The house with the class's floor and your seat while the confirm waits
+  // (`N-BidStates`, "Paper bid, confirm it"); Frapp's outline without one.
+  let houseState: "outline" | "greyed" | "lit" = card?.house
+    ? "lit"
+    : "outline";
 
   if (answer === "disowned") {
-    title = BID_WORDS.disown;
+    title = BID_WORDS.disownedTitle;
     line = null;
     houseState = "greyed";
-    panel = <PanelLine>{BID_LOCAL_WORDS.disowned(chapter)}</PanelLine>;
+    panel = <PanelLine>{BID_WORDS.disownedLine(chapter)}</PanelLine>;
   } else if (answer === "confirmed" || card?.status === "confirmed") {
+    title = BID_WORDS.confirmedTitle;
     panel = (
       <>
-        <PanelLine>{BID_LOCAL_WORDS.confirmedLine}</PanelLine>
+        <PanelLine>{BID_WORDS.confirmedLine}</PanelLine>
         {signedIn ? null : <SignInWays onStart={() => undefined} />}
       </>
     );
   } else if (card?.status === "closed") {
     houseState = "greyed";
-    panel = <PanelLine>{BID_LOCAL_WORDS.confirmClosed}</PanelLine>;
+    panel = <PanelLine>{BID_WORDS.confirmClosed}</PanelLine>;
   } else {
     panel = (
       <>
+        {card?.class ? (
+          <PanelLine>
+            {BID_WORDS.classYes(
+              card.class_yes ?? 0,
+              card.class_size ?? 0,
+              card.class.name,
+            )}
+          </PanelLine>
+        ) : null}
         <Button
           wide
           variant="main"
@@ -201,7 +215,26 @@ export function BidConfirm({ token }: { token: string }) {
     <JoinFrame
       label={chapter}
       heading={<JoinHeading eyebrow={chapter} title={title} line={line} />}
-      house={(width) => <House state={houseState} width={width} />}
+      house={(width) =>
+        card?.house && houseState !== "outline" ? (
+          <House
+            input={bidHouseInput({
+              house: card.house,
+              class: card.class ?? null,
+              class_yes: card.class_yes ?? 0,
+              class_out: Math.max(
+                0,
+                (card.class_size ?? 0) - (card.class_yes ?? 0),
+              ),
+            })}
+            state={houseState}
+            chapter={{ name: chapter }}
+            width={width}
+          />
+        ) : (
+          <House state={houseState} width={width} />
+        )
+      }
       panel={panel}
     />
   );

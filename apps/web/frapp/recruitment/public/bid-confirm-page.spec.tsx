@@ -2,7 +2,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BID_WORDS } from "@repo/validation";
-import { PAPER_BID_WORDS } from "../../onboarding/bid/bid-page-words";
 import { BidConfirmPage } from "./bid-confirm-page";
 
 /**
@@ -111,6 +110,46 @@ describe("the bid confirmation in the new look", () => {
     expect(confirm).toHaveBeenCalledWith("tok-123");
   });
 
+  // N-BidStates, "Paper bid, confirm it" (#6561): who marked it and when,
+  // the house with the class's floor, and the class's count.
+  it("draws who marked it and when, the class's floor and its count", () => {
+    showing({
+      ...WAITING,
+      recorded_by_name: "Dev Patel",
+      recorded_at: "2027-02-10T21:14:00",
+      class: { id: "s27", name: "Spring 2027" },
+      class_yes: 3,
+      class_size: 5,
+      house: {
+        classes: [{ id: "f26", name: "Fall 2026" }],
+        members: [
+          {
+            id: "m1",
+            initials: "MH",
+            avatar_url: null,
+            pledge_class_id: "f26",
+            joined_at: "2026-09-01T00:00:00Z",
+          },
+        ],
+        invited_pending: 0,
+      },
+    });
+    render(<BidConfirmPage />);
+    expect(
+      screen.getByText(
+        /^Dev Patel marked your paper bid · February 10, 9:14\sPM$/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("3 of 5 in Spring 2027 have said yes."),
+    ).toBeTruthy();
+    expect(screen.getByText("Spring 2027")).toBeTruthy();
+    expect(document.querySelector('[data-house-state="lit"]')).not.toBeNull();
+    // Your seat, and the bid still out besides yours, dashed.
+    expect(document.querySelectorAll('[data-room="waiting"]')).toHaveLength(1);
+    expect(document.querySelector("[data-room-seat]")).not.toBeNull();
+  });
+
   it("keeps the token in the address bar, so a reload still opens the bid", () => {
     render(<BidConfirmPage />);
     expect(window.location.hash).toBe("#tok-123");
@@ -120,7 +159,7 @@ describe("the bid confirmation in the new look", () => {
     showing({ ...WAITING, status: "confirmed", invite_sent: true });
     render(<BidConfirmPage />);
     expect(
-      screen.getByRole("heading", { name: PAPER_BID_WORDS.yesTitle }),
+      screen.getByRole("heading", { name: BID_WORDS.confirmedTitle }),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Continue with Apple" }),
@@ -132,7 +171,7 @@ describe("the bid confirmation in the new look", () => {
     showing({ ...WAITING, status: "confirmed", invite_sent: true });
     render(<BidConfirmPage />);
     await userEvent.click(
-      screen.getByRole("button", { name: PAPER_BID_WORDS.signedInGoOn }),
+      screen.getByRole("button", { name: BID_WORDS.moveIn }),
     );
     expect(push).toHaveBeenCalledWith("/join");
   });
@@ -159,7 +198,7 @@ describe("the bid confirmation in the new look", () => {
     disown.isSuccess = true;
     disown.data = { status: "disowned", chapter_name: "FIJI" };
     render(<BidConfirmPage />);
-    expect(screen.getByText(PAPER_BID_WORDS.disownedLine("FIJI"))).toBeTruthy();
+    expect(screen.getByText(BID_WORDS.disownedLine("FIJI"))).toBeTruthy();
   });
 
   it("offers nothing to confirm on a closed bid", () => {

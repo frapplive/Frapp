@@ -47515,6 +47515,40 @@
           "invite_sent": {
             "type": "boolean",
             "description": "On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The page’s read only (#6561): when the member recorded the yes (\"Dev Patel marked your paper bid · February 10, 9:14 PM\")."
+          },
+          "class": {
+            "nullable": true,
+            "description": "The page’s read only (#6561): the bid’s class.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HouseClassDto"
+              }
+            ]
+          },
+          "class_yes": {
+            "type": "number",
+            "description": "The page’s read only (#6561): the class’s bids accepted (\"3 of 5 in Spring 2027 have said yes\")."
+          },
+          "class_size": {
+            "type": "number",
+            "description": "The page’s read only (#6561): the class’s bids in play, accepted and still out."
+          },
+          "house": {
+            "nullable": true,
+            "description": "The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteHouseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -47792,6 +47826,12 @@
           "class_size": {
             "type": "number",
             "description": "The class’s bids in play: accepted, and still out."
+          },
+          "class_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "On `joined`: the class’s own channel, where the welcome ends; null when none was made."
           },
           "prefill": {
             "description": "For the name step, from the prospect’s interest form.",

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { statusOf } from "@repo/api-sdk";
 import {
+  bidArrivedInput,
+  bidHouseInput,
   inviteSharerName,
   useAcceptBid,
   useBidPreview,
@@ -28,12 +30,6 @@ import { House } from "../house";
 import { JoinFrame, JoinHeading } from "../join/join-frame";
 import { useJoinSession } from "../join/join-session";
 import { SignInWays, TermsLine } from "../join/sign-in-ways";
-import {
-  bidArrivedInput,
-  bidHouseInput,
-  isBidOut,
-} from "./bid-house";
-import { BID_PAGE_WORDS as WORDS } from "./bid-page-words";
 import { BidWelcome } from "./bid-welcome";
 import { HoldToAccept } from "./hold-to-accept";
 import { SayNoDialog } from "./say-no-dialog";
@@ -180,7 +176,7 @@ export function BidFlow({ token }: { token: string | null }) {
       void preview.refetch();
       void mine.refetch();
     } catch (error) {
-      setAcceptError(isOffline ? WORDS.offline : WORDS.acceptFailed);
+      setAcceptError(isOffline ? BID_WORDS.offline : BID_WORDS.acceptFailed);
       if (statusOf(error) === 404) void preview.refetch();
     } finally {
       accepting.current = false;
@@ -202,7 +198,7 @@ export function BidFlow({ token }: { token: string | null }) {
       setSayNoOpen(false);
       setSaidNo(result.status === "declined");
     } catch {
-      setDeclineError(isOffline ? WORDS.offline : WORDS.declineFailed);
+      setDeclineError(isOffline ? BID_WORDS.offline : BID_WORDS.declineFailed);
     }
   };
 
@@ -235,13 +231,13 @@ export function BidFlow({ token }: { token: string | null }) {
     if (token && statusOf(read.error) === 404) {
       return (
         <JoinFrame
-          label={WORDS.goneTitle}
+          label={BID_WORDS.goneTitle}
           heading={
             <JoinHeading
               gold
               eyebrow={BID_WORDS.openBid}
-              title={WORDS.goneTitle}
-              line={WORDS.goneLine}
+              title={BID_WORDS.goneTitle}
+              line={BID_WORDS.goneLine}
             />
           }
           house={(width) => <House state="outline" width={width} />}
@@ -271,9 +267,9 @@ export function BidFlow({ token }: { token: string | null }) {
     if (!signedIn) {
       return (
         <JoinFrame
-          label={WORDS.signInTitle}
+          label={BID_WORDS.openBid}
           heading={
-            <JoinHeading gold eyebrow="Frapp" title={WORDS.signInTitle} />
+            <JoinHeading gold eyebrow="Frapp" title={BID_WORDS.openBid} />
           }
           house={(width) => <House state="outline" width={width} />}
           panel={
@@ -289,13 +285,13 @@ export function BidFlow({ token }: { token: string | null }) {
     }
     return (
       <JoinFrame
-        label={WORDS.noneTitle}
+        label={BID_WORDS.noneTitle}
         heading={
           <JoinHeading
             gold
             eyebrow="Frapp"
-            title={WORDS.noneTitle}
-            line={WORDS.noneLine(session.user?.email ?? null)}
+            title={BID_WORDS.noneTitle}
+            line={BID_WORDS.noneLine(session.user?.email ?? null)}
           />
         }
         house={(width) => <House state="outline" width={width} />}
@@ -306,7 +302,7 @@ export function BidFlow({ token }: { token: string | null }) {
             pending={busy}
             onClick={() => void signOutForRush()}
           >
-            {WORDS.signInRush}
+            {BID_WORDS.signInRush}
           </Button>
         }
       />
@@ -335,6 +331,7 @@ export function BidFlow({ token }: { token: string | null }) {
       return (
         <BidWelcome
           className={joined.class?.name ?? className}
+          channelId={joined.class_channel_id ?? null}
           prefill={joined.prefill ?? null}
         />
       );
@@ -363,7 +360,6 @@ export function BidFlow({ token }: { token: string | null }) {
               },
               joined,
             )}
-            waiting={isBidOut}
             state="arriving"
             chapter={{ name: chapter }}
             width={width}
@@ -386,7 +382,6 @@ export function BidFlow({ token }: { token: string | null }) {
   const drawHouse = (width: number) => (
     <House
       input={bidHouseInput(bid, { mineOut: status === "open" })}
-      waiting={isBidOut}
       state={closed ? "greyed" : "lit"}
       chapter={{ name: chapter }}
       width={width}
@@ -409,7 +404,7 @@ export function BidFlow({ token }: { token: string | null }) {
     !token && openBids.length > 1 ? (
       <div className="fr:flex fr:flex-col fr:gap-2">
         <p className="fr:m-0 fr:text-caption fr:font-semibold fr:text-text-muted">
-          {WORDS.otherBids}
+          {BID_WORDS.otherBids}
         </p>
         <div className="fr:flex fr:flex-wrap fr:gap-2">
           {openBids
@@ -440,8 +435,8 @@ export function BidFlow({ token }: { token: string | null }) {
         heading={
           <JoinHeading
             eyebrow={chapter}
-            title={WORDS.saidNo(chapter)}
-            line={WORDS.saidNoLine}
+            title={BID_WORDS.saidNo(chapter)}
+            line={BID_WORDS.saidNoLine}
           />
         }
         house={drawHouse}
@@ -459,10 +454,10 @@ export function BidFlow({ token }: { token: string | null }) {
             title={
               bid.expires_at && status === "expired"
                 ? BID_WORDS.closedOn(bid.expires_at)
-                : WORDS.closed
+                : BID_WORDS.closed
             }
             lead={extenderFace}
-            line={WORDS.extendedLine(
+            line={BID_WORDS.extendedLine(
               extenderName,
               bid.extended_by?.role_title ?? null,
               null,
@@ -474,7 +469,7 @@ export function BidFlow({ token }: { token: string | null }) {
           <>
             {line(BID_WORDS.closedLine(extenderFirst))}
             {askedReopen ? (
-              line(WORDS.askReopenHint(extenderFirst), "status")
+              line(BID_WORDS.askReopenHint(extenderFirst), "status")
             ) : (
               <Button
                 variant="main"
@@ -525,7 +520,7 @@ export function BidFlow({ token }: { token: string | null }) {
                   router.replace(HOME_PATH);
                 }}
               >
-                {WORDS.open(chapter)}
+                {BID_WORDS.openChapter(chapter)}
               </Button>
             ) : (
               ways
@@ -547,7 +542,7 @@ export function BidFlow({ token }: { token: string | null }) {
             eyebrow={chapter}
             title={BID_WORDS.readyTitle(firstName)}
             lead={extenderFace}
-            line={WORDS.extendedLine(
+            line={BID_WORDS.extendedLine(
               extenderName,
               bid.extended_by?.role_title ?? null,
               bid.expires_at,
@@ -600,7 +595,7 @@ export function BidFlow({ token }: { token: string | null }) {
                 void signOutForRush();
               }}
             >
-              {WORDS.signInRush}
+              {BID_WORDS.signInRush}
             </Button>
             {others}
           </>
@@ -616,10 +611,10 @@ export function BidFlow({ token }: { token: string | null }) {
         heading={
           <JoinHeading
             eyebrow={chapter}
-            title={WORDS.haveBid(
+            title={BID_WORDS.haveBid(
               firstNameOf(user?.display_name ?? null) ?? firstName,
             )}
-            line={WORDS.classLine(className, bid.expires_at)}
+            line={BID_WORDS.classLine(className, bid.expires_at)}
           />
         }
         house={drawHouse}

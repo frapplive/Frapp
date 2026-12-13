@@ -1,30 +1,21 @@
 "use client";
 
-import { useChannels } from "@repo/hooks";
+import { classChannelId, useChannels } from "@repo/hooks";
 import { CHAT_PATH } from "../../shell/pages";
 import { WelcomeSteps } from "../join/welcome-page";
-import { classChannelName } from "./bid-house";
-
-type ChannelRow = { id?: unknown; name?: unknown; is_default?: unknown };
 
 /**
  * Where a yes to a bid ends (`M-Bid` 6): the class's own channel
- * (`# spring-2027`), which the API makes on the class's first yes, else the
- * chapter's default channel, else Chat. Found by the class's channel name in
- * the chapter's channel list, since the yes answers no channel id.
+ * (`# spring-2027`) by the id the yes answered, else found by its name or
+ * the chapter's default channel (`classChannelId`), else Chat.
  */
 export function classChannelPath(
   channels: unknown,
   className: string | null,
+  known: string | null = null,
 ): string {
-  const rows = Array.isArray(channels) ? (channels as ChannelRow[]) : [];
-  const want = className ? classChannelName(className) : null;
-  const found =
-    (want ? rows.find((row) => row.name === want) : undefined) ??
-    rows.find((row) => row.is_default === true);
-  return typeof found?.id === "string"
-    ? `${CHAT_PATH}?channel=${encodeURIComponent(found.id)}`
-    : CHAT_PATH;
+  const id = classChannelId(channels, className, known);
+  return id ? `${CHAT_PATH}?channel=${encodeURIComponent(id)}` : CHAT_PATH;
 }
 
 /**
@@ -34,12 +25,16 @@ export function classChannelPath(
  */
 export function BidWelcome({
   className,
+  channelId,
   prefill,
 }: {
   className: string | null;
+  /** The class's channel, as the yes answered it (`class_channel_id`). */
+  channelId: string | null;
   prefill: { first_name?: string | null; last_name?: string | null } | null;
 }) {
-  const channels = useChannels();
+  // The list is read only when the yes named no channel.
+  const channels = useChannels({ enabled: !channelId });
   const prefillName =
     [prefill?.first_name, prefill?.last_name]
       .map((part) => part?.trim())
@@ -47,7 +42,7 @@ export function BidWelcome({
       .join(" ") || null;
   return (
     <WelcomeSteps
-      finishPath={classChannelPath(channels.data, className)}
+      finishPath={classChannelPath(channels.data, className, channelId)}
       prefillName={prefillName}
     />
   );

@@ -79,6 +79,28 @@ describe("House", () => {
     expect(mine.className).toContain("fr:border-accent-primary");
   });
 
+  // A bid still out (#6561), as the phone draws it: dashed and empty on
+  // its class's floor.
+  it("draws a room kept for a bid still out dashed, with no face", () => {
+    const { container } = render(
+      <House
+        input={{
+          ...INPUT,
+          residents: [
+            ...INPUT.residents,
+            resident("out", "c2", { waiting: true }),
+          ],
+        }}
+        state="lit"
+        chapter={CHAPTER}
+      />,
+    );
+    const out = container.querySelectorAll('[data-room="waiting"]');
+    expect(out).toHaveLength(1);
+    expect(out[0]!.className).toContain("fr:border-dashed");
+    expect(out[0]!.querySelector("[role=img]")).toBeNull();
+  });
+
   it("labels each class's floor, never the unlabelled one", () => {
     render(<House input={INPUT} state="lit" chapter={CHAPTER} />);
     expect(screen.getByText("Fall 2025")).toBeTruthy();

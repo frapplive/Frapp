@@ -10,7 +10,6 @@ import {
   layoutHouse,
   type HouseInput,
   type HouseLayout,
-  type HouseResident,
   type HouseRoom,
   type HouseState,
 } from "@repo/hooks/house-layout";
@@ -45,7 +44,6 @@ export function House({
   chapter,
   width,
   tintFor,
-  waiting,
   faceless = false,
   flicker = false,
   className,
@@ -63,11 +61,6 @@ export function House({
   width?: number;
   /** A member's initials tint, from `avatarTintFor(userId)`. */
   tintFor?: (userId: string) => { fill: string; text: string } | null;
-  /**
-   * A room kept for someone who hasn't answered yet (a bid still out,
-   * Cutover 4.3 #6561): drawn dashed and empty.
-   */
-  waiting?: (resident: HouseResident) => boolean;
   /** No faces at all: rooms only, for a screen the whole room sees (bid night). */
   faceless?: boolean;
   /** `newFaces`: the ringed rooms' lights come on with a flicker as they arrive. */
@@ -130,7 +123,7 @@ export function House({
             reach={
               mine ? houseReach(room, mine, house.room + house.roomGap) : 0
             }
-            waiting={!!room.resident && !!waiting?.(room.resident)}
+            waiting={room.resident?.waiting === true}
             faceless={faceless}
             tint={
               room.resident?.userId

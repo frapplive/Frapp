@@ -7,7 +7,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BID_WORDS } from "@repo/validation";
-import { ACCEPT_WORD, HOLD_TO_ACCEPT_MS, HoldToAccept } from "./hold-to-accept";
+import { timing } from "@repo/theme/tokens";
+import { HoldToAccept } from "./hold-to-accept";
 
 /**
  * Hold to accept (Cutover 4.3, #6561; `M-Bid` 2): a press and hold fills the
@@ -66,7 +67,7 @@ describe("Hold to accept", () => {
     render(<HoldToAccept onAccept={onAccept} />);
     fireEvent.pointerDown(button(), { button: 0, pointerId: 1 });
     expect(animations).toHaveLength(1);
-    expect(animations[0]!.options.duration).toBe(HOLD_TO_ACCEPT_MS);
+    expect(animations[0]!.options.duration).toBe(timing.holdToAccept);
     expect(onAccept).not.toHaveBeenCalled();
     act(() => animations[0]!.onfinish?.());
     expect(onAccept).toHaveBeenCalledTimes(1);
@@ -76,7 +77,7 @@ describe("Hold to accept", () => {
     const onAccept = vi.fn();
     render(<HoldToAccept onAccept={onAccept} />);
     fireEvent.pointerDown(button(), { button: 0, pointerId: 1 });
-    animations[0]!.currentTime = HOLD_TO_ACCEPT_MS / 2;
+    animations[0]!.currentTime = timing.holdToAccept / 2;
     fireEvent.pointerUp(button(), { pointerId: 1 });
     expect(animations[0]!.cancel).toHaveBeenCalled();
     // The emptying runs from where the fill stood.
@@ -123,7 +124,7 @@ describe("Hold to accept", () => {
     expect(
       screen.queryByRole("button", { name: BID_WORDS.holdToAccept }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: ACCEPT_WORD }));
+    fireEvent.click(screen.getByRole("button", { name: BID_WORDS.accept }));
     expect(onAccept).toHaveBeenCalledTimes(1);
     expect(animations).toHaveLength(0);
   });

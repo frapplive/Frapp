@@ -8,35 +8,18 @@ import {
   type MouseEvent,
 } from "react";
 import { BID_WORDS } from "@repo/validation";
-import { curve } from "@repo/theme/tokens";
+import { curve, timing } from "@repo/theme/tokens";
 import { Button } from "../../ui/button";
 import { cn } from "../../ui/cn";
 import { FOCUS_CLASS } from "../../ui/focus";
 import { usePrefersReducedMotion } from "../../ui/reduced-motion";
-
-/**
- * How long the press is held before it accepts (`M-Bid` 2: "fills in the
- * chapter colour over 1.3 seconds").
- *
- * TODO(#6561): move to `@repo/theme/tokens` as `timing.holdToAccept`, so the
- * phone's hold reads the same value.
- */
-// eslint-disable-next-line no-restricted-syntax -- the board's 1.3 s, until the token above exists (no package edits in this step)
-export const HOLD_TO_ACCEPT_MS = 1300;
-
-/**
- * Under Reduce Motion the hold is a plain press, so it doesn't say hold.
- *
- * TODO(#6561): move to BID_WORDS.
- */
-export const ACCEPT_WORD = "Accept";
 
 const ease = `cubic-bezier(${curve.out.join(", ")})`;
 
 /**
  * Hold to accept (`M-Bid` 2, round 5's pick): the one main action on a bid,
  * a press and hold that fills the button in the chapter's colour over
- * `HOLD_TO_ACCEPT_MS`, because a yes ends the other chapters' bids and can't
+ * `timing.holdToAccept`, because a yes ends the other chapters' bids and can't
  * be a stray tap. Letting go early empties it. The keyboard's Enter or
  * Space, and a screen reader's activation (a click with no pointer behind
  * it), accept at once: a hold is the pointer's guard, not the only way in.
@@ -86,7 +69,7 @@ export function HoldToAccept({
     run.current?.cancel();
     const animation = bar.animate(
       [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
-      { duration: HOLD_TO_ACCEPT_MS, easing: "linear", fill: "forwards" },
+      { duration: timing.holdToAccept, easing: "linear", fill: "forwards" },
     );
     run.current = animation;
     animation.onfinish = () => {
@@ -102,7 +85,7 @@ export function HoldToAccept({
     const bar = fill.current;
     if (!animation || !bar || done.current) return;
     // Let go early: it empties from where it stood.
-    const reached = Number(animation.currentTime ?? 0) / HOLD_TO_ACCEPT_MS;
+    const reached = Number(animation.currentTime ?? 0) / timing.holdToAccept;
     animation.cancel();
     run.current = bar.animate(
       [
@@ -110,7 +93,7 @@ export function HoldToAccept({
         { transform: "scaleX(0)" },
       ],
       {
-        duration: (HOLD_TO_ACCEPT_MS * Math.min(1, reached)) / 3,
+        duration: (timing.holdToAccept * Math.min(1, reached)) / 3,
         easing: ease,
       },
     );
@@ -128,7 +111,7 @@ export function HoldToAccept({
           if (!pending) finish();
         }}
       >
-        {ACCEPT_WORD}
+        {BID_WORDS.accept}
       </Button>
     );
   }

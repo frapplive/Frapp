@@ -15578,6 +15578,19 @@ export interface components {
             status: "waiting" | "confirmed" | "closed";
             /** @description On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out. */
             invite_sent?: boolean;
+            /**
+             * Format: date-time
+             * @description The page’s read only (#6561): when the member recorded the yes ("Dev Patel marked your paper bid · February 10, 9:14 PM").
+             */
+            recorded_at?: string | null;
+            /** @description The page’s read only (#6561): the bid’s class. */
+            class?: components["schemas"]["HouseClassDto"] | null;
+            /** @description The page’s read only (#6561): the class’s bids accepted ("3 of 5 in Spring 2027 have said yes"). */
+            class_yes?: number;
+            /** @description The page’s read only (#6561): the class’s bids in play, accepted and still out. */
+            class_size?: number;
+            /** @description The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting. */
+            house?: components["schemas"]["InviteHouseDto"] | null;
         };
         RushBidDisownResultDto: {
             /** @enum {string} */
@@ -15664,6 +15677,11 @@ export interface components {
             class_yes?: number;
             /** @description The class’s bids in play: accepted, and still out. */
             class_size?: number;
+            /**
+             * Format: uuid
+             * @description On `joined`: the class’s own channel, where the welcome ends; null when none was made.
+             */
+            class_channel_id?: string | null;
             /** @description For the name step, from the prospect’s interest form. */
             prefill?: components["schemas"]["BidPrefillDto"];
             /** @description On `wrong_account`: the rush email to sign in with, masked. */

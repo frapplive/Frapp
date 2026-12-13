@@ -1,12 +1,6 @@
-import { BID_PATH, isOnOneOfOrigins } from "@repo/validation";
+import { BID_CONFIRM_PATH, BID_PATH, isOnOneOfOrigins } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { bidConfirmPath, bidFlowPath } from "../join/join-paths";
-
-/**
- * The paper bid's confirm link on the web (`/recruitment/confirm#<token>`).
- * TODO(#6561): move beside `BID_PATH` in `@repo/validation`.
- */
-const BID_CONFIRM_WEB_PATH = "/recruitment/confirm";
 
 /**
  * A bid's link, read as the phone's bid screen (Cutover 4.3, #6561).
@@ -48,7 +42,7 @@ export function bidPathForLink(
     decodeToken(url.hash.replace(/^#/, "")) ??
     decodeToken(url.searchParams.get("token") ?? "");
   if (pathname === BID_PATH) return bidFlowPath(token);
-  if (pathname === BID_CONFIRM_WEB_PATH && token) return bidConfirmPath(token);
+  if (pathname === BID_CONFIRM_PATH && token) return bidConfirmPath(token);
   return null;
 }
 
@@ -71,6 +65,6 @@ export function webBidUrl(
   token: string | null,
   origin: string = webAppOrigin(),
 ): string {
-  const path = kind === "bid" ? BID_PATH : BID_CONFIRM_WEB_PATH;
+  const path = kind === "bid" ? BID_PATH : BID_CONFIRM_PATH;
   return `${origin}${path}${token ? `#${encodeURIComponent(token)}` : ""}`;
 }

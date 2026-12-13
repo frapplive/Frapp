@@ -93,9 +93,7 @@ import { screenText } from "@/test/screen-text";
 import { channelPath } from "../../shell/places";
 import { motion, timing } from "../../theme";
 import { FrappUi } from "../../ui/provider";
-import { BID_LOCAL_WORDS } from "./bid-local-words";
 import { BidScreen } from "./bid-flow";
-import { HOLD_TO_ACCEPT_MS } from "./hold-to-accept";
 
 type Read = {
   data: unknown;
@@ -213,7 +211,7 @@ describe("the phone's bid screen", () => {
     const words = draw();
     expect(words).toContain(BID_WORDS.readyTitle("Leo"));
     expect(words).toContain(
-      BID_LOCAL_WORDS.extenderLine("Dev P.", "Recruitment chair", EXPIRES),
+      BID_WORDS.extendedLine("Dev P.", "Recruitment chair", EXPIRES),
     );
     expect(words).toContain(BID_WORDS.signInWith("l•••@state.edu"));
     expect(words).toContain(JOIN_WORDS.apple);
@@ -228,8 +226,8 @@ describe("the phone's bid screen", () => {
   it("open, signed in: you have a bid, the class and its day, the one-yes rule, the hold and Say no", () => {
     state.status = "authenticated";
     const words = draw();
-    expect(words).toContain(BID_LOCAL_WORDS.haveBidTitle("Leo"));
-    expect(words).toContain(BID_LOCAL_WORDS.classLine("Spring 2027", EXPIRES));
+    expect(words).toContain(BID_WORDS.haveBid("Leo"));
+    expect(words).toContain(BID_WORDS.classLine("Spring 2027", EXPIRES));
     expect(words).toContain(BID_WORDS.oneYes);
     expect(words).toContain(BID_WORDS.holdToAccept);
     expect(words).toContain(BID_WORDS.sayNo);
@@ -242,11 +240,11 @@ describe("the phone's bid screen", () => {
     draw();
     act(() => hold().props.onPressIn());
     act(() => {
-      vi.advanceTimersByTime(HOLD_TO_ACCEPT_MS - 200);
+      vi.advanceTimersByTime(timing.holdToAccept - 200);
     });
     act(() => hold().props.onPressOut());
     act(() => {
-      vi.advanceTimersByTime(HOLD_TO_ACCEPT_MS);
+      vi.advanceTimersByTime(timing.holdToAccept);
     });
     expect(state.accept).not.toHaveBeenCalled();
   });
@@ -263,7 +261,7 @@ describe("the phone's bid screen", () => {
     draw();
     act(() => hold().props.onPressIn());
     await act(async () => {
-      vi.advanceTimersByTime(HOLD_TO_ACCEPT_MS);
+      vi.advanceTimersByTime(timing.holdToAccept);
     });
     // A second yes while the first is on its way sends nothing more.
     await act(async () =>
@@ -400,7 +398,7 @@ describe("the phone's bid screen", () => {
     );
     expect(text()).toContain(BID_WORDS.wrongAccountTitle);
     expect(text()).toContain(BID_WORDS.wrongAccountLine("l•••@state.edu"));
-    await press.press(BID_LOCAL_WORDS.signOut);
+    await press.press(BID_WORDS.signInRush);
     expect(state.signOut).toHaveBeenCalled();
   });
 
@@ -429,7 +427,7 @@ describe("the phone's bid screen", () => {
       token: "tok-leo",
       note: "Going with my roommate's.",
     });
-    expect(text()).toContain(BID_LOCAL_WORDS.declined("Northfield"));
+    expect(text()).toContain(BID_WORDS.saidNo("Northfield"));
   });
 
   it("Keep it open closes the sheet and says nothing", async () => {
@@ -451,7 +449,7 @@ describe("the phone's bid screen", () => {
     expect(words).toContain(BID_WORDS.closedLine("Dev P."));
     expect(words).not.toContain(BID_WORDS.holdToAccept);
     await press.press(BID_WORDS.askReopen("Dev P."));
-    expect(text()).toContain(BID_LOCAL_WORDS.askReopenNote("Dev P."));
+    expect(text()).toContain(BID_WORDS.askReopenHint("Dev P."));
     expect(text()).not.toMatch(/@|\d{3}-\d{4}/);
   });
 
@@ -460,7 +458,7 @@ describe("the phone's bid screen", () => {
     state.status = "authenticated";
     state.mine = read([{ ...bid(), bid_id: "bid-1" }]);
     draw();
-    expect(text()).toContain(BID_LOCAL_WORDS.haveBidTitle("Leo"));
+    expect(text()).toContain(BID_WORDS.haveBid("Leo"));
     await act(async () =>
       hold().props.onAccessibilityAction({
         nativeEvent: { actionName: "activate" },
@@ -473,11 +471,11 @@ describe("the phone's bid screen", () => {
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
     state.status = "authenticated";
     state.mine = read([]);
-    expect(draw()).toContain(BID_LOCAL_WORDS.noBidsTitle);
+    expect(draw()).toContain(BID_WORDS.noneTitle);
   });
 
   it("a link that opens no bid", () => {
     state.preview = read(undefined, { status: 404 });
-    expect(draw()).toContain(BID_LOCAL_WORDS.unknownTitle);
+    expect(draw()).toContain(BID_WORDS.goneTitle);
   });
 });

@@ -15,6 +15,7 @@ export * from "./backwork-course-edit";
 export * from "./backwork-library";
 export * from "./backwork-upload";
 export * from "./backwork-view";
+export * from "./bid-house";
 export * from "./calendar-birthdays";
 export * from "./calendar-tasks";
 export * from "./calendar-time-grid";

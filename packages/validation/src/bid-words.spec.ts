@@ -3,8 +3,18 @@ import {
   BID_EMAIL_FOOTER_PLACEHOLDER,
   BID_WORDS,
   FIRST_WEEK_PLACEHOLDER,
+  classChannelName,
   maskRushEmail,
 } from "./bid-words";
+
+describe("classChannelName", () => {
+  it("names a channel the way channel names are written", () => {
+    expect(classChannelName("Spring 2027")).toBe("spring-2027");
+    expect(classChannelName("  Alpha Β (Beta)! ")).toBe("alpha-β-beta");
+    expect(classChannelName("!!!")).toBe("new-class");
+    expect(classChannelName("  ")).toBe("new-class");
+  });
+});
 
 describe("maskRushEmail", () => {
   it("keeps the first letter and the whole domain", () => {
@@ -63,5 +73,46 @@ describe("BID_WORDS", () => {
   it("keeps Paul's words as visible placeholders until he writes them", () => {
     expect(BID_EMAIL_FOOTER_PLACEHOLDER).toBe("[Footer in Paul's words]");
     expect(FIRST_WEEK_PLACEHOLDER).toMatch(/^\[.*\]$/);
+  });
+});
+
+describe("BID_WORDS, the pages' lines", () => {
+  it("names who extended it, with a date while it is open", () => {
+    expect(
+      BID_WORDS.extendedLine(
+        "Dev Patel",
+        "Recruitment chair",
+        "2027-02-15T12:00:00Z",
+      ),
+    ).toBe("Dev Patel, Recruitment chair · open until February 15");
+    expect(BID_WORDS.extendedLine("Dev Patel", "Recruitment chair", null)).toBe(
+      "Dev Patel, Recruitment chair",
+    );
+    expect(BID_WORDS.classLine("Spring 2027", null)).toBe("Spring 2027 class");
+  });
+
+  it("says who marked a paper bid, with the day and time", () => {
+    const line = BID_WORDS.markedBy("Dev Patel", "2027-02-10T21:14:00");
+    expect(line).toMatch(
+      /^Dev Patel marked your paper bid · February 10, 9:14\sPM$/,
+    );
+    expect(BID_WORDS.markedBy(null, null)).toBe(
+      "Your paper bid was marked accepted",
+    );
+  });
+
+  it("asks the extender to reopen by first name, with no contact details", () => {
+    expect(BID_WORDS.askReopenHint("Dev Patel")).toMatch(/^Dev can reopen it/);
+  });
+
+  it("draws the # Rush card's lines", () => {
+    expect(BID_WORDS.saidYes("Leo Park")).toBe("Leo Park said yes");
+    expect(BID_WORDS.classCount("Spring 2027", 3, 5)).toBe(
+      "Spring 2027 · 3 of 5",
+    );
+    expect(BID_WORDS.classCount(null, 3, 5)).toBe("3 of 5");
+    expect(BID_WORDS.bidNightAddress("https://frapp.live/bid/")).toBe(
+      "frapp.live/bid",
+    );
   });
 });

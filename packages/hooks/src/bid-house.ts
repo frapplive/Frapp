@@ -2,21 +2,21 @@ import {
   blueprintHouseInput,
   type HouseInput,
   type HouseResident,
-  type InviteHouse,
-} from "@repo/hooks";
+} from "./house-layout";
+import { classChannelName } from "@repo/validation";
+import { inviteResidentOf, type InviteHouse } from "./join-invite";
 
 /**
  * The house a bid draws (Cutover 4.3, #6561; `M-Bid` 2, `N-BidStates`): the
  * chapter's house with a new ground floor for the bid's class, where the
- * classmates who said yes are lit, the bids still out are dashed, and your
- * room is outlined in the chapter's colour by the door. Pure, so the bid
- * page, the welcome after it and bid night draw one floor the same way.
- *
- * TODO(#6561): move to `@repo/hooks` beside `join-invite.ts`, so the phone's
- * bid screen draws the same floor from the same function.
+ * classmates who said yes are lit, the bids still out are dashed rooms
+ * (`HouseResident.waiting`), and your room is outlined in the chapter's
+ * colour by the door. Pure and shared, so web's bid page and the phone's bid
+ * screen, the welcome after a yes, the paper bid's confirm and bid night
+ * draw one floor the same way.
  */
 
-/** The fields of a bid the house needs (`BidPreviewDto` and `MyBidDto`). */
+/** The fields of a bid the house needs (`BidPreviewDto`, `MyBidDto`). */
 export type BidHouseFacts = {
   house: InviteHouse | null;
   class: { id: string; name: string } | null;
@@ -28,12 +28,6 @@ export type BidHouseFacts = {
 const OUT = "bid-out:";
 /** A classmate who said yes and isn't drawn as a member yet. */
 const YES = "bid-yes:";
-
-/** Whether a room is a bid still out (`House`'s `waiting`). */
-export function isBidOut(resident: HouseResident): boolean {
-  return resident.id.startsWith(OUT);
-}
-
 /** Your own room once you are in, before the house is read again. */
 const YOU = "bid-you";
 
@@ -41,6 +35,7 @@ const placeholders = (
   prefix: string,
   count: number,
   classId: string | null,
+  waiting: boolean,
 ): HouseResident[] =>
   Array.from({ length: Math.max(0, Math.floor(count)) }, (_, index) => ({
     id: `${prefix}${index}`,
@@ -48,6 +43,7 @@ const placeholders = (
     photo: null,
     classId,
     joinedAt: "",
+    ...(waiting ? { waiting: true } : {}),
   }));
 
 /** The chapter's classes with the bid's class as the newest, the ground floor. */
@@ -64,10 +60,10 @@ function classesWith(
 
 /**
  * The bid's house: the members as the invite card sends them (initials and
- * faces, no names), the class's floor, and your seat on it. `mine` counts
- * your own bid among those still out, so it is your outlined room and not a
- * dashed one too. With no house (a closed bid, or a read that failed) it is
- * the empty outline with your seat, which a closed bid draws greyed.
+ * faces, no names), the class's floor, and your seat on it. `mineOut`
+ * counts your own bid among those still out, so it is your outlined room and
+ * not a dashed one too. With no house (a closed bid, or a read that failed)
+ * it is the empty outline with your seat, which a closed bid draws greyed.
  */
 export function bidHouseInput(
   bid: BidHouseFacts,
@@ -81,21 +77,14 @@ export function bidHouseInput(
   const moved = house.members.filter(
     (member) => classId !== null && member.pledge_class_id === classId,
   ).length;
-  const residents: HouseResident[] = house.members.map((member) => ({
-    id: member.id,
-    name: member.initials ? Array.from(member.initials).join(" ") : null,
-    photo: member.avatar_url,
-    classId: member.pledge_class_id,
-    joinedAt: member.joined_at,
-  }));
   return {
     classes: classesWith(house, bid.class),
     residents: [
-      ...residents,
+      ...house.members.map(inviteResidentOf),
       // Said yes and not moved in yet (a paper bid confirmed, a seat not
       // taken): lit, with no face.
-      ...placeholders(YES, bid.class_yes - moved, classId),
-      ...placeholders(OUT, bid.class_out - (mineOut ? 1 : 0), classId),
+      ...placeholders(YES, bid.class_yes - moved, classId, false),
+      ...placeholders(OUT, bid.class_out - (mineOut ? 1 : 0), classId, true),
     ],
     invitedPending: house.invited_pending,
     viewer: { seatClassId: classId },
@@ -110,7 +99,8 @@ export function bidHouseInput(
 export function bidArrivedInput(
   bid: BidHouseFacts,
   you: { name: string | null; photo: string | null; userId: string | null },
-  answer: { class_yes?: number; class_size?: number },
+  answer: { class_yes?: number; class_size?: number } = {},
+  now: Date = new Date(),
 ): HouseInput {
   const yes = answer.class_yes ?? bid.class_yes + 1;
   const size = answer.class_size ?? bid.class_yes + bid.class_out;
@@ -127,7 +117,7 @@ export function bidArrivedInput(
         name: you.name,
         photo: you.photo,
         classId: bid.class?.id ?? null,
-        joinedAt: new Date().toISOString(),
+        joinedAt: now.toISOString(),
         userId: you.userId,
       },
     ],
@@ -149,13 +139,13 @@ export function bidNightInput(
     out: number;
   },
   newest: boolean,
+  now: number = Date.now(),
 ): HouseInput {
   const classId = night.class?.id ?? null;
   const members = (night.house?.members ?? []).filter(
     (member) => classId === null || member.pledge_class_id !== classId,
   );
   const yes = Math.max(0, Math.floor(night.yes));
-  const now = Date.now();
   return {
     classes: night.house
       ? classesWith(night.house, night.class)
@@ -178,7 +168,7 @@ export function bidNightInput(
         // Only the last yes is newer than the look before it.
         joinedAt: new Date(index === yes - 1 && newest ? now : 0).toISOString(),
       })),
-      ...placeholders(OUT, night.out, classId),
+      ...placeholders(OUT, night.out, classId, true),
     ],
     invitedPending: 0,
     viewer: null,
@@ -186,19 +176,25 @@ export function bidNightInput(
   };
 }
 
+type ChannelRow = { id?: unknown; name?: unknown; is_default?: unknown };
+
 /**
- * The class's own channel's name, as the API names it on the first join
- * through a bid ("Spring 2027" → "spring-2027").
- *
- * TODO(#6561): move to `@repo/validation`; the API's `classChannelName`
- * (`bid-welcome.service.ts`) is the same rule.
+ * Where a yes to a bid ends (`M-Bid` 6): the class's own channel
+ * (`# spring-2027`). The yes answers its id (`class_channel_id`); when it
+ * can't (no channel was made), the class's channel is found by its name in
+ * the chapter's channel list, else the chapter's default channel. Null when
+ * there is none, and the app opens Chat.
  */
-export function classChannelName(className: string): string {
-  const slug = className
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 100);
-  return slug || "new-class";
+export function classChannelId(
+  channels: unknown,
+  className: string | null,
+  known: string | null = null,
+): string | null {
+  if (known) return known;
+  const rows = Array.isArray(channels) ? (channels as ChannelRow[]) : [];
+  const want = className ? classChannelName(className) : null;
+  const found =
+    (want ? rows.find((row) => row.name === want) : undefined) ??
+    rows.find((row) => row.is_default === true);
+  return typeof found?.id === "string" ? found.id : null;
 }

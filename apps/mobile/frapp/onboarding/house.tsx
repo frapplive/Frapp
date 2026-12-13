@@ -322,6 +322,9 @@ function Room({
   const outline = houseIsOutline(state);
   const greyed = state === "greyed";
   const seat = room.kind === "mine" && !room.resident;
+  // A room kept for someone who hasn't answered yet (a bid still out,
+  // #6561): dashed and empty, as web draws it.
+  const waiting = room.resident?.waiting === true;
   const ringed = room.ringed && state === "newFaces";
   const lights = state === "building" && room.kind !== "dark";
   const arriving = state === "arriving";
@@ -395,23 +398,29 @@ function Room({
       ]
     : room.kind === "dark"
       ? styles.dark
-      : seat
+      : waiting
         ? [
             styles.dashed,
             styles.darkFill,
-            { borderColor: greyed ? color.lineStrong : accentEdge },
+            { borderColor: greyed ? color.lineStrong : color.houseBlueprint },
           ]
-        : greyed
-          ? styles.grey
-          : [
-              styles.lit,
-              isMine && { borderColor: accentEdge },
-              ringed && [styles.ringed, { borderColor: accentEdge }],
-            ];
-  const shown = !outline && room.resident && room.kind !== "dark";
+        : seat
+          ? [
+              styles.dashed,
+              styles.darkFill,
+              { borderColor: greyed ? color.lineStrong : accentEdge },
+            ]
+          : greyed
+            ? styles.grey
+            : [
+                styles.lit,
+                isMine && { borderColor: accentEdge },
+                ringed && [styles.ringed, { borderColor: accentEdge }],
+              ];
+  const shown = !outline && !waiting && room.resident && room.kind !== "dark";
   return (
     <Animated.View
-      testID={`room-${room.kind}`}
+      testID={waiting ? "room-waiting" : `room-${room.kind}`}
       style={[styles.room, look, { left: room.x, top: room.y }, animated]}
     >
       {shown ? (

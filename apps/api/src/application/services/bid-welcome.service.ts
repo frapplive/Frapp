@@ -1,5 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { BID_WORDS, FIRST_WEEK_PLACEHOLDER } from '@repo/validation';
+import {
+  BID_WORDS,
+  FIRST_WEEK_PLACEHOLDER,
+  classChannelName,
+} from '@repo/validation';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
@@ -41,20 +45,6 @@ export interface ClassTally {
   counts: ClassBidCounts;
   /** Accepted plus still out: the "of" in "4 of 12". */
   size: number;
-}
-
-/**
- * A channel name from a class's name, as channel names are written: lower
- * case, words joined by hyphens ("Spring 2027" → "spring-2027").
- */
-export function classChannelName(className: string): string {
-  const slug = className
-    .trim()
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 100);
-  return slug || 'new-class';
 }
 
 /**
@@ -106,6 +96,29 @@ export class BidWelcomeService {
       this.bidRepo.countClassBids(chapterId, classId, now.toISOString()),
     ]);
     return { klass, counts, size: counts.yes + counts.out };
+  }
+
+  /**
+   * The class's own channel's id, or null when it has none (no class, or no
+   * channel made yet). Never throws: the yes stands without it, and the
+   * clients find the channel by its name instead.
+   */
+  async classChannelId(
+    chapterId: string,
+    classId: string | null,
+  ): Promise<string | null> {
+    if (!classId) return null;
+    try {
+      return await this.pledgeClassRepo.findChannelId(classId, chapterId);
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `The class channel was not read (class ${classId})`,
+        error,
+      );
+      return null;
+    }
   }
 
   /**

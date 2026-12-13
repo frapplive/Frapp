@@ -11,6 +11,7 @@ import { sha256Hex } from '#domain/utils/token-hash';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import {
+  BID_CONFIRM_PATH,
   BID_PATH,
   RUSH_BID_DECLINE_NOTE_MAX,
   RUSH_BID_RESCIND_REASON_MAX,
@@ -46,6 +47,7 @@ import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { InviteService } from './invite.service';
 import { RushSettingsService } from './rush-settings.service';
 import { BidWelcomeService } from './bid-welcome.service';
+import { InviteCardService, type InviteHouse } from './invite-card.service';
 
 /** A bid as a member reads it, with names in place of ids (#5973). */
 export interface RushBidView {
@@ -108,6 +110,18 @@ export interface RushBidConfirmationPreview {
   recorded_by_name: string | null;
   expires_at: string | null;
   /**
+   * The page's read only (#6561, `N-BidStates` "Paper bid, confirm it"):
+   * when the member recorded the yes, the bid's class and its count
+   * ("3 of 5 in Spring 2027 have said yes"), and the chapter's house with no
+   * names, sent only while the confirm is waiting. Left off the tap's and
+   * "That wasn't me"'s answers.
+   */
+  recorded_at?: string | null;
+  class?: { id: string; name: string } | null;
+  class_yes?: number;
+  class_size?: number;
+  house?: InviteHouse | null;
+  /**
    * `waiting`: the tap confirms it. `confirmed`: it already was. `closed`:
    * the bid expired, was declined or was rescinded, so there is nothing to do.
    */
@@ -120,9 +134,6 @@ const NOT_FOUND = 'Candidate not found';
 
 /** A link that matches no waiting confirmation, the same answer for any. */
 const LINK_GONE = "This link doesn't work any more";
-
-/** The path the emailed link opens, its token in the fragment. */
-const RUSH_BID_CONFIRM_PATH = '/recruitment/confirm';
 
 /**
  * A chapter's bids (#5973, `spec/behavior/ifc-recruitment.md` § Bids): extend,
@@ -164,6 +175,7 @@ export class RushBidService {
     private readonly inviteService: InviteService,
     private readonly config: ConfigService,
     private readonly welcome: BidWelcomeService,
+    private readonly inviteCard: InviteCardService,
   ) {}
 
   /**
@@ -436,12 +448,49 @@ export class RushBidService {
     return { ...(await this.view(row, false)), invite_sent: seat !== null };
   }
 
-  /** What the emailed link's page shows. Anything unknown is 404, alike. */
+  /**
+   * What the emailed link's page shows. Anything unknown is 404, alike.
+   * Beyond the tap's answer, the page draws who marked it and when, the
+   * bid's class and its count, and, while the confirm waits, the house with
+   * no names (#6561). Those reads are cosmetic: one that fails leaves its
+   * part out, never the page.
+   */
   async previewByToken(
     token: string,
     now: Date = new Date(),
   ): Promise<RushBidConfirmationPreview> {
-    return (await this.readToken(token, now)).preview;
+    const { preview, candidate, chapterId } = await this.readToken(token, now);
+    const [tally, house] = await Promise.all([
+      this.welcome
+        .tally(chapterId, candidate.pledge_class_id ?? null, now)
+        .catch((error: unknown) => this.cosmetic('class', chapterId, error)),
+      preview.status === 'waiting'
+        ? this.inviteCard
+            .anonymousHouse(chapterId, now)
+            .catch((error: unknown) => this.cosmetic('house', chapterId, error))
+        : Promise.resolve(null),
+    ]);
+    return {
+      ...preview,
+      recorded_at: candidate.bid_acceptance_recorded_at,
+      class: tally?.klass
+        ? { id: tally.klass.id, name: tally.klass.name }
+        : null,
+      class_yes: tally?.counts.yes ?? 0,
+      class_size: tally?.size ?? 0,
+      house,
+    };
+  }
+
+  /** A part of the confirm page left out: logged, and drawn without. */
+  private cosmetic(what: string, chapterId: string, error: unknown): null {
+    logThrowable(
+      this.logger,
+      'warn',
+      `Paper bid confirm drawn without its ${what} (chapter ${chapterId})`,
+      error,
+    );
+    return null;
   }
 
   /**
@@ -808,7 +857,7 @@ export class RushBidService {
   ): Promise<boolean> {
     try {
       const origin = resolveAppOrigin(this.config);
-      const url = assertHttpsJoinOrigin(new URL(RUSH_BID_CONFIRM_PATH, origin));
+      const url = assertHttpsJoinOrigin(new URL(BID_CONFIRM_PATH, origin));
       url.hash = token;
       const [chapter, names] = await Promise.all([
         this.chapterRepo.findById(chapterId),

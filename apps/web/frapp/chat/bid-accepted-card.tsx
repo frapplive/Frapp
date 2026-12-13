@@ -1,75 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import type { ChatMessage } from "@repo/chat-core/types";
+import type { BidAcceptedPayload } from "@repo/chat-core/bid-accepted";
 import { HOUSE_FLOOR_ROOMS_MAX } from "@repo/hooks/house-layout";
 import { BID_WORDS } from "@repo/validation";
 import { CHAT_PATH } from "../shell/pages";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { CardLine, CardShell, CardTitle } from "../ui/message-card";
-
-/**
- * A `bid_accepted` message's payload (#6561), as the API posts it to the
- * chapter's # Rush card channel. Written only by the server.
- */
-export type BidAcceptedPayload = {
-  candidate_id: string;
-  display_name: string;
-  class_id: string | null;
-  class_name: string | null;
-  class_yes: number;
-  class_size: number;
-  class_channel_id: string | null;
-};
-
-/**
- * Reads the payload, or null when it doesn't read (a build that doesn't
- * know the kind shows its `content` line instead).
- *
- * TODO(#6561): move to `@repo/chat-core`'s `readDrawnCard`, so the phone's
- * timeline reads the same card.
- */
-export function readBidAcceptedPayload(
-  message: Pick<ChatMessage, "kind" | "payload" | "is_deleted">,
-): BidAcceptedPayload | null {
-  if (message.kind !== "bid_accepted" || message.is_deleted) return null;
-  const raw = message.payload as Record<string, unknown> | null | undefined;
-  if (!raw || typeof raw !== "object") return null;
-  const name = raw.display_name;
-  const yes = Number(raw.class_yes);
-  const size = Number(raw.class_size);
-  if (typeof name !== "string" || !name.trim()) return null;
-  if (!Number.isFinite(yes) || !Number.isFinite(size)) return null;
-  const text = (value: unknown) =>
-    typeof value === "string" && value.trim() ? value : null;
-  return {
-    candidate_id: typeof raw.candidate_id === "string" ? raw.candidate_id : "",
-    display_name: name.trim(),
-    class_id: text(raw.class_id),
-    class_name: text(raw.class_name),
-    class_yes: Math.max(0, Math.floor(yes)),
-    class_size: Math.max(0, Math.floor(size)),
-    class_channel_id: text(raw.class_channel_id),
-  };
-}
-
-/**
- * "Leo Park said yes": the card's title, `BID_WORDS.rushCard`'s first part.
- *
- * TODO(#6561): move to BID_WORDS as its own word.
- */
-export const saidYes = (name: string) => `${name} said yes`;
-
-/** "Spring 2027 · 3 of 5", or "3 of 5" with no class. */
-export function bidAcceptedLine(payload: BidAcceptedPayload): string {
-  return [
-    payload.class_name ?? "",
-    `${payload.class_yes} of ${payload.class_size}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
 
 /** Where Say welcome goes: the class's own channel, else Chat. */
 export function sayWelcomeHref(payload: BidAcceptedPayload): string {
@@ -121,8 +59,14 @@ export function BidAcceptedCard({ payload }: { payload: BidAcceptedPayload }) {
           ))}
         </div>
         <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1">
-          <CardTitle text={saidYes(payload.display_name)} />
-          <CardLine>{bidAcceptedLine(payload)}</CardLine>
+          <CardTitle text={BID_WORDS.saidYes(payload.display_name)} />
+          <CardLine>
+            {BID_WORDS.classCount(
+              payload.class_name,
+              payload.class_yes,
+              payload.class_size,
+            )}
+          </CardLine>
           <div className="fr:mt-1">
             <Button asChild size="small">
               <Link href={sayWelcomeHref(payload)}>{BID_WORDS.sayWelcome}</Link>

@@ -130,6 +130,7 @@ describe('BidService (#6561)', () => {
   let welcome: {
     tally: jest.Mock;
     ensureClassChannel: jest.Mock;
+    classChannelId: jest.Mock;
     postAcceptedCard: jest.Mock;
   };
   let email: {
@@ -178,6 +179,7 @@ describe('BidService (#6561)', () => {
         },
       ),
       ensureClassChannel: jest.fn().mockResolvedValue('chan-spring'),
+      classChannelId: jest.fn().mockResolvedValue('chan-spring'),
       postAcceptedCard: jest.fn().mockResolvedValue(undefined),
     };
     email = {
@@ -247,6 +249,7 @@ describe('BidService (#6561)', () => {
       house as unknown as InviteService,
       config,
       welcome as unknown as BidWelcomeService,
+      inviteCard,
     );
     service = new BidService(
       bids,
@@ -320,8 +323,13 @@ describe('BidService (#6561)', () => {
         class: { id: 'class-spring', name: 'Spring 2027' },
         class_yes: 1,
         class_size: 1,
+        class_channel_id: 'chan-spring',
         prefill: { first_name: 'Leo', last_name: 'Park' },
       });
+      expect(welcome.classChannelId).toHaveBeenCalledWith(
+        CHAPTER,
+        'class-spring',
+      );
       expect(bids.candidate).toMatchObject({
         bid_state: 'accepted',
         bid_answered_via: 'pnm',

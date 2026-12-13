@@ -5,7 +5,7 @@ import type { IChapterGroupRepository } from '#domain/repositories/chapter-group
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
 import type { IChatMessageRepository } from '#domain/repositories/chat.repository.interface';
 import { CHAPTER, MEMBER, row } from '#test/helpers/fake-rush-bids';
-import { BidWelcomeService, classChannelName } from './bid-welcome.service';
+import { BidWelcomeService } from './bid-welcome.service';
 import type { ChatService } from './chat.service';
 import type { RbacService } from './rbac.service';
 import type { RushSettingsService } from './rush-settings.service';
@@ -102,13 +102,19 @@ describe('BidWelcomeService (#6561)', () => {
     );
   });
 
-  it('names a channel the way channel names are written', () => {
-    expect(classChannelName('Spring 2027')).toBe('spring-2027');
-    expect(classChannelName('  Alpha Β (Beta)! ')).toBe('alpha-β-beta');
-    expect(classChannelName('!!!')).toBe('new-class');
-  });
-
   describe('the class channel', () => {
+    it('reads its id for the yes, and answers null with no class or a failed read', async () => {
+      classChannel = 'chan-spring';
+      await expect(
+        service.classChannelId(CHAPTER, 'class-spring'),
+      ).resolves.toBe('chan-spring');
+      await expect(service.classChannelId(CHAPTER, null)).resolves.toBeNull();
+      pledgeClassRepo.findChannelId.mockRejectedValueOnce(new Error('down'));
+      await expect(
+        service.classChannelId(CHAPTER, 'class-spring'),
+      ).resolves.toBeNull();
+    });
+
     it('opens it to the class and whoever manages recruitment, pins Your first week, and stores it', async () => {
       await expect(
         service.ensureClassChannel(CHAPTER, 'class-spring', [MEMBER]),

@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BID_WORDS } from "@repo/validation";
 import { timing } from "@repo/theme/tokens";
-import { BID_PAGE_WORDS } from "./bid-page-words";
 
 /**
  * The bid page on web (Cutover 4.3, #6561): every case of `M-Bid` and
@@ -70,7 +69,11 @@ vi.mock("../../shell/confirm-drop-uploads", () => ({
   }),
 }));
 vi.mock("./bid-welcome", () => ({
-  BidWelcome: (props: { className: string | null; prefill: unknown }) => {
+  BidWelcome: (props: {
+    className: string | null;
+    channelId: string | null;
+    prefill: unknown;
+  }) => {
     state.welcome(props);
     return <p>Your room step</p>;
   },
@@ -156,6 +159,7 @@ beforeEach(() => {
     class: SPRING,
     class_yes: 3,
     class_size: 5,
+    class_channel_id: "chan-s27",
     prefill: { first_name: "Leo", last_name: "Park" },
   });
   state.decline.mockResolvedValue({ status: "declined" });
@@ -213,7 +217,7 @@ describe("the bid page, signed out", () => {
     });
     render(<BidFlow token="tok-x" />);
     expect(
-      screen.getByRole("heading", { name: BID_PAGE_WORDS.goneTitle }),
+      screen.getByRole("heading", { name: BID_WORDS.goneTitle }),
     ).toBeInTheDocument();
   });
 });
@@ -260,8 +264,10 @@ describe("the bid page, signed in", () => {
       () => expect(screen.getByText("Your room step")).toBeInTheDocument(),
       { timeout: timing.arrivedBeat + 1000 },
     );
+    // The welcome ends in the class's channel, by the id the yes answered.
     expect(state.welcome).toHaveBeenCalledWith({
       className: "Spring 2027",
+      channelId: "chan-s27",
       prefill: { first_name: "Leo", last_name: "Park" },
     });
   });
@@ -293,7 +299,7 @@ describe("the bid page, signed in", () => {
       screen.queryByRole("button", { name: BID_WORDS.holdToAccept }),
     ).toBeNull();
     await userEvent.click(
-      screen.getByRole("button", { name: BID_PAGE_WORDS.signInRush }),
+      screen.getByRole("button", { name: BID_WORDS.signInRush }),
     );
     expect(state.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(state.recheck).toHaveBeenCalled();
@@ -385,7 +391,7 @@ describe("a closed bid", () => {
     );
     // No contact details, and nothing sent: who can, and how.
     expect(screen.getByRole("status")).toHaveTextContent(
-      BID_PAGE_WORDS.askReopenHint("Dev"),
+      BID_WORDS.askReopenHint("Dev"),
     );
     expect(screen.queryByText(/@/)).toBeNull();
   });
@@ -395,7 +401,7 @@ describe("the bid link with no token", () => {
   it("asks a signed-out visitor to sign in", () => {
     render(<BidFlow token={null} />);
     expect(
-      screen.getByRole("heading", { name: BID_PAGE_WORDS.signInTitle }),
+      screen.getByRole("heading", { name: BID_WORDS.openBid }),
     ).toBeInTheDocument();
   });
 
@@ -415,7 +421,7 @@ describe("the bid link with no token", () => {
     signedIn();
     render(<BidFlow token={null} />);
     expect(
-      screen.getByRole("heading", { name: BID_PAGE_WORDS.noneTitle }),
+      screen.getByRole("heading", { name: BID_WORDS.noneTitle }),
     ).toBeInTheDocument();
   });
 });

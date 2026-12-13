@@ -3,13 +3,13 @@
 import { statusOf } from "@repo/api-sdk";
 import { useRouter } from "next/navigation";
 import {
+  bidHouseInput,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
   useRushBidConfirmationPreview,
   type RushBidConfirmationPreview,
 } from "@repo/hooks";
 import { BID_WORDS, RUSH_BID_CONFIRM_WORDS as WORDS } from "@repo/validation";
-import { PAPER_BID_WORDS } from "../../onboarding/bid/bid-page-words";
 import { House } from "../../onboarding/house";
 import { useJoinSession } from "../../onboarding/join/join-session";
 import { SignInWays } from "../../onboarding/join/sign-in-ways";
@@ -96,8 +96,11 @@ function ConfirmBid({ token }: { token: string }) {
  * pending invites hold the seat for that verified address. That wasn't me
  * clears the recorded yes and flags it to the chair; the bid stays open.
  *
- * The confirm link's read carries no house and no class counts, so the
- * house is drawn as Frapp's outline and the board's class line is left out.
+ * The page's read carries the house with no names while the confirm waits
+ * (the class's floor, its yeses lit and its bids still out dashed, your
+ * seat by the door), the class's count over the buttons, and when the
+ * member marked it. Without a house (an older API, or a read that failed)
+ * it is Frapp's outline, and without a class the count is left out.
  */
 function BidCard({
   bid,
@@ -118,8 +121,8 @@ function BidCard({
   if (disown.isSuccess) {
     return (
       <PublicNotice
-        title={PAPER_BID_WORDS.disownedTitle}
-        body={PAPER_BID_WORDS.disownedLine(
+        title={BID_WORDS.disownedTitle}
+        body={BID_WORDS.disownedLine(
           disown.data?.chapter_name ?? bid.chapter_name,
         )}
       />
@@ -155,11 +158,23 @@ function BidCard({
           {BID_WORDS.confirmTitle}
         </h1>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {PAPER_BID_WORDS.markedBy(bid.recorded_by_name ?? null, null)}
+          {BID_WORDS.markedBy(
+            bid.recorded_by_name ?? null,
+            bid.recorded_at ?? null,
+          )}
         </p>
       </div>
-      <div className="fr:flex fr:justify-center">{confirmHouse(300)}</div>
+      <div className="fr:flex fr:justify-center">{confirmHouse(bid, 300)}</div>
       <div className="fr:flex fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-line fr:bg-pane fr:p-pane-pad">
+        {bid.class ? (
+          <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
+            {BID_WORDS.classYes(
+              bid.class_yes ?? 0,
+              bid.class_size ?? 0,
+              bid.class.name,
+            )}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="main"
@@ -193,7 +208,7 @@ function BidCard({
             role="alert"
             className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
           >
-            {PAPER_BID_WORDS.disownFailed}
+            {BID_WORDS.disownFailed}
           </p>
         ) : null}
       </div>
@@ -201,8 +216,28 @@ function BidCard({
   );
 }
 
-/** The house, at the width a stacked join screen draws it (`JoinFrame`). */
-const confirmHouse = (width: number) => <House state="outline" width={width} />;
+/**
+ * The house, at the width a stacked join screen draws it (`JoinFrame`): the
+ * chapter's with the class's floor and your seat (`bidHouseInput`, as the
+ * bid page draws it), or Frapp's outline when none was sent.
+ */
+function confirmHouse(bid: RushBidConfirmationPreview, width: number) {
+  if (!bid.house) return <House state="outline" width={width} />;
+  const yes = bid.class_yes ?? 0;
+  return (
+    <House
+      input={bidHouseInput({
+        house: bid.house,
+        class: bid.class ?? null,
+        class_yes: yes,
+        class_out: Math.max(0, (bid.class_size ?? 0) - yes),
+      })}
+      state="lit"
+      chapter={{ name: bid.chapter_name }}
+      width={width}
+    />
+  );
+}
 
 /**
  * After Yes: the seat is saved for the email the chair wrote down, so the
@@ -218,10 +253,10 @@ function MoveIn({ chapter }: { chapter: string }) {
           {chapter}
         </p>
         <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
-          {PAPER_BID_WORDS.yesTitle}
+          {BID_WORDS.confirmedTitle}
         </h1>
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {PAPER_BID_WORDS.yesLine}
+          {BID_WORDS.confirmedLine}
         </p>
       </div>
       <div className="fr:flex fr:flex-col fr:gap-3">
@@ -232,7 +267,7 @@ function MoveIn({ chapter }: { chapter: string }) {
             className="fr:w-full"
             onClick={() => router.push(JOIN_PATH)}
           >
-            {PAPER_BID_WORDS.signedInGoOn}
+            {BID_WORDS.moveIn}
           </Button>
         ) : session.state === "signed-out" ? (
           <SignInWays

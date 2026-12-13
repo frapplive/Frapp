@@ -2,6 +2,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useGlobalSearchParams, useRouter } from "expo-router";
 import { statusOf } from "@repo/api-sdk";
 import {
+  bidArrivedInput,
+  bidHouseInput,
+  blueprintHouseInput,
+  classChannelId,
+  inviteSharerName,
   isTermsRequiredError,
   joinErrorCopy,
   useAcceptBid,
@@ -12,6 +17,9 @@ import {
   useMyBids,
   type AcceptBidInput,
   type BidAcceptResult,
+  type BidPreview,
+  type HouseInput,
+  type HouseState,
 } from "@repo/hooks";
 import { BID_WORDS, JOIN_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -32,16 +40,66 @@ import {
 import { endJoinFlow } from "../join/join-preview";
 import { SignInWays, TermsLine } from "../join/sign-in-ways";
 import { WelcomeFlow } from "../join/welcome-flow";
-import {
-  bidExtenderName,
-  bidHouse,
-  classChannelName,
-  type BidCard,
-  type BidYou,
-} from "./bid-house";
-import { BID_LOCAL_WORDS } from "./bid-local-words";
 import { HoldToAccept } from "./hold-to-accept";
 import { SayNoSheet } from "./say-no-sheet";
+
+/** A bid as the screen draws it: the link's preview, or one of the account's own bids. */
+type BidCard = Pick<
+  BidPreview,
+  | "status"
+  | "chapter"
+  | "first_name"
+  | "class"
+  | "class_yes"
+  | "class_out"
+  | "house"
+  | "extended_by"
+  | "masked_email"
+  | "expires_at"
+>;
+
+/** The account that has just said yes, for its face in its room. */
+type BidYou = {
+  id?: string | null;
+  display_name?: string | null;
+  avatar_url?: string | null;
+};
+
+/**
+ * The house a bid draws, from the floor both apps share (`bidHouseInput`
+ * in `@repo/hooks`): open, the class's ground floor with the yeses lit, the
+ * bids still out dashed and your seat by the door, its lights coming on
+ * (`building`); joined, your face in your room with its ring (`arriving`);
+ * closed, or no house sent (the API sends one only while the bid is open or
+ * accepted), the greyed outline with your room no longer glowing.
+ */
+function bidHouse(
+  bid: BidCard,
+  you: BidYou | null,
+  answer: { class_yes?: number; class_size?: number } = {},
+): { input: HouseInput; state: HouseState } {
+  if (you && bid.house) {
+    return {
+      input: bidArrivedInput(
+        bid,
+        {
+          name: you.display_name ?? bid.first_name ?? null,
+          photo: you.avatar_url ?? null,
+          userId: you.id ?? null,
+        },
+        answer,
+      ),
+      state: "arriving",
+    };
+  }
+  if (bid.status === "open" && bid.house) {
+    return { input: bidHouseInput(bid), state: "building" };
+  }
+  return {
+    input: { ...blueprintHouseInput(), viewer: { seatClassId: null } },
+    state: "greyed",
+  };
+}
 
 /** How the bid is answered: by its link's token, or by its id from the account's own bids. */
 type BidHandle = { token: string } | { bid_id: string };
@@ -128,13 +186,13 @@ function MyBidsScreen() {
   if (!bid) {
     return (
       <JoinFrame
-        label={BID_LOCAL_WORDS.noBidsTitle}
+        label={BID_WORDS.noneTitle}
         heading={
           <JoinHeading
             gold
             eyebrow={JOIN_WORDS.noChapterEyebrow}
-            title={BID_LOCAL_WORDS.noBidsTitle}
-            line={BID_LOCAL_WORDS.noBidsLine}
+            title={BID_WORDS.noneTitle}
+            line={BID_WORDS.noneLine(null)}
           />
         }
         house={(width) => <House state="outline" width={width} />}
@@ -165,13 +223,13 @@ function BidReadFailed({
   if (statusOf(error) === 404) {
     return (
       <JoinFrame
-        label={BID_LOCAL_WORDS.unknownTitle}
+        label={BID_WORDS.goneTitle}
         heading={
           <JoinHeading
             gold
             eyebrow={JOIN_WORDS.noChapterEyebrow}
-            title={BID_LOCAL_WORDS.unknownTitle}
-            line={JOIN_WORDS.unknownLine}
+            title={BID_WORDS.goneTitle}
+            line={BID_WORDS.goneLine}
           />
         }
         house={(width) => <House state="greyed" width={width} />}
@@ -244,10 +302,16 @@ function BidFlow({
   const answering = useRef(false);
 
   const chapter = bid.chapter.name;
-  const extender = bidExtenderName(bid);
+  const extender = inviteSharerName(bid.extended_by);
   const className = bid.class?.name ?? null;
 
-  const channels = useChannels({ enabled: phase.kind === "steps" });
+  // The class's channel, as the yes answered it; the list is read only
+  // when it named none.
+  const knownChannel =
+    phase.kind === "steps" ? (phase.result.class_channel_id ?? null) : null;
+  const channels = useChannels({
+    enabled: phase.kind === "steps" && !knownChannel,
+  });
 
   const sayYes = useCallback(async () => {
     if (answering.current) return;
@@ -315,16 +379,10 @@ function BidFlow({
   const openClassChannel = useCallback(() => {
     endJoinFlow();
     router.replace(HOME_PATH);
-    const wanted = className ? classChannelName(className) : null;
-    const list = Array.isArray(channels.data)
-      ? (channels.data as { id: string; name?: string | null }[])
-      : [];
-    const found = wanted
-      ? list.find((channel) => channel.name === wanted)
-      : undefined;
-    // No class channel: the chapter's chat, where home already is.
-    if (found) router.push(channelPath(found.id));
-  }, [channels.data, className, router]);
+    const id = classChannelId(channels.data, className, knownChannel);
+    // No channel at all: the chapter's chat, where home already is.
+    if (id) router.push(channelPath(id));
+  }, [channels.data, className, knownChannel, router]);
 
   const you: BidYou | null = useMemo(() => {
     if (phase.kind !== "welcome" && phase.kind !== "steps") return null;
@@ -350,6 +408,7 @@ function BidFlow({
   const house = bidHouse(
     declined ? { ...bid, status: "declined" } : bid,
     phase.kind === "welcome" ? you : null,
+    phase.kind === "welcome" ? phase.result : {},
   );
   const face = extender ? (
     <Face
@@ -406,7 +465,7 @@ function BidFlow({
       <Button
         wide
         variant="main"
-        label={BID_LOCAL_WORDS.signOut}
+        label={BID_WORDS.signInRush}
         pending={busy}
         onPress={() => {
           setBusy(true);
@@ -419,10 +478,7 @@ function BidFlow({
     );
   } else if (declined) {
     heading = (
-      <JoinHeading
-        eyebrow={chapter}
-        title={BID_LOCAL_WORDS.declined(chapter)}
-      />
+      <JoinHeading eyebrow={chapter} title={BID_WORDS.saidNo(chapter)} />
     );
     panel = null;
   } else if (closed) {
@@ -433,9 +489,10 @@ function BidFlow({
         lead={extender ? face : undefined}
         line={
           extender
-            ? BID_LOCAL_WORDS.extenderOnly(
+            ? BID_WORDS.extendedLine(
                 extender,
                 bid.extended_by?.role_title ?? null,
+                null,
               )
             : null
         }
@@ -445,7 +502,7 @@ function BidFlow({
       <>
         <PanelLine>{BID_WORDS.closedLine(extender)}</PanelLine>
         {askedReopen ? (
-          <PanelLine>{BID_LOCAL_WORDS.askReopenNote(extender)}</PanelLine>
+          <PanelLine>{BID_WORDS.askReopenHint(extender)}</PanelLine>
         ) : (
           <Button
             wide
@@ -462,7 +519,7 @@ function BidFlow({
         eyebrow={chapter}
         title={BID_WORDS.readyTitle(bid.first_name)}
         lead={face}
-        line={BID_LOCAL_WORDS.extenderLine(
+        line={BID_WORDS.extendedLine(
           extender,
           bid.extended_by?.role_title ?? null,
           open ? bid.expires_at : null,
@@ -478,10 +535,7 @@ function BidFlow({
   } else if (bid.status === "accepted") {
     // Said yes already, from here or another phone: the yes again opens it.
     heading = (
-      <JoinHeading
-        eyebrow={chapter}
-        title={BID_LOCAL_WORDS.accepted(chapter)}
-      />
+      <JoinHeading eyebrow={chapter} title={BID_WORDS.saidYesTo(chapter)} />
     );
     panel = (
       <>
@@ -499,8 +553,8 @@ function BidFlow({
     heading = (
       <JoinHeading
         eyebrow={chapter}
-        title={BID_LOCAL_WORDS.haveBidTitle(bid.first_name)}
-        line={BID_LOCAL_WORDS.classLine(className, bid.expires_at)}
+        title={BID_WORDS.haveBid(bid.first_name)}
+        line={BID_WORDS.classLine(className, bid.expires_at)}
       />
     );
     panel = (

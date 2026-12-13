@@ -40,7 +40,6 @@ import { BID_WORDS, JOIN_WORDS } from "@repo/validation";
 import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../../ui/provider";
-import { BID_LOCAL_WORDS } from "./bid-local-words";
 import { BidConfirm } from "./bid-confirm";
 
 const read = (data: unknown) => ({
@@ -102,16 +101,58 @@ describe("the phone's paper bid confirm", () => {
   it("asks whether it was you, with who marked it", () => {
     const words = draw();
     expect(words).toContain(BID_WORDS.confirmTitle);
-    expect(words).toContain(BID_LOCAL_WORDS.confirmLine("Dev P.", null));
+    expect(words).toContain(BID_WORDS.markedBy("Dev P.", null));
     expect(words).toContain(BID_WORDS.confirmYes);
     expect(words).toContain(BID_WORDS.disown);
+  });
+
+  // N-BidStates, "Paper bid, confirm it": the house with the class's floor,
+  // the class's count, and when it was marked.
+  it("draws the class's floor, its count and when it was marked", () => {
+    state.preview = read({
+      chapter_name: "Northfield",
+      recorded_by_name: "Dev Patel",
+      recorded_at: "2027-02-10T21:14:00",
+      expires_at: null,
+      status: "waiting",
+      class: { id: "s27", name: "Spring 2027" },
+      class_yes: 3,
+      class_size: 5,
+      house: {
+        classes: [{ id: "f26", name: "Fall 2026" }],
+        members: [
+          {
+            id: "m1",
+            initials: "MH",
+            avatar_url: null,
+            pledge_class_id: "f26",
+            joined_at: "2026-09-01T00:00:00Z",
+          },
+        ],
+        invited_pending: 0,
+      },
+    });
+    const words = draw();
+    expect(words).toContain(
+      BID_WORDS.markedBy("Dev Patel", "2027-02-10T21:14:00"),
+    );
+    expect(words).toContain(BID_WORDS.classYes(3, 5, "Spring 2027"));
+    expect(words).toContain("Spring 2027");
+    expect(tree!.root.findAllByProps({ testID: "house-lit" }).length).toBe(1);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.testID === "room-waiting" && typeof node.type === "string",
+      ),
+    ).toHaveLength(1);
   });
 
   it("Yes, signed out: confirms by the token, then the ways in, with no redeem of its own", async () => {
     draw();
     await press.press(BID_WORDS.confirmYes);
     expect(state.confirm).toHaveBeenCalledWith("tok-paper");
-    expect(screenText(tree!)).toContain(BID_LOCAL_WORDS.confirmedLine);
+    expect(screenText(tree!)).toContain(BID_WORDS.confirmedTitle);
+    expect(screenText(tree!)).toContain(BID_WORDS.confirmedLine);
     expect(screenText(tree!)).toContain(JOIN_WORDS.apple);
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -128,7 +169,8 @@ describe("the phone's paper bid confirm", () => {
     await press.press(BID_WORDS.disown);
     expect(state.disown).toHaveBeenCalledWith("tok-paper");
     expect(state.confirm).not.toHaveBeenCalled();
-    expect(screenText(tree!)).toContain(BID_LOCAL_WORDS.disowned("Northfield"));
+    expect(screenText(tree!)).toContain(BID_WORDS.disownedTitle);
+    expect(screenText(tree!)).toContain(BID_WORDS.disownedLine("Northfield"));
   });
 
   it("a link with nothing left to confirm says so", () => {
@@ -139,7 +181,7 @@ describe("the phone's paper bid confirm", () => {
       status: "closed",
     });
     const words = draw();
-    expect(words).toContain(BID_LOCAL_WORDS.confirmClosed);
+    expect(words).toContain(BID_WORDS.confirmClosed);
     expect(words).not.toContain(BID_WORDS.confirmYes);
   });
 });
