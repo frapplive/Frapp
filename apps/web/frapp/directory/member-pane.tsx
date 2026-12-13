@@ -41,8 +41,8 @@ import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import {
   ADJUST_WORDS,
   POINTS_LEDGER_WORDS,
-  usePointWords,
 } from "@repo/hooks/points-tools";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { PROFILE_RECORDS_WORDS } from "@repo/hooks/profile-records";
 import {
   AskFirst,
@@ -255,6 +255,7 @@ function MemberBody({
   /** Absent when the viewer may give this member no role. */
   onAddRole?: () => void;
 }) {
+  const words = usePointWords();
   const router = useRouter();
   const faces = useMemberDisplayNames();
   const userId = member.user_id;
@@ -377,13 +378,13 @@ function MemberBody({
       ) : null}
 
       {body.points ? (
-        <Group aria-label={WORDS.points}>
+        <Group aria-label={WORDS.points(words)}>
           <div
             role="listitem"
             className="fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-control-inset fr:py-2"
           >
             <span className="fr:text-body fr:font-semibold fr:text-text">
-              {WORDS.points}
+              {WORDS.points(words)}
             </span>
             <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
               {body.points}
@@ -436,17 +437,17 @@ function PointsHistory({
       ) : null}
       {read.isError && read.data === undefined ? (
         <ErrorCard
-          title={PROFILE_RECORDS_WORDS.theirPointsFailed}
+          title={PROFILE_RECORDS_WORDS.theirPointsFailed(words)}
           error={read.error}
           onRetry={() => void read.refetch()}
           retrying={read.isFetching}
         />
       ) : read.data === undefined ? (
-        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading}>
+        <Skeleton label={PROFILE_RECORDS_WORDS.theirPointsLoading(words)}>
           <SkeletonRow lead="none" />
         </Skeleton>
       ) : lines.length === 0 ? (
-        <EmptyLine>{PROFILE_RECORDS_WORDS.noPoints}</EmptyLine>
+        <EmptyLine>{PROFILE_RECORDS_WORDS.noPoints(words)}</EmptyLine>
       ) : (
         <Group aria-label={PROFILE_RECORDS_WORDS.history}>
           {lines.map((line) => (

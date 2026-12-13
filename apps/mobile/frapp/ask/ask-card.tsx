@@ -49,6 +49,7 @@ import {
   actInvitedCountLine,
   actMissingLine,
   actPointsAction,
+  actPointsCopy,
   actPointsFromLine,
   actPointsHeadline,
   actPointsTotalLine,
@@ -76,6 +77,7 @@ import { Picker } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { ReportSuggestionSheet } from "../events/report-suggestion-sheet";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * A request's card in Frapp Intelligence on the phone (R11Phones frame 2,
@@ -144,6 +146,7 @@ export function AskProposalCard({
   onResolved: (resolution: AskProposalResolution) => void;
   inChannel?: boolean;
 }) {
+  const words = usePointWords();
   const eventPick = useAskEventPick(proposal, onProposal);
   if (resolution) {
     return (
@@ -202,7 +205,7 @@ export function AskProposalCard({
   }
   if (proposal.status === "no_action") {
     const labels = proposal.available_actions.flatMap((action) => {
-      const label = actActionLabel(action);
+      const label = actActionLabel(action, words);
       return label ? [label] : [];
     });
     return (
@@ -221,7 +224,9 @@ export function AskProposalCard({
       </View>
     );
   }
-  return <Text style={styles.body}>{actMissingLine(proposal.missing)}</Text>;
+  return (
+    <Text style={styles.body}>{actMissingLine(proposal.missing, words)}</Text>
+  );
 }
 
 /** The cards an answer came with (#4904). Web's `AskAnswerCards`. */
@@ -400,7 +405,8 @@ function LiveCard({
   ends: AskCardEnds;
   inChannel: boolean;
 }) {
-  const card = useAskProposalCard(suggestion, ends);
+  const words = usePointWords();
+  const card = useAskProposalCard(suggestion, ends, words);
   const { nameFor, typistLabelFor } = useMemberDisplayNames();
   // As web's: unnamed, or before the roster is read, as the timeline names
   // them; only one the read roster doesn't hold has left.
@@ -409,7 +415,7 @@ function LiveCard({
   const shared = {
     suggestion,
     card,
-    notes: askCardNoteLines(notes, nameOf),
+    notes: askCardNoteLines(notes, nameOf, words),
     nameOf,
     inChannel,
   };
@@ -587,6 +593,7 @@ function CardFoot({
 }
 
 function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
+  const words = usePointWords();
   const points = suggestion.points!;
   const me = useViewerUserId();
   const roster = useChapterRoster().data;
@@ -612,8 +619,8 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
   const shownAmount = askPointsShownAmount(points, editing, amount);
   const title =
     shownAmount < 0
-      ? ACT_COPY.card_points_title_take
-      : ACT_COPY.card_points_title_give;
+      ? actPointsCopy(words).card_points_title_take
+      : actPointsCopy(words).card_points_title_give;
   const addable = (roster ?? [])
     .map((row) => row.user_id)
     .filter((id): id is string => !!id && id !== me && !targets.includes(id));
@@ -625,6 +632,7 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
       editing,
       amount,
       reason,
+      words,
     });
     if (!read.ok) {
       if ("flag" in read) setFlagged(true);
@@ -645,15 +653,17 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
       inChannel={inChannel}
     >
       <View style={styles.stackTight}>
-        <CardTitle>{actPointsHeadline(shownAmount, targets.length)}</CardTitle>
+        <CardTitle>
+          {actPointsHeadline(shownAmount, targets.length, words)}
+        </CardTitle>
         <Text style={styles.meta}>
-          {actPointsTotalLine(shownAmount, targets.length)}
+          {actPointsTotalLine(shownAmount, targets.length, words)}
         </Text>
       </View>
       {editing ? (
         <View style={styles.stack}>
           <Field
-            label={ACT_COPY.field_amount}
+            label={actPointsCopy(words).field_amount}
             error={problem?.field === "amount" ? problem.error : null}
           >
             <TextField
@@ -668,7 +678,7 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
             />
           </Field>
           {problem?.field === "amount" ? null : (
-            <Text style={styles.meta}>{ACT_COPY.amount_hint}</Text>
+            <Text style={styles.meta}>{actPointsCopy(words).amount_hint}</Text>
           )}
           <Field
             label={ACT_COPY.field_reason}
@@ -748,7 +758,7 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
       <CardFoot
         push={ACT_COPY.points_push}
         problem={card.problem}
-        action={actPointsAction(shownAmount)}
+        action={actPointsAction(shownAmount, words)}
         accepting={card.accepting}
         busy={card.busy}
         onConfirm={() => void confirm()}
@@ -770,6 +780,7 @@ const TASK_FACT_SYMBOLS: Record<
 };
 
 function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
+  const words = usePointWords();
   const task = suggestion.task!;
   const forms = useContext(FormsContext);
   const whoRead = useWhoDirectory({ groups: true });
@@ -778,6 +789,7 @@ function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
   const facts = actTaskFactLines(
     task,
     followerName(task.followed_by, directory),
+    words,
   );
 
   /**
@@ -877,6 +889,7 @@ function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
 }
 
 function EventCard({ suggestion, card, notes, inChannel }: CardState) {
+  const words = usePointWords();
   const event = suggestion.new_event!;
   const forms = useContext(FormsContext);
   const types = useEventTypes().data ?? [];
@@ -923,7 +936,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
   }
 
   async function confirm() {
-    const read = askEventPointsEdit(event, eventPoints);
+    const read = askEventPointsEdit(event, eventPoints, words);
     if (!read.ok) {
       if ("error" in read) setProblem(read.error);
       return;
@@ -1023,10 +1036,10 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
             ) : null}
           </FactRow>
         ) : null}
-        <FactRow symbol="points" label={ACT_COPY.field_task_points}>
+        <FactRow symbol="points" label={actPointsCopy(words).field_task_points}>
           {needsPoints ? (
             <>
-              <Field label={ACT_COPY.points_label} error={problem}>
+              <Field label={actPointsCopy(words).points_label} error={problem}>
                 <TextField
                   size="base"
                   keyboardType="numbers-and-punctuation"
@@ -1048,6 +1061,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
                 {actEventPointsLine(
                   event.point_value ?? 0,
                   !!event.recurrence_rule,
+                  words,
                 )}
               </FactWords>
               {actPointsFromLine(event.points_from) ? (

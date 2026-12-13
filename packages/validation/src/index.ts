@@ -306,6 +306,8 @@ export * from "./photo-viewer";
 // on web and phone (#5950).
 export * from "./point-category";
 export * from "./point-history";
+// The chapter's own word for a point, which counts and labels take (#7551).
+export * from "./point-words";
 export * from "./profile-copy";
 export * from "./profile-correction";
 export * from "./profile-draft";

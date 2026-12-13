@@ -7,6 +7,7 @@ import { Button } from "../../ui/button";
 import { PickerPill } from "../../ui/picker";
 import { StudyLines } from "./study-lines";
 import { STUDY_WORDS } from "./study-words";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * Nothing running: where you'll study, and Start studying (R15Profile, "Hours
@@ -45,6 +46,7 @@ export function StartLine({
   onChooseZone: () => void;
   onStart: () => void;
 }) {
+  const words = usePointWords();
   const where = proximity ? proximityCopy(proximity) : null;
   const unmet = !zone ? STUDY_WORDS.pickZoneFirst : refusal;
   return (
@@ -90,7 +92,7 @@ export function StartLine({
               {" · "}
             </Text>
           ) : null}
-          {zoneRewardCopy(zone)}
+          {zoneRewardCopy(zone, words)}
         </Text>
       ) : null}
       <StudyLines notice={notice} failure={failure} />

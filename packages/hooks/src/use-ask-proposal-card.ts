@@ -11,12 +11,14 @@ import {
   actPointsDoneLine,
   actPointsEdits,
   attendanceToWire,
+  DEFAULT_POINT_WORDS,
   eventInvitees,
   meetingDueLabel,
   sameTaskWho,
   taskWhoSuggestionFields,
   TASK_TITLE_MAX_LENGTH,
   type EventInviteCandidate,
+  type PointWords,
   type TaskProofKind,
   type TaskWho,
 } from "@repo/validation";
@@ -57,9 +59,12 @@ export function askCardGone(error: unknown): boolean {
 }
 
 /** Why a Confirm or Dismiss was refused, in words an officer can act on. */
-export function askCardRefusal(error: unknown): string {
+export function askCardRefusal(
+  error: unknown,
+  words: PointWords = DEFAULT_POINT_WORDS,
+): string {
   return (
-    actConfirmRefusalLine(codeOf(error) ?? null) ??
+    actConfirmRefusalLine(codeOf(error) ?? null, words) ??
     errorCopy(error, ACT_COPY.failed)
   );
 }
@@ -144,17 +149,21 @@ export function askCardResultLink(
 export function askCardNoteLines(
   notes: ActResponse["notes"],
   nameOf: (userId: string) => string,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): string[] {
   return notes.flatMap((note) => {
-    const line = actNoteLine({
-      type: note.type,
-      name: note.name ?? null,
-      count: note.count ?? null,
-      matched:
-        note.type === "matched_name" && note.user_ids?.[0]
-          ? nameOf(note.user_ids[0]) || null
-          : null,
-    });
+    const line = actNoteLine(
+      {
+        type: note.type,
+        name: note.name ?? null,
+        count: note.count ?? null,
+        matched:
+          note.type === "matched_name" && note.user_ids?.[0]
+            ? nameOf(note.user_ids[0]) || null
+            : null,
+      },
+      words,
+    );
     return line ? [line] : [];
   });
 }
@@ -199,12 +208,19 @@ export function askPointsCardEdits(
     editing: boolean;
     amount: string;
     reason: string;
+    /** The chapter's word for points, in a refusal (#7551). */
+    words?: PointWords;
   },
 ): AskCardRead<PointsSuggestionEdits> {
   if (input.targets.length === 0) return { ok: false, flag: "members" };
   const changes: PointsSuggestionEdits = {};
   if (input.editing) {
-    const read = actPointsEdits(points, input.amount, input.reason);
+    const read = actPointsEdits(
+      points,
+      input.amount,
+      input.reason,
+      input.words,
+    );
     if (!read.ok) return { ok: false, field: read.field, error: read.error };
     Object.assign(changes, read.edits);
   }
@@ -249,6 +265,8 @@ export interface AskTaskCardInput {
   /** The repeat as shown: the proposal's rule moved to the due day, or null. */
   repeatRule: string | null;
   now?: Date;
+  /** The chapter's word for points, in a refusal (#7551). */
+  words?: PointWords;
 }
 
 /**
@@ -273,7 +291,7 @@ export function askTaskCardEdits(
     if (said !== (task.description ?? null)) changes.description = said;
     // Blank is no points; anything else reads as an event's points do.
     const read = input.taskPoints.trim()
-      ? actEventPointsInput(input.taskPoints)
+      ? actEventPointsInput(input.taskPoints, input.words)
       : ({ ok: true, value: 0 } as const);
     if (!read.ok) return { ok: false, field: "taskPoints", error: read.error };
     const pointsNow = read.value > 0 ? read.value : null;
@@ -317,9 +335,10 @@ export function askTaskCardEdits(
 export function askEventPointsEdit(
   event: NonNullable<AiSuggestion["new_event"]>,
   typed: string,
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): AskCardRead<number> {
   if (event.point_value !== null) return { ok: true, edits: undefined };
-  const read = actEventPointsInput(typed);
+  const read = actEventPointsInput(typed, words);
   return read.ok
     ? { ok: true, edits: read.value }
     : { ok: false, field: "eventPoints", error: read.error };
@@ -421,6 +440,8 @@ export interface AskCardEnds {
 export function useAskProposalCard(
   suggestion: AiSuggestion,
   given: AskCardEnds,
+  /** The chapter's word for points (#7551); today's Ask keeps "points". */
+  words: PointWords = DEFAULT_POINT_WORDS,
 ) {
   // A card that ended is drawn as its fold from then on: what was kept for
   // it while it waited goes.
@@ -471,6 +492,7 @@ export function useAskProposalCard(
               targets?.length ??
               points.target_user_ids.length,
             outcome?.skipped ?? 0,
+            words,
           ),
           "points",
           { shown },
@@ -486,7 +508,7 @@ export function useAskProposalCard(
     } catch (error) {
       // A card that stopped waiting says so in its place, with no buttons.
       if (askCardGone(error)) ends.onGone(suggestion);
-      else setProblem(askCardRefusal(error));
+      else setProblem(askCardRefusal(error, words));
     } finally {
       setDeciding(false);
       setConfirming(false);
@@ -507,7 +529,7 @@ export function useAskProposalCard(
       }
       // Already gone is what Dismiss wanted.
       if (!askCardGone(error)) {
-        setProblem(askCardRefusal(error));
+        setProblem(askCardRefusal(error, words));
         return;
       }
     } finally {

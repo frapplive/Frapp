@@ -1,5 +1,6 @@
 import { joinNames } from "./ai-copy";
 import { ASK_COPY, type AskStreamEvent } from "./ask";
+import { DEFAULT_POINT_WORDS, raised, type PointWords } from "./point-words";
 
 /**
  * Ask's working state (`spec/behavior/ai.md` § Frapp Intelligence). The hook
@@ -336,7 +337,10 @@ export interface AskReadRow {
  * No row for a lookup, for a card being worked out, or for a kind where
  * every read found nothing; a kind still being read shows with no count.
  */
-export function askReadRows(steps: readonly AskWorkStep[]): AskReadRow[] {
+export function askReadRows(
+  steps: readonly AskWorkStep[],
+  words: PointWords = DEFAULT_POINT_WORDS,
+): AskReadRow[] {
   const byKind = new Map<AskStepKind, AskWorkStep[]>();
   for (const step of steps) {
     if (step.key === PROPOSE_KEY) continue;
@@ -349,7 +353,10 @@ export function askReadRows(steps: readonly AskWorkStep[]): AskReadRow[] {
   }
   const rows: AskReadRow[] = [];
   for (const [kind, reads] of byKind) {
-    const { title, one, many } = KIND_ROWS[kind];
+    const { one, many } = KIND_ROWS[kind];
+    // Points are titled in the chapter's own word ("Merits", #7551).
+    const title =
+      kind === "points" ? raised(words.points) : KIND_ROWS[kind].title;
     const found = reads.filter((step) => step.state === "done");
     const working = reads.some((step) => step.state === "working");
     if (found.length === 0 && !working) {

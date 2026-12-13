@@ -9,6 +9,7 @@ import { color, text } from "../../theme";
 import { Group, Row } from "../../ui/row";
 import { EmptyLine } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
+import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
  * Your recent sessions under the start line (R15Profile, "Hours, with study
@@ -26,6 +27,7 @@ export function SessionList({
   history: readonly StudySessionModel[];
   zoneNames: ReadonlyMap<string, string>;
 }) {
+  const words = usePointWords();
   if (history.length === 0) {
     return (
       <Group>
@@ -39,6 +41,8 @@ export function SessionList({
         const line = studyLine(
           session,
           (session.geofenceId && zoneNames.get(session.geofenceId)) || null,
+          new Date(),
+          words,
         );
         return (
           <Row

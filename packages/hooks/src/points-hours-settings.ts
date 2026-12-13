@@ -13,10 +13,13 @@ import {
   SERVICE_MINUTES_PER_POINT_DEFAULT,
   SERVICE_RULES_COPY,
   can,
+  pointsCountOf,
+  raised,
   readBoundedNumber,
   servicePointsForDuration,
   type GoalMetric,
   type PatchChapterConfig,
+  type PointWords,
 } from "@repo/validation";
 import {
   useChapterGoals,
@@ -26,18 +29,13 @@ import {
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
 import { errorCopy } from "./error-copy";
 import { goalToStored, goalToTyped, goalTypedMax } from "./module-settings";
-import {
-  pointsCountOf,
-  raised,
-  usePointWords,
-  type PointWords,
-} from "./points-tools";
 import type { SettingsPageView, SettingsTabId } from "./settings-search";
 import {
   useOrgConfig,
   usePatchOrgConfig,
   type OrgConfig,
 } from "./use-org-config";
+import { usePointWords } from "./use-point-words";
 import { useRoles } from "./use-roles";
 import { useMyPermissions } from "./use-user";
 
@@ -57,8 +55,8 @@ import { useMyPermissions } from "./use-user";
  * in the chapter's own word (#6531).
  */
 
-// The chapter's word for points (#6531) is `./points-tools`'s one model:
-// `PointWords`, `usePointWords` and `pointsCountOf`.
+// The chapter's word for points (#6531) is `@repo/validation`'s
+// `point-words` (`PointWords`, `pointsCountOf`), read by `usePointWords`.
 
 /** "6 hours", "1 hour", "1.5 hours". */
 function hoursWord(hours: number): string {

@@ -14,9 +14,12 @@ import {
   compareRolesByRank,
   correctionDraft,
   correctionPatch,
+  DEFAULT_POINT_WORDS,
   heldRoles,
   isBaseRole,
   isEveryoneRole,
+  raised,
+  type PointWords,
   type ProfileCorrectionPatch,
   type RankableRole,
   type TierPositions,
@@ -75,6 +78,8 @@ export function directorySorts(input: {
   classWord: string | null;
   points: boolean;
   service: boolean;
+  /** The chapter's word for points (#7551): "Most merits". */
+  words?: PointWords;
 }): DirectorySortOption[] {
   if (input.list === "invited") return [];
   if (input.list === "alumni") {
@@ -84,7 +89,14 @@ export function directorySorts(input: {
     sortOption("name:asc", "Name"),
     sortOption("office", "Office"),
     ...(input.classWord ? [sortOption("order:asc", input.classWord)] : []),
-    ...(input.points ? [sortOption("points:desc", "Most points")] : []),
+    ...(input.points
+      ? [
+          sortOption(
+            "points:desc",
+            `Most ${(input.words ?? DEFAULT_POINT_WORDS).points}`,
+          ),
+        ]
+      : []),
     ...(input.service
       ? [sortOption("service:desc", "Most service hours")]
       : []),
@@ -697,7 +709,7 @@ export const DIRECTORY_WORDS = {
   moreRoles: (count: number) => `${count} more`,
   fewerRoles: "Show fewer",
   addRole: "Add role",
-  points: "Points",
+  points: (words: PointWords) => raised(words.points),
   pointsLine: (total: string, place: string | null) =>
     place ? `${total} · ${place}` : total,
   placeOf: (rank: number, of: number) => `${ordinal(rank)} of ${of}`,

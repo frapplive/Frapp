@@ -6,6 +6,7 @@ import {
   useEventTypesSettings,
   type EventType,
 } from "@repo/hooks";
+import { usePointWords } from "@repo/hooks/use-point-words";
 import { CONTROL_WORDS, eventTypeColorKeyOrNull } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
@@ -34,6 +35,7 @@ import { Footnote } from "./feature-page-screen";
 export function EventTypesScreen({ backTo }: { backTo: string }) {
   const { query, types, canManage, full } = useEventTypesSettings();
   const { isOffline } = useConnection();
+  const words = usePointWords();
   const [editing, setEditing] = useState<EventType | "new" | null>(null);
   const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
@@ -51,7 +53,7 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
   } else {
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
+        <Footnote>{WORDS.line(words)}</Footnote>
         {canManage ? (
           <Button
             variant="quiet"
@@ -73,7 +75,7 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
                   size="base"
                   lead={colour ? <EventDot type={colour} /> : undefined}
                   title={type.name}
-                  meta={WORDS.describe(type)}
+                  meta={WORDS.describe(type, words)}
                   trailing={canManage ? opens : undefined}
                   onOpen={canManage ? () => setEditing(type) : undefined}
                 />
@@ -126,6 +128,7 @@ function EventTypeForm({
   onClose: () => void;
 }) {
   const { isOffline } = useConnection();
+  const words = usePointWords();
   const form = useEventTypeForm({ type, types, tell });
   const [confirming, setConfirming] = useState(false);
   const unmet = isOffline ? WORDS.offline : form.unmet;
@@ -147,7 +150,7 @@ function EventTypeForm({
           returnKeyType="next"
         />
       </Field>
-      <Field label={WORDS.points}>
+      <Field label={WORDS.points(words)}>
         <NumberField
           value={form.draft.points}
           onChange={(points) => form.set({ points })}
@@ -178,7 +181,7 @@ function EventTypeForm({
         <Dialog
           open
           title={WORDS.deleteTitle(type.name)}
-          line={WORDS.deleteLine}
+          line={WORDS.deleteLine(words)}
           onClose={() => setConfirming(false)}
           actions={
             <>

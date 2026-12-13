@@ -20,6 +20,15 @@ const state = vi.hoisted(() => ({
   modules: { events: true } as Record<string, boolean>,
 }));
 
+// The chapter's word for points (#7551): "points" unless a test sets its own.
+const pointWords = vi.hoisted(() => ({
+  current: { point: "point", points: "points" },
+}));
+vi.mock("@repo/hooks/use-point-words", () => ({
+  usePointWords: () => pointWords.current,
+  pointWordsOf: () => pointWords.current,
+}));
+
 vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({
     data: { id: "c1", kind: "chapter", enabled_modules: state.modules },

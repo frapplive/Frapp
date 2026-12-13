@@ -15,10 +15,13 @@ import {
   localIsoDate,
 } from "@repo/formatting";
 import {
+  DEFAULT_POINT_WORDS,
   meetingRecordingLengthLabel,
   pointRowText,
+  pointWord,
   POINTS_PERIOD_LABELS,
   signedPoints,
+  type PointWords,
   type StatusSymbolName,
 } from "@repo/validation";
 import type { ActivityStanding } from "./activity-standing";
@@ -26,16 +29,16 @@ import { isRecord, num, records, str } from "./narrow";
 import { zeroAward, type StudySessionModel } from "./study/session";
 
 export const PROFILE_RECORDS_WORDS = {
-  // Points (R9bRecord).
-  pointsUnit: (count: number) => (count === 1 ? "point" : "points"),
+  // Points (R9bRecord), each in the chapter's own word (#7551).
+  pointsUnit: (count: number, words: PointWords) => pointWord(count, words),
   thisSemester: POINTS_PERIOD_LABELS.semester,
   history: "History",
-  noPoints: "No points yet this semester.",
-  loadingPoints: "Loading your points",
-  pointsFailed: "Your points didn't load",
+  noPoints: (words: PointWords) => `No ${words.points} yet this semester.`,
+  loadingPoints: (words: PointWords) => `Loading your ${words.points}`,
+  pointsFailed: (words: PointWords) => `Your ${words.points} didn't load`,
   // Another member's, on their page (3D7, #7439).
-  theirPointsLoading: "Loading their points",
-  theirPointsFailed: "Their points didn't load",
+  theirPointsLoading: (words: PointWords) => `Loading their ${words.points}`,
+  theirPointsFailed: (words: PointWords) => `Their ${words.points} didn't load`,
   // Hours (R9bHours, R15Profile).
   serviceHours: "service hours",
   studyHours: "study hours this week",
@@ -52,7 +55,7 @@ export const PROFILE_RECORDS_WORDS = {
   waiting: "Waiting for approval",
   notApproved: "Not approved",
   /** A study session that credited nothing. */
-  noCredit: "No points",
+  noCredit: (words: PointWords) => `No ${words.points}`,
   studyingNow: "Studying now",
   studySession: "Study session",
   // One service entry, opened (R15Profile).
@@ -221,6 +224,7 @@ export interface PointLine {
 export function pointsRecord(
   data: unknown,
   now: Date = new Date(),
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): { balance: number | null; lines: PointLine[] } {
   if (!isRecord(data)) return { balance: null, lines: [] };
   const balance = num(data, "balance");
@@ -249,7 +253,7 @@ export function pointsRecord(
         meta,
         amount: signedPoints(amount),
         negative: amount < 0,
-        spoken: `${title}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size)}`,
+        spoken: `${title}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size, words)}`,
       },
     });
   }
@@ -460,6 +464,7 @@ export function studyLine(
   session: StudySessionModel,
   zoneName: string | null,
   now: Date = new Date(),
+  words: PointWords = DEFAULT_POINT_WORDS,
 ): StudyLine {
   const award = zeroAward(session.status);
   const title = zoneName ?? WORDS.studySession;
@@ -468,8 +473,9 @@ export function studyLine(
       ? WORDS.studyingNow
       : (formatWeekdayDay(session.startTime, now) ?? "");
   const duration = formatMinutesRounded(session.totalForegroundMinutes);
+  const none = WORDS.noCredit(words);
   const noCredit = award
-    ? { word: award.word, detail: `${WORDS.noCredit} · ${award.reason}` }
+    ? { word: award.word, detail: `${none} · ${award.reason}` }
     : null;
   return {
     id: session.id,
@@ -477,7 +483,7 @@ export function studyLine(
     meta,
     duration,
     noCredit,
-    spoken: [title, meta, duration, noCredit?.word, noCredit && WORDS.noCredit]
+    spoken: [title, meta, duration, noCredit?.word, noCredit && none]
       .filter(Boolean)
       .join(", "),
   };
