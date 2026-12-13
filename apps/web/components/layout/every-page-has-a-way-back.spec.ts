@@ -119,6 +119,12 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   "/x/join": "Joining from an invite, before the app, with no shell around it.",
   // The steps after a join: each goes forward to the chapter's channel.
   "/x/welcome": "Your room and the front door, which lead into the chapter.",
+  // Founding a chapter (Cutover 4.4, #6562): before the app, outside the
+  // shell. Find your chapter goes back to joining (Paste a link); the
+  // colour step goes Back to Find; once the chapter is open every step
+  // leads into it.
+  "/x/found":
+    "Founding a chapter, before the app, with Back on each step until it opens.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");

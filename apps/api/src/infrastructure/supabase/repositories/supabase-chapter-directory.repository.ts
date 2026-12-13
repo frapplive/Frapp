@@ -60,6 +60,30 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
     return data?.org_name ?? null;
   }
 
+  /**
+   * One read of `chapters` by `directory_id`, through the service client: the
+   * question crosses chapters by design (is anyone already here?), and only
+   * the directory ids come back, never a chapter's id or name. Synthetic
+   * chapters don't count.
+   */
+  async findLinkedIds(ids: readonly string[]): Promise<Set<string>> {
+    const wanted = [...new Set(ids)].filter(Boolean);
+    if (wanted.length === 0) return new Set();
+    const { data, error } = await this.supabase
+      .from('chapters')
+      .select('directory_id')
+      .in('directory_id', wanted)
+      // A synthetic chapter (the walk chapter, #7640) never makes a real
+      // chapter's row read as taken.
+      .eq('synthetic', false);
+    if (error) throw new SupabaseQueryError(error);
+    return new Set(
+      (data ?? [])
+        .map((row) => row.directory_id)
+        .filter((id): id is string => typeof id === 'string'),
+    );
+  }
+
   async createRequest(
     request: TablesInsert<'chapter_directory_requests'>,
   ): Promise<void> {

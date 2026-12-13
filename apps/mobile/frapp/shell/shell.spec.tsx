@@ -22,6 +22,10 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
+// The channel-Ask bridge the shell holds has its own spec (#7370).
+vi.mock("@/frapp/ask/ask-in-channel", () => ({
+  ChannelAskBridge: ({ children }: { children: unknown }) => children,
+}));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

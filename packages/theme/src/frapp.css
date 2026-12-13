@@ -54,6 +54,8 @@
   --color-on-bad: #0b0a0d;
   --color-house-gold: #e7c86b;
   --color-house-gold-wash: rgba(231, 200, 107, 0.14);
+  --color-house-gold-line: rgba(231, 200, 107, 0.34);
+  --color-house-gold-private: rgba(231, 200, 107, 0.05);
   --color-house-lit-core: #5a4a36;
   --color-house-lit: #2a241d;
   --color-house-lit-edge: rgba(255, 226, 180, 0.28);

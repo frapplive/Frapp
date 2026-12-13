@@ -180,8 +180,14 @@ export function AskTurn({
   onThinkHarder,
   onAnswerConsent,
   cards,
+  quoted = false,
 }: {
   exchange: AskExchange;
+  /**
+   * The question is quoted by whatever draws the turn (a channel's private
+   * row, #7370), so no bubble is drawn for it here.
+   */
+  quoted?: boolean;
   /** What a turn's cards record as they are decided (`useAsk`). */
   cards: AskTurnCards;
   /** Another turn is being answered, so asking this one again waits. */
@@ -197,7 +203,9 @@ export function AskTurn({
     // which never says what kind of thing went.
     return (
       <View style={styles.turn}>
-        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        {quoted ? null : (
+          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        )}
         <Text style={styles.meta}>{ASK_HISTORY_COPY.removedAnswer}</Text>
       </View>
     );
@@ -205,7 +213,9 @@ export function AskTurn({
   return (
     <AskSourceOwner value={exchange.id}>
       <View style={styles.turn}>
-        <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        {quoted ? null : (
+          <AskQuestionBubble>{exchange.question}</AskQuestionBubble>
+        )}
         <View accessibilityLiveRegion="polite" style={styles.reply}>
           {exchange.keptCard ? (
             <KeptCard

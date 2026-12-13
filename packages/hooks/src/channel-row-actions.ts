@@ -1,4 +1,4 @@
-import { can, isDirectChannel } from "@repo/validation";
+import { can, canCreateChannel, isDirectChannel } from "@repo/validation";
 import { isSystemChannel } from "./channel-start";
 import { canHideConversation } from "./hide-conversation";
 
@@ -25,9 +25,11 @@ export type ChannelRowActionKey =
   | "mark-read"
   | "toggle-pin"
   | "notifications"
+  | "details"
   | "copy-link"
   | "hide"
   | "edit"
+  | "new-channel"
   | "arrange"
   | "delete";
 
@@ -35,6 +37,14 @@ export const MARK_AS_READ_LABEL = "Mark as read";
 export const CHANNEL_NOTIFICATIONS_LABEL = "Notifications";
 export const COPY_CHANNEL_LINK_LABEL = "Copy link";
 export const DELETE_CHANNEL_LABEL = "Delete channel";
+/** A member's way into the channel's details (#7833). */
+export const CHANNEL_DETAILS_LABEL = "Channel details";
+/** An officer's: the same details, which they can change in place (#7833). */
+export const EDIT_CHANNEL_LABEL = "Edit channel";
+/** A new channel in the row's own category (#7833). */
+export function newChannelHereLabel(categoryName: string | null): string {
+  return categoryName ? `New channel in ${categoryName}` : "New channel";
+}
 /** Mobile's way into the chapter order (#3838); web drags in the rail itself. */
 export const ARRANGE_CHANNELS_LABEL = "Arrange channels";
 
@@ -63,11 +73,28 @@ export interface ChannelRowActionInput {
   /** The member's flattened permissions; `undefined` while unknown (closed). */
   permissions: readonly string[] | null | undefined;
   /**
-   * What this surface can do beyond the shared core. A phone has no address
-   * bar a link would come from, so mobile leaves Copy link out; it edits a
-   * channel in its own sheet (#3838) and arranges the list on its own screen.
+   * What this surface can do beyond the shared core. Today's phone app
+   * leaves Copy link out (it has no address bar), edits a channel in its own
+   * sheet (#3838) and arranges the list on its own screen; the new look's
+   * phone menu offers Copy link, as web's does (#7833).
    */
-  surface: { copyLink: boolean; edit: boolean; arrange?: boolean };
+  surface: {
+    copyLink: boolean;
+    edit: boolean;
+    arrange?: boolean;
+    /**
+     * The surface opens a channel's details from the row (#7833): a member
+     * gets Channel details, an officer Edit channel (the same details, which
+     * they can change), never both.
+     */
+    details?: boolean;
+    /**
+     * The surface makes a channel from the row, in its category (#7833),
+     * offered only to who may also make one (`canCreateChannel`), as the +
+     * over the list is.
+     */
+    newChannel?: boolean;
+  };
 }
 
 export interface ChannelRowActionGroups {
@@ -84,22 +111,33 @@ export function channelRowActions({
   permissions,
   surface,
 }: ChannelRowActionInput): ChannelRowActionGroups {
+  // A system channel (`#chapter-audit`, the audit log's mirror) offers no
+  // Edit or Delete: deleting it by a stray right-click would take the
+  // chapter's record with it. Chat settings can still reach it deliberately.
+  const chapterChannel = !isDirectChannel(channel) && !isSystemChannel(channel);
+  const manages =
+    chapterChannel && can(MANAGE_CHANNELS_PERMISSION, permissions);
+
   const member: ChannelRowActionKey[] = [];
   if (unread) member.push("mark-read");
   // A hidden DM offers no pin: hiding outranks pinning
   // (`spec/behavior/chat/README.md` § Sidebar arrangement).
   if (pinned !== null && !channel.hidden) member.push("toggle-pin");
   member.push("notifications");
+  if (
+    surface.details &&
+    !isDirectChannel(channel) &&
+    !(manages && surface.edit)
+  )
+    member.push("details");
   if (surface.copyLink) member.push("copy-link");
   if (canHideConversation(channel) && !channel.hidden) member.push("hide");
 
   const officer: ChannelRowActionKey[] = [];
-  // A system channel (`#chapter-audit`, the audit log's mirror) offers no
-  // Edit or Delete: deleting it by a stray right-click would take the
-  // chapter's record with it. Chat settings can still reach it deliberately.
-  const chapterChannel = !isDirectChannel(channel) && !isSystemChannel(channel);
-  if (chapterChannel && can(MANAGE_CHANNELS_PERMISSION, permissions)) {
+  if (manages) {
     if (surface.edit) officer.push("edit");
+    if (surface.newChannel && canCreateChannel(permissions))
+      officer.push("new-channel");
     // Mobile has no drag in the list itself, so it offers the Arrange
     // channels screen (#3838). Web drags rows in the rail.
     if (surface.arrange) officer.push("arrange");

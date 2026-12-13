@@ -7,12 +7,13 @@ import {
   type TaskMentionOption,
 } from "@repo/hooks";
 import {
+  ASK_COPY,
   COMPOSER_WORDS,
   mentionRoleHint,
   peopleCountLabel,
   reservedMentionName,
 } from "@repo/validation";
-import { color, size, space, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { menuParts } from "../ui/menu";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -117,6 +118,19 @@ function RowBody({
         name={row.document.title}
         trailing={recordMentionFact("document", null, now)}
       />
+    );
+  }
+  if (row.kind === "ask") {
+    // Frapp's own mark in its gold, so the first row reads as Frapp at a
+    // glance, and what picking it does said before it is picked (#7370).
+    return (
+      <>
+        <View style={[styles.glyph, styles.askGlyph]} testID="mention-ask">
+          <Symbol name="ask" size="small" tint={color.houseGold} />
+        </View>
+        <Name words={row.label} />
+        <Trailing words={ASK_COPY.mention_hint} />
+      </>
     );
   }
   if (!mentions) return null;
@@ -229,6 +243,10 @@ const styles = StyleSheet.create({
     height: size.faceSmall,
     alignItems: "center",
     justifyContent: "center",
+  },
+  askGlyph: {
+    borderRadius: radius.full,
+    backgroundColor: color.houseGoldWash,
   },
   name: { flex: 1, ...text("body", "medium"), color: color.text },
   muted: { color: color.textMuted },

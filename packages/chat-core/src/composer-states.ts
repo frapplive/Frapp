@@ -84,6 +84,7 @@ export const COMPOSER_STATE_WORDS = {
   forwardName: "Sam",
   forwardLine: "The house meeting moved to Sunday.",
   minutesName: "Chapter meeting",
+  askQuestion: "When is formal?",
   hold: "You're offline. This reply sends when you're back.",
   needs: "Add someone to send this to.",
 } as const;
@@ -122,6 +123,13 @@ export function composerStateTarget(
         name: W.minutesName,
         text: W.forwardLine,
       };
+    case "ask":
+      return {
+        kind: "ask",
+        turnId: "t1",
+        question: W.askQuestion,
+        text: W.forwardLine,
+      };
     case null:
       return null;
   }
@@ -133,14 +141,16 @@ export function composerStateTarget(
  */
 export function composerStateSends(
   kind: ComposerInput["target"],
-): "save" | "forward" | "minutes" | "send" {
+): "save" | "forward" | "minutes" | "post" | "send" {
   return kind === "edit"
     ? "save"
     : kind === "forward"
       ? "forward"
       : kind === "minutes"
         ? "minutes"
-        : "send";
+        : kind === "ask"
+          ? "post"
+          : "send";
 }
 
 function state(
@@ -248,6 +258,18 @@ export const COMPOSER_STATES: readonly ComposerState[] = [
   state(
     "forward waiting",
     { target: "forward" },
+    {
+      parts: ["target", "box"],
+      box: { web: ["field", "send"], phone: ["field", "send"] },
+      shape: "stacked",
+      send: "ready",
+      press: "send",
+      glyph: "send",
+    },
+  ),
+  state(
+    "answer waiting to post",
+    { target: "ask" },
     {
       parts: ["target", "box"],
       box: { web: ["field", "send"], phone: ["field", "send"] },

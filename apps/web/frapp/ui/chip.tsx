@@ -63,6 +63,7 @@ export function Chip({
   onRemove,
   removeLabel,
   wrong = false,
+  tint = null,
   className,
   children,
 }: {
@@ -79,9 +80,15 @@ export function Chip({
   removeLabel?: string;
   /** With `onRemove`: the picked value is wrong, so the chip is red. */
   wrong?: boolean;
+  /**
+   * A role's own colour (#7833): its border and words wear it, as the
+   * phone's role chips do. Not with `tone`, `pressed` or `wrong`.
+   */
+  tint?: string | null;
   className?: string;
   children: ReactNode;
 }) {
+  const paint = tint && !wrong ? { borderColor: tint, color: tint } : undefined;
   const shown = pressed ? "on" : tone;
   const lookClass = onRemove
     ? wrong
@@ -113,7 +120,7 @@ export function Chip({
     );
   }
   return (
-    <span className={cn(CHIP_BASE_CLASS, lookClass, className)}>
+    <span className={cn(CHIP_BASE_CLASS, lookClass, className)} style={paint}>
       {body}
       {onRemove ? (
         <button

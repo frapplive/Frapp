@@ -7,7 +7,6 @@ import {
   CHAPTER_CHAT_WORDS,
   useCategoryActions,
   useChannelTree,
-  useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
@@ -23,16 +22,14 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { Sheet } from "../ui/sheet";
 import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
-import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { NewChannelSheet } from "../chat/new-channel-sheet";
 import { Footnote } from "./feature-page-screen";
 
 /**
@@ -85,7 +82,9 @@ export function ChannelsView({
           <Group>
             <Row
               size="base"
-              lead={<Symbol name="handle" size="small" tint={color.textMuted} />}
+              lead={
+                <Symbol name="handle" size="small" tint={color.textMuted} />
+              }
               title={ARRANGE_CHANNELS_LABEL}
               trailing={opens}
               onOpen={onArrange}
@@ -142,18 +141,11 @@ export function ChannelsView({
       }
     >
       {body}
-      <Sheet
+      <NewChannelSheet
         open={creating}
         onClose={() => setCreating(false)}
-        title={WORDS.newChannel}
-      >
-        {creating ? (
-          <NewChannelForm
-            categories={tree.categories}
-            onClose={() => setCreating(false)}
-          />
-        ) : null}
-      </Sheet>
+        categories={tree.categories}
+      />
     </Screen>
   );
 }
@@ -282,68 +274,6 @@ function RenameDialog({
   );
 }
 
-function NewChannelForm({
-  categories,
-  onClose,
-}: {
-  categories: readonly ChapterCategoryRow[];
-  onClose: () => void;
-}) {
-  const { isOffline } = useConnection();
-  const form = useNewChannelForm({ categories, tell, onDone: onClose });
-  return (
-    <View style={styles.form}>
-      <Footnote>{WORDS.newChannelLine}</Footnote>
-      <Field label={WORDS.channelName} error={form.problem}>
-        <TextField
-          size="base"
-          autoFocus
-          value={form.name}
-          placeholder={WORDS.channelNamePlaceholder}
-          onChangeText={form.setName}
-          onSubmitEditing={form.save}
-          returnKeyType="done"
-        />
-      </Field>
-      <Group>
-        <Row
-          size="compact"
-          title={WORDS.category}
-          trailing={
-            <Picker<string>
-              size="chip"
-              label={WORDS.category}
-              value={form.categoryId}
-              options={form.categoryOptions}
-              onChange={form.setCategoryId}
-            />
-          }
-        />
-        <Row
-          size="compact"
-          title={WORDS.private}
-          meta={WORDS.privateLine}
-          trailing={
-            <Switch
-              label={WORDS.private}
-              checked={form.isPrivate}
-              onCheckedChange={form.setPrivate}
-            />
-          }
-        />
-      </Group>
-      <Button
-        variant="main"
-        label={WORDS.create}
-        pending={form.sending}
-        unmet={form.unmet ?? (isOffline ? WORDS.offline : null)}
-        onPress={form.save}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   stack: { gap: space[4] },
-  form: { gap: space[4], paddingHorizontal: space[4], paddingBottom: space[4] },
 });

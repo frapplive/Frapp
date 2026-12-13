@@ -157,7 +157,7 @@ describe("the new Frapp's gate on the phone", () => {
         state.chapters = read([member("c1"), member("c2")]);
         state.chapterId = null;
       },
-      "/chapter-picker",
+      "/x/chapters",
     ],
     [
       "a member who hasn't finished joining",

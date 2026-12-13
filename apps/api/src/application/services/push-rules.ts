@@ -107,21 +107,47 @@ export function resolveLevel(
   channel: PushRuleChannel,
   messageKind: string,
   preferences: ChatNotificationPreferenceRow[],
+  now: number = Date.now(),
 ): ChatNotificationLevel {
-  return resolveLevelWithSource(channel, messageKind, preferences).level;
+  return resolveLevelWithSource(channel, messageKind, preferences, now).level;
 }
 
-/** {@link resolveLevel}, plus which preference decided it. */
+/**
+ * Whether a channel row's mute is still running at `now` (#7833). A time
+ * that doesn't parse reads as not muted: a missed mute, the direction the
+ * worker already accepts on a failed read.
+ */
+export function muteIsRunning(
+  row: Pick<ChatNotificationPreferenceRow, 'muted_until'> | undefined,
+  now: number = Date.now(),
+): boolean {
+  if (!row?.muted_until) return false;
+  const until = Date.parse(row.muted_until);
+  return Number.isFinite(until) && until > now;
+}
+
+/**
+ * {@link resolveLevel}, plus which preference decided it.
+ *
+ * A channel row with a running mute (#7833) is `off`, whatever its level.
+ * Once the mute ends its level speaks again, and a row that existed only for
+ * the mute (`level = 'default'`) reads as no row: the channel follows the
+ * member's setting, as it did before they muted it.
+ */
 export function resolveLevelWithSource(
   channel: PushRuleChannel,
   messageKind: string,
   preferences: ChatNotificationPreferenceRow[],
+  now: number = Date.now(),
 ): { level: ChatNotificationLevel; source: ChatLevelSource } {
   const channelPref = preferences.find(
     (p) => p.scope === 'channel' && p.scope_id === channel.id,
   );
-  if (channelPref) {
-    return { level: asPushLevel(channelPref.level), source: 'channel' };
+  if (channelPref && muteIsRunning(channelPref, now)) {
+    return { level: 'off', source: 'channel' };
+  }
+  if (channelPref && channelPref.level !== 'default') {
+    return { level: channelPref.level, source: 'channel' };
   }
   const kindRow = preferences.find(
     (p) => p.scope === 'kind' && p.scope_kind === messageKind,
@@ -148,8 +174,9 @@ export function resolveLevelWithSource(
 }
 
 /**
- * A channel or kind row's level. The table's CHECK allows `default` only on a
- * chapter row, so this never meets one; were it to, `mentions` is the
+ * A kind row's level. The table's CHECK allows `default` only on a chapter
+ * row and on a channel row that holds a mute (read before this), so this
+ * never meets one; were it to, `mentions` is the
  * built-in default for an ordinary channel, the safe reading.
  */
 function asPushLevel(level: ChatStoredLevel): ChatNotificationLevel {

@@ -110,7 +110,7 @@ vi.mock("@/lib/providers/network-provider", () => ({
 import type { ComponentProps } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappClientProvider } from "@repo/hooks";
-import JoinPage from "./page";
+import JoinPage from "./join-page-client";
 
 /** Answers `GET /v1/users/me/legal-acceptance`; `undefined` never answers. */
 const statusClient = {

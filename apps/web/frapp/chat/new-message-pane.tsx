@@ -501,6 +501,8 @@ export function NewMessagePane({
         ) : null}
       </div>
       <Composer
+        // No conversation yet to answer in (#7370).
+        askElsewhere="new"
         placeholder={
           picked.length > 0
             ? COMPOSER_WORDS.personPlaceholder(toNames)

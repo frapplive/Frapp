@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
+import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -342,6 +343,11 @@ function Thread({
     },
     [viewerId, setDraft, send, notSent],
   );
+  const askAccess = useAiSurfaces().askAccess;
+  const askHere = useMemo(
+    () => ({ access: askAccess, busy: false }),
+    [askAccess],
+  );
   const composerMentions = useComposerMentions(channelId);
   // The plus opens the GIF picker itself (#7037), as web's thread's does. A
   // GIF reply leaves the draft in place; one that fails stays as a row with
@@ -518,6 +524,9 @@ function Thread({
                   key: `${channelId}|${rootId}`,
                   tidy: !isDirectChannel(channel),
                 }}
+                // A reply naming `@Frapp` has nowhere to draw the answer, so
+                // it is held with where to ask instead (#7370).
+                ask={askHere}
               />
             ) : (
               <ComposerRefusal line={COMPOSER_WORDS.readOnly(channel.name)} />
