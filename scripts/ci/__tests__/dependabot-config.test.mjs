@@ -5,22 +5,19 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { dependabotUpdateEntries } from "../../check-expo-sdk-line.mjs";
-import { ACTION_DIR, actionFiles } from "./helpers/workflow-yaml.mjs";
+import { ACTION_DIR, actionFiles, externalUses } from "./helpers/workflow-yaml.mjs";
 
 // Enforces Dependabot coverage and grouping for `github-actions` (workflows +
 // composite actions with external `uses:` references).
 //
 // Zero external dependencies: reuses `dependabotUpdateEntries` from
-// `scripts/check-expo-sdk-line.mjs` and `actionFiles` from
+// `scripts/check-expo-sdk-line.mjs` and `actionFiles`/`externalUses` from
 // `scripts/ci/__tests__/helpers/workflow-yaml.mjs` so there is one reader of
-// `.github/dependabot.yml` and one composite-action walker in the repo.
+// `.github/dependabot.yml` and one external-`uses:` composite-action scanner in
+// the repo.
 
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const DEPENDABOT_PATH = join(REPO_ROOT, ".github", "dependabot.yml");
-
-// Same `uses:` matcher as `action-runtime-floor.test.mjs`, so flow-style steps
-// like `- { name: x, uses: owner/action@sha }` are discovered consistently.
-const USES_RE = /(?:^|[\s{,-])uses:\s*["']?([^"'\s,}#]+)["']?(.*)$/;
 
 /** Match a Dependabot directory pattern (e.g. `"/.github/actions/*"`) against a normalized directory path. */
 function directoryPatternMatches(pattern, dir) {
@@ -40,14 +37,7 @@ function directoryPatternMatches(pattern, dir) {
 export function findExternalCompositeActionDirs(actionsDir = ACTION_DIR) {
   const dirs = new Set();
   for (const { name, text } of actionFiles(actionsDir)) {
-    const hasExternalUses = text.split(/\r?\n/).some((line) => {
-      if (/^\s*#/.test(line)) return false;
-      const match = USES_RE.exec(line);
-      if (!match) return false;
-      const ref = match[1];
-      return !ref.startsWith("./") && !ref.startsWith("docker://");
-    });
-    if (hasExternalUses) {
+    if (externalUses(text).length > 0) {
       dirs.add(`/.github/actions/${name}`);
     }
   }
@@ -206,6 +196,16 @@ describe("Dependabot configuration for GitHub Actions", () => {
     assert.ok(
       errors.some((e) => e.includes("group-by: dependency-name")),
       `expected group-by error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when github-actions drops cooldown.default-days", () => {
+    const withoutCooldown = dependabotText.replace(/\r?\n\s*cooldown:\r?\n\s*default-days:\s*\d+/, "");
+    assert.notEqual(withoutCooldown, dependabotText);
+    const errors = validateDependabotConfig(withoutCooldown, compositeActionDirs);
+    assert.ok(
+      errors.some((e) => e.includes("cooldown.default-days")),
+      `expected cooldown.default-days error, got: ${JSON.stringify(errors)}`,
     );
   });
 });

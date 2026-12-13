@@ -19,8 +19,9 @@ non-allowlisted high/critical advisory.
 All three entries share the weekly Monday 09:00 UTC schedule, the `area:deps` label, and the `chore`
 commit prefix with `include: scope` (`chore(deps): …` / `chore(deps-dev): …`).
 
-**Schedule and noise floor (root `npm` `/`).** `open-pull-requests-limit: 6` (the
-`/tools/desktop-release` and `github-actions` entries set `2` and `4`). Minor and patch updates
+**Schedule and noise floor (root `npm` `/`).** `open-pull-requests-limit: 6` (see
+[`.github/dependabot.yml`](../../.github/dependabot.yml) for the smaller caps on
+`/tools/desktop-release` and `github-actions`). Minor and patch updates
 are grouped into **one** PR (`npm-minor-and-patch`); majors are deliberately left ungrouped so each
 arrives as its own reviewable diff. Every Dependabot PR costs a babysit cycle under the
 [Autonomous PR lifecycle](../../AGENTS.md), which is why grouping is aggressive.
@@ -495,11 +496,11 @@ a PR that never touched it.
 
 ## GitHub Actions updates
 
-The `github-actions` entry (`directories: ["/", "/.github/actions/*"]`, `open-pull-requests-limit: 4`,
-`cooldown.default-days: 7`) uses the shared schedule, label, and commit prefix listed under
-**Ecosystem entries** above, covering external `uses:` references in `.github/workflows/` and
-`.github/actions/`. The 7-day cooldown delays newly tagged or retagged releases before Dependabot
-opens a PR.
+The `github-actions` entry (`directories: ["/", "/.github/actions/*"]`) uses the shared schedule,
+label, and commit prefix listed under **Ecosystem entries** above, covering external `uses:`
+references in `.github/workflows/` and `.github/actions/`. Its `open-pull-requests-limit` and
+`cooldown.default-days` are configured in [`.github/dependabot.yml`](../../.github/dependabot.yml);
+the cooldown delays newly tagged releases before Dependabot opens a PR.
 
 **Grouping:**
 - `github-actions-minor-and-patch` collapses minor and patch updates across all monitored directories
@@ -523,13 +524,16 @@ for the pinning and Node 24 runtime-floor rules) and exercises only the actions 
 workflows (such as `supabase/setup-cli`, the Docker buildx/build-push actions,
 `lycheeverse/lychee-action`, and `dorny/paths-filter`). Actions used only in deploy, scheduled, or
 dispatched workflows — including `Infisical/secrets-action` and `actions/create-github-app-token` —
-never run on a PR, so a green PR does not verify them at runtime; read their upstream diffs before
-merging.
+never run on a PR, so a green PR does not verify them at runtime. For SHA-pinned third-party actions
+like `Infisical/secrets-action`, read the upstream diff before merging. First-party `actions/*`
+major-tag refs (such as `actions/create-github-app-token@v3`) float on minor and patch releases with
+no Dependabot PR or cooldown; only their major bumps arrive as PRs for review.
 
 **CI enforcement.** `scripts/ci/__tests__/dependabot-config.test.mjs` (run by `npm run
-test:ci-scripts`) owns the CI assertions for the `github-actions` entry (coverage of `/` and every
-composite action in `.github/actions/*` with an external `uses:`, schedule, cooldown, label, commit
-prefix, groups, and `open-pull-requests-limit`).
+test:ci-scripts`) owns the CI assertions for the `github-actions` entry: coverage of `/` and every
+composite action in `.github/actions/*` with an external `uses:`, schedule, label, commit prefix,
+groups, and valid ranges for `cooldown.default-days` (`>= 1`) and `open-pull-requests-limit`
+(`1`–`5`).
 
 Digest-pinning the Node base images, the `docker` ecosystem entry, and the deploy step change that
 pinning needs are tracked in #7843.

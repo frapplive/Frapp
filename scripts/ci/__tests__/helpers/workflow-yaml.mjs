@@ -780,6 +780,28 @@ export function actionFiles(dir = ACTION_DIR) {
 }
 
 /**
+ * Matches a step's `uses:` reference in block or flow mapping syntax, capturing
+ * `(ref, trailing)`.
+ */
+export const USES_RE = /(?:^|[\s{,-])uses:\s*["']?([^"'\s,}#]+)["']?(.*)$/;
+
+/**
+ * Every external `uses:` reference in `text` (excluding `./` local actions or
+ * reusable workflows and `docker://` image refs), returning
+ * `{ line, ref, comment }` with 1-based line numbers.
+ */
+export function externalUses(text) {
+  return text.split(/\r?\n/).flatMap((rawLine, i) => {
+    if (/^\s*#/.test(rawLine)) return [];
+    const m = rawLine.match(USES_RE);
+    if (!m) return [];
+    const ref = m[1];
+    if (ref.startsWith("./") || ref.startsWith("docker://")) return [];
+    return [{ line: i + 1, ref, comment: m[2] }];
+  });
+}
+
+/**
  * A line calling the local action `slug` (a regex fragment, so a caller can
  * match any action). Tolerates every legal spelling of the same step: the
  * name-less `- uses:` form, quotes, a trailing `/`, and a trailing comment.
