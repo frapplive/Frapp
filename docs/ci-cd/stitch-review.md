@@ -2,7 +2,7 @@
 
 Google's Stitch Loop opens pull requests on this repository as `google-labs-stitch[bot]`, on `stitch/…` branches. Stitch opens one only when Paul presses Start on a suggestion. Those pull requests run CI, but they skip everything the team does before opening a pull request: they have no issue and no `Asked by:` line, no `/diff-review` has run on them, and nobody checked them against open pull requests on the same screen. On 2026-12-11 five opened in 20 minutes (#7744 to #7748), and one of them (#7745) passed its checks while carrying a regression.
 
-Paul decided on 2026-12-11 that Stitch pull requests are reviewed **by lane, from the paths they touch**, and that the reviews run from the console's Work page ([#7758](https://github.com/frapplive/Frapp/issues/7758)). Paul still merges. Nothing here changes who merges.
+Paul decided on 2026-12-11 that Stitch pull requests are reviewed **by lane, from the paths they touch**, and that the reviews run from the console's Work page ([#7758](https://github.com/frapplive/Frapp/issues/7758)). Paul still merges. Nothing here changes who merges. For Stitch Loop's platform behavior, workspace skill syncing, and the `Stitch rules` check, see [`stitch-loop.md`](stitch-loop.md).
 
 ## The lanes
 

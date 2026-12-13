@@ -18,6 +18,7 @@ What it does by itself, and how we know:
 | Cannot push to a branch while its pull request is in the merge queue | Observed on #7745, 2026-12-11 |
 | Loops run independently of each other, so two loops can open pull requests on the same files | Stitch's "How loops run" doc; 15 pull requests in 41 minutes on 2026-12-11, several on the same files |
 | Reads the workspace skill below when it writes code | Observed 2026-12-12: #7791 and #7793, the first two pull requests opened after the skill was saved, both begin with `Lane: Fast` and carry its self-review section. Stitch's docs don't say how a skill reaches a coding task, so the `Lane:` line stays the check: a body that does not begin with one did not read it, and the [Stitch rules check](#the-stitch-rules-check) fails it |
+| When `main` itself is red, tends to fix the unrelated failure inside each open pull request with different wording, causing conflicts once the first merges; the workspace skill tells it to open one separate pull request instead | Observed on Stitch pull requests; addressed in `frapp-pull-request-rules` |
 
 ## The rules Stitch is given
 
@@ -29,15 +30,7 @@ A loop's goal can't be edited: changing it replaces the loop and discards its op
 
 ## Lanes
 
-Every Stitch pull request states its lane on the first line of its body. The lane is decided by the paths it touches, and the strictest path wins. [`apps/console/src/stitch-lanes.ts`](../../apps/console/src/stitch-lanes.ts) owns which path takes which lane: the console's lane chip and the [Stitch rules check](#the-stitch-rules-check) both import it, and [`stitch-review.md` § The lanes](stitch-review.md#the-lanes) lists its globs.
-
-| Lane | Paths | Review before it is queued |
-| --- | --- | --- |
-| Fast | docs, tests only, workflow pins | One pass by one reviewer |
-| Core | everything the other two don't name: shared packages and hooks (`packages/chat-core` among them), API services, `apps/console` | A full review ([`diff-finder`](../../.claude/agents/diff-finder.md)), the main finding checked in the code by whoever posts it |
-| Hold | guards, access, role and rank checks, the database (`supabase/`, SQL, the migration ledger), billing and subscriptions, deploy and release workflows and the shared actions, legacy screens, the new tree (`apps/web/frapp`, `apps/mobile/frapp`, `spec/ui`) and the landing site | The Core review, plus a statement of what a member could see change; a fix round is re-read before queueing |
-
-A cache on a permission check, or anything else that changes who may do what, is not taken from Stitch at all: its finding is passed to the issue that owns that area and built by a session there.
+Every Stitch pull request states its lane (`Fast`, `Core`, or `Hold`) on the first line of its body. [`apps/console/src/stitch-lanes.ts`](../../apps/console/src/stitch-lanes.ts) owns which path takes which lane: the console's lane chip and the [Stitch rules check](#the-stitch-rules-check) both import it. What each lane covers and requires — including that Hold pull requests are never merged from Stitch and become issues for the team's own agents — lives in [`stitch-review.md` § The lanes](stitch-review.md#the-lanes).
 
 ## The Stitch rules check
 
@@ -59,17 +52,6 @@ To see what it would say on any pull request without posting anything: `STITCH_R
 
 At most four Stitch pull requests are open at once, one per area (an area is the screen definition in [`AGENTS.md` § Autonomous PR lifecycle](../../AGENTS.md#autonomous-pr-lifecycle-cloud-sessions)). A pull request opens only when the owner presses Start on a suggestion, so the limit is his to keep until the console keeps it ([#7759](https://github.com/frapplive/Frapp/issues/7759)). The reason is the same as for sessions: pull requests on the same files re-conflict after every merge.
 
-## Review, and who queues
+## Review
 
-A Stitch pull request has no session of its own, so the rule that a session queues only its own pull request cannot apply to it. Instead (Paul, 2026-12-11):
-
-1. A session Paul asked to review Stitch's pull requests reviews each one by its lane, on Opus, and posts one comment with what must change. Stitch answers it with a fix commit.
-2. The same session reads the fix, and when the review is clean and the checks are green it adds the pull request to the merge queue.
-3. It never queues one whose review is open, never goes around a failing check, and production stays Paul's.
-
-Reviews move to the console's Work page once its Stitch track ships ([#7758](https://github.com/frapplive/Frapp/issues/7758)).
-
-Two things to know before queueing one:
-
-- A queued pull request cannot be fixed. Stitch's push is refused while the branch is in the queue, and a session cannot take a pull request out of the queue; only a person can, from the pull request's merge box. Review before queueing, not after.
-- When `main` itself is red, Stitch tends to fix the unrelated failure inside each open pull request, each with different wording, and those copies conflict with each other once the first one merges. The skill tells it to open one separate pull request instead.
+Console reviews shipped on the Work page's Stitch track ([#7758](https://github.com/frapplive/Frapp/issues/7758)). Fast and Core pull requests are reviewed on standard tasks, Hold pull requests are turned into triage issues rather than merged from Stitch, and no session approves, queues, merges, pushes to, or closes a Stitch pull request — Paul merges clean pull requests on GitHub. See [`stitch-review.md` § How it runs: the Stitch section of Work](stitch-review.md#how-it-runs-the-stitch-section-of-work) for the canonical workflow.
