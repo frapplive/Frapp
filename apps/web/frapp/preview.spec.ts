@@ -1012,7 +1012,7 @@ describe("Resources' old links (3C13, #7305)", () => {
     ["Upload over the top", uploadPath(null), "/x/documents"],
     ["Upload over a folder", uploadPath("House"), "/x/documents"],
     // Today's Ask's New minutes, `/meetings?new=1` and the new New's open
-    // Resources' New minutes dialog (#7713).
+    // Resources' New minutes pane (#7713).
     ["today's New minutes", minutesNew, "/x/documents"],
     [
       "the new New's New minutes",

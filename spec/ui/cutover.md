@@ -706,7 +706,7 @@ Known limits until Stage 1:
   new page; today's `panel=import` opens plain Resources there), and `type` and `new` since 3C13
   (#7305: today's Minutes view, `type=minutes`, stands in the Minutes folder's one dated list, and
   New's Upload, `new=1`, is replaced by Upload over the place), and New minutes (`new=minutes`, which
-  `/meetings?new=1` also reaches) opens Resources' New minutes dialog since #7713. Today's
+  `/meetings?new=1` also reaches) opens Resources' New minutes pane since #7713. Today's
   `/backwork?panel=` goes to the panel's new home with the switch on since #7713 (`BACKWORK_PANELS`):
   the clean-up list to the Backwork view's own (`/documents?view=backwork&panel=cleanup`), and the
   single-file Upload to `/backwork/upload`, which takes PDFs only until #7835. On the phone an

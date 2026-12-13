@@ -232,7 +232,7 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
       "page=issues": `${DISCORD_IMPORT_VIEW}&page=issues`,
     },
   }),
-  // New minutes (`new=minutes`) is Resources' New minutes dialog (#7713).
+  // New minutes (`new=minutes`) is Resources' New minutes pane (#7713).
   "/documents": HOME,
   // As `movedAddressRedirects` in `preview.js` (#7713): today's hour grid
   // opens its day in Schedule, and Google Calendar's sign-in return goes to
@@ -248,7 +248,7 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
     by: { zone: STUDY_ZONE_EDITOR },
   }),
   // Posted minutes are Resources' Minutes view (3C13, #7305), and today's
-  // `?new=1` its New minutes dialog (#7713).
+  // `?new=1` its New minutes pane (#7713).
   "/meetings": redirect("/documents?type=minutes", {
     by: { "new=1": "/documents?type=minutes&new=minutes" },
   }),

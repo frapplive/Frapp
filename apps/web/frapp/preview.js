@@ -233,7 +233,7 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // its Minutes view (`type=minutes`, where `/meetings` and a meeting's way
   // back land) stands in the Minutes folder, and New's Upload (`new=1`)
   // opens Upload over the place, and New minutes (`new=minutes`, #7713)
-  // its New minutes dialog. `panel=cleanup` with `view=backwork` is the
+  // its New minutes pane. `panel=cleanup` with `view=backwork` is the
   // Backwork view's clean-up list (#7713).
   "/documents": Object.freeze([
     "folder",
