@@ -1,9 +1,15 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type AccessibilityActionEvent,
+  type GestureResponderEvent,
+} from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
-import { type MenuEntry, useThingMenu } from "./menu";
 import { SECTION_HEADER_INK } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
@@ -42,11 +48,19 @@ type SectionHeaderProps = {
    */
   onFoldedChange?: (folded: boolean) => void;
   /**
-   * With `onFoldedChange`: the section's menu, which a long press on the
-   * heading opens and a screen reader offers on its fold (a chat
-   * category's New channel there, #7833).
+   * With `onFoldedChange`: the section's menu, from `useThingMenu` (a chat
+   * category's New channel there, #7833). A long press on the heading
+   * opens it, and a screen reader is offered its actions on the fold. The
+   * caller draws the menu's `node`; this file can't import the menu, which
+   * imports the sheet, which draws this header.
    */
-  menu?: readonly MenuEntry[];
+  menu?: {
+    onLongPress: ((event: GestureResponderEvent) => void) | undefined;
+    actions: {
+      accessibilityActions: { name: string; label: string }[];
+      onAccessibilityAction: (event: AccessibilityActionEvent) => void;
+    };
+  };
 };
 
 /**
@@ -64,9 +78,6 @@ export function SectionHeader({
   onFoldedChange,
   menu,
 }: SectionHeaderProps) {
-  const thing = useThingMenu(onFoldedChange ? menu : undefined, {
-    label: title,
-  });
   // Inside a screen-wide swipe (the Chat list's), a slide that starts on
   // the heading is the swipe's, never a fold (`lib/swipe-claim.ts`).
   const fold =
@@ -83,7 +94,7 @@ export function SectionHeader({
           accessible={false}
           hitSlop={FOLD_REACH}
           onPress={fold}
-          onLongPress={thing.onLongPress}
+          onLongPress={menu?.onLongPress}
           style={styles.fold}
         >
           <Text
@@ -100,8 +111,8 @@ export function SectionHeader({
             accessibilityState={{ expanded: !folded }}
             hitSlop={SMALL_SYMBOL_REACH}
             onPress={fold}
-            onLongPress={thing.onLongPress}
-            {...thing.actions}
+            onLongPress={menu?.onLongPress}
+            {...menu?.actions}
           >
             <Symbol
               name={folded ? "open" : "expand"}
@@ -130,7 +141,6 @@ export function SectionHeader({
         </Text>
       )}
       {action ? <View style={styles.action}>{action}</View> : null}
-      {thing.node}
     </View>
   );
 }

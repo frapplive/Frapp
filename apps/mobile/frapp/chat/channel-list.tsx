@@ -38,7 +38,7 @@ import {
 } from "@repo/validation";
 import { color, size, space } from "../theme";
 import { IconButton } from "../ui/button";
-import { Menu, type MenuEntry, useMenu } from "../ui/menu";
+import { Menu, type MenuEntry, useMenu, useThingMenu } from "../ui/menu";
 import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -340,13 +340,13 @@ export function ChannelList({
     }
     blocks.push(
       <View key={`section-${section.key}`} style={styles.section}>
-        <SectionHeader
+        <CategoryHeading
           title={section.label}
           folded={section.collapsed}
           onFoldedChange={(folded) =>
             setCollapsed.mutate({ sectionKey: section.key, collapsed: folded })
           }
-          menu={menus.sectionEntriesFor(section.key)}
+          entries={menus.sectionEntriesFor(section.key)}
         />
         {rows.length > 0 ? <Group>{rows}</Group> : null}
       </View>,
@@ -390,3 +390,33 @@ const styles = StyleSheet.create({
     backgroundColor: color.line,
   },
 });
+
+/**
+ * A section's heading that folds it, and whose long press opens its menu:
+ * New channel in that category, for who may make one (#7833). A heading
+ * with nothing to offer opens nothing.
+ */
+function CategoryHeading({
+  title,
+  folded,
+  onFoldedChange,
+  entries,
+}: {
+  title: string;
+  folded: boolean;
+  onFoldedChange: (folded: boolean) => void;
+  entries: readonly MenuEntry[];
+}) {
+  const thing = useThingMenu(entries, { label: title });
+  return (
+    <>
+      <SectionHeader
+        title={title}
+        folded={folded}
+        onFoldedChange={onFoldedChange}
+        menu={thing.has ? thing : undefined}
+      />
+      {thing.node}
+    </>
+  );
+}
