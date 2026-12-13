@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkle } from "lucide-react";
 import {
   minutesOpeningWebHref,
@@ -29,6 +29,7 @@ import { Face, FaceStack } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
+import { scrollWithin } from "../ui/scroll-within";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -41,15 +42,21 @@ import { toast } from "../ui/toast";
  * row opens the task's page; it keeps at most one action, the tick on one's
  * own task or Claim. A Suggested row opens its minutes' event page, where
  * the suggestion card decides each one.
+ *
+ * `posting` (`?posting=<id>`, #7713) is a posting up for grabs to hold: its
+ * row is drawn on the held grey and named current, its section opens whole,
+ * and the list scrolls it into view once.
  */
 export function TasksView({
   view,
   scope,
   onScope,
+  posting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
   onScope: (scope: TaskViewScope) => void;
+  posting?: string;
 }) {
   let body;
   if (view.failed) {
@@ -78,7 +85,7 @@ export function TasksView({
     );
   } else {
     body = view.sections.map((section) => (
-      <TasksSection key={section.key} section={section} />
+      <TasksSection key={section.key} section={section} posting={posting} />
     ));
   }
   return (
@@ -96,14 +103,42 @@ export function TasksView({
   );
 }
 
-/** One section: its title and count, a few rows, and Show all past them. */
-function TasksSection({ section }: { section: TaskViewSection }) {
-  const [all, setAll] = useState(false);
+/** Whether a row is the posting the address holds. */
+function heldPosting(row: TaskViewRow, posting: string | undefined): boolean {
+  return (
+    posting !== undefined && row.kind === "open" && row.openTaskId === posting
+  );
+}
+
+/**
+ * One section: its title and count, a few rows, and Show all past them. A
+ * held posting past the first few opens the section whole, and the list
+ * scrolls to it once (`scrollWithin`, so only the pane's list moves).
+ */
+function TasksSection({
+  section,
+  posting,
+}: {
+  section: TaskViewSection;
+  posting?: string;
+}) {
+  const heldAt = section.rows.findIndex((row) => heldPosting(row, posting));
+  const [all, setAll] = useState(heldAt >= TASK_VIEW_SECTION_ROWS);
+  const box = useRef<HTMLElement>(null);
+  const scrolled = useRef(false);
+  const holds = heldAt !== -1;
+  useEffect(() => {
+    if (!holds || scrolled.current) return;
+    scrolled.current = true;
+    scrollWithin(box.current?.querySelector('[aria-current="true"]'), {
+      block: "center",
+    });
+  }, [holds]);
   const many = section.rows.length > TASK_VIEW_SECTION_ROWS;
   const rows =
     many && !all ? section.rows.slice(0, TASK_VIEW_SECTION_ROWS) : section.rows;
   return (
-    <section className="fr:flex fr:flex-col fr:gap-2">
+    <section ref={box} className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
         title={section.title}
         count={section.count}
@@ -119,16 +154,26 @@ function TasksSection({ section }: { section: TaskViewSection }) {
       />
       <Group>
         {rows.map((row) => (
-          <TaskViewRowView key={row.key} row={row} />
+          <TaskViewRowView
+            key={row.key}
+            row={row}
+            held={heldPosting(row, posting)}
+          />
         ))}
       </Group>
     </section>
   );
 }
 
-function TaskViewRowView({ row }: { row: TaskViewRow }) {
+function TaskViewRowView({
+  row,
+  held = false,
+}: {
+  row: TaskViewRow;
+  held?: boolean;
+}) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  if (row.kind === "open") return <OpenRow row={row} />;
+  if (row.kind === "open") return <OpenRow row={row} held={held} />;
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
   const face = (userId: string, size: "base" | "small" = "base") => (
     <Face
@@ -147,7 +192,9 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
         meta={row.meta}
         href={taskPagePath(row.taskId)}
         trailing={
-          <FaceStack>{row.faces.map((userId) => face(userId, "small"))}</FaceStack>
+          <FaceStack>
+            {row.faces.map((userId) => face(userId, "small"))}
+          </FaceStack>
         }
       />
     );
@@ -226,8 +273,17 @@ function Tick({ task }: { task: TaskRowModel }) {
   );
 }
 
-/** Up for grabs: what it is, and Claim for whoever may take it. */
-function OpenRow({ row }: { row: Extract<TaskViewRow, { kind: "open" }> }) {
+/**
+ * Up for grabs: what it is, and Claim for whoever may take it. `held` is the
+ * posting a link named (#7713), on the held grey and named current.
+ */
+function OpenRow({
+  row,
+  held,
+}: {
+  row: Extract<TaskViewRow, { kind: "open" }>;
+  held: boolean;
+}) {
   const router = useRouter();
   const claim = useClaimOpenTask();
   const hold = usePaidWriteHold();
@@ -235,6 +291,7 @@ function OpenRow({ row }: { row: Extract<TaskViewRow, { kind: "open" }> }) {
     <Row
       title={row.title}
       meta={row.meta}
+      current={held}
       trailing={
         row.canClaim ? (
           <Button

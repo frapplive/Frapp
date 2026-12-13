@@ -168,7 +168,7 @@ describe('GoogleCalendarService', () => {
       },
     );
 
-    it('on web, returns to the Events page and redirects Google to the API', async () => {
+    it('on web, returns to Linked apps by default and redirects Google to the API (#7713)', async () => {
       const { service, repo, google } = setup();
 
       const result = await service.connect(
@@ -182,7 +182,7 @@ describe('GoogleCalendarService', () => {
         expect.objectContaining({
           chapter_id: CHAPTER,
           user_id: USER,
-          return_to: 'https://app.frapp.live/events',
+          return_to: 'https://app.frapp.live/preferences?section=apps',
         }),
       );
       // PKCE: the challenge Google gets is the S256 of the verifier kept on
@@ -297,14 +297,19 @@ describe('GoogleCalendarService', () => {
     it.each([
       ['no state', {}],
       ['a state that is not an id', { state: 'nope', code: 'c' }],
-    ])('lands on the Events page as expired with %s', async (_label, query) => {
-      const { service, repo } = setup();
+    ])(
+      'lands on Linked apps as expired with %s (#7713)',
+      async (_label, query) => {
+        const { service, repo } = setup();
 
-      const url = await service.callback(query);
+        const url = await service.callback(query);
 
-      expect(url).toBe('https://app.frapp.live/events?gcal=expired');
-      expect(repo.findState).not.toHaveBeenCalled();
-    });
+        expect(url).toBe(
+          'https://app.frapp.live/preferences?section=apps&gcal=expired',
+        );
+        expect(repo.findState).not.toHaveBeenCalled();
+      },
+    );
 
     it('lands as expired, never throwing, when the sign-in can’t be read', async () => {
       const { service, repo } = setup();
@@ -312,7 +317,9 @@ describe('GoogleCalendarService', () => {
 
       const url = await service.callback({ state: STATE, code: 'c' });
 
-      expect(url).toBe('https://app.frapp.live/events?gcal=expired');
+      expect(url).toBe(
+        'https://app.frapp.live/preferences?section=apps&gcal=expired',
+      );
     });
   });
 

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useClaimOpenTask, useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -24,6 +24,7 @@ import { Face, FaceStack } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
+import { useScrollToView } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -41,15 +42,21 @@ function openTask(taskId: string) {
  * A row opens the task's screen and keeps at most one action: the tick on
  * one's own task that asks for no proof, or Claim. A Suggested row opens
  * its minutes' event, where the suggestion card decides each one.
+ *
+ * `posting` (`?posting=<id>`, #7713) is a posting up for grabs to hold, as
+ * web's: its row is drawn on the held grey and selected, its section opens
+ * whole, and the screen scrolls to it once.
  */
 export function TasksView({
   view,
   scope,
   onScope,
+  posting,
 }: {
   view: CalendarTaskViewData;
   scope: TaskViewScope;
   onScope: (scope: TaskViewScope) => void;
+  posting?: string;
 }) {
   let body;
   if (view.failed) {
@@ -82,7 +89,7 @@ export function TasksView({
     );
   } else {
     body = view.sections.map((section) => (
-      <TasksSection key={section.key} section={section} />
+      <TasksSection key={section.key} section={section} posting={posting} />
     ));
   }
   return (
@@ -100,8 +107,23 @@ export function TasksView({
   );
 }
 
-function TasksSection({ section }: { section: TaskViewSection }) {
-  const [all, setAll] = useState(false);
+/** Whether a row is the posting the address holds. */
+function heldPosting(row: TaskViewRow, posting: string | undefined): boolean {
+  return (
+    posting !== undefined && row.kind === "open" && row.openTaskId === posting
+  );
+}
+
+function TasksSection({
+  section,
+  posting,
+}: {
+  section: TaskViewSection;
+  posting?: string;
+}) {
+  const heldAt = section.rows.findIndex((row) => heldPosting(row, posting));
+  // A held posting past the first few opens the section whole.
+  const [all, setAll] = useState(heldAt >= TASK_VIEW_SECTION_ROWS);
   const many = section.rows.length > TASK_VIEW_SECTION_ROWS;
   const rows =
     many && !all ? section.rows.slice(0, TASK_VIEW_SECTION_ROWS) : section.rows;
@@ -125,16 +147,28 @@ function TasksSection({ section }: { section: TaskViewSection }) {
       />
       <Group>
         {rows.map((row) => (
-          <TaskViewRowView key={row.key} row={row} />
+          <TaskViewRowView
+            key={row.key}
+            row={row}
+            held={heldPosting(row, posting)}
+          />
         ))}
       </Group>
     </View>
   );
 }
 
-function TaskViewRowView({ row }: { row: TaskViewRow }) {
+function TaskViewRowView({
+  row,
+  held = false,
+}: {
+  row: TaskViewRow;
+  held?: boolean;
+}) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  if (row.kind === "open") return <OpenRow row={row} />;
+  if (row.kind === "open") {
+    return held ? <HeldOpenRow row={row} /> : <OpenRow row={row} />;
+  }
   if (row.kind === "suggested") return <SuggestedRow row={row} />;
   const face = (userId: string, step: "base" | "small" = "base") => (
     <Face
@@ -154,7 +188,9 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
         meta={row.meta}
         onOpen={() => openTask(row.taskId)}
         trailing={
-          <FaceStack>{row.faces.map((userId) => face(userId, "small"))}</FaceStack>
+          <FaceStack>
+            {row.faces.map((userId) => face(userId, "small"))}
+          </FaceStack>
         }
       />
     );
@@ -221,13 +257,40 @@ function Tick({ task }: { task: TaskRowModel }) {
   );
 }
 
-function OpenRow({ row }: { row: Extract<TaskViewRow, { kind: "open" }> }) {
+type OpenTaskRow = Extract<TaskViewRow, { kind: "open" }>;
+
+/**
+ * The posting a link named (#7713): its row held, and the screen scrolled
+ * to it once it is laid out.
+ */
+function HeldOpenRow({ row }: { row: OpenTaskRow }) {
+  const node = useRef<View | null>(null);
+  const scrollTo = useScrollToView();
+  const scrolled = useRef(false);
+  return (
+    <View
+      ref={node}
+      collapsable={false}
+      // Once, on its first layout, so it is measured where it sits.
+      onLayout={() => {
+        if (scrolled.current) return;
+        scrolled.current = true;
+        scrollTo(node.current);
+      }}
+    >
+      <OpenRow row={row} held />
+    </View>
+  );
+}
+
+function OpenRow({ row, held = false }: { row: OpenTaskRow; held?: boolean }) {
   const claim = useClaimOpenTask();
   return (
     <Row
       size="base"
       title={row.title}
       meta={row.meta}
+      current={held}
       trailing={
         row.canClaim ? (
           <Button

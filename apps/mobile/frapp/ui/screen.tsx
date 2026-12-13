@@ -1,6 +1,7 @@
 import {
   createContext,
   type ReactNode,
+  useCallback,
   useContext,
   useRef,
   useState,
@@ -25,6 +26,21 @@ const ScrollLock = createContext<(locked: boolean) => void>(() => {});
 export function useScrollLock(): (locked: boolean) => void {
   return useContext(ScrollLock);
 }
+
+/**
+ * Scrolls the screen so a view on it sits a little under the screen's top
+ * edge: a row a link named (Calendar's held posting, #7713), as web's
+ * `scrollWithin` does. A view outside `Screen` is left where it is.
+ */
+const ScrollToView = createContext<(node: View | null) => void>(() => {});
+
+/** Scroll the screen to one of its views: see `ScrollToView`. */
+export function useScrollToView(): (node: View | null) => void {
+  return useContext(ScrollToView);
+}
+
+/** The room left above a view scrolled to, so what is over it still shows. */
+const SCROLLED_ROOM = space[16];
 
 type ScreenProps = {
   /** The screen's `Header`. */
@@ -60,9 +76,22 @@ export function Screen({
   const room = useFloatingBarRoom();
   const target = useRef<View | null>(null);
   const [locked, setLocked] = useState(false);
+  const scroller = useRef<ScrollView | null>(null);
+  // The content inside the scroll view: a view is measured against it, so
+  // its offset is where it sits in the content, whatever is scrolled.
+  const inner = useRef<View>(null as unknown as View);
+  const scrollToView = useCallback((node: View | null) => {
+    const list = scroller.current;
+    if (!node || !list || !inner.current) return;
+    node.measureLayout(inner.current, (_x, y) =>
+      list.scrollTo({ y: Math.max(0, y - SCROLLED_ROOM), animated: true }),
+    );
+  }, []);
   const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
   const content = (
     <ScrollView
+      ref={scroller}
+      innerViewRef={inner}
       style={styles.fill}
       contentContainerStyle={[
         styles.content,
@@ -83,7 +112,11 @@ export function Screen({
       // Android.
       automaticallyAdjustKeyboardInsets
     >
-      <ScrollLock.Provider value={setLocked}>{children}</ScrollLock.Provider>
+      <ScrollLock.Provider value={setLocked}>
+        <ScrollToView.Provider value={scrollToView}>
+          {children}
+        </ScrollToView.Provider>
+      </ScrollLock.Provider>
     </ScrollView>
   );
   const lifted = (
