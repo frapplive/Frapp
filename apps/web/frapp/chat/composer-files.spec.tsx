@@ -21,9 +21,12 @@ import {
 } from "@repo/chat-core/composer-states";
 import { composerAnatomy } from "@repo/theme/tokens";
 import {
+  ASK_COPY,
+  ASK_POST_COPY,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
+  type AskAccess,
 } from "@repo/validation";
 import { Composer, type ComposerCreate } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
@@ -41,6 +44,12 @@ const hooks = vi.hoisted(() => ({
   put: vi.fn(),
   favorites: [] as GifResult[],
   results: [] as GifResult[],
+  askAccess: "no" as AskAccess,
+}));
+
+// Whether this member has Ask (#7370), as `AskHost` would say.
+vi.mock("../ask/ask-in-channel", () => ({
+  useChannelAskAccess: () => hooks.askAccess,
 }));
 
 const toast = vi.hoisted(() => vi.fn());
@@ -91,6 +100,7 @@ vi.mock("../ui/toast", async (importOriginal) => ({
 }));
 
 beforeEach(() => {
+  hooks.askAccess = "no";
   hooks.gifs = { available: true, provider: "KLIPY" };
   hooks.results = [];
   let next = 0;
@@ -692,6 +702,7 @@ describe("web's composer against the shared composer states", () => {
       onSendMinutes: vi.fn(async () => undefined),
       onCancelTarget: vi.fn(),
     };
+    const post = vi.fn();
     hooks.gifs = { available: input.adds.gif, provider: "KLIPY" };
     hooks.put.mockImplementation(() => new Promise<void>(() => undefined));
     const view = render(
@@ -706,6 +717,11 @@ describe("web's composer against the shared composer states", () => {
         busy={input.busy}
         uploadTo={input.adds.photos ? "c1" : null}
         onSendGif={input.adds.gif ? vi.fn() : undefined}
+        askPost={
+          input.target === "ask"
+            ? { lines: [], warned: false, posting: false, post }
+            : null
+        }
         {...handlers}
       />,
     );
@@ -728,7 +744,7 @@ describe("web's composer against the shared composer states", () => {
         name: COMPOSER_WORDS.uploading("p0.png"),
       });
     }
-    return { view, handlers };
+    return { view, handlers: { ...handlers, post } };
   };
   const inDocumentOrder = (nodes: (Element | null)[]) =>
     nodes
@@ -756,7 +772,9 @@ describe("web's composer against the shared composer states", () => {
       const sendLabel =
         s.expect.glyph === "save"
           ? COMPOSER_WORDS.saveEdit
-          : COMPOSER_WORDS.send;
+          : s.input.target === "ask"
+            ? ASK_POST_COPY.post
+            : COMPOSER_WORDS.send;
       const button = screen.getByRole("button", { name: sendLabel });
       const box = new Map<Element, string>([
         ...(plus ? [[plus, "plus"] as const] : []),
@@ -781,6 +799,7 @@ describe("web's composer against the shared composer states", () => {
         save: handlers.onSaveEdit,
         forward: handlers.onForward,
         minutes: handlers.onSendMinutes,
+        post: handlers.post,
       };
       const went = Object.values(calls).reduce(
         (sum, handler) => sum + handler.mock.calls.length,
@@ -808,4 +827,187 @@ describe("web's composer against the shared composer states", () => {
       }
     },
   );
+});
+
+/**
+ * `@Frapp` in a channel's composer (3E9, #7370): asked, never posted, for a
+ * member with Ask; held while that isn't known; ordinary words without it.
+ */
+describe("asking Frapp from a channel's composer", () => {
+  const mentions = {
+    members: [
+      {
+        user_id: "u2",
+        display_name: "Maya Kim",
+        avatar_url: null,
+      },
+    ],
+    roles: [],
+    spacedNames: ["Maya Kim"],
+    titleOf: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  } as never;
+  function AskHarness({
+    ask,
+    onSend,
+    onCancelTarget = () => undefined,
+    target = null,
+  }: {
+    ask: { busy: boolean; send: (question: string) => void } | null;
+    onSend: (text: string) => void;
+    onCancelTarget?: () => void;
+    target?: ComposerTarget | null;
+  }) {
+    const [draft, setDraft] = useState("");
+    return (
+      <Composer
+        placeholder="Message # general"
+        draft={draft}
+        onDraftChange={setDraft}
+        target={target}
+        onCancelTarget={onCancelTarget}
+        onSend={onSend}
+        onSaveEdit={async () => undefined}
+        onTyping={() => undefined}
+        uploadTo="c1"
+        mentions={mentions}
+        ask={ask}
+      />
+    );
+  }
+  const field = () =>
+    screen.getByRole("textbox", { name: "Message # general" });
+
+  it("asks a question naming @Frapp, says so first, and posts nothing", async () => {
+    hooks.askAccess = "yes";
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    const ask = { busy: false, send: vi.fn() };
+    render(<AskHarness ask={ask} onSend={onSend} />);
+    await user.type(field(), "@Frapp when is formal?");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      ASK_COPY.only_you_hint,
+    );
+    await user.click(
+      screen.getByRole("button", { name: ASK_COPY.send_from_channel }),
+    );
+    expect(ask.send).toHaveBeenCalledWith("when is formal?");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(field()).toHaveValue("");
+  });
+
+  it("takes a reply waiting with it, since no message is sent", async () => {
+    hooks.askAccess = "yes";
+    const user = userEvent.setup();
+    const onCancelTarget = vi.fn();
+    const ask = { busy: false, send: vi.fn() };
+    render(
+      <AskHarness
+        ask={ask}
+        onSend={vi.fn()}
+        onCancelTarget={onCancelTarget}
+        target={{ kind: "reply", messageId: "m1", name: "Alex", text: "hi" }}
+      />,
+    );
+    await user.type(field(), "@Frapp who is Alex?{Enter}");
+    expect(ask.send).toHaveBeenCalledWith("who is Alex?");
+    expect(onCancelTarget).toHaveBeenCalled();
+  });
+
+  it("holds the message while it isn't known whether the member has Ask", async () => {
+    hooks.askAccess = "unknown";
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    const ask = { busy: false, send: vi.fn() };
+    render(<AskHarness ask={ask} onSend={onSend} />);
+    await user.type(field(), "@Frapp when is formal?{Enter}");
+    expect(onSend).not.toHaveBeenCalled();
+    expect(ask.send).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.ask_unknown);
+    expect(field()).toHaveValue("@Frapp when is formal?");
+  });
+
+  it("holds a second question while the first is answered", async () => {
+    hooks.askAccess = "yes";
+    const user = userEvent.setup();
+    const ask = { busy: true, send: vi.fn() };
+    render(<AskHarness ask={ask} onSend={vi.fn()} />);
+    await user.type(field(), "@Frapp and dues?{Enter}");
+    expect(ask.send).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      ASK_COPY.still_answering,
+    );
+  });
+
+  it("posts @Frapp as ordinary words for a member without Ask", async () => {
+    hooks.askAccess = "no";
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    render(<AskHarness ask={null} onSend={onSend} />);
+    await user.type(field(), "@Frapp is a great app{Enter}");
+    expect(onSend).toHaveBeenCalledWith("@Frapp is a great app", [], []);
+  });
+
+  it("lists Frapp first in the @ list only for a member with Ask", async () => {
+    hooks.askAccess = "yes";
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <AskHarness ask={{ busy: false, send: vi.fn() }} onSend={vi.fn()} />,
+    );
+    await user.type(field(), "@");
+    const options = screen.getAllByRole("option");
+    expect(options[0]).toHaveTextContent("Frapp");
+    expect(options[0]).toHaveTextContent(ASK_COPY.mention_hint);
+    unmount();
+
+    hooks.askAccess = "no";
+    render(<AskHarness ask={null} onSend={vi.fn()} />);
+    await user.type(field(), "@");
+    expect(
+      screen
+        .getAllByRole("option")
+        .some((option) => option.textContent?.includes(ASK_COPY.mention_hint)),
+    ).toBe(false);
+  });
+
+  it("posts an answer waiting in the strip, warned, with Post anyway", async () => {
+    const user = userEvent.setup();
+    const post = vi.fn();
+    const [draft, setDraft] = ["for the trip", vi.fn()];
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft={draft}
+        onDraftChange={setDraft}
+        target={{
+          kind: "ask",
+          turnId: "t1",
+          question: "when is formal?",
+          text: "Formal is Saturday, April 11.",
+        }}
+        onCancelTarget={() => undefined}
+        onSend={vi.fn()}
+        onSaveEdit={async () => undefined}
+        onTyping={() => undefined}
+        askPost={{
+          lines: [
+            ASK_POST_COPY.confirm,
+            "Not everyone here can open: Cabinet.",
+          ],
+          warned: true,
+          posting: false,
+          post,
+        }}
+      />,
+    );
+    expect(screen.getByText("Formal is Saturday, April 11.")).toBeVisible();
+    expect(
+      screen.getByText("Not everyone here can open: Cabinet."),
+    ).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: ASK_POST_COPY.post_anyway }),
+    );
+    expect(post).toHaveBeenCalledWith("for the trip", []);
+  });
 });

@@ -27,6 +27,7 @@ import {
   type ComposerPart,
 } from "@repo/chat-core/composer-model";
 import {
+  composerTargetKey,
   editUnchanged,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
@@ -44,13 +45,18 @@ import {
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import {
   apiTextLength,
+  ASK_MENTION_NAME,
   askMentionQuestion,
+  readChannelAsk,
+  replyAskRefusal,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
+  ASK_POST_COPY,
   CREATE_CARD_WORDS,
   MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
+  type AskAccess,
   type DraftPicks,
   type MentionPick,
   type RecordMentionPick,
@@ -78,6 +84,7 @@ import {
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
+import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
  * The composer (R6Composer, R15Messages): one row that grows with what is
@@ -123,8 +130,18 @@ import { ownOrigins } from "./own-link";
  * a pick writes `+` and the title, and the send writes the task's token in
  * its place, which the message draws as a pill (`task-pill.tsx`).
  *
- * A slash command or a question for Frapp is held with a line saying so,
- * never posted as words.
+ * `@Frapp` in a channel's message (#4713, 3E9 #7370) asks Frapp Intelligence
+ * instead of posting, for a member with Ask (`ask`): nothing is sent, and
+ * the answer is drawn in the conversation for them alone. While the words
+ * name `@Frapp`, a line over the box says so before it happens, and Frapp is
+ * the first row of the `@` list. While it isn't known yet whether they have
+ * Ask the message is held, never posted; without Ask it is ordinary words.
+ * Where there is nowhere to draw an answer (a thread's reply, a new
+ * message) a question is held with why. A slash command is held too.
+ *
+ * An answer staged to post for everyone here (`askPost`) waits in the strip
+ * like a forward, with what not everyone here can open, and Send posts it;
+ * words written with it go as a message after it.
  *
  * What shows, in what order, and what Send does is the shared composer
  * model (`@repo/chat-core/composer-model`, #7626), the phone's too, and
@@ -164,6 +181,8 @@ export function Composer({
   onSaveEdit,
   onForward,
   onSendMinutes,
+  ask = null,
+  askPost = null,
   onTyping,
   className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
   hold = null,
@@ -223,6 +242,23 @@ export function Composer({
     note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
+  /**
+   * Asking Frapp from this conversation (#7370): set where a member with
+   * Ask writes in a channel, and Send asks a message naming `@Frapp`
+   * instead of posting it.
+   */
+  ask?: { busy: boolean; send: (question: string) => void } | null;
+  /**
+   * The answer waiting in the strip to be posted here (`target` "ask"):
+   * what posting does and what not everyone can open, and the post itself.
+   * The field's words go as a message after it, once it is posted.
+   */
+  askPost?: {
+    lines: readonly string[];
+    warned: boolean;
+    posting: boolean;
+    post: (note: string, mentionPicks: MentionPick[]) => void;
+  } | null;
   onTyping: () => void;
   /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
   className?: string;
@@ -300,8 +336,11 @@ export function Composer({
   const editing = target?.kind === "edit" ? target : null;
   const forwarding = target?.kind === "forward" ? target : null;
   const minutes = target?.kind === "minutes" ? target : null;
+  const answer = target?.kind === "ask" ? target : null;
   // What Send carries with the note: a message to forward, or minutes.
   const carrying = forwarding ?? minutes;
+  const askAccess = useChannelAskAccess();
+  const askNames = mentions?.spacedNames ?? NO_NAMES;
   // While editing, the field holds the message being changed; the draft
   // waits underneath.
   const [editText, setEditText] = useState("");
@@ -341,7 +380,8 @@ export function Composer({
   // answer, as today's Forward can't be closed while its request is out.
   // Otherwise a remove pressed then would look like a cancel the request
   // never heard, and words written meanwhile would be emptied with the note.
-  const forwardOut = saving && carrying !== null;
+  const forwardOut =
+    (saving && carrying !== null) || Boolean(answer && askPost?.posting);
   // Giving up a reply, an edit or a forward takes its line with it.
   const cancelTarget = () => {
     if (forwardOut) return;
@@ -368,7 +408,19 @@ export function Composer({
     needsSaid,
     canSend: true,
     busy,
-    sending: saving ? (carrying ? "forward" : "edit") : null,
+    sending:
+      answer && askPost?.posting
+        ? "post"
+        : saving
+          ? carrying
+            ? "forward"
+            : "edit"
+          : null,
+    asking:
+      ask !== null &&
+      askAccess === "yes" &&
+      askMentionQuestion(text, askNames) !== null,
+    warned: Boolean(answer && askPost?.warned),
     held,
     said,
     error: null,
@@ -398,9 +450,7 @@ export function Composer({
   const createRows = model.adds ? formRows : [];
 
   // A strip opening, or a conversation changing, puts the cursor in the box.
-  const targetKey = target
-    ? `${target.kind}:${target.kind === "minutes" ? target.meetingId : target.messageId}`
-    : "";
+  const targetKey = composerTargetKey(target);
   useEffect(() => {
     if (takesFocus) field.current?.focus();
   }, [targetKey, takesFocus]);
@@ -432,6 +482,8 @@ export function Composer({
     write,
     mentions,
     scope: editing ? editScope(editing.messageId) : DRAFT_SCOPE,
+    // Frapp's row, where Send would ask it (#7370).
+    offersAsk: ask !== null && askAccess === "yes" && !editing,
     seed: editSeed,
     draftPicks,
     onDraftPicksChange,
@@ -473,14 +525,60 @@ export function Composer({
         .finally(() => setSaving(false));
       return;
     }
-    const why = heldReason(text);
+    const shown = text.trim();
+    // Each task picked from the `+` list goes out as its token.
+    const sent = mention.bodyFor(shown);
+    if (answer) {
+      // An answer posted for everyone here, with what is written going as
+      // a message after it; the field keeps the words until it has posted.
+      if (!askPost) return;
+      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld(
+          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        );
+        return;
+      }
+      setHeld(null);
+      askPost.post(sent, mention.picksFor(shown));
+      return;
+    }
+    if (ask && !carrying) {
+      // A question for Frapp, asked and never posted (#4713). Each refusal
+      // keeps the words and says what to change; while it isn't known
+      // whether this member has Ask, it is held the same way, since posting
+      // it could put the question in front of the channel.
+      const reading = readChannelAsk({
+        text,
+        names: askNames,
+        access: askAccess,
+        attachments: staged.files.length,
+        busy: ask.busy,
+      });
+      if (reading.kind === "refused") {
+        setHeld(reading.reason);
+        return;
+      }
+      if (reading.kind === "ask") {
+        setHeld(null);
+        setSaid(null);
+        // A reply staged was context for a message that isn't being sent.
+        if (target?.kind === "reply") onCancelTarget();
+        ask.send(reading.question);
+        onDraftChange("");
+        mention.clearPicks();
+        return;
+      }
+    }
+    const why = heldReason(
+      text,
+      askAccess,
+      askNames,
+      ask !== null && !carrying,
+    );
     if (why) {
       setHeld(why);
       return;
     }
-    const shown = text.trim();
-    // Each task picked from the `+` list goes out as its token.
-    const sent = mention.bodyFor(shown);
     if (carrying) {
       const go =
         carrying.kind === "forward"
@@ -838,6 +936,14 @@ export function Composer({
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {target.kind === "edit" ? (
               COMPOSER_WORDS.editing
+            ) : target.kind === "ask" ? (
+              <>
+                {ASK_MENTION_NAME}
+                {" · "}
+                <span className="fr:font-semibold fr:text-text">
+                  {target.question}
+                </span>
+              </>
             ) : target.kind === "minutes" ? (
               <>
                 {MINUTES_CARD_WORDS.type}
@@ -864,6 +970,16 @@ export function Composer({
               <EmojiText text={target.text} />
             </p>
           ) : null}
+          {target.kind === "ask"
+            ? askPost?.lines.map((line) => (
+                <p
+                  key={line}
+                  className="fr:m-0 fr:mt-1 fr:text-meta fr:text-text"
+                >
+                  {line}
+                </p>
+              ))
+            : null}
         </div>
         <IconButton
           label={
@@ -873,7 +989,9 @@ export function Composer({
                 ? COMPOSER_WORDS.stopForwarding
                 : target.kind === "minutes"
                   ? MINUTES_CARD_WORDS.dontSend
-                  : COMPOSER_WORDS.stopEditing
+                  : target.kind === "ask"
+                    ? ASK_POST_COPY.cancel
+                    : COMPOSER_WORDS.stopEditing
           }
           size="small"
           aria-disabled={forwardOut || undefined}
@@ -924,12 +1042,25 @@ export function Composer({
   );
 }
 
+/** No chapter names read yet: `@Frapp` is read on its own. */
+const NO_NAMES: readonly string[] = [];
+
 /**
- * Why a send is held: a slash command, or a question for Frapp, which this
- * composer can't do yet. Never posted as words, since the channel would see
- * them as a message.
+ * Why a send is held: a slash command, which this composer can't run yet,
+ * or a question for Frapp where it can't be asked. Never posted as words,
+ * since the channel would see them as a message.
+ *
+ * `asks` says this composer asks a question itself (a channel's, which reads
+ * it first); elsewhere (a thread's reply, a new message) there is nowhere to
+ * draw the answer, so a member with Ask, or one not known yet, is told
+ * where to ask instead (`replyAskRefusal`).
  */
-export function heldReason(text: string): string | null {
+export function heldReason(
+  text: string,
+  access: AskAccess = "no",
+  names: readonly string[] = NO_NAMES,
+  asks = false,
+): string | null {
   const parsed = parseSlashInput(text);
   if (
     parsed.isSlash &&
@@ -938,8 +1069,8 @@ export function heldReason(text: string): string | null {
   ) {
     return COMPOSER_WORDS.notHereYet;
   }
-  if (askMentionQuestion(text) !== null) return COMPOSER_WORDS.notHereYet;
-  return null;
+  if (asks) return null;
+  return replyAskRefusal(text, names, access);
 }
 
 /** Said in place of the composer where the member can't post. */

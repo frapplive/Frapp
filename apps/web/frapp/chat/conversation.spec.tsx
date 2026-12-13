@@ -183,6 +183,15 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
+  useAskPostStage: () => ({
+    turnId: null,
+    turn: null,
+    flow: { stage: "idle", restricted: [], changed: false, error: null },
+    stage: () => undefined,
+    cancel: () => undefined,
+  }),
+  useAskPostInComposer: () => ({ askPost: null, cancel: () => undefined }),
   useBookmarkedMessageIds: () => new Set<string>(),
   useBookmarkMessage: () => ({ mutate: vi.fn() }),
   useUnbookmarkMessage: () => ({ mutate: vi.fn() }),

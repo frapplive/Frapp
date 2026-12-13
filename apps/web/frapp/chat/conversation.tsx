@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
@@ -51,6 +45,8 @@ import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   movedInArrivals,
+  useAskPostInComposer,
+  useAskPostStage,
   otherMemberId,
   resolveAuthorLabel,
   useHouse,
@@ -148,6 +144,12 @@ import { useChapterModules } from "./chapter-modules";
 import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
+import {
+  ChannelAskPostProvider,
+  useChannelAsk,
+  useChannelAskStore,
+  useDismissChannelTurn,
+} from "../ask/ask-in-channel";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
 import {
@@ -398,6 +400,39 @@ export function Conversation({
   );
 
   const [target, setTarget] = useState<ComposerTarget | null>(null);
+
+  // `@Frapp` from this conversation's composer (#4713, #7370): the question
+  // is asked, not sent, and its answer is drawn here for this member alone,
+  // under the message that is newest now. Null for a member without Ask.
+  const channelAsk = useChannelAsk();
+  const newestKey = rows.at(-1)?.row.message.client_message_id ?? null;
+  const composerAsk = useMemo(
+    () =>
+      channelAsk
+        ? {
+            busy: channelAsk.busy,
+            send: (question: string) =>
+              channelAsk.send(channelId, question, newestKey),
+          }
+        : null,
+    [channelAsk, channelId, newestKey],
+  );
+  // "Post for everyone here": checked from the turn, then waiting in the
+  // strip until Send posts it, with what was written going after it.
+  const askPostStage = useAskPostStage({
+    channelId,
+    store: useChannelAskStore(),
+    dismiss: useDismissChannelTurn(),
+  });
+  const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
+    stage: askPostStage,
+    target,
+    setTarget,
+    sendNote: (note, mentionPicks) =>
+      void chat
+        .send(note, { mentionPicks })
+        .catch((error: unknown) => toast({ line: errorCopy(error) })),
+  });
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);
   // A file dropped where nothing takes it (the thread beside, a read-only
@@ -1212,256 +1247,262 @@ export function Conversation({
     // Around the timeline and the thread or pinned list beside it, so every
     // row reads its `@` words against the same names (#7602).
     <MentionChipTargetsContext.Provider value={mentionTargets}>
-      <Pane ref={pane} aria-label={title} hidden={covered}>
-        <PaneHeader
-          title={direct ? title : `# ${title}`}
-          lead={
-            back || other || group ? (
+      <ChannelAskPostProvider stage={channelAsk ? askPostStage : null}>
+        <Pane ref={pane} aria-label={title} hidden={covered}>
+          <PaneHeader
+            title={direct ? title : `# ${title}`}
+            lead={
+              back || other || group ? (
+                <>
+                  {back ? (
+                    <IconButton
+                      label={backLabel(back.to)}
+                      onClick={back.onBack}
+                      className="fr:-ml-2.5"
+                    >
+                      <ChevronLeft aria-hidden="true" />
+                    </IconButton>
+                  ) : null}
+                  {other ? (
+                    <Face
+                      name={title}
+                      src={names.avatarFor(other)}
+                      tint={names.avatarTintFor(other)}
+                      size="medium"
+                      away={awayWordOf(presence, other)}
+                    />
+                  ) : null}
+                  {group ? (
+                    // A group's first faces, overlapping (R15Messages): the
+                    // title beside them already names the people.
+                    <span className="fr:flex fr:-space-x-2" aria-hidden="true">
+                      {(channel.member_ids ?? [])
+                        .filter((id) => id !== viewerId)
+                        .slice(0, GROUP_FACES_SHOWN)
+                        .map((id) => (
+                          <Face
+                            key={id}
+                            name={nameFor(id)}
+                            src={avatarFor(id)}
+                            tint={avatarTintFor(id)}
+                            size="medium"
+                            className="fr:ring-2 fr:ring-pane"
+                          />
+                        ))}
+                    </span>
+                  ) : null}
+                </>
+              ) : undefined
+            }
+            meta={
+              other
+                ? (otherLine ?? undefined)
+                : group
+                  ? CONVERSATION_MENU_WORDS.peopleCount(
+                      (channel.member_ids ?? []).length,
+                    )
+                  : memberCount !== null
+                    ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
+                    : undefined
+            }
+            // R6Chat's order: Search, Pinned, Members, then the three dots.
+            // A direct conversation has Search and the three dots (R6DMs),
+            // which hold its people and its pinned list.
+            panes={
               <>
-                {back ? (
-                  <IconButton
-                    label={backLabel(back.to)}
-                    onClick={back.onBack}
-                    className="fr:-ml-2.5"
-                  >
-                    <ChevronLeft aria-hidden="true" />
-                  </IconButton>
-                ) : null}
-                {other ? (
-                  <Face
-                    name={title}
-                    src={names.avatarFor(other)}
-                    tint={names.avatarTintFor(other)}
-                    size="medium"
-                    away={awayWordOf(presence, other)}
+                {meeting ? (
+                  <MeetingHeaderCard
+                    meeting={meeting}
+                    pressed={side?.kind === "meeting"}
+                    onPress={() => ask("meeting")}
                   />
                 ) : null}
-                {group ? (
-                  // A group's first faces, overlapping (R15Messages): the
-                  // title beside them already names the people.
-                  <span className="fr:flex fr:-space-x-2" aria-hidden="true">
-                    {(channel.member_ids ?? [])
-                      .filter((id) => id !== viewerId)
-                      .slice(0, GROUP_FACES_SHOWN)
-                      .map((id) => (
-                        <Face
-                          key={id}
-                          name={nameFor(id)}
-                          src={avatarFor(id)}
-                          tint={avatarTintFor(id)}
-                          size="medium"
-                          className="fr:ring-2 fr:ring-pane"
-                        />
-                      ))}
-                  </span>
+                <IconButton
+                  label={SIDE_PANE_WORDS.search}
+                  aria-pressed={side?.kind === "search"}
+                  onClick={() => ask("search")}
+                >
+                  <Search aria-hidden="true" />
+                </IconButton>
+                {direct ? null : (
+                  <IconButton
+                    label={SIDE_PANE_WORDS.pinned}
+                    aria-pressed={side?.kind === "pinned"}
+                    onClick={() => ask("pinned")}
+                  >
+                    <Pin aria-hidden="true" />
+                  </IconButton>
+                )}
+                {hasMembers && !direct ? (
+                  <IconButton
+                    label={SIDE_PANE_WORDS.members}
+                    aria-pressed={membersOpen}
+                    onClick={() =>
+                      membersOpen ? setMembers(false) : showMembers()
+                    }
+                  >
+                    <Users aria-hidden="true" />
+                  </IconButton>
                 ) : null}
+                {direct ? (
+                  <MoreMenu
+                    label={CONVERSATION_MENU_WORDS.more}
+                    entries={conversationMenu({
+                      group,
+                      hidden: channel.hidden === true,
+                      notify,
+                      pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
+                      on: {
+                        name: () => setNaming(true),
+                        people: showMembers,
+                        // A row opens its pane; it never closes one.
+                        pinned: () =>
+                          side?.kind === "pinned" ? undefined : ask("pinned"),
+                        notify: notify.pick,
+                        pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+                        leave: () => setLeaving(true),
+                      },
+                    })}
+                  />
+                ) : (
+                  <MoreButton
+                    label={SIDE_PANE_WORDS.detailsOf(heading)}
+                    pressed={side?.kind === "details"}
+                    onPress={() => ask("details")}
+                  />
+                )}
               </>
-            ) : undefined
-          }
-          meta={
-            other
-              ? (otherLine ?? undefined)
-              : group
-                ? CONVERSATION_MENU_WORDS.peopleCount(
-                    (channel.member_ids ?? []).length,
-                  )
-                : memberCount !== null
-                  ? CHANNEL_VIEW_WORDS.memberCount(memberCount)
-                  : undefined
-          }
-          // R6Chat's order: Search, Pinned, Members, then the three dots.
-          // A direct conversation has Search and the three dots (R6DMs),
-          // which hold its people and its pinned list.
-          panes={
-            <>
-              {meeting ? (
-                <MeetingHeaderCard
-                  meeting={meeting}
-                  pressed={side?.kind === "meeting"}
-                  onPress={() => ask("meeting")}
-                />
-              ) : null}
-              <IconButton
-                label={SIDE_PANE_WORDS.search}
-                aria-pressed={side?.kind === "search"}
-                onClick={() => ask("search")}
-              >
-                <Search aria-hidden="true" />
-              </IconButton>
-              {direct ? null : (
-                <IconButton
-                  label={SIDE_PANE_WORDS.pinned}
-                  aria-pressed={side?.kind === "pinned"}
-                  onClick={() => ask("pinned")}
+            }
+          />
+          <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
+          {chat.loadError && chat.messages.length === 0 ? (
+            <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
+              <ErrorCard
+                title={CHANNEL_VIEW_WORDS.failed}
+                error={chat.loadError}
+                onRetry={() =>
+                  void queryClient.refetchQueries({
+                    queryKey: chatMessagesKey(channelId),
+                  })
+                }
+              />
+            </div>
+          ) : (chat.isLoading && chat.messages.length === 0) ||
+            (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
+            <ConversationSkeleton />
+          ) : rows.length === 0 && thread.heldCount === 0 ? (
+            <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
+              <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
+            </div>
+          ) : (
+            <Timeline
+              channelId={channelId}
+              name={title}
+              rows={rows}
+              heldCount={thread.heldCount}
+              kit={kit}
+              byId={byId}
+              receipt={receipt}
+              albumOffer={albumOffer}
+              addingAgendaId={addingFrom}
+              mark={mark}
+              onMarkRead={markRead}
+              hasOlder={chat.hasOlder}
+              // A window whose read messages were all deleted since still holds
+              // the cursor: the "New" line never pages history for it (today's
+              // guard). Scrolling up still pages on.
+              olderMayHoldCursor={
+                chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+              }
+              isLoadingOlder={chat.isLoadingOlder}
+              olderError={Boolean(chat.olderError)}
+              loadOlder={() => void chat.loadOlder()}
+              landing={jumping.landing}
+              jumping={jumping.active}
+              movedIn={movedIn}
+              footer={
+                <p
+                  aria-live="polite"
+                  className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
                 >
-                  <Pin aria-hidden="true" />
-                </IconButton>
-              )}
-              {hasMembers && !direct ? (
-                <IconButton
-                  label={SIDE_PANE_WORDS.members}
-                  aria-pressed={membersOpen}
-                  onClick={() =>
-                    membersOpen ? setMembers(false) : showMembers()
-                  }
-                >
-                  <Users aria-hidden="true" />
-                </IconButton>
-              ) : null}
-              {direct ? (
-                <MoreMenu
-                  label={CONVERSATION_MENU_WORDS.more}
-                  entries={conversationMenu({
-                    group,
-                    hidden: channel.hidden === true,
-                    notify,
-                    pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
-                    on: {
-                      name: () => setNaming(true),
-                      people: showMembers,
-                      // A row opens its pane; it never closes one.
-                      pinned: () =>
-                        side?.kind === "pinned" ? undefined : ask("pinned"),
-                      notify: notify.pick,
-                      pinToTop: (pinned) => pinToTop({ channelId, pinned }),
-                      leave: () => setLeaving(true),
-                    },
-                  })}
-                />
-              ) : (
-                <MoreButton
-                  label={SIDE_PANE_WORDS.detailsOf(heading)}
-                  pressed={side?.kind === "details"}
-                  onPress={() => ask("details")}
-                />
-              )}
-            </>
-          }
-        />
-        <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
-        {chat.loadError && chat.messages.length === 0 ? (
-          <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
-            <ErrorCard
-              title={CHANNEL_VIEW_WORDS.failed}
-              error={chat.loadError}
-              onRetry={() =>
-                void queryClient.refetchQueries({
-                  queryKey: chatMessagesKey(channelId),
-                })
+                  {typing ? <EmojiText text={typing} /> : null}
+                </p>
               }
             />
-          </div>
-        ) : (chat.isLoading && chat.messages.length === 0) ||
-          (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
-          <ConversationSkeleton />
-        ) : rows.length === 0 && thread.heldCount === 0 ? (
-          <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
-            <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
-          </div>
-        ) : (
-          <Timeline
-            channelId={channelId}
-            name={title}
-            rows={rows}
-            heldCount={thread.heldCount}
-            kit={kit}
-            byId={byId}
-            receipt={receipt}
-            albumOffer={albumOffer}
-            addingAgendaId={addingFrom}
-            mark={mark}
-            onMarkRead={markRead}
-            hasOlder={chat.hasOlder}
-            // A window whose read messages were all deleted since still holds
-            // the cursor: the "New" line never pages history for it (today's
-            // guard). Scrolling up still pages on.
-            olderMayHoldCursor={
-              chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-            }
-            isLoadingOlder={chat.isLoadingOlder}
-            olderError={Boolean(chat.olderError)}
-            loadOlder={() => void chat.loadOlder()}
-            landing={jumping.landing}
-            jumping={jumping.active}
-            movedIn={movedIn}
-            footer={
-              <p
-                aria-live="polite"
-                className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
-              >
-                {typing ? <EmojiText text={typing} /> : null}
-              </p>
-            }
-          />
-        )}
-        {canPost ? (
-          <Composer
-            placeholder={
-              direct
-                ? COMPOSER_WORDS.personPlaceholder(title)
-                : COMPOSER_WORDS.channelPlaceholder(title)
-            }
-            draft={chat.draft}
-            onDraftChange={chat.setDraft}
-            target={target}
-            onCancelTarget={() => setTarget(null)}
-            onTyping={chat.emitTyping}
-            onSend={(text, attachments, mentionPicks) => {
-              const replyToId =
-                target?.kind === "reply" ? target.messageId : undefined;
-              setTarget(null);
-              void chat
-                .send(text, { replyToId, attachments, mentionPicks })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
-            }}
-            uploadTo={channelId}
-            dropZone={pane}
-            // A GIF goes as its own message, a reply when one is staged.
-            onSendGif={(gif) => {
-              const replyToId =
-                target?.kind === "reply" ? target.messageId : null;
-              if (replyToId) setTarget(null);
-              void chat
-                .sendGif(gif, { replyToId })
-                .catch((error: unknown) => toast({ line: errorCopy(error) }));
-            }}
-            onSaveEdit={(messageId, text, mentionPicks) =>
-              chat.edit(messageId, text, null, mentionPicks)
-            }
-            // A failure rejects: the composer keeps what waits and the
-            // note, and says why under the field. The strip going is all a
-            // screen reader would otherwise get.
-            onForward={async (messageId, note, mentionPicks) => {
-              await pass.forward(messageId, note, mentionPicks);
-              toast({ line: FORWARD_DONE_ANNOUNCEMENT });
-            }}
-            onSendMinutes={async (meetingId, note, mentionPicks) => {
-              await pass.sendMinutes(meetingId, note, mentionPicks);
-              toast({ line: MINUTES_CARD_WORDS.sent });
-            }}
-            // A forward, or minutes, have no outbox to wait in.
-            hold={
-              isOffline && target?.kind === "forward"
-                ? COMPOSER_WORDS.forwardOffline
-                : isOffline && target?.kind === "minutes"
-                  ? MINUTES_CARD_WORDS.offline
-                  : null
-            }
-            create={create}
-            mentions={mentions}
-            draftPicks={chat.draftPicks}
-            onDraftPicksChange={chat.setDraftPicks}
-          />
-        ) : (
-          <ComposerClosed
-            line={
-              isAuditLog
-                ? AUDIT_LOG_COMPOSER_NOTE
-                : COMPOSER_WORDS.readOnly(title)
-            }
-          />
-        )}
-      </Pane>
+          )}
+          {canPost ? (
+            <Composer
+              placeholder={
+                direct
+                  ? COMPOSER_WORDS.personPlaceholder(title)
+                  : COMPOSER_WORDS.channelPlaceholder(title)
+              }
+              draft={chat.draft}
+              onDraftChange={chat.setDraft}
+              target={target}
+              onCancelTarget={() =>
+                target?.kind === "ask" ? cancelAskPost() : setTarget(null)
+              }
+              ask={composerAsk}
+              askPost={askPost}
+              onTyping={chat.emitTyping}
+              onSend={(text, attachments, mentionPicks) => {
+                const replyToId =
+                  target?.kind === "reply" ? target.messageId : undefined;
+                setTarget(null);
+                void chat
+                  .send(text, { replyToId, attachments, mentionPicks })
+                  .catch((error: unknown) => toast({ line: errorCopy(error) }));
+              }}
+              uploadTo={channelId}
+              dropZone={pane}
+              // A GIF goes as its own message, a reply when one is staged.
+              onSendGif={(gif) => {
+                const replyToId =
+                  target?.kind === "reply" ? target.messageId : null;
+                if (replyToId) setTarget(null);
+                void chat
+                  .sendGif(gif, { replyToId })
+                  .catch((error: unknown) => toast({ line: errorCopy(error) }));
+              }}
+              onSaveEdit={(messageId, text, mentionPicks) =>
+                chat.edit(messageId, text, null, mentionPicks)
+              }
+              // A failure rejects: the composer keeps what waits and the
+              // note, and says why under the field. The strip going is all a
+              // screen reader would otherwise get.
+              onForward={async (messageId, note, mentionPicks) => {
+                await pass.forward(messageId, note, mentionPicks);
+                toast({ line: FORWARD_DONE_ANNOUNCEMENT });
+              }}
+              onSendMinutes={async (meetingId, note, mentionPicks) => {
+                await pass.sendMinutes(meetingId, note, mentionPicks);
+                toast({ line: MINUTES_CARD_WORDS.sent });
+              }}
+              // A forward, or minutes, have no outbox to wait in.
+              hold={
+                isOffline && target?.kind === "forward"
+                  ? COMPOSER_WORDS.forwardOffline
+                  : isOffline && target?.kind === "minutes"
+                    ? MINUTES_CARD_WORDS.offline
+                    : null
+              }
+              create={create}
+              mentions={mentions}
+              draftPicks={chat.draftPicks}
+              onDraftPicksChange={chat.setDraftPicks}
+            />
+          ) : (
+            <ComposerClosed
+              line={
+                isAuditLog
+                  ? AUDIT_LOG_COMPOSER_NOTE
+                  : COMPOSER_WORDS.readOnly(title)
+              }
+            />
+          )}
+        </Pane>
+      </ChannelAskPostProvider>
       {sidePane}
       {dialogs}
     </MentionChipTargetsContext.Provider>

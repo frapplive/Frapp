@@ -3,7 +3,8 @@
  * phone alike (#6990), so the two can't drift: a message being replied to,
  * one of the member's own being edited, one waiting to be forwarded
  * here (#6524, #7028), or posted minutes waiting to be sent here as a card
- * (#7285). Only one waits at a time.
+ * (#7285), or a Frapp Intelligence answer waiting to be posted for everyone
+ * here (#7370). Only one waits at a time.
  */
 export type ComposerTarget =
   /**
@@ -23,7 +24,31 @@ export type ComposerTarget =
    * Posted minutes waiting to be sent here as a card (#7285): the meeting's
    * name, and the card's line ("Sunday, November 29 · Chapter meeting").
    */
-  | { kind: "minutes"; meetingId: string; name: string; text: string };
+  | { kind: "minutes"; meetingId: string; name: string; text: string }
+  /**
+   * A Frapp Intelligence answer drawn here for its asker alone, waiting to
+   * be posted for everyone here (#7370): its turn in the Ask conversation,
+   * the question, and the answer's one line. What not everyone here can
+   * open is the post's to say (`useAskPostStage`), not the strip's.
+   */
+  | { kind: "ask"; turnId: string; question: string; text: string };
+
+/**
+ * What waits, as one key: a strip opening, or one waiting changing, is a new
+ * key, so a shell can tell a send's answer is still about what waits.
+ * Empty with nothing waiting.
+ */
+export function composerTargetKey(target: ComposerTarget | null): string {
+  if (!target) return "";
+  switch (target.kind) {
+    case "minutes":
+      return `minutes:${target.meetingId}`;
+    case "ask":
+      return `ask:${target.turnId}`;
+    default:
+      return `${target.kind}:${target.messageId}`;
+  }
+}
 
 /**
  * Whether an edit would change nothing: the words as shown when it opened,

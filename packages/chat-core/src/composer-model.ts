@@ -1,4 +1,4 @@
-import { COMPOSER_WORDS } from "@repo/validation";
+import { ASK_COPY, ASK_POST_COPY, COMPOSER_WORDS } from "@repo/validation";
 import type { ComposerTarget } from "./composer-target";
 
 /**
@@ -23,7 +23,10 @@ export type ComposerInput = {
   files: number;
   /** Whether one of those is still going up. */
   uploading: boolean;
-  /** What waits above the field: a reply, an edit, a forward or minutes. */
+  /**
+   * What waits above the field: a reply, an edit, a forward, minutes, or a
+   * Frapp Intelligence answer to post here (#7370).
+   */
   target: ComposerTarget["kind"] | null;
   /** Why nothing can be sent right now (a thread's reply offline). */
   hold: string | null;
@@ -39,7 +42,18 @@ export type ComposerInput = {
    * What this composer sent is on its way: a forward (or minutes), whose
    * note the field holds until the answer, or an edit.
    */
-  sending: "forward" | "edit" | null;
+  sending: "forward" | "edit" | "post" | null;
+  /**
+   * The words name `@Frapp` and Send will ask Frapp Intelligence, for this
+   * member alone, instead of posting them (#4713, #7370): said over the box
+   * and on Send before it happens.
+   */
+  asking: boolean;
+  /**
+   * An answer waiting to be posted here warns that not everyone here can
+   * open what it drew on, so Send reads "Post anyway".
+   */
+  warned: boolean;
   /** Why the last press didn't go (a held slash command, a refused forward). */
   held: string | null;
   /**
@@ -91,13 +105,7 @@ export type ComposerInput = {
  * `@` and `+` list floats over the box and is not one of them.
  */
 export type ComposerPart =
-  | "drop"
-  | "error"
-  | "staged"
-  | "target"
-  | "status"
-  | "dictated"
-  | "box";
+  "drop" | "error" | "staged" | "target" | "status" | "dictated" | "box";
 
 /**
  * The parts inside the box, start to end. Web adds its emoji button before
@@ -106,14 +114,7 @@ export type ComposerPart =
  * waiting Send.
  */
 export type ComposerBoxPart =
-  | "plus"
-  | "field"
-  | "camera"
-  | "mic"
-  | "send"
-  | "cancel"
-  | "heard"
-  | "done";
+  "plus" | "field" | "camera" | "mic" | "send" | "cancel" | "heard" | "done";
 
 /**
  * The box's shape (#7627): one row (plus, field, the rest, Send), or two
@@ -170,11 +171,14 @@ export type ComposerModel = {
 
 export function composerModel(input: ComposerInput): ComposerModel {
   const editing = input.target === "edit";
-  const carrying = input.target === "forward" || input.target === "minutes";
+  const carrying =
+    input.target === "forward" ||
+    input.target === "minutes" ||
+    input.target === "ask";
   const wordsOnly = editing || carrying;
   const files = wordsOnly ? 0 : input.files;
   const uploading = !wordsOnly && input.uploading;
-  // A forward, or minutes, go with or without a note.
+  // A forward, minutes or an answer go with or without a note.
   const empty = !carrying && input.text.trim().length === 0 && files === 0;
   const dictating = input.dictation !== "idle";
   const stopped =
@@ -217,6 +221,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
         input.needs && input.needsSaid ? input.needs : null,
         input.said !== null && input.said === why ? input.said : null,
         input.held,
+        input.asking && !carrying && !editing ? ASK_COPY.only_you_hint : null,
       ].filter((line): line is string => Boolean(line)),
     ),
   ];
@@ -230,7 +235,8 @@ export function composerModel(input: ComposerInput): ComposerModel {
   if (input.dictated && !dictating) parts.push("dictated");
   parts.push("box");
 
-  const fieldLocked = input.busy || input.sending === "forward";
+  const fieldLocked =
+    input.busy || input.sending === "forward" || input.sending === "post";
   // The mic adds to what is written (an edit too, as today's app), never
   // to a forward's or minutes' note, and only while the field has room.
   const mic =
@@ -260,10 +266,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const stacked =
     input.stacks &&
     !dictating &&
-    (input.focused ||
-      input.multiline ||
-      input.target !== null ||
-      files > 0);
+    (input.focused || input.multiline || input.target !== null || files > 0);
   const box: ComposerBoxPart[] =
     input.dictation === "listening"
       ? ["cancel", "heard", "done"]
@@ -284,7 +287,15 @@ export function composerModel(input: ComposerInput): ComposerModel {
       why,
       press,
       glyph: editing ? "save" : "send",
-      label: editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send,
+      label: editing
+        ? COMPOSER_WORDS.saveEdit
+        : input.target === "ask"
+          ? input.warned
+            ? ASK_POST_COPY.post_anyway
+            : ASK_POST_COPY.post
+          : input.asking
+            ? ASK_COPY.send_from_channel
+            : COMPOSER_WORDS.send,
     },
     status,
     parts,
@@ -308,6 +319,8 @@ export const COMPOSER_AT_REST: ComposerInput = {
   canSend: true,
   busy: false,
   sending: null,
+  asking: false,
+  warned: false,
   held: null,
   said: null,
   error: null,
