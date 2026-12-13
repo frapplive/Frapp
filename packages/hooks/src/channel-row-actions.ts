@@ -1,4 +1,4 @@
-import { can, isDirectChannel } from "@repo/validation";
+import { can, canCreateChannel, isDirectChannel } from "@repo/validation";
 import { isSystemChannel } from "./channel-start";
 import { canHideConversation } from "./hide-conversation";
 
@@ -73,9 +73,10 @@ export interface ChannelRowActionInput {
   /** The member's flattened permissions; `undefined` while unknown (closed). */
   permissions: readonly string[] | null | undefined;
   /**
-   * What this surface can do beyond the shared core. A phone has no address
-   * bar a link would come from, so mobile leaves Copy link out; it edits a
-   * channel in its own sheet (#3838) and arranges the list on its own screen.
+   * What this surface can do beyond the shared core. Today's phone app
+   * leaves Copy link out (it has no address bar), edits a channel in its own
+   * sheet (#3838) and arranges the list on its own screen; the new look's
+   * phone menu offers Copy link, as web's does (#7833).
    */
   surface: {
     copyLink: boolean;
@@ -87,7 +88,11 @@ export interface ChannelRowActionInput {
      * they can change), never both.
      */
     details?: boolean;
-    /** The surface makes a channel from the row, in its category (#7833). */
+    /**
+     * The surface makes a channel from the row, in its category (#7833),
+     * offered only to who may also make one (`canCreateChannel`), as the +
+     * over the list is.
+     */
     newChannel?: boolean;
   };
 }
@@ -131,7 +136,8 @@ export function channelRowActions({
   const officer: ChannelRowActionKey[] = [];
   if (manages) {
     if (surface.edit) officer.push("edit");
-    if (surface.newChannel) officer.push("new-channel");
+    if (surface.newChannel && canCreateChannel(permissions))
+      officer.push("new-channel");
     // Mobile has no drag in the list itself, so it offers the Arrange
     // channels screen (#3838). Web drags rows in the rail.
     if (surface.arrange) officer.push("arrange");

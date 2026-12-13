@@ -346,6 +346,7 @@ export function ChannelList({
           onFoldedChange={(folded) =>
             setCollapsed.mutate({ sectionKey: section.key, collapsed: folded })
           }
+          menu={menus.sectionEntriesFor(section.key)}
         />
         {rows.length > 0 ? <Group>{rows}</Group> : null}
       </View>,

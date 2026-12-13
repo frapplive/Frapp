@@ -3318,6 +3318,55 @@
         ]
       }
     },
+    "/v1/channels/{id}/access-names": {
+      "get": {
+        "operationId": "ChatController_getChannelAccessNames_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelAccessNameDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The names and colors of what a channel's who-can-see and who-can-post lists name",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/members/{userId}": {
       "delete": {
         "operationId": "ChatController_removeChannelMember_v1",
@@ -4904,7 +4953,7 @@
             "bearer": []
           }
         ],
-        "summary": "Mute a channel for the caller until a time; it goes back by itself when the time passes",
+        "summary": "Mute a channel for the caller for a number of minutes; it goes back by itself when they pass",
         "tags": [
           "Chat"
         ]
@@ -32841,6 +32890,37 @@
           "tier_rank"
         ]
       },
+      "ChannelAccessNameDto": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "type": "string",
+            "description": "The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tier",
+              "role",
+              "group"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true,
+            "description": "A role's or group's color; null for a tier or an uncolored one."
+          }
+        },
+        "required": [
+          "entry",
+          "kind",
+          "name",
+          "color"
+        ]
+      },
       "AddChannelMemberDto": {
         "type": "object",
         "properties": {
@@ -34159,14 +34239,15 @@
       "MuteChannelDto": {
         "type": "object",
         "properties": {
-          "until": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the mute ends: a time ahead, at most 7 days away. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting)."
+          "minutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10080,
+            "description": "How long the mute lasts, in minutes, at most 7 days. The server reckons the end on its own clock. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting)."
           }
         },
         "required": [
-          "until"
+          "minutes"
         ]
       },
       "ChannelMuteDto": {

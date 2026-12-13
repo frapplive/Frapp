@@ -1086,6 +1086,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/access-names": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The names and colors of what a channel's who-can-see and who-can-post lists name */
+        get: operations["ChatController_getChannelAccessNames_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/members/{userId}": {
         parameters: {
             query?: never;
@@ -1526,7 +1543,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Mute a channel for the caller until a time; it goes back by itself when the time passes */
+        /** Mute a channel for the caller for a number of minutes; it goes back by itself when they pass */
         put: operations["ChatController_muteChannel_v1"];
         post?: never;
         /** End the caller's mute on a channel now */
@@ -10246,6 +10263,15 @@ export interface components {
             /** @description That tier's position, 1 for the top tier; null with tier_id. */
             tier_rank: number | null;
         };
+        ChannelAccessNameDto: {
+            /** @description The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`. */
+            entry: string;
+            /** @enum {string} */
+            kind: "tier" | "role" | "group";
+            name: string;
+            /** @description A role's or group's color; null for a tier or an uncolored one. */
+            color: string | null;
+        };
         AddChannelMemberDto: {
             /** @description The `users.id` to add. Must be a member of the channel's chapter. */
             user_id: string;
@@ -10672,11 +10698,8 @@ export interface components {
             channel_id: string;
         };
         MuteChannelDto: {
-            /**
-             * Format: date-time
-             * @description When the mute ends: a time ahead, at most 7 days away. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting).
-             */
-            until: string;
+            /** @description How long the mute lasts, in minutes, at most 7 days. The server reckons the end on its own clock. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting). */
+            minutes: number;
         };
         ChannelMuteDto: {
             /** Format: uuid */
@@ -21443,6 +21466,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_getChannelAccessNames_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelAccessNameDto"][];
+                };
             };
             /** @description Error */
             default: {

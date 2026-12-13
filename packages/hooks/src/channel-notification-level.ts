@@ -118,13 +118,10 @@ export function useChannelNotificationWrites(onError: () => void) {
       setLevel({ channelId, level }, { onError }),
     /** Mute for `ms` from now. */
     muteFor: (channelId: string, ms: number) =>
-      setMute(
-        { channelId, until: new Date(Date.now() + ms).toISOString() },
-        { onError },
-      ),
+      setMute({ channelId, minutes: Math.round(ms / 60_000) }, { onError }),
     /** End a running mute now. */
     unmute: (channelId: string) =>
-      setMute({ channelId, until: null }, { onError }),
+      setMute({ channelId, minutes: null }, { onError }),
   };
 }
 

@@ -1,26 +1,14 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
-  CHANNEL_DETAILS_LABEL,
   CHANNEL_NOTIFICATIONS_LABEL,
-  COPY_CHANNEL_LINK_LABEL,
-  DELETE_CHANNEL_LABEL,
-  EDIT_CHANNEL_LABEL,
-  MARK_AS_READ_LABEL,
   channelNotificationState,
-  channelRowActions,
-  newChannelHereLabel,
-  useChannelNotificationPreferences,
-  useChannelNotificationWrites,
-  useMarkChannelRead,
-  usePermissionList,
-  useSetChannelPinned,
-  useSidebarPinsKnown,
-  useSidebarPreferences,
+  useChannelRowMenuModel,
   type ChannelRowActionKey,
+  type ChannelRowMenuRow,
   type ChapterCategoryRow,
+  type RowMenuChannel,
 } from "@repo/hooks";
 import {
-  CONVERSATION_MENU_WORDS,
   END_MUTE_LABEL,
   MESSAGE_MENU_WORDS,
   MUTE_FOR_A_WHILE_LABEL,
@@ -35,7 +23,7 @@ import { PickerList, type PickerOption } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { color } from "../theme";
 import { membersPath } from "../shell/places";
@@ -43,24 +31,46 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { DeleteChannelDialog } from "./delete-channel-dialog";
 import { NewChannelSheet } from "./new-channel-sheet";
 
-/** A channel, as far as its menu reads it. */
-type MenuChannel = {
-  id: string;
-  name: string;
-  type: string;
-  category_id?: string | null;
-  hidden?: boolean;
-};
+type MenuChannel = RowMenuChannel;
+
+/**
+ * Each row's symbol; `on` is a pinned channel. Hide and Arrange never reach
+ * this menu (a channel is never hidden; arranging is the filter menu's).
+ */
+function rowIcon(
+  key: ChannelRowActionKey,
+  on: boolean | undefined,
+): SymbolName {
+  switch (key) {
+    case "mark-read":
+      return "done";
+    case "notifications":
+      return "notifications";
+    case "toggle-pin":
+      return on ? "unpinFromTop" : "pinToTop";
+    case "copy-link":
+      return "link";
+    case "edit":
+      return "edit";
+    case "new-channel":
+      return "plus";
+    case "delete":
+      return "delete";
+    default:
+      return "details";
+  }
+}
 
 /**
  * A channel's own menu on the Chat tab (#7833; Paul, 12-10 and 12-13), a
  * long press on its row, with the rows and order of web's right click
- * (`channelRowActions`, shared): Mark as read while it's unread, pin to the
- * top, Notifications (with what it does now under it), its details, Copy
+ * (`useChannelRowMenuModel`, shared): Mark as read while it's unread, pin to
+ * the top, Notifications (with what it does now under it), its details, Copy
  * link; then, for whoever may manage channels, Edit, New channel in that
  * category and Delete, red and last. Notifications opens a sheet of its
  * levels and the mute lengths, where web opens a submenu. Details and Edit
  * open the channel's details screen, where an officer changes it in place.
+ * A long press on a category's heading offers New channel there.
  *
  * Arrange channels stays in the filter menu over the list (#7696), so this
  * one stays short.
@@ -75,121 +85,60 @@ export function useChannelRowMenus({
   isUnread: (channelId: string) => boolean;
 }): {
   entriesFor: (channel: MenuChannel) => MenuEntry[];
+  /** A section heading's entries: New channel there, or none. */
+  sectionEntriesFor: (sectionKey: string) => MenuEntry[];
   /** Opens New channel in no category: the + over the list. */
   newChannel: () => void;
   node: ReactNode;
 } {
   const nav = useShellNav();
-  const levels = useChannelNotificationPreferences();
-  const writes = useChannelNotificationWrites(() =>
-    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
-  );
-  const { pinnedIds } = useSidebarPreferences();
-  const pinsKnown = useSidebarPinsKnown();
-  const setPinned = useSetChannelPinned({
-    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
-  }).mutate;
-  const markRead = useMarkChannelRead().mutate;
-  const permissions = usePermissionList();
-
   const [notifying, setNotifying] = useState<MenuChannel | null>(null);
   const [deleting, setDeleting] = useState<MenuChannel | null>(null);
   const [creatingIn, setCreatingIn] = useState<string | null | undefined>(
     undefined,
   );
-  const categoryName = useMemo(() => {
-    const names = new Map(categories.map((each) => [each.id, each.name]));
-    return (id: string | null | undefined) => (id ? names.get(id) : null);
-  }, [categories]);
 
-  const stateOf = (channelId: string) =>
-    channelNotificationState(
-      levels.data?.find((each) => each.channel_id === channelId),
-    );
+  const model = useChannelRowMenuModel({
+    categories,
+    isUnread,
+    onError: () => toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+    on: {
+      notifications: setNotifying,
+      details: (channel) => nav(membersPath(channel.id)),
+      copyLink: (channel) =>
+        copyText(
+          channelLinkUrl(webAppOrigin(), channel.id),
+          MESSAGE_MENU_WORDS.linkCopied,
+        ),
+      newChannel: (categoryId) => setCreatingIn(categoryId),
+      delete: setDeleting,
+      pinFailed: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
+    },
+  });
 
-  function entriesFor(channel: MenuChannel): MenuEntry[] {
-    const notify = stateOf(channel.id);
-    const pinned = pinsKnown ? pinnedIds.has(channel.id) : null;
-    const { member, officer } = channelRowActions({
-      channel,
-      unread: isUnread(channel.id),
-      pinned,
-      permissions,
-      surface: { copyLink: true, edit: true, details: true, newChannel: true },
-    });
-    const details = () => nav(membersPath(channel.id));
-    const build: Record<ChannelRowActionKey, () => MenuEntry | null> = {
-      "mark-read": () => ({
-        label: MARK_AS_READ_LABEL,
-        icon: "done",
-        onSelect: () => markRead(channel.id),
-      }),
-      notifications: () => ({
-        label: CHANNEL_NOTIFICATIONS_LABEL,
-        icon: "notifications",
-        detail: notify.mutedLabel ?? notify.nowLabel ?? undefined,
-        disabled: !notify.known,
-        onSelect: () => setNotifying(channel),
-      }),
-      "toggle-pin": () => ({
-        label: pinned
-          ? CONVERSATION_MENU_WORDS.unpinFromTop
-          : CONVERSATION_MENU_WORDS.pinToTop,
-        icon: pinned ? "unpinFromTop" : "pinToTop",
-        onSelect: () => setPinned({ channelId: channel.id, pinned: !pinned }),
-      }),
-      details: () => ({
-        label: CHANNEL_DETAILS_LABEL,
-        icon: "details",
-        onSelect: details,
-      }),
-      "copy-link": () => ({
-        label: COPY_CHANNEL_LINK_LABEL,
-        icon: "link",
-        onSelect: () =>
-          copyText(
-            channelLinkUrl(webAppOrigin(), channel.id),
-            MESSAGE_MENU_WORDS.linkCopied,
-          ),
-      }),
-      // Channels are never hidden from here: that's a direct conversation's.
-      hide: () => null,
-      edit: () => ({
-        label: EDIT_CHANNEL_LABEL,
-        icon: "edit",
-        onSelect: details,
-      }),
-      "new-channel": () => ({
-        label: newChannelHereLabel(categoryName(channel.category_id) ?? null),
-        icon: "plus",
-        onSelect: () => setCreatingIn(channel.category_id ?? null),
-      }),
-      // In the filter menu over the list (#7696).
-      arrange: () => null,
-      delete: () => ({
-        label: DELETE_CHANNEL_LABEL,
-        icon: "delete",
-        danger: true,
-        onSelect: () => setDeleting(channel),
-      }),
-    };
-    const rows = (keys: readonly ChannelRowActionKey[]) =>
-      keys.flatMap((key) => {
-        const entry = build[key]();
-        return entry ? [entry] : [];
-      });
-    const memberRows = rows(member);
-    const officerRows = rows(officer);
-    return officerRows.length > 0
-      ? [...memberRows, "separator", ...officerRows]
-      : memberRows;
-  }
+  const toEntry = (row: ChannelRowMenuRow): MenuEntry => ({
+    label: row.label,
+    icon: rowIcon(row.key, row.on),
+    detail: row.detail,
+    disabled: row.disabled,
+    danger: row.danger,
+    onSelect: row.onSelect,
+  });
 
+  const entriesFor = (channel: MenuChannel): MenuEntry[] =>
+    model
+      .rowsFor(channel)
+      .map((row) => (row === "separator" ? row : toEntry(row)));
+
+  const sectionEntriesFor = (sectionKey: string): MenuEntry[] =>
+    model.sectionRowsFor(sectionKey).map(toEntry);
+
+  const { writes } = model;
   const node = (
     <>
       <NotificationSheet
         channel={notifying}
-        state={notifying ? stateOf(notifying.id) : null}
+        state={notifying ? model.notificationsOf(notifying.id) : null}
         onClose={() => setNotifying(null)}
         onPick={(level) => notifying && writes.pick(notifying.id, level)}
         onMute={(ms) => notifying && writes.muteFor(notifying.id, ms)}
@@ -209,7 +158,12 @@ export function useChannelRowMenus({
     </>
   );
 
-  return { entriesFor, newChannel: () => setCreatingIn(null), node };
+  return {
+    entriesFor,
+    sectionEntriesFor,
+    newChannel: () => setCreatingIn(null),
+    node,
+  };
 }
 
 /**

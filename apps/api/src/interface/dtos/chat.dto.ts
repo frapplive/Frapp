@@ -2,7 +2,6 @@ import {
   ArrayMaxSize,
   IsArray,
   IsIn,
-  IsISO8601,
   IsInt,
   IsNotEmpty,
   IsObject,
@@ -1294,6 +1293,34 @@ export class ChannelAccessOptionDto {
   hidden: boolean;
 }
 
+/**
+ * `GET /v1/channels/{id}/access-names` (#7833): the name and colour of each
+ * entry on one channel's who-can-see and who-can-post lists, for any reader
+ * of it. No member lists: who holds each stays `access-options`', for
+ * `channels:manage`.
+ */
+export class ChannelAccessNameDto {
+  @ApiProperty({
+    description:
+      'The entry as the list stores it: `tier:<id>`, `role:<id>` or `group:<id>`.',
+  })
+  entry: string;
+
+  @ApiProperty({ enum: ['tier', 'role', 'group'] })
+  kind: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "A role's or group's color; null for a tier or an uncolored one.",
+  })
+  color: string | null;
+}
+
 export class ChannelUnreadCountDto {
   @ApiProperty({ format: 'uuid' })
   channel_id: string;
@@ -1529,12 +1556,15 @@ export class ClearedChannelNotificationPreferenceDto {
 
 export class MuteChannelDto {
   @ApiProperty({
-    format: 'date-time',
+    minimum: 1,
+    maximum: 10080,
     description:
-      'When the mute ends: a time ahead, at most 7 days away. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting).',
+      'How long the mute lasts, in minutes, at most 7 days. The server reckons the end on its own clock. Until then the channel is off for the caller; after it, the channel does what it did before (the level they set on it, or their setting).',
   })
-  @IsISO8601()
-  until: string;
+  @IsInt()
+  @Min(1)
+  @Max(10080)
+  minutes: number;
 }
 
 export class ChannelMuteDto {

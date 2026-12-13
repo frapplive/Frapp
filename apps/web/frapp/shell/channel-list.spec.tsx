@@ -33,6 +33,46 @@ const toast = vi.hoisted(() => vi.fn());
 
 vi.mock("../ui/toast", () => ({ toast }));
 
+// The row menu's model reads these inside `@repo/hooks`, so they are mocked
+// where it imports them from too.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannelNotificationPreferences: () => ({
+    data: state.levels,
+    isError: state.levelsFailed,
+  }),
+  useMarkChannelRead: () => ({ mutate: state.markRead }),
+}));
+vi.mock(
+  "../../../../packages/hooks/src/use-chat-sidebar",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-chat-sidebar")
+    >()),
+    useSidebarPreferences: () => ({
+      pinnedIds: new Set<string>(),
+      collapsed: new Set(state.collapsed),
+      filters: state.filters,
+    }),
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: vi.fn() }),
+  }),
+);
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  usePermissionList: () => state.permissions,
+}));
+vi.mock("@repo/hooks/channel-notification-level", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/channel-notification-level")
+  >()),
+  useChannelNotificationWrites: () => ({
+    pick: state.pick,
+    muteFor: vi.fn(),
+    unmute: vi.fn(),
+  }),
+}));
+
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
@@ -360,6 +400,26 @@ describe("the channel list", () => {
     expect(words.at(-1)).toBe(DELETE_CHANNEL_LABEL);
     // Edit stands in for Channel details: one way in, not two.
     expect(words).not.toContain(CHANNEL_DETAILS_LABEL);
+  });
+
+  it("offers New channel there on a right click on a category's heading, to who can make one (#7833)", async () => {
+    const id = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
+    state.categories = [{ id, name: "Committees" }];
+    state.channels = [channel("r", "recruitment", id)];
+    const { unmount } = render(
+      <ChannelList openChannelId={null} onOpen={vi.fn()} />,
+    );
+    // A member's right click on the heading keeps the list's filters.
+    fireEvent.contextMenu(screen.getByText("Committees"));
+    let menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent(UNREAD_ONLY_LABEL);
+    expect(menu).not.toHaveTextContent(newChannelHereLabel("Committees"));
+    unmount();
+    state.permissions = ["channels:create", "channels:manage"];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByText("Committees"));
+    menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent(newChannelHereLabel("Committees"));
   });
 
   it("shows the + for a new channel only to who can make one (#7833)", () => {

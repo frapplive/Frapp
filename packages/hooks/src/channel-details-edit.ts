@@ -1,7 +1,12 @@
 import { useMemo } from "react";
 import {
+  CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY,
+  CHAT_NOTIFICATION_LEVELS,
+  SIDE_PANE_WORDS,
+  builtInChannelDefault,
   sameChannelAccessList,
+  standardLevelLabel,
   type ChatNotificationLevel,
 } from "@repo/validation";
 import {
@@ -10,9 +15,13 @@ import {
   type ChannelAccessOption,
   type ChannelAccessQuestion,
 } from "./channel-access";
+import { IN_NO_CATEGORY } from "./chapter-channels";
 import { useHeldRowSaves } from "./held-row-saves";
-import { useChannelAccessOptions, useUpdateChannel } from "./use-chat";
-import { useMentionRoles } from "./use-roles";
+import {
+  useChannelAccessNamesQuery,
+  useChannelAccessOptions,
+  useUpdateChannel,
+} from "./use-chat";
 
 /**
  * A channel's Details, changed in place (#7833; Paul, 2026-12-13: "the
@@ -244,29 +253,28 @@ export function channelAccessPills(
 }
 
 /**
- * `GET /v1/channels/mention-roles` read as access options, for a member's
- * read-only pills (Paul, 12-13: everyone sees which roles can see and post;
- * only `channels:manage` changes them). It carries each role's name, kind and
- * colour, which is all a pill needs, and every member may read it.
+ * `GET /v1/channels/{id}/access-names` read as access options, for a
+ * member's read-only pills (Paul, 12-13: everyone sees which roles can see
+ * and post; only `channels:manage` changes them). It names exactly what the
+ * channel's lists hold, an empty role or pledge class included, with each
+ * one's colour, and any reader of the channel may ask.
  */
-export function mentionRolesAsAccessOptions(
-  data: unknown,
-): ChannelAccessOption[] {
+export function accessNamesAsOptions(data: unknown): ChannelAccessOption[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((row): ChannelAccessOption[] => {
     if (!row || typeof row !== "object") return [];
-    const { role_id, kind, name, color } = row as Record<string, unknown>;
+    const { entry, kind, name, color } = row as Record<string, unknown>;
     if (
-      typeof role_id !== "string" ||
+      typeof entry !== "string" ||
       typeof kind !== "string" ||
       typeof name !== "string"
     )
       return [];
     return [
       {
-        entry: `${kind}:${role_id}`,
+        entry,
         kind,
-        id: role_id,
+        id: entry.slice(entry.indexOf(":") + 1),
         name,
         color: typeof color === "string" ? color : null,
         tier_id: null,
@@ -278,18 +286,22 @@ export function mentionRolesAsAccessOptions(
 
 /**
  * The names and colours a channel's lists are drawn with: the officer's
- * full access options, else the mention roles every member can read. Read
- * only when the channel has a list to draw.
+ * full access options, else the channel's own access names, which any
+ * reader of it may ask for. Read only when the channel has a list to draw.
  */
-export function useChannelAccessNames(canManage: boolean, needed: boolean) {
+export function useChannelAccessNames(
+  channelId: string,
+  canManage: boolean,
+  needed: boolean,
+) {
   const officer = useChannelAccessOptions(canManage && needed);
-  const member = useMentionRoles();
+  const member = useChannelAccessNamesQuery(channelId, needed && !canManage);
   const memberData = needed && !canManage ? member.data : undefined;
   const options = useMemo(
     () =>
       canManage
         ? selectChannelAccessOptions(officer.data)
-        : mentionRolesAsAccessOptions(memberData),
+        : accessNamesAsOptions(memberData),
     [canManage, officer.data, memberData],
   );
   return { options, known: options.length > 0 };
@@ -338,4 +350,56 @@ export function withoutAccessEntry(
   entry: string,
 ): string[] {
   return list.filter((value) => value !== entry);
+}
+
+/** The Category picker's row for no category: `IN_NO_CATEGORY`, as New channel's. */
+const NO_CATEGORY_VALUE = IN_NO_CATEGORY;
+/** The Default notifications picker's row for the built-in level. */
+const STANDARD_LEVEL_VALUE = "standard";
+
+/**
+ * Details' Category picker (#7833): None, then each category, and what a
+ * pick saves (`null` for None). Shared so both apps read one sentinel.
+ */
+export function channelCategoryPicker(
+  categories: readonly { id: string; name: string }[],
+  current: string | null,
+) {
+  return {
+    value: current ?? NO_CATEGORY_VALUE,
+    options: [
+      { value: NO_CATEGORY_VALUE, label: SIDE_PANE_WORDS.noCategory },
+      ...categories.map((each) => ({ value: each.id, label: each.name })),
+    ],
+    saved: (value: string): string | null =>
+      value === NO_CATEGORY_VALUE ? null : value,
+  };
+}
+
+/**
+ * Details' Default notifications picker (#7833): the built-in level by its
+ * name ("Standard: Every message"), then each level, and what a pick saves
+ * (`null` for the built-in one).
+ */
+export function channelDefaultLevelPicker(
+  channel: { name: string; type: string; is_read_only?: boolean | null },
+  current: ChatNotificationLevel | null,
+) {
+  const builtIn = builtInChannelDefault({
+    name: channel.name,
+    type: channel.type,
+    is_read_only: channel.is_read_only ?? null,
+  });
+  return {
+    value: current ?? STANDARD_LEVEL_VALUE,
+    options: [
+      { value: STANDARD_LEVEL_VALUE, label: standardLevelLabel(builtIn) },
+      ...CHAT_NOTIFICATION_LEVELS.map((each) => ({
+        value: each as string,
+        label: CHANNEL_DEFAULT_LEVEL_LABELS[each],
+      })),
+    ],
+    saved: (value: string): ChatNotificationLevel | null =>
+      value === STANDARD_LEVEL_VALUE ? null : (value as ChatNotificationLevel),
+  };
 }

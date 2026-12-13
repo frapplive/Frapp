@@ -4,10 +4,12 @@ import {
   CHANNEL_EDIT_WORDS,
   channelAccessChoices,
   channelAccessPills,
-  mentionRolesAsAccessOptions,
+  accessNamesAsOptions,
   withAccessEntry,
   withoutAccessEntry,
 } from "./channel-details-edit";
+import { channelNotificationState } from "./channel-notification-level";
+import { earliestMuteEnd } from "./use-chat";
 
 const option = (
   kind: string,
@@ -57,22 +59,22 @@ describe("a channel's role pills (#7833)", () => {
   });
 });
 
-describe("the mention roles a member reads pills from", () => {
-  it("reads rows as entries in the lists' own shape", () => {
+describe("the access names a member reads pills from", () => {
+  it("reads rows as options in the lists' own shape", () => {
     expect(
-      mentionRolesAsAccessOptions([
-        { role_id: "r1", kind: "role", name: "Treasurer", color: "#22aa55" },
-        { role_id: "t1", kind: "tier", name: "Actives" },
+      accessNamesAsOptions([
+        { entry: "role:r1", kind: "role", name: "Treasurer", color: "#22aa55" },
+        { entry: "tier:t1", kind: "tier", name: "Actives", color: null },
       ]),
     ).toMatchObject([
-      { entry: "role:r1", name: "Treasurer", color: "#22aa55" },
-      { entry: "tier:t1", name: "Actives", color: null },
+      { entry: "role:r1", id: "r1", name: "Treasurer", color: "#22aa55" },
+      { entry: "tier:t1", id: "t1", name: "Actives", color: null },
     ]);
   });
 
   it("skips what it can't read", () => {
-    expect(mentionRolesAsAccessOptions(undefined)).toEqual([]);
-    expect(mentionRolesAsAccessOptions([null, { role_id: 3 }])).toEqual([]);
+    expect(accessNamesAsOptions(undefined)).toEqual([]);
+    expect(accessNamesAsOptions([null, { entry: 3 }])).toEqual([]);
   });
 });
 
@@ -104,5 +106,42 @@ describe("adding and taking off an entry", () => {
     expect(withoutAccessEntry(["role:r1", "tier:t1"], "role:r1")).toEqual([
       "tier:t1",
     ]);
+  });
+});
+
+describe("a mute for a while running out (#7833)", () => {
+  it("finds when the first running mute ends, to read the levels again then", () => {
+    expect(earliestMuteEnd(undefined)).toBeNull();
+    expect(
+      earliestMuteEnd([
+        { muted_until: null },
+        { muted_until: "2026-12-13T20:00:00Z" },
+        { muted_until: "2026-12-13T18:00:00Z" },
+      ]),
+    ).toBe(Date.parse("2026-12-13T18:00:00Z"));
+  });
+
+  it("stops saying muted once the time has passed, before the read comes back", () => {
+    const row = {
+      channel_id: "c1",
+      level: "off" as const,
+      set_on_channel: false,
+      from_chapter_level: false,
+      follow_level: "all" as const,
+      follow_from_chapter_level: true,
+      muted_until: "2026-12-13T18:00:00Z",
+    };
+    const during = channelNotificationState(
+      row,
+      new Date("2026-12-13T17:00:00Z"),
+    );
+    expect(during.mutedLabel).not.toBeNull();
+    expect(during.picked).toBeNull();
+    const after = channelNotificationState(
+      row,
+      new Date("2026-12-13T18:00:01Z"),
+    );
+    expect(after.mutedUntil).toBeNull();
+    expect(after.mutedLabel).toBeNull();
   });
 });

@@ -143,10 +143,14 @@ export class ChatNotificationPreferenceService {
         channel_id: channel.id,
         level,
         from_chapter_level: source === 'chapter',
-        set_on_channel: source === 'channel',
+        // A mute-only row (`default`, #7833) isn't a level the member set:
+        // Settings' "Conversations you changed" counts only those.
+        set_on_channel: source === 'channel' && own?.level !== 'default',
         follow_level: follow.level,
         follow_from_chapter_level: follow.source === 'chapter',
-        muted_until: muteIsRunning(own, now) ? (own?.muted_until ?? null) : null,
+        muted_until: muteIsRunning(own, now)
+          ? (own?.muted_until ?? null)
+          : null,
       };
     });
   }
@@ -382,27 +386,28 @@ export class ChatNotificationPreferenceService {
   }
 
   /**
-   * Mute one channel for the caller until `until` (#7833: "Mute for 1 hour",
+   * Mute one channel for the caller for `minutes` (#7833: "Mute for 1 hour",
    * "8 hours", "a day" from the channel's menu). The channel is quiet until
    * then and goes back by itself: to the level the member had chosen for it,
    * or to following their setting where they had chosen none.
    *
-   * `until` must lie ahead, and no further than {@link MAX_MUTE_MS}: a
+   * The end is reckoned here, on the server's clock, so a phone whose clock
+   * is off still mutes for the length picked. At most {@link MAX_MUTE_MS}: a
    * longer quiet is the channel's Muted level, which doesn't end by itself.
    */
   async muteChannel(
     channelId: string,
     chapterId: string,
     userId: string,
-    until: string,
+    minutes: number,
   ) {
-    const at = Date.parse(until);
-    const now = Date.now();
-    if (!Number.isFinite(at) || at <= now || at - now > MAX_MUTE_MS) {
+    const length = minutes * 60 * 1000;
+    if (!Number.isInteger(minutes) || minutes < 1 || length > MAX_MUTE_MS) {
       throw new BadRequestException(
-        'until must be a time ahead, at most 7 days away',
+        'minutes must be a whole number from 1 to 7 days',
       );
     }
+    const at = Date.now() + length;
     await this.channelAccess.assertChannelAccess(channelId, chapterId, userId);
     const rows = await this.chatNotificationPrefs.findPreferencesForUser(
       userId,

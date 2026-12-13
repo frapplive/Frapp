@@ -5,6 +5,8 @@ import {
   CHANNEL_EDIT_WORDS,
   DELETE_CHANNEL_LABEL,
   channelAccessPills,
+  channelCategoryPicker,
+  channelDefaultLevelPicker,
   useCategories,
   useChannelAccessNames,
   useChannelAlbumRow,
@@ -20,15 +22,10 @@ import {
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
 import {
-  CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_SETTINGS_COPY,
-  CHAT_NOTIFICATION_LEVELS,
   SIDE_PANE_WORDS,
-  builtInChannelDefault,
   channelAlbumLine,
-  standardLevelLabel,
   type ChannelNotificationPick,
-  type ChatNotificationLevel,
 } from "@repo/validation";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -43,11 +40,6 @@ import { TABS, channelPinnedPath } from "../shell/places";
 import { DeleteChannelDialog } from "./delete-channel-dialog";
 import { RolePills } from "./role-pills";
 import type { ScreenChannel } from "./screen-channel";
-
-/** "No officer default": the built-in level, a sentinel Picker can hold. */
-const STANDARD_LEVEL = "standard";
-/** "No category", likewise. */
-const NO_CATEGORY = "none";
 
 /**
  * A channel's details on the phone (#7038, the phone's half of web's
@@ -102,6 +94,7 @@ export function ChannelDetails({
   const post = edit.shown("who_can_post");
   const lists = takesChannelAccessLists(channel);
   const names = useChannelAccessNames(
+    channelId,
     canManage,
     see !== null || post !== null || editing,
   );
@@ -114,6 +107,7 @@ export function ChannelDetails({
     [categories.data],
   );
   const categoryId = edit.shown("category_id");
+  const categoryPicker = channelCategoryPicker(categoryRows, categoryId);
   const category = categoryRows.find((entry) => entry.id === categoryId);
   const [deleting, setDeleting] = useState(false);
 
@@ -251,19 +245,11 @@ export function ChannelDetails({
               <Picker<string>
                 size="chip"
                 label={SIDE_PANE_WORDS.category}
-                value={categoryId ?? NO_CATEGORY}
-                options={[
-                  { value: NO_CATEGORY, label: SIDE_PANE_WORDS.noCategory },
-                  ...categoryRows.map((each) => ({
-                    value: each.id,
-                    label: each.name,
-                  })),
-                ]}
+                disabled={edit.busy}
+                value={categoryPicker.value}
+                options={categoryPicker.options}
                 onChange={(next) =>
-                  void edit.change(
-                    "category_id",
-                    next === NO_CATEGORY ? null : next,
-                  )
+                  void edit.change("category_id", categoryPicker.saved(next))
                 }
               />
             </Fact>
@@ -314,12 +300,10 @@ function ChannelSettingsGroup({
   see: string[] | null;
 }) {
   const album = useChannelAlbumRow(channel.id, see);
-  const builtIn = builtInChannelDefault({
-    name: channel.name,
-    type: channel.type,
-    is_read_only: channel.is_read_only ?? null,
-  });
-  const level = edit.shown("default_notification_level");
+  const levelPicker = channelDefaultLevelPicker(
+    channel,
+    edit.shown("default_notification_level"),
+  );
   const albumLine = channelAlbumLine({
     following: album.following,
     open: album.open,
@@ -337,20 +321,13 @@ function ChannelSettingsGroup({
             <Picker<string>
               size="chip"
               label={CHANNEL_EDIT_WORDS.defaultNotifications}
-              value={level ?? STANDARD_LEVEL}
-              options={[
-                { value: STANDARD_LEVEL, label: standardLevelLabel(builtIn) },
-                ...CHAT_NOTIFICATION_LEVELS.map((each) => ({
-                  value: each,
-                  label: CHANNEL_DEFAULT_LEVEL_LABELS[each],
-                })),
-              ]}
+              disabled={edit.busy}
+              value={levelPicker.value}
+              options={levelPicker.options}
               onChange={(next) =>
                 void edit.change(
                   "default_notification_level",
-                  next === STANDARD_LEVEL
-                    ? null
-                    : (next as ChatNotificationLevel),
+                  levelPicker.saved(next),
                 )
               }
             />

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
+import { type MenuEntry, useThingMenu } from "./menu";
 import { SECTION_HEADER_INK } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
@@ -40,6 +41,12 @@ type SectionHeaderProps = {
    * fold as a button named for the section, open or folded.
    */
   onFoldedChange?: (folded: boolean) => void;
+  /**
+   * With `onFoldedChange`: the section's menu, which a long press on the
+   * heading opens and a screen reader offers on its fold (a chat
+   * category's New channel there, #7833).
+   */
+  menu?: readonly MenuEntry[];
 };
 
 /**
@@ -55,7 +62,11 @@ export function SectionHeader({
   action,
   folded = false,
   onFoldedChange,
+  menu,
 }: SectionHeaderProps) {
+  const thing = useThingMenu(onFoldedChange ? menu : undefined, {
+    label: title,
+  });
   // Inside a screen-wide swipe (the Chat list's), a slide that starts on
   // the heading is the swipe's, never a fold (`lib/swipe-claim.ts`).
   const fold =
@@ -72,6 +83,7 @@ export function SectionHeader({
           accessible={false}
           hitSlop={FOLD_REACH}
           onPress={fold}
+          onLongPress={thing.onLongPress}
           style={styles.fold}
         >
           <Text
@@ -88,6 +100,8 @@ export function SectionHeader({
             accessibilityState={{ expanded: !folded }}
             hitSlop={SMALL_SYMBOL_REACH}
             onPress={fold}
+            onLongPress={thing.onLongPress}
+            {...thing.actions}
           >
             <Symbol
               name={folded ? "open" : "expand"}
@@ -116,6 +130,7 @@ export function SectionHeader({
         </Text>
       )}
       {action ? <View style={styles.action}>{action}</View> : null}
+      {thing.node}
     </View>
   );
 }

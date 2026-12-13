@@ -313,7 +313,8 @@ export function ChannelList({
     // Unread only is one flat list: its headings would be all it kept.
     if (!preferences.filters.unreadOnly) {
       const Chevron = section.collapsed ? ChevronRight : ChevronDown;
-      rows.push(
+      const headingMenu = menus.sectionEntriesFor(section.key);
+      const heading = (
         <button
           key={`section-${section.key}`}
           type="button"
@@ -334,7 +335,22 @@ export function ChannelList({
           <span aria-hidden="true" className="fr:truncate">
             <EmojiText text={section.label} />
           </span>
-        </button>,
+        </button>
+      );
+      // A category's heading offers New channel there to whoever may make
+      // one; any other heading keeps the list's filters on a right click.
+      rows.push(
+        headingMenu.length > 0 ? (
+          <ContextMenu
+            key={`section-${section.key}`}
+            entries={headingMenu}
+            label={section.label}
+          >
+            {heading}
+          </ContextMenu>
+        ) : (
+          heading
+        ),
       );
     }
     for (const channel of section.rows) {

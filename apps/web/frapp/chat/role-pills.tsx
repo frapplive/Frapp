@@ -1,7 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Globe, Plus, X } from "lucide-react";
+import { Globe, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   CHANNEL_EDIT_WORDS,
@@ -17,8 +17,8 @@ import {
   type ChannelAccessQuestion,
 } from "@repo/hooks/channel-access";
 import { nothingMatchesLine, roleColorOrNull } from "@repo/validation";
+import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
 import {
   OPTION_EMPTY_CLASS,
@@ -90,7 +90,7 @@ export function RolePills({
   );
 }
 
-/** One role, tier or pledge class, as a pill in its colour. */
+/** One role, tier or pledge class, as a chip in its colour. */
 function RolePill({
   pill,
   onRemove,
@@ -100,37 +100,24 @@ function RolePill({
 }) {
   const paint = roleColorOrNull(pill.color);
   return (
-    <span
-      className={cn(
-        "fr:inline-flex fr:h-chip fr:max-w-full fr:items-center fr:gap-1.5 fr:rounded-full fr:border fr:bg-fill-field fr:pl-2.5 fr:text-meta fr:font-semibold fr:whitespace-nowrap",
-        onRemove ? "fr:pr-1" : "fr:pr-2.5",
-        paint ? null : "fr:border-line-strong fr:text-text",
-      )}
-      style={paint ? { borderColor: paint, color: paint } : undefined}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
-          paint ? null : "fr:border fr:border-line",
-        )}
-        style={paint ? { backgroundColor: paint } : undefined}
-      />
-      <span className="fr:truncate">{pill.name}</span>
-      {onRemove ? (
-        <button
-          type="button"
-          aria-label={CHANNEL_EDIT_WORDS.remove(pill.name)}
-          onClick={onRemove}
+    <Chip
+      tint={paint}
+      lead={
+        <span
+          aria-hidden="true"
           className={cn(
-            "fr:grid fr:size-icon fr:cursor-pointer fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:text-text-muted fr:hover:text-text",
-            FOCUS_CLASS,
+            "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
+            paint ? null : "fr:border fr:border-line",
           )}
-        >
-          <X aria-hidden="true" className="fr:size-icon-small" />
-        </button>
-      ) : null}
-    </span>
+          style={paint ? { backgroundColor: paint } : undefined}
+        />
+      }
+      onRemove={onRemove}
+      removeLabel={CHANNEL_EDIT_WORDS.remove(pill.name)}
+      className="fr:max-w-full"
+    >
+      <span className="fr:truncate">{pill.name}</span>
+    </Chip>
   );
 }
 

@@ -155,20 +155,27 @@ describe('ChatNotificationPreferenceService', () => {
         row({ level: 'mentions', muted_until: until }),
       );
 
+      const before = Date.now();
       const result = await notificationPreferences.muteChannel(
         'ch-chan-1',
         'ch-1',
         'user-1',
-        until,
+        60,
       );
 
       expect(mockChatNotificationPrefs.setChannelMute).toHaveBeenCalledWith(
         'user-1',
         'ch-1',
         'ch-chan-1',
-        until,
+        expect.any(String),
         'mentions',
       );
+      // The end is reckoned on the server's clock, an hour from now.
+      const sent = Date.parse(
+        mockChatNotificationPrefs.setChannelMute.mock.calls[0][3],
+      );
+      expect(sent - before).toBeGreaterThanOrEqual(60 * 60 * 1000);
+      expect(sent - before).toBeLessThan(60 * 60 * 1000 + 5000);
       expect(result).toEqual({ channel_id: 'ch-chan-1', muted_until: until });
     });
 
@@ -182,20 +189,26 @@ describe('ChatNotificationPreferenceService', () => {
         'ch-chan-1',
         'ch-1',
         'user-1',
-        inAnHour(),
+        60,
       );
 
-      expect(
-        mockChatNotificationPrefs.setChannelMute.mock.calls[0][4],
-      ).toBe('default');
+      expect(mockChatNotificationPrefs.setChannelMute.mock.calls[0][4]).toBe(
+        'default',
+      );
     });
 
     it.each([
-      ['a time already past', '2020-01-01T00:00:00Z'],
-      ['more than a week away', '2099-01-01T00:00:00Z'],
-    ])('refuses %s', async (_name, until) => {
+      ['no time at all', 0],
+      ['part of a minute', 1.5],
+      ['more than a week', 7 * 24 * 60 + 1],
+    ])('refuses %s', async (_name, minutes) => {
       await expect(
-        notificationPreferences.muteChannel('ch-chan-1', 'ch-1', 'user-1', until),
+        notificationPreferences.muteChannel(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          minutes,
+        ),
       ).rejects.toThrow(BadRequestException);
       expect(mockChatNotificationPrefs.setChannelMute).not.toHaveBeenCalled();
     });
@@ -207,12 +220,7 @@ describe('ChatNotificationPreferenceService', () => {
         member_ids: ['someone-else'],
       });
       await expect(
-        notificationPreferences.muteChannel(
-          'ch-chan-1',
-          'ch-1',
-          'user-1',
-          inAnHour(),
-        ),
+        notificationPreferences.muteChannel('ch-chan-1', 'ch-1', 'user-1', 60),
       ).rejects.toThrow();
       expect(mockChatNotificationPrefs.setChannelMute).not.toHaveBeenCalled();
     });
@@ -221,7 +229,11 @@ describe('ChatNotificationPreferenceService', () => {
       mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
         row({ level: 'default', muted_until: inAnHour() }),
       ]);
-      await notificationPreferences.unmuteChannel('ch-chan-1', 'ch-1', 'user-1');
+      await notificationPreferences.unmuteChannel(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+      );
       expect(mockChatNotificationPrefs.deleteChannelLevel).toHaveBeenCalledWith(
         'user-1',
         'ch-1',
@@ -233,14 +245,20 @@ describe('ChatNotificationPreferenceService', () => {
       mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
         row({ level: 'mentions', muted_until: inAnHour() }),
       ]);
-      await notificationPreferences.unmuteChannel('ch-chan-1', 'ch-1', 'user-1');
+      await notificationPreferences.unmuteChannel(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+      );
       expect(mockChatNotificationPrefs.upsertChannelLevel).toHaveBeenCalledWith(
         'user-1',
         'ch-1',
         'ch-chan-1',
         'mentions',
       );
-      expect(mockChatNotificationPrefs.deleteChannelLevel).not.toHaveBeenCalled();
+      expect(
+        mockChatNotificationPrefs.deleteChannelLevel,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -257,6 +275,35 @@ describe('ChatNotificationPreferenceService', () => {
       id: 'ch-audit',
       name: 'chapter-audit',
     };
+
+    it('reports a running mute-only row as muted, not as a level the member set (#7833)', async () => {
+      const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+      mockChatNotificationPrefs.findPreferencesForUser.mockResolvedValue([
+        {
+          user_id: 'user-1',
+          chapter_id: 'ch-1',
+          scope: 'channel',
+          scope_id: 'ch-chan-1',
+          level: 'default',
+          muted_until: until,
+        },
+      ]);
+      mockChannelRepo.findByChapter.mockResolvedValue([baseChannel]);
+
+      const [result] =
+        await notificationPreferences.getChannelNotificationPreferences(
+          'ch-1',
+          'user-1',
+        );
+
+      expect(result).toMatchObject({
+        channel_id: 'ch-chan-1',
+        level: 'off',
+        set_on_channel: false,
+        follow_level: 'all',
+        muted_until: until,
+      });
+    });
 
     /**
      * The endpoint answers "what will this channel actually do", not "what rows

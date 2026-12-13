@@ -88,6 +88,7 @@ import {
   ChannelLatestMessageDto,
   MentionRoleDto,
   MentionRolesQueryDto,
+  ChannelAccessNameDto,
   ChannelAccessOptionDto,
   SetChannelNotificationLevelDto,
   ChannelMuteDto,
@@ -556,6 +557,35 @@ export class ChatController {
     @Param('id', ParseUUIDPipe) channelId: string,
   ): Promise<ChannelMemberDto[]> {
     return this.chatService.listChannelMembers(channelId, chapterId, userId);
+  }
+
+  /**
+   * The names and colours of a channel's who-can-see and who-can-post
+   * entries (#7833), for its details' role pills. Any reader of the channel
+   * may ask, through the same check as every channel read; who holds each
+   * stays `access-options`', for `channels:manage`.
+   */
+  @Get(':id/access-names')
+  @VerifySessionLocally()
+  @ApiOperation({
+    summary:
+      "The names and colors of what a channel's who-can-see and who-can-post lists name",
+  })
+  @ApiOkResponse({ type: ChannelAccessNameDto, isArray: true })
+  async getChannelAccessNames(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) channelId: string,
+  ): Promise<ChannelAccessNameDto[]> {
+    const channel = await this.chatService.getChannel(
+      channelId,
+      chapterId,
+      userId,
+    );
+    return this.accessLists.namesFor(chapterId, [
+      ...(channel.who_can_see ?? []),
+      ...(channel.who_can_post ?? []),
+    ]);
   }
 
   /**
@@ -1429,7 +1459,7 @@ export class ChatController {
   @Put(':id/mute')
   @ApiOperation({
     summary:
-      'Mute a channel for the caller until a time; it goes back by itself when the time passes',
+      'Mute a channel for the caller for a number of minutes; it goes back by itself when they pass',
   })
   @ApiOkResponse({ type: ChannelMuteDto })
   async muteChannel(
@@ -1442,7 +1472,7 @@ export class ChatController {
       channelId,
       chapterId,
       userId,
-      dto.until,
+      dto.minutes,
     );
   }
 

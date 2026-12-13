@@ -94,6 +94,7 @@ vi.mock("@/frapp/chat/channel-row-menu", () => ({
     entriesFor: (row: { name: string }) => [
       { label: `Menu of ${row.name}`, icon: "details", onSelect: () => {} },
     ],
+    sectionEntriesFor: () => [],
     newChannel: state.newChannel,
     node: null,
   }),

@@ -237,6 +237,23 @@ export class ChannelAccessListService {
     );
   }
 
+  /**
+   * The name and colour of each entry `entries` holds (#7833): what a
+   * channel's lists read as for any member who can read the channel. An
+   * entry naming nothing that still exists is left out.
+   */
+  async namesFor(
+    chapterId: string,
+    entries: readonly string[],
+  ): Promise<Pick<ChannelAccessOption, 'entry' | 'kind' | 'name' | 'color'>[]> {
+    if (entries.length === 0) return [];
+    const wanted = new Set(entries);
+    const options = await this.listOptions(chapterId);
+    return options
+      .filter((option) => wanted.has(option.entry))
+      .map(({ entry, kind, name, color }) => ({ entry, kind, name, color }));
+  }
+
   async listOptions(chapterId: string): Promise<ChannelAccessOption[]> {
     const [tiers, roles, members, groups, memberships] = await Promise.all([
       this.tierRepo.findByChapter(chapterId),

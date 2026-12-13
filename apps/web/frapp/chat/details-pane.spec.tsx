@@ -24,7 +24,8 @@ const state = vi.hoisted(() => ({
   options: undefined as unknown[] | undefined,
   optionsAsked: [] as boolean[],
   members: [] as { user_id: string }[] | undefined,
-  mentionRoles: [] as unknown[],
+  accessNames: [] as unknown[],
+  namesAsked: [] as boolean[],
   update: vi.fn(),
 }));
 // `useNotificationLevel` reads these inside `@repo/hooks`, so they are
@@ -39,10 +40,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     return { data: enabled ? state.options : undefined };
   },
   useUpdateChannel: () => ({ mutateAsync: state.update }),
-}));
-vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
-  useMentionRoles: () => ({ data: state.mentionRoles }),
+  useChannelAccessNamesQuery: (_channelId: string, enabled: boolean) => {
+    state.namesAsked.push(enabled);
+    return { data: enabled ? state.accessNames : undefined };
+  },
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -115,7 +116,8 @@ beforeEach(() => {
   state.members = Array.from({ length: 8 }, (_, index) => ({
     user_id: `m${index}`,
   }));
-  state.mentionRoles = [];
+  state.accessNames = [];
+  state.namesAsked = [];
   state.update = vi.fn().mockResolvedValue({});
 });
 afterEach(cleanup);
@@ -141,8 +143,8 @@ describe("a channel's details", () => {
   };
 
   it("shows a member the roles as read-only pills, from the roles every member can read (#7833)", () => {
-    state.mentionRoles = [
-      { role_id: "r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
+    state.accessNames = [
+      { entry: "role:r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
     ];
     pane(gated);
     expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Cabinet");
@@ -150,8 +152,10 @@ describe("a channel's details", () => {
     expect(
       screen.queryByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
     ).not.toBeInTheDocument();
-    // The officer's access list is never asked for on a member's behalf.
+    // The officer's access list is never asked for on a member's behalf,
+    // and the names for the list are.
     expect(state.optionsAsked.every((asked) => !asked)).toBe(true);
+    expect(state.namesAsked).toContain(true);
   });
 
   it("lets an officer add a role with the +, saving at once with Undo", async () => {

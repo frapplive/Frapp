@@ -294,6 +294,32 @@ export function usePinnedMessages(channelId: string) {
  * it this chapter-wide read would have refetched twice on each channel
  * switch. A channel edit names it explicitly (`useUpdateChannel`).
  */
+/**
+ * The names and colours of what one channel's who-can-see and who-can-post
+ * lists name (#7833), readable by anyone who can read the channel: its
+ * details' role pills for a member. An officer reads `useChannelAccessOptions`.
+ */
+export function useChannelAccessNamesQuery(
+  channelId: string | null | undefined,
+  enabled = true,
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: ["channels", chapterId, "access-names", channelId],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET(
+        "/v1/channels/{id}/access-names",
+        { signal, params: { path: { id: channelId as string } } },
+      );
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+    enabled: !!chapterId && !!channelId && enabled,
+  });
+}
+
 export function useChannelMembers(
   channelId: string | null | undefined,
   options?: { enabled?: boolean },
@@ -457,7 +483,7 @@ export function useChannelNotificationPreferences() {
     });
   }, [fingerprint, channelsQuery.status, queryClient]);
 
-  return useQuery({
+  const query = useQuery({
     // Deliberately NOT nested under ["channels"]. `useMarkChannelRead`
     // invalidated that whole prefix until #4709, and TanStack Query matches
     // prefixes non-exactly, so nesting made this endpoint refetch on every
@@ -481,6 +507,37 @@ export function useChannelNotificationPreferences() {
     staleTime: 60_000,
     enabled: scope === "chapter",
   });
+
+  // A mute for a while ends on the server by itself; read again when the
+  // first running one ends, so no menu, filter or unread mark keeps
+  // treating the channel as muted after it (#7833).
+  const nextMuteEnd = earliestMuteEnd(query.data);
+  useEffect(() => {
+    if (nextMuteEnd === null) return;
+    const wait = Math.max(0, nextMuteEnd - Date.now()) + 1000;
+    // Past a day a timer is no use: the read goes stale long before.
+    if (wait > 24 * 60 * 60 * 1000) return;
+    const timer = setTimeout(() => {
+      void queryClient.invalidateQueries({
+        queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+      });
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [nextMuteEnd, queryClient]);
+
+  return query;
+}
+
+/** When the first running mute in `rows` ends, in ms, or `null`. */
+export function earliestMuteEnd(
+  rows: readonly { muted_until?: string | null }[] | undefined,
+): number | null {
+  let first: number | null = null;
+  for (const row of rows ?? []) {
+    const at = row.muted_until ? Date.parse(row.muted_until) : NaN;
+    if (Number.isFinite(at) && (first === null || at < first)) first = at;
+  }
+  return first;
 }
 
 export function useSetChannelNotificationLevel() {
@@ -545,19 +602,23 @@ export function useSetChannelMute() {
     mutationKey: ["channels", "set-channel-mute"],
     mutationFn: async ({
       channelId,
-      until,
+      minutes,
     }: {
       channelId: string;
-      /** When the mute ends, or `null` to end it now. */
-      until: string | null;
+      /**
+       * How long to mute for, or `null` to end the mute now. A length, not
+       * an end: the server reckons the end on its own clock, so a phone
+       * whose clock is off still mutes for what was picked.
+       */
+      minutes: number | null;
     }) => {
       const params = { params: { path: { id: channelId } } };
       const { error } =
-        until === null
+        minutes === null
           ? await client.DELETE("/v1/channels/{id}/mute", params)
           : await client.PUT("/v1/channels/{id}/mute", {
               ...params,
-              body: { until },
+              body: { minutes },
             });
       if (error) throw error;
       return { channel_id: channelId };

@@ -129,6 +129,14 @@ describe("channelRowActions", () => {
       });
     });
 
+    it("offers New channel here only to who may also make one, as the + is", () => {
+      expect(
+        channelRowActions(
+          input({ surface: NEW_LOOK, permissions: ["channels:manage"] }),
+        ).officer,
+      ).toEqual(["edit", "delete"]);
+    });
+
     it("keeps Channel details for an officer on the audit log, which they can't edit here", () => {
       expect(
         channelRowActions(
