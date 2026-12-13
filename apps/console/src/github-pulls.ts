@@ -138,9 +138,10 @@ function newer(a: GithubCheckRun, b: GithubCheckRun): boolean {
  * check suite, and every workflow run is a suite of its own: a run cancelled because a newer one of the same workflow
  * replaced it (`cancel-in-progress`) is still listed beside the run that replaced it. GitHub's merge box goes by the
  * newest, and so does this. A run without a name, or with nothing to say when it ran (no start, finish or id), is
- * kept as it is, never folded into another.
+ * kept as it is, never folded into another. Runs are grouped by name and app, not by workflow: two workflows with a
+ * job of the same name would read as one check, and none on this repository's pull requests do today.
  */
-export function newestRuns(runs: readonly (GithubCheckRun | null)[]): GithubCheckRun[] {
+function newestRuns(runs: readonly (GithubCheckRun | null)[]): GithubCheckRun[] {
   const kept: GithubCheckRun[] = [];
   const at = new Map<string, number>();
   for (const run of runs) {
