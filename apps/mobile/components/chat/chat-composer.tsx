@@ -28,7 +28,6 @@ import {
 import { SignetTokens } from "@repo/theme/signet";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 import {
-  DICTATION_COPY,
   DictationDone,
   DictationHeard,
   DictationListening,
@@ -39,7 +38,11 @@ import {
   DICTATION_MIC_SIZE,
   FieldControl,
 } from "@/components/dictation/dictation-controls";
-import { useFieldDictation } from "@/components/dictation/use-field-dictation";
+import { DICTATION_COPY } from "@/lib/dictation/dictation-words";
+import {
+  dictationCleanup,
+  useFieldDictation,
+} from "@/lib/dictation/use-field-dictation";
 import {
   CameraLineGlyph,
   CloseGlyph,
@@ -276,8 +279,6 @@ export interface ChatComposerProps {
   tidyDictation?: boolean;
 }
 
-/** Dictation's cleanup where nothing may reach Frapp Intelligence: the words as heard. */
-const KEEP_AS_HEARD = async (): Promise<string | null> => null;
 /** No task picked yet: one shared empty list, so the default never changes identity. */
 const NO_LABELS: readonly string[] = [];
 
@@ -355,7 +356,7 @@ export function ChatComposer({
     max: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
     // One go is capped by what the cleanup takes, as well as by the message.
     cap: ASK_DICTATION_MAX_LENGTH,
-    clean: tidyDictation ? cleanDictation : KEEP_AS_HEARD,
+    clean: dictationCleanup(tidyDictation, cleanDictation),
     // Words heard for one draft never land in another: a channel switch in
     // place, or a reply or edit opened mid-dictation, drops them.
     target: `${dictationTarget ?? ""}|${contextKind ?? ""}`,

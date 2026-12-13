@@ -3,7 +3,10 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const client = vi.hoisted(() => ({ POST: vi.fn() }));
-vi.mock("./use-frapp-client", () => ({ useFrappClient: () => client }));
+const provided = vi.hoisted(() => ({ yes: true }));
+vi.mock("./use-frapp-client", () => ({
+  useFrappClientIfAny: () => (provided.yes ? client : null),
+}));
 
 import {
   ASK_DICTATION_TIMEOUT_MS,
@@ -34,6 +37,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("useCleanDictation", () => {
+  it("resolves null with nothing to ask, outside the client's provider", async () => {
+    provided.yes = false;
+    try {
+      const { result } = renderHook(() => useCleanDictation());
+      await expect(result.current(SAID)).resolves.toBeNull();
+      expect(client.POST).not.toHaveBeenCalled();
+    } finally {
+      provided.yes = true;
+    }
+  });
+
   it("resolves the cleaned words, sending the raw ones", async () => {
     client.POST.mockResolvedValue(ok("When is chapter Friday?"));
     const { result } = renderHook(() => useCleanDictation());

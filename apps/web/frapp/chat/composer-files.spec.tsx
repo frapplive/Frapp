@@ -14,7 +14,7 @@ import type { GifResult } from "@repo/hooks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
-  COMPOSER_STATES,
+  statesFor,
   composerStateSends,
   composerStateTarget,
   type ComposerState,
@@ -739,7 +739,7 @@ describe("web's composer against the shared composer states", () => {
           : 1,
       );
 
-  it.each(COMPOSER_STATES.map((s) => [s.name, s] as const))(
+  it.each(statesFor("web").map((s) => [s.name, s] as const))(
     "%s",
     async (_name, s) => {
       const { view, handlers } = await drawState(s);
@@ -765,7 +765,7 @@ describe("web's composer against the shared composer states", () => {
       ]);
       expect(
         inDocumentOrder([...box.keys()]).map((node) => box.get(node)),
-      ).toEqual(s.expect.box);
+      ).toEqual(s.expect.box.web);
       expect(button).toHaveAttribute(
         "aria-disabled",
         String(s.expect.send === "off"),
