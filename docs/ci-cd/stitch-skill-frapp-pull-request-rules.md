@@ -45,4 +45,4 @@ Put the lane on the first line of the pull request body, exactly `Lane: Fast`, `
 - Change only what a failing check or a reviewer asks for.
 - Never fix an unrelated failing test inside your pull request. If a check fails on code you did not touch, say so in a comment. If main itself is broken, open one separate pull request with only that fix.
 - `duplicate-detection` is advisory. Do not change code to satisfy it unless your own files are in its report.
-- Reviews run from the console; once the review is `clean` at the current head, checks are green and there is no `parked` label, the session looking after Stitch's pull requests queues it (or the owner merges it). A pull request in the merge queue cannot be pushed to — comment instead of retrying.
+- Reviews run from the console; once the review is `clean` at the current head, or your later pushes make only the changes it asked for, checks are green and there is no `parked` label, the session looking after Stitch's pull requests queues it (or the owner merges it). A pull request in the merge queue cannot be pushed to — comment instead of retrying.
