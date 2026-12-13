@@ -104,6 +104,7 @@ vi.mock("@repo/hooks", () => ({
     id: gif.id,
     provider,
   }),
+  useAutoplayGifs: () => true,
   useGifSearch: () => ({
     results: [
       {

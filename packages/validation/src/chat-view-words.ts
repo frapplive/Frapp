@@ -144,6 +144,8 @@ export const MESSAGE_WORDS = {
   gif: (title: string) => (title ? `GIF: ${title}` : "GIF"),
   /** The mark on a GIF held still (Play GIFs automatically is off). */
   gifBadge: "GIF",
+  /** A still GIF's hint on web, where hover or focus plays it. */
+  gifStillHint: "Plays while hovered or focused",
   playGif: "Plays the GIF",
   pauseGif: "Pauses the GIF",
   /** The GIF's tap, as a screen reader's action on the phone's row. */

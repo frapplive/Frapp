@@ -27,7 +27,6 @@ import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import { reactedByLabel } from "@repo/chat-core/reactors";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
-import { size } from "@repo/theme/tokens";
 import { useMessageAttachments } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
@@ -48,6 +47,7 @@ import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
 import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
+import { MessageGifImage } from "./gif-image";
 import { LinkPreviewCard } from "./link-preview";
 import { FaceHat, NameFlair } from "./flair";
 import { MessageBody } from "./message-body";
@@ -522,7 +522,7 @@ function SentMessageBody({
             onOpen={kit.agenda.onOpen}
           />
         ) : null}
-        {message.gif ? <Gif gif={message.gif} /> : null}
+        {message.gif ? <MessageGifImage gif={message.gif} /> : null}
         <Reactions
           message={message}
           kit={kit}
@@ -668,7 +668,7 @@ export function Words({
         <ForwardedCard
           forwarded={copy}
           facts={forward}
-          gif={(gif) => <Gif gif={gif} />}
+          gif={(gif) => <MessageGifImage gif={gif} />}
         />
       ) : copy && !copy.deleted && !copy.sender_blocked ? (
         <span className="fr:mt-1 fr:block fr:border-l-2 fr:border-line-strong fr:pl-3">
@@ -959,25 +959,6 @@ function ThreadSummary({
       </span>
       {last ? <span>{MESSAGE_WORDS.lastReplyAt(last)}</span> : null}
     </button>
-  );
-}
-
-function Gif({ gif }: { gif: NonNullable<ChatMessage["gif"]> }): ReactNode {
-  // Held to the lone photo's box at its own shape, so the list doesn't jump
-  // as it loads.
-  const scale = Math.min(
-    1,
-    size.photoAlone / Math.max(gif.width, gif.height, 1),
-  );
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- a GIF provider's URL; Next's image optimiser doesn't take animated GIFs.
-    <img
-      src={gif.url}
-      alt={gif.title}
-      width={Math.round(gif.width * scale)}
-      height={Math.round(gif.height * scale)}
-      className="fr:mt-1.5 fr:block fr:rounded-tile"
-    />
   );
 }
 
