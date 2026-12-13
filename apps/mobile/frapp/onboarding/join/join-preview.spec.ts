@@ -130,4 +130,9 @@ describe("joining's paths", () => {
     expect(todayPathFor("/x/join", null)).toBe("/join");
     expect(todayPathFor("/x/welcome", "abc")).toBe("/welcome");
   });
+
+  it("hands founding and the chapter list back to today's wizard and picker (#6562)", () => {
+    expect(todayPathFor("/x/found", null)).toBe("/create-chapter");
+    expect(todayPathFor("/x/chapters", null)).toBe("/chapter-picker");
+  });
 });

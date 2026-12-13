@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import {
   useQuery,
   useMutation,
@@ -284,6 +286,34 @@ export function useCreateChapterLink() {
       queryClient.invalidateQueries({ queryKey: ["invites", chapterId] });
     },
   });
+}
+
+/**
+ * The founder's own copy of the chapter link, for Bring them in (Cutover 4.4,
+ * #6562), both apps alike. A chapter that has just opened has no chapter
+ * link yet, and only an officer makes one, which the founder is: so the
+ * first time the copy comes back empty, it makes the chapter's link for its
+ * default role, and the copy follows (the write refreshes every invite
+ * read). Each app builds the join address from `token` itself.
+ */
+export function useFounderChapterLink(enabled: boolean): {
+  token: string | null;
+  state: "ready" | "waiting" | "failed";
+} {
+  const mine = useMyChapterLinkShare({ enabled });
+  const make = useCreateChapterLink();
+  const asked = useRef(false);
+  const missing = enabled && mine.isSuccess && mine.data === null;
+  const { mutate } = make;
+  useEffect(() => {
+    if (!missing || asked.current) return;
+    asked.current = true;
+    mutate(undefined);
+  }, [missing, mutate]);
+  const token = mine.data?.token ?? null;
+  if (token) return { token, state: "ready" };
+  if (mine.isError || make.isError) return { token: null, state: "failed" };
+  return { token: null, state: "waiting" };
 }
 
 /**

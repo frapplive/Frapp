@@ -129,6 +129,11 @@ describe("the phone's join with no invite in hand", () => {
     draw();
     expect(router.replace).toHaveBeenCalledWith("/sign-in");
   });
+  it("Start a chapter opens the founder's house in the new Frapp (#6562)", async () => {
+    draw();
+    await press.press(JOIN_WORDS.startChapter);
+    expect(router.push).toHaveBeenCalledWith("/x/found");
+  });
   it("Start a council sits beside Start a chapter (#5933)", async () => {
     draw();
     await press.press(START_COUNCIL_ENTRY.action);

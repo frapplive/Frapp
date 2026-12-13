@@ -15,6 +15,8 @@ import {
   LINK_ARRIVAL_VALUE,
 } from "@/lib/links/link-arrival";
 import {
+  DELIBERATE_NEW_FRAPP_PATHS,
+  FOUND_FLOW_PATH,
   JOIN_FLOW_PATH,
   WELCOME_FLOW_PATH,
   isJoinFlowPath,
@@ -64,6 +66,9 @@ const DELIBERATE_AUTH_ROUTES = [
   "/create-chapter",
   // An invite to another chapter, for a member who has one (#4341).
   "/join-another",
+  // The new Frapp's founding and its chapter list (Cutover 4.4, #6562), on
+  // the same terms as the two above.
+  ...DELIBERATE_NEW_FRAPP_PATHS,
 ];
 
 export default function AuthLayout() {
@@ -110,9 +115,15 @@ export default function AuthLayout() {
   }
 
   // A member who hasn't accepted the current Terms (#2302). The wizard is
-  // spared because it carries its own checkbox; nothing else in this group is.
+  // spared because it carries its own checkbox, and the new Frapp's founding
+  // because Open <chapter> is the acceptance (the line under it says so);
+  // nothing else in this group is.
   if (destination === "terms") {
-    if (pathname === "/terms" || pathname === "/create-chapter") {
+    if (
+      pathname === "/terms" ||
+      pathname === "/create-chapter" ||
+      pathname === FOUND_FLOW_PATH
+    ) {
       return <Stack screenOptions={{ headerShown: false }} />;
     }
     return <Redirect href="/terms" />;

@@ -1,0 +1,184 @@
+import { useMemo, useState } from "react";
+import { Share, StyleSheet, Text, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import {
+  houseInputFrom,
+  useFounderChapterLink,
+  type House as HouseRead,
+} from "@repo/hooks";
+import { foundingShareText } from "@repo/hooks/founding";
+import { FOUND_WORDS } from "@repo/validation";
+import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { color, radius, size, space, text } from "../../theme";
+import { Button } from "../../ui/button";
+import { Field, TextField } from "../../ui/field";
+import { Sheet } from "../../ui/sheet";
+import { toast } from "../../ui/toast";
+import { House } from "../house";
+import { PanelLine } from "../join/join-frame";
+
+/** The preview card's house is drawn at this share of the sheet's width. */
+const PREVIEW_HOUSE_SHARE = 0.6;
+
+/**
+ * The founder's link as an address, or null: `useFounderChapterLink` gives
+ * the founder's own copy of the chapter link (making it, once, when the new
+ * chapter has none), and `webJoinUrl` writes it on the web app's origin. A
+ * build whose origin can't carry a link (a public `http:` one) is a link
+ * that failed, said under the buttons, never a screen that throws.
+ */
+function useFounderLinkUrl(enabled: boolean): {
+  url: string | null;
+  failed: boolean;
+} {
+  const link = useFounderChapterLink(enabled);
+  const url = useMemo(() => {
+    if (!link.token) return null;
+    try {
+      return webJoinUrl(link.token);
+    } catch {
+      return null;
+    }
+  }, [link.token]);
+  return {
+    url,
+    failed: link.state === "failed" || (link.token !== null && url === null),
+  };
+}
+
+/**
+ * Bring them in, on the phone (`mf3`): a sheet over the dimmed house with a
+ * preview of what the link shows (the house, "Marcus saved you a seat at
+ * Northfield"), the message already written, and Share the link. The phone's
+ * own share sheet carries it to GroupMe, Messages, Instagram or wherever the
+ * chapter talks, so one button stands where the board names GroupMe; Copy
+ * the link is beside it. A link that went out leads on to watching them
+ * move in (`onShared`); a copied one counts too (`onCopied`), so closing the
+ * sheet after it goes there as well, as web's More ways to share does.
+ */
+export function ShareSheet({
+  open,
+  name,
+  founder,
+  house,
+  mark,
+  logoUrl,
+  onClose,
+  onShared,
+  onCopied,
+}: {
+  open: boolean;
+  name: string;
+  /** The founder's own name, for "Marcus saved you a seat". */
+  founder: string | null;
+  house: HouseRead | undefined;
+  /** The gable's chapter (`foundingMarkChapter`); `name` is the words'. */
+  mark: { name: string; branding: Record<string, unknown> };
+  logoUrl: string | null;
+  onClose: () => void;
+  onShared: () => void;
+  /** The link went to the clipboard: it's out, so closing leads on. */
+  onCopied: () => void;
+}) {
+  const [message, setMessage] = useState<string>(FOUND_WORDS.message);
+  const [sharing, setSharing] = useState(false);
+  const [cardWidth, setCardWidth] = useState(0);
+  const link = useFounderLinkUrl(open);
+
+  const share = async () => {
+    if (!link.url || sharing) return;
+    setSharing(true);
+    try {
+      const result = await Share.share({
+        message: foundingShareText(message, link.url),
+      });
+      // iOS says when the sheet was closed without sending; Android always
+      // answers shared, which is as much as it knows.
+      if (result.action !== Share.dismissedAction) onShared();
+    } catch {
+      toast({ line: FOUND_WORDS.shareFailed });
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const copy = () => {
+    if (!link.url) return;
+    Clipboard.setStringAsync(link.url).then(
+      () => {
+        toast({ line: FOUND_WORDS.copied });
+        onCopied();
+      },
+      () => toast({ line: FOUND_WORDS.shareFailed }),
+    );
+  };
+
+  const unready = link.url ? null : FOUND_WORDS.noLink;
+  return (
+    <Sheet open={open} onClose={onClose} label={FOUND_WORDS.shareTitle}>
+      <View style={styles.content}>
+        <Text style={styles.title} accessibilityRole="header">
+          {FOUND_WORDS.shareTitle}
+        </Text>
+        <View
+          style={styles.card}
+          onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}
+        >
+          <View style={styles.cardHouse}>
+            <House
+              input={house ? houseInputFrom(house) : null}
+              state={house ? "lit" : "blueprint"}
+              width={cardWidth * PREVIEW_HOUSE_SHARE}
+              chapter={{ ...mark, logoUrl }}
+            />
+          </View>
+          <View style={styles.cardWords}>
+            <Text style={styles.cardTitle} numberOfLines={2}>
+              {FOUND_WORDS.previewTitle(founder, name)}
+            </Text>
+            <Text style={styles.cardLine}>{FOUND_WORDS.previewLine}</Text>
+          </View>
+        </View>
+        <Field label={FOUND_WORDS.messageLabel}>
+          <TextField value={message} onChangeText={setMessage} />
+        </Field>
+        {link.failed && !link.url ? (
+          <PanelLine tone="bad">{FOUND_WORDS.linkFailed}</PanelLine>
+        ) : null}
+        <Button
+          wide
+          variant="main"
+          label={FOUND_WORDS.share}
+          unmet={unready}
+          pending={sharing}
+          onPress={() => void share()}
+        />
+        <Button wide label={FOUND_WORDS.copy} unmet={unready} onPress={copy} />
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    gap: space[4],
+    paddingHorizontal: size.screenInset,
+    paddingTop: space[2],
+  },
+  title: { ...text("heading", "semibold"), color: color.text },
+  card: {
+    overflow: "hidden",
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.pane,
+  },
+  cardHouse: {
+    alignItems: "center",
+    paddingTop: space[4],
+    backgroundColor: color.ground,
+  },
+  cardWords: { gap: space[1], padding: size.panePad },
+  cardTitle: { ...text("body", "semibold"), color: color.text },
+  cardLine: { ...text("meta"), color: color.textMuted },
+});

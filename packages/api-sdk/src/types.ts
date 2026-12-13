@@ -19624,7 +19624,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The chapter, created and configured. */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `chapter.already_on_frapp`: a chapter on Frapp already links `directory_id`, so a second copy is refused (#6562). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

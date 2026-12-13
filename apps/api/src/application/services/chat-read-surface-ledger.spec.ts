@@ -655,7 +655,10 @@ const DIRECT_READ_LEDGER: Record<string, Entry & { creates: number }> = {
       why: "Dropped by 20261117174649 (#4839): its `users` subselect never matched, and no client reads the table, so it is default-deny and only the API reads it, as service_role. When it existed it was select-own only: the caller's own preferences.",
     },
   'realtime.messages realtime_messages_scoped_select': {
-    creates: 2,
+    // The third create (20261213172443_house_change_ping, #6562) re-creates
+    // it whole with one arm more: `house:<chapter>`, a contentless
+    // "members changed" ping, read by that chapter's members as `events:` is.
+    creates: 3,
     status: 'open',
     issues: [2725],
     why: "Authorizes Broadcast and Presence on `chat:channel:<id>`. Neither carries message content, and no client renders chat-topic presence (the push worker reads it). The one thing drawn is the typing indicator, which names the typist from that `userId` (#4325), and both clients drop a blocked member's `typing` from it (`visibleTypingUsers`, #2496). Open because that rule trusts the payload's client-written `userId`, which the insert policy does not check: a modified client can put another id in it, and so another member's name on the line (#2725).",

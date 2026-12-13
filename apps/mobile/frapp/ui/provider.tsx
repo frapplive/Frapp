@@ -136,3 +136,21 @@ export function useUi(): Ui {
 export function useAccent(): ChapterAccentRoles {
   return useContext(UiContext).accent;
 }
+
+/**
+ * Draws `children` in another colour than the chapter's: a colour being
+ * picked before it is saved, as the founder's colour step repaints the
+ * house's mark at once (Cutover 4.4, #6562). Everything else the provider
+ * hands down stays as it is.
+ */
+export function AccentPreview({
+  accent,
+  children,
+}: {
+  accent: ChapterAccentRoles;
+  children: ReactNode;
+}) {
+  const ui = useUi();
+  const value = useMemo<Ui>(() => ({ ...ui, accent }), [ui, accent]);
+  return <UiContext value={value}>{children}</UiContext>;
+}
