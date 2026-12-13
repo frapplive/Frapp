@@ -110,6 +110,24 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
+vi.mock("../ask/ask-in-channel", () => ({
+  useChannelAsk: () => ({
+    access: "no",
+    send: null,
+    busy: false,
+    store: null,
+    dismiss: () => undefined,
+  }),
+  ChannelAskStage: ({ children }: { children: unknown }) => children,
+  AskPlacement: ({ children }: { children: unknown }) => children,
+  AskTurnsUnder: () => null,
+}));
+// What the post wiring is handed, and hands back (#7370).
+const askWire = vi.hoisted(() => ({
+  setTarget: null as ((target: unknown) => void) | null,
+  askPost: null as object | null,
+  cancel: vi.fn(),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -134,6 +152,20 @@ vi.mock("@repo/hooks", async () => {
       "@repo/validation",
     );
   return {
+    ASK_TURNS_ABOVE_ALL: "",
+    // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
+    useAskPostStage: () => ({
+      turnId: null,
+      turn: null,
+      flow: { stage: "idle", restricted: [], changed: false, error: null },
+      posted: 0,
+      stage: () => undefined,
+      cancel: () => undefined,
+    }),
+    useAskPostInComposer: (input: { setTarget: (target: unknown) => void }) => {
+      askWire.setTarget = input.setTarget;
+      return { askPost: askWire.askPost, cancel: askWire.cancel };
+    },
     ...names,
     ...hide,
     ...naming,
@@ -385,6 +417,7 @@ import {
   CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
   CONTROL_WORDS,
+  ASK_POST_COPY,
   CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
@@ -1856,6 +1889,44 @@ describe("a channel on the phone", () => {
       };
       await act(async () => state.rerender());
       expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+  });
+
+  describe("an answer waiting to be posted here (#7370)", () => {
+    afterEach(() => {
+      askWire.askPost = null;
+      askWire.cancel.mockReset();
+    });
+
+    it("waits in the composer's strip, Send posts it, and its remove gives it up", async () => {
+      const post = vi.fn();
+      askWire.askPost = {
+        lines: ["Not everyone here can open: Cabinet."],
+        warned: true,
+        posting: false,
+        post,
+      };
+      await draw();
+      await act(async () =>
+        askWire.setTarget!({
+          kind: "ask",
+          turnId: "t1",
+          question: "when is formal",
+          text: "Formal is Saturday.",
+        }),
+      );
+      const said = screenText(tree!);
+      expect(said).toContain("Formal is Saturday.");
+      expect(said).toContain("Not everyone here can open: Cabinet.");
+      const send = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "send-button",
+      );
+      expect(send.props.accessibilityLabel).toBe(ASK_POST_COPY.post_anyway);
+      await act(async () => send.props.onPress());
+      expect(post).toHaveBeenCalledOnce();
+      await press(ASK_POST_COPY.cancel);
+      expect(askWire.cancel).toHaveBeenCalledOnce();
     });
   });
 

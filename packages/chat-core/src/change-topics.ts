@@ -38,11 +38,15 @@ export const CHANGE_EVENT = "change";
  *   notifications    → `users.id`   (NOT `supabase_auth_id`)
  *   events           → `chapters.id`
  *   event_attendance → `events.id`
+ *   members          → `chapters.id`, on `house:` because its one listener is
+ *                      the house of rooms (Cutover 4.4, #6562); the topic
+ *                      names what it carries, a changed house, not the table
  */
 export const CHANGE_TOPIC_BUILDERS = {
   notifications: (scopeId: string) => `notif:${scopeId}`,
   events: (scopeId: string) => `events:${scopeId}`,
   event_attendance: (scopeId: string) => `attendance:${scopeId}`,
+  members: (scopeId: string) => `house:${scopeId}`,
 } as const;
 
 export type ChangeTable = keyof typeof CHANGE_TOPIC_BUILDERS;

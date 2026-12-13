@@ -104,4 +104,52 @@ describe("channelRowActions", () => {
       officer: ["edit", "arrange", "delete"],
     });
   });
+
+  describe("the new look's sidebar (#7833)", () => {
+    const NEW_LOOK = {
+      copyLink: true,
+      edit: true,
+      details: true,
+      newChannel: true,
+    };
+
+    it("gives a member Channel details and no officer rows", () => {
+      expect(channelRowActions(input({ surface: NEW_LOOK }))).toEqual({
+        member: ["toggle-pin", "notifications", "details", "copy-link"],
+        officer: [],
+      });
+    });
+
+    it("gives an officer Edit channel in its place, then New channel here", () => {
+      expect(
+        channelRowActions(input({ surface: NEW_LOOK, permissions: ["*"] })),
+      ).toEqual({
+        member: ["toggle-pin", "notifications", "copy-link"],
+        officer: ["edit", "new-channel", "delete"],
+      });
+    });
+
+    it("offers New channel here only to who may also make one, as the + is", () => {
+      expect(
+        channelRowActions(
+          input({ surface: NEW_LOOK, permissions: ["channels:manage"] }),
+        ).officer,
+      ).toEqual(["edit", "delete"]);
+    });
+
+    it("keeps Channel details for an officer on the audit log, which they can't edit here", () => {
+      expect(
+        channelRowActions(
+          input({
+            surface: NEW_LOOK,
+            permissions: ["*"],
+            channel: { type: "PUBLIC", name: "chapter-audit" },
+          }),
+        ),
+      ).toEqual({
+        member: ["toggle-pin", "notifications", "details", "copy-link"],
+        officer: [],
+      });
+    });
+  });
 });

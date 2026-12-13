@@ -20,6 +20,12 @@ export interface ChapterDirectoryResult {
    */
   default_colors: { accent?: string } | null;
   website: string | null;
+  /**
+   * Whether a chapter on Frapp already links this row (#6562): Find your
+   * chapter marks it "already on Frapp" and leads to joining, so nobody
+   * founds a second copy. Optional for an API that predates it.
+   */
+  on_frapp?: boolean;
 }
 
 /** Minimum query length before we hit the directory endpoint. */

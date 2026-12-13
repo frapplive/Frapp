@@ -8,6 +8,7 @@ import type { MessageActions } from "@repo/chat-core/message-actions";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  ASK_COPY,
   COMPOSER_WORDS,
   CONTROL_WORDS,
   jpegWithExif,
@@ -796,9 +797,19 @@ describe("the composer", () => {
 describe("what a send holds back", () => {
   it("holds today's slash commands and questions for Frapp, and lets everything else through", () => {
     expect(heldReason("/poll Lunch?")).toBe(COMPOSER_WORDS.notHereYet);
-    expect(heldReason("@Frapp when is dues day?")).toBe(
-      COMPOSER_WORDS.notHereYet,
+    // Where there is nowhere to draw the answer (#7370): told where to ask,
+    // held while Ask isn't known, ordinary words without it.
+    expect(heldReason("@Frapp when is dues day?", "yes")).toBe(
+      ASK_COPY.not_in_reply,
     );
+    expect(heldReason("@Frapp when is dues day?", "unknown")).toBe(
+      ASK_COPY.ask_unknown,
+    );
+    expect(heldReason("@Frapp when is dues day?", "no")).toBeNull();
+    // A channel's composer reads the question itself.
+    expect(
+      heldReason("@Frapp when is dues day?", "yes", [], true),
+    ).toBeNull();
     expect(heldReason("tailgate starts at 11")).toBeNull();
     expect(heldReason("/notacommand hello")).toBeNull();
     expect(heldReason("and/or")).toBeNull();

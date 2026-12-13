@@ -82,6 +82,7 @@ export * from "./check-in-link";
 export * from "./check-in-window";
 export * from "./check-in-zone-copy";
 // The request headers the SDK sets and the API reads (time zone, client version).
+export * from "./choose-chapter-words";
 export * from "./client-headers";
 // What already tracks each Coming up date: its event and its tasks (#5672).
 export * from "./coming-up-tracking";
@@ -170,6 +171,7 @@ export {
 // The bounds a client or a schema here reads. The API-only ones are in
 // `apps/api/src/domain/constants/field-limits.ts` (#3268).
 export * from "./field-limits";
+export * from "./found-words";
 export * from "./frapp-link";
 // The fraternal order: one comparator for the Directory, the house and the
 // invite card (#6529, #6560). See ./fraternal-order.
@@ -192,6 +194,7 @@ export * from "./invite-paste";
 export * from "./invite-token";
 // The join flow's words, web and the phone (Cutover 4.2, #6560).
 export * from "./join-words";
+// Which chapter to open, web and the phone (Cutover 4.4, #6562).
 export * from "./last-year";
 export * from "./legal";
 // The words and date labels the minutes screens share on web and mobile.

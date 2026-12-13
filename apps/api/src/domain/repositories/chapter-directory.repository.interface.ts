@@ -20,6 +20,14 @@ export type ChapterDirectorySearchResult = Pick<
   | 'website'
 >;
 
+/**
+ * A search row as the endpoint answers it: whether a chapter on Frapp already
+ * links the row (#6562), so nobody founds a second copy.
+ */
+export type ChapterDirectorySearchRow = ChapterDirectorySearchResult & {
+  on_frapp: boolean;
+};
+
 /** A backfill candidate raised by onboarding; the table fills the rest. */
 export type NewChapterDirectoryRequest = Pick<
   ChapterDirectoryRequest,
@@ -59,4 +67,11 @@ export interface IChapterDirectoryRepository {
    * chapter has been renamed since (#3372).
    */
   findOrgNameById(id: string): Promise<string | null>;
+  /**
+   * Which of these directory rows a chapter on Frapp already links
+   * (`chapters.directory_id`), so Find your chapter can say a chapter is
+   * already here and onboarding can refuse a second copy (Cutover 4.4,
+   * #6562). Answers row ids only: never which chapter, its name or its size.
+   */
+  findLinkedIds(ids: readonly string[]): Promise<Set<string>>;
 }

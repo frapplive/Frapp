@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { usePathname, useRouter } from "expo-router";
 import {
+  CHOOSE_CHAPTER_PATH,
+  FOUND_FLOW_PATH,
   isJoinFlowPath,
   JOIN_FLOW_PATH,
 } from "@/frapp/onboarding/join/join-paths";
@@ -16,7 +18,10 @@ import { useAuthGateDestination } from "./use-auth-gate";
  * accepted the current Terms could keep posting (#2302).
  *
  * The Terms prompt spares `/create-chapter`, which carries its own checkbox
- * and records the acceptance when it submits.
+ * and records the acceptance when it submits, and the new Frapp's founding
+ * (`/x/found`, Cutover 4.4, #6562), whose Open <chapter> does the same. Both
+ * flip the membership count mid-flow, so join spares them too, and the new
+ * Frapp's chapter list (`/x/chapters`) beside today's picker.
  *
  * The new Frapp's joining (`/x/join`, `/x/welcome`; Cutover 4.2, #6560) is
  * where a previewer joins and is welcomed, so it counts as join and welcome:
@@ -33,7 +38,9 @@ export function useOnboardingRedirect(): void {
       pathname !== "/join" &&
       pathname !== JOIN_FLOW_PATH &&
       pathname !== "/create-chapter" &&
-      pathname !== "/chapter-picker"
+      pathname !== FOUND_FLOW_PATH &&
+      pathname !== "/chapter-picker" &&
+      pathname !== CHOOSE_CHAPTER_PATH
     ) {
       router.replace("/join");
       return;
@@ -41,7 +48,8 @@ export function useOnboardingRedirect(): void {
     if (
       destination === "terms" &&
       pathname !== "/terms" &&
-      pathname !== "/create-chapter"
+      pathname !== "/create-chapter" &&
+      pathname !== FOUND_FLOW_PATH
     ) {
       router.replace("/terms");
       return;
