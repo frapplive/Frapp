@@ -21,7 +21,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 | 7 | [Forms](#7-forms) | A pure draft-and-check model, held in screen state; no form library | Not yet (step 6) |
 | 8 | [Client state](#8-client-state) | Server state in Query, UI state local, navigable state in the URL | Not yet (step 6) |
 | 9 | [File layout and naming](#9-file-layout-and-naming) | kebab-case, named exports, no barrels in apps | `package-barrels.test.mjs`; the rest not yet (step 2) |
-| 10 | [Tests](#10-tests) | A spec beside its source, mocked at the edge you own | CI's test jobs; integration suite in CI not yet (step 7) |
+| 10 | [Tests](#10-tests) | A spec beside its source (except `apps/mobile/app/`, where specs live under `lib/` or `components/`), mocked at the edge you own | CI's test jobs (`apps/mobile/lib/routes.spec.ts` bans tests under `apps/mobile/app/`); integration suite in CI not yet (step 7) |
 | 11 | [Background jobs](#11-background-jobs) | `@ReportedCron` plus database row claims | `reported-cron.decorator.spec.ts` |
 | 12 | [Logging and tracing](#12-logging-and-tracing) | Nest `Logger`; `reportCaughtFailure` for caught failures | Not yet (`no-console`, step 2) |
 
@@ -67,7 +67,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 5. Input validation and DTOs
 
-**Rule.** Request input is validated by class-validator DTOs under the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`; [`validation-pipe.options.ts`](../apps/api/src/interface/pipes/validation-pipe.options.ts)). The OpenAPI contract and the SDK are generated from those DTOs. A limit both the API and a client enforce lives once, in `@repo/validation`, and the DTO imports it. Zod schemas in `@repo/validation` are for clients only: a curl request never runs them, so a rule that matters on the server must be on the DTO.
+**Rule.** Request input is validated by class-validator DTOs under the global `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`; [`validation-pipe.options.ts`](../apps/api/src/interface/pipes/validation-pipe.options.ts)). The OpenAPI contract and the SDK are generated from those DTOs. `@repo/validation` owns shared limits, client gates, and non-form validation helpers (and any remaining shared Zod schemas live there, never as a substitute for server DTO enforcement: a curl request never runs them, so a rule that matters on the server must be on the DTO). Interactive client forms use pure draft-and-check models with zero Zod in app code ([§ 7](#7-forms)).
 
 **Today.** 93 DTO files; 82 import class-validator, and the other 11 are response or shape DTOs (`chapter-response.dto.ts`, `health.dto.ts`, `api-error.dto.ts`, …) that carry `@ApiProperty` and validate nothing, because nothing is sent in them. 63 import from `@repo/validation`. Most Zod in the API describes model tool and output schemas (Ask, Act and the AI gateway). Four services also check a value against a shared `@repo/validation` Zod schema (`tenant.service.ts:55`, `meeting.service.ts:1729`, `meeting-draft.service.ts`, `custom-field-provisioning.ts:122`); under the owner's answer those checks move onto the DTO, keeping each refusal, in step 5.
 
@@ -87,7 +87,7 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 7. Forms
 
-**Rule.** A form's rules live in a pure draft-and-check model in a shared package (`packages/chat-core/src/event-form.ts`, `task-form.ts` and `poll-draft.ts` are the precedent), so web and phone check the same way and the rules are unit-tested without a renderer. The screen holds the draft in its own state and submits through a hook mutation. No form library (react-hook-form, Formik or the like), and no `validateX()` helper written in an app folder.
+**Rule.** A form's rules live in a pure draft-and-check model in a shared package (`packages/chat-core/src/event-form.ts`, `task-form.ts` and `poll-draft.ts` are the precedent), importing shared limits and non-form validation helpers from `@repo/validation` ([§ 5](#5-input-validation-and-dtos)), so web and phone check the same way and the rules are unit-tested without a renderer. The screen holds the draft in its own state and submits through a hook mutation. No form library (react-hook-form, Formik or the like), no Zod in app code, and no `validateX()` helper written in an app folder.
 
 **Today.** react-hook-form: 0 files. Zod in app code: 0. Hand-written `validateX()` in the new tree: 0 (3 in legacy).
 
@@ -97,13 +97,13 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 8. Client state
 
-**Rule.** Server state lives in TanStack Query and nowhere else. UI state lives in the component, or in a context for a subtree. Navigable state (a tab, a filter, a selected row) lives in the URL or the route params, so it survives a reload and a share. Device-saved preferences use `localStorage` on web and AsyncStorage on the phone. SecureStore holds secrets only (tokens, keys), never a preference.
+**Rule.** Server state lives in TanStack Query and nowhere else. UI state lives in the component, or in a context for a subtree. Navigable state (a tab, a filter, a selected row) lives in the URL or the route params, so it survives a reload and a share. Device-saved preferences use `localStorage` on web and AsyncStorage on the phone. SecureStore holds auth secrets (tokens, keys) and the owner-approved encrypted `/v1/users/me` first-paint profile cache (`frapp.firstpaint.me` in [`apps/mobile/lib/launch/first-paint-cache.ts`](../apps/mobile/lib/launch/first-paint-cache.ts), approved on 2026-11-20 in #5768; [`spec/ui/resilience/caching.md`](ui/resilience/caching.md#cache-layers)), never a UI preference.
 
-**Today.** `createContext` in the new tree: 22 files; `useSyncExternalStore` module stores: 11 (a store module that outlives one screen, such as a draft or a dismissal, is UI state held outside React, and is allowed). zustand: legacy only, two web stores the new tree reaches through the fence's plumbing list (`apps/web/lib/stores/chapter-store.ts` and `role-preview-store.ts`). SecureStore in the new tree: 1, and it is a UI preference (`apps/mobile/frapp/shape.ts:26`), which this rule refuses.
+**Today.** `createContext` in the new tree: 22 files; `useSyncExternalStore` module stores: 11 (a store module that outlives one screen, such as a draft or a dismissal, is UI state held outside React, and is allowed). zustand: legacy only, two web stores the new tree reaches through the fence's plumbing list (`apps/web/lib/stores/chapter-store.ts` and `role-preview-store.ts`). SecureStore in the new tree: 1, and it is a UI preference (`apps/mobile/frapp/shape.ts:26`), which this rule refuses. Outside the new tree, [`apps/mobile/lib/launch/first-paint-cache.ts`](../apps/mobile/lib/launch/first-paint-cache.ts) persists `frapp.firstpaint.me` through the session's SecureStore adapter as the approved encrypted profile cache.
 
-**Source.** TanStack Query's "Does this replace client state?" (Query is the server-state store); Expo's SecureStore docs (for sensitive values, with a size limit).
+**Source.** TanStack Query's "Does this replace client state?" (Query is the server-state store); Expo's SecureStore docs (for sensitive values, with a size limit); [`spec/ui/resilience/caching.md`](ui/resilience/caching.md#cache-layers) (owner approval for `frapp.firstpaint.me`, 2026-11-20, #5768).
 
-**Enforced by.** Not yet: a lint rule that allows `expo-secure-store` only in the phone's auth modules, and the move of `shape.ts` to AsyncStorage (step 6).
+**Enforced by.** Not yet: a lint rule that allows `expo-secure-store` (and the session's SecureStore adapter) only in the phone's auth modules and the approved `frapp.firstpaint.me` profile cache (`apps/mobile/lib/launch/first-paint-cache.ts`), and the move of `shape.ts` to AsyncStorage (step 6).
 
 ### 9. File layout and naming
 
@@ -117,13 +117,13 @@ Each concern says what the code does today, counted by `npm run count:convention
 
 ### 10. Tests
 
-**Rule.** A unit test is a `.spec.ts(x)` file beside its source: vitest in every workspace except the API, which uses Jest. Test behaviour at the edge you own: a new-tree screen mocks `@repo/hooks` and uses the shared fixtures; a service mocks its repositories; a repository gets a tenant-scope spec. A test that needs the real database runs against local Supabase and must run in CI, or it proves nothing on a pull request. Never skip, disable or quarantine a test to get green.
+**Rule.** A unit test is a `.spec.ts(x)` file beside its source: vitest in every workspace except the API, which uses Jest. One exception: `apps/mobile/app/` must hold no `.spec` or `.test` files because Expo Router bundles everything under `app/` as a route module and [`apps/mobile/lib/routes.spec.ts`](../apps/mobile/lib/routes.spec.ts) fails CI when tests sit there; place mobile screen specs under `apps/mobile/lib/` or `apps/mobile/components/` instead ([`docs/mobile/testing.md` § Gotchas](../docs/mobile/testing.md#gotchas)). Test behaviour at the edge you own: a new-tree screen mocks `@repo/hooks` and uses the shared fixtures; a service mocks its repositories; a repository gets a tenant-scope spec. A test that needs the real database runs against local Supabase and must run in CI, or it proves nothing on a pull request. Never skip, disable or quarantine a test to get green.
 
 **Today.** Spec files: 289 in the new tree, 701 in the API, 641 in packages. The API's live-database suite (`apps/api/test/integration`, `npm run test:integration -w apps/api`) runs in no CI workflow.
 
 **Source.** Vitest's and Testing Library's docs; NestJS's "Testing" docs.
 
-**Enforced by.** CI's lint, type and test jobs ([`testing`](../.claude/skills/testing/SKILL.md) skill has the commands and the parity checklist); `tenant-scope-coverage.spec.ts`. Not yet: a CI job for the integration suite (step 7). Writing tests: [`docs/guides/testing.md`](../docs/guides/testing.md).
+**Enforced by.** CI's lint, type and test jobs ([`testing`](../.claude/skills/testing/SKILL.md) skill has the commands and the parity checklist); `tenant-scope-coverage.spec.ts`; [`apps/mobile/lib/routes.spec.ts`](../apps/mobile/lib/routes.spec.ts). Not yet: a CI job for the integration suite (step 7). Writing tests: [`docs/guides/testing.md`](../docs/guides/testing.md).
 
 ### 11. Background jobs
 
@@ -188,7 +188,7 @@ These habits exist in the code and are not the standard. Each is fixed in a conv
 ## Input handling
 
 - **Numeric input change handlers guard-parse.** Replace `+e.target.value` with a check that the parsed value is a finite number (`Number.isFinite(parsed)`) before calling the setter. On invalid intermediate state, preserve the previous value rather than storing `NaN`. This applies to every numeric form field — dues amounts (active / new-member / alumni), installment counts, grace days, late-fee cents, scholarship-pool cents, workflow thresholds, poll-option counts, and any slash-command argument that takes a number.
-- **Validation schemas reject `NaN` and negative amounts** for any cents column (`active_amount_cents`, `late_fee_cents`, …). On the API that is the DTO's `@IsInt()` with `@Min(0)`, which is the enforcement ([§ 5](#5-input-validation-and-dtos)); a client schema in `@repo/validation` uses `z.number().int().nonnegative()` rather than `z.number()`, so the form rejects the same input before it is sent.
+- **Validation rejects `NaN` and negative amounts** for any cents column (`active_amount_cents`, `late_fee_cents`, …). On the API that is the DTO's `@IsInt()` with `@Min(0)`, which is the enforcement ([§ 5](#5-input-validation-and-dtos)); on the client, the form's pure draft-and-check model ([§ 7](#7-forms)) enforces finite non-negative integer guards against shared limits from `@repo/validation` (`Number.isInteger(n) && n >= 0`) so invalid input is rejected before submission without client Zod form schemas.
 - **Renderers that divide guard the denominator.** Progress bars, completion percentages, and similar widgets compute `denominator > 0 ? numerator / denominator : 0` before producing CSS or display values. A check-in progress bar of the form `checkedIds.size / attendees.length` with no zero guard is the canonical anti-pattern.
 - **`find` / `first` lookups treat `undefined` as a real state.** Components reading `EVENTS_SEED.find(...)`, `messages.find(...)`, etc. render an explicit fallback UI (empty state, "no upcoming events", "no matching item") when the result is `undefined` rather than dereferencing properties on it. This covers jump-to-reply, mention previews, and pinned-message popovers where the target may have been deleted or not yet loaded.
 
