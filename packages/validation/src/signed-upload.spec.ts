@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MISSING_SIGNED_UPLOAD,
   readPreviewUpload,
+  readResumableUpload,
   readSignedUpload,
 } from "./signed-upload";
 
@@ -84,5 +85,23 @@ describe("readPreviewUpload", () => {
     expect(
       readPreviewUpload({ preview_upload_url: "", preview_storage_path: "x" }),
     ).toBeNull();
+  });
+});
+
+describe("readResumableUpload", () => {
+  it("reads a chat video's resumable target", () => {
+    expect(
+      readResumableUpload({
+        upload_url: "https://storage.example/put?token=t",
+        storage_path: "chapters/c/chat/ch/m/clip.mp4",
+        resumable: { bucket: "chat", path: "chapters/c/chat/ch/m/clip.mp4", token: "t" },
+      }),
+    ).toEqual({ bucket: "chat", path: "chapters/c/chat/ch/m/clip.mp4", token: "t" });
+  });
+
+  it("answers null for a ticket without one or with a blank field", () => {
+    expect(readResumableUpload({ upload_url: "u", storage_path: "p" })).toBeNull();
+    expect(readResumableUpload(null)).toBeNull();
+    expect(readResumableUpload({ resumable: { bucket: "chat", path: "p", token: "" } })).toBeNull();
   });
 });

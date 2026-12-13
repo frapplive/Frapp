@@ -2,7 +2,8 @@
 
 import type { CSSProperties } from "react";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
-import type { AttachmentPhoto } from "@repo/chat-core/types";
+import type { AttachmentPhoto, AttachmentVideo } from "@repo/chat-core/types";
+import { isPlayableVideo } from "@repo/chat-core/attachments";
 import { formatBytes } from "@repo/formatting";
 import { AttachGlyph } from "./chat-glyphs";
 import {
@@ -14,6 +15,8 @@ import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
 import { thumbhashPlaceholderUrl } from "@/lib/chat/photo-preview";
 import { blurStyle, storedSize, usePhotoSource } from "@/lib/photo-image";
+import { formatTimer } from "@repo/formatting";
+import { MessageVideo, VideoMarks } from "./message-video";
 
 interface MessageAttachmentsProps {
   channelId: string;
@@ -40,6 +43,12 @@ interface MessageAttachmentsProps {
    * pending state is the one-line "Loading attachment…" it always was.
    */
   photos?: readonly AttachmentPhoto[];
+  /**
+   * `message.attachment_videos` (#3478): each video's size, blur and length,
+   * so the pending state reserves its box as it does a photo's. A video is
+   * never in `photos`.
+   */
+  videos?: readonly AttachmentVideo[];
 }
 
 /**
@@ -87,6 +96,7 @@ export function MessageAttachments({
   count,
   confirmed = true,
   photos,
+  videos = [],
 }: MessageAttachmentsProps) {
   const query = useMessageAttachments(
     channelId,
@@ -105,11 +115,12 @@ export function MessageAttachments({
     );
   }
 
-  if (query.isPending && photos && photos.length <= count) {
+  if (query.isPending && photos && photos.length + videos.length <= count) {
     return (
       <PendingAttachments
         photos={photos}
-        files={count - photos.length}
+        videos={videos}
+        files={count - photos.length - videos.length}
         label={
           count === 1 ? "Loading attachment…" : `Loading ${count} attachments…`
         }
@@ -152,12 +163,52 @@ export function MessageAttachments({
     <AttachmentImage attachment={attachment} />
   );
 
+  // A video's length: its row's, else the message's stamp, matched by order
+  // among the message's videos (both lists keep the send order).
+  const videoRows = query.data.filter((row) => isPlayableVideo(row.content_type));
+  const secondsOf = (attachment: MessageAttachment) =>
+    attachment.duration_seconds ??
+    videos[videoRows.indexOf(attachment)]?.seconds ??
+    null;
+
+  const fileRow = (attachment: MessageAttachment) => (
+    <a
+      href={attachment.download_url}
+      target="_blank"
+      rel="noreferrer"
+      download={attachment.filename}
+      className={rowClass}
+    >
+      <AttachGlyph className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <span className="truncate">{attachment.filename}</span>
+      {attachment.byte_size != null ? (
+        <span className="shrink-0 text-muted-foreground">
+          {formatBytes(attachment.byte_size)}
+        </span>
+      ) : null}
+    </a>
+  );
+
   return (
     // `items-start`: each row sizes to its content, as it did in the bubble's
     // column, rather than stretching to the full thread width.
     <ul className={LIST_CLASS}>
       {query.data.map((attachment) => {
         const isImage = imageIds.has(attachment.id);
+        if (isPlayableVideo(attachment.content_type)) {
+          return (
+            <li key={attachment.id}>
+              <MessageVideo
+                attachment={attachment}
+                seconds={secondsOf(attachment)}
+                boxStyle={photoBoxStyle}
+                frameClassName={PHOTO_FRAME_CLASS}
+                onNeedFreshUrl={() => void query.refetch()}
+                fallback={fileRow(attachment)}
+              />
+            </li>
+          );
+        }
         return (
           <li key={attachment.id}>
             {isImage && openViewer ? (
@@ -270,10 +321,12 @@ function photoBoxStyle({
  */
 function PendingAttachments({
   photos,
+  videos,
   files,
   label,
 }: {
   photos: readonly AttachmentPhoto[];
+  videos: readonly AttachmentVideo[];
   files: number;
   label: string;
 }) {
@@ -321,6 +374,27 @@ function PendingAttachments({
             className="text-caption text-muted-foreground"
           >
             Loading photo…
+          </li>
+        );
+      })}
+      {videos.map((video, index) => {
+        const size = storedSize(video.width, video.height);
+        return (
+          <li key={`video-${index}`}>
+            <span
+              data-testid="attachment-video-box"
+              className={cn(PHOTO_FRAME_CLASS, "relative max-w-full bg-surface-1")}
+              style={{
+                ...(size
+                  ? photoBoxStyle(size)
+                  : { aspectRatio: "16 / 9", width: "320px" }),
+                ...blurStyle(thumbhashPlaceholderUrl(video.thumbhash)),
+              }}
+            >
+              <VideoMarks
+                length={video.seconds != null ? formatTimer(video.seconds) : null}
+              />
+            </span>
           </li>
         );
       })}

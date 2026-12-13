@@ -1,14 +1,26 @@
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { readPreviewUpload, readSignedUpload } from "@repo/validation";
+import { blobSource, uploadResumable } from "@repo/hooks/resumable-upload";
+import {
+  readPreviewUpload,
+  readResumableUpload,
+  readSignedUpload,
+} from "@repo/validation";
+import type { PreparedVideo } from "@/frapp/chat/video-prepare";
 import { describeChatPhoto } from "./photo-preview";
 import { putPhotoWithPreview, type PutSignedFile } from "../photo-upload";
 
 /** The upload-URL mint: `useRequestChatUploadUrl().mutateAsync`. */
 export type MintChatUpload = (input: {
   id: string;
-  body: { filename: string; content_type: string; with_preview?: boolean };
+  body: {
+    filename: string;
+    content_type: string;
+    with_preview?: boolean;
+    size_bytes?: number;
+    duration_seconds?: number;
+  };
 }) => Promise<unknown>;
 
 /**
@@ -42,6 +54,9 @@ export async function uploadChatFile({
     body: {
       filename: file.name,
       content_type: contentType,
+      // The size it is about to send, so the API refuses an oversized file
+      // before the PUT rather than at the claim.
+      size_bytes: file.size,
       ...(described.preview ? { with_preview: true } : {}),
     },
   });
@@ -63,6 +78,91 @@ export async function uploadChatFile({
     height: described.height,
     thumbhash: described.thumbhash,
     ...(previewStoragePath ? { previewStoragePath } : {}),
+  };
+}
+
+/**
+ * One video sent from chat, already prepared in the browser
+ * (`prepareChatVideo`: stripped of location data, measured, its first frame
+ * drawn), up to the bucket (#3478).
+ *
+ * Mints with its size and length (the API refuses a video over 100 MB or
+ * 3 minutes before any byte moves) and asks for a poster upload beside it.
+ * The poster is PUT first and is best effort, like a photo's preview: a video
+ * whose poster fails still sends, as a plain tile. The video goes up Storage's
+ * resumable route, which survives a dropped connection, reporting progress
+ * and stopping when `signal` aborts. Rejects when the mint or the video's
+ * upload fails, or when aborted.
+ */
+export async function uploadChatVideo({
+  file,
+  prepared,
+  contentType,
+  channelId,
+  mint,
+  put,
+  supabaseUrl,
+  signal,
+  onProgress,
+}: {
+  file: File;
+  prepared: PreparedVideo;
+  contentType: string;
+  channelId: string;
+  mint: MintChatUpload;
+  put: PutSignedFile;
+  supabaseUrl: string;
+  signal?: AbortSignal;
+  onProgress?: (sent: number, total: number) => void;
+}): Promise<OutboxAttachment> {
+  const signed = await mint({
+    id: channelId,
+    body: {
+      filename: file.name,
+      content_type: contentType,
+      size_bytes: prepared.blob.size,
+      duration_seconds: prepared.seconds,
+      ...(prepared.poster ? { with_preview: true } : {}),
+    },
+  });
+  const { storagePath } = readSignedUpload(signed);
+  const resumable = readResumableUpload(signed);
+  if (!resumable) throw new Error("Upload URL response missing a resumable target.");
+  const posterTicket = prepared.poster ? readPreviewUpload(signed) : null;
+
+  const posterPath =
+    posterTicket && prepared.poster
+      ? await put({
+          signedUrl: posterTicket.signedUrl,
+          file: new File([prepared.poster], "preview.jpg", { type: "image/jpeg" }),
+          contentType: "image/jpeg",
+        }).then(
+          () => posterTicket.storagePath,
+          () => null,
+        )
+      : null;
+  signal?.throwIfAborted();
+
+  await uploadResumable(
+    blobSource(prepared.blob),
+    {
+      bucket: resumable.bucket,
+      path: resumable.path,
+      token: resumable.token,
+      contentType,
+    },
+    { supabaseUrl, signal, onProgress },
+  );
+  return {
+    storagePath,
+    filename: file.name,
+    contentType,
+    byteSize: prepared.blob.size,
+    width: prepared.width,
+    height: prepared.height,
+    thumbhash: prepared.thumbhash,
+    durationSeconds: prepared.seconds,
+    ...(posterPath ? { previewStoragePath: posterPath } : {}),
   };
 }
 

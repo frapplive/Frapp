@@ -726,3 +726,124 @@ describe("the box before the read returns (#3879)", () => {
     expect(screen.getByText("Loading attachment…")).toBeInTheDocument();
   });
 });
+
+describe("a video in the thread (#3478)", () => {
+  function video(overrides: Record<string, unknown> = {}) {
+    return attachment({
+      id: "att-video",
+      filename: "clip.mp4",
+      content_type: "video/mp4",
+      byte_size: 4_000_000,
+      width: 1280,
+      height: 720,
+      duration_seconds: 75,
+      preview_url: "https://storage.test/signed/clip-poster.jpg",
+      download_url: "https://storage.test/signed/clip.mp4?sig=1",
+      ...overrides,
+    });
+  }
+
+  it("draws its poster, a play mark and its length, and loads no video until pressed", () => {
+    const { container } = show(video());
+    const tile = screen.getByRole("button", { name: "Play clip.mp4, 1:15" });
+    expect(tile.querySelector("img")?.getAttribute("src")).toBe(
+      "https://storage.test/signed/clip-poster.jpg",
+    );
+    expect(screen.getByText("1:15")).toBeInTheDocument();
+    expect(container.querySelector("video")).toBeNull();
+    // A video is never a photo: it doesn't open the image viewer.
+    expect(screen.queryByRole("button", { name: /^View / })).toBeNull();
+  });
+
+  it("plays the signed URL in place when pressed", async () => {
+    const { container } = show(video());
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Play clip\.mp4/ }));
+    const player = container.querySelector("video");
+    expect(player?.getAttribute("src")).toBe("https://storage.test/signed/clip.mp4?sig=1");
+    expect(player?.hasAttribute("controls")).toBe(true);
+  });
+
+  it("asks for a fresh URL once on an error, and draws the file row on a second", async () => {
+    const refetch = vi.fn();
+    hookState.result = { isPending: false, isError: false, data: [video()], refetch };
+    const { container, rerender } = render(<Host count={1} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Play clip\.mp4/ }));
+
+    fireEvent.error(container.querySelector("video")!);
+    expect(refetch).toHaveBeenCalledTimes(1);
+
+    // The refetch lands with a new signed URL; the player moves to it.
+    hookState.result = {
+      isPending: false,
+      isError: false,
+      data: [video({ download_url: "https://storage.test/signed/clip.mp4?sig=2" })],
+      refetch,
+    };
+    rerender(<Host count={1} />);
+    expect(container.querySelector("video")?.getAttribute("src")).toBe(
+      "https://storage.test/signed/clip.mp4?sig=2",
+    );
+
+    fireEvent.error(container.querySelector("video")!);
+    expect(container.querySelector("video")).toBeNull();
+    expect(screen.getByRole("link", { name: /clip\.mp4/ })).toHaveAttribute(
+      "href",
+      "https://storage.test/signed/clip.mp4?sig=2",
+    );
+  });
+
+  it("never swaps the source of a playing video for a refetched URL", async () => {
+    const { container, rerender } = show(video());
+    await userEvent.setup().click(screen.getByRole("button", { name: /^Play clip\.mp4/ }));
+    hookState.result = {
+      isPending: false,
+      isError: false,
+      data: [video({ download_url: "https://storage.test/signed/clip.mp4?sig=9" })],
+    };
+    rerender(<Host count={1} />);
+    expect(container.querySelector("video")?.getAttribute("src")).toBe(
+      "https://storage.test/signed/clip.mp4?sig=1",
+    );
+  });
+
+  it("reads its length from the message's stamp when the row has none", () => {
+    hookState.result = {
+      isPending: false,
+      isError: false,
+      data: [video({ duration_seconds: null })],
+    };
+    render(
+      <MessageAttachments
+        channelId="chan-1"
+        messageId="msg-1"
+        count={1}
+        videos={[{ width: 1280, height: 720, thumbhash: null, seconds: 9 }]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Play clip.mp4, 0:09" })).toBeInTheDocument();
+  });
+
+  it("an AVI from an imported archive stays a file row", () => {
+    show(video({ filename: "old.avi", content_type: "video/x-msvideo" }));
+    expect(screen.queryByRole("button", { name: /^Play / })).toBeNull();
+    expect(screen.getByRole("link", { name: /old\.avi/ })).toBeInTheDocument();
+  });
+
+  it("reserves the video's box, with its length, before the read returns", () => {
+    hookState.result = { isPending: true, isError: false, data: undefined };
+    render(
+      <MessageAttachments
+        channelId="chan-1"
+        messageId="msg-1"
+        count={2}
+        photos={[]}
+        videos={[{ width: 720, height: 1280, thumbhash: "hash", seconds: 30 }]}
+      />,
+    );
+    const box = screen.getByTestId("attachment-video-box");
+    expect(box.style.aspectRatio).toBe("720 / 1280");
+    expect(screen.getByText("0:30")).toBeInTheDocument();
+    // The other attachment is a file chip, not a second video.
+    expect(screen.getAllByTestId("attachment-file-chip")).toHaveLength(1);
+  });
+});

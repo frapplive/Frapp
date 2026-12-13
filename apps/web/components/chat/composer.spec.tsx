@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { VideoRefusedError } from "@/frapp/chat/video-prepare";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { act, useRef } from "react";
@@ -136,6 +137,21 @@ vi.mock("@/lib/chat/photo-preview", () => ({
 }));
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: mockToast }),
+}));
+
+// A video (#3478): jsdom can't load one, so the browser-side preparation is
+// stood in for, and the resumable upload is a spy whose progress a test drives.
+const { mockPrepareVideo, mockUploadResumable } = vi.hoisted(() => ({
+  mockPrepareVideo: vi.fn(),
+  mockUploadResumable: vi.fn(),
+}));
+vi.mock("@/frapp/chat/video-prepare", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/frapp/chat/video-prepare")>()),
+  prepareChatVideo: mockPrepareVideo,
+}));
+vi.mock("@repo/hooks/resumable-upload", () => ({
+  blobSource: (blob: Blob) => ({ blob }),
+  uploadResumable: mockUploadResumable,
 }));
 
 const { captureException } = vi.hoisted(() => ({
@@ -3595,5 +3611,154 @@ describe("Composer palette titles (#6415)", () => {
     const editor = realEditor("Agenda for ");
     await pickTitle("title Monday", /make your text a title/i, "Agenda for ");
     expect(chatText(editor)).toBe("# Agenda for Monday");
+  });
+});
+
+describe("attaching a video (#3478)", () => {
+  function videoFile(name = "clip.mp4", type = "video/mp4", size = 4_000_000) {
+    const file = new File(["video"], name, { type });
+    Object.defineProperty(file, "size", { value: size });
+    return file;
+  }
+
+  const stripped = new Blob(["stripped"], { type: "video/mp4" });
+
+  beforeEach(() => {
+    mockToast.mockClear();
+    mockRequestUploadUrl.mockReset();
+    mockRequestUploadUrl.mockImplementation(async () => ({
+      upload_url: "https://example.test/upload?token=t",
+      storage_path: "chapters/c/chat/ch/m/clip.mp4",
+      message_id: "m",
+      preview_upload_url: "https://example.test/upload-preview",
+      preview_storage_path: "chapters/c/chat/ch/m/preview/preview.jpg",
+      resumable: { bucket: "chat", path: "chapters/c/chat/ch/m/clip.mp4", token: "t" },
+    }));
+    mockUploadSignedUrl.mockReset();
+    mockUploadSignedUrl.mockImplementation(async () => undefined);
+    mockPrepareVideo.mockReset();
+    mockPrepareVideo.mockImplementation(async () => ({
+      blob: stripped,
+      seconds: 75,
+      width: 1280,
+      height: 720,
+      poster: new Blob(["jpeg"], { type: "image/jpeg" }),
+      thumbhash: "hash",
+    }));
+    mockUploadResumable.mockReset();
+  });
+
+  async function attach(file: File) {
+    const user = userEvent.setup();
+    const { container } = render(<Composer {...baseProps()} />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input, file);
+    return { user, container };
+  }
+
+  it("offers videos in the picker", () => {
+    const { container } = render(<Composer {...baseProps()} />);
+    const accept = container.querySelector('input[type="file"]')!.getAttribute("accept")!;
+    expect(accept).toContain(".mp4");
+    expect(accept).toContain(".mov");
+    expect(accept).toContain(".webm");
+  });
+
+  it("uploads the stripped copy with its length and poster, and stages it with a ring then its length", async () => {
+    let progress: ((sent: number, total: number) => void) | undefined;
+    let finish: () => void = () => {};
+    mockUploadResumable.mockImplementation(
+      (_source: unknown, _target: unknown, options: { onProgress?: typeof progress }) => {
+        progress = options.onProgress;
+        return new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    await attach(videoFile());
+
+    await waitFor(() => expect(mockUploadResumable).toHaveBeenCalled());
+    const [source, target] = mockUploadResumable.mock.calls[0]!;
+    expect((source as { blob: Blob }).blob).toBe(stripped);
+    expect(target).toEqual(
+      expect.objectContaining({ bucket: "chat", token: "t", contentType: "video/mp4" }),
+    );
+    expect(mockRequestUploadUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          content_type: "video/mp4",
+          size_bytes: stripped.size,
+          duration_seconds: 75,
+          with_preview: true,
+        }),
+      }),
+    );
+    // The poster went up before the video.
+    expect(mockUploadSignedUrl).toHaveBeenCalledWith(
+      expect.objectContaining({ contentType: "image/jpeg" }),
+    );
+
+    act(() => progress?.(50, 100));
+    expect(screen.getByTestId("staged-video-ring")).toHaveAttribute("data-progress", "50");
+    expect(screen.getByText("1:15")).toBeInTheDocument();
+
+    await act(async () => finish());
+    await waitFor(() => expect(screen.queryByTestId("staged-video-ring")).toBeNull());
+    expect(screen.getByRole("button", { name: "Remove clip.mp4" })).toBeInTheDocument();
+    expect(screen.getByText("1:15")).toBeInTheDocument();
+  });
+
+  it("stops the upload when the member removes it from the tray", async () => {
+    let signal: AbortSignal | undefined;
+    mockUploadResumable.mockImplementation(
+      (_s: unknown, _t: unknown, options: { signal?: AbortSignal }) => {
+        signal = options.signal;
+        return new Promise<void>(() => {});
+      },
+    );
+    const { user } = await attach(videoFile());
+    await waitFor(() => expect(signal).toBeDefined());
+    await user.click(screen.getByRole("button", { name: "Cancel upload of clip.mp4" }));
+    expect(signal?.aborted).toBe(true);
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
+  it("refuses a video over 100 MB before preparing it", async () => {
+    await attach(videoFile("big.mov", "video/quicktime", 101 * 1024 * 1024));
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Video too large", description: "Videos can be up to 100 MB." }),
+    );
+    expect(mockPrepareVideo).not.toHaveBeenCalled();
+    expect(mockRequestUploadUrl).not.toHaveBeenCalled();
+  });
+
+  it("refuses a video over 3 minutes and sends nothing", async () => {
+    mockPrepareVideo.mockImplementation(async () => {
+      throw new VideoRefusedError("too-long");
+    });
+    await attach(videoFile());
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Video too long" }),
+      ),
+    );
+    expect(mockRequestUploadUrl).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /clip\.mp4/ })).toBeNull();
+  });
+
+  it("sends nothing when its location data can't be removed", async () => {
+    mockPrepareVideo.mockImplementation(async () => {
+      throw new VideoRefusedError("unprepared");
+    });
+    await attach(videoFile("clip.mov", "video/quicktime"));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: "Frapp couldn't remove its location data, so it wasn't sent.",
+        }),
+      ),
+    );
+    expect(mockRequestUploadUrl).not.toHaveBeenCalled();
+    expect(mockUploadResumable).not.toHaveBeenCalled();
   });
 });
