@@ -1,4 +1,6 @@
-import type { ComponentPropsWithRef } from "react";
+"use client";
+
+import { createContext, useContext, type ComponentPropsWithRef } from "react";
 import { cn } from "./cn";
 
 const PANE_WIDTH_CLASSES = {
@@ -27,28 +29,43 @@ const PANE_WIDTH_CLASSES = {
  * `fr:max-w-pane-narrow` (Recruitment's list beside its prospect). It is for
  * a centred sheet and the gallery's beside-chat check.
  */
+type PaneWidth = keyof typeof PANE_WIDTH_CLASSES;
+
+/**
+ * The width a pane holds, for what is drawn in it: a pane header folds
+ * tight only in a pane that fills (#7670), because a `list` or `side` pane
+ * is always narrower than that and already drawn for its width.
+ */
+const PaneWidthContext = createContext<PaneWidth>("fill");
+
+export function usePaneWidth(): PaneWidth {
+  return useContext(PaneWidthContext);
+}
+
 export function Pane({
   width = "fill",
   hidden = false,
   className,
   ...props
 }: ComponentPropsWithRef<"section"> & {
-  width?: keyof typeof PANE_WIDTH_CLASSES;
+  width?: PaneWidth;
 }) {
   return (
-    <section
-      hidden={hidden}
-      className={cn(
-        // A hidden pane stays mounted (a conversation under its thread in a
-        // narrow window), so its class must not draw it back as a flex box.
-        hidden
-          ? "fr:hidden"
-          : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
-        !hidden && PANE_WIDTH_CLASSES[width],
-        className,
-      )}
-      {...props}
-    />
+    <PaneWidthContext value={width}>
+      <section
+        hidden={hidden}
+        className={cn(
+          // A hidden pane stays mounted (a conversation under its thread in a
+          // narrow window), so its class must not draw it back as a flex box.
+          hidden
+            ? "fr:hidden"
+            : "fr:flex fr:min-w-0 fr:flex-col fr:overflow-hidden fr:rounded-pane fr:border fr:border-line fr:bg-pane",
+          !hidden && PANE_WIDTH_CLASSES[width],
+          className,
+        )}
+        {...props}
+      />
+    </PaneWidthContext>
   );
 }
 

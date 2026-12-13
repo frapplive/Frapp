@@ -1,13 +1,26 @@
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { emojiSources, notoPath } from "@/tests/emoji";
-import { PaneHeader } from "./pane-header";
+import { Button } from "./button";
+import { HoverWords } from "./hover-word";
+import { Pane } from "./pane";
+import { NewButton, PaneHeader } from "./pane-header";
+import { ViewSwitch } from "./segments";
+
+/** The width the header is measured at; `null` is jsdom's, unmeasured. */
+const width = vi.hoisted(() => ({ current: null as number | null }));
+vi.mock("./element-width", () => ({
+  useElementWidth: () => ({ ref: { current: null }, width: width.current }),
+}));
 
 /**
  * The quiet line beside or under a page's title (`meta`) carries a person's
  * name in a direct conversation, so its emoji draw as Noto's (#6796).
  */
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  width.current = null;
+});
 
 describe("a pane header's meta line", () => {
   it.each([
@@ -29,5 +42,155 @@ describe("a pane header whose page draws its own title", () => {
       name: "Cole Hartman",
     });
     expect(heading).toHaveClass("fr:sr-only");
+  });
+});
+
+/**
+ * Beside a side pane in a narrow window the header is about 360 wide
+ * (#7670): the main action drops to its glyph, a two-view switch folds to
+ * its picker, and the quiet line beside the title is left out.
+ */
+describe("a pane header folded tight", () => {
+  const views = [
+    { value: "actives", label: "Actives", count: 23 },
+    { value: "invited", label: "Invited" },
+  ] as const;
+  const header = () => (
+    <HoverWords>
+      <PaneHeader
+        title="Directory"
+        meta="64 open"
+        views={
+          <ViewSwitch
+            label="Lists"
+            views={views}
+            value="actives"
+            onChange={() => {}}
+          />
+        }
+        action={
+          <>
+            <NewButton thing="prospect" />
+            <Button variant="main" glyph={<span data-testid="glyph" />}>
+              Invite
+            </Button>
+          </>
+        }
+      />
+    </HoverWords>
+  );
+
+  it("draws the main actions as their glyphs, still named by their words", () => {
+    width.current = 360;
+    render(header());
+    const create = screen.getByRole("button", { name: "New prospect" });
+    expect(create.querySelector("svg")).not.toBeNull();
+    expect(create).toHaveClass("fr:size-control");
+    expect(screen.getByRole("button", { name: "Invite" })).toContainElement(
+      screen.getByTestId("glyph"),
+    );
+    // Two views fold to the picker, so no tab list is drawn.
+    expect(screen.queryByRole("tablist")).toBeNull();
+    // The quiet line is left out, so the title keeps its letters.
+    expect(screen.queryByText("64 open")).toBeNull();
+  });
+
+  it("keeps the words and the switch in a wide header", () => {
+    width.current = 1000;
+    render(header());
+    expect(screen.getByRole("button", { name: "New prospect" })).not.toHaveClass(
+      "fr:size-control",
+    );
+    expect(screen.queryByTestId("glyph")).toBeNull();
+    expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
+  });
+
+  it("never folds tight in a side pane, which is always that narrow", () => {
+    width.current = 360;
+    render(<Pane width="side">{header()}</Pane>);
+    expect(screen.getByText("64 open")).toBeInTheDocument();
+    expect(screen.queryByTestId("glyph")).toBeNull();
+  });
+
+  it("keeps the focus on a main action as the header folds tight", () => {
+    width.current = 1000;
+    const { rerender } = render(header());
+    const create = screen.getByRole("button", { name: "New prospect" });
+    create.focus();
+    width.current = 360;
+    rerender(<>{header()}</>);
+    expect(screen.getByRole("button", { name: "New prospect" })).toBe(create);
+    expect(create).toHaveFocus();
+  });
+
+  it("shows a folded menu trigger's word, given as its glyph word", () => {
+    width.current = 360;
+    render(
+      <HoverWords>
+        <PaneHeader
+          title="Sam"
+          action={
+            <Button variant="main" glyph={<span />} glyphWord="Record answer">
+              Record answer <span aria-hidden="true">v</span>
+            </Button>
+          }
+        />
+      </HoverWords>,
+    );
+    const trigger = screen.getByRole("button", { name: /Record answer/ });
+    // The hover word's machinery wraps it: Radix marks its trigger.
+    expect(trigger).toHaveAttribute("data-state");
+  });
+
+  it("shows a folded action's words on hover, as an icon button's", async () => {
+    width.current = 360;
+    render(header());
+    fireEvent.focus(screen.getByRole("button", { name: "New prospect" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "New prospect",
+    );
+  });
+
+  it("lets a tight action without a glyph truncate its words, not run past the edge", () => {
+    width.current = 360;
+    render(
+      <PaneHeader
+        title="Task"
+        action={<Button variant="main">Mark as done for everyone</Button>}
+      />,
+    );
+    const button = screen.getByRole("button", {
+      name: "Mark as done for everyone",
+    });
+    expect(button).toHaveClass("fr:shrink");
+    expect(button).not.toHaveClass("fr:shrink-0");
+    expect(button.firstElementChild).toHaveClass("fr:truncate");
+  });
+
+  it("leaves a button drawn as its link alone", () => {
+    width.current = 360;
+    render(
+      <PaneHeader
+        title="Files"
+        action={
+          <Button variant="main" asChild glyph={<span data-testid="glyph" />}>
+            <a href="/download">Download</a>
+          </Button>
+        }
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Download" })).toHaveTextContent(
+      "Download",
+    );
+    expect(screen.queryByTestId("glyph")).toBeNull();
+  });
+
+  it("keeps a two-view switch in a header that is only narrow", () => {
+    width.current = 600;
+    render(header());
+    expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
+    expect(screen.queryByTestId("glyph")).toBeNull();
+    // The quiet line gives way before the title does.
+    expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
   });
 });

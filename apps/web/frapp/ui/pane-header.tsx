@@ -4,6 +4,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ListFilter,
+  Plus,
   Search,
   X,
 } from "lucide-react";
@@ -25,7 +26,12 @@ import { SearchField } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { IconButton } from "./icon-button";
 import { MoreMenu, type MenuEntry } from "./menu";
-import { PaneHeaderNarrowContext, usePaneHeaderNarrow } from "./narrow";
+import {
+  PaneHeaderFoldContext,
+  usePaneHeaderNarrow,
+  type PaneHeaderFold,
+} from "./narrow";
+import { usePaneWidth } from "./pane";
 import { Popover } from "./popover";
 
 /**
@@ -42,8 +48,12 @@ import { Popover } from "./popover";
  * Every slot is optional, and what a member can't use isn't drawn. The title
  * keeps its room: as the pane narrows towards the width chat leaves it
  * (576), search folds to its symbol, Filter to its symbol, and a switch of
- * three or more views to one picker, and only then does the title truncate
- * (rulebook § 2, 11-24). No control ever leaves the header.
+ * three or more views to one picker. Narrower still, as a pane beside a
+ * side pane in a narrow window (#7670), a switch of two views folds to the
+ * picker too, the main action drops to its glyph, and the controls sit
+ * closer. The quiet line beside the title gives way before the title does,
+ * and tight it is left out; the title truncates last, never below a few
+ * letters (rulebook § 2, 11-24). No control ever leaves the header.
  *
  * The header draws the search field itself, so a folded search can never
  * hide a query that is still filtering the page: while there is text the
@@ -65,10 +75,24 @@ import { Popover } from "./popover";
  */
 /** Folds below this: the pane beside chat, and a little above it. */
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
+/**
+ * Folds again below this, in a pane that fills: one that shares a narrow
+ * window with a side pane (about 360 at 1,040, #7670). A `list` or `side`
+ * pane is always narrower and is drawn for its width, so it never folds
+ * tight.
+ */
+const TIGHT_WIDTH = size.paneNarrow - size.row * 2;
 
-function useNarrow<T extends HTMLElement>() {
+function useFold<T extends HTMLElement>() {
   const { ref, width } = useElementWidth<T>();
-  return { ref, narrow: width !== null && width < FOLD_WIDTH };
+  const fills = usePaneWidth() === "fill";
+  const fold: PaneHeaderFold =
+    width === null || width >= FOLD_WIDTH
+      ? "wide"
+      : width >= TIGHT_WIDTH || !fills
+        ? "narrow"
+        : "tight";
+  return { ref, fold, narrow: fold !== "wide" };
 }
 
 export function PaneHeader({
@@ -143,7 +167,7 @@ export function PaneHeader({
   titleHidden?: boolean;
   className?: string;
 }) {
-  const { ref, narrow } = useNarrow<HTMLElement>();
+  const { ref, fold, narrow } = useFold<HTMLElement>();
   const [searching, setSearching] = useState(false);
   const searchSymbol = useRef<HTMLButtonElement | null>(null);
   // Closing the folded search unmounts the control that had the focus; this
@@ -165,14 +189,19 @@ export function PaneHeader({
   }, [searchOpen]);
 
   return (
-    <PaneHeaderNarrowContext value={narrow}>
+    <PaneHeaderFoldContext value={fold}>
       <header
         ref={ref}
         className={cn(
-          "fr:flex fr:shrink-0 fr:items-center fr:gap-2.5 fr:pr-4",
+          "fr:flex fr:shrink-0 fr:items-center fr:pr-4",
+          // Tight, the controls sit closer and the title starts at the
+          // compact header's inset, so the title keeps its letters.
+          fold === "tight" ? "fr:gap-1" : "fr:gap-2.5",
           compact
             ? "fr:h-pane-header-compact fr:pl-4"
-            : "fr:h-pane-header fr:pl-pane-pad",
+            : fold === "tight"
+              ? "fr:h-pane-header fr:pl-4"
+              : "fr:h-pane-header fr:pl-pane-pad",
           className,
         )}
       >
@@ -269,10 +298,16 @@ export function PaneHeader({
                 >
                   <EmojiText text={title} />
                 </h1>
-                <p className="fr:m-0 fr:shrink-0 fr:text-meta fr:text-text-muted">
-                  <EmojiText text={meta} />
-                  {metaLink ? <> · {metaLink}</> : null}
-                </p>
+                {fold === "tight" ? null : (
+                  // Tight, the quiet line is left out: squeezed it shows a
+                  // letter and an ellipsis and costs the title its room
+                  // (#7670). Its link goes with it: Recruitment's "N closed"
+                  // is reached then from List's Filter, by Stage.
+                  <p className="fr:m-0 fr:min-w-0 fr:shrink-100 fr:truncate fr:text-meta fr:text-text-muted">
+                    <EmojiText text={meta} />
+                    {metaLink ? <> · {metaLink}</> : null}
+                  </p>
+                )}
               </div>
             ) : titleHidden ? (
               <div className="fr:min-w-16 fr:flex-1">
@@ -320,14 +355,15 @@ export function PaneHeader({
           </>
         )}
       </header>
-    </PaneHeaderNarrowContext>
+    </PaneHeaderFoldContext>
   );
 }
 
 /**
  * The one create control (P8.2): the white main button, worded "New
  * <thing>", the same on every page. A page whose main action isn't "New"
- * uses a main `Button` that names the thing.
+ * uses a main `Button` that names the thing. In a tight header it is its
+ * plus alone, still named "New <thing>".
  */
 export function NewButton({
   thing,
@@ -337,7 +373,7 @@ export function NewButton({
   thing: string;
 }) {
   return (
-    <Button variant="main" {...props}>
+    <Button variant="main" glyph={<Plus aria-hidden="true" />} {...props}>
       {newThingLabel(thing)}
     </Button>
   );
