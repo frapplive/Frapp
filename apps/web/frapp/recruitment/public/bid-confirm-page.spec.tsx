@@ -11,25 +11,41 @@ import { BidConfirmPage } from "./bid-confirm-page";
  * it, and a used link says so in one line.
  */
 
-const { preview, confirm, confirmState, disown, session, push } = vi.hoisted(
-  () => ({
-    disown: {
-      mutate: vi.fn(),
+const {
+  preview,
+  confirm,
+  confirmState,
+  disown,
+  session,
+  push,
+  invites,
+  signOut,
+} = vi.hoisted(() => ({
+  invites: {
+    current: {
+      data: [] as { chapter_id: string }[] | undefined,
       isPending: false,
       isError: false,
-      isSuccess: false,
-      data: undefined as unknown,
     },
-    session: { state: "signed-out" as string },
-    push: vi.fn(),
-    confirmState: { isError: false, error: undefined as unknown },
-    preview: {
-      current: {} as Record<string, unknown>,
-      token: null as string | null,
-    },
-    confirm: vi.fn(),
-  }),
-);
+    userId: null as string | null,
+  },
+  signOut: vi.fn(async () => undefined),
+  disown: {
+    mutate: vi.fn(),
+    isPending: false,
+    isError: false,
+    isSuccess: false,
+    data: undefined as unknown,
+  },
+  session: { state: "signed-out" as string },
+  push: vi.fn(),
+  confirmState: { isError: false, error: undefined as unknown },
+  preview: {
+    current: {} as Record<string, unknown>,
+    token: null as string | null,
+  },
+  confirm: vi.fn(),
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -43,12 +59,23 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ...confirmState,
   }),
   useDisownBidConfirmation: () => disown,
+  usePendingInvites: (userId: string | null) => {
+    invites.userId = userId;
+    return invites.current;
+  },
+}));
+vi.mock("@/lib/auth/session", () => ({
+  signOutCurrentSession: signOut,
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn() }),
 }));
 vi.mock("../../onboarding/join/join-session", () => ({
-  useJoinSession: () => ({ ...session, user: null, recheck: vi.fn() }),
+  useJoinSession: () => ({
+    ...session,
+    user: session.state === "signed-in" ? { id: "u-leo" } : null,
+    recheck: vi.fn(),
+  }),
 }));
 vi.mock("@/lib/auth/oauth", () => ({
   startWebOAuth: vi.fn(async () => ({ error: null, handedOff: false })),
@@ -63,6 +90,8 @@ afterEach(cleanup);
 
 const WAITING = {
   chapter_name: "FIJI",
+  chapter_id: "ch-fiji",
+  masked_email: "l•••@state.edu",
   recorded_by_name: "Chris",
   expires_at: "2026-12-01T12:00:00Z",
   status: "waiting",
@@ -91,6 +120,10 @@ beforeEach(() => {
   confirmState.isError = false;
   confirmState.error = undefined;
   showing(WAITING);
+  invites.current = { data: [], isPending: false, isError: false };
+  invites.userId = null;
+  signOut.mockClear();
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", "/recruitment/confirm#tok-123");
 });
 
@@ -166,14 +199,49 @@ describe("the bid confirmation in the new look", () => {
     ).toBeTruthy();
   });
 
-  it("after Yes, a signed-in visitor moves in on joining's page", async () => {
+  it("after Yes, a signed-in visitor whose invites hold the seat moves in on joining's page", async () => {
     session.state = "signed-in";
+    invites.current.data = [{ chapter_id: "ch-fiji" }];
     showing({ ...WAITING, status: "confirmed", invite_sent: true });
     render(<BidConfirmPage />);
+    expect(invites.userId).toBe("u-leo");
     await userEvent.click(
       screen.getByRole("button", { name: BID_WORDS.moveIn }),
     );
     expect(push).toHaveBeenCalledWith("/join");
+  });
+
+  it("after Yes, an account with no seat in the chapter is the Wrong account, with a way out", async () => {
+    session.state = "signed-in";
+    invites.current.data = [{ chapter_id: "ch-other" }];
+    showing({ ...WAITING, status: "confirmed", invite_sent: true });
+    render(<BidConfirmPage />);
+    expect(
+      screen.getByRole("heading", { name: BID_WORDS.wrongAccountTitle }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(BID_WORDS.wrongAccountLine("l•••@state.edu")),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: BID_WORDS.moveIn })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: BID_WORDS.signInRush }),
+    );
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("back from Apple or Google with the link spent, checks the seat it kept", () => {
+    showing({ ...WAITING, status: "confirmed", invite_sent: true });
+    render(<BidConfirmPage />);
+    cleanup();
+    // The return lands on the page with no fragment.
+    window.history.replaceState(null, "", "/recruitment/confirm");
+    session.state = "signed-in";
+    invites.current.data = [];
+    render(<BidConfirmPage />);
+    expect(
+      screen.getByRole("heading", { name: BID_WORDS.wrongAccountTitle }),
+    ).toBeTruthy();
   });
 
   it("says the chapter will be in touch when the seat couldn't be saved", () => {

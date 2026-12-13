@@ -7,6 +7,13 @@ const state = vi.hoisted(() => ({
   preview: undefined as unknown,
   confirm: vi.fn(),
   disown: vi.fn(),
+  signOut: vi.fn(async () => undefined),
+  invites: {
+    data: [] as { chapter_id: string }[],
+    isPending: false,
+    isError: false,
+  },
+  invitesFor: [] as (string | null)[],
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -25,11 +32,19 @@ vi.mock("@repo/hooks", async () => {
       mutateAsync: state.disown,
       isPending: false,
     }),
+    usePendingInvites: (userId: string | null) => {
+      state.invitesFor.push(userId);
+      return userId
+        ? state.invites
+        : { data: undefined, isPending: true, isError: false };
+    },
   };
 });
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
     status: state.status,
+    userId: state.status === "authenticated" ? "u-leo" : null,
+    signOut: state.signOut,
     signInWithOAuthProvider: vi.fn(async () => undefined),
     sendEmailCode: vi.fn(async () => undefined),
     verifyEmailCode: vi.fn(async () => undefined),
@@ -64,6 +79,8 @@ describe("the phone's paper bid confirm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.status = "unauthenticated";
+    state.invites = { data: [], isPending: false, isError: false };
+    state.invitesFor = [];
     state.preview = read({
       chapter_name: "Northfield",
       recorded_by_name: "Dev P.",
@@ -76,6 +93,8 @@ describe("the phone's paper bid confirm", () => {
       expires_at: null,
       status: "confirmed",
       invite_sent: true,
+      chapter_id: "ch-north",
+      masked_email: "l•••@state.edu",
     });
     state.disown.mockResolvedValue({
       status: "disowned",
@@ -159,9 +178,25 @@ describe("the phone's paper bid confirm", () => {
 
   it("Yes, signed in: on to the join screen, where the seat waits among the invites", async () => {
     state.status = "authenticated";
+    state.invites.data = [{ chapter_id: "ch-north" }];
     draw();
     await press.press(BID_WORDS.confirmYes);
+    expect(state.invitesFor).toContain("u-leo");
     expect(router.replace).toHaveBeenCalledWith("/x/join");
+  });
+
+  it("Yes, signed in with no seat in the chapter: Wrong account, and sign in with the rush email", async () => {
+    state.status = "authenticated";
+    state.invites.data = [{ chapter_id: "ch-other" }];
+    draw();
+    await press.press(BID_WORDS.confirmYes);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(BID_WORDS.wrongAccountTitle);
+    expect(screenText(tree!)).toContain(
+      BID_WORDS.wrongAccountLine("l•••@state.edu"),
+    );
+    await press.press(BID_WORDS.signInRush);
+    expect(state.signOut).toHaveBeenCalled();
   });
 
   it("That wasn't me: clears it and says the chair will see", async () => {

@@ -258,6 +258,25 @@ describe("the bid on a prospect's screen", () => {
     expect(labels()).not.toContain(STRIP.confirm);
   });
 
+  it("shows the chair a disowned yes and a decline's note under the strip (#6561)", async () => {
+    await draw(
+      candidate({ ...OPEN, bid_disowned_at: "2026-12-10T10:00:00Z" }),
+      BID,
+    );
+    expect(text()).toContain("Owen said it wasn't them");
+    act(() => tree?.unmount());
+    await draw(
+      candidate({
+        bid_state: "declined",
+        bid_answered_via: "pnm",
+        bid_answered_at: "2026-12-10T10:00:00Z",
+        bid_decline_note: "Going elsewhere",
+      }),
+      BID,
+    );
+    expect(text()).toContain("Their note: “Going elsewhere”");
+  });
+
   it("offers Extend again on an expired bid", async () => {
     await draw(
       candidate({

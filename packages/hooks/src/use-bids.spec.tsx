@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   bidKeys,
   useAcceptBid,
+  useAcceptedBidHouse,
   useBidNight,
   useBidPreview,
   useDeclineBid,
@@ -140,9 +141,9 @@ describe("useDisownBidConfirmation", () => {
     const { result } = renderHook(() => useDisownBidConfirmation(), {
       wrapper: wrapperFor({ POST }).wrapper,
     });
-    await expect(
-      act(() => result.current.mutateAsync(TOKEN)),
-    ).resolves.toEqual({ status: "disowned", chapter_name: "Northfield" });
+    await expect(act(() => result.current.mutateAsync(TOKEN))).resolves.toEqual(
+      { status: "disowned", chapter_name: "Northfield" },
+    );
     expect(POST).toHaveBeenCalledWith("/v1/rush/bid-confirmations/disown", {
       body: { token: TOKEN },
     });
@@ -152,7 +153,14 @@ describe("useDisownBidConfirmation", () => {
 describe("useBidNight", () => {
   it("reads the active chapter's bid night, and nothing without one", async () => {
     const GET = vi.fn().mockResolvedValue({
-      data: { class: null, yes: 2, out: 5, expired: 1, house: null, bid_url: "https://app.frapp.live/bid" },
+      data: {
+        class: null,
+        yes: 2,
+        out: 5,
+        expired: 1,
+        house: null,
+        bid_url: "https://app.frapp.live/bid",
+      },
       error: undefined,
     });
     const none = renderHook(() => useBidNight(), {
@@ -167,5 +175,50 @@ describe("useBidNight", () => {
     expect(GET).toHaveBeenCalledWith("/v1/rush/bid-night", {
       signal: expect.any(AbortSignal),
     });
+  });
+});
+
+describe("useAcceptedBidHouse", () => {
+  const accepted = { status: "accepted", chapter: { id: "ch-1" } };
+  const house = {
+    classes: [{ id: "class-spring", name: "Spring 2027" }],
+    members: [
+      {
+        id: "m1",
+        user_id: "u1",
+        display_name: "Dev Shah",
+        avatar_url: null,
+        pledge_class_id: "class-spring",
+        joined_at: "2026-01-01T00:00:00Z",
+      },
+    ],
+    invited_pending: 0,
+    viewer_member_id: "m1",
+  };
+
+  it("reads the member's own house for an accepted bid in the active chapter", async () => {
+    const GET = vi.fn().mockResolvedValue({ data: house, error: undefined });
+    const { result } = renderHook(() => useAcceptedBidHouse(accepted, true), {
+      wrapper: wrapperFor({ GET }, "ch-1").wrapper,
+    });
+    await waitFor(() => expect(result.current).not.toBeNull());
+    expect(GET).toHaveBeenCalledWith("/v1/house", expect.anything());
+    expect(result.current?.residents.map((r) => r.id)).toEqual(["m1"]);
+  });
+
+  it("reads nothing signed out, in another chapter, or for an open bid", () => {
+    const GET = vi.fn();
+    const cases: [typeof accepted, boolean, string][] = [
+      [accepted, false, "ch-1"],
+      [accepted, true, "ch-2"],
+      [{ ...accepted, status: "open" }, true, "ch-1"],
+    ];
+    for (const [bid, signedIn, chapter] of cases) {
+      const { result } = renderHook(() => useAcceptedBidHouse(bid, signedIn), {
+        wrapper: wrapperFor({ GET }, chapter).wrapper,
+      });
+      expect(result.current).toBeNull();
+    }
+    expect(GET).not.toHaveBeenCalled();
   });
 });

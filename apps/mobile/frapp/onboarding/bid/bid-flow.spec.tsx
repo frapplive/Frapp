@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   select: vi.fn(async () => undefined),
   signOut: vi.fn(async () => undefined),
   oauth: vi.fn(async () => undefined),
+  acceptedHouse: null as unknown,
   channels: [] as { id: string; name: string }[],
   frontDoorPending: true as boolean | undefined,
   markSeen: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useBidPreview: () => state.preview,
     useMyBids: () => state.mine,
+    useAcceptedBidHouse: () => state.acceptedHouse,
     useAcceptBid: () => ({ mutateAsync: state.accept }),
     useDeclineBid: () => ({
       mutateAsync: state.decline,
@@ -182,6 +184,7 @@ describe("the phone's bid screen", () => {
     state.channels = [];
     state.frontDoorPending = true;
     state.declinePending = false;
+    state.acceptedHouse = null;
     state.accept.mockResolvedValue(JOINED);
     state.decline.mockResolvedValue({ status: "declined" });
     vi.mocked(useGlobalSearchParams).mockReturnValue({ token: "tok-leo" });
@@ -270,7 +273,10 @@ describe("the phone's bid screen", () => {
       }),
     );
     expect(state.accept).toHaveBeenCalledTimes(1);
-    expect(state.accept).toHaveBeenCalledWith({ token: "tok-leo" });
+    expect(state.accept).toHaveBeenCalledWith({
+      token: "tok-leo",
+      accept_terms: true,
+    });
     await act(async () => land(JOINED));
     expect(state.select).toHaveBeenCalledWith("ch-north");
   });
@@ -297,25 +303,42 @@ describe("the phone's bid screen", () => {
     expect(state.accept).toHaveBeenCalledTimes(1);
   });
 
-  it("the Terms not yet accepted: the yes goes again, agreeing to them", async () => {
+  it("the first yes agrees to the Terms shown under the hold, so it walks in at once", async () => {
     state.status = "authenticated";
-    state.accept
-      .mockRejectedValueOnce({
-        status: 403,
-        code: "legal.acceptance_required",
-      })
-      .mockResolvedValueOnce(JOINED);
-    draw();
+    const words = draw();
+    expect(words).toContain(JOIN_WORDS.terms.lead);
     await act(async () =>
       hold().props.onAccessibilityAction({
         nativeEvent: { actionName: "activate" },
       }),
     );
-    expect(state.accept).toHaveBeenLastCalledWith({
+    expect(state.accept).toHaveBeenCalledTimes(1);
+    expect(state.accept).toHaveBeenCalledWith({
       token: "tok-leo",
       accept_terms: true,
     });
     expect(text()).toContain(BID_WORDS.welcomeHome("Leo"));
+  });
+
+  it("accepted on an earlier visit: the member's own house, no count, the Terms under the yes", () => {
+    state.status = "authenticated";
+    state.preview = read(
+      bid({ status: "accepted", house: null, class_yes: 0, class_out: 0 }),
+    );
+    state.acceptedHouse = {
+      classes: [{ id: "class-spring", name: "Spring 2027" }],
+      residents: [],
+      invitedPending: 0,
+      viewer: null,
+      seenAt: null,
+    };
+    const words = draw();
+    expect(words).toContain(BID_WORDS.saidYesTo("Northfield"));
+    expect(words).toContain(JOIN_WORDS.terms.lead);
+    expect(words).not.toMatch(/have said yes/);
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "house-lit"),
+    ).toHaveLength(1);
   });
 
   it("joined: welcome home, the class's yeses, then Your room from the rush sign-up, the door, and the class's channel", async () => {
@@ -464,7 +487,29 @@ describe("the phone's bid screen", () => {
         nativeEvent: { actionName: "activate" },
       }),
     );
-    expect(state.accept).toHaveBeenCalledWith({ bid_id: "bid-1" });
+    expect(state.accept).toHaveBeenCalledWith({
+      bid_id: "bid-1",
+      accept_terms: true,
+    });
+  });
+
+  it("/bid with no token: the welcome stays when the yes drops the bid from the list", async () => {
+    vi.mocked(useGlobalSearchParams).mockReturnValue({});
+    state.status = "authenticated";
+    state.mine = read([{ ...bid(), bid_id: "bid-1" }]);
+    state.accept.mockImplementation(async () => {
+      // Accepted: `/v1/bids/mine` lists open bids only.
+      state.mine = read([]);
+      return JOINED;
+    });
+    draw();
+    await act(async () =>
+      hold().props.onAccessibilityAction({
+        nativeEvent: { actionName: "activate" },
+      }),
+    );
+    expect(text()).toContain(BID_WORDS.welcomeHome("Leo"));
+    expect(text()).not.toContain(BID_WORDS.noneTitle);
   });
 
   it("/bid with no token and nothing waiting says so", () => {

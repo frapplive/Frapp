@@ -157,8 +157,6 @@ const NEW_TREE_PREVIEW_ONLY: Readonly<Record<string, string>> = {
 const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
   "/x/f/[slug]": "A chapter's interest form, served at /f/<slug>.",
   "/x/withdraw": "The withdraw link's page, served at /withdraw.",
-  "/x/recruitment/confirm":
-    "The bid confirmation, served at /recruitment/confirm.",
 };
 
 /**
@@ -172,6 +170,10 @@ const NEW_TREE_OPEN: Readonly<Record<string, string>> = {
   "/x/bid":
     "A bid (Cutover 4.3, #6561), served at /bid: opened from the bid email " +
     "or bid night's code, signed in or not, its token in the fragment.",
+  "/x/recruitment/confirm":
+    "The paper bid's confirm (#6561), served at /recruitment/confirm: " +
+    "opened from the confirm email, its seat no longer waits on an invite " +
+    "email today's page promises. Drawn in the public pages' frame.",
 };
 
 /**

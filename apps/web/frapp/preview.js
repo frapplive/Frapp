@@ -81,8 +81,9 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
 
 /**
  * The new app's public pages (3G9, #7422): a chapter's interest form at
- * `/f/<slug>`, the withdraw link's page at `/withdraw` and the bid
- * confirmation at `/recruitment/confirm`. Anyone opens them with no account,
+ * `/f/<slug>` and the withdraw link's page at `/withdraw`. (The bid
+ * confirmation at `/recruitment/confirm` was one until #6561 served it to
+ * every browser: `OPEN_ROUTES`.) Anyone opens them with no account,
  * so unlike `NEW_FRAPP_ROUTES` they are not gated by `proxy.ts` and sit
  * behind none of the new app's gates (`app/(frapp)/(public)/x/layout.tsx`).
  *
@@ -95,7 +96,7 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
  * `every-page-has-an-address.spec.ts` holds each to a page of the new tree.
  * The flip moves them with the rest (`spec/ui/cutover.md` § The flip PR).
  */
-export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw", "/recruitment"]);
+export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw"]);
 
 /**
  * The new app's pages served to every browser, cookie or not: a page the
@@ -107,15 +108,23 @@ export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw", "/recruitment"]);
  * the fragment, so the server can't tell a bid visit from any other, and
  * the page itself asks for a sign-in when it needs one.
  *
+ * And the paper bid's confirm at `/recruitment/confirm` (#6561), the one
+ * exception to the rule below: today's app has a page there, but a yes
+ * confirmed on paper now saves a seat and sends no invite email, so
+ * today's page ("we emailed you an invite") would leave every real
+ * prospect waiting for an email that never comes. Only that address, not
+ * the rest of `/recruitment`; it keeps the public pages' frame
+ * (`app/(frapp)/(public)/x/layout.tsx`), since it needs no account.
+ *
  * Not gated by `proxy.ts`, like `PUBLIC_ROUTES`, and outside the preview
  * switch too (`app/(frapp)/(open)/x/layout.tsx`): it draws no shell and
  * links into none, and after a yes it hands the member to the chapter's
  * real addresses, which the switch serves as it would anyway. Nothing to
- * leave to, so it is never in `NEW_ADDRESS_ROUTES`. An address belongs
- * here only when today's app has nothing at it; a page today's app has
- * stays behind the switch until the flip (#6460).
+ * leave to, so it is never in `NEW_ADDRESS_ROUTES`. Otherwise an address
+ * belongs here only when today's app has nothing at it; a page today's app
+ * has stays behind the switch until the flip (#6460).
  */
-export const OPEN_ROUTES = Object.freeze(["/bid"]);
+export const OPEN_ROUTES = Object.freeze(["/bid", "/recruitment/confirm"]);
 
 /**
  * The new app's pages that today's app has no page for: a workbench served

@@ -126,8 +126,8 @@ whose token rides the fragment, `/bid#<token>` and `/recruitment/confirm#<token>
 the phone's route (`frapp/onboarding/bid/bid-link.ts`), as it hands an invite link to `/x/join`.
 Neither is a universal link, so only an in-app or `frapp://` link reaches the phone this way. With
 the new Frapp off, the phone has no bid screen: joining's layout opens the same bid on the web
-(`webBidUrl`), where `/bid` is served to everyone (below) and `/recruitment/confirm` is today's
-page, and the app goes to its start (`todayPathFor`). The yes's welcome plays on the bid's own
+(`webBidUrl`), where `/bid` and `/recruitment/confirm` are both served to everyone (below), and
+the app goes to its start (`todayPathFor`). The yes's welcome plays on the bid's own
 route. In chat, a `bid_accepted` message (the # Rush card for a yes) draws in the new look on both
 apps from one reader, `readBidAcceptedPayload` in `@repo/chat-core/bid-accepted`, beside
 `readDrawnCard`; its Say welcome opens the class's channel.
@@ -554,7 +554,8 @@ address would be a 404 there. The flip PR decides whether it stays as an interna
 
 Since 3G9 ([#7422](https://github.com/frapplive/Frapp/issues/7422)) web also has the new tree's
 **public pages**, which a prospect opens with no account: a chapter's interest form at `/f/<slug>`,
-the withdraw link's page at `/withdraw` and the bid confirmation at `/recruitment/confirm`. They live
+the withdraw link's page at `/withdraw` and the bid confirmation at `/recruitment/confirm` (served to
+every browser since #6561, below). They live
 in their own route group inside `(frapp)`, `app/(frapp)/(public)/x/<route>/page.tsx`, under a layout
 of their own (`app/(frapp)/(public)/x/layout.tsx`: the new tree's root and stylesheet, with no
 preview gate, no app gate and no shell, and its own `error.tsx` with no shell). Being inside
@@ -576,7 +577,16 @@ own route group, `app/(frapp)/(open)/x/`, whose layout is `StandaloneGate` with 
 but never asks the switch, whose refusal would send a member to today's address, where nothing
 answers. It draws no shell and links into none; after a yes it hands the member to the chapter's real
 addresses, which the switch serves as it would anyway. A page joins `OPEN_ROUTES` only when today's
-app has nothing at its address.
+app has nothing at its address, with one exception: the paper bid's confirm at
+`/recruitment/confirm` (#6561), and only that address. A yes confirmed there now saves a seat and
+sends no invite email, which today's page still promised, so every real prospect gets the new page;
+it stays in the public pages' route group and frame (`(public)`, no account), and the address walk
+names it in `NEW_TREE_OPEN`. After Yes and a sign-in it checks the account against the seat: the
+account's waiting invites (`GET /v1/invites/mine`, which now names each one's `chapter_id`) hold one
+in the bid's chapter, and Move in goes on to joining; else it is the bid page's Wrong account, with
+the masked address and a way to sign in with it. A sign-in through Apple or Google comes back to
+the page with the seat kept in the tab (`sessionStorage`), since the Yes spent the link. The phone's
+`/x/bid-confirm` makes the same check.
 
 Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has pages
 **outside the shell**: Start a council at `/start-council`, which a founder may open with no chapter

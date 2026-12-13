@@ -184,6 +184,13 @@ export const BID_WORDS = {
   disownedLine: (chapter: string) =>
     `${chapter} will see that this wasn't you. Nothing was accepted.`,
   disownFailed: "Couldn't send that. Try again in a moment.",
+  /**
+   * The chair's side (#6561): a recorded yes the prospect disowned, as a
+   * quiet line on the prospect's bid ("Leo said it wasn't them"), and the
+   * note a prospect left with their no, which only `rush:manage` reads.
+   */
+  disownedFlag: (name: string) => `${first(name)} said it wasn't them`,
+  declineNote: (note: string) => `Their note: “${note.trim()}”`,
   /** A confirm link with nothing left to confirm. */
   confirmClosed: "There is nothing to confirm on this link any more.",
 

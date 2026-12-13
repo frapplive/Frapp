@@ -229,6 +229,7 @@ describe("apps/web/proxy.ts", () => {
     const { OPEN_ROUTES, PUBLIC_ROUTES } = await import("../frapp/preview.js");
     expect(PUBLIC_ROUTES.length).toBeGreaterThan(0);
     expect(OPEN_ROUTES).toContain("/bid");
+    expect(OPEN_ROUTES).toContain("/recruitment/confirm");
     for (const route of [...PUBLIC_ROUTES, ...OPEN_ROUTES]) {
       expect(PROTECTED_ROUTE_PREFIXES, route).not.toContain(route);
       for (const prefix of PROTECTED_ROUTE_PREFIXES) {

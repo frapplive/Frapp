@@ -8,6 +8,7 @@ import {
   bidHouseInput,
   inviteSharerName,
   useAcceptBid,
+  useAcceptedBidHouse,
   useBidPreview,
   useCurrentUser,
   useDeclineBid,
@@ -110,6 +111,10 @@ export function BidFlow({ token }: { token: string | null }) {
 
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [joined, setJoined] = useState<BidAcceptResult | null>(null);
+  // The bid as it read when the yes landed: its read again says accepted,
+  // with no house (and the account's list drops it), so the welcome keeps
+  // drawing the house it opened on.
+  const [answered, setAnswered] = useState<Bid | null>(null);
   const [welcome, setWelcome] = useState(false);
   const [wrongAccount, setWrongAccount] = useState<string | null | false>(
     false,
@@ -127,12 +132,15 @@ export function BidFlow({ token }: { token: string | null }) {
     () => (Array.isArray(mine.data) ? mine.data : []),
     [mine.data],
   );
-  const bid: Bid | null = token
-    ? (preview.data ?? null)
-    : (openBids.find((each) => each.bid_id === pickedId) ??
-      openBids.find((each) => each.status === "open") ??
-      openBids[0] ??
-      null);
+  const bid: Bid | null =
+    answered ??
+    (token
+      ? (preview.data ?? null)
+      : (openBids.find((each) => each.bid_id === pickedId) ??
+        openBids.find((each) => each.status === "open") ??
+        openBids[0] ??
+        null));
+  const acceptedHouse = useAcceptedBidHouse(bid, signedIn);
   const ref: BidRef | null = token
     ? { token }
     : bid && "bid_id" in bid
@@ -164,6 +172,7 @@ export function BidFlow({ token }: { token: string | null }) {
       });
       if (!result) throw new Error("No answer");
       if (result.status === "joined") {
+        setAnswered(bid);
         if (result.chapter_id) await selectChapter(result.chapter_id);
         setJoined(result);
         return;
@@ -379,9 +388,15 @@ export function BidFlow({ token }: { token: string | null }) {
 
   const status = saidNo ? "declined" : bid.status;
   const closed = status !== "open" && status !== "accepted";
+  // An accepted bid's read carries no house: a member signed into the
+  // chapter sees their own, anyone else the outline.
   const drawHouse = (width: number) => (
     <House
-      input={bidHouseInput(bid, { mineOut: status === "open" })}
+      input={
+        status === "accepted" && acceptedHouse
+          ? acceptedHouse
+          : bidHouseInput(bid, { mineOut: status === "open" })
+      }
       state={closed ? "greyed" : "lit"}
       chapter={{ name: chapter }}
       width={width}
@@ -496,11 +511,6 @@ export function BidFlow({ token }: { token: string | null }) {
             <JoinHeading
               eyebrow={chapter}
               title={BID_WORDS.welcomeHome(firstName)}
-              line={BID_WORDS.classYes(
-                bid.class_yes,
-                bid.class_yes + bid.class_out,
-                className,
-              )}
             />
           }
           house={drawHouse}

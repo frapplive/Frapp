@@ -6,7 +6,9 @@ import {
   joinErrorCopy,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
+  usePendingInvites,
   useRushBidConfirmationPreview,
+  type RushBidConfirmationPreview,
 } from "@repo/hooks";
 import { BID_WORDS, JOIN_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -58,16 +60,20 @@ type Answer = "none" | "confirmed" | "disowned";
  * - "Yes, I accepted" confirms it by the link's token. The seat it saves is
  *   an invite bound to the rush email the chair typed, so the way on is
  *   sign-in and then the join screen with no invite, whose list of invites
- *   waiting for a verified email already shows the seat. Nothing redeems it
- *   from here.
+ *   waiting for a verified email already shows the seat. Signed in, the
+ *   account is checked against the seat first: an invite waiting for it in
+ *   the bid's chapter goes on to the join screen; none is the bid screen's
+ *   Wrong account, with the masked address and a way to sign in with it.
+ *   Nothing redeems it from here.
  * - "That wasn't me" clears the recorded yes and flags it to the chair.
  *
- * The confirm's read sends no house and no class counts, so the house is
- * the quiet outline and the board's class line is left out.
+ * Only a waiting confirm's read sends the house and the class's count; a
+ * confirmed or closed one sends neither, so the house is the quiet outline
+ * and the class line is left out.
  */
 export function BidConfirm({ token }: { token: string }) {
   const router = useRouter();
-  const { status } = useAuthSession();
+  const { status, userId, signOut } = useAuthSession();
   const signedIn = status === "authenticated";
   const preview = useRushBidConfirmationPreview(token);
   const confirm = useConfirmRushBidByToken();
@@ -76,10 +82,28 @@ export function BidConfirm({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const answering = useRef(false);
 
-  // Confirmed and signed in: on to the join screen, where the seat waits.
+  // The tap's answer names the seat's chapter and masked address too.
+  const [tapped, setTapped] = useState<RushBidConfirmationPreview | null>(null);
+  const card = preview.data;
+  const seatCard = tapped ?? card;
+  const confirmed = answer === "confirmed" || card?.status === "confirmed";
+  // Confirmed and signed in: is this the account the seat is saved for?
+  const invites = usePendingInvites(confirmed && signedIn ? userId : null);
+  const seatId = seatCard?.chapter_id ?? null;
+  const seated =
+    confirmed &&
+    signedIn &&
+    !invites.isPending &&
+    (invites.isError ||
+      !seatId ||
+      (invites.data ?? []).some((invite) => invite.chapter_id === seatId));
+  const wrongAccount = confirmed && signedIn && !invites.isPending && !seated;
+  const [leaving, setLeaving] = useState(false);
+
+  // The seat waits for this account: on to the join screen.
   useEffect(() => {
-    if (answer === "confirmed" && signedIn) router.replace(JOIN_FLOW_PATH);
-  }, [answer, router, signedIn]);
+    if (seated) router.replace(JOIN_FLOW_PATH);
+  }, [seated, router]);
 
   const yes = useCallback(async () => {
     if (answering.current) return;
@@ -93,6 +117,7 @@ export function BidConfirm({ token }: { token: string }) {
         return;
       }
       successHaptic();
+      if (result) setTapped(result);
       setAnswer("confirmed");
     } catch (caught) {
       answering.current = false;
@@ -148,7 +173,6 @@ export function BidConfirm({ token }: { token: string }) {
     );
   }
 
-  const card = preview.data;
   const chapter = card?.chapter_name ?? JOIN_WORDS.noChapterEyebrow;
   const busy = confirm.isPending || disown.isPending;
 
@@ -169,7 +193,22 @@ export function BidConfirm({ token }: { token: string }) {
     line = null;
     houseState = "greyed";
     panel = <PanelLine>{BID_WORDS.disownedLine(chapter)}</PanelLine>;
-  } else if (answer === "confirmed" || card?.status === "confirmed") {
+  } else if (wrongAccount) {
+    title = BID_WORDS.wrongAccountTitle;
+    line = BID_WORDS.wrongAccountLine(seatCard?.masked_email ?? null);
+    panel = (
+      <Button
+        wide
+        variant="main"
+        label={BID_WORDS.signInRush}
+        pending={leaving}
+        onPress={() => {
+          setLeaving(true);
+          void signOut().finally(() => setLeaving(false));
+        }}
+      />
+    );
+  } else if (confirmed) {
     title = BID_WORDS.confirmedTitle;
     panel = (
       <>

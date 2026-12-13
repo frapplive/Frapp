@@ -1,15 +1,22 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { useRouter } from "next/navigation";
 import {
   bidHouseInput,
   useConfirmRushBidByToken,
   useDisownBidConfirmation,
+  usePendingInvites,
   useRushBidConfirmationPreview,
   type RushBidConfirmationPreview,
 } from "@repo/hooks";
-import { BID_WORDS, RUSH_BID_CONFIRM_WORDS as WORDS } from "@repo/validation";
+import {
+  BID_CONFIRM_PATH,
+  BID_WORDS,
+  RUSH_BID_CONFIRM_WORDS as WORDS,
+} from "@repo/validation";
+import { signOutCurrentSession } from "@/lib/auth/session";
 import { House } from "../../onboarding/house";
 import { useJoinSession } from "../../onboarding/join/join-session";
 import { SignInWays } from "../../onboarding/join/sign-in-ways";
@@ -25,6 +32,10 @@ import { PublicNotice } from "./public-header";
  * lands, sent the moment a member records an acceptance
  * (`ifc-recruitment.md` § Bids). No account.
  *
+ * Served to every browser, the preview switch or not (`OPEN_ROUTES` in
+ * `frapp/preview.js`, #6561): today's page promises an invite email the
+ * seat no longer sends.
+ *
  * Opening the page reads only, so a mail scanner that follows the link
  * confirms nothing; the button confirms. The token stays in the address
  * bar, as on today's page, so a reload still opens the bid.
@@ -32,8 +43,62 @@ import { PublicNotice } from "./public-header";
 export function BidConfirmPage() {
   const token = useFragmentToken({ drop: false });
   if (token === undefined) return <Opening />;
-  if (token === null) return <LinkGone />;
+  if (token === null) {
+    // Back from Apple or Google after a Yes: the link is spent, and the seat
+    // it saved was kept aside to check the account against.
+    const seat = readSeat();
+    return seat ? <MoveIn seat={seat} /> : <LinkGone />;
+  }
   return <ConfirmBid token={token} />;
+}
+
+/**
+ * The seat a Yes saved, as the page checks the account against it once
+ * signed in: its chapter, and the address it is saved for, masked.
+ */
+type Seat = {
+  chapter_id: string | null;
+  chapter_name: string;
+  masked_email: string | null;
+};
+
+/**
+ * Kept in this tab across a sign-in that leaves the page (Apple, Google):
+ * the link's token is spent by the Yes, so the page that comes back has
+ * nothing else to go on. Nothing in it is secret (the address is masked).
+ */
+const SEAT_KEY = "frapp.bid-confirm.seat";
+
+function keepSeat(seat: Seat) {
+  try {
+    window.sessionStorage.setItem(SEAT_KEY, JSON.stringify(seat));
+  } catch {
+    // No storage: the in-page sign-in still checks the seat.
+  }
+}
+
+function readSeat(): Seat | null {
+  try {
+    const raw = window.sessionStorage.getItem(SEAT_KEY);
+    const seat = raw ? (JSON.parse(raw) as Partial<Seat>) : null;
+    return seat && typeof seat.chapter_name === "string"
+      ? {
+          chapter_id: seat.chapter_id ?? null,
+          chapter_name: seat.chapter_name,
+          masked_email: seat.masked_email ?? null,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function dropSeat() {
+  try {
+    window.sessionStorage.removeItem(SEAT_KEY);
+  } catch {
+    // Nothing kept.
+  }
 }
 
 function Opening() {
@@ -92,8 +157,9 @@ function ConfirmBid({ token }: { token: string }) {
  * confirm it"): "Is this you saying yes?", who marked it, the house, and
  * "Yes, I accepted" or "That wasn't me". On Yes the seat is waiting for the
  * email the chair wrote down, with no invite email in between (4:48 PM
- * pick): signing in goes straight to joining's page (`/join`), whose
- * pending invites hold the seat for that verified address. That wasn't me
+ * pick): signing in checks the account against the seat (`MoveIn`), then
+ * goes on to joining's page (`/join`), whose pending invites hold the seat
+ * for that verified address. That wasn't me
  * clears the recorded yes and flags it to the chair; the bid stays open.
  *
  * The page's read carries the house with no names while the confirm waits
@@ -143,7 +209,15 @@ function BidCard({
         />
       );
     }
-    return <MoveIn chapter={bid.chapter_name} />;
+    return (
+      <MoveIn
+        seat={{
+          chapter_id: bid.chapter_id ?? null,
+          chapter_name: bid.chapter_name,
+          masked_email: bid.masked_email ?? null,
+        }}
+      />
+    );
   }
   if (bid.status === "closed") {
     return <PublicNotice title={title} body={WORDS.closed(bid.chapter_name)} />;
@@ -241,11 +315,40 @@ function confirmHouse(bid: RushBidConfirmationPreview, width: number) {
 
 /**
  * After Yes: the seat is saved for the email the chair wrote down, so the
- * one step left is signing in with it, which lands on joining's page.
+ * one step left is signing in with it. Signed in, the account is checked
+ * against the seat: its waiting invites (the ones for its verified address,
+ * as joining's page reads them) hold one for this chapter, and Move in goes
+ * on to joining's page; else it is the bid page's Wrong account, with the
+ * masked address and a way to sign in with it instead.
  */
-function MoveIn({ chapter }: { chapter: string }) {
+function MoveIn({ seat }: { seat: Seat }) {
   const router = useRouter();
   const session = useJoinSession();
+  const chapter = seat.chapter_name;
+  // Kept for the trip to Apple or Google, which comes back to this page.
+  const { chapter_id, chapter_name, masked_email } = seat;
+  useEffect(() => {
+    keepSeat({ chapter_id, chapter_name, masked_email });
+  }, [chapter_id, chapter_name, masked_email]);
+  if (session.state === "signed-in") {
+    return (
+      <SeatCheck
+        seat={seat}
+        userId={session.user?.id ?? null}
+        onMoveIn={() => {
+          dropSeat();
+          router.push(JOIN_PATH);
+        }}
+        onSignOut={async () => {
+          try {
+            await signOutCurrentSession({ scope: "local" });
+          } finally {
+            session.recheck();
+          }
+        }}
+      />
+    );
+  }
   return (
     <section className="fr:flex fr:flex-col fr:gap-5" aria-live="polite">
       <div className="fr:flex fr:flex-col fr:gap-2">
@@ -260,23 +363,90 @@ function MoveIn({ chapter }: { chapter: string }) {
         </p>
       </div>
       <div className="fr:flex fr:flex-col fr:gap-3">
-        {session.state === "signed-in" ? (
-          <Button
-            type="button"
-            variant="main"
-            className="fr:w-full"
-            onClick={() => router.push(JOIN_PATH)}
-          >
-            {BID_WORDS.moveIn}
-          </Button>
-        ) : session.state === "signed-out" ? (
+        {session.state === "signed-out" ? (
           <SignInWays
-            returnTo={JOIN_PATH}
-            onStart={() => undefined}
-            onSignedIn={() => router.push(JOIN_PATH)}
+            returnTo={BID_CONFIRM_PATH}
+            onStart={() => keepSeat(seat)}
+            onSignedIn={session.recheck}
           />
         ) : null}
       </div>
+    </section>
+  );
+}
+
+/**
+ * The signed-in account against the seat: a waiting invite in its chapter
+ * means it is the address the seat was saved for. One that can't be read
+ * lets them on to joining's page, which reads the same list.
+ */
+function SeatCheck({
+  seat,
+  userId,
+  onMoveIn,
+  onSignOut,
+}: {
+  seat: Seat;
+  userId: string | null;
+  onMoveIn: () => void;
+  onSignOut: () => Promise<void>;
+}) {
+  const invites = usePendingInvites(userId);
+  const [leaving, setLeaving] = useState(false);
+  if (invites.isPending && userId) return <Opening />;
+  const seated =
+    invites.isError ||
+    !seat.chapter_id ||
+    (invites.data ?? []).some(
+      (invite) => invite.chapter_id === seat.chapter_id,
+    );
+  if (!seated) {
+    return (
+      <section className="fr:flex fr:flex-col fr:gap-5" aria-live="polite">
+        <div className="fr:flex fr:flex-col fr:gap-2">
+          <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-text-muted">
+            {seat.chapter_name}
+          </p>
+          <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+            {BID_WORDS.wrongAccountTitle}
+          </h1>
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {BID_WORDS.wrongAccountLine(seat.masked_email)}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="main"
+          className="fr:w-full"
+          pending={leaving}
+          onClick={() => {
+            setLeaving(true);
+            void onSignOut().finally(() => setLeaving(false));
+          }}
+        >
+          {BID_WORDS.signInRush}
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-5" aria-live="polite">
+      <div className="fr:flex fr:flex-col fr:gap-2">
+        <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-text-muted">
+          {seat.chapter_name}
+        </p>
+        <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+          {BID_WORDS.confirmedTitle}
+        </h1>
+      </div>
+      <Button
+        type="button"
+        variant="main"
+        className="fr:w-full"
+        onClick={onMoveIn}
+      >
+        {BID_WORDS.moveIn}
+      </Button>
     </section>
   );
 }

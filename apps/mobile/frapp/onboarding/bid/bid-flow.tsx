@@ -7,19 +7,19 @@ import {
   blueprintHouseInput,
   classChannelId,
   inviteSharerName,
-  isTermsRequiredError,
   joinErrorCopy,
   useAcceptBid,
+  useAcceptedBidHouse,
   useBidPreview,
   useChannels,
   useCurrentUser,
   useDeclineBid,
   useMyBids,
-  type AcceptBidInput,
   type BidAcceptResult,
   type BidPreview,
   type HouseInput,
   type HouseState,
+  type MyBid,
 } from "@repo/hooks";
 import { BID_WORDS, JOIN_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -70,13 +70,16 @@ type BidYou = {
  * in `@repo/hooks`): open, the class's ground floor with the yeses lit, the
  * bids still out dashed and your seat by the door, its lights coming on
  * (`building`); joined, your face in your room with its ring (`arriving`);
- * closed, or no house sent (the API sends one only while the bid is open or
- * accepted), the greyed outline with your room no longer glowing.
+ * accepted on an earlier visit, the member's own house when they are signed
+ * into the chapter (`accepted`, from `useAcceptedBidHouse`), else the
+ * outline; closed, or no house sent (the API sends one only while the bid
+ * is open), the greyed outline with your room no longer glowing.
  */
 function bidHouse(
   bid: BidCard,
   you: BidYou | null,
   answer: { class_yes?: number; class_size?: number } = {},
+  accepted: HouseInput | null = null,
 ): { input: HouseInput; state: HouseState } {
   if (you && bid.house) {
     return {
@@ -94,6 +97,14 @@ function bidHouse(
   }
   if (bid.status === "open" && bid.house) {
     return { input: bidHouseInput(bid), state: "building" };
+  }
+  if (bid.status === "accepted") {
+    return accepted
+      ? { input: accepted, state: "lit" }
+      : {
+          input: { ...blueprintHouseInput(), viewer: { seatClassId: null } },
+          state: "outline",
+        };
   }
   return {
     input: { ...blueprintHouseInput(), viewer: { seatClassId: null } },
@@ -149,6 +160,9 @@ function MyBidsScreen() {
   const { status, userId } = useAuthSession();
   const signedIn = status === "authenticated";
   const mine = useMyBids(signedIn ? userId : null);
+  // The bid on screen: a yes drops it from the list (open bids only), and
+  // its welcome must not go with it.
+  const [held, setHeld] = useState<MyBid | null>(null);
   if (status === "hydrating") return <JoinHolding />;
   if (!signedIn) {
     return (
@@ -182,7 +196,10 @@ function MyBidsScreen() {
     );
   }
   const bids = mine.data ?? [];
-  const bid = bids.find((each) => each.status === "open") ?? bids[0];
+  const bid =
+    (held && (bids.find((each) => each.bid_id === held.bid_id) ?? held)) ??
+    bids.find((each) => each.status === "open") ??
+    bids[0];
   if (!bid) {
     return (
       <JoinFrame
@@ -205,7 +222,11 @@ function MyBidsScreen() {
       key={bid.bid_id}
       bid={bid}
       handle={{ bid_id: bid.bid_id }}
-      onClosed={() => void mine.refetch()}
+      onJoined={() => setHeld(bid)}
+      onClosed={() => {
+        setHeld(null);
+        void mine.refetch();
+      }}
     />
   );
 }
@@ -276,12 +297,15 @@ type Phase =
  *   the button says who can reopen it and shows nobody's contact details.
  */
 function BidFlow({
-  bid,
+  bid: read,
   handle,
+  onJoined,
   onClosed,
 }: {
   bid: BidCard;
   handle: BidHandle;
+  /** The yes landed: the screen keeps this bid on, whatever its list says. */
+  onJoined?: () => void;
   /** The server said the bid closed since it was read: read it again. */
   onClosed: () => void;
 }) {
@@ -298,6 +322,11 @@ function BidFlow({
   const [sayingNo, setSayingNo] = useState(false);
   const [declineError, setDeclineError] = useState<string | null>(null);
   const [askedReopen, setAskedReopen] = useState(false);
+  // The bid as it read when the yes landed: read again it says accepted,
+  // with no house, and the welcome keeps drawing the one it opened on.
+  const [answered, setAnswered] = useState<BidCard | null>(null);
+  const bid = answered ?? read;
+  const acceptedHouse = useAcceptedBidHouse(bid, signedIn);
   // A second press can land before the button holds.
   const answering = useRef(false);
 
@@ -318,18 +347,17 @@ function BidFlow({
     answering.current = true;
     setBusy(true);
     setError(null);
-    const body = (acceptTerms: boolean): AcceptBidInput =>
-      acceptTerms ? { ...handle, accept_terms: true } : { ...handle };
     try {
-      let result: BidAcceptResult | undefined;
-      try {
-        result = await accept.mutateAsync(body(false));
-      } catch (caught) {
-        // The Terms line sits under the hold: holding agreed to it.
-        if (!isTermsRequiredError(caught)) throw caught;
-        result = await accept.mutateAsync(body(true));
-      }
+      // The Terms line sits under the hold: a yes agrees to them, as a join
+      // from an invite does, so the 403 for them never comes back and the
+      // first yes is the one that walks in.
+      const result = await accept.mutateAsync({
+        ...handle,
+        accept_terms: true,
+      });
       if (result?.status === "joined") {
+        setAnswered(bid);
+        onJoined?.();
         successHaptic();
         if (result.chapter_id) await selectChapter(result.chapter_id);
         setPhase({ kind: "welcome", result });
@@ -350,7 +378,7 @@ function BidFlow({
       setBusy(false);
       setError(joinErrorCopy(caught));
     }
-  }, [accept, handle, onClosed, selectChapter]);
+  }, [accept, bid, handle, onClosed, onJoined, selectChapter]);
 
   const sayNo = useCallback(
     async (note: string | null) => {
@@ -409,6 +437,7 @@ function BidFlow({
     declined ? { ...bid, status: "declined" } : bid,
     phase.kind === "welcome" ? you : null,
     phase.kind === "welcome" ? phase.result : {},
+    acceptedHouse,
   );
   const face = extender ? (
     <Face
@@ -547,6 +576,7 @@ function BidFlow({
           onPress={() => void sayYes()}
         />
         {error ? <PanelLine tone="bad">{error}</PanelLine> : null}
+        <TermsLine />
       </>
     );
   } else {

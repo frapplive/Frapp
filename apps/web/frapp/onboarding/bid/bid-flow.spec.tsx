@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   declinePending: false,
   select: vi.fn(async () => true),
   replace: vi.fn(),
+  acceptedHouse: null as unknown,
   signOut: vi.fn(async () => undefined),
   welcome: vi.fn(),
 }));
@@ -35,6 +36,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useBidPreview: () => state.preview,
   useMyBids: () => state.mine,
   useCurrentUser: () => ({ data: state.me }),
+  useAcceptedBidHouse: () => state.acceptedHouse,
   useAcceptBid: () => ({ mutateAsync: state.accept }),
   useDeclineBid: () => ({
     mutateAsync: state.decline,
@@ -152,6 +154,7 @@ beforeEach(() => {
   state.session = { state: "signed-out", user: null };
   state.me = undefined;
   state.declinePending = false;
+  state.acceptedHouse = null;
   state.accept.mockResolvedValue({
     status: "joined",
     chapter_id: "ch1",
@@ -415,6 +418,65 @@ describe("the bid link with no token", () => {
       bid_id: "bid-1",
       accept_terms: true,
     });
+  });
+
+  it("keeps the welcome when the yes drops the bid from the account's list", async () => {
+    signedIn();
+    state.mine = read([{ ...bid(), bid_id: "bid-1" }]);
+    state.accept.mockImplementation(async () => {
+      // Accepted: `/v1/bids/mine` lists open bids only.
+      state.mine = read([]);
+      return {
+        status: "joined",
+        chapter_id: "ch1",
+        member_id: "mem-leo",
+        class: SPRING,
+        class_yes: 3,
+        class_size: 5,
+        class_channel_id: "chan-s27",
+        prefill: { first_name: "Leo", last_name: "Park" },
+      };
+    });
+    const { container } = render(<BidFlow token={null} />);
+    holdButton().focus();
+    await userEvent.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("heading", { name: "Welcome home, Leo." }),
+    ).toBeInTheDocument();
+    // The house it opened on, your room lighting in it.
+    expect(
+      container.querySelector('[data-house-state="arriving"]'),
+    ).not.toBeNull();
+  });
+
+  it("draws an accepted bid without its read's house: the member's own, and no count", () => {
+    signedIn();
+    state.preview = read(
+      bid({ status: "accepted", house: null, class_yes: 0, class_out: 0 }),
+    );
+    state.acceptedHouse = {
+      classes: [SPRING],
+      residents: [
+        {
+          id: "m1",
+          userId: "u9",
+          name: "Ava Vance",
+          photo: null,
+          classId: "s27",
+          joinedAt: "2027-02-08T00:00:00.000Z",
+        },
+      ],
+      invitedPending: 0,
+      viewer: null,
+      seenAt: null,
+    };
+    const { container } = render(<BidFlow token="tok-1" />);
+    expect(
+      screen.getByRole("heading", { name: "Welcome home, Leo." }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/have said yes/)).toBeNull();
+    expect(container.querySelector('[data-house-state="lit"]')).not.toBeNull();
+    expect(container.querySelector("[data-room-seat]")).toBeNull();
   });
 
   it("says when the account has no open bid", () => {

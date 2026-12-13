@@ -157,7 +157,6 @@ describe("new Frapp preview routing", () => {
       ["/f/sigma-spring", "/x/f/sigma-spring"],
       ["/f/sigma-spring?src=quad", "/x/f/sigma-spring"],
       ["/withdraw", "/x/withdraw"],
-      ["/recruitment/confirm", "/x/recruitment/confirm"],
       // Recruitment opens a prospect beside its board (3G3, #7474).
       ["/rush?prospect=x", "/x/rush"],
       // New event, New task and Edit are Calendar's own (3A9, #7008).
@@ -268,7 +267,6 @@ describe("new Frapp preview routing", () => {
       // Every real prospect keeps today's public pages until the flip.
       "/f/sigma-spring",
       "/withdraw",
-      "/recruitment/confirm",
       "/preferences?section=apps",
       "/preferences?section=account&linking=google",
     ])("without the cookie, %s stays on today's page", (address) => {
@@ -307,17 +305,21 @@ describe("new Frapp preview routing", () => {
     // The bid page (#6561): the API emails real prospects `/bid#<token>`,
     // and today's app has no page there, so it is served to every browser,
     // cookie or not, and nothing beside it leaves the switch.
+    // And the paper bid's confirm (#6561): its yes saves a seat and sends
+    // no invite email, which today's page still promises.
     it.each([
       ["/bid", "/x/bid"],
       ["/bid?src=email", "/x/bid"],
       [`/bid?${CURRENT_APP_PARAM}=0`, "/x/bid"],
+      ["/recruitment/confirm", "/x/recruitment/confirm"],
+      [`/recruitment/confirm?${CURRENT_APP_PARAM}=0`, "/x/recruitment/confirm"],
     ])("cookie or not, %s is served from %s", (address, served) => {
       for (const cookie of [ON, "", `${NEW_FRAPP_COOKIE}=0`]) {
         expect(servedFrom(newFrappRewrites(), address, cookie)).toBe(served);
       }
     });
 
-    it.each(["/bid-night", "/bidx", "/rush"])(
+    it.each(["/bid-night", "/bidx", "/rush", "/recruitment", "/recruitment/x"])(
       "without the cookie, %s is not served as an open page",
       (address) => {
         expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
@@ -327,6 +329,12 @@ describe("new Frapp preview routing", () => {
     it("sends /x/bid without the cookie to /bid, which then serves it", () => {
       expect(servedFrom(newFrappRedirects(), "/x/bid", "")).toBe("/bid");
       expect(servedFrom(newFrappRedirects(), "/bid", "")).toBeNull();
+      expect(
+        servedFrom(newFrappRedirects(), "/x/recruitment/confirm", ""),
+      ).toBe("/recruitment/confirm");
+      expect(
+        servedFrom(newFrappRedirects(), "/recruitment/confirm", ""),
+      ).toBeNull();
     });
 
     it.each([
@@ -924,7 +932,11 @@ describe("Resources' old links (3C13, #7305)", () => {
     ["MINUTES_DOCUMENTS_HREF", MINUTES_DOCUMENTS_HREF, "/x/documents"],
     // Today's Ask's Upload and the new New's Upload.
     ["today's New Upload", newIntentHref("/documents"), "/x/documents"],
-    ["the new New's Upload", newIntentPath(PLACE_PATHS.resources), "/x/documents"],
+    [
+      "the new New's Upload",
+      newIntentPath(PLACE_PATHS.resources),
+      "/x/documents",
+    ],
     // Upload's own address, which `new=1` is replaced by.
     ["Upload over the top", uploadPath(null), "/x/documents"],
     ["Upload over a folder", uploadPath("House"), "/x/documents"],
@@ -977,11 +989,7 @@ describe("Resources' old links (3C13, #7305)", () => {
     ]) {
       expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
       expect(
-        servedFrom(
-          newFrappRewrites(),
-          `${address}&${CURRENT_APP_PARAM}=0`,
-          ON,
-        ),
+        servedFrom(newFrappRewrites(), `${address}&${CURRENT_APP_PARAM}=0`, ON),
       ).toBeNull();
       expect(redirectedTo(address, ON)).toBeNull();
       expect(redirectedTo(address, "")).toBeNull();

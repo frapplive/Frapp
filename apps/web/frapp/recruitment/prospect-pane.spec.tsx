@@ -785,6 +785,33 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     expect(screen.getAllByText(/Grades came back/)).toHaveLength(2);
   });
 
+  it("shows the chair a disowned yes and a decline's note, quietly under the strip (#6561)", () => {
+    renderPane(
+      CHAIR,
+      prospect({
+        display_name: "Leo Park",
+        bid_state: "extended",
+        bid_extended_at: inDays(-1),
+        bid_expires_at: inDays(5),
+        bid_disowned_at: inDays(0),
+      }),
+    );
+    expect(screen.getByText("Leo said it wasn't them")).toBeInTheDocument();
+    cleanup();
+    renderPane(
+      CHAIR,
+      prospect({
+        bid_state: "declined",
+        bid_answered_via: "pnm",
+        bid_answered_at: inDays(0),
+        bid_decline_note: "Going elsewhere",
+      }),
+    );
+    expect(
+      screen.getByText("Their note: “Going elsewhere”"),
+    ).toBeInTheDocument();
+  });
+
   it("offers no Extend again without rush:bid", () => {
     renderPane(
       ALL,

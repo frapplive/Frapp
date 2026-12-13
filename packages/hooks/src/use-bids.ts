@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
+import type { HouseInput } from "./house-layout";
+import { houseInputFrom, useHouse } from "./use-house";
 
 /**
  * A yes to a bid, in the house (Cutover 4.3, #6561;
@@ -80,6 +82,26 @@ export function useMyBids(userId?: string | null) {
     enabled: userId !== null,
     retry: false,
   });
+}
+
+/**
+ * The house an already-accepted bid's page draws (#6561). The bid's own read
+ * sends no house once it is accepted (a link anyone may hold says nothing of
+ * who is inside), so a member signed into that chapter reads their own
+ * (`GET /v1/house`); anyone else gets null, and the page draws the outline.
+ */
+export function useAcceptedBidHouse(
+  bid: { status: string; chapter: { id: string } } | null,
+  signedIn: boolean,
+): HouseInput | null {
+  const chapterId = useActiveChapterId();
+  const here =
+    !!bid &&
+    signedIn &&
+    bid.status === "accepted" &&
+    chapterId === bid.chapter.id;
+  const house = useHouse({ enabled: here });
+  return here && house.data ? houseInputFrom(house.data) : null;
 }
 
 export type AcceptBidInput =
