@@ -1,6 +1,18 @@
-import type { LayerSpecification, StyleSpecification } from "maplibre-gl";
 import { describe, expect, it } from "vitest";
-import { readableDarkStyle } from "@/lib/maps/readable-dark-style";
+import {
+  readableDarkStyle as reInk,
+  type InkableLayer,
+  type InkableStyle,
+} from "./readable-dark-style";
+
+type StyleSpecification = InkableStyle & { version: number };
+
+/** A ground as either app hands one: near-black, a notch above the window. */
+const GROUND = "#141317";
+
+function readableDarkStyle(style: StyleSpecification): StyleSpecification {
+  return reInk(style, GROUND);
+}
 
 /** The stock layers this cares about, trimmed to what it reads. */
 function stockStyle(): StyleSpecification {
@@ -76,7 +88,7 @@ function stockStyle(): StyleSpecification {
 
 function layer(style: StyleSpecification, id: string) {
   return style.layers.find((l) => l.id === id) as
-    (LayerSpecification & { paint?: Record<string, unknown> }) | undefined;
+    (InkableLayer & { paint?: Record<string, unknown> }) | undefined;
 }
 
 /** Relative luminance of a #rrggbb color, 0 to 1. */
@@ -117,6 +129,14 @@ describe("readableDarkStyle", () => {
     const ids = twice.layers.map((l) => l.id);
     expect(ids.filter((id) => id === "poi_name")).toHaveLength(1);
     expect(ids.indexOf("poi_name")).toBe(ids.indexOf("highway_name_other") - 1);
+  });
+
+  it("draws the ground, and the names' halo, in the caller's colour", () => {
+    const style = readableDarkStyle(stockStyle());
+    expect(layer(style, "background")?.paint?.["background-color"]).toBe(
+      GROUND,
+    );
+    expect(layer(style, "poi_name")?.paint?.["text-halo-color"]).toBe(GROUND);
   });
 
   it("leaves layers it doesn't know as they are", () => {

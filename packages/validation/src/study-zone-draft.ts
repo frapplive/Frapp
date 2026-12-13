@@ -1,3 +1,11 @@
+/**
+ * A study zone as an officer draws it: the draft the map editor holds, the
+ * draft a saved zone reopens as, and the request body's shape half. Moved
+ * out of today's `components/geofences/zone-shape.ts` (#7713) so today's
+ * map editor and the new Settings' (`apps/web/frapp/settings/zone-editor`)
+ * read one copy.
+ */
+
 import {
   circleToPolygon,
   isValidZoneCircle,
@@ -8,7 +16,7 @@ import {
   ZONE_RADIUS_MIN_M,
   type ZoneCircle,
   type ZonePoint,
-} from "@repo/validation";
+} from "./study-zone-shape";
 
 /**
  * What the zone editor holds while an officer draws: a circle (a pin and a
@@ -131,4 +139,14 @@ export function draftPolygon(draft: ZoneDraft): ZonePoint[] {
       : [];
   }
   return draft.points;
+}
+
+/** Whether the officer left the zone's shape as it opened. */
+export function sameZoneShape(a: ZoneDraft, b: ZoneDraft): boolean {
+  if (a.mode !== b.mode) return false;
+  return a.mode === "circle"
+    ? a.radius_m === b.radius_m &&
+        a.center?.lat === b.center?.lat &&
+        a.center?.lng === b.center?.lng
+    : JSON.stringify(a.points) === JSON.stringify(b.points);
 }

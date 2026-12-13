@@ -263,7 +263,8 @@ export function settingsPageView(
 
 /**
  * A `?item=` value: which tier, role or group a view opens (3F5, #7447),
- * beside `?view=`. An id is opaque here; the page finds it or says it's gone.
+ * or which study zone Study zones' map editor opens (`new` for a new one,
+ * #7713), beside `?view=`. An id is opaque here; the page finds it or says it's gone.
  */
 export function settingsPageItem(
   value: string | string[] | null | undefined,

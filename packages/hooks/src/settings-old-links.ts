@@ -30,7 +30,9 @@ import {
  * and so does an address naming something only today's page opens (one
  * channel's settings, a sign-in's return): the new page would land without
  * it. Discord import (`tool=discord-import`) opens Chat's view, carrying
- * its page and Discord's return with it (3H step 5, #7697).
+ * its page and Discord's return with it (3H step 5, #7697). A study zone's
+ * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
+ * which redirects there) opens the new one (#7713).
  */
 
 /** Where an old link opens: a page of the new Settings, a group, or today's page. */
@@ -109,9 +111,10 @@ export const CHAT_REPORTS_HOME: SettingHome = TOOL_VIEWS["chat:reports"]!;
  * Chapter settings' parameters the new Settings reads. `from` rode on old
  * links (`?from=app`) and means nothing now. `checkout` is Stripe's return
  * (`billingReturnUrl`), which Plan and billing reads to wait out the
- * webhook (#860, #7713): it is carried there and to no other page. Any
- * other parameter (a channel, a tool, a zone, a ledger's member, New,
- * Discord's return) names something only today's page acts on.
+ * webhook (#860, #7713): it is carried there and to no other page. `zone`
+ * is read on the Study zones page only (`studyZoneLink`, #7713). Any other
+ * parameter (a channel, a tool, a ledger's member, New, Discord's return)
+ * names something only today's page acts on.
  */
 const READ_ON_SETTINGS = [
   "tab",
@@ -126,6 +129,7 @@ const READ_ON_SETTINGS = [
   "module",
   "from",
   "checkout",
+  "zone",
 ] as const;
 
 /**
@@ -259,8 +263,23 @@ function itemView(query: Query): OldSettingsLink | undefined {
   return undefined;
 }
 
+/**
+ * Today's study zone editor (`page=study-zones&zone=<id>`, `zone=new` for
+ * a new one, #6049): the new Study zones view's map editor on that zone
+ * (`item`, #7713). A `zone` on any other page names nothing it opens.
+ */
+function studyZoneLink(query: Query): OldSettingsLink {
+  const home =
+    namedSetting(query.setting, "chapter") ??
+    (query.page ? TOOL_VIEWS[`${query.tab}:${query.page}`] : undefined);
+  return home?.view === "study-zones" && query.zone
+    ? onPage(home, query.zone)
+    : { to: "today" };
+}
+
 /** Today's Chapter settings (`/settings?tab=…`) in the new Settings. */
 function chapterLink(query: Query): OldSettingsLink {
+  if (query.zone !== undefined) return studyZoneLink(query);
   const named = namedSetting(query.setting, "chapter");
   if (named) return onPage(named);
   const items = itemView(query);

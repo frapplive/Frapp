@@ -109,7 +109,7 @@ vi.mock("@/lib/hooks/use-toast", () => ({
 }));
 
 // No network in a test: the campus lookup and place search answer nothing.
-vi.mock("@/lib/maps/map-provider", () => ({
+vi.mock("@repo/hooks/map-provider", () => ({
   MAP_STYLE_URL: "about:blank",
   searchPlaces: vi.fn().mockResolvedValue([]),
 }));
@@ -121,8 +121,8 @@ vi.mock("@/components/geofences/zone-map", () => ({
     draft,
     onChange,
   }: {
-    draft: import("./zone-shape").ZoneDraft;
-    onChange: (next: import("./zone-shape").ZoneDraft) => void;
+    draft: import("@repo/validation").ZoneDraft;
+    onChange: (next: import("@repo/validation").ZoneDraft) => void;
   }) => (
     <div data-testid="zone-map">
       <button
@@ -149,7 +149,7 @@ vi.mock("@/components/geofences/zone-map", () => ({
 }));
 
 const { StudyZonesManager } = await import("./study-zones-manager");
-const { searchPlaces } = await import("@/lib/maps/map-provider");
+const { searchPlaces } = await import("@repo/hooks/map-provider");
 
 const chapter = chapterSubscription(mockCurrentChapter);
 
