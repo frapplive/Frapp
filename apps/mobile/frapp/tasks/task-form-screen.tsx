@@ -13,6 +13,7 @@ import {
   taskFormSave,
   taskFormUnmet,
   taskFormSeriesLine,
+  withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
   withTaskFormPerson,
@@ -59,6 +60,7 @@ import {
 import { RepeatSheet } from "../calendar/repeat-sheet";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoSheet } from "../calendar/who-sheet";
+import { Chip } from "../ui/chip";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, size, space, text } from "../theme";
@@ -224,7 +226,7 @@ export function SuggestionTaskScreen({
     setPending(true);
     const body = checked.value;
     try {
-      await onCreate(suggestionEditsFromForm(body, draft.assigneeIds));
+      await onCreate(suggestionEditsFromForm(body, draft));
       toast({ line: AI_SUGGESTION_COPY.created });
       onClose();
     } catch (error) {
@@ -474,6 +476,7 @@ function TaskFormFrame({
   // Points are a manager's to give (`tasks:manage`), as the API holds.
   const givesPoints = can("tasks:manage", permissions);
   const names = draft.assigneeIds.map((id) => people.nameOf("person", id));
+  const who = names.length > 0 ? names.join(", ") : null;
 
   return (
     <Screen
@@ -517,12 +520,31 @@ function TaskFormFrame({
           ) : null}
         </View>
         <Group>
-          <ValueRow
-            title={TASK_FORM_LABELS.people}
-            value={names.length > 0 ? names.join(", ") : null}
-            placeholder={TASK_FORM_LABELS.addPeople}
-            onOpen={() => setFinding(true)}
-          />
+          {draft.audience === "invited" ? (
+            // A suggested task's meeting invitees, kept until a pick
+            // replaces them or its × takes them off (#7533), as web's chip.
+            <ControlRow title={TASK_FORM_LABELS.people}>
+              <Chip
+                label={TASK_FORM_LABELS.everyoneInvited}
+                onRemove={() => update(withoutTaskFormAudience(draft))}
+                removeLabel={TASK_FORM_LABELS.removePerson(
+                  TASK_FORM_LABELS.everyoneInvited,
+                )}
+              />
+              {/* Picking anyone replaces everyone invited. */}
+              <Chip
+                label={TASK_FORM_LABELS.addPeople}
+                onPress={() => setFinding(true)}
+              />
+            </ControlRow>
+          ) : (
+            <ValueRow
+              title={TASK_FORM_LABELS.people}
+              value={who}
+              placeholder={TASK_FORM_LABELS.addPeople}
+              onOpen={() => setFinding(true)}
+            />
+          )}
           <ControlRow title={TASK_FORM_LABELS.due}>
             <DateField
               size="chip"

@@ -71,7 +71,13 @@ import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import { toTaskRow } from "@repo/hooks/task-page";
-import { EditTaskScreen, NewTaskScreen } from "@/frapp/tasks/task-form-screen";
+import {
+  EditTaskScreen,
+  NewTaskScreen,
+  SuggestionTaskScreen,
+} from "@/frapp/tasks/task-form-screen";
+import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
+import { AI_SUGGESTION_COPY } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -220,5 +226,71 @@ describe("New task and Edit on the phone", () => {
       body: { title: "Take out the trash" },
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  describe("Change before creating on Everyone invited (#7533)", () => {
+    const seed = {
+      title: "Submit your housing form",
+      description: null,
+      assigneeIds: [],
+      audience: "invited" as const,
+      due: null,
+    };
+
+    it("opens showing Everyone invited and accepts with no who-field", async () => {
+      const onCreate = vi.fn<(task: TaskSuggestionEdits) => Promise<void>>(
+        async () => undefined,
+      );
+      await draw(
+        <SuggestionTaskScreen
+          seed={seed}
+          onClose={onClose}
+          onCreate={onCreate}
+        />,
+      );
+      expect(screenText(tree!)).toContain(TASK_FORM_LABELS.everyoneInvited);
+      await press(AI_SUGGESTION_COPY.accept);
+      expect(onCreate).toHaveBeenCalledTimes(1);
+      const sent: Record<string, unknown> = { ...onCreate.mock.calls[0]![0] };
+      expect(sent).toMatchObject({ title: "Submit your housing form" });
+      for (const key of ["assignee_id", "assignee_ids", "audience"]) {
+        expect(sent).not.toHaveProperty(key);
+      }
+    });
+
+    it("gives it to the person picked in place of everyone invited", async () => {
+      const onCreate = vi.fn<(task: TaskSuggestionEdits) => Promise<void>>(
+        async () => undefined,
+      );
+      await draw(
+        <SuggestionTaskScreen
+          seed={seed}
+          onClose={onClose}
+          onCreate={onCreate}
+        />,
+      );
+      await press(TASK_FORM_LABELS.addPeople);
+      await press("Sam Ortiz");
+      expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.everyoneInvited);
+      await press(AI_SUGGESTION_COPY.accept);
+      expect(onCreate).toHaveBeenCalledWith(
+        expect.objectContaining({ assignee_id: "u2", audience: null }),
+      );
+    });
+
+    it("takes everyone invited off with the chip's remove, leaving People to fill", async () => {
+      await draw(
+        <SuggestionTaskScreen
+          seed={seed}
+          onClose={onClose}
+          onCreate={vi.fn(async () => undefined)}
+        />,
+      );
+      await press(
+        TASK_FORM_LABELS.removePerson(TASK_FORM_LABELS.everyoneInvited),
+      );
+      expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.everyoneInvited);
+      expect(screenText(tree!)).toContain(TASK_FORM_LABELS.addPeople);
+    });
   });
 });

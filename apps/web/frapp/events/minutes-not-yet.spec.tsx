@@ -25,6 +25,15 @@ const state = vi.hoisted(() => ({
   card: null as unknown,
   pushHref: vi.fn(),
   toast: vi.fn(),
+  blocked: null as string | null,
+  ensureConsent: vi.fn(),
+}));
+
+vi.mock("../ask/meet-dialog", () => ({
+  useMeetGate: () => ({
+    ensureConsent: state.ensureConsent,
+    consentDialog: null,
+  }),
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -41,7 +50,7 @@ vi.mock("@repo/hooks/use-meetings", () => {
     useMeetingRecorderAvailability: () => ({
       data: {
         available: true,
-        blocked: null,
+        blocked: state.blocked,
         max_bytes: 500_000_000,
         max_seconds: 14_400,
       },
@@ -99,6 +108,8 @@ beforeEach(() => {
   state.card = card();
   state.pushHref.mockReset();
   state.toast.mockReset();
+  state.blocked = null;
+  state.ensureConsent.mockReset();
 });
 afterEach(cleanup);
 
@@ -184,7 +195,7 @@ describe("a meeting with no posted minutes", () => {
 
   it("opens the member's own draft from its row", async () => {
     show({ status: "draft", meetingId: "m1" });
-    expect(screen.getByText("Draft · Only you can see it")).toBeTruthy();
+    expect(screen.getByText("Draft · Not posted yet")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Open" }));
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
   });
@@ -261,6 +272,25 @@ describe("the start card", () => {
     expect(screen.getByRole("button", { name: "Upload a recording" })).toBeTruthy();
     expect(screen.getByText("You and Tess Vaughn")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a note-taker" })).toBeTruthy();
+  });
+
+  it("asks Meet Frapp Intelligence before an upload, and carries on on a yes (#7569)", async () => {
+    state.blocked = "consent_required";
+    state.card = card({ meetingId: "m1" });
+    state.ensureConsent.mockResolvedValueOnce(false);
+    show(start);
+    const upload = screen.getByRole("button", { name: "Upload a recording" });
+    await userEvent.click(upload);
+    expect(state.ensureConsent).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.queryByText("Turn on Frapp Intelligence to transcribe the recording."),
+    ).toBeNull();
+
+    state.ensureConsent.mockResolvedValueOnce(true);
+    await userEvent.click(upload);
+    expect(state.ensureConsent).toHaveBeenCalledTimes(2);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("adds a note-taker from the chapter's members", async () => {

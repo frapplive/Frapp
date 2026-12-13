@@ -78,6 +78,22 @@ describe("forwardDestinations", () => {
     expect(ids("  ")).toHaveLength(4);
     expect(ids("zzz")).toEqual([]);
   });
+
+  it("offers every member but the viewer in place of one-to-one conversations, for To tell (#7531)", () => {
+    const CARA = "44444444-4444-4444-8444-444444444444";
+    expect(
+      forwardDestinations(channels, VIEWER, NAMES, [
+        { id: VIEWER, name: "Me" },
+        { id: CARA, name: "Cara Diaz" },
+        { id: ALICE, name: "Alice Chen" },
+      ]),
+    ).toEqual([
+      { id: "c-general", label: "#general", direct: false },
+      { id: "c-random", label: "#random", direct: false },
+      { id: ALICE, label: "Alice Chen", direct: true, userId: ALICE },
+      { id: CARA, label: "Cara Diaz", direct: true, userId: CARA },
+    ]);
+  });
 });
 
 describe("forwardFailureBody", () => {

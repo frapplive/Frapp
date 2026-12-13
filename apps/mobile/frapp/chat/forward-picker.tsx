@@ -9,6 +9,7 @@ import {
   filterForwardDestinations,
   forwardDestinations,
   type ForwardDestination,
+  type ForwardPerson,
   type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
 import { selectionHaptic } from "@/lib/haptics";
@@ -44,6 +45,7 @@ export function ForwardPicker({
   onPick,
   onClose,
   title = FORWARD_SHEET_TITLE,
+  people,
 }: {
   open: boolean;
   viewerId: string | null;
@@ -55,6 +57,12 @@ export function ForwardPicker({
   /** The conversation picked. The picker closes itself. */
   onPick: (destination: ForwardDestination) => void;
   onClose: () => void;
+  /**
+   * Members to offer in place of the one-to-one conversations, so one with
+   * no conversation yet can be picked: a draft's To tell (#7531). The pick
+   * is then that member (`destination.userId`).
+   */
+  people?: readonly ForwardPerson[];
 }) {
   return (
     // The sheet draws nothing while closed, so each opening starts with an
@@ -62,6 +70,7 @@ export function ForwardPicker({
     <Sheet open={open} onClose={onClose} title={title}>
       <Destinations
         viewerId={viewerId}
+        people={people}
         onPick={(destination) => {
           onClose();
           onPick(destination);
@@ -73,9 +82,11 @@ export function ForwardPicker({
 
 function Destinations({
   viewerId,
+  people,
   onPick,
 }: {
   viewerId: string | null;
+  people?: readonly ForwardPerson[];
   onPick: (destination: ForwardDestination) => void;
 }) {
   const channels = useChannels();
@@ -89,8 +100,9 @@ function Destinations({
           : [],
         viewerId,
         names,
+        people,
       ),
-    [channels.data, viewerId, names],
+    [channels.data, viewerId, names, people],
   );
   const shown = useMemo(
     () => filterForwardDestinations(destinations, query),

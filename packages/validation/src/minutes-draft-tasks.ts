@@ -1,6 +1,7 @@
 import { meetingDueLabel } from "./meeting-copy";
 import {
   MEETING_ACTION_ITEM_PEOPLE_MAX,
+  MEETING_TELL_MESSAGE_MAX_LENGTH,
   type MeetingActionItem,
 } from "./meetings";
 import {
@@ -36,9 +37,9 @@ export const ACTION_ITEM_INVITED_ID = "invited";
 export const MINUTES_DRAFT_COPY = {
   /** The head's chip (R7Draft), the same words as the event page's row. */
   badge: MINUTES_NOT_YET_COPY.draftRow,
-  /** The phone's bar, over "Only you can see it". */
+  /** The phone's bar, over "Not posted yet". */
   barTitle: MINUTES_PAGE_EDITOR_COPY.draftShort,
-  barLine: "Only you can see it",
+  barLine: MINUTES_NOT_YET_COPY.notPostedYet,
   edit: "Edit",
   post: MINUTES_PAGE_EDITOR_COPY.post,
   posting: MINUTES_PAGE_EDITOR_COPY.posting,
@@ -46,6 +47,9 @@ export const MINUTES_DRAFT_COPY = {
   /** The event's own Edit, moved to the ⋯ while the draft's Edit has the header. */
   editEvent: "Edit event",
   /** The Tasks tab's sections (R7Draft). */
+  toTell: "To tell",
+  /** After To tell's count. */
+  sentWhenPosts: "Sent from you when it posts",
   hasSomeone: "Has someone",
   nobodyNamed: "Nobody named",
   /** After Nobody named's count. */
@@ -58,6 +62,21 @@ export const MINUTES_DRAFT_COPY = {
   due: (title: string) => `When ${title} is due`,
   more: (title: string) => `More for ${title}`,
   remove: "Remove",
+  /** A To tell row's recipient chip, while the draft left it open. */
+  pickWhoToTell: "Pick who to tell",
+  /** A conversation the reader's chat list doesn't have, or hasn't read yet. */
+  aConversation: "A conversation",
+  /** The recipient chip, for a screen reader, and its picker's title. */
+  tellTo: (message: string) => `Who gets "${message}"`,
+  tellPickerTitle: "Who to tell",
+  /** A To tell row's ⋯ (spec/behavior/meetings.md § Messages sent at posting). */
+  editMessage: "Edit message",
+  makeTask: "Make it a task",
+  message: "Message",
+  saveMessage: "Save",
+  cancelEdit: "Cancel",
+  /** Save's reason to wait while the message is blank. */
+  messageNeeded: "Write the message first",
   /** A draft with no action items yet. */
   none: "These minutes have no action items yet. Add them with Edit.",
 } as const;
@@ -163,8 +182,33 @@ export interface MinutesDraftTaskRow {
   dueLabel: string | null;
 }
 
+/**
+ * Whom a To tell item goes to: one member, one conversation, or nobody yet,
+ * where the officer picks before Post.
+ */
+export type MinutesTellTo =
+  | { kind: "member"; userId: string }
+  | { kind: "channel"; channelId: string }
+  | { kind: "open" };
+
+/** One action item that only tells someone, on a draft's Tasks tab. */
+export interface MinutesDraftTellRow {
+  /** Its place in the draft's list, which edits change it by. */
+  index: number;
+  /** The message that is sent when the minutes post. */
+  message: string;
+  to: MinutesTellTo;
+  /**
+   * The member's name, or null: a conversation's name is read from the
+   * chat by the screen, and an open one says Pick who to tell.
+   */
+  toLabel: string | null;
+}
+
 /** A draft's Tasks tab: what becomes a task at Post, then what doesn't. */
 export interface MinutesDraftTasks {
+  /** To tell: sent as messages when it posts, before any task is made. */
+  tell: MinutesDraftTellRow[];
   /** Has someone: one member, several, or everyone invited. */
   named: MinutesDraftTaskRow[];
   /** Nobody named: in the minutes, not yet tasks. */
@@ -183,9 +227,20 @@ export function minutesDraftTasksOf(
   nameOf: (userId: string) => string,
   now: Date = new Date(),
 ): MinutesDraftTasks {
+  const tell: MinutesDraftTellRow[] = [];
   const rows = items.flatMap((item, index): MinutesDraftTaskRow[] => {
     const title = item.text.trim();
     if (!title) return [];
+    if (item.tell) {
+      const to = minutesTellToOf(item.tell);
+      tell.push({
+        index,
+        message: item.tell.message,
+        to,
+        toLabel: to.kind === "member" ? nameOf(to.userId) : null,
+      });
+      return [];
+    }
     const who = actionItemWhoOf(item);
     return [
       {
@@ -199,8 +254,64 @@ export function minutesDraftTasksOf(
     ];
   });
   return {
+    tell,
     named: rows.filter((row) => row.who.kind !== "nobody"),
     nobody: rows.filter((row) => row.who.kind === "nobody"),
-    total: rows.length,
+    total: tell.length + rows.length,
   };
+}
+
+/** Whom an item's message goes to, read from its `tell`. */
+export function minutesTellToOf(
+  tell: NonNullable<MeetingActionItem["tell"]>,
+): MinutesTellTo {
+  if (tell.to_user_id) return { kind: "member", userId: tell.to_user_id };
+  if (tell.to_channel_id) {
+    return { kind: "channel", channelId: tell.to_channel_id };
+  }
+  return { kind: "open" };
+}
+
+/**
+ * The item sent to whoever was picked: a member gets a direct message, a
+ * conversation the officer's post. Both fields are sent, so no old answer
+ * stays beside the new one. An item that tells nobody is left as it is.
+ */
+export function withTellRecipient<T extends MeetingActionItem>(
+  item: T,
+  to: { userId: string } | { channelId: string },
+): T {
+  if (!item.tell) return item;
+  return {
+    ...item,
+    tell: {
+      ...item.tell,
+      to_user_id: "userId" in to ? to.userId : null,
+      to_channel_id: "channelId" in to ? to.channelId : null,
+    },
+  };
+}
+
+/**
+ * The item with its message reworded. A blank message is not one the save
+ * would take, so it leaves the item as it was; a long one is cut to the
+ * most a message may hold.
+ */
+export function withTellMessage<T extends MeetingActionItem>(
+  item: T,
+  message: string,
+): T {
+  const words = message.trim().slice(0, MEETING_TELL_MESSAGE_MAX_LENGTH);
+  if (!item.tell || !words) return item;
+  return { ...item, tell: { ...item.tell, message: words } };
+}
+
+/**
+ * Make it a task: the item stops telling anyone and, as any other item,
+ * becomes a task for whoever it names when it posts. `null`, not left out,
+ * so the save clears the stored message (a save without the field keeps
+ * it).
+ */
+export function withoutTell<T extends MeetingActionItem>(item: T): T {
+  return { ...item, tell: null };
 }

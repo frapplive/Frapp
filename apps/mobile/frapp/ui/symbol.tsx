@@ -99,6 +99,8 @@ const GLYPH = {
   thread: "message-square",
   /** A video link's play button (web's Lucide `play`). */
   play: "play",
+  /** Pause what is playing (a kept recording's play row, #7569). */
+  pause: "pause",
   react: "smile",
 
   // The emoji picker's sections (web's are Lucide's of the same meaning).

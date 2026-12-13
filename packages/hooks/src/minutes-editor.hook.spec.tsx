@@ -158,6 +158,7 @@ describe("useMinutesEditor", () => {
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:05:00.000Z",
       createTasks: true,
+      sendMessages: true,
     });
     expect(state.update.mock.invocationCallOrder[0]).toBeLessThan(
       state.post.mock.invocationCallOrder[0] ?? 0,
@@ -174,6 +175,7 @@ describe("useMinutesEditor", () => {
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
       createTasks: true,
+      sendMessages: true,
     });
   });
 

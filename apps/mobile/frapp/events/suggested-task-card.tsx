@@ -73,6 +73,8 @@ export function SuggestedTaskCard({
             title: card.title,
             description: card.item.task.description ?? null,
             assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
+            // Everyone invited opens kept, until a pick replaces it (#7533).
+            audience: card.who?.kind === "invited" ? "invited" : null,
             due: card.due,
           },
           create: card.createWith,

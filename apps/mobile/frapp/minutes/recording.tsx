@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { writeOutSettled } from "@/lib/minutes/recorder/row-view";
+import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import {
   type RecorderNotice,
@@ -21,7 +22,9 @@ import {
 } from "@/lib/minutes/recorder/use-recorder-row";
 import { color, radius, size, space, text } from "../theme";
 import { eventPath, recordingPath } from "../shell/places";
+import { useMeetGate } from "../ask/meet-sheet";
 import { ActionBar } from "../ui/action-bar";
+import { AudioRow } from "../ui/audio-row";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip } from "../ui/chip";
@@ -42,7 +45,10 @@ import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
  *
  * Pushed at `/x/recording?meeting=<minutes>` (`recordingPath`), from the
  * Minutes bar's Record (`&record=1`, which asks the recording notice at
- * once) and from the recording pill. The recorder itself runs above the
+ * once) and from the recording pill, whatever the recording's phase. Once
+ * it isn't recording, the recorder row's own steps show here: a recording
+ * kept on this phone plays back and has Delete and Write it out (which asks
+ * Meet Frapp Intelligence first), and one uploading has Cancel (#7569). The recorder itself runs above the
  * screens (`lib/minutes/recorder`), so leaving here, locking the phone or
  * opening chat doesn't stop it; the pill shows it everywhere else.
  *
@@ -70,6 +76,10 @@ export function RecordingScreen({
     enabled: !!draft && ai.meetingNotes,
   });
   const server = (draft && ai.meetingNotes ? recordingRead.data : null) ?? null;
+  // Write it out asks Meet Frapp Intelligence first where the officer hasn't
+  // answered it (#7569), as today's minutes screen does; a No keeps the
+  // recording on this phone (#5289), to write out or delete later.
+  const { ensureConsent, consentSheet } = useMeetGate();
   const row = useRecorderRow({
     meetingId,
     eventName: meeting.data?.event_name ?? "",
@@ -78,16 +88,18 @@ export function RecordingScreen({
       !!draft &&
       can("meetings:record", permissions) &&
       writeOutSettled(ai, ai.meetingNotes ? recordingRead : null),
-    // The new tree has no Frapp Intelligence question of its own yet: a
-    // recording the officer hasn't said yes for stays on this phone, as a
-    // No does (#5289), and is written out from the minutes later.
-    ensureConsent: () => Promise.resolve(false),
+    ensureConsent,
     autoRecord: record,
     // Another meeting's recording opens its own recording screen.
     openOther: (other) => router.replace(recordingPath(other, null)),
   });
   const screen = useRecordingScreen(meetingId, meeting.data?.event_id ?? null);
   const { state } = useMeetingRecorder();
+  // A recording this phone holds for this meeting always has its controls
+  // here, whatever the server says or hasn't said yet (no connection,
+  // minutes posted from another device, transcription turned off): the pill
+  // opens this screen for it, so it never waits on the meeting's read.
+  const heldHere = recorderMeetingId(state) === meetingId;
   const ours =
     state.phase !== "idle" && state.subject.meetingId === meetingId
       ? state
@@ -111,7 +123,7 @@ export function RecordingScreen({
     }
   }, [finished, live, router, fromEvent, eventId]);
 
-  if (meeting.isPending) {
+  if (meeting.isPending && !heldHere) {
     return (
       <Screen
         header={<Header lead="back" title={RECORDING_SCREEN_WORDS.title} />}
@@ -186,6 +198,12 @@ export function RecordingScreen({
           {live && screen.shownTo ? (
             <Text style={styles.subject}>{screen.shownTo}</Text>
           ) : null}
+          {!live && row.keptFile ? (
+            <AudioRow
+              url={row.keptFile.uri}
+              durationSeconds={row.keptFile.seconds}
+            />
+          ) : null}
           {!live && row.view.text ? (
             <Text
               accessibilityLiveRegion="polite"
@@ -247,6 +265,7 @@ export function RecordingScreen({
         ) : null}
       </View>
       <NoticeSheet notice={row.notice} />
+      {consentSheet}
     </Screen>
   );
 }

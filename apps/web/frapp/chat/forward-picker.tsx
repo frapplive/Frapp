@@ -12,6 +12,7 @@ import {
   filterForwardDestinations,
   forwardDestinations,
   type ForwardDestination,
+  type ForwardPerson,
   type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
 import { cn } from "../ui/cn";
@@ -50,6 +51,7 @@ export function ForwardPicker({
   onPick,
   onClose,
   title = FORWARD_SHEET_TITLE,
+  people,
 }: {
   open: boolean;
   viewerId: string | null;
@@ -58,6 +60,12 @@ export function ForwardPicker({
   onClose: () => void;
   /** What it asks: "Forward to", or "Send minutes to". */
   title?: string;
+  /**
+   * Members to offer in place of the one-to-one conversations, so one with
+   * no conversation yet can be picked: a draft's To tell (#7531). The pick
+   * is then that member (`destination.userId`).
+   */
+  people?: readonly ForwardPerson[];
 }) {
   // A pick hands the focus on to the composer, so closing doesn't take it
   // back to the menu that opened this.
@@ -78,6 +86,7 @@ export function ForwardPicker({
         <Destinations
           title={title}
           viewerId={viewerId}
+          people={people}
           onPick={(destination) => {
             picked.current = true;
             onClose();
@@ -92,10 +101,12 @@ export function ForwardPicker({
 function Destinations({
   title,
   viewerId,
+  people,
   onPick,
 }: {
   title: string;
   viewerId: string | null;
+  people?: readonly ForwardPerson[];
   onPick: (destination: ForwardDestination) => void;
 }) {
   const channels = useChannels();
@@ -109,8 +120,9 @@ function Destinations({
           : [],
         viewerId,
         names,
+        people,
       ),
-    [channels.data, viewerId, names],
+    [channels.data, viewerId, names, people],
   );
   const shown = useMemo(
     () => filterForwardDestinations(destinations, query),

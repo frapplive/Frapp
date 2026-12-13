@@ -24,6 +24,11 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   bar: null as { line: string; draftId: string | null } | null,
   startMinutes: vi.fn(),
+  actions: [] as { label: string; does: string }[],
+  keptFile: null as { uri: string; seconds: number } | null,
+  meetingPending: false,
+  rowArgs: null as { ensureConsent: () => Promise<boolean> } | null,
+  ensureConsent: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -44,8 +49,8 @@ vi.mock("expo-router", () => ({
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useMeeting: () => ({
-    isPending: false,
-    data: {
+    isPending: state.meetingPending,
+    data: state.meetingPending ? undefined : {
       id: "m1",
       status: "draft",
       can_edit: true,
@@ -64,7 +69,9 @@ vi.mock("@/lib/minutes/recorder/session", () => ({
 }));
 vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
   useRecorderLevels: (live: boolean) => (live ? [0.2, 0.8] : null),
-  useRecorderRow: () => ({
+  useRecorderRow: (args: { ensureConsent: () => Promise<boolean> }) => {
+    state.rowArgs = args;
+    return {
     shown: true,
     view: {
       title: null,
@@ -73,17 +80,35 @@ vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
       tone: "quiet",
     },
     primary: state.primary,
-    actions: [],
+    actions: state.actions,
     run: state.run,
     finish: state.finish,
     busy: false,
-    keptFile: null,
+    keptFile: state.keptFile,
     notice: {
       asked: state.asked,
       onPhone: true,
       maxSeconds: 7200,
       start: state.start,
     },
+  };
+  },
+}));
+vi.mock("@/frapp/ask/meet-sheet", () => ({
+  useMeetGate: () => ({
+    ensureConsent: state.ensureConsent,
+    consentSheet: null,
+  }),
+}));
+vi.mock("@/lib/minutes/playback/use-playback", () => ({
+  usePlayback: () => ({
+    available: true,
+    playing: false,
+    position: 0,
+    duration: null,
+    failed: false,
+    toggle: vi.fn(),
+    seek: vi.fn(),
   }),
 }));
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
@@ -123,7 +148,12 @@ beforeEach(() => {
   state.primary = null;
   state.notes = [];
   state.bar = null;
+  state.actions = [];
+  state.keptFile = null;
+  state.meetingPending = false;
+  state.rowArgs = null;
   for (const fn of [
+    state.ensureConsent,
     state.run,
     state.finish,
     state.start,
@@ -259,6 +289,50 @@ describe("the recording screen", () => {
       ),
     );
     expect(screenText(tree!)).not.toContain("Before you record");
+  });
+
+  it("asks Meet Frapp Intelligence before a recording is written out (#7569)", async () => {
+    await drawScreen();
+    state.ensureConsent.mockResolvedValue(true);
+    await expect(state.rowArgs!.ensureConsent()).resolves.toBe(true);
+    expect(state.ensureConsent).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays back a recording kept on this phone, with its Delete and Write it out (#7569)", async () => {
+    state.recorder = {
+      phase: "kept",
+      subject: { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 },
+      seconds: 1458,
+      bytes: 1024,
+      reason: "stopped",
+      message: null,
+    } as unknown as RecorderState;
+    state.keptFile = { uri: "file:///kept.m4a", seconds: 1458 };
+    state.actions = [
+      { label: "Write it out", does: "upload" },
+      { label: "Delete", does: "delete" },
+    ];
+    await drawScreen();
+    expect(screenText(tree!)).toContain("0:00 / 24:18");
+    expect(pressable("Play the recording")).toBeDefined();
+    await act(async () => pressable("Delete").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("delete");
+    await act(async () => pressable("Write it out").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("upload");
+  });
+
+  it("shows a held recording's controls without waiting for the meeting to load", async () => {
+    state.meetingPending = true;
+    state.recorder = {
+      phase: "uploading",
+      subject: { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 },
+      sent: 10,
+      total: 100,
+    } as unknown as RecorderState;
+    state.actions = [{ label: "Cancel", does: "cancel" }];
+    await drawScreen();
+    await act(async () => pressable("Cancel").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("cancel");
   });
 
   it("lists the timed notes and adds one from the last row", async () => {

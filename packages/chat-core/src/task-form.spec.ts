@@ -9,8 +9,10 @@ import {
   TASK_FORM_WORDS,
   taskFormDraftFrom,
   taskFormDraftOf,
+  taskFormDraftOfSeed,
   taskFormEdit,
   taskFormReady,
+  withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
   withTaskFormPerson,
@@ -45,6 +47,74 @@ describe("People", () => {
     expect(withoutTaskFormPerson(two, "user-jordan").assigneeIds).toEqual([
       "user-tess",
     ]);
+  });
+});
+
+describe("Everyone invited (#7533)", () => {
+  const seeded = () =>
+    taskFormDraftOfSeed({
+      title: "Submit your housing form",
+      description: null,
+      assigneeIds: [],
+      audience: "invited",
+      due: null,
+    });
+
+  it("opens kept from a meeting_invited suggestion, with nobody picked", () => {
+    expect(seeded()).toMatchObject({ audience: "invited", assigneeIds: [] });
+    expect(
+      taskFormDraftOfSeed({
+        title: "Book the hall",
+        description: null,
+        assigneeIds: ["user-tess"],
+        due: null,
+      }).audience,
+    ).toBeNull();
+  });
+
+  it("stands in for people: Give is ready and the body sends no who", () => {
+    const kept = seeded();
+    expect(taskFormReady(kept)).toBe(true);
+    const checked = checkTaskForm(kept, now);
+    expect(checked).toEqual({
+      ok: true,
+      value: { title: "Submit your housing form" },
+    });
+  });
+
+  it("is a copy each, so it can't repeat yet", () => {
+    const checked = checkTaskForm(
+      {
+        ...seeded(),
+        due: "2026-12-13",
+        repeat: pickRepeatPreset(taskFormDraftFrom().repeat, "WEEKLY"),
+      },
+      now,
+    );
+    expect(checked).toMatchObject({
+      ok: false,
+      field: "repeat",
+      problem: TASK_FORM_WORDS.noRepeatForMany,
+    });
+  });
+
+  it("is replaced by a pick, and its × asks for who again", () => {
+    const picked = withTaskFormPerson(seeded(), "user-tess");
+    expect(picked).toMatchObject({
+      audience: null,
+      assigneeIds: ["user-tess"],
+    });
+    expect(checkTaskForm(picked, now)).toMatchObject({
+      ok: true,
+      value: { assignee_id: "user-tess" },
+    });
+    const removed = withoutTaskFormAudience(seeded());
+    expect(removed.audience).toBeNull();
+    expect(checkTaskForm(removed, now)).toMatchObject({
+      ok: false,
+      field: "people",
+      problem: TASK_FORM_WORDS.needsPeople,
+    });
   });
 });
 

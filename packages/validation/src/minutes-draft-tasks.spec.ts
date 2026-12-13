@@ -8,6 +8,9 @@ import {
   minutesDraftTasksOf,
   toggleActionItemWho,
   withActionItemWho,
+  withTellMessage,
+  withTellRecipient,
+  withoutTell,
 } from "./minutes-draft-tasks";
 
 const TESS = "11111111-1111-4111-8111-111111111111";
@@ -148,5 +151,87 @@ describe("a draft's Tasks tab", () => {
       due: null,
       dueLabel: null,
     });
+  });
+});
+
+describe("a draft's To tell (#7531)", () => {
+  const CHANNEL = "44444444-4444-4444-8444-444444444444";
+  const tell = (patch: Partial<NonNullable<MeetingActionItem["tell"]>>) =>
+    item({
+      text: "Tell Tess the retreat moved",
+      tell: {
+        message: "The retreat moved to Saturday.",
+        to_user_id: null,
+        to_channel_id: null,
+        ...patch,
+      },
+    });
+
+  it("lists the items that only tell someone apart from the tasks, counted in the total", () => {
+    const tasks = minutesDraftTasksOf(
+      [
+        item({ text: "Book the bus", owner_user_id: SAM }),
+        tell({ to_user_id: TESS }),
+        tell({ to_channel_id: CHANNEL }),
+        tell({}),
+      ],
+      nameOf,
+    );
+    expect(tasks.total).toBe(4);
+    expect(tasks.named.map((row) => row.index)).toEqual([0]);
+    expect(tasks.nobody).toEqual([]);
+    expect(tasks.tell).toEqual([
+      {
+        index: 1,
+        message: "The retreat moved to Saturday.",
+        to: { kind: "member", userId: TESS },
+        toLabel: "Tess Vaughn",
+      },
+      {
+        index: 2,
+        message: "The retreat moved to Saturday.",
+        to: { kind: "channel", channelId: CHANNEL },
+        toLabel: null,
+      },
+      {
+        index: 3,
+        message: "The retreat moved to Saturday.",
+        to: { kind: "open" },
+        toLabel: null,
+      },
+    ]);
+  });
+
+  it("sends it to one member or one conversation, never both", () => {
+    const toTess = withTellRecipient(tell({ to_channel_id: CHANNEL }), {
+      userId: TESS,
+    });
+    expect(toTess.tell).toMatchObject({
+      to_user_id: TESS,
+      to_channel_id: null,
+    });
+    expect(
+      withTellRecipient(toTess, { channelId: CHANNEL }).tell,
+    ).toMatchObject({ to_user_id: null, to_channel_id: CHANNEL });
+    const plain = item({});
+    expect(withTellRecipient(plain, { userId: TESS })).toBe(plain);
+  });
+
+  it("rewords the message, keeping it when the new words are blank", () => {
+    const told = tell({});
+    expect(withTellMessage(told, "  Retreat is Saturday.  ").tell?.message).toBe(
+      "Retreat is Saturday.",
+    );
+    expect(withTellMessage(told, "   ")).toBe(told);
+  });
+
+  it("makes it a task by clearing the message, so it falls into the task sections", () => {
+    const task = withoutTell(tell({ to_user_id: TESS }));
+    expect(task.tell).toBeNull();
+    const tasks = minutesDraftTasksOf([task], nameOf);
+    expect(tasks.tell).toEqual([]);
+    expect(tasks.nobody.map((row) => row.title)).toEqual([
+      "Tell Tess the retreat moved",
+    ]);
   });
 });

@@ -333,11 +333,13 @@ export function useMinutesEditorOver(
           : loadedAtRef.current;
         if (!expected) return false;
         // The new look's post makes the named action items tasks as it posts
-        // (#6449; R7Draft: "Lines with a name become tasks when it posts").
+        // (#6449; R7Draft: "Lines with a name become tasks when it posts"),
+        // and first sends the ones under To tell as messages (#7531).
         const posted = await postMutation.mutateAsync({
           id: meeting.id,
           expectedUpdatedAt: expected,
           createTasks: true,
+          sendMessages: true,
         });
         adopt(posted);
         return true;
