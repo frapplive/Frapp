@@ -1,21 +1,26 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Enforces Dependabot coverage for `github-actions` and every repository
-// `Dockerfile`, digest pinning on `node:24-alpine`, and the Node 24 major hold.
+import { dependabotIgnoreEntries, dependabotUpdateEntries } from "../../check-expo-sdk-line.mjs";
+
+// Enforces Dependabot coverage for `github-actions` (workflows + composite
+// actions) and every repository `Dockerfile`, digest pinning on
+// `node:24-alpine`, and the Node 24 major-only hold.
 //
-// Zero external dependencies: reads `.github/dependabot.yml` with a strict
-// block-style indentation reader (same reason as `workflow-yaml.mjs` and
-// `check-expo-sdk-line.mjs` — `yaml` is not a declared root dependency).
+// Zero external dependencies: reuses `dependabotUpdateEntries` and
+// `dependabotIgnoreEntries` from `scripts/check-expo-sdk-line.mjs` so there is
+// one reader of `.github/dependabot.yml` in the repo.
 
 const REPO_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
 const DEPENDABOT_PATH = join(REPO_ROOT, ".github", "dependabot.yml");
 
-const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", ".turbo", ".cache"]);
 const DOCKERFILE_NAME_RE = /^(?:Dockerfile(?:\..+)?|.+\.Dockerfile)$/;
+const COMPOSITE_ACTION_RE = /^\.github\/actions\/[^/]+\/action\.ya?ml$/;
+const EXTERNAL_USES_RE = /^\s*(?:-\s+)?uses:\s*([^\s#]+)/;
 const FROM_LINE_RE = /^\s*FROM\s+(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+\S+)?\s*$/i;
 const NODE_24_PINNED_RE = /^node:24-alpine@sha256:([0-9a-f]{64})$/;
 
@@ -24,9 +29,21 @@ const isContent = (line) => line.trim() !== "" && !line.trim().startsWith("#");
 const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
 const stripComment = (raw) => raw.trim().replace(/(^|\s+)#.*$/, "").trim();
 
-function normalizeDir(dir) {
-  const cleaned = unquote(dir).replace(/\/+$/, "");
-  return cleaned === "" ? "/" : cleaned.startsWith("/") ? cleaned : `/${cleaned}`;
+/**
+ * List tracked and untracked-but-not-ignored files on disk via `git ls-files`,
+ * so `.gitignore`d directories such as `.claude/worktrees/` and `node_modules/`
+ * are never walked.
+ */
+function listRepoFiles(rootDir) {
+  const listed = spawnSync(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    { cwd: rootDir, encoding: "utf8" },
+  );
+  assert.equal(listed.status, 0, `git ls-files failed: ${listed.stderr}`);
+  return [...new Set(listed.stdout.split("\0").filter(Boolean))]
+    .filter((filePath) => existsSync(join(rootDir, filePath)))
+    .sort();
 }
 
 /**
@@ -106,88 +123,28 @@ function readGroups(lines, keyLineIndex, endIndex) {
 }
 
 /**
- * Parse `ignore:` under `keyLineIndex` into `[{ dependencyName, updateTypes }]`.
- */
-function readIgnore(lines, keyLineIndex, endIndex) {
-  const listIndent = indentOf(lines[keyLineIndex]);
-  const ignored = [];
-  let current = null;
-  let inUpdateTypes = false;
-
-  for (let i = keyLineIndex + 1; i < endIndex; i++) {
-    const line = lines[i];
-    if (!isContent(line)) continue;
-    const indent = indentOf(line);
-    if (indent <= listIndent) break;
-
-    const depMatch = /^\s*-\s+dependency-name:\s*(.+?)\s*(#.*)?$/.exec(line);
-    if (depMatch) {
-      current = { dependencyName: unquote(stripComment(depMatch[1])), updateTypes: null, indent };
-      ignored.push(current);
-      inUpdateTypes = false;
-      continue;
-    }
-    if (!current || indent <= current.indent) {
-      current = null;
-      inUpdateTypes = false;
-      continue;
-    }
-    const utMatch = /^\s*update-types:\s*(.*?)\s*(#.*)?$/.exec(line);
-    if (utMatch) {
-      const val = stripComment(utMatch[1]);
-      const inline = /^\[(.*)\]$/.exec(val);
-      if (inline) {
-        current.updateTypes = inline[1].split(",").map(unquote).filter(Boolean);
-        inUpdateTypes = false;
-      } else {
-        current.updateTypes = [];
-        inUpdateTypes = true;
-      }
-      continue;
-    }
-    const item = /^\s*-\s+(.+?)\s*(#.*)?$/.exec(line);
-    if (inUpdateTypes && item) current.updateTypes.push(unquote(stripComment(item[1])));
-    else inUpdateTypes = false;
-  }
-
-  return ignored.map(({ dependencyName, updateTypes }) => ({ dependencyName, updateTypes }));
-}
-
-/**
- * Parse top-level `updates:` entries in `.github/dependabot.yml`.
+ * Parse top-level `updates:` entries in `.github/dependabot.yml` on top of
+ * `dependabotUpdateEntries` from `scripts/check-expo-sdk-line.mjs`.
  */
 export function parseDependabotUpdates(text) {
-  const lines = text.split(/\r?\n/);
-  const starts = [];
-  lines.forEach((line, i) => {
-    if (/^\s*-\s+package-ecosystem:/.test(line)) {
-      starts.push({ start: i, indent: indentOf(line) });
-    }
-  });
-
-  return starts.map((entry, idx) => {
-    const end = idx + 1 < starts.length ? starts[idx + 1].start : lines.length;
-    const ecosystemMatch = /package-ecosystem:\s*(.+?)\s*(#.*)?$/.exec(lines[entry.start]);
-    const ecosystem = unquote(stripComment(ecosystemMatch?.[1] ?? ""));
-
-    // Direct property keys of this update entry sit at `entry.indent + 2` (or deeper than `-`).
+  return dependabotUpdateEntries(text).map((entry) => {
+    const { lines, start, end, indent: entryIndent, ecosystem, directories } = entry;
     const parsed = {
       ecosystem,
-      directories: [],
+      directories,
       schedule: {},
       openPullRequestsLimit: null,
       labels: [],
       commitMessage: {},
       groups: {},
-      ignore: [],
     };
 
     let propIndent = null;
-    for (let i = entry.start + 1; i < end; i++) {
+    for (let i = start + 1; i < end; i++) {
       const line = lines[i];
       if (!isContent(line)) continue;
       const indent = indentOf(line);
-      if (indent <= entry.indent) break;
+      if (indent <= entryIndent) break;
       if (propIndent === null) propIndent = indent;
       if (indent !== propIndent) continue;
 
@@ -196,11 +153,7 @@ export function parseDependabotUpdates(text) {
       const key = kv[1];
       const value = stripComment(kv[2]);
 
-      if (key === "directory") {
-        parsed.directories = [normalizeDir(value)];
-      } else if (key === "directories") {
-        parsed.directories = readList(lines, i, end, value).map(normalizeDir);
-      } else if (key === "schedule") {
+      if (key === "schedule") {
         parsed.schedule = readMap(lines, i, end);
       } else if (key === "open-pull-requests-limit") {
         parsed.openPullRequestsLimit = Number(unquote(value));
@@ -210,8 +163,6 @@ export function parseDependabotUpdates(text) {
         parsed.commitMessage = readMap(lines, i, end);
       } else if (key === "groups") {
         parsed.groups = readGroups(lines, i, end);
-      } else if (key === "ignore") {
-        parsed.ignore = readIgnore(lines, i, end);
       }
     }
 
@@ -219,55 +170,90 @@ export function parseDependabotUpdates(text) {
   });
 }
 
-/** Find every Dockerfile in `rootDir`, returning repo-relative POSIX paths. */
-export function findDockerfiles(rootDir) {
-  const found = [];
-  function walk(dir) {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
-      } else if (entry.isFile() && DOCKERFILE_NAME_RE.test(entry.name)) {
-        found.push(relative(rootDir, join(dir, entry.name)).replace(/\\/g, "/"));
-      }
-    }
-  }
-  walk(rootDir);
-  return found.sort();
+/** Match a Dependabot directory pattern (e.g. `"/.github/actions/*"`) against a normalized directory path. */
+function directoryPatternMatches(pattern, dir) {
+  if (pattern === dir) return true;
+  if (!pattern.includes("*")) return false;
+  const regex = new RegExp(
+    `^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+")}$`,
+  );
+  return regex.test(dir);
 }
 
-/** Validate `github-actions` and `docker` Dependabot config against repo Dockerfiles. */
-export function validateDependabotConfig(dependabotText, dockerfilePaths) {
+/** Find every Dockerfile tracked or untracked-unignored in `rootDir`, returning repo-relative POSIX paths. */
+export function findDockerfiles(rootDir) {
+  return listRepoFiles(rootDir).filter((filePath) => DOCKERFILE_NAME_RE.test(basename(filePath)));
+}
+
+/**
+ * Find every `.github/actions/<name>` directory whose `action.yml`/`action.yaml`
+ * references at least one external action (`uses: owner/repo@...`), returning
+ * Dependabot-style leading-slash directory paths.
+ */
+export function findExternalCompositeActionDirs(rootDir) {
+  const dirs = [];
+  for (const filePath of listRepoFiles(rootDir)) {
+    if (!COMPOSITE_ACTION_RE.test(filePath)) continue;
+    const content = readFileSync(join(rootDir, filePath), "utf8");
+    const hasExternalUses = content.split(/\r?\n/).some((line) => {
+      if (!isContent(line)) return false;
+      const match = EXTERNAL_USES_RE.exec(line);
+      if (!match) return false;
+      const ref = unquote(match[1]);
+      return !ref.startsWith("./") && !ref.startsWith("docker://");
+    });
+    if (hasExternalUses) {
+      dirs.push(`/${dirname(filePath)}`);
+    }
+  }
+  return dirs.sort();
+}
+
+/**
+ * Validate `github-actions` and `docker` Dependabot config against repo
+ * Dockerfiles and composite actions with external `uses:`.
+ */
+export function validateDependabotConfig(dependabotText, dockerfilePaths, compositeActionDirs = []) {
   const errors = [];
   const updates = parseDependabotUpdates(dependabotText);
 
-  const actionsEntry = updates.find((u) => u.ecosystem === "github-actions");
-  if (!actionsEntry) {
+  const actionsEntries = updates.filter((u) => u.ecosystem === "github-actions");
+  if (actionsEntries.length === 0) {
     errors.push("missing `package-ecosystem: github-actions` entry in .github/dependabot.yml");
   } else {
-    if (!actionsEntry.directories.includes("/")) {
+    const monitoredActionPatterns = actionsEntries.flatMap((u) => u.directories);
+    if (!monitoredActionPatterns.includes("/")) {
       errors.push('github-actions entry must monitor directory "/"');
     }
-    if (
-      actionsEntry.schedule.interval !== "weekly" ||
-      actionsEntry.schedule.day !== "monday" ||
-      actionsEntry.schedule.time !== "09:00" ||
-      actionsEntry.schedule.timezone !== "Etc/UTC"
-    ) {
-      errors.push("github-actions entry must use the weekly Monday 09:00 Etc/UTC schedule");
+    for (const actionDir of compositeActionDirs) {
+      if (!monitoredActionPatterns.some((pattern) => directoryPatternMatches(pattern, actionDir))) {
+        errors.push(`composite action directory "${actionDir}" is not monitored by Dependabot github-actions config`);
+      }
     }
-    if (!actionsEntry.labels.includes("area:deps")) {
-      errors.push('github-actions entry must apply label "area:deps"');
-    }
-    if (actionsEntry.commitMessage.prefix !== "chore" || actionsEntry.commitMessage.include !== "scope") {
-      errors.push('github-actions entry must set commit-message prefix "chore" and include "scope"');
-    }
-    const group = actionsEntry.groups["github-actions-minor-and-patch"];
-    if (!group) {
-      errors.push("github-actions entry must define group `github-actions-minor-and-patch`");
-    } else {
-      const types = [...(group.updateTypes ?? [])].sort();
-      if (types.join(",") !== "minor,patch") {
-        errors.push(`github-actions-minor-and-patch must group only minor and patch (got: ${types.join(",")})`);
+
+    for (const actionsEntry of actionsEntries) {
+      if (
+        actionsEntry.schedule.interval !== "weekly" ||
+        actionsEntry.schedule.day !== "monday" ||
+        actionsEntry.schedule.time !== "09:00" ||
+        actionsEntry.schedule.timezone !== "Etc/UTC"
+      ) {
+        errors.push("github-actions entry must use the weekly Monday 09:00 Etc/UTC schedule");
+      }
+      if (!actionsEntry.labels.includes("area:deps")) {
+        errors.push('github-actions entry must apply label "area:deps"');
+      }
+      if (actionsEntry.commitMessage.prefix !== "chore" || actionsEntry.commitMessage.include !== "scope") {
+        errors.push('github-actions entry must set commit-message prefix "chore" and include "scope"');
+      }
+      const group = actionsEntry.groups["github-actions-minor-and-patch"];
+      if (!group) {
+        errors.push("github-actions entry must define group `github-actions-minor-and-patch`");
+      } else {
+        const types = [...(group.updateTypes ?? [])].sort();
+        if (types.join(",") !== "minor,patch") {
+          errors.push(`github-actions-minor-and-patch must group only minor and patch (got: ${types.join(",")})`);
+        }
       }
     }
   }
@@ -310,19 +296,33 @@ export function validateDependabotConfig(dependabotText, dockerfilePaths) {
       if (dockerEntry.commitMessage.prefix !== "chore" || dockerEntry.commitMessage.include !== "scope") {
         errors.push('docker entry must set commit-message prefix "chore" and include "scope"');
       }
-      const hasMinorPatchGroup = Object.values(dockerEntry.groups).some((group) => {
-        const types = [...(group.updateTypes ?? [])].sort();
-        return group.patterns.includes("*") && types.join(",") === "minor,patch";
-      });
-      if (!hasMinorPatchGroup) {
-        errors.push("docker entry must group minor and patch updates for `*`");
-      }
-      const holdsNodeMajor = dockerEntry.ignore.some(
-        (rule) =>
-          rule.dependencyName === "node" &&
-          (rule.updateTypes === null || rule.updateTypes.includes("version-update:semver-major")),
+      const hasAllUpdatesGroup = Object.values(dockerEntry.groups).some(
+        (group) => group.patterns.includes("*") && group.updateTypes === null,
       );
-      if (!holdsNodeMajor) {
+      if (!hasAllUpdatesGroup) {
+        errors.push("docker entry must group all allowed updates (including digests) for `*` without update-types");
+      }
+
+      const firstDir = dockerEntry.directories[0];
+      let ignoreRules = [];
+      if (firstDir) {
+        try {
+          ignoreRules = dependabotIgnoreEntries(dependabotText, {
+            ecosystem: "docker",
+            directory: firstDir,
+          });
+        } catch {
+          ignoreRules = [];
+        }
+      }
+      const holdsNodeMajorOnly = ignoreRules.some(
+        (rule) =>
+          rule.name === "node" &&
+          Array.isArray(rule.updateTypes) &&
+          rule.updateTypes.length === 1 &&
+          rule.updateTypes[0] === "version-update:semver-major",
+      );
+      if (!holdsNodeMajorOnly) {
         errors.push('docker entry must ignore `node` with `update-types: ["version-update:semver-major"]`');
       }
     }
@@ -371,14 +371,18 @@ export function validateDockerfilePins(dockerfiles) {
 describe("Dependabot configuration for Actions and Docker", () => {
   const dependabotText = readFileSync(DEPENDABOT_PATH, "utf8");
   const dockerfilePaths = findDockerfiles(REPO_ROOT);
+  const compositeActionDirs = findExternalCompositeActionDirs(REPO_ROOT);
 
-  it("discovers the repository Dockerfiles", () => {
+  it("discovers the repository Dockerfiles and composite actions with external uses", () => {
     assert.ok(dockerfilePaths.includes("apps/api/Dockerfile"));
     assert.ok(dockerfilePaths.includes("scripts/ci/drill/Dockerfile"));
+    assert.ok(compositeActionDirs.includes("/.github/actions/infisical-secrets"));
+    assert.ok(compositeActionDirs.includes("/.github/actions/supabase-cli"));
+    assert.ok(compositeActionDirs.includes("/.github/actions/node-setup"));
   });
 
-  it("configures github-actions and docker coverage with the Node 24 major hold", () => {
-    assert.deepEqual(validateDependabotConfig(dependabotText, dockerfilePaths), []);
+  it("configures github-actions and docker coverage with the Node 24 major-only hold", () => {
+    assert.deepEqual(validateDependabotConfig(dependabotText, dockerfilePaths, compositeActionDirs), []);
   });
 
   it("sets conservative open-pull-requests-limit values for github-actions and docker", () => {
@@ -397,9 +401,21 @@ describe("Dependabot configuration for Actions and Docker", () => {
     assert.deepEqual(validateDockerfilePins(files), []);
   });
 
+  it("fails when composite actions are omitted from github-actions coverage", () => {
+    const rootOnly = dependabotText.replace(
+      /directories:\r?\n\s*-\s*"\/"\r?\n\s*-\s*"\/\.github\/actions\/\*"/,
+      'directory: "/"',
+    );
+    const errors = validateDependabotConfig(rootOnly, dockerfilePaths, compositeActionDirs);
+    assert.ok(
+      errors.some((e) => e.includes("/.github/actions/infisical-secrets")),
+      `expected uncovered composite action error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
   it("fails when a repository Dockerfile directory is removed from dependabot.yml", () => {
     const withoutDrill = dependabotText.replace(/^\s*-\s*"\/scripts\/ci\/drill"\r?\n/m, "");
-    const errors = validateDependabotConfig(withoutDrill, dockerfilePaths);
+    const errors = validateDependabotConfig(withoutDrill, dockerfilePaths, compositeActionDirs);
     assert.ok(
       errors.some((e) => e.includes("/scripts/ci/drill")),
       `expected missing /scripts/ci/drill error, got: ${JSON.stringify(errors)}`,
@@ -407,10 +423,26 @@ describe("Dependabot configuration for Actions and Docker", () => {
   });
 
   it("fails when a new Dockerfile is added without updating dependabot.yml", () => {
-    const errors = validateDependabotConfig(dependabotText, [...dockerfilePaths, "apps/worker/Dockerfile"]);
+    const errors = validateDependabotConfig(
+      dependabotText,
+      [...dockerfilePaths, "apps/worker/Dockerfile"],
+      compositeActionDirs,
+    );
     assert.ok(
       errors.some((e) => e.includes("/apps/worker")),
       `expected missing /apps/worker error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
+  it("fails when docker-minor-and-patch restricts update-types and risks splitting digest updates", () => {
+    const withUpdateTypes = dependabotText.replace(
+      /docker-minor-and-patch:\r?\n(\s*)patterns:\r?\n(\s*)-\s*"\*"/,
+      'docker-minor-and-patch:\n$1patterns:\n$2- "*"\n$1update-types:\n$2- minor\n$2- patch',
+    );
+    const errors = validateDependabotConfig(withUpdateTypes, dockerfilePaths, compositeActionDirs);
+    assert.ok(
+      errors.some((e) => e.includes("without update-types")),
+      `expected docker group update-types error, got: ${JSON.stringify(errors)}`,
     );
   });
 
@@ -419,16 +451,29 @@ describe("Dependabot configuration for Actions and Docker", () => {
       /\n\s*ignore:\r?\n\s*-\s*dependency-name:\s*"node"\r?\n\s*update-types:\s*\["version-update:semver-major"\]/,
       "",
     );
-    const errors = validateDependabotConfig(withoutNodeIgnore, dockerfilePaths);
+    const errors = validateDependabotConfig(withoutNodeIgnore, dockerfilePaths, compositeActionDirs);
     assert.ok(
       errors.some((e) => e.includes("ignore `node`")),
       `expected missing node major ignore error, got: ${JSON.stringify(errors)}`,
     );
   });
 
+  it("fails when the node ignore omits update-types and would block digest rebuilds", () => {
+    const bareNodeIgnore = dependabotText.replace(
+      /(-\s*dependency-name:\s*"node")\r?\n\s*update-types:\s*\["version-update:semver-major"\]/,
+      "$1",
+    );
+    assert.notEqual(bareNodeIgnore, dependabotText);
+    const errors = validateDependabotConfig(bareNodeIgnore, dockerfilePaths, compositeActionDirs);
+    assert.ok(
+      errors.some((e) => e.includes("ignore `node`")),
+      `expected bare node ignore error, got: ${JSON.stringify(errors)}`,
+    );
+  });
+
   it("fails when github-actions coverage is missing", () => {
     const withoutActions = dependabotText.replace(/package-ecosystem:\s*github-actions/, "package-ecosystem: pip");
-    const errors = validateDependabotConfig(withoutActions, dockerfilePaths);
+    const errors = validateDependabotConfig(withoutActions, dockerfilePaths, compositeActionDirs);
     assert.ok(
       errors.some((e) => e.includes("github-actions")),
       `expected missing github-actions error, got: ${JSON.stringify(errors)}`,

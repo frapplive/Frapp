@@ -7,8 +7,8 @@
 #   duplicate PRs against the same lockfile.
 # - `npm` at `tools/desktop-release`: its own lockfile outside the workspaces
 #   (electron-builder for the Desktop release signing job, #6512).
-# - `github-actions` at the repo root: covers `.github/workflows/` and
-#   `.github/actions/`.
+# - `github-actions` across `/` and `/.github/actions/*`: covers
+#   `.github/workflows/` and every composite action in `.github/actions/`.
 # - `docker` across `/apps/api` and `/scripts/ci/drill`: tracks digest-pinned
 #   `node:24-alpine` base images while holding Node 25+ majors.
 #
@@ -548,7 +548,9 @@ updates:
   # keep their 40-char commit SHA and trailing `# vX.Y.Z` comment enforced by
   # `workflow-secrets-scope.test.mjs` (Rule D) and `action-runtime-floor.test.mjs`.
   - package-ecosystem: github-actions
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: weekly
       day: monday
@@ -594,9 +596,6 @@ updates:
       docker-minor-and-patch:
         patterns:
           - "*"
-        update-types:
-          - minor
-          - patch
     ignore:
       - dependency-name: "node"
         update-types: ["version-update:semver-major"]

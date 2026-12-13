@@ -468,9 +468,15 @@ jobs:
       # per minute") at busy minutes. One try failed staging on 2026-12-01 and
       # three times on 12-03, and the production deploy on 12-03 (run
       # 47207219371, before anything was applied). Staging hid it because the
-      # next merge redeploys; production runs once. The quota is per minute, so
-      # the pull waits and retries across two minutes, then falls back to Docker
-      # Hub once.
+      # next merge redeploys; production runs once. Because apps/api/Dockerfile
+      # pins its base image by digest (`node:24-alpine@sha256:...`), `docker tag`
+      # cannot alias a mirror pull to that reference; instead, a local Buildx
+      # `docker-container` builder is configured with `[registry."docker.io"]
+      # mirrors = ["mirror.gcr.io"]` (same registry config as ci.yml's
+      # api-docker-build), which pulls through the mirror first and falls back to
+      # Docker Hub automatically. Booting the builder itself pulls the BuildKit
+      # image from mirror.gcr.io with the same per-minute retry and Docker Hub
+      # fallback.
       - name: Build the API image
         id: api-image
         if: (inputs.environment == 'staging' && steps.plan.outputs.deploy == 'true') || (inputs.environment == 'production' && inputs.scope != 'migrations-only')
@@ -491,20 +497,38 @@ jobs:
           fi
           TAG="$CLOUD_RUN_IMAGE:$DEPLOY_SHA"
 
-          BASE="$(grep -m1 -oP '^FROM \K\S+(?= AS deps$)' apps/api/Dockerfile)"
-          pulled=""
+          BUILDKIT_CONFIG="$(mktemp)"
+          BUILDER="frapp-api-deploy"
+          trap 'docker buildx rm "$BUILDER" >/dev/null 2>&1 || true; rm -f "$BUILDKIT_CONFIG"' EXIT
+          cat > "$BUILDKIT_CONFIG" <<'EOF'
+          [registry."docker.io"]
+            mirrors = ["mirror.gcr.io"]
+          EOF
+
+          BUILDKIT_IMAGE="moby/buildkit:buildx-stable-1"
+          bootstrapped=""
           for delay in 0 20 40 60; do
             sleep "$delay"
-            if docker pull --quiet "mirror.gcr.io/library/$BASE"; then
-              docker tag "mirror.gcr.io/library/$BASE" "$BASE"
-              pulled=yes
+            if docker buildx create \
+              --name "$BUILDER" \
+              --driver docker-container \
+              --driver-opt "image=mirror.gcr.io/$BUILDKIT_IMAGE" \
+              --buildkitd-config "$BUILDKIT_CONFIG" \
+              --bootstrap; then
+              bootstrapped=yes
               break
             fi
-            echo "::warning::mirror.gcr.io refused $BASE (waited ${delay}s before this try)."
+            docker buildx rm "$BUILDER" >/dev/null 2>&1 || true
+            echo "::warning::mirror.gcr.io refused $BUILDKIT_IMAGE (waited ${delay}s before this try)."
           done
-          if [ -z "$pulled" ]; then
-            echo "::warning::mirror.gcr.io refused $BASE four times; pulling it from Docker Hub instead."
-            docker pull --quiet "$BASE"
+          if [ -z "$bootstrapped" ]; then
+            echo "::warning::mirror.gcr.io refused $BUILDKIT_IMAGE four times; booting buildkit from Docker Hub instead."
+            docker buildx create \
+              --name "$BUILDER" \
+              --driver docker-container \
+              --driver-opt "image=$BUILDKIT_IMAGE" \
+              --buildkitd-config "$BUILDKIT_CONFIG" \
+              --bootstrap
           fi
 
           secret=()
@@ -520,7 +544,9 @@ jobs:
           # the rename has only that ARG, so a rollback to one still bakes its
           # release and uploads its source maps. Keep it while such a commit can
           # still be deployed (#7312).
-          timeout 20m docker build \
+          timeout 20m docker buildx build \
+            --builder "$BUILDER" \
+            --load \
             --file apps/api/Dockerfile \
             --build-arg DEPLOYED_GIT_COMMIT="$DEPLOY_SHA" \
             --build-arg RENDER_GIT_COMMIT="$DEPLOY_SHA" \
