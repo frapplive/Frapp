@@ -130,11 +130,57 @@ const LEVEL_WORDS: Record<ChatNotificationLevel, string> = {
 export function followMySettingDescription(
   level: ChatNotificationLevel,
   source: ChannelLevelSource | undefined,
+  /**
+   * What following would give, where the server says (`follow_level`,
+   * #7833): lets the line name the level even while the member's own one is
+   * selected, where Paul read "Your choice in Settings" as saying nothing.
+   */
+  follow?: { level: ChatNotificationLevel; fromChapterLevel: boolean },
 ): string {
   if (source === "chapter") return `${LEVEL_WORDS[level]}, from Settings`;
   if (source === "default")
     return `${LEVEL_WORDS[level]}, this channel's default`;
+  if (follow)
+    return follow.fromChapterLevel
+      ? `${LEVEL_WORDS[follow.level]}, from Settings`
+      : `${LEVEL_WORDS[follow.level]}, this channel's default`;
   return "Your choice in Settings";
+}
+
+/**
+ * How long a channel can be muted for from its menu (#7833; Paul, 12-10:
+ * "mute for a time"). Longer than a day is the Muted level, which stays
+ * until it's changed. The server takes up to a week.
+ */
+export const CHANNEL_MUTE_LENGTHS = [
+  { key: "hour", label: "For 1 hour", ms: 60 * 60 * 1000 },
+  { key: "eight-hours", label: "For 8 hours", ms: 8 * 60 * 60 * 1000 },
+  { key: "day", label: "For 24 hours", ms: 24 * 60 * 60 * 1000 },
+] as const;
+
+export const MUTE_FOR_A_WHILE_LABEL = "Mute for a while";
+export const END_MUTE_LABEL = "Unmute now";
+
+/**
+ * A running mute, in words: "Muted until 3:40 PM" today, "Muted until
+ * tomorrow at 9:00 AM", else the weekday ("Muted until Sunday at 9:00 AM").
+ * Never "tmrw" (Paul, 11-07: dates written out, Today, Tomorrow, then the
+ * weekday); a weekday is enough inside the week a mute can reach.
+ */
+export function mutedUntilLabel(until: string, now: Date = new Date()): string {
+  const end = new Date(until);
+  const time = end.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const sameDay = end.toDateString() === now.toDateString();
+  if (sameDay) return `Muted until ${time}`;
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  if (end.toDateString() === tomorrow.toDateString())
+    return `Muted until tomorrow at ${time}`;
+  const day = end.toLocaleDateString("en-US", { weekday: "long" });
+  return `Muted until ${day} at ${time}`;
 }
 
 /** The channel fields the default reads. Structural, so any channel row fits. */

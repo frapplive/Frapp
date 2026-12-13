@@ -29,6 +29,7 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 // mocked where it imports them from.
 vi.mock("@repo/hooks/use-chat", () => ({
   useChannelNotificationPreferences: () => ({ data: state.preferences }),
+  useSetChannelMute: () => ({ mutate: vi.fn() }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
 }));
 vi.mock("@repo/hooks", async () => {

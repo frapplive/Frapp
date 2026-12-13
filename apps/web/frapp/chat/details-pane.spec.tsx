@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CHANNEL_EDIT_WORDS } from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   FOLLOW_MY_SETTING_LABEL,
@@ -23,6 +24,8 @@ const state = vi.hoisted(() => ({
   options: undefined as unknown[] | undefined,
   optionsAsked: [] as boolean[],
   members: [] as { user_id: string }[] | undefined,
+  mentionRoles: [] as unknown[],
+  update: vi.fn(),
 }));
 // `useNotificationLevel` reads these inside `@repo/hooks`, so they are
 // mocked where it imports them from.
@@ -30,16 +33,30 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({ data: state.preferences }),
   useSetChannelNotificationLevel: () => ({ mutate: state.setLevel }),
+  useSetChannelMute: () => ({ mutate: vi.fn() }),
+  useChannelAccessOptions: (enabled: boolean) => {
+    state.optionsAsked.push(enabled);
+    return { data: enabled ? state.options : undefined };
+  },
+  useUpdateChannel: () => ({ mutateAsync: state.update }),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useMentionRoles: () => ({ data: state.mentionRoles }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useSidebarPreferences: () => ({ pinnedIds: state.pinned }),
   useSidebarPinsKnown: () => state.pinsKnown,
   useSetChannelPinned: () => ({ mutate: state.setPinned }),
-  useChannelAccessOptions: (enabled: boolean) => {
-    state.optionsAsked.push(enabled);
-    return { data: enabled ? state.options : undefined };
-  },
+  useChannelAlbumRow: () => ({
+    shown: false,
+    following: false,
+    open: true,
+    album: null,
+    busy: false,
+    set: vi.fn(),
+  }),
   useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
   useChannelMembers: () => ({ data: state.members }),
   useMemberDisplayNames: () => ({
@@ -65,7 +82,11 @@ function pane(
   channel: ChatChannel = CHANNEL,
   props: Partial<Parameters<typeof DetailsPane>[0]> = {},
 ) {
-  const handlers = { onSeeMembers: vi.fn(), onClose: vi.fn() };
+  const handlers = {
+    onSeeMembers: vi.fn(),
+    onSeePinned: vi.fn(),
+    onClose: vi.fn(),
+  };
   render(
     <DetailsPane
       channel={channel}
@@ -94,11 +115,13 @@ beforeEach(() => {
   state.members = Array.from({ length: 8 }, (_, index) => ({
     user_id: `m${index}`,
   }));
+  state.mentionRoles = [];
+  state.update = vi.fn().mockResolvedValue({});
 });
 afterEach(cleanup);
 
 describe("a channel's details", () => {
-  it("says what the channel is for, who sees and posts, its category, and when it was made and by whom", () => {
+  it("says what the channel is for, who sees and posts, and its category, with no Made row", () => {
     pane();
     expect(
       screen.getByRole("heading", { level: 1, name: "# Brothers" }),
@@ -107,30 +130,66 @@ describe("a channel's details", () => {
     expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Open to everyone");
     expect(fact(SIDE_PANE_WORDS.whoCanPost)).toBe("Everyone who can see it");
     expect(fact(SIDE_PANE_WORDS.category)).toBe("General");
-    expect(fact(SIDE_PANE_WORDS.made)).toBe(
-      SIDE_PANE_WORDS.madeBy("September 2", "Elias Brandt"),
-    );
+    expect(screen.queryByText("Made")).not.toBeInTheDocument();
   });
 
-  it("names a protected channel's roles to an officer, and only that it is protected to anyone else", () => {
-    const gated: ChatChannel = {
-      ...CHANNEL,
-      type: "ROLE_GATED",
-      who_can_see: ["role:r1"],
-      who_can_post: ["role:r1"],
-    };
+  const gated: ChatChannel = {
+    ...CHANNEL,
+    type: "ROLE_GATED",
+    who_can_see: ["role:r1"],
+    who_can_post: ["role:r1"],
+  };
+
+  it("shows a member the roles as read-only pills, from the roles every member can read (#7833)", () => {
+    state.mentionRoles = [
+      { role_id: "r1", kind: "role", name: "Cabinet", color: "#5B8DEF" },
+    ];
+    pane(gated);
+    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Cabinet");
+    expect(fact(SIDE_PANE_WORDS.whoCanPost)).toBe("Cabinet");
+    expect(
+      screen.queryByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
+    ).not.toBeInTheDocument();
+    // The officer's access list is never asked for on a member's behalf.
+    expect(state.optionsAsked.every((asked) => !asked)).toBe(true);
+  });
+
+  it("lets an officer add a role with the +, saving at once with Undo", async () => {
     state.options = [
       { entry: "role:r1", kind: "role", id: "r1", name: "Cabinet" },
+      { entry: "role:r2", kind: "role", id: "r2", name: "Rush chairs" },
     ];
     pane(gated, { canManage: true });
     expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Cabinet");
-    expect(fact(SIDE_PANE_WORDS.whoCanPost)).toBe("Cabinet");
-    cleanup();
-    state.optionsAsked = [];
-    pane(gated);
-    expect(fact(SIDE_PANE_WORDS.whoCanSee)).toBe("Only chosen roles");
-    // The roles' names are never asked for on a member's behalf.
-    expect(state.optionsAsked.every((asked) => !asked)).toBe(true);
+    // The only pill can't be taken off: the list would be empty.
+    expect(
+      screen.queryByRole("button", {
+        name: CHANNEL_EDIT_WORDS.remove("Cabinet"),
+      }),
+    ).not.toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: CHANNEL_EDIT_WORDS.addTo("see") }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Rush chairs" }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: "c1",
+      body: { who_can_see: ["role:r1", "role:r2"] },
+    });
+  });
+
+  it("lets an officer rename the channel on Enter, and keeps the name on Escape", async () => {
+    pane(CHANNEL, { canManage: true });
+    const name = screen.getByRole("textbox", { name: "Name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Brothers only{Escape}");
+    expect(name).toHaveValue("Brothers");
+    expect(state.update).not.toHaveBeenCalled();
+    await userEvent.clear(name);
+    await userEvent.type(name, "Brothers only{Enter}");
+    expect(state.update).toHaveBeenCalledWith({
+      id: "c1",
+      body: { name: "Brothers only" },
+    });
   });
 
   it("changes how the channel notifies you the moment a level is picked", async () => {

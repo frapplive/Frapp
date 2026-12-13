@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   builtInChannelDefault,
+  followMySettingDescription,
+  mutedUntilLabel,
   isAnnouncementChannel,
   isDirectChannel,
   type NotificationDefaultChannel,
@@ -83,5 +85,43 @@ describe("isDirectChannel", () => {
     expect(isDirectChannel({ type: "DM" })).toBe(true);
     expect(isDirectChannel({ type: "GROUP_DM" })).toBe(true);
     expect(isDirectChannel({ type: "PUBLIC" })).toBe(false);
+  });
+});
+
+describe("what Follow my setting gives (#7833)", () => {
+  it("names the level following gives, even while the member's own pick is on", () => {
+    expect(
+      followMySettingDescription("off", "channel", {
+        level: "mentions",
+        fromChapterLevel: false,
+      }),
+    ).toBe("Only @mentions, this channel's default");
+    expect(
+      followMySettingDescription("off", "channel", {
+        level: "all",
+        fromChapterLevel: true,
+      }),
+    ).toBe("Every message, from Settings");
+  });
+
+  it("falls back to pointing at Settings when the server didn't say", () => {
+    expect(followMySettingDescription("off", "channel")).toBe(
+      "Your choice in Settings",
+    );
+  });
+});
+
+describe("a timed mute's end, written out (#7833)", () => {
+  const now = new Date(2026, 11, 13, 12, 0);
+  it("gives the time alone today, then tomorrow, then the weekday", () => {
+    expect(
+      mutedUntilLabel(new Date(2026, 11, 13, 15, 40).toISOString(), now),
+    ).toBe("Muted until 3:40 PM");
+    expect(
+      mutedUntilLabel(new Date(2026, 11, 14, 9, 0).toISOString(), now),
+    ).toBe("Muted until tomorrow at 9:00 AM");
+    expect(
+      mutedUntilLabel(new Date(2026, 11, 16, 9, 0).toISOString(), now),
+    ).toBe("Muted until Wednesday at 9:00 AM");
   });
 });

@@ -21,6 +21,7 @@ export * from "./calendar-time-grid";
 export * from "./calendar-view";
 export * from "./channel-arrange";
 export * from "./channel-badge";
+export * from "./channel-details-edit";
 export * from "./channel-jump";
 export * from "./channel-meeting";
 export * from "./channel-members";

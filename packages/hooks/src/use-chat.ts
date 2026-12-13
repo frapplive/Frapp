@@ -356,6 +356,15 @@ interface ChannelNotificationPreference {
    * 2026-12-02. `channelLevelSource` in `@repo/validation` reads both flags.
    */
   set_on_channel?: boolean;
+  /**
+   * What "Follow my setting" would give, with the member's own choice for
+   * this channel left out (#7833), and whether Settings decides it. Absent
+   * from a server older than #7833.
+   */
+  follow_level?: ChatNotificationLevel;
+  follow_from_chapter_level?: boolean;
+  /** When a mute for a while ends; `level` is `off` until then (#7833). */
+  muted_until?: string | null;
 }
 
 /**
@@ -517,6 +526,44 @@ export function useSetChannelNotificationLevel() {
         queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
       });
     },
+  });
+}
+
+/**
+ * Mute one channel for a while, or end the mute (`until: null`) (#7833). The
+ * server puts it back by itself when the time passes; the levels are re-read
+ * either way, like a level change.
+ */
+export function useSetChannelMute() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const reread = () =>
+    queryClient.invalidateQueries({
+      queryKey: CHANNEL_NOTIFICATION_PREFERENCES_KEY,
+    });
+  return useMutation({
+    mutationKey: ["channels", "set-channel-mute"],
+    mutationFn: async ({
+      channelId,
+      until,
+    }: {
+      channelId: string;
+      /** When the mute ends, or `null` to end it now. */
+      until: string | null;
+    }) => {
+      const params = { params: { path: { id: channelId } } };
+      const { error } =
+        until === null
+          ? await client.DELETE("/v1/channels/{id}/mute", params)
+          : await client.PUT("/v1/channels/{id}/mute", {
+              ...params,
+              body: { until },
+            });
+      if (error) throw error;
+      return { channel_id: channelId };
+    },
+    onSuccess: reread,
+    onError: reread,
   });
 }
 

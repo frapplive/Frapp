@@ -25,6 +25,9 @@ const state = vi.hoisted(() => ({
   setFilter: vi.fn(),
   /** The `onError` each write hook was handed. */
   writeErrors: [] as (() => void)[],
+  permissions: [] as string[],
+  pick: vi.fn(),
+  markRead: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -57,6 +60,16 @@ vi.mock("@repo/hooks", async () => {
       if (options?.onError) state.writeErrors.push(options.onError);
       return { mutate: state.setFilter };
     },
+    usePermissionList: () => state.permissions,
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: vi.fn() }),
+    useMarkChannelRead: () => ({ mutate: state.markRead }),
+    useChannelNotificationWrites: () => ({
+      pick: state.pick,
+      muteFor: vi.fn(),
+      unmute: vi.fn(),
+    }),
+    useDeleteChannel: () => ({ mutate: vi.fn(), isPending: false }),
     useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
       if (options?.onError) state.writeErrors.push(options.onError);
       return { mutate: state.setCollapsed };
@@ -65,6 +78,14 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import {
+  CHANNEL_DETAILS_LABEL,
+  CHANNEL_NOTIFICATIONS_LABEL,
+  CHAPTER_CHANNELS_WORDS,
+  COPY_CHANNEL_LINK_LABEL,
+  DELETE_CHANNEL_LABEL,
+  EDIT_CHANNEL_LABEL,
+  MARK_AS_READ_LABEL,
+  newChannelHereLabel,
   FILTER_CHANNELS_LABEL,
   FILTER_CHANNELS_ON_LABEL,
   FOLD_ALL_LABEL,
@@ -105,6 +126,9 @@ describe("the channel list", () => {
     state.setCollapsed.mockReset();
     state.setFilter.mockReset();
     state.writeErrors = [];
+    state.permissions = [];
+    state.pick.mockReset();
+    state.markRead.mockReset();
     toast.mockReset();
   });
 
@@ -292,6 +316,66 @@ describe("the channel list", () => {
       HIDE_MUTED_LABEL,
       FOLD_ALL_LABEL,
     ]);
+  });
+
+  it("opens a channel's own menu on a right click on its row (#7833)", async () => {
+    state.channels = [channel("a", "announcements")];
+    state.unread = [{ channel_id: "a", unread_count: 2, mention_count: 0 }];
+    state.levels = [{ channel_id: "a", level: "all" }];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByText("announcements"));
+    const menu = await screen.findByRole("menu");
+    const words = [...menu.querySelectorAll('[role^="menuitem"]')].map(
+      (row) => row.textContent ?? "",
+    );
+    expect(words[0]).toBe(MARK_AS_READ_LABEL);
+    expect(
+      words.some((word) => word.startsWith(CHANNEL_NOTIFICATIONS_LABEL)),
+    ).toBe(true);
+    expect(words).toContain(CHANNEL_DETAILS_LABEL);
+    expect(words).toContain(COPY_CHANNEL_LINK_LABEL);
+    // A member is offered nothing an officer does.
+    expect(words).not.toContain(EDIT_CHANNEL_LABEL);
+    expect(words).not.toContain(DELETE_CHANNEL_LABEL);
+    expect(words).not.toContain(UNREAD_ONLY_LABEL);
+    const user = userEvent.setup();
+    await user.click(
+      within(menu).getByRole("menuitem", { name: MARK_AS_READ_LABEL }),
+    );
+    expect(state.markRead).toHaveBeenCalledWith("a");
+  });
+
+  it("gives an officer Edit, New channel there and Delete, last (#7833)", async () => {
+    state.permissions = ["channels:create", "channels:manage"];
+    state.categories = [{ id: "k1", name: "Committees" }];
+    state.channels = [channel("r", "recruitment", "k1")];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    fireEvent.contextMenu(screen.getByText("recruitment"));
+    const menu = await screen.findByRole("menu");
+    const words = [...menu.querySelectorAll('[role^="menuitem"]')].map(
+      (row) => row.textContent ?? "",
+    );
+    expect(words).toContain(EDIT_CHANNEL_LABEL);
+    expect(words).toContain(newChannelHereLabel("Committees"));
+    expect(words.at(-1)).toBe(DELETE_CHANNEL_LABEL);
+    // Edit stands in for Channel details: one way in, not two.
+    expect(words).not.toContain(CHANNEL_DETAILS_LABEL);
+  });
+
+  it("shows the + for a new channel only to who can make one (#7833)", () => {
+    state.channels = [channel("a", "announcements")];
+    const { unmount } = render(
+      <ChannelList openChannelId={null} onOpen={vi.fn()} />,
+    );
+    expect(
+      screen.queryByRole("button", { name: CHAPTER_CHANNELS_WORDS.newChannel }),
+    ).toBeNull();
+    unmount();
+    state.permissions = ["channels:create", "channels:manage"];
+    render(<ChannelList openChannelId={null} onOpen={vi.fn()} />);
+    expect(
+      screen.getByRole("button", { name: CHAPTER_CHANNELS_WORDS.newChannel }),
+    ).toBeInTheDocument();
   });
 
   it("unfolds a folded section a filter hides too, as legacy and the phone do", async () => {
