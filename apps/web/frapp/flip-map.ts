@@ -7,9 +7,12 @@ import { ONE_SHOT_ADDRESS_PARAMS } from "@repo/validation";
 import { HOME_PATH } from "./routes";
 import { profilePath } from "./shell/pages";
 import {
+  BACKWORK_PANELS,
   BACKWORK_VIEW_ADDRESS,
   MOVED_TASK_PARAMS,
   NEW_TASK_INTENT,
+  POSTING_ADDRESS,
+  POSTING_PARAM,
   PREFERENCES_REDIRECT,
   PREFERENCES_RETURNS,
 } from "./preview.js";
@@ -23,7 +26,8 @@ import {
  * and public pages are Stage 4's (#6459) and `PUBLIC_ROUTES`'.
  *
  * - `home`: the new tree serves the address itself (`NEW_FRAPP_ROUTES`,
- *   `MEETING_ADDRESSES`).
+ *   `MEETING_ADDRESSES`). Its `by`, as a redirect's, sends a query whose job
+ *   another page does there first (`MOVED_ADDRESS_PARAMS`).
  * - `redirect`: the flip sends the address `to` a page the new tree serves,
  *   carrying only parameters that page opens (`LEARNED_ADDRESS_PARAMS`).
  *   `by` holds the finer rules a query needs first: `key` (any value, given
@@ -37,6 +41,8 @@ import {
  * `key=value`) today's page still answers and the new page can't open,
  * with the issue that gives it a home. For a `home` that is exactly what
  * `preview.js` keeps on today's page, and the spec holds the two together.
+ * And what they `lack`: a job today's page does at that address that the
+ * new page doesn't do yet (a file type it doesn't take), with its issue.
  *
  * The flip PR (#6460) can't land while `STILL_BUILDING` or `STILL_OWED`
  * lists anything. `flip-map.spec.ts` walks the routes and holds every entry
@@ -46,12 +52,18 @@ import {
  */
 export type Owes = Readonly<Record<string, number>>;
 export type FlipEntry =
-  | { kind: "home"; owes?: Owes }
+  | {
+      kind: "home";
+      by?: Readonly<Record<string, string>>;
+      owes?: Owes;
+      lacks?: Owes;
+    }
   | {
       kind: "redirect";
       to: string;
       by?: Readonly<Record<string, string>>;
       owes?: Owes;
+      lacks?: Owes;
       why?: string;
     }
   | { kind: "building"; issue: number; waits: string; then?: string };
@@ -59,8 +71,8 @@ export type FlipEntry =
 /** The pages outside `app/(dashboard)` a member reaches from inside the app. */
 export const EXTRA_ROUTES = ["/check-in"] as const;
 
-/** Old addresses no other open issue owns (#7713). */
-const OWED = 7713;
+/** Backwork upload of a file that isn't a PDF (#7835). */
+const NON_PDF_BACKWORK = 7835;
 /** Messages, chat and a channel's settings (Stage 2, #6450). */
 const CHAT = 6450;
 /** Onboarding, the chapter wizard among it (Stage 4, #6459). */
@@ -78,10 +90,25 @@ const DISCORD_IMPORT_VIEW = settingsTarget(
   "/settings?tab=chat&tool=discord-import",
 );
 
+/**
+ * A study zone's map editor (#7713), as today's `zone=` on Study zones
+ * opens in the window (`@repo/hooks/settings-old-links`).
+ */
+const STUDY_ZONE_EDITOR = settingsTarget(
+  "/settings?tab=geofences&page=study-zones&zone=:zone",
+);
+
 const HOME: FlipEntry = { kind: "home" };
 
-function home(owes: Owes): FlipEntry {
-  return { kind: "home", owes };
+function home(
+  extra: Omit<Extract<FlipEntry, { kind: "home" }>, "kind">,
+): FlipEntry {
+  return { kind: "home", ...extra };
+}
+
+/** `to` with `key=:key` added to its query, the flip's carried value. */
+function carrying(to: string, key: string): string {
+  return `${to}${to.includes("?") ? "&" : "?"}${key}=:${key}`;
 }
 
 function redirect(
@@ -119,12 +146,15 @@ function profileDoor(door: ProfileDoor, extra: Record<string, string> = {}) {
 const NEW = ONE_SHOT_ADDRESS_PARAMS.new;
 
 /**
- * Activity's links in Calendar (3A5, 3A8, 3A9): a task, its review or its
+ * Activity's links in Calendar (3A5, 3A8, 3A9): a posting opens its Up for
+ * grabs row on the chapter's Tasks (#7713), a task, its review or its
  * request for more time opens the task's page, Everyone's or a group's
- * the chapter's Tasks, and New task Calendar's. As `movedActivityRedirects`
- * in `preview.js`, first match wins.
+ * the chapter's Tasks, and New task Calendar's. A feed item (`item`), an
+ * in-page bookmark nothing outside mints, lands on the Tasks view (#7713).
+ * As `movedActivityRedirects` in `preview.js`, first match wins.
  */
 const ACTIVITY_BY: Readonly<Record<string, string>> = {
+  [POSTING_PARAM]: POSTING_ADDRESS,
   new: `/events?new=${NEW_TASK_INTENT}`,
   ...Object.fromEntries(
     MOVED_TASK_PARAMS.map((key) => [key, `/events?task=:${key}`]),
@@ -150,11 +180,9 @@ export const SETTINGS_REDIRECTS = {
 export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Root goes to Messages (#6458's inventory); today's goes to `/chat`.
   "/": redirect(HOME_PATH),
-  "/activity": redirect("/events?view=tasks", {
-    by: ACTIVITY_BY,
-    owes: { posting: OWED, item: OWED },
-  }),
-  // Today's sends `task`, `group` and `new` on to `/activity`.
+  "/activity": redirect("/events?view=tasks", { by: ACTIVITY_BY }),
+  // Today's sends `task`, `group` and `new` on to `/activity`; the flip
+  // sends a posting too, which today's drops.
   "/tasks": redirect("/events?view=tasks", { by: ACTIVITY_BY }),
   "/affiliations": {
     kind: "building",
@@ -165,12 +193,28 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   },
   "/alumni": redirect("/members?tab=alumni"),
   "/ask": HOME,
-  "/backwork": redirect(BACKWORK_VIEW_ADDRESS, { owes: { panel: OWED } }),
-  "/backwork/upload": HOME,
+  // Today's panels go to theirs (#7713): clean-up to the view's own, and
+  // the single-file Upload to the new upload.
+  "/backwork": redirect(BACKWORK_VIEW_ADDRESS, {
+    by: Object.fromEntries(
+      Object.entries(BACKWORK_PANELS).map(([panel, to]) => [
+        `panel=${panel}`,
+        to,
+      ]),
+    ),
+  }),
+  // Today's single-file Upload took any document; the new one takes PDFs.
+  "/backwork/upload": home({ lacks: { "non-PDF files": NON_PDF_BACKWORK } }),
   // Today's sends a member without `billing:view` to My invoices, which has
   // no page in the new Settings; Plan and billing says what they can't see.
+  // A Stripe return's `checkout` rides along to its activation wait (#7713).
   "/billing": redirect(settingsTarget(SETTINGS_REDIRECTS["/billing"]), {
-    owes: { checkout: OWED },
+    by: {
+      checkout: carrying(
+        settingsTarget(SETTINGS_REDIRECTS["/billing"]),
+        "checkout",
+      ),
+    },
   }),
   // A council's home (3H step 3, #7695), web only.
   "/chapters": HOME,
@@ -188,19 +232,26 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
       "page=issues": `${DISCORD_IMPORT_VIEW}&page=issues`,
     },
   }),
-  "/documents": home({ "new=minutes": OWED }),
+  // New minutes (`new=minutes`) is Resources' New minutes dialog (#7713).
+  "/documents": HOME,
+  // As `movedAddressRedirects` in `preview.js` (#7713): today's hour grid
+  // opens its day in Schedule, and Google Calendar's sign-in return goes to
+  // Linked apps, which spends it, the whole query riding along.
   "/events": home({
-    hours: OWED,
-    gcal: OWED,
-    gcal_code: OWED,
-    gcal_state: OWED,
+    by: {
+      hours: "/events?day=:hours",
+      gcal: PREFERENCES_RETURNS.apps,
+    },
   }),
+  // A zone's map editor opens on Study zones in the window (#7713).
   "/geofences": redirect(settingsTarget(SETTINGS_REDIRECTS["/geofences"]), {
-    owes: { zone: OWED },
+    by: { zone: STUDY_ZONE_EDITOR },
   }),
-  // Posted minutes are Resources' Minutes view (3C13, #7305); today's
-  // `?new=1` opens New minutes, which the new look has no form for.
-  "/meetings": redirect("/documents?type=minutes", { owes: { new: OWED } }),
+  // Posted minutes are Resources' Minutes view (3C13, #7305), and today's
+  // `?new=1` its New minutes dialog (#7713).
+  "/meetings": redirect("/documents?type=minutes", {
+    by: { "new=1": "/documents?type=minutes&new=minutes" },
+  }),
   "/meetings/[id]": HOME,
   "/meetings/[id]/notes": HOME,
   "/meetings/[id]/transcript": HOME,
@@ -225,15 +276,17 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/profile": HOME,
   "/reports": redirect(settingsTarget(SETTINGS_REDIRECTS["/reports"])),
   "/roles": redirect(settingsTarget(SETTINGS_REDIRECTS["/roles"])),
-  "/rush": home({ view: OWED, new: OWED }),
+  // Follow up (`view=follow-up`) is Recruitment's filter (#7713).
+  "/rush": HOME,
   "/service": profileDoor("service", {
     [NEW]: `${profilePath("service")}&${NEW}=:${NEW}`,
   }),
+  // A zone's editor opens in the window (#7713), and the ledger on one
+  // member is that member in the Directory, their points and Adjust in its
+  // pane (`movedAddressRedirects` in `preview.js`).
   "/settings": home({
-    channel: CHAT,
-    zone: OWED,
-    member: OWED,
-    new: OWED,
+    by: { member: "/members?member=:member" },
+    owes: { channel: CHAT },
   }),
   "/study": profileDoor("study"),
   "/whats-new": HOME,
@@ -256,9 +309,15 @@ export const STILL_OWED: Readonly<Record<string, number>> = Object.fromEntries(
   Object.entries(WEB_FLIP_MAP).flatMap(([route, entry]) =>
     entry.kind === "building"
       ? []
-      : Object.entries(entry.owes ?? {}).map(([key, issue]) => [
-          `${route}?${key}`,
-          issue,
-        ]),
+      : [
+          ...Object.entries(entry.owes ?? {}).map(([key, issue]) => [
+            `${route}?${key}`,
+            issue,
+          ]),
+          ...Object.entries(entry.lacks ?? {}).map(([job, issue]) => [
+            `${route}: ${job}`,
+            issue,
+          ]),
+        ],
   ),
 );

@@ -26,20 +26,22 @@ import {
   MINUTES_TYPE_PARAM_VALUE,
 } from "@repo/validation/document-links";
 import {
-  ACTIVITY_KEPT_PARAMS,
-  BACKWORK_KEPT_PARAMS,
+  BACKWORK_PANELS,
   BACKWORK_VIEW_ADDRESS,
   CHAPTER_TASK_PARAMS,
   CURRENT_APP_PARAM,
   LEARNED_ADDRESS_PARAMS,
   MOVED_TASK_PARAMS,
   LEGACY_ADDRESS_PARAMS,
-  LEGACY_ADDRESS_VALUES,
   MEETING_ADDRESSES,
+  MOVED_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
   NEW_ADDRESS_ROUTES,
+  POSTING_ADDRESS,
+  POSTING_PARAM,
   PREFERENCES_REDIRECT,
+  PREFERENCES_RETURNS,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
   RETURN_ADDRESS_PARAMS,
@@ -201,6 +203,17 @@ describe("new Frapp preview routing", () => {
       ["/settings?tab=roles&tier=t1", "/x/settings"],
       ["/settings?tab=chat&page=reports", "/x/settings"],
       ["/settings?section=chat", "/x/settings"],
+      // The last of today's parameters, given a home by #7713: Recruitment's
+      // Follow up (`view`), New minutes on Resources, a study zone's editor
+      // in the window, and New's marks nothing reads.
+      ["/rush?view=follow-up", "/x/rush"],
+      ["/rush?new=1", "/x/rush"],
+      ["/documents?type=minutes&new=minutes", "/x/documents"],
+      ["/documents?new=minutes", "/x/documents"],
+      ["/documents?view=backwork&panel=cleanup", "/x/documents"],
+      ["/settings?tab=geofences&page=study-zones&zone=z1", "/x/settings"],
+      ["/settings?tab=roles&new=1", "/x/settings"],
+      ["/events?view=tasks&whose=chapter&posting=p1", "/x/events"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -208,19 +221,9 @@ describe("new Frapp preview routing", () => {
     it.each([
       "/chat?new=1",
       "/messagesx",
-      // A link or a notification that names a thing opens today's page.
-      "/events?hours=1",
-      // New minutes has no form in the new look yet (3C13, #7305).
-      "/documents?type=minutes&new=minutes",
-      "/documents?new=minutes",
-      "/rush?view=follow-up",
-      // One channel's settings, a zone, the ledger on one member and New
-      // stay on today's Chapter settings (3F10, #7452).
+      // One channel's settings stays on today's Chapter settings (#6450).
       "/settings?tab=chat&page=chat-admin&channel=c1",
-      "/settings?tab=geofences&page=study-zones&zone=z1",
-      "/settings?tab=points&page=points-ledger&member=m1",
-      "/settings?tab=roles&new=1",
-      // Today's single-file Upload and clean-up list (3C13, #7305).
+      // Today's Backwork panels are redirected, not served (#7713).
       "/backwork?panel=upload",
       "/backwork?panel=cleanup",
       // Pages the new tree doesn't serve.
@@ -348,6 +351,7 @@ describe("new Frapp preview routing", () => {
         "whose",
         "new",
         "edit",
+        "posting",
       ],
       "/documents": [
         "folder",
@@ -358,7 +362,7 @@ describe("new Frapp preview routing", () => {
         "type",
         "new",
       ],
-      "/rush": ["prospect"],
+      "/rush": ["prospect", "view", "new"],
       "/members": ["tab", "member", "sort", "new"],
       "/profile": ["open", "new"],
       "/photos": ["album", "panel"],
@@ -376,6 +380,8 @@ describe("new Frapp preview routing", () => {
         "setting",
         "module",
         "tool",
+        "zone",
+        "new",
       ],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
@@ -413,6 +419,8 @@ describe("new Frapp preview routing", () => {
         RETURN_ADDRESS_PARAMS;
       const learned: Readonly<Record<string, readonly string[]>> =
         LEARNED_ADDRESS_PARAMS;
+      const moved: Readonly<Record<string, readonly string[]>> =
+        MOVED_ADDRESS_PARAMS;
       expect([...(kept[route] ?? [])].sort()).toEqual(
         [
           ...Object.values(params),
@@ -420,15 +428,14 @@ describe("new Frapp preview routing", () => {
           ...(returns[route] ?? []),
         ]
           .filter((key) => !(learned[route] ?? []).includes(key))
+          .filter((key) => !(moved[route] ?? []).includes(key))
           .sort(),
       );
     },
   );
 
   it("keeps the returns only today's pages act on", () => {
-    expect(RETURN_ADDRESS_PARAMS["/events"]).toEqual([
-      ...GOOGLE_CALENDAR_RETURN_PARAMS,
-    ]);
+    expect(Object.keys(RETURN_ADDRESS_PARAMS)).toEqual(["/chat"]);
     expect([
       ...new URL(
         CREATE_CHAPTER_PATH,
@@ -455,10 +462,15 @@ describe("new Frapp preview routing", () => {
     const own =
       MOVED_TASK_PARAMS.length +
       CHAPTER_TASK_PARAMS.length +
-      8 +
+      // A posting (#7713), New task, the Tasks view, and six ways back.
+      9 +
+      // Backwork: each panel (#7713), the view, and two ways back.
+      Object.keys(BACKWORK_PANELS).length +
+      3 +
+      // Hours, Google Calendar's return and the ledger's member (#7713).
+      3 +
       // `/preferences` on to Settings (3F10, #7452).
       1 +
-      3 +
       Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
@@ -586,11 +598,10 @@ describe("Activity's addresses in the new Calendar", () => {
     for (const key of [
       ...MOVED_TASK_PARAMS,
       ...CHAPTER_TASK_PARAMS,
-      ...ACTIVITY_KEPT_PARAMS,
+      POSTING_PARAM,
     ]) {
       expect(Object.values(WEB_ADDRESS_PARAMS.activity)).toContain(key);
     }
-    expect(ACTIVITY_KEPT_PARAMS).not.toContain(ONE_SHOT_ADDRESS_PARAMS.new);
     expect(WEB_ADDRESS_PARAMS.events.task).toBe("task");
     expect(WEB_ADDRESS_PARAMS.events.view).toBe("view");
   });
@@ -631,9 +642,32 @@ describe("Activity's addresses in the new Calendar", () => {
     },
   );
 
+  // #7713: a posting opens its Up for grabs row on Whole chapter, and a
+  // feed item, an in-page bookmark, lands on the Tasks view.
+  it("with the cookie on, a posting opens its row in Calendar's Tasks on Whole chapter", () => {
+    const sent = new URL(
+      redirectedTo("/activity?posting=p1", ON)!,
+      "http://frapp.test",
+    );
+    expect(sent.pathname).toBe("/events");
+    expect(sent.searchParams.get("view")).toBe("tasks");
+    expect(sent.searchParams.get("whose")).toBe("chapter");
+    expect(sent.searchParams.get(POSTING_PARAM)).toBe("p1");
+    expect(POSTING_ADDRESS).toContain(`${POSTING_PARAM}=:${POSTING_PARAM}`);
+    expect(
+      servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
+    ).toBe("/x/events");
+    const item = new URL(
+      redirectedTo("/activity?item=i1", ON)!,
+      "http://frapp.test",
+    );
+    expect(item.pathname).toBe("/events");
+    expect(item.searchParams.get("view")).toBe("tasks");
+  });
+
   it.each([
-    ["/activity?posting=p1", ON],
-    ["/activity?item=i1", ON],
+    [`/activity?posting=p1&${CURRENT_APP_PARAM}=0`, ON],
+    ["/activity?posting=p1", ""],
     [`/activity?task=t1&${CURRENT_APP_PARAM}=0`, ON],
     ["/activity?task=t1", ""],
     ["/activity", ""],
@@ -787,6 +821,67 @@ describe("Settings' old links (3F10, #7452)", () => {
   });
 });
 
+// #7713: parameters whose job another page of the new tree does go there
+// with the switch on, and stay on today's page without it.
+describe("addresses moved to the page that does their job (#7713)", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
+  const at = (address: string, cookie: string) => {
+    const sent = redirectedTo(address, cookie);
+    return sent === null ? null : new URL(sent, "http://frapp.test");
+  };
+
+  it("names Google Calendar's whole return among Events' moved parameters", () => {
+    expect(MOVED_ADDRESS_PARAMS["/events"]).toEqual(
+      expect.arrayContaining([...GOOGLE_CALENDAR_RETURN_PARAMS]),
+    );
+  });
+
+  it("opens today's hour grid's day in Schedule, and doesn't take its own address again", () => {
+    const sent = at("/events?hours=2026-12-06", ON)!;
+    expect(sent.pathname).toBe("/events");
+    expect(sent.searchParams.get("day")).toBe("2026-12-06");
+    expect(at(`${sent.pathname}${sent.search}`, ON)).toBeNull();
+    expect(
+      servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
+    ).toBe("/x/events");
+  });
+
+  it("sends Google Calendar's return to Linked apps with its code and sign-in", () => {
+    const sent = at(
+      "/events?gcal=confirm&gcal_code=c&gcal_state=s",
+      ON,
+    )!;
+    expect(sent.pathname).toBe(PREFERENCES_RETURNS.apps);
+    expect(sent.searchParams.get("gcal")).toBe("confirm");
+    expect(sent.searchParams.get("gcal_code")).toBe("c");
+    expect(sent.searchParams.get("gcal_state")).toBe("s");
+    expect(servedFrom(newFrappRewrites(), sent.pathname, ON)).toBe(
+      "/x/settings/linked-apps",
+    );
+  });
+
+  it("opens the ledger's member in the Directory", () => {
+    const sent = at("/settings?tab=points&page=points-ledger&member=m1", ON)!;
+    expect(sent.pathname).toBe("/members");
+    expect(sent.searchParams.get("member")).toBe("m1");
+    expect(servedFrom(newFrappRewrites(), sent.pathname, ON)).toBe(
+      "/x/members",
+    );
+  });
+
+  it.each([
+    ["/events?hours=2026-12-06", ""],
+    ["/events?gcal=confirm&gcal_code=c&gcal_state=s", ""],
+    ["/settings?member=m1", ""],
+    [`/events?hours=2026-12-06&${CURRENT_APP_PARAM}=0`, ON],
+    [`/events?gcal=denied&${CURRENT_APP_PARAM}=0`, ON],
+    [`/settings?member=m1&${CURRENT_APP_PARAM}=0`, ON],
+  ])("leaves %s on today's page (cookie %j)", (address, cookie) => {
+    expect(at(address, cookie)).toBeNull();
+    expect(servedFrom(newFrappRewrites(), address, cookie)).toBeNull();
+  });
+});
+
 describe("Backwork's old links (3C13, #7305)", () => {
   const ON = `${NEW_FRAPP_COOKIE}=1`;
   it("sends today's /backwork to Resources' Backwork view with the switch on", () => {
@@ -795,12 +890,37 @@ describe("Backwork's old links (3C13, #7305)", () => {
     expect(servedFrom(newFrappRewrites(), sent!, ON)).toBe("/x/documents");
   });
 
+  // #7713: today's panels go to theirs, the clean-up list to the view's
+  // own and the single-file Upload to the new upload.
+  it.each(Object.entries(BACKWORK_PANELS))(
+    "sends today's /backwork?panel=%s to %s with the switch on",
+    (panel, to) => {
+      const sent = new URL(
+        redirectedTo(`/backwork?panel=${panel}`, ON)!,
+        "http://frapp.test",
+      );
+      const want = new URL(to, "http://frapp.test");
+      expect(sent.pathname).toBe(want.pathname);
+      for (const [key, value] of want.searchParams) {
+        expect(sent.searchParams.get(key)).toBe(value);
+      }
+      expect(
+        servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
+      ).toMatch(/^\/x\/(documents|backwork\/upload)$/);
+    },
+  );
+
+  it("sends the clean-up list's new address to today's where today's app answers", () => {
+    const sent = new URL(
+      redirectedTo(BACKWORK_PANELS.cleanup, "")!,
+      "http://frapp.test",
+    );
+    expect(sent.pathname).toBe("/backwork");
+    expect(sent.searchParams.get("panel")).toBe("cleanup");
+  });
+
   it.each<[string, string]>([
-    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [
-      `/backwork?${key}=x`,
-      ON,
-    ]),
-    ["/backwork?panel=cleanup", ON],
+    [`/backwork?panel=cleanup&${CURRENT_APP_PARAM}=0`, ON],
     [`/backwork?${CURRENT_APP_PARAM}=0`, ON],
     ["/backwork", ""],
     ["/backwork/upload", ON],
@@ -891,15 +1011,16 @@ describe("Resources' old links (3C13, #7305)", () => {
     // Upload's own address, which `new=1` is replaced by.
     ["Upload over the top", uploadPath(null), "/x/documents"],
     ["Upload over a folder", uploadPath("House"), "/x/documents"],
-    // Today's Ask's New minutes, `/meetings?new=1` and the new New's.
-    ["today's New minutes", minutesNew, null],
+    // Today's Ask's New minutes, `/meetings?new=1` and the new New's open
+    // Resources' New minutes dialog (#7713).
+    ["today's New minutes", minutesNew, "/x/documents"],
     [
       "the new New's New minutes",
       newIntentPath(
         `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.type}=${MINUTES_TYPE_PARAM_VALUE}`,
         "minutes",
       ),
-      null,
+      "/x/documents",
     ],
   ])("%s (%s) is served from %s", (_name, address, served) => {
     expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
@@ -913,23 +1034,6 @@ describe("Resources' old links (3C13, #7305)", () => {
     expect(uploadPath(null)).toBe("/documents?panel=upload");
     expect(WEB_ADDRESS_PARAMS.documents.type).toBe(DOCUMENTS_TYPE_PARAM);
     expect(ONE_SHOT_ADDRESS_PARAMS.new).toBe("new");
-  });
-
-  it("keeps only a learned key's values on today's page", () => {
-    expect(LEGACY_ADDRESS_VALUES).toEqual({
-      "/documents": { new: ["minutes"] },
-    });
-    const learned: Readonly<Record<string, readonly string[]>> =
-      LEARNED_ADDRESS_PARAMS;
-    for (const [route, values] of Object.entries(LEGACY_ADDRESS_VALUES)) {
-      for (const key of Object.keys(values)) {
-        expect(learned[route]).toContain(key);
-      }
-    }
-    // Matched whole: a value that only starts with one stays served.
-    expect(
-      servedFrom(newFrappRewrites(), "/documents?new=minutes-later", ON),
-    ).toBe("/x/documents");
   });
 
   it("leaves today's page at every one of them without the switch, and when marked", () => {
