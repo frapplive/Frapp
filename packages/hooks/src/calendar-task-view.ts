@@ -1,8 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { formatDueLabel } from "@repo/formatting";
-import { can, memberLabel, TASK_AUDIENCE_COPY } from "@repo/validation";
+import { formatDay, formatDueLabel } from "@repo/formatting";
+import {
+  AI_SUGGESTION_COPY,
+  can,
+  memberLabel,
+  TASK_AUDIENCE_COPY,
+} from "@repo/validation";
 import {
   nextTapSequence,
   TASK_NEEDS_CHANGES_LABEL,
@@ -23,6 +28,13 @@ import {
   type TaskDueBucket,
 } from "./task-views";
 import { personLine } from "./use-task-page";
+import {
+  isWaitingTask,
+  useAiSuggestions,
+  type AiSuggestion,
+} from "./use-ai-suggestions";
+import { useMeetings, type MeetingSummary } from "./use-meetings";
+import { minutesOpening, type MinutesOpening } from "./resources-minutes";
 import { useMemberDisplayNames } from "./use-members";
 import { useNow } from "./use-now";
 import { useOpenTasks, type OpenTask } from "./use-open-tasks";
@@ -34,9 +46,10 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * worked out once for web (`apps/web/frapp/calendar/tasks-view.tsx`) and
  * the phone (`apps/mobile/frapp/calendar/tasks-view.tsx`).
  *
- * The order (R2Tasks): for an officer, Waiting on you first (completions to
- * confirm or send back, and asks for more time), then the sections, then Up
- * for grabs last. Whose is the chip row: Mine, Given by you (an officer's),
+ * The order (R2Tasks): for an officer, Suggested first (minutes whose
+ * suggested tasks wait for a decision, #7460), then Waiting on you
+ * (completions to confirm or send back, and asks for more time), then the
+ * sections, then Up for grabs last. Whose is the chip row: Mine, Given by you (an officer's),
  * and Whole chapter. `GET /v1/tasks` gives everyone's tasks only to a
  * `tasks:manage` holder, so under Whole chapter a member sees Up for grabs
  * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint).
@@ -44,6 +57,9 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
  * A row keeps at most one action (R3's rule): the tick on one's own task
  * that needs no proof, Claim on Up for grabs. Everything else is on the
  * task's page. A task given to many people is one row with their faces.
+ * A Suggested row keeps none: it opens the event page, where the minutes'
+ * suggestion card has Create task and Dismiss
+ * (`spec/behavior/meetings.md` § Suggested tasks).
  */
 
 export type TaskViewScope = "mine" | "given" | "chapter";
@@ -53,6 +69,9 @@ export const TASK_VIEW_WORDS = {
   mine: "Mine",
   given: "Given by you",
   chapter: "Whole chapter",
+  suggested: AI_SUGGESTION_COPY.listHeading,
+  suggestedTasks: AI_SUGGESTION_COPY.waiting,
+  minutes: AI_SUGGESTION_COPY.meetingFallback,
   waitingOnYou: "Waiting on you",
   openTitle: "Open",
   handedIn: TASK_STATUS_LABELS.COMPLETED,
@@ -105,6 +124,19 @@ export type TaskViewRow =
       overdue: boolean;
       /** The first few people's ids, for stacked faces. */
       faces: string[];
+    }
+  | {
+      kind: "suggested";
+      key: string;
+      /** The minutes the suggestions came from. */
+      meetingId: string;
+      /**
+       * Where the row opens (`minutesOpening`): the event, whose page holds
+       * the suggestion card, or today's minutes page once it was deleted.
+       */
+      opening: MinutesOpening;
+      title: string;
+      meta: string;
     }
   | {
       kind: "open";
@@ -289,10 +321,69 @@ function upForGrabsSection(
   ];
 }
 
+/**
+ * Suggested (#7460): one row per minutes whose suggested tasks wait,
+ * the newest meeting first, titled by the meeting and its day with how
+ * many wait. Only suggestions from minutes: Ask's own task cards stay
+ * in Ask, and last year's events are another kind.
+ */
+function suggestedSection(
+  suggestions: readonly AiSuggestion[],
+  meetings: readonly MeetingSummary[],
+  now: Date,
+): TaskViewSection[] {
+  const counts = new Map<string, number>();
+  for (const item of suggestions) {
+    if (!isWaitingTask(item) || item.source.type !== "meeting") continue;
+    counts.set(item.source.id, (counts.get(item.source.id) ?? 0) + 1);
+  }
+  if (counts.size === 0) return [];
+  const byId = new Map(meetings.map((meeting) => [meeting.id, meeting]));
+  const startOf = (meetingId: string) =>
+    byId.get(meetingId)?.event_start_time ?? "";
+  let total = 0;
+  const ordered = [...counts].sort(([a], [b]) =>
+    startOf(b).localeCompare(startOf(a)),
+  );
+  const rows: TaskViewRow[] = ordered.map(([meetingId, count]) => {
+    total += count;
+    const meeting = byId.get(meetingId);
+    return {
+      kind: "suggested",
+      key: `suggested:${meetingId}`,
+      meetingId,
+      opening: minutesOpening(meetingId, meeting),
+      title: meeting?.event_name ?? TASK_VIEW_WORDS.minutes,
+      meta: [
+        meeting ? formatDay(meeting.event_start_time, now) : null,
+        TASK_VIEW_WORDS.suggestedTasks(count),
+      ]
+        .filter((part): part is string => !!part)
+        .join(" · "),
+    };
+  });
+  return [
+    {
+      key: "suggested",
+      title: TASK_VIEW_WORDS.suggested,
+      count: String(total),
+      rows,
+    },
+  ];
+}
+
 /** Everything the Tasks view lists, in order, for one scope. */
 export function calendarTaskView(input: {
   tasks: readonly TaskRowModel[];
   open: readonly OpenTask[];
+  /** The waiting suggestions (`GET /v1/ai/suggestions`), read for an officer. */
+  suggestions?: readonly AiSuggestion[];
+  /**
+   * The minutes the viewer may read, to name a suggestion's meeting and
+   * open its event. Null while they load: Suggested waits for them, so a
+   * row never shows unnamed or opens the wrong page.
+   */
+  meetings?: readonly MeetingSummary[] | null;
   scope: TaskViewScope;
   viewerId: string | null;
   canManage: boolean;
@@ -313,6 +404,11 @@ export function calendarTaskView(input: {
 
   const sections: TaskViewSection[] = [];
   if (canManage) {
+    if (input.meetings !== null) {
+      sections.push(
+        ...suggestedSection(input.suggestions ?? [], input.meetings ?? [], now),
+      );
+    }
     const waiting = tasks.filter((row) => {
       if (row.assigneeId === viewerId) return false;
       const controls = taskScreenControls({
@@ -378,7 +474,8 @@ export function calendarTaskView(input: {
     const folded = foldGroups([...given].sort(byDue), lines);
     if (folded.length > 0) {
       const overdue = folded.filter(
-        ({ item }) => item.kind !== "open" && item.overdue,
+        ({ item }) =>
+          (item.kind === "task" || item.kind === "group") && item.overdue,
       ).length;
       sections.push({
         key: "given",
@@ -449,13 +546,30 @@ export function useCalendarTaskView(
   const canManage = can("tasks:manage", permissions);
   const tasksQuery = useTasks();
   const openQuery = useOpenTasks({ enabled });
+  // Suggested is an officer's (#7460). The server lists only what the
+  // caller could accept, so these reads are skipped for anyone else.
+  const suggestionsQuery = useAiSuggestions({ enabled: enabled && canManage });
+  const meetingsQuery = useMeetings({
+    enabled:
+      enabled &&
+      canManage &&
+      (suggestionsQuery.data?.items ?? []).some(
+        (item) => isWaitingTask(item) && item.source.type === "meeting",
+      ),
+  });
   const { nameFor } = useMemberDisplayNames();
+  // Suggested waits for the minutes that name its rows; a failed read
+  // still lists them, unnamed, opening today's minutes page.
+  const meetingsWait =
+    meetingsQuery.data === undefined && !meetingsQuery.isError;
   const sections = useMemo(
     () =>
       enabled
         ? calendarTaskView({
             tasks: readTaskRows(tasksQuery.data),
             open: openQuery.data ?? [],
+            suggestions: canManage ? (suggestionsQuery.data?.items ?? []) : [],
+            meetings: meetingsWait ? null : (meetingsQuery.data ?? []),
             scope,
             viewerId,
             canManage,
@@ -467,6 +581,9 @@ export function useCalendarTaskView(
       enabled,
       tasksQuery.data,
       openQuery.data,
+      suggestionsQuery.data,
+      meetingsQuery.data,
+      meetingsWait,
       scope,
       viewerId,
       canManage,
@@ -478,12 +595,22 @@ export function useCalendarTaskView(
     sections,
     canManage,
     scopes: taskViewScopes(canManage),
-    loading: tasksQuery.data === undefined && !tasksQuery.isError,
+    // An officer's view also waits for Suggested, which leads it, so the
+    // rows under it don't move as it arrives.
+    loading:
+      (tasksQuery.data === undefined && !tasksQuery.isError) ||
+      (enabled &&
+        canManage &&
+        (suggestionsQuery.isLoading || meetingsQuery.isLoading)),
     failed: tasksQuery.data === undefined && tasksQuery.isError,
     retrying: tasksQuery.isFetching,
     retry: () => {
       void tasksQuery.refetch();
       void openQuery.refetch();
+      if (canManage) {
+        void suggestionsQuery.refetch();
+        if (meetingsQuery.isError) void meetingsQuery.refetch();
+      }
     },
   };
 }

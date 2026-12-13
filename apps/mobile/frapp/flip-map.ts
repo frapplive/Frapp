@@ -157,8 +157,14 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   "/search": opens(SHELL_PATHS.search),
   "/service-hours": opens(profilePath("service")),
   "/study": opens(profilePath("study")),
-  // Draft tasks are the meeting's Tasks tab (R7Phones).
-  "/suggested-tasks": opens(SHELL_PATHS.event),
+  // Today's target for the suggestions push drops the minutes it names, so
+  // the list opens Calendar's Tasks, whose Suggested section lists each
+  // minutes with tasks waiting and opens its event's card (#7460). Last
+  // year's suggestions, also listed here today, have no new home yet (#7811).
+  "/suggested-tasks": opens(CALENDAR_TASKS_PATH, {
+    why: "Calendar's Tasks lists the minutes whose suggestions wait",
+    owes: { lastYear: 7811 },
+  }),
   "/task-details": opens(SHELL_PATHS.task),
   "/tasks": opens(CALENDAR_TASKS_PATH),
   "/whats-new": opens(SHELL_PATHS.whatsNew),
