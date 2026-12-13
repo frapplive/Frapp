@@ -179,6 +179,51 @@ describe("a commit's checks, counted", () => {
     expect(new Set(counted.failedNames).size).toBe(10);
     expect(checksOf([{ name: " ", status: "completed", conclusion: "failure" }]).failedNames).toEqual(["A check without a name"]);
   });
+
+  describe("each check by its newest run (#7777)", () => {
+    const run = (name: string, id: number, conclusion: string | null, started: string, completed: string | null = started) => ({
+      id,
+      name,
+      status: conclusion ? "completed" : "in_progress",
+      conclusion,
+      started_at: `2026-12-12T${started}Z`,
+      completed_at: completed ? `2026-12-12T${completed}Z` : null,
+      app: { id: 15368 },
+    });
+    const green = Array.from({ length: 5 }, (_, index) => run(`job ${index}`, 100 + index, "success", "00:03:00", "00:06:00"));
+    // #7770's head: pr-base-guard.yml ran again on an `edited` event and cancelled its first run.
+    const cancelled = run("base-branch", 1, "cancelled", "00:04:10", "00:04:19");
+    const replaced = run("base-branch", 2, "success", "00:04:50", "00:05:00");
+
+    it("passes a check whose cancelled run a newer green one replaced, in either order", () => {
+      const passing = { total: 6, passed: 6, failed: 0, running: 0, failedNames: [] };
+      expect(checksOf([...green, cancelled, replaced])).toEqual(passing);
+      expect(checksOf([replaced, ...green, cancelled])).toEqual(passing);
+    });
+
+    it("still fails a cancelled run that nothing replaced", () => {
+      expect(checksOf([...green, cancelled])).toEqual({ total: 6, passed: 5, failed: 1, running: 0, failedNames: ["base-branch"] });
+    });
+
+    it("reads a green check re-run and still going as running, and a failure re-run green as passed", () => {
+      expect(checksOf([run("e2e", 3, "success", "00:01:00"), run("e2e", 4, null, "00:02:00", null)])).toEqual({ total: 1, passed: 0, failed: 0, running: 1, failedNames: [] });
+      expect(checksOf([run("e2e", 4, "success", "00:02:00"), run("e2e", 3, "failure", "00:01:00")])).toMatchObject({ passed: 1, failed: 0 });
+      // A green check whose re-run failed reads as failed, whichever order GitHub lists them in.
+      expect(checksOf([run("e2e", 3, "success", "00:01:00"), run("e2e", 4, "failure", "00:02:00")])).toMatchObject({ passed: 0, failed: 1 });
+      expect(checksOf([run("e2e", 4, "failure", "00:02:00"), run("e2e", 3, "success", "00:01:00")])).toMatchObject({ passed: 0, failed: 1 });
+      // Same start: the one still going is the newer, even listed second and with the lower id.
+      expect(checksOf([run("e2e", 4, "failure", "00:01:00"), run("e2e", 3, null, "00:01:00", null)])).toMatchObject({ running: 1, failed: 0 });
+      // Same start, both finished: the later finish is the newer, even with the lower id.
+      expect(checksOf([run("e2e", 4, "failure", "00:01:00", "00:01:30"), run("e2e", 3, "success", "00:01:00", "00:02:00")])).toMatchObject({ passed: 1, failed: 0 });
+      // No times at all: the higher id is the re-run, even listed second.
+      expect(checksOf([{ id: 8, name: "e2e", status: "completed", conclusion: "failure" }, { id: 9, name: "e2e", status: "completed", conclusion: "success" }])).toMatchObject({ passed: 1, failed: 0 });
+    });
+
+    it("keeps two apps' checks of one name apart, and never folds runs without a name", () => {
+      expect(checksOf([cancelled, { ...replaced, app: { id: 1 } }])).toMatchObject({ total: 2, failed: 1 });
+      expect(checksOf([{ ...cancelled, name: null }, { ...replaced, name: " " }])).toMatchObject({ total: 2, failed: 1, passed: 1 });
+    });
+  });
 });
 
 describe("a pull request's reviews, taken together", () => {
@@ -558,6 +603,21 @@ describe("a delivery about a pull request's checks, review or place in the queue
     // A suite only just asked for reads nothing.
     await github.deliver("check_suite", { action: "requested", check_suite: { head_sha: SHA("a"), pull_requests: [{ number: 40 }] } });
     expect(github.taken()).toEqual([]);
+  });
+
+  it("reads a check cancelled and then re-run green as passing, on its row and in list_pulls's facts (#7777)", async () => {
+    const at = (time: string) => `2026-12-04T${time}Z`;
+    const lint = { id: 10, name: "lint-and-typecheck", status: "completed", conclusion: "success", started_at: at("16:50:00"), completed_at: at("16:55:00") };
+    const cancelled = { id: 11, name: "base-branch", status: "completed", conclusion: "cancelled", started_at: at("16:54:10"), completed_at: at("16:54:19") };
+    const github = await copying([pull(40)], { 40: pullFixture("a", { mergeable_state: "blocked", runs: [lint, cancelled] }) });
+    await github.copy.refresh();
+    expect(await github.ready(40)).toMatchObject({ state: "not_ready", reasons: ["1 of 2 checks failed"] });
+    github.pulls.set(40, pullFixture("a", { runs: [lint, cancelled, { ...cancelled, id: 12, conclusion: "success", started_at: at("16:54:50"), completed_at: at("16:55:00") }] }));
+    await github.deliver("check_suite", { action: "completed", check_suite: { head_sha: SHA("a"), pull_requests: [{ number: 40 }] } });
+    expect(await github.facts(40)).toMatchObject({ checks: { total: 2, passed: 2, failed: 0, running: 0, failedNames: [] } });
+    expect(await github.ready(40)).toMatchObject({ state: "ready" });
+    const row = (await pullBoard(github.db, NOON)).open.find((one) => one.number === 40);
+    expect(row?.ready?.state).toBe("ready");
   });
 
   it("reads a reviewed pull request's item and then its details", async () => {
