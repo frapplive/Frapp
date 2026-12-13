@@ -49,10 +49,10 @@ import { Popover } from "./popover";
  * (576), search folds to its symbol, Filter to its symbol, and a switch of
  * three or more views to one picker. Narrower still, as a pane beside a
  * side pane in a narrow window (#7670), a switch of two views folds to the
- * picker too, the main action drops to its glyph, and the quiet line beside
- * the title truncates before the title does; only then does the title
- * truncate, and never below a few letters (rulebook § 2, 11-24). No control
- * ever leaves the header.
+ * picker too, the main action drops to its glyph, and the controls sit
+ * closer. The quiet line beside the title gives way before the title does,
+ * and tight it is left out; the title truncates last, never below a few
+ * letters (rulebook § 2, 11-24). No control ever leaves the header.
  *
  * The header draws the search field itself, so a folded search can never
  * hide a query that is still filtering the page: while there is text the
@@ -189,10 +189,15 @@ export function PaneHeader({
       <header
         ref={ref}
         className={cn(
-          "fr:flex fr:shrink-0 fr:items-center fr:gap-2.5 fr:pr-4",
+          "fr:flex fr:shrink-0 fr:items-center fr:pr-4",
+          // Tight, the controls sit closer and the title starts at the
+          // compact header's inset, so the title keeps its letters.
+          fold === "tight" ? "fr:gap-1" : "fr:gap-2.5",
           compact
             ? "fr:h-pane-header-compact fr:pl-4"
-            : "fr:h-pane-header fr:pl-pane-pad",
+            : fold === "tight"
+              ? "fr:h-pane-header fr:pl-4"
+              : "fr:h-pane-header fr:pl-pane-pad",
           className,
         )}
       >
@@ -239,7 +244,7 @@ export function PaneHeader({
                 </button>
               </>
             ) : path ? (
-              <div className="fr:flex fr:min-w-pane-title-floor fr:flex-1 fr:items-center fr:gap-2">
+              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
                 <button
                   type="button"
                   onClick={path.onBack}
@@ -266,7 +271,7 @@ export function PaneHeader({
                 </h1>
               </div>
             ) : lead || (stacked && meta) ? (
-              <div className="fr:flex fr:min-w-pane-title-floor fr:flex-1 fr:items-center fr:gap-3">
+              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-3">
                 {lead}
                 <div className="fr:min-w-0">
                   <h1 className="fr:m-0 fr:truncate fr:text-title">
@@ -280,7 +285,7 @@ export function PaneHeader({
                 </div>
               </div>
             ) : meta ? (
-              <div className="fr:flex fr:min-w-pane-title-floor fr:flex-1 fr:items-baseline fr:gap-3">
+              <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-baseline fr:gap-3">
                 <h1
                   className={cn(
                     "fr:m-0 fr:min-w-0 fr:truncate",
@@ -289,10 +294,15 @@ export function PaneHeader({
                 >
                   <EmojiText text={title} />
                 </h1>
-                <p className="fr:m-0 fr:min-w-0 fr:shrink-100 fr:truncate fr:text-meta fr:text-text-muted">
-                  <EmojiText text={meta} />
-                  {metaLink ? <> · {metaLink}</> : null}
-                </p>
+                {fold === "tight" ? null : (
+                  // Tight, the quiet line is left out: squeezed it shows a
+                  // letter and an ellipsis and costs the title its room.
+                  // What it links to stays behind Filter (#7670).
+                  <p className="fr:m-0 fr:min-w-0 fr:shrink-100 fr:truncate fr:text-meta fr:text-text-muted">
+                    <EmojiText text={meta} />
+                    {metaLink ? <> · {metaLink}</> : null}
+                  </p>
+                )}
               </div>
             ) : titleHidden ? (
               <div className="fr:min-w-16 fr:flex-1">
@@ -301,7 +311,7 @@ export function PaneHeader({
             ) : (
               <h1
                 className={cn(
-                  "fr:m-0 fr:min-w-pane-title-floor fr:flex-1 fr:truncate",
+                  "fr:m-0 fr:min-w-16 fr:flex-1 fr:truncate",
                   compact ? "fr:text-title" : "fr:text-display",
                 )}
               >

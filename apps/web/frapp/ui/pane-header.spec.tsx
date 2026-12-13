@@ -47,7 +47,7 @@ describe("a pane header whose page draws its own title", () => {
 /**
  * Beside a side pane in a narrow window the header is about 360 wide
  * (#7670): the main action drops to its glyph, a two-view switch folds to
- * its picker, and the quiet line gives way before the title.
+ * its picker, and the quiet line beside the title is left out.
  */
 describe("a pane header folded tight", () => {
   const views = [
@@ -90,7 +90,8 @@ describe("a pane header folded tight", () => {
     );
     // Two views fold to the picker, so no tab list is drawn.
     expect(screen.queryByRole("tablist")).toBeNull();
-    expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
+    // The quiet line is left out, so the title keeps its letters.
+    expect(screen.queryByText("64 open")).toBeNull();
   });
 
   it("keeps the words and the switch in a wide header", () => {
@@ -108,5 +109,7 @@ describe("a pane header folded tight", () => {
     render(header());
     expect(screen.getByRole("tablist", { name: "Lists" })).toBeInTheDocument();
     expect(screen.queryByTestId("glyph")).toBeNull();
+    // The quiet line gives way before the title does.
+    expect(screen.getByText("64 open")).toHaveClass("fr:truncate");
   });
 });

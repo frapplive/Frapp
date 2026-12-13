@@ -411,12 +411,6 @@ export const size = {
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
   /**
-   * The least a pane header's title keeps, about six letters at the
-   * display size, before anything beside it is cut (#7670): the quiet
-   * line beside it gives way first, and the actions fold to their glyphs.
-   */
-  paneTitleFloor: 96,
-  /**
    * The Settings window (R12You): its list of pages beside the page, and
    * the widest the page grows, so a row's value stays near its label on a
    * wide window. 788 until #7573, when Paul found the page a narrow column
