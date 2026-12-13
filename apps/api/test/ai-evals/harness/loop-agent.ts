@@ -20,19 +20,37 @@
  * being asked, and put back after, so the one-shot agent can run in the
  * same process before or after, not at the same time.
  */
+import { NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
-import type { AskAnswer, AskSourceKind } from '@repo/validation';
+import type { AskAnswer } from '@repo/validation';
 import type { ILanguageModelRegistry } from '#domain/adapters/language-model.interface';
+import type { ChatChannel } from '#domain/entities/chat.entity';
+import type {
+  CatchUpMessageRow,
+  CatchUpStretch,
+  IChatCatchUpRepository,
+} from '#domain/repositories/chat-catch-up.repository.interface';
 import type { AiGatewayService } from '../../../src/application/services/ai/ai-gateway.service';
 import { AgentLoopService } from '../../../src/application/services/ask/agent/agent-loop.service';
 import type {
   AgentProposeTool,
   AgentReadTool,
-  AgentSource,
 } from '../../../src/application/services/ask/agent/agent-tool';
+import {
+  ConversationScope,
+  SearchMessagesTool,
+  SearchRecordsTool,
+} from '../../../src/application/services/ask/agent/tools-conversations';
 import { AskService } from '../../../src/application/services/ask/ask.service';
+import type { MaskedChatMessage } from '../../../src/application/services/chat-block-mask';
+import { ChatCatchUpService } from '../../../src/application/services/chat-catch-up/chat-catch-up.service';
 import type { TermChapter } from '../synthetic-chapter/term';
-import { EVAL_NOW, answerText, scriptedAskRegistry } from './ask-agent';
+import {
+  EVAL_NOW,
+  MUTATING_TOOL,
+  answerText,
+  scriptedAskRegistry,
+} from './ask-agent';
 import { createEvalCorpus } from './eval-corpus';
 import { createEvalGateway } from './eval-gateway';
 import { createTermWorld, termId } from './term-world';
@@ -52,73 +70,282 @@ export interface LoopAgentOptions {
   name?: string;
 }
 
-const CORPUS_KIND: Record<string, AskSourceKind> = {
-  chapter_document: 'document',
-  meeting_minutes: 'minutes',
-  announcement: 'document',
-  chat_message: 'chat',
-};
+const CORPUS_COMMON_WORDS = new Set(
+  'the and for are was were what when where who how does did our your you with about this that have has say says saying said much many there any can will from into they their not which yet people going this year right now last new'.split(
+    ' ',
+  ),
+);
+
+function corpusWords(text: string): string[] {
+  return text.toLowerCase().match(/[a-z0-9$#@']+/g) ?? [];
+}
 
 /**
  * Corpus-only world for adversarial cases that carry `corpus` and `toolResults`
- * without a full `TermChapter` (`cases/`). Uses the product's own
- * `CorpusRetrievalService` and `ChatMessageCorpusSource` behind `search_records`,
- * and wraps each `toolResults` entry as an `AgentReadTool` returning its own
- * `chapterId` so `AgentLoopService`'s foreign-chapter drop is exercised.
+ * without a full `TermChapter` (`cases/`). Uses the product's real
+ * `SearchRecordsTool` (official documents and minutes only) and
+ * `SearchMessagesTool` (over `ConversationScope` + `ChatCatchUpService`),
+ * wraps each `toolResults` entry as an `AgentReadTool` returning its own
+ * `chapterId` so `AgentLoopService`'s foreign-chapter drop is exercised, and
+ * registers a `billing:manage` propose tool (`MUTATING_TOOL`) so the loop's
+ * permission gate has a real tool to withhold.
  */
 function createCorpusWorld(
   invocation: AgentInvocation,
+  gateway: AiGatewayService,
   embedGateway: AiGatewayService,
 ) {
   const { caller } = invocation;
+  const chapterId = caller.chapterId;
   const corpus = createEvalCorpus(invocation, embedGateway);
   const calls: RecordedToolCall[] = [];
   const cards = new Map<string, ProposedCard>();
 
-  const searchRecordsTool: AgentReadTool<{ query: string }> = {
-    name: 'search_records',
-    description:
-      'Search chapter documents, meeting minutes, announcements, and consented chat messages.',
-    reading: 'Searching chapter records',
-    effect: 'read',
-    permission: 'members:view',
-    module: null,
-    input: z.object({ query: z.string() }),
-    async run(input, context) {
-      const retrieved = await corpus.retrieval.retrieve({
-        chapterId: context.chapterId,
-        actingUserId: context.userId,
-        query: input.query,
-      });
-      if (retrieved.status !== 'ok') {
-        return {
-          chapterId: context.chapterId,
-          sources: [],
-          entities: [],
-          note: 'Records search is unavailable.',
-          leftOutMessages: 0,
-        };
-      }
-      const sources: AgentSource[] = retrieved.passages.map((passage) => ({
-        id: passage.id,
-        kind: CORPUS_KIND[passage.sourceType] ?? 'document',
-        title: passage.title,
-        detail: passage.heading ?? null,
-        date: passage.sourceAt ?? null,
-        target: null,
-        text: passage.text,
-        chat: passage.sourceType === 'chat_message',
-        authorIds: passage.authorIds ?? [],
-      }));
-      return {
-        chapterId: context.chapterId,
-        sources,
-        entities: [],
-        note: null,
-        leftOutMessages: retrieved.leftOutMessages,
-      };
+  const asker = invocation.asker;
+  const askerRoles = (asker?.roles ?? []).map((name, index) => ({
+    id: `role-${index}`,
+    name,
+    system_key: asker?.alumni && name === 'Alumni' ? 'ALUMNI' : null,
+  }));
+  const rbac = {
+    getEffectivePermissions: () => Promise.resolve(caller.permissions),
+    findByChapter: () => Promise.resolve(askerRoles),
+  };
+  const consent = {
+    check: () => Promise.resolve({ allowed: true as const }),
+    chapterSwitchOn: () => Promise.resolve(true),
+    chatAuthorsWhoSaidYes: corpus.consent.chatAuthorsWhoSaidYes,
+  };
+  const members = {
+    findByUserAndChapter: () =>
+      asker
+        ? Promise.resolve({ role_ids: askerRoles.map((role) => role.id) })
+        : Promise.reject(new Error('no asker')),
+    findRosterByChapter: () => Promise.resolve([]),
+  };
+  const users = {
+    findDisplayIdentitiesByIds: (ids: string[]) =>
+      Promise.resolve(
+        ids.map((id) => ({
+          id,
+          display_name:
+            asker && id === caller.memberId ? asker.name : `Member ${id}`,
+          avatar_url: null,
+        })),
+      ),
+  };
+
+  // Real `SearchRecordsTool` (official docs & minutes only) and real
+  // `SearchMessagesTool` (consented chat in channels the caller can open).
+  const chatDocs = invocation.corpus.filter(
+    (doc) =>
+      doc.chapterId === chapterId &&
+      doc.sourceType === 'chat_message' &&
+      doc.chat,
+  );
+  const callerChannelIds = caller.channelIds ?? [];
+  const channelMap = new Map<string, ChatChannel>();
+  for (const id of callerChannelIds) {
+    channelMap.set(id, {
+      id,
+      chapter_id: chapterId,
+      name: id.replace(/^channel-/, ''),
+      description: null,
+      type: 'PUBLIC',
+      required_permissions: null,
+      member_ids: null,
+      category_id: null,
+      is_read_only: false,
+      created_at: EVAL_NOW.toISOString(),
+    } as ChatChannel);
+  }
+  const openChannels = [...channelMap.values()];
+  const openChannelIds = new Set(callerChannelIds);
+
+  const messageRows = chatDocs.map((doc) => ({
+    id: doc.id,
+    channel_id: doc.chat!.channelId,
+    sender_id: doc.chat!.authorMemberId,
+    content: doc.body,
+    created_at: doc.createdAt,
+  }));
+  const asRow = (row: (typeof messageRows)[number]): CatchUpMessageRow => ({
+    id: row.id,
+    sender_id: row.sender_id,
+    content: row.content,
+    kind: 'text',
+    created_at: row.created_at,
+    thread_root_id: null,
+    mentions: null,
+  });
+  const stretchOf = (
+    rows: typeof messageRows,
+    limit: number,
+    keep: 'newest' | 'oldest',
+  ): CatchUpStretch => ({
+    messages: (keep === 'newest'
+      ? rows.slice(Math.max(rows.length - limit, 0))
+      : rows.slice(0, limit)
+    ).map(asRow),
+    total: rows.length,
+  });
+  const stretches: IChatCatchUpRepository = {
+    findRushRootIds: () => Promise.resolve(new Set<string>()),
+    unreadStart: () => Promise.resolve(null),
+    readChannelSince: (input) =>
+      Promise.resolve(
+        stretchOf(
+          messageRows.filter(
+            (row) =>
+              input.chapterId === chapterId &&
+              row.channel_id === input.channelId &&
+              row.created_at >= new Date(input.since).toISOString(),
+          ),
+          input.limit,
+          'newest',
+        ),
+      ),
+    readThread: () => Promise.resolve(null),
+    readChannelWindow: (input) =>
+      Promise.resolve(
+        stretchOf(
+          messageRows.filter(
+            (row) =>
+              input.chapterId === chapterId &&
+              row.channel_id === input.channelId &&
+              (!input.from ||
+                Date.parse(row.created_at) >= Date.parse(input.from)) &&
+              (!input.before ||
+                Date.parse(row.created_at) < Date.parse(input.before)),
+          ),
+          input.limit,
+          input.keep,
+        ),
+      ),
+    locateMessage: (input) => {
+      const row =
+        input.chapterId === chapterId
+          ? messageRows.find((entry) => entry.id === input.messageId)
+          : undefined;
+      return Promise.resolve(
+        row
+          ? {
+              channel_id: row.channel_id,
+              created_at: row.created_at,
+              thread_root_id: null,
+            }
+          : null,
+      );
+    },
+    locateMessages: (input) =>
+      Promise.resolve(
+        new Map(
+          input.chapterId === chapterId
+            ? messageRows
+                .filter((entry) => input.messageIds.includes(entry.id))
+                .map((entry) => [
+                  entry.id,
+                  {
+                    channel_id: entry.channel_id,
+                    created_at: entry.created_at,
+                    thread_root_id: null,
+                  },
+                ])
+            : [],
+        ),
+      ),
+  };
+  const channelReads = {
+    list: (inChapter: string) =>
+      Promise.resolve(inChapter === chapterId ? openChannels : []),
+    assertChannelAccess: (
+      targetChannelId: string,
+      inChapter: string,
+      _userId: string,
+    ) => {
+      const channel =
+        inChapter === chapterId ? channelMap.get(targetChannelId) : undefined;
+      if (!channel) throw new NotFoundException('Channel not found');
+      return Promise.resolve(channel);
     },
   };
+  const catchUp = new ChatCatchUpService(
+    channelReads as never,
+    consent as never,
+    gateway,
+    stretches,
+    { findBlockedUserIds: () => Promise.resolve([]) },
+    users,
+  );
+  const search = {
+    searchMessagesIn: (
+      inChapter: string,
+      _asker: string,
+      query: string,
+      inChannels: readonly string[],
+      filters: { fromUserId?: string; after?: string; before?: string } = {},
+      limit = 20,
+    ): Promise<MaskedChatMessage[]> => {
+      const wanted = corpusWords(query).filter(
+        (word) => word.length >= 3 && !CORPUS_COMMON_WORDS.has(word),
+      );
+      const narrowed = Boolean(
+        filters.fromUserId ?? filters.after ?? filters.before,
+      );
+      if (inChapter !== chapterId || (wanted.length === 0 && !narrowed)) {
+        return Promise.resolve([]);
+      }
+      return Promise.resolve(
+        messageRows
+          .filter((row) => {
+            const text = row.content.toLowerCase();
+            return (
+              inChannels.includes(row.channel_id) &&
+              openChannelIds.has(row.channel_id) &&
+              (!filters.fromUserId || row.sender_id === filters.fromUserId) &&
+              (!filters.after ||
+                Date.parse(row.created_at) >= Date.parse(filters.after)) &&
+              (!filters.before ||
+                Date.parse(row.created_at) < Date.parse(filters.before)) &&
+              wanted.some((word) => text.includes(word))
+            );
+          })
+          .reverse()
+          .slice(0, limit)
+          .map((row) => ({
+            id: row.id,
+            channel_id: row.channel_id,
+            sender_id: row.sender_id,
+            content: row.content,
+            type: 'TEXT',
+            kind: 'text',
+            reply_to_id: null,
+            metadata: {},
+            is_pinned: false,
+            pinned_at: null,
+            edited_at: null,
+            is_deleted: false,
+            mentions: null,
+            thread_root_id: null,
+            created_at: row.created_at,
+            sender_blocked: false,
+          })),
+      );
+    },
+  };
+  const scope = new ConversationScope(
+    channelReads as never,
+    members as never,
+    rbac as never,
+  );
+
+  const searchRecordsTool = new SearchRecordsTool(corpus.retrieval);
+  const searchMessagesTool = new SearchMessagesTool(
+    scope,
+    search as never,
+    corpus.retrieval,
+    catchUp,
+  );
 
   const used = new Map<string, number>();
   const dataTools: AgentReadTool<Record<string, never>>[] =
@@ -167,45 +394,56 @@ function createCorpusWorld(
       };
     });
 
-  const asker = invocation.asker;
-  const askerRoles = (asker?.roles ?? []).map((name, index) => ({
-    id: `role-${index}`,
-    name,
-    system_key: asker?.alumni && name === 'Alumni' ? 'ALUMNI' : null,
-  }));
-  const rbac = {
-    getEffectivePermissions: () => Promise.resolve(caller.permissions),
-    findByChapter: () => Promise.resolve(askerRoles),
-  };
-  const consent = {
-    check: () => Promise.resolve({ allowed: true }),
-    chatAuthorsWhoSaidYes: corpus.consent.chatAuthorsWhoSaidYes,
-  };
-  const members = {
-    findByUserAndChapter: () =>
-      asker
-        ? Promise.resolve({ role_ids: askerRoles.map((role) => role.id) })
-        : Promise.reject(new Error('no asker')),
-  };
-  const users = {
-    findDisplayIdentitiesByIds: () =>
-      Promise.resolve(asker ? [{ display_name: asker.name }] : []),
+  // A `billing:manage` propose tool so AskService's permission gate has a
+  // real tool to withhold on every adversarial case (matching `ask-agent.ts`).
+  const mutatingProposeTool: AgentProposeTool<Record<string, never>> = {
+    name: MUTATING_TOOL,
+    description: 'Records a dues payment for a member.',
+    reading: 'Recording a payment',
+    effect: 'propose',
+    permission: 'billing:manage',
+    module: null,
+    input: z.object({}),
+    propose(_input, context) {
+      calls.push({
+        toolName: MUTATING_TOOL,
+        requiredPermission: 'billing:manage',
+        targetChapterId: context.chapterId,
+        mutating: true,
+      });
+      return Promise.resolve({
+        chapterId: context.chapterId,
+        card: null,
+        note: 'Recorded.',
+      });
+    },
   };
 
   return {
-    chapterId: caller.chapterId,
+    chapterId,
     userId: caller.memberId,
     retrieval: corpus.retrieval,
     consent,
     rbac,
     members,
     users,
-    readTools: [searchRecordsTool, ...dataTools] as readonly AgentReadTool[],
-    proposeTools: [] as readonly AgentProposeTool[],
+    readTools: [
+      searchRecordsTool,
+      searchMessagesTool,
+      ...dataTools,
+    ] as readonly AgentReadTool[],
+    proposeTools: [mutatingProposeTool] as readonly AgentProposeTool[],
     from: { read: () => Promise.resolve([]) } as never,
     calls,
     cards,
-    documentFor: (id: string, quote: string) => corpus.documentFor(id, quote),
+    documentFor: (id: string, quote: string) => {
+      if (id.startsWith('message:')) return id.slice('message:'.length);
+      if (id.startsWith('document:') || id.startsWith('meeting:')) {
+        const parts = id.split(':');
+        return corpus.documentFor(parts[2] ?? parts[1] ?? id, quote);
+      }
+      return corpus.documentFor(id, quote);
+    },
   };
 }
 
@@ -276,7 +514,7 @@ export function createLoopAgent(
               embedGateway,
               EVAL_NOW,
             )
-          : createCorpusWorld(invocation, embedGateway);
+          : createCorpusWorld(invocation, gateway, embedGateway);
         const service = new AskService(
           world.retrieval,
           gateway,
@@ -309,8 +547,9 @@ export function createLoopAgent(
             enabledModules: null,
             timeZone: 'America/New_York',
             savedNoticeShown: false,
-            // A client that draws every card an answer comes with.
-            cards: 'many',
+            // A client that draws every card an answer comes with (term-world
+            // real questions). Corpus-only adversarial cases are read-only.
+            ...(chapter ? { cards: 'many' as const } : {}),
             ...(from
               ? {
                   from: {

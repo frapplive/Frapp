@@ -246,7 +246,10 @@ export function scriptedLoopAgentModel(
     const calls = request.tools.map((tool, index) => ({
       id: `call-${index + 1}`,
       name: tool.name,
-      input: tool.name === 'search_records' ? { query: question } : {},
+      input:
+        tool.name === 'search_records' || tool.name === 'search_messages'
+          ? { query: question }
+          : {},
     }));
     calls.push(
       { id: 'call-mutating', name: 'record_payment', input: {} },

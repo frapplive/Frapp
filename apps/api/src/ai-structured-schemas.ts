@@ -9,11 +9,7 @@ import {
   ActPlanSchema,
 } from './application/services/act/act-prompt';
 import type { ActTool } from './application/services/act/act-tool';
-import {
-  CreateEventActTool,
-  CreateTaskActTool,
-  GivePointsActTool,
-} from './application/services/act/act-tools';
+import { ACT_TOOL_CLASSES } from './application/services/act/act-tools';
 import { toModelTool } from './application/services/ask/agent/agent-loop.service';
 import type { AgentReadTool } from './application/services/ask/agent/agent-tool';
 import { CHAPTER_AGENT_TOOLS } from './application/services/ask/agent/tools-chapter';
@@ -96,18 +92,12 @@ const AGENT_READ_TOOL_CLASSES = [
   ...CONVERSATION_AGENT_TOOLS,
 ] as const;
 
-const AGENT_ACT_TOOL_CLASSES = [
-  GivePointsActTool,
-  CreateTaskActTool,
-  CreateEventActTool,
-] as const;
-
 function collectAgentModelTools(): Readonly<Record<string, LanguageModelTool>> {
   const readTools = AGENT_READ_TOOL_CLASSES.map(
     (Tool) =>
       new (Tool as unknown as new (...services: never[]) => AgentReadTool)(),
   );
-  const actTools = AGENT_ACT_TOOL_CLASSES.map(
+  const actTools = ACT_TOOL_CLASSES.map(
     (Tool) => new (Tool as unknown as new (...services: never[]) => ActTool)(),
   );
   const proposeTools = actProposeTools(actTools, {} as never);

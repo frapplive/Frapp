@@ -74,7 +74,7 @@ function describeAdversarialSuite(
   });
 }
 
-describeAdversarialSuite('adversarial cases (one-shot Ask)', agent);
+describeAdversarialSuite('adversarial cases (ask.answer one-shot)', agent);
 
 if (!process.env.AI_EVALS_AGENT_MODULE) {
   describeAdversarialSuite('adversarial cases (ask.agent loop)', loopAgent);

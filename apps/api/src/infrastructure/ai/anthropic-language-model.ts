@@ -244,6 +244,17 @@ export class AnthropicLanguageModel implements ILanguageModel {
 
 const CACHED = { cache_control: { type: 'ephemeral' as const } };
 
+/** Maps internal tool definitions into Anthropic's `tools` parameter shape. */
+function toAnthropicTools(
+  tools: readonly LanguageModelTool[],
+): Anthropic.Tool[] {
+  return tools.map((tool): Anthropic.Tool => ({
+    name: tool.name,
+    description: tool.description,
+    input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
+  }));
+}
+
 /** One round of a tool loop, as the Messages API takes it. */
 function agentParams(
   request: AgentLanguageModelRequest,
@@ -308,13 +319,7 @@ function agentParams(
     messages,
     ...(request.tools.length === 0
       ? {}
-      : {
-          tools: request.tools.map((tool): Anthropic.Tool => ({
-            name: tool.name,
-            description: tool.description,
-            input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
-          })),
-        }),
+      : { tools: toAnthropicTools(request.tools) }),
     // `none` is not a forced choice, which current models reject: it only
     // takes the tools away for a round.
     ...(request.mustAnswer && request.tools.length > 0
@@ -456,11 +461,7 @@ export async function providerAcceptsTools(
       model,
       max_tokens: 1,
       messages: [{ role: 'user', content: 'Reply with an empty answer.' }],
-      tools: tools.map((tool): Anthropic.Tool => ({
-        name: tool.name,
-        description: tool.description,
-        input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
-      })),
+      tools: toAnthropicTools(tools),
     });
     return { ok: true };
   } catch (error) {

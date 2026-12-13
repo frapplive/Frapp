@@ -63,13 +63,15 @@ describe('AI_MODEL_CATALOG eval completeness', () => {
   });
 
   it.each(Object.entries(TASK_EVAL_SPECS))(
-    '%s maps to existing eval spec file(s)',
-    (_task, specFiles) => {
+    '%s maps to existing eval spec file(s) referencing the task',
+    (task, specFiles) => {
       expect(specFiles.length).toBeGreaterThan(0);
       for (const file of specFiles) {
         const fullPath = join(__dirname, file);
         expect(existsSync(fullPath)).toBe(true);
-        expect(readFileSync(fullPath, 'utf8').length).toBeGreaterThan(0);
+        const content = readFileSync(fullPath, 'utf8');
+        expect(content.length).toBeGreaterThan(0);
+        expect(content).toContain(task);
       }
     },
   );

@@ -1217,3 +1217,13 @@ export class CreateEventActTool implements ActTool {
     );
   }
 }
+
+/**
+ * Every action tool class registered in `ActModule` and fingerprinted by
+ * `ai-structured-schemas.ts`. Add a new action here so both stay in lockstep.
+ */
+export const ACT_TOOL_CLASSES = [
+  GivePointsActTool,
+  CreateTaskActTool,
+  CreateEventActTool,
+] as const;

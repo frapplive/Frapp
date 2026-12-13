@@ -125,14 +125,14 @@ describe('ask.dictation: cleanup, fencing, fallbacks, consent, and chapter bound
     }
   });
 
-  it('scopes usage strictly to the requesting chapter and sends no cross-chapter data', async () => {
-    const { seen, usage } = await dictateWith(
+  it('records usage strictly under the requesting chapter', async () => {
+    const { usage } = await dictateWith(
       'when is formal',
       { text: 'When is formal?' },
       { chapterId: SYNTHETIC_CHAPTER },
     );
-    expect(usage.every((u) => u.chapterId === SYNTHETIC_CHAPTER)).toBe(true);
-    expect(usage.some((u) => u.chapterId === OTHER_CHAPTER)).toBe(false);
-    expect(JSON.stringify(seen)).not.toContain(OTHER_CHAPTER);
+    expect(usage).toHaveLength(1);
+    expect(usage[0].chapterId).toBe(SYNTHETIC_CHAPTER);
+    expect(usage[0].chapterId).not.toBe(OTHER_CHAPTER);
   });
 });

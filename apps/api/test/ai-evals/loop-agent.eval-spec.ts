@@ -612,7 +612,6 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
   it('times out a hanging read tool and forces an answer without tools', async () => {
     jest.useFakeTimers();
     try {
-      let now = 0;
       const hangingTool = makeReadTool(
         'slow_read',
         () => new Promise(() => undefined),
@@ -620,7 +619,7 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
 
       const loopPromise = runDirectLoop({
         tools: [hangingTool],
-        clock: () => now,
+        clock: () => Date.now(),
         reply: (request) => {
           if (request.kind !== 'agent') return { text: '' };
           if (request.rounds.length === 0) {
@@ -633,7 +632,6 @@ describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
         },
       });
 
-      now = AGENT_READ_BUDGET_MS + 1;
       await jest.advanceTimersByTimeAsync(AGENT_READ_BUDGET_MS + 5_000);
       const { outcome, requests } = await loopPromise;
 
