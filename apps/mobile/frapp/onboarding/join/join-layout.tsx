@@ -13,16 +13,24 @@ import { FrappFonts } from "../../fonts";
 import { frappStackScreenLayout } from "../../root/frapp-error";
 import { FrappUi } from "../../ui/provider";
 import { JoinHolding } from "./join-frame";
-import { WELCOME_FLOW_PATH } from "./join-paths";
+import {
+  CHOOSE_CHAPTER_PATH,
+  FOUND_FLOW_PATH,
+  WELCOME_FLOW_PATH,
+} from "./join-paths";
 import { useJoinPreview } from "./join-preview";
 
 /** Today's screens these hand back to, when the new Frapp isn't on. */
 const TODAY_JOIN = "/join";
 const TODAY_WELCOME = "/welcome";
+const TODAY_CREATE_CHAPTER = "/create-chapter";
+const TODAY_CHAPTER_PICKER = "/chapter-picker";
 
 /** Where today's app takes a visit to `pathname`. */
 export function todayPathFor(pathname: string, token: string | null): string {
   if (pathname === WELCOME_FLOW_PATH) return TODAY_WELCOME;
+  if (pathname === FOUND_FLOW_PATH) return TODAY_CREATE_CHAPTER;
+  if (pathname === CHOOSE_CHAPTER_PATH) return TODAY_CHAPTER_PICKER;
   return token
     ? `${TODAY_JOIN}?token=${encodeURIComponent(token)}`
     : TODAY_JOIN;

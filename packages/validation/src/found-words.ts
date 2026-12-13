@@ -104,4 +104,8 @@ export const FOUND_WORDS = {
     className ? `${className} class` : "Joined just now",
   openChapter: (chapter: string) => `Open ${chapter}`,
   shareAgain: "Share again",
+
+  // Added for the phone's by-hand form (#6562).
+  /** Next pressed with a field the chapter can't be made without left empty. */
+  byHandMissing: "Add the organization, the school and what kind it is.",
 } as const;
