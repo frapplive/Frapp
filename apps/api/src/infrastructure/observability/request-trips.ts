@@ -13,9 +13,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  *
  * `requestTripsMiddleware` opens one store per request, and the totals go on
  * the request's Sentry span as `db.trips`, `db.ms`, `auth.calls` and
- * `storage.calls` when the response finishes, in the shape #7512's recorder
- * reads. Code outside a request (workers, crons) has no store and counts
- * nothing.
+ * `storage.calls` when the response finishes. The same store gives #7512's
+ * speed recorder its time split: the wall time with any call in flight,
+ * before and after the checks end (`markChecksDone`), and the held lookups.
+ * Code outside a request (workers, crons) has no store and counts nothing.
  */
 export interface RequestTrips {
   /** PostgREST calls and direct Postgres statements. */
@@ -37,6 +38,29 @@ export interface RequestTrips {
   calls: string[];
   /** Which way a one-trip Resources read went (#7606), when one ran. */
   readPath?: string;
+  /**
+   * When the count opened (`performance.now()`), for #7512's time split.
+   */
+  openedAt: number;
+  /**
+   * When the guards finished and the handler's side began
+   * ({@link markChecksDone}), or `undefined` while the request is still in
+   * its checks (a request a guard refused never leaves them).
+   */
+  checksDoneAt?: number;
+  /**
+   * Wall time with at least one call of any kind in flight, by side: during
+   * the checks (middleware and guards) and after them (the handler). Unlike
+   * `dbMs`, parallel calls are counted once, so each side's figure fits
+   * inside that side's own time (#7512).
+   */
+  callWallMs: { checks: number; handler: number };
+  /** Calls in flight now, and since when at least one has been. */
+  inFlight: number;
+  busySince: number;
+  /** Request-context lookups answered from a held or in-flight read, and read afresh (#7512). */
+  heldHits: number;
+  heldMisses: number;
 }
 
 export type TripKind = 'db' | 'auth' | 'storage' | 'other';
@@ -44,7 +68,20 @@ export type TripKind = 'db' | 'auth' | 'storage' | 'other';
 const storage = new AsyncLocalStorage<RequestTrips>();
 
 function emptyTrips(): RequestTrips {
-  return { db: 0, dbMs: 0, auth: 0, storage: 0, other: 0, calls: [] };
+  return {
+    db: 0,
+    dbMs: 0,
+    auth: 0,
+    storage: 0,
+    other: 0,
+    calls: [],
+    openedAt: performance.now(),
+    callWallMs: { checks: 0, handler: 0 },
+    inFlight: 0,
+    busySince: 0,
+    heldHits: 0,
+    heldMisses: 0,
+  };
 }
 
 /** Runs `fn` with a fresh count; every trip made inside it is counted there. */
@@ -61,7 +98,14 @@ export async function countTrips<T>(
 ): Promise<{ result: T; trips: RequestTrips }> {
   const trips = emptyTrips();
   const result = await storage.run(trips, fn);
-  return { result, trips: { ...trips, calls: [...trips.calls] } };
+  return {
+    result,
+    trips: {
+      ...trips,
+      calls: [...trips.calls],
+      callWallMs: { ...trips.callWallMs },
+    },
+  };
 }
 
 /** The open count, or `undefined` outside one. */
@@ -102,11 +146,80 @@ export function countedTrip<T>(
   call: () => Promise<T>,
   target?: string,
 ): Promise<T> {
-  if (!storage.getStore()) return call();
+  const trips = storage.getStore();
+  if (!trips) return call();
   const started = performance.now();
-  return call().finally(() =>
-    recordTrip(kind, performance.now() - started, target),
-  );
+  callStarted(trips, started);
+  let pending: Promise<T>;
+  try {
+    pending = call();
+  } catch (error) {
+    callEnded(trips, performance.now());
+    recordTrip(kind, performance.now() - started, target);
+    throw error;
+  }
+  return pending.finally(() => {
+    const ended = performance.now();
+    callEnded(trips, ended);
+    recordTrip(kind, ended - started, target);
+  });
+}
+
+function callStarted(trips: RequestTrips, now: number): void {
+  if (trips.inFlight === 0) trips.busySince = now;
+  trips.inFlight += 1;
+}
+
+function callEnded(trips: RequestTrips, now: number): void {
+  trips.inFlight = Math.max(0, trips.inFlight - 1);
+  if (trips.inFlight === 0) addBusy(trips, now);
+}
+
+/** Adds the busy stretch since `busySince` to the side the request is on. */
+function addBusy(trips: RequestTrips, now: number): void {
+  const side = trips.checksDoneAt === undefined ? 'checks' : 'handler';
+  trips.callWallMs[side] += Math.max(0, now - trips.busySince);
+  trips.busySince = now;
+}
+
+/**
+ * Marks the end of the request's checks (#7512): the guards have passed and
+ * the handler's side begins. A call still in flight is split at this moment,
+ * its time before it to the checks and after it to the handler. Only the
+ * first mark counts.
+ */
+export function markChecksDone(now: number = performance.now()): void {
+  const trips = storage.getStore();
+  if (!trips || trips.checksDoneAt !== undefined) return;
+  if (trips.inFlight > 0) addBusy(trips, now);
+  trips.checksDoneAt = now;
+}
+
+/**
+ * Wall time with a call in flight so far, by side, counting a stretch still
+ * open at `now`. For reading when the response finishes.
+ */
+export function callWallAt(
+  trips: Readonly<RequestTrips>,
+  now: number,
+): { checks: number; handler: number } {
+  const open = trips.inFlight > 0 ? Math.max(0, now - trips.busySince) : 0;
+  const side = trips.checksDoneAt === undefined ? 'checks' : 'handler';
+  return {
+    ...trips.callWallMs,
+    [side]: trips.callWallMs[side] + open,
+  };
+}
+
+/**
+ * Records whether a request-context lookup was answered by a held or
+ * in-flight read (`hit`) or read afresh (#7512). Outside a count, nothing.
+ */
+export function noteHeldLookup(hit: boolean): void {
+  const trips = storage.getStore();
+  if (!trips) return;
+  if (hit) trips.heldHits += 1;
+  else trips.heldMisses += 1;
 }
 
 /** Records which way a one-trip Resources read went (#7606). */
@@ -117,7 +230,12 @@ export function noteReadPath(path: string): void {
 
 /** The span attributes a request's count becomes. */
 export function tripAttributes(
-  trips: Readonly<RequestTrips>,
+  trips: Readonly<
+    Pick<
+      RequestTrips,
+      'db' | 'dbMs' | 'auth' | 'storage' | 'other' | 'readPath'
+    >
+  >,
 ): Record<string, number | string> {
   return {
     ...(trips.readPath ? { 'resources.read_path': trips.readPath } : {}),

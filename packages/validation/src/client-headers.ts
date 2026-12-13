@@ -30,3 +30,18 @@ export const CLIENT_VERSION_HEADER = "x-client-version";
  * to binaries older than this header, which don't say.
  */
 export const CLIENT_APP_HEADER = "x-client-app";
+
+/**
+ * The web app's build, the first characters of the commit it was built from
+ * (`NEXT_PUBLIC_SENTRY_RELEASE`), so the API's speed recorder (#7512) can
+ * tell which build of the dashboard is calling. The phone and the desktop
+ * app say theirs in {@link CLIENT_VERSION_HEADER}.
+ */
+export const CLIENT_BUILD_HEADER = "x-client-build";
+
+/**
+ * Sent as `1` by a browser tab that is hidden when it calls, so the speed
+ * recorder (#7512) can show which clients keep calling while nobody is
+ * looking at them (#7463's tab that read `/v1/bootstrap` all night).
+ */
+export const CLIENT_HIDDEN_HEADER = "x-client-hidden";

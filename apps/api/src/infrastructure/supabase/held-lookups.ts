@@ -1,3 +1,5 @@
+import { noteHeldLookup } from '../observability/request-trips';
+
 /**
  * How long a read request may reuse the caller's request context
  * (`get_request_context`: user row, chapter gate fields, membership, roles)
@@ -45,8 +47,10 @@ export class HeldLookups<T> {
     const now = this.now();
     const existing = this.entries.get(key);
     if (existing && now - existing.startedAt <= this.holdMs) {
+      noteHeldLookup(true);
       return existing.call;
     }
+    noteHeldLookup(false);
     this.sweep(now);
 
     const entry = { startedAt: now, scope } as {

@@ -292,6 +292,15 @@ Key metrics exported for monitoring dashboards:
 - Active study sessions.
 - Push notification delivery success/failure rate.
 
+### The API's own speed record
+
+The API counts every request it answers itself, exactly and without sampling, so its request counts match Cloud Run's and the console can say what a slow route spent its time on ([#7512](https://github.com/frapplive/Frapp/issues/7512); [`route-speed/`](../../apps/api/src/infrastructure/observability/route-speed/)). Sentry's counts are sample-scaled estimates and stay the source for what members wait for.
+
+- **What is counted:** per route template (`GET /v1/events/:id`, never a concrete path; a path that matched no route is `(unmatched)`) and per minute: answers by status class, their times in fixed buckets (so a week's percentiles come from summed counts, not averaged ones), and the time split: **waiting** (the event loop's delay as the request arrived, an estimate on top of the request's own time), **checks** (middleware and guards, their database calls included), **database** (after the checks, the wall time with a database, Auth or Storage call in flight; parallel calls count once) and **our code** (the rest). Also the database, Auth and Storage calls, held request-context lookups answered and missed, whether the instance started that minute, and calls per calling app and version (the phone's and desktop app's from `X-Client-Version`, the web's build from `X-Client-Build`), with how many came from a hidden browser tab (`X-Client-Hidden`). Preflights, health checks and refusals are counted too, as Cloud Run counts them.
+- **What leaves the API:** only those totals, once a minute, to the console's `POST /ingest/api-speed`. Never a member, an address, a concrete path or a body.
+- **How the console knows it is the API:** each post carries an identity token Cloud Run's metadata server mints for the service's own account (`frapp-api-runtime@<project>`) with the console as its audience; the console checks Google's signature and the account. No shared secret is stored. A laptop, CI and the e2e suite record and send nothing.
+- **When the console can't be reached:** the API keeps up to 30 minutes and sends them with the next post; past that the oldest are dropped. A minute sent twice counts once. Recording adds about 0.05 ms to a request's median (measured on the PR that added it).
+
 ### Speed budget
 
 What every change is held to (Paul, 2026-11-11: "I need a higher standard for speed"). The bar is how Discord and iMessage feel: the last state paints from the device at once and refreshes behind it, and a wait on the server is one or two calls, not a dozen. Measure on production over 7 days, from Sentry traces.

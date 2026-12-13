@@ -12,6 +12,7 @@ import {
   withRequestIdInit,
 } from "./client";
 import { statusOf } from "./api-error";
+import { CLIENT_BUILD_HEADER, CLIENT_HIDDEN_HEADER } from "@repo/validation";
 
 function sentRequest(): Request {
   const [input, init] = vi.mocked(fetch).mock.calls[0] as [
@@ -222,6 +223,31 @@ describe("createFrappClient client version", () => {
     expect(sentRequest().headers.get(CLIENT_APP_HEADER)).toBe(
       "live.frapp.mobile.staging",
     );
+  });
+
+  it("sends the web build, and marks a call from a hidden tab (#7512)", async () => {
+    stubFetch();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      clientBuild: "a0c8435",
+    });
+    vi.stubGlobal("document", { visibilityState: "hidden" });
+
+    await client.GET("/v1/client-policy");
+
+    expect(sentRequest().headers.get(CLIENT_BUILD_HEADER)).toBe("a0c8435");
+    expect(sentRequest().headers.get(CLIENT_HIDDEN_HEADER)).toBe("1");
+  });
+
+  it("sends no hidden mark from a visible tab or off the browser", async () => {
+    stubFetch();
+    const client = createFrappClient({ baseUrl: "http://api.test" });
+    vi.stubGlobal("document", { visibilityState: "visible" });
+
+    await client.GET("/v1/client-policy");
+
+    expect(sentRequest().headers.has(CLIENT_HIDDEN_HEADER)).toBe(false);
+    expect(sentRequest().headers.has(CLIENT_BUILD_HEADER)).toBe(false);
   });
 
   it("sends the device's zone so pushes can name local times", async () => {
