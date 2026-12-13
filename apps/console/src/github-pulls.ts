@@ -80,10 +80,17 @@ export interface GithubPull {
 }
 
 export interface GithubCheckRun {
+  /** GitHub's id for this one run: a re-run is a new run with a newer id. */
+  id?: number | null;
   name?: string | null;
   /** `completed`, or one of the states before it: queued, in_progress, waiting, requested, pending. */
   status?: string | null;
   conclusion?: string | null;
+  started_at?: string | null;
+  /** Null while the run has not finished. */
+  completed_at?: string | null;
+  /** The app that made the check: two apps' checks of the same name are two checks. */
+  app?: { id?: number | null } | null;
 }
 
 export interface GithubReview {
@@ -102,18 +109,70 @@ export interface Checks {
 
 export type Review = "approved" | "changes_requested" | "none";
 
+/** A moment GitHub gave as text, in milliseconds; null when it gave none that reads as one. */
+const momentOf = (text: string | null | undefined): number | null => {
+  const at = typeof text === "string" ? Date.parse(text) : Number.NaN;
+  return Number.isNaN(at) ? null : at;
+};
+
 /**
- * A commit's check runs, counted. A skipped run is left out altogether: it is
- * a job the workflow decided not to run, and "26 of 30" would read as four
- * missing. Anything finished that is neither a success nor neutral counts as
- * failed, a cancelled or timed-out run included: it did not pass.
+ * True when run `a` is newer than run `b` of the same check: the later start, then a run still going over a finished
+ * one, then the later finish, then the higher id (a re-run's id is always higher).
+ */
+function newer(a: GithubCheckRun, b: GithubCheckRun): boolean {
+  const order = [
+    [momentOf(a.started_at), momentOf(b.started_at)],
+    [a.completed_at ? 0 : 1, b.completed_at ? 0 : 1],
+    [momentOf(a.completed_at), momentOf(b.completed_at)],
+    [a.id ?? null, b.id ?? null],
+  ] as const;
+  for (const [left, right] of order) {
+    if (left === right || left === null || right === null) continue;
+    return left > right;
+  }
+  return false;
+}
+
+/**
+ * The newest run of each check (#7777). GitHub's `filter=latest` keeps the newest run of each name only within one
+ * check suite, and every workflow run is a suite of its own: a run cancelled because a newer one of the same workflow
+ * replaced it (`cancel-in-progress`) is still listed beside the run that replaced it. GitHub's merge box goes by the
+ * newest, and so does this. A run without a name, or with nothing to say when it ran (no start, finish or id), is
+ * kept as it is, never folded into another.
+ */
+export function newestRuns(runs: readonly (GithubCheckRun | null)[]): GithubCheckRun[] {
+  const kept: GithubCheckRun[] = [];
+  const at = new Map<string, number>();
+  for (const run of runs) {
+    if (!run) continue;
+    const name = run.name?.trim();
+    const dated = run.started_at != null || run.completed_at != null || run.id != null;
+    if (!name || !dated) {
+      kept.push(run);
+      continue;
+    }
+    const key = `${run.app?.id ?? ""}\u0000${name}`;
+    const index = at.get(key);
+    if (index === undefined) {
+      at.set(key, kept.length);
+      kept.push(run);
+    } else if (newer(run, kept[index] as GithubCheckRun)) kept[index] = run;
+  }
+  return kept;
+}
+
+/**
+ * A commit's check runs, counted, each check by its newest run (`newestRuns`). A skipped run is left out altogether:
+ * it is a job the workflow decided not to run, and "26 of 30" would read as four missing. Anything finished that is
+ * neither a success nor neutral counts as failed, a cancelled or timed-out run included, unless a newer run of the
+ * same check replaced it: it did not pass.
  */
 export function checksOf(runs: readonly (GithubCheckRun | null)[]): Checks {
   let passed = 0;
   let failed = 0;
   let running = 0;
   const names: string[] = [];
-  for (const run of runs) {
+  for (const run of newestRuns(runs)) {
     if (!run) continue;
     if (run.status !== "completed") running += 1;
     else if (run.conclusion === "skipped") continue;
@@ -258,7 +317,8 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
   const readChecks = async (sha: string): Promise<Checks> => {
     const runs: (GithubCheckRun | null)[] = [];
     for (let page = 1; page <= PAGES_MOST; page += 1) {
-      // GitHub's default here is the newest run of each name, which is what a re-run needs.
+      // GitHub's default (`filter=latest`) is the newest run of each name within one check suite only; `checksOf`
+      // keeps the newest across suites.
       const { body } = await app.get<{ check_runs?: unknown }>(`/commits/${sha}/check-runs?per_page=100&page=${page}`);
       const got = Array.isArray(body?.check_runs) ? (body.check_runs as (GithubCheckRun | null)[]) : [];
       runs.push(...got);
