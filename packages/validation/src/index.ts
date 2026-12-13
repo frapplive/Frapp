@@ -389,6 +389,8 @@ export * from "./sign-up-links";
 export * from "./signed-upload";
 export * from "./similar-task";
 export * from "./status-labels";
+// The draft a study zone is drawn as, and its request body (#7713).
+export * from "./study-zone-draft";
 // Study zone shapes: a circle or a traced outline, and the polygon a circle
 // is stored as (map picker, Pick study zones on a map).
 export * from "./study-zone-shape";
