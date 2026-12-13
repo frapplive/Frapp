@@ -556,6 +556,16 @@ The categories themselves stay the chapter's (§ Channels).
   Edit and Delete are never offered on a DM or a group DM.
   On web every action is also reachable without the menu: the open channel's `⋯` menu, opening the channel, the address bar, or Chat settings.
   On mobile the open channel's header opens the same menu from a tap on its name (#6535), without Mark as read, Arrange channels or Delete channel ([`../../ui/mobile/screens.md` § s05](../../ui/mobile/screens.md#s05-chat-thread)).
+- **The new look's row menu** (Paul, 2026-12-10 and 2026-12-13, [#7833](https://github.com/frapplive/Frapp/issues/7833): "Right-clicking on the channels should show your notification settings ... anything that you would have in the normal channel details", Discord-style).
+  In the new app a right-click on a channel in web's sidebar, or a long press on one on the phone's Chat tab, opens that channel's own menu; until then web's right-click on a row opened the list's filters, which now open from the list's empty space and the filter symbol.
+  The rows come from the same `channelRowActions`: Mark as read, Pin to top, Notifications (its levels with what Follow my setting gives, and Mute for a while, a submenu on web and a sheet on the phone), Channel details, Copy link (on the phone too, the `/chat?channel=` link), then for `channels:manage` Edit channel (the channel's details, which it edits in place; it stands in for Channel details), New channel in that channel's category, and Delete channel, red, last and asking for the typed name.
+  Arrange channels stays in the phone's filter menu (#7696).
+  Whoever may make channels (`canCreateChannel`) has a + beside the filter symbol over the list that opens New channel, on both apps (Paul's pick, 2026-12-13: one + at the top, no + on each heading).
+- **Channel details edit in place** (Paul, 2026-12-13, #7833).
+  In the new app a channel's details (web's side pane, the top of the phone's Members screen) are where `channels:manage` changes the channel: its name and description (saved on Enter or leaving the field; Escape puts it back on web), Who can see and Who can post as role pills in each role's colour with an X and a + that lists every tier, role and group the list doesn't hold, searchable (a popover on web, a sheet on the phone; the last pill has no X, and Open to everyone opens the list again), its category, its default notifications, whether it is the chapter's default channel, whether it is left out of Activity, its photo album, its pinned messages, and Delete channel.
+  Each change saves at once and offers Undo in its toast (Paul's pick, 2026-12-13).
+  Every member reads the pills, from the mention roles every member may read (Paul's pick, 2026-12-13, replacing "the roles a list names are an officer's to read"); the audit log's details stay read only.
+  There is no Made row (Paul, 2026-12-13: "I don't think we need the made details").
 - **Rows carry no read-only mark.**
   Web used to draw a lock at the end of every read-only row, the same glyph that marks a private channel at the start of a row.
   Until 2026-11-08 (#3697) the Discord import made every channel it created read-only, so the lock appeared on nearly every row.
