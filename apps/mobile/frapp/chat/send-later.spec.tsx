@@ -122,14 +122,21 @@ describe("a day and time of your own", () => {
     expect(screenText(tree!)).not.toContain(SCHEDULE_COPY.scheduleMessage);
   });
 
-  it("stays open when the schedule is refused, so a time can be picked again", async () => {
+  it("stays open when the schedule is refused, and says why inside itself", async () => {
     const onPick = vi.fn(async () => {
-      throw new Error("refused");
+      throw new Error(SCHEDULE_COPY.offline);
     });
     await draw("pick", onPick);
     await act(async () => pressable(SCHEDULE_COPY.schedule).props.onPress());
     expect(onPick).toHaveBeenCalledOnce();
     expect(screenText(tree!)).toContain(SCHEDULE_COPY.scheduleMessage);
+    // The sheet covers the composer's line, so the reason is said here.
+    const alert = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.accessibilityRole === "alert",
+    );
+    expect(alert.props.children).toBe(SCHEDULE_COPY.offline);
   });
 
   it("holds Schedule for a time that has passed, and says why", async () => {

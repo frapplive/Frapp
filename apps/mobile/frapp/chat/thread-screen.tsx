@@ -7,7 +7,11 @@ import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useMyPermissions, useViewerUserId } from "@repo/hooks";
+import {
+  useComposerSendLater,
+  useMyPermissions,
+  useViewerUserId,
+} from "@repo/hooks";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -46,7 +50,7 @@ import {
   WithConversationRoom,
 } from "./screen-channel";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
-import { ScheduledLine, useComposerSendLater } from "./scheduled";
+import { ScheduledLine } from "./scheduled";
 import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";

@@ -242,9 +242,15 @@ describe("the composer's @ list (R6Composer)", () => {
               kind: "role",
               mentionable: true,
               member_count: 8,
-              hue: "#5B8DEF",
+              color: "#8fa8ff",
             },
-            { role_id: "r5", name: "Cabinet", mentionable: true, hue: null },
+            // Too dark to read: no tint, as its chip has none.
+            {
+              role_id: "r5",
+              name: "Cabinet",
+              mentionable: true,
+              color: "#6B7280",
+            },
           ],
         }}
       />,
@@ -253,7 +259,7 @@ describe("the composer's @ list (R6Composer)", () => {
     const row = screen.getByRole("option", { name: /Committee chairs/ });
     // Its symbol wears the role's colour; the name beside it says which.
     expect(row.querySelector("span[style]")).toHaveStyle({
-      color: "#5B8DEF",
+      color: "#8FA8FF",
     });
     await user.click(row);
     await user.keyboard("meet at 7{Enter}");
@@ -263,6 +269,12 @@ describe("the composer's @ list (R6Composer)", () => {
       [],
       [{ kind: "role", id: ROLE_ID, label: "Committee chairs" }],
     );
+    await user.type(field(), "@cab");
+    expect(
+      screen
+        .getByRole("option", { name: /Cabinet/ })
+        .querySelector("span[style]"),
+    ).toBeNull();
   });
 
   it("sends no role pick for a role whose words were taken out, or one with no saved id", async () => {

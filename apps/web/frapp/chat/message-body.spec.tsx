@@ -12,6 +12,7 @@ import {
   useMentionChips,
 } from "@repo/hooks/mention-chips";
 import { mentionTargets } from "@repo/hooks/chat-row-people";
+import { normalizeRow } from "@repo/chat-core/types";
 import type { MentionChipRole } from "@repo/validation";
 import { MessageBody } from "./message-body";
 
@@ -95,17 +96,36 @@ describe("role chips", () => {
   const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
   const GONE_ID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
 
-  function Row({ content, metadata }: { content: string; metadata: unknown }) {
-    const chips = useMentionChips({
-      mentions: ["u9"],
-      metadata,
-    });
+  function Row({
+    content,
+    metadata,
+  }: {
+    content: string;
+    metadata: Record<string, unknown>;
+  }) {
+    // The server's row through `normalizeRow`, as every read path takes it,
+    // so a pick the normalized row dropped draws nothing.
+    const chips = useMentionChips(
+      normalizeRow({
+        id: "m1",
+        channel_id: "c1",
+        sender_id: "u1",
+        content,
+        metadata,
+        mentions: ["u9"],
+        created_at: "2026-12-13T12:00:00.000Z",
+      }),
+    );
     return (
       <MessageBody content={content} chips={chips} onChip={() => vi.fn()} />
     );
   }
 
-  function draw(content: string, metadata: unknown, roles: MentionChipRole[]) {
+  function draw(
+    content: string,
+    metadata: Record<string, unknown>,
+    roles: MentionChipRole[],
+  ) {
     return render(
       <MentionChipTargetsContext.Provider value={mentionTargets([], roles)}>
         <Row content={content} metadata={metadata} />

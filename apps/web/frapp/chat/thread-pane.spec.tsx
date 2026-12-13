@@ -70,6 +70,11 @@ const { taskLabelForStub, refreshTaskMentionsStub } = vi.hoisted(() => ({
 // covers them.
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
+}));
+vi.mock("@repo/hooks/use-scheduled-messages", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-scheduled-messages")
+  >()),
   useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({

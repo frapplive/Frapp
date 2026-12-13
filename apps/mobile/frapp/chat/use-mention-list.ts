@@ -63,8 +63,12 @@ export interface MentionRoleRow {
   group_kind?: string | null;
   /** How many members the mention reaches, here (#6744, #6765). */
   member_count?: number | null;
-  /** The colour its row wears (#6744, #7614); null for `@everyone`. */
-  hue?: string | null;
+  /**
+   * The role's stored colour (`MentionRoleDto.color`): its row's glyph
+   * wears it where it paints readably (`roleColorOrNull`), as its chip in a
+   * message does (#7614), else none.
+   */
+  color?: string | null;
 }
 
 /** A person as the list offers them: a subset of the roster's row. */
@@ -306,6 +310,13 @@ export function useMentionList({
      */
     bodyFor: (content: string) =>
       withRecordPicksApplied(content, keeper.picks.links),
+    /** The picks as they stand, for `restorePicks` to put back. */
+    heldPicks: (): DraftPicks => keeper.picks,
+    /**
+     * Puts picks back with the words they were in: a Send later that
+     * failed restores the box it cleared, as today's does (#6844, #7614).
+     */
+    restorePicks: (picks: DraftPicks) => keeper.change(() => picks),
     /**
      * After a send: the picks are spent. A kept draft's are spent by the
      * channel's own send, which empties the draft with its picks.

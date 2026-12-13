@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
   opened: [] as string[],
@@ -482,12 +482,20 @@ describe("a message on the phone, in the new look", () => {
           }}
         >
           <MessageRow
-            message={message("@Old Board dues are in", {
+            // The server's row, through `normalizeRow` as every read path
+            // takes it, so a pick the normalized row dropped draws nothing.
+            message={normalizeRow({
+              id: "m1",
+              client_message_id: "c1",
+              channel_id: "ch1",
+              sender_id: "u1",
+              content: "@Old Board dues are in",
+              created_at: "2026-12-04T18:00:00Z",
               mentions: [`role:${ROLE}`],
               metadata: {
                 role_picks: [{ kind: "role", id: ROLE, label: "Old Board" }],
               },
-            } as Partial<ChatMessage>)}
+            })}
             startsRun
             endsRun
             tombstone={false}

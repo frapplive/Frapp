@@ -106,6 +106,15 @@ describe("sendLaterRefusal", () => {
     );
     expect(sendLaterRefusal({ ...ok, text: "  " })).toBe(SCHEDULE_COPY.empty);
   });
+
+  it("says a failed photo in today's phone words, apart from one still going up", () => {
+    expect(
+      sendLaterRefusal({ ...ok, uploading: true, failedUpload: true }),
+    ).toBe("A photo didn't upload. Tap it to try again, or remove it.");
+    expect(
+      sendLaterRefusal({ ...ok, failedUpload: false, uploading: true }),
+    ).toBe(SCHEDULE_COPY.uploading);
+  });
 });
 
 describe("scheduledLine", () => {

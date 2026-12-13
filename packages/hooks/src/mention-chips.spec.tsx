@@ -6,6 +6,7 @@
 import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import { normalizeRow, type RawChatMessage } from "@repo/chat-core/types";
 import type { MentionChipTargets } from "@repo/validation";
 import {
   MentionChipTargetsContext,
@@ -16,6 +17,26 @@ import {
 const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
 const GONE_ID = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
 const pick = { kind: "role" as const, id: ROLE_ID, label: "Social Chairs" };
+
+/**
+ * A message the way a screen gets one: the server's row, metadata and all,
+ * through `normalizeRow`, so a pick the normalized row drops draws nothing.
+ */
+function serverMessage(
+  metadata: Record<string, unknown>,
+  mentions: string[] = [],
+) {
+  const row: RawChatMessage = {
+    id: "m1",
+    channel_id: "c1",
+    sender_id: "u1",
+    content: "@Social Chairs see you at six",
+    metadata,
+    mentions,
+    created_at: "2026-12-13T12:00:00.000Z",
+  };
+  return normalizeRow(row);
+}
 
 describe("roleChipsFor", () => {
   it("names each pick by its role now, coloured where the colour paints", () => {
@@ -57,11 +78,7 @@ describe("useMentionChips with role picks", () => {
 
   it("chips a picked spaced role whole, with its chip", () => {
     const { result } = renderHook(
-      () =>
-        useMentionChips({
-          mentions: ["u9"],
-          metadata: { role_picks: [pick] },
-        }),
+      () => useMentionChips(serverMessage({ role_picks: [pick] }, ["u9"])),
       {
         wrapper: withTargets({
           members: [],
@@ -79,23 +96,19 @@ describe("useMentionChips with role picks", () => {
 
   it("ignores picks where the targets carry no roles by id, as today's screens' do", () => {
     const { result } = renderHook(
-      () =>
-        useMentionChips({ mentions: ["u9"], metadata: { role_picks: [pick] } }),
+      () => useMentionChips(serverMessage({ role_picks: [pick] }, ["u9"])),
       { wrapper: withTargets({ members: [], roleNames: ["Social Chairs"] }) },
     );
     expect(result.current.roles).toBeUndefined();
   });
 
   it("draws a message with no picks as before", () => {
-    const { result } = renderHook(
-      () => useMentionChips({ mentions: [], metadata: {} }),
-      {
-        wrapper: withTargets({
-          members: [],
-          roles: [{ role_id: ROLE_ID, name: "Social Chairs" }],
-        }),
-      },
-    );
+    const { result } = renderHook(() => useMentionChips(serverMessage({})), {
+      wrapper: withTargets({
+        members: [],
+        roles: [{ role_id: ROLE_ID, name: "Social Chairs" }],
+      }),
+    });
     expect(result.current.roles).toBeUndefined();
     expect(result.current("Social Chairs")).toBe(false);
   });

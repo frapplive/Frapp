@@ -21,7 +21,6 @@ import {
   useDeleteScheduledMessage,
   useRecordMentionLabelFor,
   useScheduledMessages,
-  useScheduleMessage,
   useSendScheduledMessageNow,
   useUpdateScheduledMessage,
   type ScheduledMessage,
@@ -38,42 +37,9 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Popover } from "../ui/popover";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
-import { attachmentRequestBody } from "@repo/chat-core/adapters";
-import type { ComposerSendLater } from "./composer";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList, mentionOptionId, useMentionList } from "./mention-list";
 import { ownOrigins } from "./own-link";
-
-/**
- * Send later for a conversation's composer, or with `threadRootId` a
- * thread's reply box (#5005): the message, its files, its reply and its `@`
- * picks, scheduled for the time picked (`useScheduleMessage`).
- */
-export function useComposerSendLater(
-  channelId: string,
-  offline: boolean,
-  threadRootId: string | null = null,
-): ComposerSendLater {
-  const { mutateAsync } = useScheduleMessage();
-  return useMemo(
-    () => ({
-      offline,
-      schedule: async (send) => {
-        await mutateAsync({
-          channelId,
-          content: send.text,
-          sendAt: send.at,
-          mentionPicks: send.mentionPicks,
-          rolePicks: send.rolePicks,
-          attachments: send.attachments.map(attachmentRequestBody),
-          replyToId: send.replyToId,
-          threadRootId,
-        });
-      },
-    }),
-    [channelId, mutateAsync, offline, threadRootId],
-  );
-}
 
 /**
  * What the member has scheduled here (R15Messages, #4956): a line above the

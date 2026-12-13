@@ -115,10 +115,11 @@ export function scheduledFailureCopy(
 }
 
 /**
- * The words scheduling says, on both apps and in both looks (#4956, #5005):
- * today's composer refusals and toasts, and the new look's Send later
- * (R15Messages), which names the clock beside Send, its sheet, and its
- * "Pick a day and time" row as the board draws them.
+ * The words scheduling says (#4956, #5005): today's web composer's refusals
+ * and toasts, and the new look's Send later on both apps (R15Messages),
+ * which names the clock beside Send, its sheet, and its "Pick a day and
+ * time" row as the board draws them. Today's phone says its own
+ * (`apps/mobile/lib/chat/schedule-send.ts`).
  */
 export const SCHEDULE_COPY = {
   offline: "Reconnect to schedule a message.",
@@ -126,11 +127,21 @@ export const SCHEDULE_COPY = {
   askFrapp: "Questions for Frapp can't be scheduled. Send them now.",
   command: "Commands can't be scheduled. Send them now.",
   uploading: "Wait for your files to finish uploading.",
+  /** A staged photo whose upload failed (the phone's; web drops one). */
+  photoFailed: "A photo didn't upload. Tap it to try again, or remove it.",
   /** A second schedule while the first is still out: refused, not dropped. */
   busy: "Wait for the last message to finish scheduling.",
   failed: "Couldn't schedule it",
   notPutBack: (detail: string, where: string) =>
     `${detail} It couldn't be put back in the ${where}.`,
+  /**
+   * A schedule that failed after its composer was left (the conversation
+   * or thread closed): why, and the words, which have nowhere to go back.
+   */
+  notScheduled: (detail: string, words: string) =>
+    [`Your message wasn't scheduled. ${detail}`, words ? `“${words}”` : ""]
+      .filter(Boolean)
+      .join(" "),
   scheduled: (at: Date) =>
     `Scheduled for ${formatScheduledFor(at, new Date())}`,
   /** The clock beside Send, and the sheet it opens on the phone. */
@@ -196,8 +207,9 @@ export function sendLaterPresets(now: Date): SendLaterPreset[] {
 
 /**
  * Why what the composer holds can't be scheduled, or `null` when it can
- * (#4956): no connection (scheduling is a write with no outbox), a file not
- * yet up or one that failed, a slash command, a question for Frapp (#4713:
+ * (#4956): no connection (scheduling is a write with no outbox), a photo
+ * whose upload failed (said as today's phone says it), a file not yet up, a
+ * slash command, a question for Frapp (#4713:
  * never posted, while it isn't known whether the member has Ask too), or
  * nothing to send.
  */
@@ -211,7 +223,8 @@ export function sendLaterRefusal(input: {
   offline: boolean;
 }): string | null {
   if (input.offline) return SCHEDULE_COPY.offline;
-  if (input.uploading || input.failedUpload) return SCHEDULE_COPY.uploading;
+  if (input.failedUpload) return SCHEDULE_COPY.photoFailed;
+  if (input.uploading) return SCHEDULE_COPY.uploading;
   if (input.command) return SCHEDULE_COPY.command;
   if (input.asksFrapp) return SCHEDULE_COPY.askFrapp;
   if (input.text.trim().length === 0 && input.files === 0) {

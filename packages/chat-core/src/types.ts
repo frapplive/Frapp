@@ -13,7 +13,9 @@ import {
   isChatMessageFlag,
   isDecodableThumbhash,
   keptVideoSeconds,
+  readRolePicks,
   type ChatMessageFlag,
+  type MentionRolePick,
   videoEmbedOf,
   type VideoEmbed,
 } from "@repo/validation";
@@ -364,6 +366,14 @@ export interface ChatMessage {
    * A GIF message has no text and no files. Absent on every other message.
    */
   gif?: MessageGif;
+  /**
+   * The roles, tiers and groups the body's `@Name`s reached, by saved id
+   * (#7612), from `metadata.role_picks`, which only the server writes; a
+   * pending row carries the picks its send holds (#7614). Lets a reader draw
+   * each as the set's chip under its name now, after a rename. Absent on a
+   * message that reached none, or sent before picks, which chips by name.
+   */
+  role_picks?: readonly MentionRolePick[];
   /**
    * Who the body mentions, plus a reply's quoted author, as the API resolved
    * it (`users.id`). The one
@@ -824,6 +834,7 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
     ...attachmentPhotosField(row.metadata),
     ...attachmentVideosField(row.metadata),
     ...gifField(row.metadata),
+    ...rolePicksField(row.metadata),
     mentions: mentionIds(row.mentions),
     thread_root_id: row.thread_root_id ?? null,
     thread: threadSummaryOf(row),
@@ -890,6 +901,7 @@ export function toRawRow(message: ChatMessage): RawChatMessage {
         ? { attachment_videos: message.attachment_videos }
         : {}),
       ...(message.gif ? { gif: message.gif } : {}),
+      ...(message.role_picks?.length ? { role_picks: message.role_picks } : {}),
     },
     is_pinned: message.is_pinned,
     pinned_at: message.pinned_at,
@@ -1152,6 +1164,20 @@ function gifField(metadata: unknown): { gif?: MessageGif } {
 }
 
 /**
+ * `metadata.role_picks` (#7612) read defensively (`readRolePicks`), as a
+ * spreadable field: absent when the row saved none.
+ */
+function rolePicksField(metadata: unknown): {
+  role_picks?: readonly MentionRolePick[];
+} {
+  if (!metadata || typeof metadata !== "object") return {};
+  const picks = readRolePicks(
+    (metadata as Record<string, unknown>)["role_picks"],
+  );
+  return picks.length > 0 ? { role_picks: picks } : {};
+}
+
+/**
  * `mentions` defensively: only an array of strings counts. A missing column
  * (an older cached row, a masked one) is no mentions, not an error.
  */
@@ -1173,6 +1199,8 @@ export function optimisticMessage(args: {
   attachmentCount?: number;
   /** The GIF this send is, drawn at once from the picker's own result. */
   gif?: MessageGif | null;
+  /** The roles the send's `@` picks hold (#7614), so its chips draw at once. */
+  rolePicks?: readonly MentionRolePick[] | null;
 }): ChatMessage {
   return {
     id: args.clientMessageId,
@@ -1191,6 +1219,7 @@ export function optimisticMessage(args: {
     // completely blank bubble to its own sender, for as long as it is queued.
     attachment_count: args.attachmentCount ?? 0,
     ...(args.gif ? { gif: args.gif } : {}),
+    ...(args.rolePicks?.length ? { role_picks: [...args.rolePicks] } : {}),
     mentions: [],
     kind: args.kind ?? "text",
     payload: args.payload ?? null,

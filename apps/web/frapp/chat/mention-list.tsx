@@ -33,6 +33,7 @@ import {
   peopleCountLabel,
   recordPickLabel,
   reservedMentionName,
+  roleColorOrNull,
   rolePickFor,
   rolePicksIn,
   withMentionPick,
@@ -93,8 +94,12 @@ export interface MentionRoleRow {
   group_kind?: string | null;
   /** How many members the mention reaches, here (#6744, #6765). */
   member_count?: number | null;
-  /** The colour its row wears (#6744, #7614); null for `@everyone`. */
-  hue?: string | null;
+  /**
+   * The role's stored colour (`MentionRoleDto.color`): its row's glyph
+   * wears it where it paints readably (`roleColorOrNull`), as its chip in a
+   * message does (#7614), else none.
+   */
+  color?: string | null;
 }
 
 /** A person as the list offers them: a subset of the roster's row. */
@@ -389,6 +394,25 @@ export function useMentionList({
      * stands whole, as its record's token (`withRecordPicksApplied`).
      */
     bodyFor: (content: string) => withRecordPicksApplied(content, scopeTasks),
+    /** This scope's picks as they stand, for `restorePicks` to put back. */
+    heldPicks: (): DraftPicks => ({
+      people: scopePeople,
+      links: scopeTasks,
+      roles: scopeRoles,
+    }),
+    /**
+     * Puts picks back with the words they were in: a Send later that
+     * failed restores the box it cleared (#6844, #7614).
+     */
+    restorePicks: (held: DraftPicks) => {
+      if (kept) {
+        kept.change(held);
+        return;
+      }
+      setPicks((was) => ({ ...was, [scope]: [...held.people] }));
+      setTaskPicks((was) => ({ ...was, [scope]: [...held.links] }));
+      setRolePicks((was) => ({ ...was, [scope]: [...(held.roles ?? [])] }));
+    },
     /** After a send or a save: this scope's picks are spent. */
     clearPicks: () => {
       if (kept) {
@@ -596,14 +620,15 @@ function MentionRowBody({
       typeof role.member_count === "number"
         ? peopleCountLabel(role.member_count)
         : mentionRoleHint(role.name, role.kind, role.group_kind);
+    const paint = roleColorOrNull(role.color);
     return (
       <>
         <span
           aria-hidden="true"
           className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon-small"
-          // The role's colour (#7614), which the API keeps readable; the
-          // name beside it says which role either way.
-          style={role.hue ? { color: role.hue } : undefined}
+          // The role's colour by its chip's rule (#7614), so the row and
+          // the chip it writes agree; the name says which role either way.
+          style={paint ? { color: paint } : undefined}
         >
           <Users />
         </span>

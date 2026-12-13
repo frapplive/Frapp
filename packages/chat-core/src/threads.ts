@@ -362,6 +362,7 @@ export async function sendThreadReply(
       senderId: args.senderId,
       content: args.content,
       gif: args.gif ?? null,
+      rolePicks: args.rolePicks ?? null,
     }),
     thread_root_id: args.rootId,
   };

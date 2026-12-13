@@ -12,6 +12,7 @@ import {
   mentionRoleHint,
   peopleCountLabel,
   reservedMentionName,
+  roleColorOrNull,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
@@ -158,14 +159,14 @@ function RowBody({
       typeof role.member_count === "number"
         ? peopleCountLabel(role.member_count)
         : mentionRoleHint(role.name, role.kind, role.group_kind);
-    // The role's colour (#7614), which the API keeps readable; the name
-    // beside it says which role either way.
+    // The role's colour by its chip's rule (#7614), so the row and the
+    // chip it writes agree; the name says which role either way.
     return (
       <Line
         symbol="people"
         name={role.name}
         trailing={reach}
-        tint={role.hue ?? undefined}
+        tint={roleColorOrNull(role.color) ?? undefined}
       />
     );
   }

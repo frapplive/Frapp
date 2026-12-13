@@ -67,7 +67,6 @@ vi.mock("./forward-picker", () => ({ ForwardPicker: () => null }));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
-  useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
@@ -82,6 +81,8 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     ...gates,
+    // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+    useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({
       data: state.chapter,

@@ -197,6 +197,8 @@ const askWire = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+  useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
   // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
   useAskPostStage: () => ({
     turnId: null,
@@ -397,7 +399,6 @@ vi.mock("./composer-mentions", () => ({
 // covers them.
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
-  useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
 }));
 vi.mock("./composer", () => ({
   // Kept so a test can play the composer: what the conversation does with

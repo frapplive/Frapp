@@ -122,6 +122,7 @@ export * from "./rush-move";
 export * from "./rush-pipeline";
 export * from "./rush-work";
 export * from "./scheduled-message-times";
+export * from "./composer-send-later";
 export * from "./search-analytics";
 export * from "./semester-draft";
 export * from "./service-entry-card";

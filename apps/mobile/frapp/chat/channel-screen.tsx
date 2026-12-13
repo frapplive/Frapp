@@ -41,6 +41,7 @@ import {
   useMemberDisplayNames,
   useMyPermissions,
   useViewerUserId,
+  useComposerSendLater,
 } from "@repo/hooks";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
@@ -96,7 +97,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
-import { ScheduledLine, useComposerSendLater } from "./scheduled";
+import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";

@@ -1,6 +1,8 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { attachmentRequestBody } from "@repo/chat-core/adapters";
+import type { ComposerSendLater } from "./composer-send-later";
 import type { MentionRolePick } from "@repo/validation";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
@@ -115,6 +117,37 @@ export function useScheduleMessage() {
     },
     onSettled: invalidate,
   });
+}
+
+/**
+ * Send later for a conversation's composer, or with `threadRootId` a
+ * thread's reply box (#5005): the message, its files, its reply and its `@`
+ * picks, scheduled for the time picked (`useScheduleMessage`).
+ */
+export function useComposerSendLater(
+  channelId: string,
+  offline: boolean,
+  threadRootId: string | null = null,
+): ComposerSendLater {
+  const { mutateAsync } = useScheduleMessage();
+  return useMemo(
+    () => ({
+      offline,
+      schedule: async (send) => {
+        await mutateAsync({
+          channelId,
+          content: send.text,
+          sendAt: send.at,
+          mentionPicks: send.mentionPicks,
+          rolePicks: send.rolePicks,
+          attachments: send.attachments.map(attachmentRequestBody),
+          replyToId: send.replyToId,
+          threadRootId,
+        });
+      },
+    }),
+    [channelId, mutateAsync, offline, threadRootId],
+  );
 }
 
 export interface UpdateScheduledMessageVariables {

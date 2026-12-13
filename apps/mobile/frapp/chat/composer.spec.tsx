@@ -193,7 +193,9 @@ import {
   size,
 } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Composer, type ComposerSendLater } from "./composer";
+import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { Composer } from "./composer";
 import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
@@ -2264,6 +2266,79 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     expect(schedule).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(SCHEDULE_COPY.offline);
     expect(field().props.value).toBe("On my way");
+  });
+
+  const uploaded = (key: string) => ({
+    ...photo(key),
+    attachment: {
+      storagePath: `chat/c1/${key}.jpg`,
+      filename: `${key}.jpg`,
+      contentType: "image/jpeg",
+    },
+  });
+  /** A schedule that answers when the test says. */
+  const heldSchedule = () => {
+    const settle: { ok: () => void; fail: (error: Error) => void } = {
+      ok: () => undefined,
+      fail: () => undefined,
+    };
+    const schedule = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          settle.ok = resolve;
+          settle.fail = reject;
+        }),
+    );
+    return { schedule, settle };
+  };
+
+  it("says a photo that didn't upload in today's words, apart from one still going up", async () => {
+    const schedule = vi.fn(async () => undefined);
+    await draw(
+      "On my way",
+      { offline: false, schedule },
+      { attach: attachOf({ photos: [photo("p1", "failed")] }) },
+    );
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(
+      "A photo didn't upload. Tap it to try again, or remove it.",
+    );
+  });
+
+  it("holds Send while it is out, keeps the photos in the tray until it is scheduled, then lets them go", async () => {
+    const { schedule, settle } = heldSchedule();
+    const attach = attachOf({ photos: [uploaded("p1")] });
+    await draw("On my way", { offline: false, schedule }, { attach });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [expect.objectContaining({ filename: "p1.jpg" })],
+      }),
+    );
+    expect(field().props.value).toBe("");
+    // The photo still waits, so Send waits too: it can't go twice.
+    expect(sendButton().props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
+    expect(attach.removePhoto).not.toHaveBeenCalled();
+    await act(async () => settle.ok());
+    expect(attach.removePhoto).toHaveBeenCalledWith("p1");
+  });
+
+  it("says a failure that lands after the composer has gone in a toast, with the words", async () => {
+    const { schedule, settle } = heldSchedule();
+    await draw("On my way", { offline: false, schedule });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    act(() => tree?.unmount());
+    tree = undefined;
+    await act(async () => settle.fail(new Error("refused")));
+    expect(state.toasts).toEqual([
+      SCHEDULE_COPY.notScheduled(errorCopy(new Error("refused")), "On my way"),
+    ]);
   });
 
   it("puts the words back when the schedule fails, and says it didn't go", async () => {

@@ -365,10 +365,48 @@ export function withMentionPick(
   held: readonly MentionPick[],
   pick: MentionPick,
 ): MentionPick[] {
+  return withLabelPick(held, pick);
+}
+
+/**
+ * The one rule behind {@link withMentionPick} and {@link withRolePick}: a
+ * pick of a label replaces the one held, newest first, up to
+ * {@link MAX_MENTION_PICKS}.
+ */
+function withLabelPick<T extends { label: string }>(
+  held: readonly T[],
+  pick: T,
+): T[] {
   return [pick, ...held.filter((kept) => kept.label !== pick.label)].slice(
     0,
     MAX_MENTION_PICKS,
   );
+}
+
+/**
+ * The one rule behind {@link mentionPicksIn} and {@link rolePicksIn}: each
+ * pick whose label `content` still writes as a whole `@` token, the first
+ * for a label winning, at most {@link MAX_MENTION_PICKS}, each copied by
+ * `copy` so nothing but the pick's own fields goes out.
+ */
+function labelPicksIn<T extends { label: string }>(
+  content: string,
+  picks: readonly T[],
+  copy: (pick: T) => T,
+): T[] {
+  const written = labelsWrittenIn(
+    content,
+    picks.map((pick) => pick.label),
+  );
+  const seen = new Set<string>();
+  const kept: T[] = [];
+  for (const pick of picks) {
+    if (kept.length >= MAX_MENTION_PICKS) break;
+    if (!written.has(pick.label) || seen.has(pick.label)) continue;
+    seen.add(pick.label);
+    kept.push(copy(pick));
+  }
+  return kept;
 }
 
 /** A pick's label as a spaced name, or `null` when it has no space or can't be one. */
@@ -396,20 +434,10 @@ export function mentionPicksIn(
   content: string,
   picks: readonly MentionPick[],
 ): MentionPick[] {
-  const written = labelsWrittenIn(
-    content,
-    picks.map((pick) => pick.label),
-  );
-  const seen = new Set<string>();
-  const kept: MentionPick[] = [];
-  for (const pick of picks) {
-    if (kept.length >= MAX_MENTION_PICKS) break;
-    if (!written.has(pick.label)) continue;
-    if (seen.has(pick.label)) continue;
-    seen.add(pick.label);
-    kept.push({ user_id: pick.user_id, label: pick.label });
-  }
-  return kept;
+  return labelPicksIn(content, picks, (pick) => ({
+    user_id: pick.user_id,
+    label: pick.label,
+  }));
 }
 
 /** Which of `labels` `content` still writes as a whole `@` token. */
@@ -604,10 +632,7 @@ export function withRolePick(
   held: readonly MentionRolePick[],
   pick: MentionRolePick,
 ): MentionRolePick[] {
-  return [pick, ...held.filter((kept) => kept.label !== pick.label)].slice(
-    0,
-    MAX_MENTION_PICKS,
-  );
+  return withLabelPick(held, pick);
 }
 
 /**
@@ -621,19 +646,11 @@ export function rolePicksIn(
   content: string,
   picks: readonly MentionRolePick[],
 ): MentionRolePick[] {
-  const written = labelsWrittenIn(
-    content,
-    picks.map((pick) => pick.label),
-  );
-  const seen = new Set<string>();
-  const kept: MentionRolePick[] = [];
-  for (const pick of picks) {
-    if (kept.length >= MAX_MENTION_PICKS) break;
-    if (!written.has(pick.label) || seen.has(pick.label)) continue;
-    seen.add(pick.label);
-    kept.push({ kind: pick.kind, id: pick.id, label: pick.label });
-  }
-  return kept;
+  return labelPicksIn(content, picks, (pick) => ({
+    kind: pick.kind,
+    id: pick.id,
+    label: pick.label,
+  }));
 }
 
 /** A message's resolve: who it pings, and the sets it reached by name. */

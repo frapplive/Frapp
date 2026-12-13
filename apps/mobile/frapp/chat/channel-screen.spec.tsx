@@ -113,7 +113,6 @@ vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
 // Send later's line and hook read the scheduled list (their own spec).
 vi.mock("./scheduled", () => ({
   ScheduledLine: () => null,
-  useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
 }));
 vi.mock("../ask/ask-in-channel", () => ({
   useChannelAsk: () => ({
@@ -158,6 +157,8 @@ vi.mock("@repo/hooks", async () => {
     );
   return {
     ASK_TURNS_ABOVE_ALL: "",
+    // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+    useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
     useAskPostStage: () => ({
       turnId: null,

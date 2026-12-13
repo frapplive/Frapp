@@ -8,7 +8,6 @@ import {
   type TextInput,
   View,
 } from "react-native";
-import { attachmentRequestBody } from "@repo/chat-core/adapters";
 import {
   formatScheduledFor,
   SCHEDULE_COPY,
@@ -22,7 +21,6 @@ import {
   useDeleteScheduledMessage,
   useRecordMentionLabelFor,
   useScheduledMessages,
-  useScheduleMessage,
   useSendScheduledMessageNow,
   useUpdateScheduledMessage,
   type ScheduledMessage,
@@ -40,43 +38,10 @@ import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import type { ComposerSendLater } from "./composer";
 import { useComposerMentions } from "./composer-mentions";
 import { MentionList } from "./mention-list";
 import { sendLaterStyles } from "./send-later";
 import { useMentionList } from "./use-mention-list";
-
-/**
- * Send later for a conversation's composer, or with `threadRootId` a
- * thread's reply box (#5005): the message, its photos, its reply and its
- * `@` picks, scheduled for the time picked (`useScheduleMessage`). Web's
- * `useComposerSendLater`.
- */
-export function useComposerSendLater(
-  channelId: string,
-  offline: boolean,
-  threadRootId: string | null = null,
-): ComposerSendLater {
-  const { mutateAsync } = useScheduleMessage();
-  return useMemo(
-    () => ({
-      offline,
-      schedule: async (send) => {
-        await mutateAsync({
-          channelId,
-          content: send.text,
-          sendAt: send.at,
-          mentionPicks: send.mentionPicks,
-          rolePicks: send.rolePicks,
-          attachments: send.attachments.map(attachmentRequestBody),
-          replyToId: send.replyToId,
-          threadRootId,
-        });
-      },
-    }),
-    [channelId, mutateAsync, offline, threadRootId],
-  );
-}
 
 /** Which of the line's sheets is open, and for which message. */
 type Step =

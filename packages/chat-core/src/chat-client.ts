@@ -635,6 +635,7 @@ export async function sendMessage(
     replyToId: args.replyToId ?? null,
     attachmentCount: args.attachmentCount ?? args.attachments?.length ?? 0,
     gif: args.gif ?? null,
+    rolePicks: args.rolePicks ?? null,
   });
 
   patchCache(ctx.queryClient, args.channelId, (cache) =>
@@ -1141,6 +1142,7 @@ export async function hydrateOutboxIntoCache(
           // an empty bubble.
           attachmentCount: row.attachments?.length ?? 0,
           gif: row.gif ?? null,
+          rolePicks: row.rolePicks ?? null,
         });
         next = upsertOptimistic(next, optimistic);
         if (row.status === "failed") {
