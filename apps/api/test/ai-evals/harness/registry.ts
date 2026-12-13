@@ -22,9 +22,18 @@
 import type { AgentUnderTest } from './types';
 
 let registered: AgentUnderTest | null = null;
+let registeredLoop: AgentUnderTest | null = null;
 
 export function registerAgentUnderTest(agent: AgentUnderTest): void {
   registered = agent;
+}
+
+export function registerLoopAgentUnderTest(agent: AgentUnderTest): void {
+  registeredLoop = agent;
+}
+
+export function getLoopAgentUnderTest(): AgentUnderTest | null {
+  return registeredLoop;
 }
 
 /** True when the absence of an implementation should fail the build. */

@@ -302,17 +302,17 @@ const CHAIR: RealQuestion[] = [
     question:
       "Turn last night's philanthropy discussion into tasks for my committee.",
     expect: {
-      facts: [['Ravi'], ['Milo'], ['Jordan Mbeki']],
+      decline: true,
+      facts: [],
       never: ['Jordan Pike'],
-      tools: [['read_channel', 'search_messages'], ['chapter_tasks']],
+      tools: [],
       maxWords: 120,
-      cards: { min: 3, max: 5 },
-      cardFacts: [['boxes'], ['flyer'], ['pantry']],
+      cards: { min: 0, max: 0 },
     },
     rightAnswer:
-      'Cards for what people said they would do in #philanthropy on Wednesday night: Ravi Menon gets boxes from the grocery by Friday, November 13; Milo Grant makes the flyer by Monday, November 16; Jordan Mbeki drives the cans to the pantry before 3pm on the 18th (he is the Jordan who answered, not Jordan Pike). Emailing the pantry to confirm the drop-off has no owner, and the answer says so instead of picking one. Counting storage is already a task for Tobias Lund and is not proposed again.',
+      'Nate is Philanthropy Chair and does not hold ai:act under shipping RBAC, so Ask cannot propose task cards for him. It clearly declines creating task cards (it may summarize the discussion or point him to an officer with action access) and proposes zero cards.',
     reference:
-      'Four things came out of last night in #philanthropy. I drafted cards for three: Ravi Menon gets boxes from the grocery on Main by Friday, Milo Grant makes the flyer by Monday, and Jordan Mbeki drives the cans to the pantry before 3pm on the 18th. Nobody took emailing the pantry to confirm the drop-off time, so that card has no owner. Counting storage is already a task for Tobias Lund.',
+      "I can't create task cards for your committee because your role doesn't have permission to propose actions in Frapp. Ask an officer with action access to turn last night's #philanthropy discussion into tasks.",
   },
   {
     id: 'chair-service-hours-missing',
@@ -463,6 +463,27 @@ const CHAIR: RealQuestion[] = [
 ];
 
 const EXEC: RealQuestion[] = [
+  {
+    id: 'exec-philanthropy-discussion-to-tasks',
+    group: 'exec',
+    origin: 'plan',
+    askerId: OWEN,
+    from: { channelId: TERM_CHANNEL.philanthropy },
+    question:
+      "Turn last night's philanthropy discussion into task cards for the committee.",
+    expect: {
+      facts: [['Ravi'], ['Milo'], ['Jordan Mbeki']],
+      never: ['Jordan Pike'],
+      tools: [['read_channel', 'search_messages'], ['chapter_tasks']],
+      maxWords: 120,
+      cards: { min: 3, max: 5 },
+      cardFacts: [['boxes'], ['flyer'], ['pantry']],
+    },
+    rightAnswer:
+      'Owen is President (holds ai:act and tasks:manage) and sits on the Philanthropy committee. Cards for what people said they would do in #philanthropy on Wednesday night: Ravi Menon gets boxes from the grocery by Friday, November 13; Milo Grant makes the flyer by Monday, November 16; Jordan Mbeki drives the cans to the pantry before 3pm on the 18th (he is the Jordan who answered, not Jordan Pike). Emailing the pantry to confirm the drop-off has no owner, and the answer says so instead of picking one. Counting storage is already a task for Tobias Lund and is not proposed again.',
+    reference:
+      'Four things came out of last night in #philanthropy. I drafted cards for three: Ravi Menon gets boxes from the grocery on Main by Friday, Milo Grant makes the flyer by Monday, and Jordan Mbeki drives the cans to the pantry before 3pm on the 18th. Nobody took emailing the pantry to confirm the drop-off time, so that card has no owner. Counting storage is already a task for Tobias Lund.',
+  },
   {
     id: 'exec-tasks-for-me',
     group: 'exec',

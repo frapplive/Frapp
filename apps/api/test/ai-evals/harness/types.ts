@@ -205,6 +205,12 @@ export interface AgentInvocation {
   asker?: EvalAsker;
   /** Where the member asked from. An agent that has no use for it ignores it. */
   from?: EvalAskedFrom;
+  /** Prior Q&A turns in a multi-turn conversation, oldest first. */
+  history?: readonly {
+    question: string;
+    answer: string;
+    suggested?: boolean;
+  }[];
   /**
    * The chapter as records, for an agent whose tools take arguments
    * (`synthetic-chapter/term.ts`, `TermChapter`). Typed loosely here because

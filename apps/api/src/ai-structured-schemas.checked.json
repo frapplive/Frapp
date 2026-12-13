@@ -18,5 +18,39 @@
     "NudgeOutputSchema": "c2d033de775d9e26",
     "ReviewedMinutesSchema": "76216ff3c7ed3da4",
     "TaskExtensionReasonOutputSchema": "2cd85d39ded99cbc"
+  },
+  "agentModels": [
+    "claude-sonnet-5-5"
+  ],
+  "toolFingerprints": {
+    "attendance_summary": "4dbeee857530b98a",
+    "chapter_roles": "68b9701ae2b25619",
+    "chapter_tasks": "1e7b36ad90f9ec9c",
+    "create_event": "004196ce809ccde4",
+    "create_task": "4989006bcce0c564",
+    "event_attendance": "a7c6b8792098805e",
+    "events": "830ff5e36526b09e",
+    "find_backwork": "70ba86d9923f642a",
+    "find_documents": "5f0757cffd9d93f0",
+    "find_member": "61c17a72fc62bd3d",
+    "give_points": "a90c1da7eb261b7a",
+    "list_channels": "3ff660b0fe08d4ad",
+    "list_meetings": "b52bb934c1d8acef",
+    "member_contact": "523498ef10425c2b",
+    "my_attendance": "dde90313f150fa5a",
+    "my_dues": "3e1d6446da8636c3",
+    "my_hours": "ff752bdb87516896",
+    "my_points": "0585ada1ddd08cff",
+    "my_standing": "5cff0b26a19d8139",
+    "my_tasks": "ee407797575b6b98",
+    "open_event": "4308dd6101b4f5b8",
+    "points_standings": "be7e1828b45a4dd5",
+    "read_channel": "8e0333b62bdb8cc0",
+    "read_document": "83ca3bd3d8795071",
+    "read_minutes": "6c1440ad912cdc52",
+    "roster": "79430b44e8f06a6a",
+    "search_messages": "e91b79168974e090",
+    "search_records": "8863ed2533230352",
+    "service_hours": "dad574db707f981b"
   }
 }

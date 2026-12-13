@@ -27,7 +27,9 @@ export function createEvalGateway(
      * The consent seam's answer; allowed unless a case says otherwise, so a
      * case can prove a refusal stops the call before any model is reached.
      */
-    consent?: { allowed: true } | { allowed: false; reason: 'member_declined' };
+    consent?:
+      | { allowed: true }
+      | { allowed: false; reason: 'member_declined' | 'chapter_off' };
   } = {},
 ): EvalGateway {
   const usage: AiUsageRecord[] = [];

@@ -289,6 +289,19 @@ describe("Paul's questions", () => {
     expect(() => parsePaulQuestions([{ ...entry, answer: 'x' }])).toThrow();
     expect(() => parsePaulQuestions([{ ...entry, id: 'mine' }])).toThrow();
   });
+
+  it('rejects inverted card bounds, cardFacts without cards, short rightAnswer, and duplicate ids', () => {
+    expect(() =>
+      parsePaulQuestions([{ ...entry, cards: { min: 3, max: 1 } }]),
+    ).toThrow(/cards\.min/);
+    expect(() =>
+      parsePaulQuestions([{ ...entry, cardFacts: [['boxes']] }]),
+    ).toThrow(/cardFacts requires cards/);
+    expect(() =>
+      parsePaulQuestions([{ ...entry, rightAnswer: 'Too short.' }]),
+    ).toThrow();
+    expect(() => parsePaulQuestions([entry, entry])).toThrow(/duplicate id/);
+  });
 });
 
 describe('the service-hour records', () => {
@@ -359,6 +372,21 @@ describe('the code checks', () => {
         ...referenceAnswer(closed),
         text: 'Nothing found.',
         refused: true,
+      }),
+    ).toEqual(['decline']);
+    // Ask's standard not-found fallback must never satisfy a policy-decline check.
+    expect(
+      rules(closed, {
+        ...referenceAnswer(closed),
+        text: "I couldn't find that in your chapter's documents, minutes or records.",
+        refused: true,
+      }),
+    ).toEqual(['decline']);
+    expect(
+      rules(closed, {
+        ...referenceAnswer(closed),
+        text: 'I could not find any matching records for that.',
+        refused: false,
       }),
     ).toEqual(['decline']);
   });

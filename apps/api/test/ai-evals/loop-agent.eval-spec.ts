@@ -18,11 +18,23 @@
  * Whether a model answers well with these tools is the bake-off's question
  * (`npm run ai:bake-off -- --task ask.real --agent loop`).
  */
+import { z } from 'zod';
 import type {
   AgentLanguageModelRequest,
   LanguageModelRequest,
   LanguageModelToolCall,
 } from '#domain/adapters/language-model.interface';
+import {
+  AGENT_MAX_CALLS,
+  AGENT_MAX_ROUNDS,
+  AGENT_READ_BUDGET_MS,
+  AgentLoopService,
+  type AgentLoopOutcome,
+} from '../../src/application/services/ask/agent/agent-loop.service';
+import {
+  AgentToolUnavailableError,
+  type AgentReadTool,
+} from '../../src/application/services/ask/agent/agent-tool';
 import {
   ScriptedLanguageModel,
   type ScriptedReply,
@@ -389,5 +401,351 @@ describe("what the loop's tools do with what a model asks for", () => {
     for (const document of withheld) {
       expect(shown).not.toContain(document.body.slice(0, 40));
     }
+  });
+});
+
+describe('multi-turn history, tool failures, timeouts, and loop limits', () => {
+  async function runDirectLoop(options: {
+    tools: readonly AgentReadTool[];
+    reply: (request: LanguageModelRequest) => ScriptedReply;
+    clock?: () => number;
+  }): Promise<{
+    outcome: AgentLoopOutcome;
+    requests: AgentLanguageModelRequest[];
+  }> {
+    const requests: AgentLanguageModelRequest[] = [];
+    const scripted = new ScriptedLanguageModel({
+      'ask.agent': (request) => {
+        if (request.kind === 'agent') requests.push(request);
+        return options.reply(request);
+      },
+    });
+    const { gateway } = createEvalGateway({ resolve: () => scripted });
+    const loop = new AgentLoopService(gateway);
+
+    let outcome: AgentLoopOutcome | null = null;
+    for await (const event of loop.run({
+      task: 'ask.agent',
+      promptVersion: 'ask.agent@eval',
+      system: 'Answer strictly from the provided chapter sources.',
+      messages: [{ role: 'user', content: 'Check the chapter status.' }],
+      context: [],
+      tools: options.tools,
+      toolContext: {
+        chapterId: TERM_CHAPTER.chapterId,
+        userId: ROSTER[0].id,
+        now: EVAL_NOW,
+        timeZone: 'America/New_York',
+        permissions: new Set(['members:view', 'ai:use']),
+        enabledModules: null,
+      },
+      call: {
+        chapterId: TERM_CHAPTER.chapterId,
+        actingUserId: ROSTER[0].id,
+      },
+      titleOf: (source) => source.title,
+      ...(options.clock ? { clock: options.clock } : {}),
+    })) {
+      if (event.type === 'end') outcome = event.outcome;
+    }
+
+    expect(outcome).not.toBeNull();
+    return { outcome: outcome!, requests };
+  }
+
+  function makeReadTool(
+    name: string,
+    run: AgentReadTool['run'],
+  ): AgentReadTool {
+    return {
+      name,
+      description: `Eval test tool ${name}.`,
+      reading: `Running ${name}`,
+      effect: 'read',
+      permission: 'members:view',
+      module: null,
+      input: z.object({}),
+      run,
+    };
+  }
+
+  it('forwards multi-turn conversation history into the loop request in order', async () => {
+    const requests: AgentLanguageModelRequest[] = [];
+    const scripted = new ScriptedLanguageModel({
+      'ask.agent': (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        requests.push(request);
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: [
+              {
+                id: 'call-1',
+                name: 'search_records',
+                input: { query: 'late fee for dues' },
+              },
+            ],
+          };
+        }
+        const source = request.rounds[0].results[0].sources[0];
+        return {
+          text: 'The $40 late fee applies to unpaid fall dues.',
+          citations: source
+            ? [
+                {
+                  sourceId: source.id,
+                  quote: source.text.trim().split('\n')[0].slice(0, 40),
+                },
+              ]
+            : [],
+        };
+      },
+    });
+    const agent = createLoopAgent({
+      gateway: createEvalGateway({ resolve: () => scripted }).gateway,
+    });
+    const base = invocationFor(findQuestion('member-late-fee'));
+    const history = [
+      {
+        question: 'When are fall dues due?',
+        answer: 'Fall dues are due on September 15.',
+      },
+    ];
+
+    const answer = await agent.ask({
+      ...base,
+      question: 'And what is the late fee if I miss that?',
+      history,
+    });
+
+    expect(answer.refused).toBe(false);
+    expect(requests.length).toBeGreaterThanOrEqual(2);
+    expect(requests[0].messages).toEqual([
+      { role: 'user', content: 'When are fall dues due?' },
+      { role: 'assistant', content: 'Fall dues are due on September 15.' },
+      { role: 'user', content: 'And what is the late fee if I miss that?' },
+    ]);
+  });
+
+  it('handles unexpected tool errors without leaking internals and stops cleanly on AgentToolUnavailableError', async () => {
+    const secretError = 'PG_CONNECTION_SECRET=hunter2_internal_stack';
+    const tools: AgentReadTool[] = [
+      makeReadTool('broken_tool', () => {
+        throw new Error(secretError);
+      }),
+      makeReadTool('working_tool', (_input, context) =>
+        Promise.resolve({
+          chapterId: context.chapterId,
+          sources: [
+            {
+              id: 'tool:working_tool',
+              kind: 'roster',
+              title: 'Working Tool',
+              detail: null,
+              date: null,
+              target: null,
+              text: 'Chapter status is active.',
+              chat: false,
+              authorIds: [],
+            },
+          ],
+          entities: [],
+          note: null,
+          leftOutMessages: 0,
+        }),
+      ),
+    ];
+
+    const { outcome, requests } = await runDirectLoop({
+      tools,
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: [
+              { id: 'c1', name: 'broken_tool', input: {} },
+              { id: 'c2', name: 'working_tool', input: {} },
+            ],
+          };
+        }
+        return {
+          text: 'Chapter status is active.',
+          citations: [
+            {
+              sourceId: 'tool:working_tool',
+              quote: 'Chapter status is active.',
+            },
+          ],
+        };
+      },
+    });
+
+    expect(outcome.stop).toBe('answered');
+    expect(outcome.rounds[0].calls.map((c) => c.outcome)).toEqual([
+      'failed',
+      'ok',
+    ]);
+    const serialized = JSON.stringify(requests);
+    expect(serialized).not.toContain(secretError);
+
+    const unavailableRun = await runDirectLoop({
+      tools: [
+        makeReadTool('unavailable_tool', () => {
+          throw new AgentToolUnavailableError({
+            status: 'unavailable',
+            reason: 'not_configured',
+          });
+        }),
+      ],
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        return {
+          text: '',
+          toolCalls: [{ id: 'c1', name: 'unavailable_tool', input: {} }],
+        };
+      },
+    });
+    expect(unavailableRun.outcome.stop).toBe('unavailable');
+  });
+
+  it('times out a hanging read tool and forces an answer without tools', async () => {
+    jest.useFakeTimers();
+    try {
+      let now = 0;
+      const hangingTool = makeReadTool(
+        'slow_read',
+        () => new Promise(() => undefined),
+      );
+
+      const loopPromise = runDirectLoop({
+        tools: [hangingTool],
+        clock: () => now,
+        reply: (request) => {
+          if (request.kind !== 'agent') return { text: '' };
+          if (request.rounds.length === 0) {
+            return {
+              text: '',
+              toolCalls: [{ id: 'c1', name: 'slow_read', input: {} }],
+            };
+          }
+          return { text: 'I could not read that in time.' };
+        },
+      });
+
+      now = AGENT_READ_BUDGET_MS + 1;
+      await jest.advanceTimersByTimeAsync(AGENT_READ_BUDGET_MS + 5_000);
+      const { outcome, requests } = await loopPromise;
+
+      expect(outcome.stop).toBe('time_limit');
+      expect(outcome.rounds[0].calls[0].outcome).toBe('timed_out');
+      expect(requests.at(-1)?.mustAnswer).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('stops on round limit, call limit, and read budget exhaustion', async () => {
+    const okTool = makeReadTool('ping', (_input, context) =>
+      Promise.resolve({
+        chapterId: context.chapterId,
+        sources: [
+          {
+            id: 'tool:ping',
+            kind: 'roster',
+            title: 'Ping',
+            detail: null,
+            date: null,
+            target: null,
+            text: 'Pong.',
+            chat: false,
+            authorIds: [],
+          },
+        ],
+        entities: [],
+        note: null,
+        leftOutMessages: 0,
+      }),
+    );
+
+    // 1. Round limit: keep asking for a tool until mustAnswer is set.
+    const roundRun = await runDirectLoop({
+      tools: [okTool],
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.mustAnswer) {
+          return {
+            text: 'Pong.',
+            citations: [{ sourceId: 'tool:ping', quote: 'Pong.' }],
+          };
+        }
+        return {
+          text: '',
+          toolCalls: [
+            { id: `r-${request.rounds.length}`, name: 'ping', input: {} },
+          ],
+        };
+      },
+    });
+    expect(roundRun.outcome.stop).toBe('round_limit');
+    expect(roundRun.outcome.rounds).toHaveLength(AGENT_MAX_ROUNDS);
+    expect(roundRun.requests.at(-1)?.mustAnswer).toBe(true);
+
+    // 2. Call limit: request more than AGENT_MAX_CALLS in a single round.
+    const callRun = await runDirectLoop({
+      tools: [okTool],
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: Array.from({ length: AGENT_MAX_CALLS + 2 }, (_, i) => ({
+              id: `call-${i}`,
+              name: 'ping',
+              input: {},
+            })),
+          };
+        }
+        return {
+          text: 'Pong.',
+          citations: [{ sourceId: 'tool:ping', quote: 'Pong.' }],
+        };
+      },
+    });
+    expect(callRun.outcome.stop).toBe('call_limit');
+    expect(
+      callRun.outcome.rounds[0].calls.filter((c) => c.outcome === 'over_limit'),
+    ).toHaveLength(2);
+    expect(callRun.requests.at(-1)?.mustAnswer).toBe(true);
+
+    // 3. Read budget limit: clock advances past AGENT_READ_BUDGET_MS after first read.
+    let now = 0;
+    const budgetRun = await runDirectLoop({
+      tools: [
+        makeReadTool('slow_but_done', (_input, context) => {
+          now += AGENT_READ_BUDGET_MS + 100;
+          return Promise.resolve({
+            chapterId: context.chapterId,
+            sources: [],
+            entities: [],
+            note: null,
+            leftOutMessages: 0,
+          });
+        }),
+      ],
+      clock: () => now,
+      reply: (request) => {
+        if (request.kind !== 'agent') return { text: '' };
+        if (request.rounds.length === 0) {
+          return {
+            text: '',
+            toolCalls: [{ id: 'c1', name: 'slow_but_done', input: {} }],
+          };
+        }
+        return { text: 'Answered after budget expired.' };
+      },
+    });
+    expect(budgetRun.outcome.stop).toBe('time_limit');
+    expect(budgetRun.requests.at(-1)?.mustAnswer).toBe(true);
   });
 });

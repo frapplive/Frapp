@@ -11,6 +11,7 @@ import {
   type LanguageModelResult,
   type LanguageModelSource,
   type LanguageModelStreamEvent,
+  type LanguageModelTool,
   type LanguageModelToolCall,
   type LanguageModelToolResult,
   type LanguageModelUsage,
@@ -431,6 +432,35 @@ export async function providerAcceptsSchema(
       output_config: {
         format: { type: 'json_schema', schema: toProviderSchema(schema) },
       },
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) {
+      return { ok: false, said: `${error.status} ${error.message}` };
+    }
+    throw error;
+  }
+}
+
+/**
+ * Probes Anthropic with one or more `ask.agent` tool definitions (`toModelTool`)
+ * at 1 max output token to verify the provider accepts the tool input schemas.
+ */
+export async function providerAcceptsTools(
+  apiKey: string,
+  model: string,
+  tools: readonly LanguageModelTool[],
+): Promise<{ ok: true } | { ok: false; said: string }> {
+  try {
+    await new Anthropic({ apiKey }).messages.create({
+      model,
+      max_tokens: 1,
+      messages: [{ role: 'user', content: 'Reply with an empty answer.' }],
+      tools: tools.map((tool): Anthropic.Tool => ({
+        name: tool.name,
+        description: tool.description,
+        input_schema: tool.inputSchema as Anthropic.Tool.InputSchema,
+      })),
     });
     return { ok: true };
   } catch (error) {

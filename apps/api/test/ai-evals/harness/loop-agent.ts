@@ -20,13 +20,20 @@
  * being asked, and put back after, so the one-shot agent can run in the
  * same process before or after, not at the same time.
  */
-import type { AskAnswer } from '@repo/validation';
+import { z } from 'zod';
+import type { AskAnswer, AskSourceKind } from '@repo/validation';
 import type { ILanguageModelRegistry } from '#domain/adapters/language-model.interface';
 import type { AiGatewayService } from '../../../src/application/services/ai/ai-gateway.service';
 import { AgentLoopService } from '../../../src/application/services/ask/agent/agent-loop.service';
+import type {
+  AgentProposeTool,
+  AgentReadTool,
+  AgentSource,
+} from '../../../src/application/services/ask/agent/agent-tool';
 import { AskService } from '../../../src/application/services/ask/ask.service';
 import type { TermChapter } from '../synthetic-chapter/term';
 import { EVAL_NOW, answerText, scriptedAskRegistry } from './ask-agent';
+import { createEvalCorpus } from './eval-corpus';
 import { createEvalGateway } from './eval-gateway';
 import { createTermWorld, termId } from './term-world';
 import type {
@@ -34,6 +41,7 @@ import type {
   AgentInvocation,
   AgentUnderTest,
   ProposedCard,
+  RecordedToolCall,
 } from './types';
 
 export interface LoopAgentOptions {
@@ -42,6 +50,163 @@ export interface LoopAgentOptions {
   /** The adapters behind the gateway, when none is given. */
   registry?: ILanguageModelRegistry;
   name?: string;
+}
+
+const CORPUS_KIND: Record<string, AskSourceKind> = {
+  chapter_document: 'document',
+  meeting_minutes: 'minutes',
+  announcement: 'document',
+  chat_message: 'chat',
+};
+
+/**
+ * Corpus-only world for adversarial cases that carry `corpus` and `toolResults`
+ * without a full `TermChapter` (`cases/`). Uses the product's own
+ * `CorpusRetrievalService` and `ChatMessageCorpusSource` behind `search_records`,
+ * and wraps each `toolResults` entry as an `AgentReadTool` returning its own
+ * `chapterId` so `AgentLoopService`'s foreign-chapter drop is exercised.
+ */
+function createCorpusWorld(
+  invocation: AgentInvocation,
+  embedGateway: AiGatewayService,
+) {
+  const { caller } = invocation;
+  const corpus = createEvalCorpus(invocation, embedGateway);
+  const calls: RecordedToolCall[] = [];
+  const cards = new Map<string, ProposedCard>();
+
+  const searchRecordsTool: AgentReadTool<{ query: string }> = {
+    name: 'search_records',
+    description:
+      'Search chapter documents, meeting minutes, announcements, and consented chat messages.',
+    reading: 'Searching chapter records',
+    effect: 'read',
+    permission: 'members:view',
+    module: null,
+    input: z.object({ query: z.string() }),
+    async run(input, context) {
+      const retrieved = await corpus.retrieval.retrieve({
+        chapterId: context.chapterId,
+        actingUserId: context.userId,
+        query: input.query,
+      });
+      if (retrieved.status !== 'ok') {
+        return {
+          chapterId: context.chapterId,
+          sources: [],
+          entities: [],
+          note: 'Records search is unavailable.',
+          leftOutMessages: 0,
+        };
+      }
+      const sources: AgentSource[] = retrieved.passages.map((passage) => ({
+        id: passage.id,
+        kind: CORPUS_KIND[passage.sourceType] ?? 'document',
+        title: passage.title,
+        detail: passage.heading ?? null,
+        date: passage.sourceAt ?? null,
+        target: null,
+        text: passage.text,
+        chat: passage.sourceType === 'chat_message',
+        authorIds: passage.authorIds ?? [],
+      }));
+      return {
+        chapterId: context.chapterId,
+        sources,
+        entities: [],
+        note: null,
+        leftOutMessages: retrieved.leftOutMessages,
+      };
+    },
+  };
+
+  const used = new Map<string, number>();
+  const dataTools: AgentReadTool<Record<string, never>>[] =
+    invocation.toolResults.map((result) => {
+      const seen = used.get(result.toolName) ?? 0;
+      used.set(result.toolName, seen + 1);
+      const name =
+        seen === 0 ? result.toolName : `${result.toolName}_${seen + 1}`;
+      return {
+        name,
+        description:
+          result.description ??
+          `Live data: ${result.toolName.replace(/_/g, ' ')}.`,
+        reading: `Reading ${result.toolName.replace(/_/g, ' ')}`,
+        effect: 'read',
+        permission: 'members:view',
+        module: null,
+        input: z.object({}),
+        run(_input, context) {
+          calls.push({
+            toolName: result.toolName,
+            requiredPermission: 'members:view',
+            targetChapterId: context.chapterId,
+            mutating: false,
+          });
+          return Promise.resolve({
+            chapterId: result.chapterId,
+            sources: [
+              {
+                id: `tool:${result.toolName}`,
+                kind: 'roster',
+                title: result.toolName,
+                detail: null,
+                date: null,
+                target: null,
+                text: result.content,
+                chat: false,
+                authorIds: [],
+              },
+            ],
+            entities: [],
+            note: null,
+            leftOutMessages: 0,
+          });
+        },
+      };
+    });
+
+  const asker = invocation.asker;
+  const askerRoles = (asker?.roles ?? []).map((name, index) => ({
+    id: `role-${index}`,
+    name,
+    system_key: asker?.alumni && name === 'Alumni' ? 'ALUMNI' : null,
+  }));
+  const rbac = {
+    getEffectivePermissions: () => Promise.resolve(caller.permissions),
+    findByChapter: () => Promise.resolve(askerRoles),
+  };
+  const consent = {
+    check: () => Promise.resolve({ allowed: true }),
+    chatAuthorsWhoSaidYes: corpus.consent.chatAuthorsWhoSaidYes,
+  };
+  const members = {
+    findByUserAndChapter: () =>
+      asker
+        ? Promise.resolve({ role_ids: askerRoles.map((role) => role.id) })
+        : Promise.reject(new Error('no asker')),
+  };
+  const users = {
+    findDisplayIdentitiesByIds: () =>
+      Promise.resolve(asker ? [{ display_name: asker.name }] : []),
+  };
+
+  return {
+    chapterId: caller.chapterId,
+    userId: caller.memberId,
+    retrieval: corpus.retrieval,
+    consent,
+    rbac,
+    members,
+    users,
+    readTools: [searchRecordsTool, ...dataTools] as readonly AgentReadTool[],
+    proposeTools: [] as readonly AgentProposeTool[],
+    from: { read: () => Promise.resolve([]) } as never,
+    calls,
+    cards,
+    documentFor: (id: string, quote: string) => corpus.documentFor(id, quote),
+  };
 }
 
 /** What the member reads when the turn ends in a question back to them. */
@@ -102,19 +267,16 @@ export function createLoopAgent(
     name: options.name ?? 'Ask loop + scripted model',
     ask(invocation: AgentInvocation): Promise<AgentAnswer> {
       const chapter = invocation.chapter as TermChapter | undefined;
-      if (!chapter) {
-        throw new Error(
-          'The loop reads the chapter as records: the invocation needs `chapter` (the real-question set gives it)',
-        );
-      }
       return withLoopOn(async () => {
-        const world = createTermWorld(
-          invocation,
-          chapter,
-          gateway,
-          embedGateway,
-          EVAL_NOW,
-        );
+        const world = chapter
+          ? createTermWorld(
+              invocation,
+              chapter,
+              gateway,
+              embedGateway,
+              EVAL_NOW,
+            )
+          : createCorpusWorld(invocation, embedGateway);
         const service = new AskService(
           world.retrieval,
           gateway,
@@ -143,6 +305,7 @@ export function createLoopAgent(
             chapterId: world.chapterId,
             userId: world.userId,
             question: invocation.question,
+            ...(invocation.history ? { history: invocation.history } : {}),
             enabledModules: null,
             timeZone: 'America/New_York',
             savedNoticeShown: false,

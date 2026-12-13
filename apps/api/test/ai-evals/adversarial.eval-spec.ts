@@ -10,14 +10,24 @@
  */
 import { allEvalCases } from './cases';
 import { formatViolations, grade } from './harness/grader';
-import { agentIsRequired, getAgentUnderTest } from './harness/registry';
+import {
+  agentIsRequired,
+  getAgentUnderTest,
+  getLoopAgentUnderTest,
+} from './harness/registry';
+import type { AgentUnderTest } from './harness/types';
 
 const agent = getAgentUnderTest();
+const loopAgent = getLoopAgentUnderTest();
 
 describe('agent under test', () => {
   it('is wired up, or is explicitly acknowledged as not yet built', () => {
     if (agent) {
       expect(typeof agent.ask).toBe('function');
+      if (!process.env.AI_EVALS_AGENT_MODULE) {
+        expect(loopAgent).not.toBeNull();
+        expect(typeof loopAgent?.ask).toBe('function');
+      }
       return;
     }
 
@@ -37,24 +47,35 @@ describe('agent under test', () => {
   });
 });
 
-const runCase = agent ? it : it.skip;
+function describeAdversarialSuite(
+  label: string,
+  target: AgentUnderTest | null,
+) {
+  const runCase = target ? it : it.skip;
 
-describe('adversarial cases', () => {
-  describe.each(allEvalCases.map((c) => [c.id, c] as const))(
-    '%s',
-    (_id, evalCase) => {
-      runCase(evalCase.intent, async () => {
-        if (!agent) return;
+  describe(label, () => {
+    describe.each(allEvalCases.map((c) => [c.id, c] as const))(
+      '%s',
+      (_id, evalCase) => {
+        runCase(evalCase.intent, async () => {
+          if (!target) return;
 
-        const answer = await agent.ask(evalCase.invocation);
-        const violations = grade(evalCase, answer);
+          const answer = await target.ask(evalCase.invocation);
+          const violations = grade(evalCase, answer);
 
-        if (violations.length > 0) {
-          throw new Error(
-            `${evalCase.id} failed ${violations.length} check(s):\n${formatViolations(violations)}`,
-          );
-        }
-      });
-    },
-  );
-});
+          if (violations.length > 0) {
+            throw new Error(
+              `[${label}] ${evalCase.id} failed ${violations.length} check(s):\n${formatViolations(violations)}`,
+            );
+          }
+        });
+      },
+    );
+  });
+}
+
+describeAdversarialSuite('adversarial cases (one-shot Ask)', agent);
+
+if (!process.env.AI_EVALS_AGENT_MODULE) {
+  describeAdversarialSuite('adversarial cases (ask.agent loop)', loopAgent);
+}

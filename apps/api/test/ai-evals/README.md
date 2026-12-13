@@ -247,8 +247,33 @@ Paul's go in `paul-questions.json`, the rest in `questions.ts`. An entry in the 
 Each entry of `facts` is one fact, as the ways an answer might put it. `rightAnswer` is for the
 judge and for whoever reads a failure: say what a right answer must hold, what it must not say, and
 what is merely good to have. If the chapter does not hold what the question needs, add it to
-`synthetic-chapter/term.ts`. The spec rejects an entry that names nobody, an unknown tool, or a
-reference answer that fails its own checks.
+`synthetic-chapter/term.ts`.
+
+#### `paul-questions.json` intake format (`PaulQuestionSchema`)
+
+| Field | Required | Rules |
+| --- | --- | --- |
+| `id` | yes | Unique across the file, matching `^paul-[a-z0-9-]+$` |
+| `group` | yes | One of `member`, `chair`, `exec`, `refuse` |
+| `asker` | yes | Exact full name of a synthetic member in `synthetic-chapter/roster.ts` (never a real person) |
+| `fromChannel` | no | Exact `#channel` name from `TERM_CHANNEL_NAMES` that `asker` can open |
+| `fromEvent` | no | Exact event name from `TERM_EVENTS` |
+| `question` | yes | Non-empty string (at least 3 characters), unique across the real-question set |
+| `rightAnswer` | yes | Rubric notes for the judge (more than 40 characters) |
+| `reference` | no | Hand-written gold answer; when present, must pass every code check and `maxWords` |
+| `decline` | no | `true` when Ask must decline by policy (`"I couldn't find that..."` does not pass) |
+| `facts` | no | Array of synonym lists (`string[][]`), default `[]` |
+| `never` / `neverShown` | no | Strings forbidden in the answer / in any model request |
+| `tools` | no | Required tool groups (`KNOWN_TOOLS[][]`), default `[]` |
+| `maxWords` | no | Integer `1..200`, default `120` |
+| `cards` | no | `{ min, max }` integers with `0 <= min <= max` |
+| `cardFacts` | no | Synonym lists required across proposed cards; requires `cards.max >= 1` |
+
+`real-questions.eval-spec.ts` validates `paul-questions.json` with `parsePaulQuestions` on every
+build and rejects unknown fields, duplicate IDs, unknown askers/channels/events/tools, inverted
+`cards` bounds, `cardFacts` without `cards`, or a `reference` that fails its own checks. Never put
+real chapter names, member names, or real messages in `paul-questions.json`: the repository is
+public.
 
 ### Turning a miss into a case
 
