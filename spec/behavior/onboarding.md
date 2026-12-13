@@ -62,7 +62,9 @@ This file covers the in-app onboarding behavior: the first-officer wizard, invit
 - Ranking: rows that matched every word as typed come first; then rows by how much the query names outright, the organization counted double, then the chapter, then the school, where a name (or any of its nicknames) counts when it is a phrase of the query or the query is the start of it, and a one-word chapter only in the second way; then closeness; then organization, school and chapter name. `search_chapter_directory` in `20261107043000_chapter_directory_search.sql` owns the details.
 - `university`: narrows to rows where a word of the school's name, short name or a nickname starts with it ("rens", "RPI"). With `university` and no `q`, the call lists that school's chapters; with neither, it returns nothing.
 - A directory row a chapter links but the seed no longer lists is retired: it keeps the link and is never returned.
-- Response rows: `{ id, org_letters, org_name, archetype, chapter_designation, university, university_short, founded_year, default_colors, website }`.
+- Response rows: `{ id, org_letters, org_name, archetype, chapter_designation, university, university_short, founded_year, default_colors, website, on_frapp }`.
+- `on_frapp` (#6562): whether a chapter on Frapp already links the row (`chapters.directory_id`), so Find your chapter can say so and lead to joining instead, and nobody founds a second copy. A boolean only: the search never says which chapter, its name or its size.
+- `POST /v1/chapters/onboard` refuses a `directory_id` a chapter already links: 409 `chapter.already_on_frapp` (#6562), so the line holds against a screen that went stale. A chapter described by hand is never refused this way.
 
 ## After joining
 
