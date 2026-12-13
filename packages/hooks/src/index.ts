@@ -9,6 +9,7 @@ export * from "./activity-snooze";
 export * from "./activity-standing";
 export * from "./ai-consent-prompt";
 export * from "./app-gate";
+export * from "./ask-channel-turns";
 export * from "./ask-starter";
 export * from "./autoplay-gifs";
 export * from "./backwork-course-edit";
@@ -169,7 +170,6 @@ export * from "./use-ask-feedback";
 // Ask History (#7363): the member's kept chats.
 export * from "./use-ask-history";
 export * from "./use-ask-post";
-export * from "./ask-channel-turns";
 export * from "./use-ask-proposal-card";
 export * from "./use-attendance";
 export * from "./use-backwork";
