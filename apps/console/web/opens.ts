@@ -32,6 +32,8 @@ let pending: Pending | null = null;
 let loaded = false;
 let waiting: Measured[] = [];
 let timer: ReturnType<typeof setTimeout> | undefined;
+/** Moves on at each `resetOpens`, so a frame asked for before a reset measures nothing after it (#7805). */
+let generation = 0;
 
 const keyOf = (key: readonly string[]) => JSON.stringify(key);
 
@@ -63,7 +65,9 @@ export function contentShown(key: readonly string[], frame: (done: () => void) =
   const open = pending;
   if (!open || open.key !== keyOf(key)) return;
   pending = null;
+  const asked = generation;
   frame(() => {
+    if (asked !== generation) return;
     const ms = Math.max(0, Math.round(performance.now() - open.at));
     queue({ route: open.route, kind: open.kind, ms, ...fetchedSince(open.at, open.kind === "load") });
   });
@@ -106,6 +110,7 @@ export function sendOnLeave(): () => void {
 
 /** For a spec: forget everything, as a fresh tab. */
 export function resetOpens(): void {
+  generation += 1;
   pending = null;
   loaded = false;
   waiting = [];

@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { leave } from "./api.js";
-import { resetOpens, send } from "./opens.js";
+import { send } from "./opens.js";
 import { kindOf } from "./link.js";
 import type { FindData, ShellData, WorkData } from "./routes.js";
 import { BAR_AFTER_MS } from "./shell/top-bar.js";
@@ -351,7 +351,6 @@ describe("a page whose read is slow (#7665)", () => {
   });
 
   it("measures each open and sends it, numbers and the page's id only (#7665)", async () => {
-    resetOpens();
     const sent: URLSearchParams[] = [];
     vi.stubGlobal("navigator", { ...navigator, sendBeacon: (_url: string, body: URLSearchParams) => (sent.push(body), true) });
     answer(READS);

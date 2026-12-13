@@ -64,9 +64,26 @@ export function installDialogShim() {
 
 installDialogShim();
 
+type MemoryRouter = ReturnType<typeof createMemoryRouter>;
+const routers: MemoryRouter[] = [];
+
+/** Keeps a router a spec made, so `disposeRouters` can stop it once the spec is done. */
+function kept(router: MemoryRouter): MemoryRouter {
+  routers.push(router);
+  return router;
+}
+
+/**
+ * Stops every router a spec drew (setup.ts, after each spec). Unmounting leaves a router and its loaders alive, and a
+ * loader still running from one spec would otherwise begin an open in the next (#7805).
+ */
+export function disposeRouters(): void {
+  for (const router of routers.splice(0)) router.dispose();
+}
+
 /** Draws one piece of the kit as a page would hold it: inside the query cache and a router, at an address. */
 export function draw(ui: ReactNode, { at = "/", client = createClient() }: { at?: string; client?: QueryClient } = {}) {
-  const router = createMemoryRouter([{ path: "*", element: ui }], { initialEntries: [at] });
+  const router = kept(createMemoryRouter([{ path: "*", element: ui }], { initialEntries: [at] }));
   const drawn = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -78,9 +95,9 @@ export function draw(ui: ReactNode, { at = "/", client = createClient() }: { at?
 /** The whole app at an address, with a history kept in memory. */
 export function drawApp(at: string) {
   const client = createClient();
-  const made: { router?: ReturnType<typeof createMemoryRouter> } = {};
+  const made: { router?: MemoryRouter } = {};
   const hash = hashGoingTo(() => made.router);
-  const router = (made.router = createMemoryRouter(routesFor(client, () => (made.router ? hash() : new URL(at, "http://console.test").hash)), { initialEntries: [at] }));
+  const router = (made.router = kept(createMemoryRouter(routesFor(client, () => (made.router ? hash() : new URL(at, "http://console.test").hash)), { initialEntries: [at] })));
   return { ...render(<App client={client} router={router} />), client, router };
 }
 
