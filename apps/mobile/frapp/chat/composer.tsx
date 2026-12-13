@@ -920,7 +920,12 @@ export function Composer({
     ),
   };
   return (
-    <View style={[styles.wrap, { paddingBottom: bottom }]} testID="composer">
+    // Its margins pass touches through to the messages under them (#7834).
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrap, { paddingBottom: bottom }]}
+      testID="composer"
+    >
       {over.length > 0 ? (
         // What is read over the box sits on a solid card, since the
         // messages pass under the composer (the glass rule, #6445).
@@ -960,7 +965,10 @@ export function Composer({
 export function ComposerRefusal({ line }: { line: string }) {
   const bottom = useScreenBottomPad(anatomy.edge);
   return (
-    <View style={[styles.wrap, { paddingBottom: bottom }]}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.wrap, { paddingBottom: bottom }]}
+    >
       <Glass style={styles.refusal}>
         <Text style={styles.refusalWords}>{line}</Text>
       </Glass>
@@ -1008,8 +1016,12 @@ const styles = StyleSheet.create({
     paddingRight: anatomy.inset,
     paddingVertical: anatomy.inset,
     borderRadius: radius[anatomy.corner],
+    // A field's edge, over the glass: an input's edge holds 3:1 (#6684).
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.fieldEdge,
   },
-  // The box's glass, under its parts, in the box's own corner.
+  // The box's glass, under its parts, in the box's own corner; the box draws
+  // the edge, so the glass draws none of its own.
   glass: {
     position: "absolute",
     top: 0,
@@ -1017,6 +1029,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: radius[anatomy.corner],
+    borderWidth: 0,
   },
   over: { gap: anatomy.lines, paddingHorizontal: space[2.5] },
   // The plus sits at the field's start, so the bar's inset is the send's.

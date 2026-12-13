@@ -2777,7 +2777,13 @@ describe("a channel on the phone", () => {
       await draw({ resume: true });
       expect(state.scrolledTo).toEqual(["m1"]);
       // `viewPosition: 1` is the top of the screen on the inverted list.
-      expect(state.placements).toEqual([{ viewPosition: 1, animated: false }]);
+      // At the top of what shows: under the glass header, not behind it
+      // (#7834).
+      expect(state.placements).toEqual([
+        { viewPosition: 1, animated: false, viewOffset: expect.any(Number) },
+      ]);
+      const [placed] = state.placements as { viewOffset: number }[];
+      expect(placed!.viewOffset).toBeLessThan(0);
     });
 
     it("opens at the place rather than on the New line", async () => {

@@ -1,17 +1,21 @@
 import {
+  type ComponentType,
   createContext,
   type ReactNode,
   type RefObject,
   useContext,
+  useMemo,
+  useState,
 } from "react";
 import {
   Platform,
   type StyleProp,
   StyleSheet,
   View,
+  type ViewProps,
   type ViewStyle,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import { BlurTargetView, BlurView } from "expo-blur";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { color, glass } from "../theme";
@@ -93,7 +97,11 @@ type GlassProps = {
   /** The shape: size, radius, position. The radius also clips the blur. */
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
-  /** Forces a mode, for the gallery's side by side and for specs. */
+  /**
+   * Forces a mode, for the gallery's side by side and for specs. On Android
+   * a forced blur still needs a target and Android 12, so the gallery's
+   * blur sample draws tinted there.
+   */
   mode?: GlassMode;
 };
 
@@ -110,10 +118,12 @@ export function Glass({ style, children, mode }: GlassProps) {
   const resolved = useGlassMode();
   const backdrop = useContext(GlassBackdrop);
   // Android blurs only a target it is given, and never one it sits inside
-  // (the blur would draw itself): without one, its glass is tinted.
+  // (the blur would draw itself), and only from Android 12 (API 31), where
+  // expo-blur's method blurs at all: below it, or without a target, its
+  // glass is tinted, near solid, rather than see-through and sharp.
   const asked = mode ?? resolved;
   const drawn =
-    asked === "blur" && Platform.OS === "android" && !backdrop
+    asked === "blur" && Platform.OS === "android" && !androidCanBlur(backdrop)
       ? "tinted"
       : asked;
   const flat = StyleSheet.flatten(style) ?? {};
@@ -159,6 +169,69 @@ export function Glass({ style, children, mode }: GlassProps) {
       {drawn === "blur" || drawn === "tinted" ? <Sheen /> : null}
       {children}
     </View>
+  );
+}
+
+/**
+ * expo-blur's target view, which takes a callback ref as any native view
+ * does, though its type names only a ref object.
+ */
+const Target = BlurTargetView as unknown as ComponentType<
+  ViewProps & { ref?: (view: View | null) => void }
+>;
+
+/** The Android release from which expo-blur's `dimezisBlurViewSdk31Plus` blurs. */
+const ANDROID_BLUR_API = 31;
+
+function androidCanBlur(backdrop: RefObject<View | null> | null): boolean {
+  return (
+    backdrop !== null &&
+    typeof Platform.Version === "number" &&
+    Platform.Version >= ANDROID_BLUR_API
+  );
+}
+
+/**
+ * The blur target for a screen's chrome on Android (#7834): `onTarget` is the
+ * ref of the content's `BlurTarget`; hand `backdrop` to the chrome outside it
+ * (`GlassBackdrop`). The backdrop is offered only once the target is
+ * mounted, and as a new object then, so a blur drawn before it (a header
+ * that comes first in the tree) picks its target up: expo-blur reads a
+ * target when the ref object changes, never when only its `current` does.
+ */
+export function useBlurTarget() {
+  const blurs = Platform.OS === "android" && ANDROID_GLASS_BLURS;
+  const [view, setView] = useState<View | null>(null);
+  const backdrop = useMemo<RefObject<View | null> | null>(
+    () => (blurs && view ? { current: view } : null),
+    [blurs, view],
+  );
+  return { blurs, onTarget: setView, backdrop };
+}
+
+/**
+ * What the chrome blurs on Android: the content under it, wrapped in the
+ * target `useBlurTarget` names. Glass inside it gets no backdrop, since a
+ * blur can't sit in what it blurs, so it is tinted. Anywhere else this is
+ * just its children, in a view with `style`.
+ */
+export function BlurTarget({
+  blurs,
+  onTarget,
+  style,
+  children,
+}: {
+  /** `useBlurTarget`'s: whether this phone blurs, and the target's ref. */
+  blurs: boolean;
+  onTarget: (view: View | null) => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  if (!blurs) return <View style={style}>{children}</View>;
+  return (
+    <Target ref={onTarget} style={style}>
+      <GlassBackdrop value={null}>{children}</GlassBackdrop>
+    </Target>
   );
 }
 

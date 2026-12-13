@@ -191,6 +191,7 @@ export function Header({
             style={({ pressed }) => [
               styles.door,
               capsule && styles.doorInCapsule,
+              capsule && titleLine ? styles.doorWithLine : null,
               pressed && styles.doorPressed,
             ]}
           >
@@ -260,7 +261,9 @@ export function Header({
     </View>
   );
   return (
-    <View>
+    // Beside a capsule the header is see-through, and so is it to a touch:
+    // the messages under it take their own presses.
+    <View pointerEvents={capsule ? "box-none" : "auto"}>
       {capsule ? <Glass style={styles.capsule}>{row}</Glass> : row}
       {views ? <View style={styles.views}>{views}</View> : null}
     </View>
@@ -304,8 +307,15 @@ const styles = StyleSheet.create({
     gap: space[1.5],
     minHeight: size.touch,
   },
-  // In the capsule the door sits centred, as short as its line.
-  doorInCapsule: { alignSelf: "center", minHeight: 0, gap: space[1] },
+  // In the capsule the door spans the space between the buttons, its words
+  // centred, so a press lands anywhere there; it gives up the touch height
+  // only to a line under it, which is its own press.
+  doorInCapsule: {
+    alignSelf: "stretch",
+    justifyContent: "center",
+    gap: space[1],
+  },
+  doorWithLine: { minHeight: 0 },
   doorPressed: { opacity: opacity.pressed },
   // Tucked under the title, so the header grows by one small line only.
   titleLine: {

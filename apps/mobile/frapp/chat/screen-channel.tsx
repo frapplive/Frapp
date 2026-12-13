@@ -4,24 +4,21 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import {
   type LayoutChangeEvent,
-  Platform,
   type StyleProp,
   StyleSheet,
   View,
   type ViewStyle,
 } from "react-native";
-import { BlurTargetView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size, space } from "../theme";
-import { ANDROID_GLASS_BLURS, GlassBackdrop } from "../ui/glass";
+import { BlurTarget, GlassBackdrop, useBlurTarget } from "../ui/glass";
 import { Wash } from "../ui/wash";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { ConversationSkeleton } from "./conversation-skeleton";
@@ -166,33 +163,17 @@ export function ConversationFrame({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const target = useRef<View | null>(null);
-  const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
+  const target = useBlurTarget();
   // The header's height is measured; until it is, a one-line capsule's.
   const [headerHeight, setHeaderHeight] = useState<number | null>(null);
   const top =
     (headerHeight ?? insets.top + CAPSULE_ABOVE + size.touch) + CAPSULE_BELOW;
   const room = useMemo(() => ({ top, bottom: 0 }), [top]);
-  // Glass in the body can't blur the target it sits in: the composer gets
-  // its own (`ConversationStage`), anything else is tinted.
-  const body = (
-    <GlassBackdrop value={null}>
-      <RoomContext.Provider value={room}>
-        <Wash />
-        {children}
-      </RoomContext.Provider>
-    </GlassBackdrop>
-  );
   return (
-    <GlassBackdrop value={blursTarget ? target : null}>
+    <GlassBackdrop value={target.backdrop}>
       <View style={styles.screen}>
-        {blursTarget ? (
-          <BlurTargetView ref={target} style={styles.fill}>
-            {body}
-          </BlurTargetView>
-        ) : (
-          <View style={styles.fill}>{body}</View>
-        )}
+        {/* First in the tree, so a screen reader starts on the way back
+            and the title; drawn over the conversation by its order. */}
         <View
           pointerEvents="box-none"
           style={[styles.head, { paddingTop: insets.top + CAPSULE_ABOVE }]}
@@ -203,6 +184,18 @@ export function ConversationFrame({
         >
           {header}
         </View>
+        {/* Glass in the conversation can't blur the target it sits in:
+            the composer gets its own (`ConversationStage`). */}
+        <BlurTarget
+          blurs={target.blurs}
+          onTarget={target.onTarget}
+          style={styles.fill}
+        >
+          <RoomContext.Provider value={room}>
+            <Wash />
+            {children}
+          </RoomContext.Provider>
+        </BlurTarget>
       </View>
     </GlassBackdrop>
   );
@@ -228,31 +221,25 @@ export function ConversationStage({
 }) {
   const above = useConversationRoom();
   const [footHeight, setFootHeight] = useState(0);
-  const target = useRef<View | null>(null);
-  const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
+  const target = useBlurTarget();
   const room = useMemo(
     () => ({ top: above.top, bottom: footHeight }),
     [above.top, footHeight],
   );
-  const messages = (
-    <>
-      {backdrop}
-      {children}
-    </>
-  );
   return (
     <View style={styles.fill}>
       <RoomContext.Provider value={room}>
-        {blursTarget ? (
-          // The messages are the composer's blur target on Android; the
-          // composer sits outside it, as a blur must.
-          <BlurTargetView ref={target} style={styles.layer}>
-            {messages}
-          </BlurTargetView>
-        ) : (
-          messages
-        )}
-        <GlassBackdrop value={blursTarget ? target : null}>
+        {/* The messages are the composer's blur target on Android; the
+            composer sits outside it, as a blur must. */}
+        <BlurTarget
+          blurs={target.blurs}
+          onTarget={target.onTarget}
+          style={styles.fill}
+        >
+          {backdrop}
+          {children}
+        </BlurTarget>
+        <GlassBackdrop value={target.backdrop}>
           <View
             pointerEvents="box-none"
             style={styles.foot}
@@ -321,8 +308,7 @@ export function Waiting({ density }: { density?: ChatDensity } = {}) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
-  layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
-  head: { position: "absolute", top: 0, left: 0, right: 0 },
+  head: { position: "absolute", top: 0, left: 0, right: 0, zIndex: 1 },
   foot: { position: "absolute", left: 0, right: 0, bottom: 0 },
   inset: { paddingHorizontal: size.screenInset },
 });

@@ -115,7 +115,8 @@ Chrome only: the sidebar, bars, headers, the phone's tab bar, and the phone's co
 Never under something that is read, and never inside content: what is read over the composer (a reply's strip, a status line) sits on a solid card above its glass.
 Where nothing can blur, or the person asked their device for less transparency, it is near solid.
 On an iPhone that has the system's own glass, it is that glass.
-On Android it blurs only the target it is handed (`GlassBackdrop`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the tab bar, is near solid (#7834).
+On Android it blurs from Android 12, only the target it is handed (`useBlurTarget`, `BlurTarget`), which `Screen` and a conversation give the chrome outside their content; glass with no target, such as the tab bar, or on an older Android, is near solid (#7834).
+The composer box keeps a field's edge over its glass.
 
 ### Wash
 
@@ -458,7 +459,7 @@ Every pushed screen draws its way back as well as swiping back (P7.1).
 A title that opens something is a button with a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
 A screen that is a search draws its `SearchField` in the title's place, beside the way back.
 A form whose commit sits on top (New event, New task: R15Calendar's "Cancel and the main button on top") leads with a worded Cancel (`lead="cancel"`) and puts its main button in the action slot; Cancel asks first when work would be lost, as the X does.
-A conversation's header (a channel, a direct conversation, a thread, New message) is one glass capsule (`capsule`, R6Phones' `.vtop`): the way back, the title centred in one body line, and the actions, each button inside the glass rather than glass of its own. The messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends (`ConversationFrame`, `ConversationStage`, #7834). A chat background runs under both, behind the messages wherever they are.
+A conversation's header (a channel, a direct conversation, a thread, New message) is one glass capsule (`capsule`, R6Phones' `.vtop`): the way back, the title centred in one body line, and the actions, each button inside the glass rather than glass of its own. In a channel, a direct conversation and a thread the messages scroll under it, and under the composer, which floats over their foot the same way; the list keeps the room both take at its ends, and a jump places its message in the part that shows (`ConversationFrame`, `ConversationStage`, #7834). A chat background runs under both, behind the messages wherever they are. New message is a form: it starts under the capsule, with its composer at its foot.
 
 ### GlassTabBar
 

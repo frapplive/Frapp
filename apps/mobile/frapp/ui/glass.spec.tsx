@@ -132,7 +132,9 @@ describe("Glass", () => {
 
   it("blurs on Android only where it is handed a target, and is tinted without one (#7834)", async () => {
     const os = Platform.OS;
+    const version = Platform.Version;
     Platform.OS = "android";
+    (Platform as { Version: number | string }).Version = 34;
     try {
       await draw();
       expect(blurs()).toBe(0);
@@ -148,8 +150,23 @@ describe("Glass", () => {
         );
       });
       expect(blurs()).toBe(1);
+      // Before Android 12 expo-blur doesn't blur at all: near solid, not
+      // see-through and sharp.
+      (Platform as { Version: number | string }).Version = 30;
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <GlassBackdrop value={target}>
+              <Glass />
+            </GlassBackdrop>
+          </FrappUi>,
+        );
+      });
+      expect(blurs()).toBe(0);
+      expect(frame().backgroundColor).toBe(glass.fillSolid);
     } finally {
       Platform.OS = os;
+      (Platform as { Version: number | string }).Version = version;
     }
   });
 

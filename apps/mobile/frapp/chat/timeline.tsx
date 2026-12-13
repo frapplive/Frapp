@@ -36,7 +36,10 @@ import {
 } from "@repo/validation";
 import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
-import { useJumpToMessage } from "@/lib/chat/use-jump-to-message";
+import {
+  type JumpPlacement,
+  useJumpToMessage,
+} from "@/lib/chat/use-jump-to-message";
 import {
   color,
   elevation,
@@ -48,7 +51,7 @@ import {
 } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
-import { useHeldInView } from "./held-in-view";
+import { placeInSeen, useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
 import { MovedInTile } from "./moved-in-tile";
@@ -167,11 +170,34 @@ export function Timeline({
         : null,
     [rows, movedIn, hasOlder],
   );
-  const { listRef, jumpToMessage, onScrollToIndexFailed } = useJumpToMessage<
-    FlatList<Item>
-  >(
+  const {
+    listRef,
+    jumpToMessage: jumpInList,
+    onScrollToIndexFailed,
+  } = useJumpToMessage<FlatList<Item>>(
     useMemo(() => items.map((item) => item.row), [items]),
     channelId,
+  );
+  // The glass header and the composer float over the list's ends (#7834):
+  // its content keeps their room, so the newest message rests over the
+  // composer and the oldest under the header, and everything between
+  // scrolls under both. A jump places its row in the part that shows
+  // (`placeInSeen`). Read through a ref, so a measured header doesn't
+  // make a new jump that effects would run again.
+  const chrome = useConversationRoom();
+  const chromeRef = useRef(chrome);
+  useEffect(() => {
+    chromeRef.current = chrome;
+  }, [chrome]);
+  const jumpToMessage = useCallback(
+    (messageId: string, placement?: JumpPlacement) =>
+      jumpInList(
+        messageId,
+        placement
+          ? { ...placement, ...placeInSeen(placement, chromeRef.current) }
+          : placeInSeen({ viewPosition: 0.5 }, chromeRef.current),
+      ),
+    [jumpInList],
   );
 
   // Where the member left the conversation: the message at the top of the
@@ -302,7 +328,11 @@ export function Timeline({
 
   // The held message, kept above its sheet (#6990).
   const heldId = kit.heldId ?? null;
-  const { wrap, heldRow, room } = useHeldInView(heldId, jumpToMessage);
+  const { wrap, heldRow, room } = useHeldInView(
+    heldId,
+    jumpToMessage,
+    chromeRef,
+  );
 
   // Each tile under its own day: before the row's day line when it moved
   // in on the day above, with a day line of its own when its day is new.
@@ -408,11 +438,6 @@ export function Timeline({
     </View>
   );
 
-  // The glass header and the composer float over the list's ends (#7834):
-  // its content keeps their room, so the newest message rests over the
-  // composer and the oldest under the header, and everything between
-  // scrolls under both.
-  const chrome = useConversationRoom();
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
       <FlatList

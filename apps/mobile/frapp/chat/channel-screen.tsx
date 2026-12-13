@@ -145,8 +145,10 @@ type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
  * (rule 8, as today's thread does).
  *
  * The channel's background, or the chapter's, sits behind the messages
- * only, never the header or the composer (`ChatBackground`; Paul's pick of
- * 2026-12-03 on #6450 keeps today's backgrounds in the new look).
+ * (`ChatBackground`; Paul's pick of 2026-12-03 on #6450 keeps today's
+ * backgrounds in the new look). The messages scroll under the glass header
+ * and composer (#7834), so it runs under both, behind the messages wherever
+ * they are.
  *
  * A direct conversation opens here too, pushed over Messages (#6981): its
  * name is the one Messages shows (`conversationTitle`), its way back is to
