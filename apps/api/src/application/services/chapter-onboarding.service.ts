@@ -144,7 +144,7 @@ export class ChapterOnboardingService {
           {
             code: CHAPTER_ALREADY_ON_FRAPP_CODE,
             message:
-              'This chapter is already on Frapp. Ask a brother for his link to join it.',
+              'This chapter is already on Frapp. Ask a member for their link to join it.',
           },
           HttpStatus.CONFLICT,
         );

@@ -1,6 +1,6 @@
 /**
  * The founder's words (Cutover 4.4, #6562), the same on web and the phone:
- * finding the chapter, its colour, the house opening, bringing the brothers
+ * finding the chapter, its colour, the house opening, bringing the members
  * in, and their rooms lighting as they join. Boards: `M-Found` and the
  * "Marcus founding" lane of `O-Paths` (`spec/ui/reference/onboarding/`);
  * `G-Found`'s flow and picks bind (no chat display step, #6459).
@@ -26,7 +26,7 @@ export const FOUND_WORDS = {
   /** A row that's already here leads to joining, not founding. */
   onFrappTitle: (chapter: string) => `${chapter} is already on Frapp`,
   onFrappLine:
-    "Ask a brother for his link, or paste one you were sent. A chapter has one house.",
+    "Ask a member for their link, or paste one you were sent. A chapter has one house.",
   pasteLink: "Paste a link",
   backToSearch: "Back to search",
   notListed: "Not listed",
@@ -58,7 +58,7 @@ export const FOUND_WORDS = {
   back: "Back",
   /** The 409: someone founded this row while the founder was on the colour step. */
   alreadyOnFrapp:
-    "This chapter just opened on Frapp. Ask a brother for his link to join it.",
+    "This chapter just opened on Frapp. Ask a member for their link to join it.",
   logoFailed:
     "The chapter is open, but the logo didn't upload. Add it from Settings.",
 
@@ -97,7 +97,7 @@ export const FOUND_WORDS = {
   /** "4 home · your link is out". */
   movingLine: (home: number) => `${home} home · your link is out`,
   /** Nobody yet, after sharing. */
-  waitingLine: "Your link is out. Rooms light as brothers tap it.",
+  waitingLine: "Your link is out. Rooms light as members tap it.",
   /** The one line naming who just moved in. */
   movedIn: (name: string) => `${name} moved in`,
   movedInClass: (className: string | null) =>
