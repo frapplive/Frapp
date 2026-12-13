@@ -137,7 +137,7 @@ describe("the Holiday season's flair on web (#6919)", () => {
   it("waits for the chapter's names, and is off out of season", () => {
     season.on = true;
     displayNames.isPending = true;
-    expect(people().flair.on).toBe(false);
+    expect(people().flair?.on).toBe(false);
     season.on = false;
     displayNames.isPending = false;
     expect(people().flair).toEqual({ on: false, candles: null });

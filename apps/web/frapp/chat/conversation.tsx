@@ -7,6 +7,7 @@ import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import { setChannelLocked } from "@repo/chat-core/density";
 import {
   forwardTargetLine,
   forwardTargetNamesAuthor,
@@ -114,6 +115,7 @@ import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { useChatDensity } from "@/lib/chat/chat-density";
 import {
   closeAddress,
   consumeAddressParam,
@@ -968,9 +970,19 @@ export function Conversation({
     [params, setPerson],
   );
 
+  // This browser's density here: its pick, the channel's own, or Cozy in
+  // an Always-formal channel (`useChatDensity`, § Chat density). The open
+  // channel's row says whether it is Always formal, copied into the store
+  // every density read goes through, as today's chat copies its list.
+  const displayLocked = channel.display_locked === true;
+  useEffect(() => {
+    setChannelLocked(channelId, displayLocked);
+  }, [channelId, displayLocked]);
+  const density = useChatDensity(channelId);
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
+      density,
       ...people,
       openProfile,
       reactionsOf: (message) =>
@@ -1003,6 +1015,7 @@ export function Conversation({
       agenda,
       flagOf,
       viewerId,
+      density,
       blockState,
       menuOf,
       canReply,
@@ -1035,6 +1048,7 @@ export function Conversation({
       mentionedIn: kit.mentionedIn,
       forwardOf: kit.forwardOf,
       flair: kit.flair,
+      density: kit.density,
       isMember,
       canManage,
       canReply: canReplyInThread,
@@ -1072,6 +1086,7 @@ export function Conversation({
       kit.mentionedIn,
       kit.forwardOf,
       kit.flair,
+      kit.density,
       isMember,
       canManage,
       canReplyInThread,

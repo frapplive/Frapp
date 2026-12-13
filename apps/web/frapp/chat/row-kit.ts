@@ -1,4 +1,5 @@
 import type { ViewerImage } from "@repo/chat-core/attachments";
+import type { ChatDensity } from "@repo/chat-core/density";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
@@ -16,6 +17,13 @@ export type RowAgendaKit = {
 /** What every row of one conversation shares, made once by the pane. */
 export type RowKit = {
   viewerId: string | null;
+  /**
+   * How the conversation draws its rows (`useChatDensity`): this browser's
+   * pick, or the channel's own, or Cozy in an Always-formal channel. Left
+   * out, Cozy. The new web chat draws Cozy and Compact; Bubbles reads as
+   * Cozy until it is built.
+   */
+  density?: ChatDensity;
   /**
    * The sender's name, picture and initials' colour; the colour of their
    * highest coloured role for the name (#7189), and who a press on the name

@@ -51,6 +51,11 @@ import {
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
+import { resetChatDensityForTests } from "@/lib/chat/chat-density";
+import {
+  CHAT_DENSITY_STORAGE_KEY,
+  setChannelLocked,
+} from "@repo/chat-core/density";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
@@ -202,6 +207,9 @@ const askWire = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The season's flair reads the chapter (`row-people.spec.tsx`).
+  useHolidayFlair: () => false,
+  useHanukkahCandles: () => null,
   // Send later's hook schedules through the API (`scheduled.spec.tsx`).
   useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
   // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
@@ -1069,6 +1077,30 @@ describe("pins are a channel's", () => {
     expect(menu()).not.toContain(MESSAGE_MENU_WORDS.pin);
     // Anyone may still be reminded of a message there.
     expect(menu()).toContain(MESSAGE_MENU_WORDS.remindMe);
+  });
+});
+
+describe("the conversation's density", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+    resetChatDensityForTests();
+    setChannelLocked("c1", false);
+  });
+
+  it("draws its rows, and its thread's, in this browser's pick", () => {
+    window.localStorage.setItem(CHAT_DENSITY_STORAGE_KEY, "compact");
+    resetChatDensityForTests();
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(<Conversation channel={CHANNEL} />);
+    expect((page.kit as RowKit).density).toBe("compact");
+    expect((page.threadTools as ThreadTools).density).toBe("compact");
+  });
+
+  it("draws Cozy, the formal display, in an Always-formal channel", () => {
+    window.localStorage.setItem(CHAT_DENSITY_STORAGE_KEY, "compact");
+    resetChatDensityForTests();
+    render(<Conversation channel={{ ...CHANNEL, display_locked: true }} />);
+    expect((page.kit as RowKit).density).toBe("cozy");
   });
 });
 

@@ -68,6 +68,8 @@ export type ThreadTools = {
   forwardOf: RowKit["forwardOf"];
   /** The Holiday season's flair the conversation read (#6919). */
   flair?: RowKit["flair"];
+  /** The conversation's density, which its thread draws too. */
+  density?: RowKit["density"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
   /** `channels:manage`: pin and unpin the first message. */
@@ -399,6 +401,7 @@ export function ThreadPane({
       mentionedIn,
       forwardOf,
       flair: tools.flair,
+      density: tools.density,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
       menuOf,
@@ -455,6 +458,7 @@ export function ThreadPane({
       memberCount,
       tools.flagOf,
       tools.flair,
+      tools.density,
     ],
   );
 

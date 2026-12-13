@@ -67,7 +67,19 @@ import type { RowKit } from "./row-kit";
 export type { RowKit } from "./row-kit";
 
 const ROW_CLASS =
-  "fr:group fr:relative fr:-mx-2.5 fr:flex fr:gap-3.5 fr:rounded-control fr:px-2.5";
+  "fr:group fr:relative fr:-mx-2.5 fr:flex fr:rounded-control fr:px-2.5";
+/**
+ * The space between the lead (a face, or Compact's time) and the words:
+ * 14 in Cozy, 8 in Compact's (`components.md` §11 § Density).
+ */
+const LEAD_GAP_CLASS = { cozy: "fr:gap-3.5", compact: "fr:gap-2" } as const;
+/** Compact's lead: the time, in a 56 gutter, set to the words' edge. */
+const COMPACT_GUTTER_CLASS =
+  "fr:flex fr:w-14 fr:shrink-0 fr:justify-end fr:whitespace-nowrap fr:text-caption fr:text-text-faint";
+/** A Compact run starts closer to the row above than a Cozy one (§ Density). */
+const COMPACT_RUN_START_ROW_CLASS = "fr:mt-1 fr:py-0.5";
+/** Compact's name: one step above the words, at 700 (#6642). */
+const COMPACT_NAME_CLASS = "fr:text-title fr:font-bold";
 /**
  * The first row of a run: its space above and its padding, and its face's
  * drop. The conversation's loading skeleton draws its shapes with them, so
@@ -125,9 +137,13 @@ export const MessageRow = memo(function MessageRow({
   kit: RowKit;
 }) {
   if (tombstone) {
+    const lead = leadOf(kit);
     return (
-      <div role="listitem" className={cn(ROW_CLASS, "fr:py-1")}>
-        <span className="fr:w-face-large fr:shrink-0" />
+      <div
+        role="listitem"
+        className={cn(ROW_CLASS, LEAD_GAP_CLASS[lead], "fr:py-1")}
+      >
+        <LeadSpace lead={lead} />
         <p className="fr:m-0 fr:text-meta fr:text-text-faint fr:italic">
           {stale ? TOMBSTONE_STALE_TEXT : TOMBSTONE_TEXT}
         </p>
@@ -253,6 +269,32 @@ function SentMessageBody({
   const card = readDrawnCard(message);
   const note =
     card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
+  // The member's density here (`useChatDensity`): Compact leads with the
+  // time and puts the name before the words (`components.md` §11).
+  const lead = leadOf(kit);
+  const compact = lead === "compact";
+  // Words to lead: not a card, and not a message of only files or a GIF.
+  const nameLeadsWords =
+    compact && startsRun && !card && hasLeadableWords(message);
+  const compactName = compact ? (
+    <>
+      <ProfileOpener
+        userId={author.profileId ?? null}
+        kit={kit}
+        label={author.name}
+        className={cn("fr:min-w-0 fr:text-text", COMPACT_NAME_CLASS)}
+      >
+        <span
+          data-slot="author-name"
+          className="fr:truncate"
+          style={author.roleColor ? { color: author.roleColor } : undefined}
+        >
+          <EmojiText text={author.name} />
+        </span>
+      </ProfileOpener>
+      {flair ? <NameFlair candles={kit.flair?.candles ?? null} /> : null}
+    </>
+  ) : null;
 
   const row = (
     <div
@@ -260,7 +302,12 @@ function SentMessageBody({
       data-message-id={message.id}
       className={cn(
         ROW_CLASS,
-        startsRun ? RUN_START_ROW_CLASS : "fr:py-0.5",
+        LEAD_GAP_CLASS[lead],
+        startsRun
+          ? compact
+            ? COMPACT_RUN_START_ROW_CLASS
+            : RUN_START_ROW_CLASS
+          : "fr:py-0.5",
         pinged
           ? MENTION_ROW_CLASS
           : lit
@@ -270,7 +317,25 @@ function SentMessageBody({
               : PLAIN_ROW_CLASS,
       )}
     >
-      {startsRun ? (
+      {compact ? (
+        // Compact's lead is the time: the run's first row always shows it,
+        // a follow-on reveals its own with the row (opacity, so a screen
+        // reader still hears when each was sent).
+        <HoverWord word={fullTime}>
+          <time
+            dateTime={message.created_at}
+            data-slot={startsRun ? "compact-time" : "gutter-time"}
+            className={cn(
+              COMPACT_GUTTER_CLASS,
+              "fr:h-6 fr:items-center",
+              !startsRun &&
+                "fr:opacity-hidden fr:group-hover:opacity-shown fr:group-focus-within:opacity-shown fr:pointer-coarse:opacity-shown",
+            )}
+          >
+            {time}
+          </time>
+        </HoverWord>
+      ) : startsRun ? (
         <ProfileOpener
           userId={author.profileId ?? null}
           kit={kit}
@@ -317,7 +382,17 @@ function SentMessageBody({
             {MESSAGE_WORDS.originalNotLoaded}
           </p>
         ) : null}
-        {startsRun ? (
+        {startsRun && compact && !nameLeadsWords ? (
+          // A card, or a message of only files or a GIF: the name takes a
+          // line of its own above it (§ Density).
+          <div
+            data-slot="author-line"
+            className="fr:flex fr:items-baseline fr:gap-2"
+          >
+            {compactName}
+          </div>
+        ) : null}
+        {startsRun && !compact ? (
           <div className="fr:flex fr:items-baseline fr:gap-2">
             <ProfileOpener
               userId={author.profileId ?? null}
@@ -384,9 +459,20 @@ function SentMessageBody({
           <div
             className={cn(
               "fr:text-body fr:break-words fr:whitespace-pre-wrap",
+              nameLeadsWords && "fr:flow-root",
               WORDS_STATE_CLASSES[wordsState],
             )}
           >
+            {nameLeadsWords ? (
+              // Compact's name leads the words' first line, floated so the
+              // text flows beside it and wraps back under it (§ Density).
+              <span
+                data-slot="author-line"
+                className="fr:float-left fr:mr-2 fr:flex fr:items-baseline fr:gap-1.5"
+              >
+                {compactName}
+              </span>
+            ) : null}
             <Words
               message={message}
               chips={chips}
@@ -638,6 +724,37 @@ function ProfileOpener({
   );
 }
 
+/**
+ * How a row leads (`components.md` §11 § Density): Cozy's face, or
+ * Compact's time in its gutter. Bubbles isn't drawn by the new web chat yet
+ * and reads as Cozy.
+ */
+function leadOf(kit: RowKit): "cozy" | "compact" {
+  return kit.density === "compact" ? "compact" : "cozy";
+}
+
+/**
+ * Whether a message has words for Compact's name to lead: its own text, or
+ * the "Deleted" line. A message of only files, a GIF or a forwarded copy
+ * puts the name on a line of its own above them.
+ */
+function hasLeadableWords(message: ChatMessage): boolean {
+  return message.is_deleted || message.content.trim().length > 0;
+}
+
+/** The lead's room on a row that draws none: a tombstone, an audit line. */
+function LeadSpace({ lead }: { lead: "cozy" | "compact" }) {
+  return (
+    <span
+      className={
+        lead === "compact"
+          ? "fr:w-14 fr:shrink-0"
+          : "fr:w-face-large fr:shrink-0"
+      }
+    />
+  );
+}
+
 /** Chapter changes in the audit log: one quiet line, as today's chat has. */
 function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
   const payload = readSystemAuditPayload(message);
@@ -646,9 +763,13 @@ function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
   const actor = payload.actor_user_id
     ? kit.nameOf(payload.actor_user_id)
     : null;
+  const lead = leadOf(kit);
   return (
-    <div role="listitem" className={cn(ROW_CLASS, "fr:py-1")}>
-      <span className="fr:w-face-large fr:shrink-0" />
+    <div
+      role="listitem"
+      className={cn(ROW_CLASS, LEAD_GAP_CLASS[lead], "fr:py-1")}
+    >
+      <LeadSpace lead={lead} />
       <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
         <EmojiText text={actor ? `${actor} ${phrase}` : phrase} />
         {detail ? `: ${detail}` : null}
