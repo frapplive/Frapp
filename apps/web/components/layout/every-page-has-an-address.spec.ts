@@ -8,6 +8,7 @@ import {
   LEGACY_ADDRESS_VALUES,
   MEETING_ADDRESSES,
   NEW_ADDRESS_ROUTES,
+  OPEN_ROUTES,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
   realPathFor,
@@ -158,6 +159,16 @@ const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
   "/x/withdraw": "The withdraw link's page, served at /withdraw.",
   "/x/recruitment/confirm":
     "The bid confirmation, served at /recruitment/confirm.",
+};
+
+/**
+ * The new tree's pages served to every browser, preview switch or not
+ * (`OPEN_ROUTES` in `frapp/preview.js`): a page real people are already sent
+ * to that today's app has no page for. A prospect's, opened from an email
+ * or a code, so like the public pages they have no row in the member's
+ * address table. The two lists are held together.
+ */
+const NEW_TREE_OPEN: Readonly<Record<string, string>> = {
   "/x/bid":
     "A bid (Cutover 4.3, #6561), served at /bid: opened from the bid email " +
     "or bid night's code, signed in or not, its token in the fragment.",
@@ -230,6 +241,7 @@ const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
     !(route in NEW_TREE_PREVIEW_ONLY) &&
     !(route in NEW_TREE_NEW_ADDRESS) &&
     !(route in NEW_TREE_PUBLIC) &&
+    !(route in NEW_TREE_OPEN) &&
     !(route in NEW_TREE_OUTSIDE_DASHBOARD) &&
     !(route in NEW_TREE_SYSTEM),
 );
@@ -291,6 +303,25 @@ describe("every new-tree page has an address", () => {
         ),
         address,
       ).toBe(true);
+    }
+  });
+
+  it("names pages served to every browser only the routing serves so", () => {
+    // Both ways, as the public pages are held: an open route with no page
+    // would answer every prospect's bid link with a 404.
+    const open = (address: string) =>
+      OPEN_ROUTES.some(
+        (prefix) => address === prefix || address.startsWith(`${prefix}/`),
+      );
+    for (const prefix of OPEN_ROUTES) {
+      expect(
+        Object.keys(NEW_TREE_OPEN).some((route) => open(realPathFor(route))),
+        prefix,
+      ).toBe(true);
+    }
+    for (const route of Object.keys(NEW_TREE_OPEN)) {
+      expect(NEW_TREE_ROUTES).toContain(route);
+      expect(open(realPathFor(route)), route).toBe(true);
     }
   });
 

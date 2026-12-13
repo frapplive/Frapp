@@ -119,7 +119,8 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   "/x/join": "Joining from an invite, before the app, with no shell around it.",
   // The steps after a join: each goes forward to the chapter's channel.
   "/x/welcome": "Your room and the front door, which lead into the chapter.",
-  // A bid (Cutover 4.3, #6561): a prospect's, before the app; it goes
+  // A bid (Cutover 4.3, #6561): a prospect's, before the app, served to
+  // every browser (`OPEN_ROUTES`, `app/(frapp)/(open)/x/layout.tsx`); it goes
   // forward by signing in, the yes or Say no, then the welcome's steps.
   "/x/bid": "A bid, before the app, with no shell around it.",
   // Bid night: the projector page, full screen, with nothing to go back to.

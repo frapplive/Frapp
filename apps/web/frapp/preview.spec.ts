@@ -39,6 +39,7 @@ import {
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
   NEW_ADDRESS_ROUTES,
+  OPEN_ROUTES,
   PREFERENCES_REDIRECT,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
@@ -303,6 +304,31 @@ describe("new Frapp preview routing", () => {
       expect(servedFrom(newFrappRedirects(), "/settings", "")).toBeNull();
     });
 
+    // The bid page (#6561): the API emails real prospects `/bid#<token>`,
+    // and today's app has no page there, so it is served to every browser,
+    // cookie or not, and nothing beside it leaves the switch.
+    it.each([
+      ["/bid", "/x/bid"],
+      ["/bid?src=email", "/x/bid"],
+      [`/bid?${CURRENT_APP_PARAM}=0`, "/x/bid"],
+    ])("cookie or not, %s is served from %s", (address, served) => {
+      for (const cookie of [ON, "", `${NEW_FRAPP_COOKIE}=0`]) {
+        expect(servedFrom(newFrappRewrites(), address, cookie)).toBe(served);
+      }
+    });
+
+    it.each(["/bid-night", "/bidx", "/rush"])(
+      "without the cookie, %s is not served as an open page",
+      (address) => {
+        expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
+      },
+    );
+
+    it("sends /x/bid without the cookie to /bid, which then serves it", () => {
+      expect(servedFrom(newFrappRedirects(), "/x/bid", "")).toBe("/bid");
+      expect(servedFrom(newFrappRedirects(), "/bid", "")).toBeNull();
+    });
+
     it.each([
       "/x",
       "/x/messages",
@@ -440,6 +466,17 @@ describe("new Frapp preview routing", () => {
   it("keeps the public pages apart from the member's pages", () => {
     for (const route of PUBLIC_ROUTES) {
       expect(NEW_FRAPP_ROUTES).not.toContain(route);
+    }
+  });
+
+  it("keeps the pages served to every browser off every other list", () => {
+    for (const route of OPEN_ROUTES) {
+      expect(NEW_FRAPP_ROUTES).not.toContain(route);
+      expect(PUBLIC_ROUTES).not.toContain(route);
+      expect(PREVIEW_ONLY_ROUTES).not.toContain(route);
+      expect(Object.keys(NEW_ADDRESS_ROUTES)).not.toContain(route);
+      // Leaving the preview from it stays on it: it is the same page.
+      expect(currentAppPathFor(`/x${route}`)).toBe(route);
     }
   });
 

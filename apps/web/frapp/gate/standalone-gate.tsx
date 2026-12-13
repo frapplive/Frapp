@@ -21,7 +21,19 @@ import { FrappRoot } from "../root/frapp-root";
  * live link, the members' faces and initials in the house, and the sharer's
  * first name, last initial and office; never a member's full name.
  */
-export function StandaloneGate({ children }: { children: ReactNode }) {
+export function StandaloneGate({
+  preview = true,
+  children,
+}: {
+  /**
+   * False on a page served to every browser (`OPEN_ROUTES` in
+   * `frapp/preview.js`, the bid page): signed in, it reads the account but
+   * never asks the switch, whose refusal would send the member to an
+   * address today's app has no page at.
+   */
+  preview?: boolean;
+  children: ReactNode;
+}) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
@@ -40,6 +52,7 @@ export function StandaloneGate({ children }: { children: ReactNode }) {
 
   if (signedIn === null) return null;
   if (!signedIn) return <FrappRoot account={false}>{children}</FrappRoot>;
+  if (!preview) return <FrappRoot>{children}</FrappRoot>;
   return (
     <FrappRoot>
       <PreviewGate>{children}</PreviewGate>
