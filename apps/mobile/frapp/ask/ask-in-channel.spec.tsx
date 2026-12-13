@@ -34,8 +34,9 @@ vi.mock("./ask-answer", async () => {
       createElement("Text", null, exchange.answer?.text ?? ""),
   };
 });
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// The shared core (`useChannelAskCore`) reads these modules directly.
+vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
   useAsk: () => ({
     exchanges: state.exchanges,
     working: false,
@@ -46,7 +47,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     resolveCard: vi.fn(),
     dismissFromChannel: state.dismiss,
   }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: [] } }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
   // FrappUi's reads.
   useChapterAccent: () => null,
   useCurrentChapter: () => ({ data: null }),
@@ -57,6 +64,8 @@ import { FrappUi } from "../ui/provider";
 import {
   AskPlacement,
   AskTurnsUnder,
+  ChannelAskBridge,
+  ChannelAskStage,
   useChannelAsk,
   type ChannelAsk,
 } from "./ask-in-channel";
@@ -102,12 +111,13 @@ function Channel({
 }) {
   const ask = useChannelAsk("c1");
   onAsk(ask);
-  return ask.provide(
-    stage,
-    <AskPlacement rows={ROWS}>
-      <AskTurnsUnder rowKey="m1" />
-      <AskTurnsUnder rowKey="m2" />
-    </AskPlacement>,
+  return (
+    <ChannelAskStage stage={stage}>
+      <AskPlacement channelId="c1" rows={ROWS}>
+        <AskTurnsUnder rowKey="m1" />
+        <AskTurnsUnder rowKey="m2" />
+      </AskPlacement>
+    </ChannelAskStage>
   );
 }
 
@@ -115,12 +125,14 @@ async function draw(stage: AskPostStage | null = null) {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <Channel
-          stage={stage}
-          onAsk={(ask) => {
-            seen = ask;
-          }}
-        />
+        <ChannelAskBridge>
+          <Channel
+            stage={stage}
+            onAsk={(ask) => {
+              seen = ask;
+            }}
+          />
+        </ChannelAskBridge>
       </FrappUi>,
     );
   });
@@ -149,6 +161,7 @@ function stageStub(over: Partial<AskPostStage> = {}): AskPostStage {
       confirm: vi.fn(),
       cancel: vi.fn(),
     },
+    posted: 0,
     stage: vi.fn(),
     cancel: vi.fn(),
     ...over,

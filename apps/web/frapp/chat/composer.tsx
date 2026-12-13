@@ -40,6 +40,7 @@ import {
   useGifAvailability,
   useRefreshTaskMentionsAfterSend,
   useRecordMentionLabelFor,
+  type AskPostInComposer,
   type GifToSend,
 } from "@repo/hooks";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
@@ -47,8 +48,8 @@ import {
   apiTextLength,
   ASK_MENTION_NAME,
   askMentionQuestion,
+  askElsewhereRefusal,
   readChannelAsk,
-  replyAskRefusal,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   ASK_POST_COPY,
@@ -183,6 +184,7 @@ export function Composer({
   onSendMinutes,
   ask = null,
   askPost = null,
+  askElsewhere = "reply",
   onTyping,
   className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
   hold = null,
@@ -253,12 +255,12 @@ export function Composer({
    * what posting does and what not everyone can open, and the post itself.
    * The field's words go as a message after it, once it is posted.
    */
-  askPost?: {
-    lines: readonly string[];
-    warned: boolean;
-    posting: boolean;
-    post: (note: string, mentionPicks: MentionPick[]) => void;
-  } | null;
+  askPost?: AskPostInComposer | null;
+  /**
+   * Where this composer is when it can't ask (no `ask`): a thread's reply,
+   * or New message. `@Frapp` is held with where to ask instead.
+   */
+  askElsewhere?: "reply" | "new";
   onTyping: () => void;
   /** Its inset: the conversation's, or a thread's narrower one (R6Thread). */
   className?: string;
@@ -483,7 +485,8 @@ export function Composer({
     mentions,
     scope: editing ? editScope(editing.messageId) : DRAFT_SCOPE,
     // Frapp's row, where Send would ask it (#7370).
-    offersAsk: ask !== null && askAccess === "yes" && !editing,
+    offersAsk:
+      ask !== null && askAccess === "yes" && !editing && !carrying && !answer,
     seed: editSeed,
     draftPicks,
     onDraftPicksChange,
@@ -532,6 +535,12 @@ export function Composer({
       // An answer posted for everyone here, with what is written going as
       // a message after it; the field keeps the words until it has posted.
       if (!askPost) return;
+      // Words posted with it are for everyone: never a question for Frapp.
+      const refusal = askElsewhereRefusal(text, askNames, askAccess, "note");
+      if (refusal) {
+        setHeld(refusal);
+        return;
+      }
       if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
         setHeld(
           tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
@@ -574,6 +583,7 @@ export function Composer({
       askAccess,
       askNames,
       ask !== null && !carrying,
+      carrying ? "note" : askElsewhere,
     );
     if (why) {
       setHeld(why);
@@ -1051,15 +1061,17 @@ const NO_NAMES: readonly string[] = [];
  * since the channel would see them as a message.
  *
  * `asks` says this composer asks a question itself (a channel's, which reads
- * it first); elsewhere (a thread's reply, a new message) there is nowhere to
- * draw the answer, so a member with Ask, or one not known yet, is told
- * where to ask instead (`replyAskRefusal`).
+ * it first); elsewhere (`where`: a thread's reply, a forward's or minutes'
+ * note, New message) there is nowhere to draw the answer, so a member with
+ * Ask, or one not known yet, is told where to ask instead
+ * (`askElsewhereRefusal`).
  */
 export function heldReason(
   text: string,
   access: AskAccess = "no",
   names: readonly string[] = NO_NAMES,
   asks = false,
+  where: "reply" | "note" | "new" = "reply",
 ): string | null {
   const parsed = parseSlashInput(text);
   if (
@@ -1070,7 +1082,7 @@ export function heldReason(
     return COMPOSER_WORDS.notHereYet;
   }
   if (asks) return null;
-  return replyAskRefusal(text, names, access);
+  return askElsewhereRefusal(text, names, access, where);
 }
 
 /** Said in place of the composer where the member can't post. */

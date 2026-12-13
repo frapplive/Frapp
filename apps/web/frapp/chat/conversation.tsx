@@ -102,6 +102,7 @@ import {
   MESSAGE_MENU_WORDS,
   mentionPickLabel,
   MINUTES_CARD_WORDS,
+  NO_DRAFT_PICKS,
   photosFailure,
   SIDE_PANE_WORDS,
   withMentionPick,
@@ -427,10 +428,16 @@ export function Conversation({
     stage: askPostStage,
     target,
     setTarget,
+    // Its own message, the draft left alone: `clearDraft` empties the box
+    // once the answer has posted, whatever the note's tokens turned into.
     sendNote: (note, mentionPicks) =>
       void chat
-        .send(note, { mentionPicks })
+        .send(note, { mentionPicks, keepDraft: true })
         .catch((error: unknown) => toast({ line: errorCopy(error) })),
+    clearDraft: () => {
+      chat.setDraft("");
+      chat.setDraftPicks(NO_DRAFT_PICKS);
+    },
   });
   // Files dropped anywhere on the conversation join the message (3b).
   const pane = useRef<HTMLElement | null>(null);

@@ -40,7 +40,9 @@ export type ComposerInput = {
   busy: boolean;
   /**
    * What this composer sent is on its way: a forward (or minutes), whose
-   * note the field holds until the answer, or an edit.
+   * note the field holds until the answer; a Frapp Intelligence answer
+   * being posted (`post`, #7370), the same; or an edit. A forward's and a
+   * post's lock the field.
    */
   sending: "forward" | "edit" | "post" | null;
   /**
@@ -238,7 +240,8 @@ export function composerModel(input: ComposerInput): ComposerModel {
   const fieldLocked =
     input.busy || input.sending === "forward" || input.sending === "post";
   // The mic adds to what is written (an edit too, as today's app), never
-  // to a forward's or minutes' note, and only while the field has room.
+  // to the note carried with a forward, minutes or an answer being posted,
+  // and only while the field has room.
   const mic =
     input.offers.mic &&
     input.canSend &&
@@ -293,7 +296,7 @@ export function composerModel(input: ComposerInput): ComposerModel {
           ? input.warned
             ? ASK_POST_COPY.post_anyway
             : ASK_POST_COPY.post
-          : input.asking
+          : input.asking && !carrying
             ? ASK_COPY.send_from_channel
             : COMPOSER_WORDS.send,
     },

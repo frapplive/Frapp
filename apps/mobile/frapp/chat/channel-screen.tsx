@@ -63,6 +63,7 @@ import {
   mentionPickLabel,
   withMentionPick,
   MESSAGES_PAGE_WORDS,
+  NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
   type MentionPick,
 } from "@repo/validation";
@@ -96,7 +97,7 @@ import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
-import { useChannelAsk } from "../ask/ask-in-channel";
+import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
 import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
@@ -488,15 +489,25 @@ function Conversation({
     dismiss: channelAsk.dismiss,
   });
   const [askTarget, setAskTarget] = useState<ComposerTarget | null>(null);
-  const { send: sendNote } = chat;
+  const {
+    send: sendNote,
+    setDraft: setNoteDraft,
+    setDraftPicks: setNotePicks,
+  } = chat;
   const { askPost, cancel: cancelAskPost } = useAskPostInComposer({
     stage: askPostStage,
     target: askTarget,
     setTarget: setAskTarget,
+    // Its own message: no photo the strip hid goes with it, and the box
+    // empties (`clearDraft`) only once the answer has posted.
     sendNote: (note, mentionPicks) =>
-      void sendNote(note, { mentionPicks }).catch((error: unknown) =>
-        toast({ line: errorCopy(error) }),
+      void sendNote(note, { mentionPicks, keepDraft: true }).catch(
+        (error: unknown) => toast({ line: errorCopy(error) }),
       ),
+    clearDraft: () => {
+      setNoteDraft("");
+      setNotePicks(() => NO_DRAFT_PICKS);
+    },
   });
   const [askSeen, setAskSeen] = useState(askTarget);
   if (askTarget !== askSeen) {
@@ -895,7 +906,9 @@ function Conversation({
       <View style={styles.fill}>
         <ChatBackground background={background} />
         <OverBackgroundContext.Provider value={background !== null}>
-          {channelAsk.provide(askPostStage, body)}
+          <ChannelAskStage stage={channelAsk.send ? askPostStage : null}>
+            {body}
+          </ChannelAskStage>
         </OverBackgroundContext.Provider>
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       </View>
@@ -944,7 +957,6 @@ function Conversation({
           askPost={askPost}
         />
       )}
-      {channelAsk.sheets}
     </KeyboardAvoidingArea>
   );
 }

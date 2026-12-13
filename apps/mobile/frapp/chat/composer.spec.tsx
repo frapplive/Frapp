@@ -2083,4 +2083,42 @@ describe("asking Frapp from the phone's composer", () => {
     await pressSend();
     expect(post).toHaveBeenCalledWith("bring a date", []);
   });
+
+  it("holds @Frapp in the note beside an answer or a forward, and in New message", async () => {
+    const post = vi.fn();
+    await draw({
+      draft: "@Frapp who else is going?",
+      ask: { access: "yes", busy: false, send: vi.fn() },
+      target: {
+        kind: "ask",
+        turnId: "t1",
+        question: "when is formal?",
+        text: "Saturday.",
+      },
+      askPost: { lines: [], warned: false, posting: false, post },
+    });
+    await pressSend();
+    expect(post).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_note);
+    act(() => tree!.unmount());
+
+    const onForward = vi.fn(async () => undefined);
+    await draw({
+      ask: { access: "yes", busy: false, send: vi.fn() },
+      target: { kind: "forward", messageId: "m1", name: "Sam", text: "Hi" },
+      onForward,
+    });
+    // Send forwards; it never reads as asking Frapp.
+    expect(sendButton().props.accessibilityLabel).toBe(COMPOSER_WORDS.send);
+    await pressSend();
+    expect(onForward).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_note);
+    act(() => tree!.unmount());
+
+    const onSend = vi.fn();
+    await draw({ onSend, ask: { access: "yes", busy: false, where: "new" } });
+    await pressSend();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(ASK_COPY.not_in_new);
+  });
 });

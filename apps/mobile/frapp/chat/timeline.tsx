@@ -425,7 +425,7 @@ export function Timeline({
 
   return (
     <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
-      <AskPlacement rows={askRows}>
+      <AskPlacement channelId={channelId} rows={askRows}>
         <FlatList
           key={channelId}
           ref={listRef}

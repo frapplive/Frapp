@@ -15,7 +15,7 @@ import {
   editUnchanged,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
-import { useRecordMentionLabelFor } from "@repo/hooks";
+import { useRecordMentionLabelFor, type AskPostInComposer } from "@repo/hooks";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
@@ -27,8 +27,8 @@ import {
   ASK_MENTION_NAME,
   ASK_POST_COPY,
   askMentionQuestion,
+  askElsewhereRefusal,
   readChannelAsk,
-  replyAskRefusal,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
@@ -106,18 +106,8 @@ export type ComposerAsk = {
   access: AskAccess;
   busy: boolean;
   send?: (question: string) => void;
-};
-
-/**
- * An answer waiting in the strip to be posted here (`target` "ask"): what
- * posting does and what not everyone can open, and the post. The field's
- * words go as a message after it, once posted (web's `askPost`).
- */
-export type ComposerAskPost = {
-  lines: readonly string[];
-  warned: boolean;
-  posting: boolean;
-  post: (note: string, mentionPicks: MentionPick[]) => void;
+  /** Without `send`: where this box is, for the line that says where to ask. */
+  where?: "reply" | "new";
 };
 
 /** No chapter names read yet: `@Frapp` is read on its own. */
@@ -310,7 +300,7 @@ export function Composer({
   /** `@Frapp` here (#7370); without it, `@Frapp` is ordinary words. */
   ask?: ComposerAsk | null;
   /** The answer waiting in the strip, with `target` "ask". */
-  askPost?: ComposerAskPost | null;
+  askPost?: AskPostInComposer | null;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
@@ -391,7 +381,12 @@ export function Composer({
     onDraftPicksChange,
     edit: editNow ? { key: editNow.of, links: editNow.links } : null,
     // Frapp's row, where Send would ask it (#7370).
-    offersAsk: Boolean(ask?.send) && ask?.access === "yes" && !editing,
+    offersAsk:
+      Boolean(ask?.send) &&
+      ask?.access === "yes" &&
+      !editing &&
+      !passing &&
+      !answer,
   });
   // Dictation (#7628): what the words are for, so a channel, thread, reply
   // or edit changed mid-dictation drops them; one go is capped by what the
@@ -553,6 +548,17 @@ export function Composer({
       // a message after it; the field keeps the words until it has posted.
       if (!askPost) return;
       const of = composerTargetKey(answer);
+      // Words posted with it are for everyone: never a question for Frapp.
+      const refusal = askElsewhereRefusal(
+        text,
+        askNames,
+        ask?.access ?? "no",
+        "note",
+      );
+      if (refusal) {
+        setHeld({ of, line: refusal });
+        return;
+      }
       const note = list.bodyFor(shown);
       if (apiTextLength(note) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
         setHeld({
@@ -565,12 +571,12 @@ export function Composer({
       askPost.post(note, list.picksFor(shown));
       return;
     }
-    if (ask && ask.access !== "no" && !passing) {
+    if (ask && ask.access !== "no") {
       // A question for Frapp is never posted (#4713): asked from a channel,
       // held with where to ask from a thread's reply. Each refusal keeps the
       // words and says what to change.
       const of = targetKey ?? "";
-      if (ask.send) {
+      if (ask.send && !passing) {
         const reading = readChannelAsk({
           text,
           names: askNames,
@@ -593,7 +599,14 @@ export function Composer({
           return;
         }
       } else {
-        const refusal = replyAskRefusal(text, askNames, ask.access);
+        // Nowhere to draw an answer: a thread's reply, New message, or the
+        // note carried with a forward or minutes, which everyone sees.
+        const refusal = askElsewhereRefusal(
+          text,
+          askNames,
+          ask.access,
+          passing ? "note" : (ask.where ?? "reply"),
+        );
         if (refusal) {
           setHeld({ of, line: refusal });
           return;

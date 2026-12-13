@@ -841,6 +841,14 @@ export const ASK_COPY = {
   /** `@Frapp` in a reply inside a thread, where there is nowhere to answer. */
   not_in_reply: "Ask @Frapp from the channel, not from a reply.",
   /**
+   * `@Frapp` in the words sent with something else (a forward, minutes, an
+   * answer being posted, #7370): those words are posted for everyone.
+   */
+  not_in_note: "Take @Frapp out to send this. Ask Frapp on its own.",
+  /** `@Frapp` in New message, before there is a conversation to answer in. */
+  not_in_new:
+    "Ask @Frapp once the conversation has started, or take @Frapp out to send this.",
+  /**
    * `@Frapp` sent before the app knows whether this member has Ask (the
    * reads are in flight, or failed). Posting it could put a question meant
    * for Frapp in front of the channel, so it waits.
@@ -913,9 +921,30 @@ export function replyAskRefusal(
   names: readonly string[],
   access: AskAccess,
 ): string | null {
+  return askElsewhereRefusal(text, names, access, "reply");
+}
+
+/**
+ * Why a message box that can't ask Frapp refuses `text`, or `null` to send
+ * it (#7370): a thread's reply, the note sent with a forward, minutes or an
+ * answer being posted, or New message. Each has nowhere private to draw an
+ * answer, so `@Frapp` is refused for a member with Ask, and while that is
+ * unknown, with where to ask instead.
+ */
+export function askElsewhereRefusal(
+  text: string,
+  names: readonly string[],
+  access: AskAccess,
+  where: "reply" | "note" | "new",
+): string | null {
   if (access === "no") return null;
   if (askMentionQuestion(text, names) === null) return null;
-  return access === "unknown" ? ASK_COPY.ask_unknown : ASK_COPY.not_in_reply;
+  if (access === "unknown") return ASK_COPY.ask_unknown;
+  return where === "reply"
+    ? ASK_COPY.not_in_reply
+    : where === "note"
+      ? ASK_COPY.not_in_note
+      : ASK_COPY.not_in_new;
 }
 
 /** A source kind's label, or null for a kind this build does not know. */

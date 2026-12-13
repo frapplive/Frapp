@@ -3,6 +3,8 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -12,6 +14,7 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   ASK_POST_COPY,
   askPostRestrictedList,
+  can,
   type AskAnswer,
   type MentionPick,
 } from "@repo/validation";
@@ -20,7 +23,14 @@ import {
   useAskPostFlow,
   type AskPostFlow,
 } from "./use-ask-post";
-import { askTurnsInChannel, type AskExchange } from "./use-ask";
+import {
+  askTurnsInChannel,
+  useAsk,
+  type AskConversation,
+  type AskExchange,
+  type AskOptions,
+} from "./use-ask";
+import { useMyPermissions } from "./use-user";
 
 /**
  * The turns of the one Ask conversation a channel draws (#4713, #7370),
@@ -141,8 +151,12 @@ const NOTHING_TO_POST: Pick<AskAnswer, "report_receipt" | "read_chat"> = {
  * else here could open what it drew on (`flow.stage` "checking", said on the
  * action); the answer then waits over the field, with the warning when there
  * is one, and the composer's Send posts it (`flow.confirm`). One answer
- * waits at a time: staging another drops the first. Once posted, the turn
- * is taken out of the channel (it stays in Ask) and `onPosted` runs.
+ * waits at a time: staging another drops the first. A check that fails puts
+ * the action back with why (`askTurnPostState`). Once posted, the turn is
+ * taken out of the channel (it stays in Ask) and `posted` counts up.
+ *
+ * The same object comes back while nothing about the post changes, so a
+ * turn's row reading it doesn't redraw as the member types.
  */
 export interface AskPostStage {
   /** The turn being checked, waiting, or posted; null with none. */
@@ -150,6 +164,8 @@ export interface AskPostStage {
   /** The turn, as it stands, while one is staged. */
   turn: AskExchange | null;
   flow: AskPostFlow;
+  /** How many answers this stage has posted: a post that landed. */
+  posted: number;
   stage: (turnId: string) => void;
   cancel: () => void;
 }
@@ -158,24 +174,19 @@ export function useAskPostStage({
   channelId,
   store,
   dismiss,
-  onPosted,
 }: {
   channelId: string;
   store: AskTurnsStore | null;
   /** Takes a turn out of the channel (`useAsk().dismissFromChannel`). */
   dismiss: (turnId: string) => void;
-  onPosted?: (turnId: string) => void;
 }): AskPostStage {
   // A new object each time a turn is staged, so staging the same turn again
   // checks it again.
   const [staged, setStaged] = useState<{ id: string } | null>(null);
+  const [posted, setPosted] = useState(0);
   const turn = useAskTurnIn(store, staged?.id ?? null);
   const offer = turn ? askChannelPostOffer(turn) : null;
   const answer = offer?.kind === "post" ? offer.answer : NOTHING_TO_POST;
-  const posted = useRef(onPosted);
-  useEffect(() => {
-    posted.current = onPosted;
-  });
   const stagedId = staged?.id ?? null;
   const flow = useAskPostFlow({
     channelId,
@@ -183,11 +194,11 @@ export function useAskPostStage({
     onPosted: useCallback(() => {
       if (stagedId === null) return;
       setStaged(null);
+      setPosted((count) => count + 1);
       dismiss(stagedId);
-      posted.current?.(stagedId);
     }, [stagedId, dismiss]),
   });
-  const { start, cancel: cancelFlow } = flow;
+  const { start, confirm, cancel: cancelFlow } = flow;
   // The check starts once the flow holds this turn's answer: a render after
   // `stage`, since the flow reads the answer it was last given.
   const startedFor = useRef<{ id: string } | null>(null);
@@ -213,7 +224,77 @@ export function useAskPostStage({
     cancelFlow();
     setStaged(null);
   }, [cancelFlow]);
-  return { turnId: stagedId, turn: staged ? turn : null, flow, stage, cancel };
+  const shownTurn = staged ? turn : null;
+  const { stage: phase, restricted, changed, error } = flow;
+  return useMemo(
+    () => ({
+      turnId: stagedId,
+      turn: shownTurn,
+      flow: {
+        stage: phase,
+        restricted,
+        changed,
+        error,
+        start,
+        confirm,
+        cancel: cancelFlow,
+      },
+      posted,
+      stage,
+      cancel,
+    }),
+    [
+      stagedId,
+      shownTurn,
+      phase,
+      restricted,
+      changed,
+      error,
+      start,
+      confirm,
+      cancelFlow,
+      posted,
+      stage,
+      cancel,
+    ],
+  );
+}
+
+/**
+ * What a turn's row offers about posting, read off the conversation's stage
+ * (#7370), the same on web and the phone:
+ *
+ * - `post`: the action, with the last check's failure beside it if it failed.
+ * - `checking`: "Checking who can open the sources", in the action's place.
+ * - `waiting`: nothing; the answer waits in the composer's strip, with its ×.
+ * - `stays`: no action, and `reason` in its place.
+ * - `none`: nothing to post.
+ */
+export type AskTurnPostState =
+  | { kind: "post"; error: string | null }
+  | { kind: "checking" }
+  | { kind: "waiting" }
+  | { kind: "stays"; reason: string }
+  | { kind: "none" };
+
+export function askTurnPostState(
+  exchange: AskExchange,
+  stage: AskPostStage | null,
+): AskTurnPostState {
+  const offer = askChannelPostOffer(exchange);
+  if (offer.kind === "stays") return offer;
+  if (offer.kind === "none" || !stage) return { kind: "none" };
+  if (stage.turnId !== exchange.id) return { kind: "post", error: null };
+  switch (stage.flow.stage) {
+    case "checking":
+      return { kind: "checking" };
+    case "confirm":
+    case "posting":
+      return { kind: "waiting" };
+    case "idle":
+      // The check failed (or hasn't started): the action is back, with why.
+      return { kind: "post", error: stage.flow.error };
+  }
 }
 
 /** The answer's first line of words, for the strip it waits in. */
@@ -242,19 +323,23 @@ export interface AskPostInComposer {
  * (#7370), the same on web and the phone. Once the check comes back the
  * answer waits in the strip as `target` "ask" (`setTarget`); the strip's ×
  * (`cancel`), or another strip taking its place, drops it; and Send posts
- * it, then `sendNote` sends what was written with it as a message after the
- * card, the way Forward's note goes.
+ * it. Only once it has posted does `sendNote` send what was written with it
+ * as a message after the card, the way Forward's note goes, and
+ * `clearDraft` empty the box. A post that stops (refused, changed, given
+ * up) sends nothing, and the words stay in the box.
  */
 export function useAskPostInComposer({
   stage,
   target,
   setTarget,
   sendNote,
+  clearDraft,
 }: {
   stage: AskPostStage;
   target: ComposerTarget | null;
   setTarget: (target: ComposerTarget | null) => void;
   sendNote: (note: string, mentionPicks: MentionPick[]) => void;
+  clearDraft: () => void;
 }): { askPost: AskPostInComposer | null; cancel: () => void } {
   const { flow, turn } = stage;
   const waiting =
@@ -281,27 +366,39 @@ export function useAskPostInComposer({
     }
   }
   // Another strip (a reply, an edit, a forward) took the answer's place.
+  // One already being posted is let finish: the post can't be called back.
   const cancelStage = stage.cancel;
   const replaced =
-    waitingId !== null && shown === waitingId && target?.kind !== "ask";
-  useEffect(() => {
-    if (replaced) cancelStage();
-  }, [replaced, cancelStage]);
+    waitingId !== null &&
+    shown === waitingId &&
+    target?.kind !== "ask" &&
+    flow.stage !== "posting";
   const note = useRef<{ text: string; picks: MentionPick[] } | null>(null);
-  const noteSender = useRef(sendNote);
   useEffect(() => {
-    noteSender.current = sendNote;
+    if (!replaced) return;
+    note.current = null;
+    cancelStage();
+  }, [replaced, cancelStage]);
+  const latest = useRef({ sendNote, clearDraft });
+  useEffect(() => {
+    latest.current = { sendNote, clearDraft };
   });
-  // Posted: the note goes after the card, once.
-  const postedRef = useRef(stage.turnId);
+  // Posted: the note goes after the card, once, and the box empties.
+  const postedWas = useRef(stage.posted);
   useEffect(() => {
-    const was = postedRef.current;
-    postedRef.current = stage.turnId;
-    if (was !== null && stage.turnId === null && note.current) {
-      const { text, picks } = note.current;
-      note.current = null;
-      if (text.trim()) noteSender.current(text, picks);
+    if (postedWas.current === stage.posted) return;
+    postedWas.current = stage.posted;
+    const written = note.current;
+    note.current = null;
+    if (!written) return;
+    latest.current.clearDraft();
+    if (written.text.trim()) {
+      latest.current.sendNote(written.text, written.picks);
     }
+  }, [stage.posted]);
+  // Given up any other way (the turn dismissed, asked again): nothing goes.
+  useEffect(() => {
+    if (stage.turnId === null) note.current = null;
   }, [stage.turnId]);
   const { confirm } = flow;
   const post = useCallback(
@@ -330,4 +427,99 @@ export function useAskPostInComposer({
     askPost: { lines, warned, posting: flow.stage === "posting", post },
     cancel,
   };
+}
+
+/**
+ * What a channel needs to ask Frapp from its composer and to draw what was
+ * asked (#4713, #7370), held once above a tree's chat by its bridge (web's
+ * `AskHost`, the phone's `FrappShell`), so a streamed answer redraws only
+ * the rows reading its turn, never the conversation around them.
+ */
+export interface ChannelAskCore {
+  /** A question is being answered: a second one waits its turn. */
+  busy: boolean;
+  /** Ask from `channelId`'s composer; `after` is its newest message's key. */
+  send: (channelId: string, question: string, after: string | null) => void;
+  /** `harder` asks it again with more effort: Think harder. */
+  retry: (id: string, harder?: boolean) => void;
+  conversation: Pick<
+    AskConversation,
+    "setProposal" | "resolveProposal" | "resolveCard" | "dismissFromChannel"
+  >;
+}
+
+/**
+ * The one place both trees' bridges read the conversation from. `enabled`
+ * is whether this member has Ask: without it the store holds no turns and
+ * `core` is null. `gate` is the tree's consent prompt (Meet Frapp
+ * Intelligence). A question from a channel never carries the saved line,
+ * so the server keeps nothing from it.
+ */
+export function useChannelAskCore({
+  enabled,
+  gate,
+}: {
+  enabled: boolean;
+  gate: () => Promise<boolean>;
+}): { store: AskTurnsStore; core: ChannelAskCore | null } {
+  const {
+    exchanges,
+    working,
+    ask,
+    retry,
+    setProposal,
+    resolveProposal,
+    resolveCard,
+    dismissFromChannel,
+  } = useAsk();
+  const permissions = useMyPermissions().data?.permissions;
+  const mayAct = !!permissions && can("ai:act", permissions);
+  const [store] = useState(createAskTurnsStore);
+  // Before paint, so a question's row is there in the frame its words leave
+  // the composer.
+  useLayoutEffect(() => {
+    store.set(enabled ? exchanges : NO_ASK_TURNS);
+  }, [store, enabled, exchanges]);
+  const options = useCallback(
+    (): AskOptions => ({ actions: mayAct, gate }),
+    [mayAct, gate],
+  );
+  const send = useCallback(
+    (channelId: string, question: string, after: string | null) => {
+      void ask(question, { ...options(), channelId, afterMessage: after });
+    },
+    [ask, options],
+  );
+  const retryTurn = useCallback(
+    (id: string, harder?: boolean) =>
+      void retry(id, harder ? { ...options(), effort: "more" } : options()),
+    [retry, options],
+  );
+  const core = useMemo<ChannelAskCore | null>(
+    () =>
+      enabled
+        ? {
+            busy: working,
+            send,
+            retry: retryTurn,
+            conversation: {
+              setProposal,
+              resolveProposal,
+              resolveCard,
+              dismissFromChannel,
+            },
+          }
+        : null,
+    [
+      enabled,
+      working,
+      send,
+      retryTurn,
+      setProposal,
+      resolveProposal,
+      resolveCard,
+      dismissFromChannel,
+    ],
+  );
+  return { store, core };
 }

@@ -1,34 +1,28 @@
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
-  useLayoutEffect,
   useMemo,
-  useState,
   type ReactNode,
 } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
-  askChannelPostOffer,
-  createAskTurnsStore,
-  NO_ASK_TURNS,
+  askTurnPostState,
   placeAskTurns,
-  useAsk,
   useAskTurnIn,
+  useChannelAskCore,
   useChannelAskPlaces,
-  useMyPermissions,
   type AskChannelPlace,
   type AskExchange,
-  type AskOptions,
   type AskPostStage,
   type AskTurnsStore,
+  type ChannelAskCore,
 } from "@repo/hooks";
 import {
   ASK_COPY,
-  ASK_MENTION_NAME,
   ASK_POST_COPY,
   ASK_SOURCE_OPEN_FAILED,
-  can,
   type AskAccess,
 } from "@repo/validation";
 import { useAiSurfaces } from "@/lib/ai/availability";
@@ -50,83 +44,31 @@ import { useMeetGate } from "./meet-sheet";
  *
  * The turn is one of the one Ask conversation (`AskConversationHost`), so
  * the Ask page shows it too; it is never a row of the channel's messages.
- * The channel's screen holds what asking needs here (`useChannelAsk`) and
- * gives it to its timeline and its turns (`ChannelAskProvider`). Which
- * turns are in the channel and where is read from a store a streamed word
- * doesn't change (`@repo/hooks` `ask-channel-turns`), and each turn's row
- * reads its own turn, so an answer being written redraws only its row.
+ * What asking needs is held once above the new tree's screens
+ * (`ChannelAskBridge`, in `FrappShell`), as web's `AskHost` holds it: the
+ * conversation changes with every word an answer streams, and a channel's
+ * screen that read it would redraw whole for each one. The screen reads only
+ * what doesn't change as an answer streams (`useChannelAsk`), and each
+ * turn's row reads its own turn (`@repo/hooks` `ask-channel-turns`).
  */
-interface ChannelAskValue {
-  channelId: string;
-  busy: boolean;
-  store: AskTurnsStore;
-  retry: (id: string, harder?: boolean) => void;
-  conversation: Pick<
-    ReturnType<typeof useAsk>,
-    "setProposal" | "resolveProposal" | "resolveCard" | "dismissFromChannel"
-  >;
-  /** "Post for everyone here", where the screen stages it. */
-  stage: AskPostStage | null;
-  /** A source of this turn's didn't open. */
-  failedOwner: string | null;
-}
+const AccessContext = createContext<AskAccess>("no");
+const StoreContext = createContext<AskTurnsStore | null>(null);
+const CoreContext = createContext<ChannelAskCore | null>(null);
+/** A source of this turn's didn't open: its owner's id. */
+const FailedContext = createContext<string | null>(null);
+/** The channel's "Post for everyone here", given by its screen. */
+const StageContext = createContext<AskPostStage | null>(null);
 
-const ChannelAskContext = createContext<ChannelAskValue | null>(null);
-
-/** What the channel's screen needs to ask here and draw what was asked. */
-export interface ChannelAsk {
-  /** Whether this member has Ask, for the composer's `@Frapp` reading. */
-  access: AskAccess;
-  /** Asking from here; null without Ask. `after` is the newest message's key. */
-  send: ((question: string, after: string | null) => void) | null;
-  busy: boolean;
-  /** The turns, for the screen's post stage. */
-  store: AskTurnsStore;
-  dismiss: (id: string) => void;
-  /** Holds the rest for the timeline and the turns; give it the stage. */
-  provide: (stage: AskPostStage | null, children: ReactNode) => ReactNode;
-  /** The consent sheet, drawn once by the screen. */
-  sheets: ReactNode;
-}
-
-/** Asking from one channel's screen (#7370). */
-export function useChannelAsk(channelId: string): ChannelAsk {
+/**
+ * Holds what every channel needs to ask Frapp and to draw what was asked.
+ * Always the same providers, so the screens under it never remount when
+ * whether the member has Ask comes in; without Ask they read `null`.
+ */
+export function ChannelAskBridge({ children }: { children: ReactNode }) {
   const access = useAiSurfaces().askAccess;
   const enabled = access === "yes";
-  const {
-    exchanges,
-    working,
-    ask,
-    retry,
-    setProposal,
-    resolveProposal,
-    resolveCard,
-    dismissFromChannel,
-  } = useAsk();
   const { ensureConsent, consentSheet } = useMeetGate();
-  const permissions = useMyPermissions().data?.permissions;
-  const mayAct = !!permissions && can("ai:act", permissions);
-  const [store] = useState(createAskTurnsStore);
-  // Before paint, so a question's row is there as its words leave the box.
-  useLayoutEffect(() => {
-    store.set(enabled ? exchanges : NO_ASK_TURNS);
-  }, [store, enabled, exchanges]);
-  // The asks the Ask page makes, less its saved line.
-  const options = useCallback(
-    (): AskOptions => ({ actions: mayAct, gate: ensureConsent }),
-    [mayAct, ensureConsent],
-  );
-  const send = useCallback(
-    (question: string, after: string | null) => {
-      void ask(question, { ...options(), channelId, afterMessage: after });
-    },
-    [ask, options, channelId],
-  );
-  const retryTurn = useCallback(
-    (id: string, harder?: boolean) =>
-      void retry(id, harder ? { ...options(), effort: "more" } : options()),
-    [retry, options],
-  );
+  const { store, core } = useChannelAskCore({ enabled, gate: ensureConsent });
   const sources = useAskSourceOpener();
   const openSource = sources.open;
   const openers = useMemo<AskOpeners>(
@@ -136,51 +78,65 @@ export function useChannelAsk(channelId: string): ChannelAsk {
     }),
     [openSource, sources.openingKey],
   );
-  const base = useMemo(
-    () => ({
-      channelId,
-      busy: working,
-      store,
-      retry: retryTurn,
-      conversation: {
-        setProposal,
-        resolveProposal,
-        resolveCard,
-        dismissFromChannel,
-      },
-      failedOwner: sources.failedOwner,
-    }),
-    [
-      channelId,
-      working,
-      store,
-      retryTurn,
-      setProposal,
-      resolveProposal,
-      resolveCard,
-      dismissFromChannel,
-      sources.failedOwner,
-    ],
+  return (
+    <AccessContext value={access}>
+      <StoreContext value={store}>
+        <CoreContext value={core}>
+          <FailedContext value={sources.failedOwner}>
+            <AskOpenersProvider value={openers}>
+              {children}
+              {enabled ? consentSheet : null}
+            </AskOpenersProvider>
+          </FailedContext>
+        </CoreContext>
+      </StoreContext>
+    </AccessContext>
   );
-  const provide = (stage: AskPostStage | null, children: ReactNode) =>
-    enabled ? (
-      <AskOpenersProvider value={openers}>
-        <ChannelAskContext value={{ ...base, stage }}>
-          {children}
-        </ChannelAskContext>
-      </AskOpenersProvider>
-    ) : (
-      children
-    );
-  return {
-    access,
-    send: enabled ? send : null,
-    busy: working,
-    store,
-    dismiss: dismissFromChannel,
-    provide,
-    sheets: enabled ? consentSheet : null,
-  };
+}
+
+/** What a channel's screen needs to ask Frapp from its composer. */
+export interface ChannelAsk {
+  /** Whether this member has Ask, for the composer's `@Frapp` reading. */
+  access: AskAccess;
+  /** Asking from here; null without Ask. `after` is the newest message's key. */
+  send: ((question: string, after: string | null) => void) | null;
+  busy: boolean;
+  /** The turns, for the screen's post stage. */
+  store: AskTurnsStore | null;
+  dismiss: (id: string) => void;
+}
+
+/** Asking from one channel's screen (#7370). */
+export function useChannelAsk(channelId: string): ChannelAsk {
+  const access = useContext(AccessContext);
+  const store = useContext(StoreContext);
+  const core = useContext(CoreContext);
+  const coreSend = core?.send;
+  const dismissTurn = core?.conversation.dismissFromChannel;
+  const send = useMemo(
+    () =>
+      coreSend
+        ? (question: string, after: string | null) =>
+            coreSend(channelId, question, after)
+        : null,
+    [coreSend, channelId],
+  );
+  const dismiss = useCallback((id: string) => dismissTurn?.(id), [dismissTurn]);
+  return { access, send, busy: core?.busy ?? false, store, dismiss };
+}
+
+/**
+ * Gives a channel's turns its "Post for everyone here". Always rendered by
+ * the screen, so the timeline under it keeps its place.
+ */
+export function ChannelAskStage({
+  stage,
+  children,
+}: {
+  stage: AskPostStage | null;
+  children: ReactNode;
+}) {
+  return <StageContext value={stage}>{children}</StageContext>;
 }
 
 const NO_PLACES = new Map<string, AskChannelPlace[]>();
@@ -194,17 +150,15 @@ const PlacementContext =
  * change, never for a streamed word.
  */
 export function AskPlacement({
+  channelId,
   rows,
   children,
 }: {
+  channelId: string;
   rows: readonly { key: string; at: string }[];
   children: ReactNode;
 }) {
-  const channel = useContext(ChannelAskContext);
-  const places = useChannelAskPlaces(
-    channel?.store ?? null,
-    channel?.channelId,
-  );
+  const places = useChannelAskPlaces(useContext(StoreContext), channelId);
   const placed = useMemo(
     () => (places.length > 0 ? placeAskTurns(rows, places) : NO_PLACES),
     [rows, places],
@@ -236,20 +190,26 @@ export function AskTurnsUnder({ rowKey }: { rowKey: string }) {
  * this", the question quoted, then the answer, with Post for everyone here
  * and Dismiss under it.
  */
-export function ChannelAskTurn({ id }: { id: string }) {
-  const channel = useContext(ChannelAskContext);
-  const exchange = useAskTurnIn(channel?.store ?? null, id);
-  if (!channel || !exchange) return null;
+export const ChannelAskTurn = memo(function ChannelAskTurn({
+  id,
+}: {
+  id: string;
+}) {
+  const core = useContext(CoreContext);
+  const stage = useContext(StageContext);
+  const failedOwner = useContext(FailedContext);
+  const exchange = useAskTurnIn(useContext(StoreContext), id);
+  if (!core || !exchange) return null;
   return (
     <View testID={`ask-channel-turn-${exchange.id}`} style={styles.frame}>
       <View
         style={styles.head}
         accessible
         accessibilityRole="header"
-        accessibilityLabel={`${ASK_MENTION_NAME}. ${ASK_COPY.only_you}.`}
+        accessibilityLabel={`${ASK_COPY.name}. ${ASK_COPY.only_you}.`}
       >
         <Symbol name="ask" size="small" tint={color.houseGold} />
-        <Text style={styles.name}>{ASK_MENTION_NAME}</Text>
+        <Text style={styles.name}>{ASK_COPY.name}</Text>
         <Text style={styles.caption}>{ASK_COPY.only_you}</Text>
       </View>
       {/* The member's own words: no message of theirs was posted. */}
@@ -259,13 +219,13 @@ export function ChannelAskTurn({ id }: { id: string }) {
       <AskTurn
         quoted
         exchange={exchange}
-        cards={channel.conversation}
-        busy={channel.busy && exchange.phase !== "working"}
-        onRetry={() => channel.retry(exchange.id)}
-        onThinkHarder={() => channel.retry(exchange.id, true)}
-        onAnswerConsent={() => channel.retry(exchange.id)}
+        cards={core.conversation}
+        busy={core.busy && exchange.phase !== "working"}
+        onRetry={() => core.retry(exchange.id)}
+        onThinkHarder={() => core.retry(exchange.id, true)}
+        onAnswerConsent={() => core.retry(exchange.id)}
       />
-      {channel.failedOwner === exchange.id ? (
+      {failedOwner === exchange.id ? (
         <Text accessibilityLiveRegion="polite" style={styles.caption}>
           {ASK_SOURCE_OPEN_FAILED}
         </Text>
@@ -273,13 +233,13 @@ export function ChannelAskTurn({ id }: { id: string }) {
       {exchange.phase !== "working" ? (
         <TurnActions
           exchange={exchange}
-          stage={channel.stage}
-          onDismiss={() => channel.conversation.dismissFromChannel(exchange.id)}
+          stage={stage}
+          onDismiss={() => core.conversation.dismissFromChannel(exchange.id)}
         />
       ) : null}
     </View>
   );
-}
+});
 
 /**
  * What the asker can do with a finished turn: post it for everyone here,
@@ -294,27 +254,21 @@ function TurnActions({
   stage: AskPostStage | null;
   onDismiss: () => void;
 }) {
-  const offer = askChannelPostOffer(exchange);
-  const mine = stage?.turnId === exchange.id;
-  const checking = mine && stage.flow.stage === "checking";
-  // Waiting in the composer's strip, which has its own ×.
-  const waiting = mine && !checking;
-  const error = mine && !waiting ? stage.flow.error : null;
+  const state = askTurnPostState(exchange, stage);
+  const error = state.kind === "post" ? state.error : null;
   return (
     <View style={styles.actionsWrap}>
       <View style={styles.actions}>
-        {offer.kind === "post" && stage ? (
-          checking ? (
-            <Text accessibilityLiveRegion="polite" style={styles.caption}>
-              {ASK_POST_COPY.checking}
-            </Text>
-          ) : waiting ? null : (
-            <Button
-              size="base"
-              label={ASK_POST_COPY.action}
-              onPress={() => stage.stage(exchange.id)}
-            />
-          )
+        {state.kind === "checking" ? (
+          <Text accessibilityLiveRegion="polite" style={styles.caption}>
+            {ASK_POST_COPY.checking}
+          </Text>
+        ) : state.kind === "post" && stage ? (
+          <Button
+            size="base"
+            label={ASK_POST_COPY.action}
+            onPress={() => stage.stage(exchange.id)}
+          />
         ) : null}
         <Pressable
           accessibilityRole="button"
@@ -326,8 +280,8 @@ function TurnActions({
           <Text style={styles.caption}>{ASK_COPY.dismiss}</Text>
         </Pressable>
       </View>
-      {offer.kind === "stays" ? (
-        <Text style={styles.caption}>{offer.reason}</Text>
+      {state.kind === "stays" ? (
+        <Text style={styles.caption}>{state.reason}</Text>
       ) : null}
       {error ? (
         <Text accessibilityRole="alert" style={styles.error}>

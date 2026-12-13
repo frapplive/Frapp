@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   askChannelPlaces,
   askStagedLine,
+  askTurnPostState,
   createAskTurnsStore,
+  type AskPostStage,
 } from "./ask-channel-turns";
 import type { AskExchange } from "./use-ask";
 
@@ -85,5 +87,59 @@ describe("askStagedLine", () => {
       } as never),
     ).toBe("Formal is Saturday.");
     expect(askStagedLine(null)).toBe("");
+  });
+});
+
+describe("askTurnPostState", () => {
+  const answered = turn("t1", "c1", {
+    phase: "done",
+    answer: {
+      status: "answered",
+      text: "Saturday.",
+      citations: [{ index: 1 }],
+      sources: [],
+      report_receipt: "r",
+      read_chat: false,
+    },
+  });
+  const stage = (
+    turnId: string | null,
+    phase: AskPostStage["flow"]["stage"],
+    error: string | null = null,
+  ) =>
+    ({
+      turnId,
+      turn: null,
+      flow: { stage: phase, restricted: [], changed: false, error },
+      posted: 0,
+      stage: () => undefined,
+      cancel: () => undefined,
+    }) as unknown as AskPostStage;
+
+  it("offers Post, then checking, then nothing while it waits in the strip", () => {
+    expect(askTurnPostState(answered, stage(null, "idle"))).toEqual({
+      kind: "post",
+      error: null,
+    });
+    expect(askTurnPostState(answered, stage("t1", "checking")).kind).toBe(
+      "checking",
+    );
+    expect(askTurnPostState(answered, stage("t1", "confirm")).kind).toBe(
+      "waiting",
+    );
+  });
+
+  it("puts Post back with why after a check that failed", () => {
+    expect(askTurnPostState(answered, stage("t1", "idle", "down"))).toEqual({
+      kind: "post",
+      error: "down",
+    });
+  });
+
+  it("offers nothing on a turn still answering, or without a stage", () => {
+    expect(askTurnPostState(turn("t2", "c1"), stage(null, "idle")).kind).toBe(
+      "none",
+    );
+    expect(askTurnPostState(answered, null).kind).toBe("none");
   });
 });

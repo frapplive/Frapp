@@ -1010,4 +1010,77 @@ describe("asking Frapp from a channel's composer", () => {
     );
     expect(post).toHaveBeenCalledWith("for the trip", []);
   });
+
+  it("holds a note naming @Frapp beside an answer waiting, which would post it for everyone", async () => {
+    hooks.askAccess = "yes";
+    const user = userEvent.setup();
+    const post = vi.fn();
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft="@Frapp who else is going?"
+        onDraftChange={() => undefined}
+        target={{
+          kind: "ask",
+          turnId: "t1",
+          question: "when is formal?",
+          text: "Saturday.",
+        }}
+        onCancelTarget={() => undefined}
+        onSend={vi.fn()}
+        onSaveEdit={async () => undefined}
+        onTyping={() => undefined}
+        mentions={mentions}
+        ask={{ busy: false, send: vi.fn() }}
+        askPost={{ lines: [], warned: false, posting: false, post }}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: ASK_POST_COPY.post }));
+    expect(post).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_note);
+  });
+
+  it("holds @Frapp in a forward's note and in New message, saying where to ask", async () => {
+    hooks.askAccess = "yes";
+    const user = userEvent.setup();
+    const onForward = vi.fn(async () => undefined);
+    const { unmount } = render(
+      <Composer
+        placeholder="Message # general"
+        draft="@Frapp is this right?"
+        onDraftChange={() => undefined}
+        target={{ kind: "forward", messageId: "m1", name: "Sam", text: "Hi" }}
+        onCancelTarget={() => undefined}
+        onSend={vi.fn()}
+        onSaveEdit={async () => undefined}
+        onForward={onForward}
+        onTyping={() => undefined}
+        mentions={mentions}
+        ask={{ busy: false, send: vi.fn() }}
+      />,
+    );
+    // Send says what it does: forwards, never asks.
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    expect(onForward).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_note);
+    unmount();
+
+    const onSend = vi.fn();
+    render(
+      <Composer
+        placeholder="Message # general"
+        draft="@Frapp when is formal?"
+        onDraftChange={() => undefined}
+        target={null}
+        onCancelTarget={() => undefined}
+        onSend={onSend}
+        onSaveEdit={async () => undefined}
+        onTyping={() => undefined}
+        askElsewhere="new"
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent(ASK_COPY.not_in_new);
+  });
 });

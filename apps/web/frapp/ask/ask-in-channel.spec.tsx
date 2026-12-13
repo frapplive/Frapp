@@ -14,8 +14,9 @@ const state = vi.hoisted(() => ({
   post: vi.fn(),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// The shared core (`useChannelAskCore`) reads these modules directly.
+vi.mock("@repo/hooks/use-ask", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ask")>()),
   useAsk: () => ({
     exchanges: state.exchanges,
     working: false,
@@ -26,6 +27,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     resolveCard: vi.fn(),
     dismissFromChannel: state.dismiss,
   }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({ data: { permissions: [] } }),
 }));
 vi.mock("./meet-dialog", () => ({
@@ -77,7 +81,13 @@ function turn(overrides: Partial<AskExchange> = {}): AskExchange {
 }
 
 /** A conversation as `conversation.tsx` wires it, its composer's strip as text. */
-function Channel({ sendNote }: { sendNote: (note: string) => void }) {
+function Channel({
+  sendNote,
+  clearDraft,
+}: {
+  sendNote: (note: string) => void;
+  clearDraft: () => void;
+}) {
   const places = useChannelAskTurns("c1");
   const ask = useChannelAsk();
   const [target, setTarget] = useState<ComposerTarget | null>(null);
@@ -91,6 +101,7 @@ function Channel({ sendNote }: { sendNote: (note: string) => void }) {
     target,
     setTarget,
     sendNote,
+    clearDraft,
   });
   return (
     <>
@@ -121,16 +132,17 @@ function Channel({ sendNote }: { sendNote: (note: string) => void }) {
 
 function draw(access: "yes" | "no" = "yes") {
   const sendNote = vi.fn();
+  const clearDraft = vi.fn();
   const view = render(
     <FrappClientProvider client={{ POST: state.post } as never} chapterId="c">
       <QueryClientProvider client={new QueryClient()}>
         <AskInChannelBridge access={access}>
-          <Channel sendNote={sendNote} />
+          <Channel sendNote={sendNote} clearDraft={clearDraft} />
         </AskInChannelBridge>
       </QueryClientProvider>
     </FrappClientProvider>,
   );
-  return { ...view, sendNote };
+  return { ...view, sendNote, clearDraft };
 }
 
 /** `@Frapp` in a channel of the new chat (3E9, #7370; R11Channel). */
@@ -145,7 +157,7 @@ describe("an answer asked from a channel", () => {
   it("is drawn for its asker alone, quoting the question, in the gold frame", () => {
     draw();
     const row = screen.getByRole("article", {
-      name: `Frapp. ${ASK_COPY.only_you}.`,
+      name: `${ASK_COPY.name}. ${ASK_COPY.only_you}.`,
     });
     expect(row).toHaveTextContent(ASK_COPY.only_you);
     expect(row).toHaveTextContent("when is formal");
@@ -214,7 +226,7 @@ describe("an answer asked from a channel", () => {
         response: { ok: true, status: 200 },
       });
     const user = userEvent.setup();
-    const { sendNote } = draw();
+    const { sendNote, clearDraft } = draw();
     await user.click(
       screen.getByRole("button", { name: ASK_POST_COPY.action }),
     );
@@ -263,6 +275,11 @@ describe("an answer asked from a channel", () => {
     await waitFor(() =>
       expect(sendNote).toHaveBeenCalledWith("bring a date", []),
     );
+    expect(clearDraft).toHaveBeenCalledOnce();
+    // The note goes only after the post landed.
+    expect(sendNote.mock.invocationCallOrder[0]).toBeGreaterThan(
+      state.post.mock.invocationCallOrder[1]!,
+    );
     expect(
       screen.queryByRole("region", { name: "strip" }),
     ).not.toBeInTheDocument();
@@ -291,5 +308,41 @@ describe("an answer asked from a channel", () => {
     expect(state.post).toHaveBeenCalledTimes(1);
     expect(state.dismiss).not.toHaveBeenCalled();
     expect(sendNote).not.toHaveBeenCalled();
+  });
+
+  it("sends no note when a post that failed is given up with Dismiss", async () => {
+    state.post
+      .mockResolvedValueOnce({
+        data: { posted: false, restricted: [] },
+        response: { ok: true, status: 200 },
+      })
+      .mockRejectedValueOnce(new Error("down"));
+    const user = userEvent.setup();
+    const { sendNote, clearDraft } = draw();
+    await user.click(
+      screen.getByRole("button", { name: ASK_POST_COPY.action }),
+    );
+    const strip = await screen.findByRole("region", { name: "strip" });
+    await user.click(
+      within(strip).getByRole("button", { name: ASK_POST_COPY.post }),
+    );
+    await waitFor(() => expect(state.post).toHaveBeenCalledTimes(2));
+    await user.click(screen.getByRole("button", { name: ASK_COPY.dismiss }));
+    await waitFor(() => expect(state.dismiss).toHaveBeenCalledWith("t1"));
+    expect(sendNote).not.toHaveBeenCalled();
+    expect(clearDraft).not.toHaveBeenCalled();
+  });
+
+  it("puts the action back, with why, when the check fails", async () => {
+    state.post.mockRejectedValueOnce(new Error("down"));
+    const user = userEvent.setup();
+    draw();
+    await user.click(
+      screen.getByRole("button", { name: ASK_POST_COPY.action }),
+    );
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: ASK_POST_COPY.action }),
+    ).toBeVisible();
   });
 });
