@@ -15,6 +15,7 @@ const ICON_PIXELS = 32;
 export function createTray(options: {
   showWindow: () => void;
   onChange: () => void;
+  onAwayModeChange: () => void;
   updateItems: () => MenuItemConstructorOptions[];
   iconPath: string;
 }): { rebuild: () => void; setUnread: (kind: UnreadMark["kind"]) => void } {
@@ -36,7 +37,7 @@ export function createTray(options: {
   let shown: UnreadMark["kind"] = "none";
   tray.setToolTip(app.getName());
   const rebuild = (): void => {
-    const settings = startAndCloseItems(options.onChange);
+    const settings = startAndCloseItems(options.onChange, options.onAwayModeChange);
     const updateItems = options.updateItems();
     tray.setContextMenu(
       Menu.buildFromTemplate([

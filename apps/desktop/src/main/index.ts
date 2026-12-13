@@ -160,6 +160,7 @@ if (!app.requestSingleInstanceLock()) {
       showWindow,
       appContents,
       onChange: () => rebuildMenus(),
+      onAwayModeChange: () => moveAwayWindow(),
       updateItems: updater.menuItems,
     };
     installAppMenu(menus);
@@ -269,6 +270,18 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
 function putAway(win: BrowserWindow): void {
   if (awayMode(process.platform, loadKeepOnTaskbar()) === "minimize") win.minimize();
   else win.hide();
+}
+
+/**
+ * A window already put away follows "Keep on the taskbar when closed" at once:
+ * turning it on from the tray brings the taskbar button and bubble back
+ * without opening the window, and turning it off tucks a minimized window
+ * into the tray.
+ */
+function moveAwayWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const away = windowIsAway({ visible: mainWindow.isVisible(), minimized: mainWindow.isMinimized() });
+  if (away) putAway(mainWindow);
 }
 
 let askingOnClose = false;
