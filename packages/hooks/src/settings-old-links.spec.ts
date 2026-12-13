@@ -133,22 +133,72 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     expect(web(search)).toBe(path);
   });
 
+  // Stripe's return (#7713) opens Plan and billing, carrying `checkout`
+  // for its wait on the webhook.
   it.each([
-    // Only today's page opens one channel's settings, a study zone's
-    // editor, the ledger on one member and New.
+    [
+      "tab=billing&checkout=success",
+      "/settings/chapter/billing?checkout=success",
+    ],
+    [
+      "tab=billing&checkout=cancelled",
+      "/settings/chapter/billing?checkout=cancelled",
+    ],
+    [
+      "tab=billing&checkout=returned",
+      "/settings/chapter/billing?checkout=returned",
+    ],
+  ])("/settings?%s opens %s", (search, path) => {
+    expect(web(search)).toBe(path);
+  });
+
+  // #7713: New's mark is retired, so the rest of the query decides.
+  it("opens the page the rest of the query names when it carries New's mark", () => {
+    expect(web("tab=roles&new=1")).toBe(web("tab=roles"));
+    expect(web("tab=roles&new=1")).not.toBe("today");
+  });
+
+  it.each([
+    // Only today's page opens one channel's settings, and the ledger on one
+    // member (which the switch sends to the Directory first, #7713).
     "tab=chat&page=chat-admin&channel=c1",
     // A tool address carrying anything the view doesn't read.
     "tab=chat&tool=discord-import&channel=c1",
-    "tab=geofences&page=study-zones&zone=z1",
+    // A zone on a page other than Study zones.
+    "tab=chat&page=chat-admin&zone=z1",
     "tab=points&page=points-ledger&member=m1",
-    "tab=roles&new=1",
-    // Stripe's return.
-    "tab=billing&checkout=success",
+    // Stripe's return names Plan and billing's wait, and no other page's.
+    "tab=roles&checkout=success",
+    "tab=billing&page=invoices&checkout=success",
   ])("keeps /settings?%s on today's page", (search) => {
     expect(web(search)).toBe("today");
     expect(
       oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search))),
     ).toBe("/settings");
+  });
+
+  // A study zone's map editor opens the new one (#7713), as today's search
+  // link (`setting=study-zones`) and `/geofences?zone=` (sent on to
+  // `/settings` with every parameter but `tab`) name it.
+  it.each([
+    [
+      "tab=geofences&page=study-zones&zone=z1",
+      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
+    ],
+    [
+      "tab=geofences&page=study-zones&zone=new",
+      "/settings/chapter/points?tab=study&view=study-zones&item=new",
+    ],
+    [
+      "tab=geofences&page=study-zones&setting=study-zones&zone=z1",
+      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
+    ],
+    [
+      "tab=geofences&page=study-zones&zone=z1&from=app",
+      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
+    ],
+  ])("/settings?%s opens %s", (search, path) => {
+    expect(web(search)).toBe(path);
   });
 
   it("leaves the window's own address alone", () => {

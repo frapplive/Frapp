@@ -30,7 +30,9 @@ import {
  * and so does an address naming something only today's page opens (one
  * channel's settings, a sign-in's return): the new page would land without
  * it. Discord import (`tool=discord-import`) opens Chat's view, carrying
- * its page and Discord's return with it (3H step 5, #7697).
+ * its page and Discord's return with it (3H step 5, #7697). A study zone's
+ * map editor (`page=study-zones&zone=<id|new>`, and `/geofences?zone=`,
+ * which redirects there) opens the new one (#7713).
  */
 
 /** Where an old link opens: a page of the new Settings, a group, or today's page. */
@@ -107,9 +109,13 @@ export const CHAT_REPORTS_HOME: SettingHome = TOOL_VIEWS["chat:reports"]!;
 
 /**
  * Chapter settings' parameters the new Settings reads. `from` rode on old
- * links (`?from=app`) and means nothing now. Any other parameter (a
- * channel, a tool, a zone, a ledger's member, New, Discord's or Stripe's
- * return) names something only today's page acts on.
+ * links (`?from=app`) and means nothing now. `checkout` is Stripe's return
+ * (`billingReturnUrl`), which Plan and billing reads to wait out the
+ * webhook (#860, #7713): it is carried there and to no other page. `zone`
+ * is read on the Study zones page only (`studyZoneLink`, #7713), and New's
+ * mark (`new`) is read and ignored (#7713). Any other parameter (a channel,
+ * a tool, a ledger's member, Discord's return) names something only today's
+ * page acts on.
  */
 const READ_ON_SETTINGS = [
   "tab",
@@ -123,7 +129,28 @@ const READ_ON_SETTINGS = [
   "setting",
   "module",
   "from",
+  "checkout",
+  "zone",
+  // New's mark (#7713): nothing reads it on today's Chapter settings and
+  // nothing mints it, so it opens the page the rest of the query names.
+  "new",
 ] as const;
+
+/**
+ * Stripe's return (`/settings?tab=billing&checkout=…`) on Plan and billing,
+ * carrying `checkout` for the page's wait. A `checkout` on any other page
+ * stays on today's, which is the page that reads it there.
+ */
+function withCheckout(
+  link: OldSettingsLink,
+  checkout: string | undefined,
+): OldSettingsLink {
+  if (checkout === undefined) return link;
+  if (link.to !== "page" || link.home.page !== "billing" || link.home.view) {
+    return { to: "today" };
+  }
+  return { ...link, carry: { ...link.carry, checkout } };
+}
 
 /**
  * Discord import (3H step 5, #7697): today's `tool=discord-import` opens
@@ -240,8 +267,23 @@ function itemView(query: Query): OldSettingsLink | undefined {
   return undefined;
 }
 
+/**
+ * Today's study zone editor (`page=study-zones&zone=<id>`, `zone=new` for
+ * a new one, #6049): the new Study zones view's map editor on that zone
+ * (`item`, #7713). A `zone` on any other page names nothing it opens.
+ */
+function studyZoneLink(query: Query): OldSettingsLink {
+  const home =
+    namedSetting(query.setting, "chapter") ??
+    (query.page ? TOOL_VIEWS[`${query.tab}:${query.page}`] : undefined);
+  return home?.view === "study-zones" && query.zone
+    ? onPage(home, query.zone)
+    : { to: "today" };
+}
+
 /** Today's Chapter settings (`/settings?tab=…`) in the new Settings. */
 function chapterLink(query: Query): OldSettingsLink {
+  if (query.zone !== undefined) return studyZoneLink(query);
   const named = namedSetting(query.setting, "chapter");
   if (named) return onPage(named);
   const items = itemView(query);
@@ -308,7 +350,7 @@ export function oldSettingsWebLink(query: Query): OldSettingsLink | null {
   if (!keys.some((key) => key !== "from")) return null;
   if (query.tool === DISCORD_IMPORT_TOOL) return discordImportLink(query);
   return readsAll(query, READ_ON_SETTINGS)
-    ? chapterLink(query)
+    ? withCheckout(chapterLink(query), query.checkout)
     : { to: "today" };
 }
 

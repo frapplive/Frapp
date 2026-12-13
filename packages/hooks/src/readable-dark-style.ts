@@ -1,9 +1,18 @@
-import type {
-  LayerSpecification,
-  StyleSpecification,
-  SymbolLayerSpecification,
-} from "maplibre-gl";
-import { signetDarkTokens } from "@repo/theme/signet";
+/**
+ * A map style as far as this reads it. MapLibre's `StyleSpecification` is
+ * one; it is written out here so the package needn't depend on MapLibre.
+ */
+export type InkableLayer = {
+  id: string;
+  type: string;
+  paint?: unknown;
+  /** The rest of a layer (its source, filter, layout) passes through. */
+  [key: string]: unknown;
+};
+export type InkableStyle = {
+  sources: Readonly<Record<string, unknown>>;
+  layers: InkableLayer[];
+};
 
 /**
  * OpenFreeMap's `dark` style, re-inked so an officer can find a building on
@@ -18,26 +27,26 @@ import { signetDarkTokens } from "@repo/theme/signet";
  * by importance, water and green space faintly tinted, and building and place
  * names (the library, the union) in readable gray.
  *
- * The grays carry the same faint violet as Signet's surface ladder (the
- * owner's 2026-11-19 ladder, spec/ui/design-system/foundations.md §2; before
- * that they were neutral like the neutral ladder), so the map reads as part of
- * the app rather than a gray poster set into it. The ground is `--surface-1`,
- * a notch above Signet's base so the map reads as a surface, and every other
- * gray leans the way the ladder does: green a touch low, blue a touch high.
- * Labels lean less, as the ladder's text tokens do.
+ * The grays carry a faint violet, as the app's surfaces do, so the map
+ * reads as part of the app rather than a gray poster set into it. The ground
+ * is the caller's (`ground`): a surface of its own app's tokens a notch above
+ * the window, today's Signet `--surface-1` or the new look's `pane`, so each
+ * map sits on its own app and neither tree reads the other's theme. Every
+ * other gray leans the way the ladder does: green a touch low, blue a touch
+ * high. Labels lean less, as the ladder's text tokens do.
  *
  * Colors are paint overrides keyed by the style's layer ids and types. A
  * layer that stops existing upstream, or changes type, is left stock, so an
  * OpenFreeMap update degrades to the stock look instead of breaking the map.
  * This is written against OpenFreeMap's layer ids and its `openmaptiles`
  * source: swapping MAP_STYLE_URL to another provider means redoing it.
+ *
+ * Moved out of today's `apps/web/lib/maps` (#7713), where it read Signet's
+ * surface itself, so today's map and the new Settings' share it.
  */
 
-/** Ground, buildings, roads: each step lighter than the one under it. */
-const GROUND = signetDarkTokens.color.surface.surface1;
-
+/** Buildings and roads: each step lighter than the ground under them. */
 const INK = {
-  ground: GROUND,
   green: "#162019",
   water: "#141d27",
   building: "#2c2a32",
@@ -52,13 +61,12 @@ const INK = {
   roadLabel: "#b6b4ba",
   placeLabel: "#a5a3a9",
   poiLabel: "#d4d2d8",
-  halo: GROUND,
 } as const;
 
 type Paint = Record<string, unknown>;
 type Override = {
   /** The stock layer's type; a layer of another type is left alone. */
-  type: LayerSpecification["type"];
+  type: string;
   paint: Paint;
   /** Stock paint properties to drop, such as a pattern that hides the color. */
   drop?: readonly string[];
@@ -66,23 +74,24 @@ type Override = {
 
 const line = (paint: Paint): Override => ({ type: "line", paint });
 const fill = (paint: Paint): Override => ({ type: "fill", paint });
-const label = (color: string): Override => ({
+const label = (color: string, halo: string): Override => ({
   type: "symbol",
   paint: {
     "text-color": color,
-    "text-halo-color": INK.halo,
+    "text-halo-color": halo,
     "text-halo-width": 1.5,
   },
 });
 
-const OVERRIDES: Record<string, Override> = {
+/** The overrides on a ground: the ground itself, and what is cut to it. */
+const overridesOn = (ground: string): Record<string, Override> => ({
   background: {
     type: "background",
-    paint: { "background-color": INK.ground },
+    paint: { "background-color": ground },
   },
   water: fill({ "fill-color": INK.water }),
   waterway: line({ "line-color": INK.water }),
-  water_name: label("#7a8794"),
+  water_name: label("#7a8794", ground),
   landuse_park: fill({ "fill-color": INK.green }),
   // The stock wood pattern is drawn for a light map and hides the color.
   landcover_wood: {
@@ -94,8 +103,8 @@ const OVERRIDES: Record<string, Override> = {
     "fill-color": INK.building,
     "fill-outline-color": INK.buildingEdge,
   }),
-  road_area_pier: fill({ "fill-color": INK.ground }),
-  road_pier: line({ "line-color": INK.ground }),
+  road_area_pier: fill({ "fill-color": ground }),
+  road_pier: line({ "line-color": ground }),
   highway_path: line({ "line-color": INK.path, "line-opacity": 1 }),
   highway_minor: line({ "line-color": INK.minor, "line-opacity": 1 }),
   highway_major_casing: line({ "line-color": INK.majorCasing }),
@@ -117,15 +126,12 @@ const OVERRIDES: Record<string, Override> = {
   railway: line({ "line-color": INK.rail }),
   railway_minor: line({ "line-color": INK.rail }),
   railway_transit: line({ "line-color": INK.rail }),
-  railway_dashline: line({ "line-color": INK.ground }),
-  railway_minor_dashline: line({ "line-color": INK.ground }),
-  railway_transit_dashline: line({ "line-color": INK.ground }),
-  highway_name_other: label(INK.roadLabel),
-  highway_name_motorway: label(INK.roadLabel),
-};
-
-/** Every `place_*` label (town, suburb, village...). */
-const PLACE_LABEL = label(INK.placeLabel);
+  railway_dashline: line({ "line-color": ground }),
+  railway_minor_dashline: line({ "line-color": ground }),
+  railway_transit_dashline: line({ "line-color": ground }),
+  highway_name_other: label(INK.roadLabel, ground),
+  highway_name_motorway: label(INK.roadLabel, ground),
+});
 
 const POI_LAYER_ID = "poi_name";
 
@@ -134,7 +140,7 @@ const POI_LAYER_ID = "poi_name";
  * same tiles. The stock dark style draws none. Text only, no icons: the
  * sprite's icons are drawn for a light map.
  */
-const POI_LAYER: SymbolLayerSpecification = {
+const poiLayer = (ground: string): InkableLayer => ({
   id: POI_LAYER_ID,
   type: "symbol",
   source: "openmaptiles",
@@ -156,42 +162,52 @@ const POI_LAYER: SymbolLayerSpecification = {
   },
   paint: {
     "text-color": INK.poiLabel,
-    "text-halo-color": INK.halo,
+    "text-halo-color": ground,
     "text-halo-width": 1.5,
   },
-};
+});
 
-function overrideFor(layer: LayerSpecification): Override | undefined {
-  if (layer.type === "symbol" && layer.id.startsWith("place_")) {
-    return PLACE_LABEL;
-  }
-  return OVERRIDES[layer.id];
-}
-
-function withPaint(layer: LayerSpecification): LayerSpecification {
-  const override = overrideFor(layer);
+function withPaint<L extends InkableLayer>(
+  layer: L,
+  overrides: Record<string, Override>,
+  placeLabel: Override,
+): L {
+  // Every `place_*` label (town, suburb, village...).
+  const override =
+    layer.type === "symbol" && layer.id.startsWith("place_")
+      ? placeLabel
+      : overrides[layer.id];
   // A changed type would make the paint invalid, and MapLibre refuses the
   // whole style for one invalid property.
   if (!override || override.type !== layer.type) return layer;
   const paint: Paint = {
-    ...(layer as { paint?: Paint }).paint,
+    ...(layer.paint as Paint | undefined),
     ...override.paint,
   };
   for (const key of override.drop ?? []) delete paint[key];
-  return { ...layer, paint } as LayerSpecification;
+  return { ...layer, paint };
 }
 
-export function readableDarkStyle(
-  style: StyleSpecification,
-): StyleSpecification {
-  const layers = style.layers.map(withPaint);
+/**
+ * The style re-inked on `ground`, a solid colour of the caller's own app.
+ * Typed by what it reads, so MapLibre's `transformStyle` takes it as is.
+ */
+export function readableDarkStyle<S extends InkableStyle>(
+  style: S,
+  ground: string,
+): S {
+  const overrides = overridesOn(ground);
+  const placeLabel = label(INK.placeLabel, ground);
+  const layers = style.layers.map((layer) =>
+    withPaint(layer, overrides, placeLabel),
+  );
   if (
     style.sources.openmaptiles &&
     !layers.some((layer) => layer.id === POI_LAYER_ID)
   ) {
     // Under road and place names, so a street name wins a collision.
     const at = layers.findIndex((layer) => layer.id === "highway_name_other");
-    layers.splice(at === -1 ? layers.length : at, 0, POI_LAYER);
+    layers.splice(at === -1 ? layers.length : at, 0, poiLayer(ground));
   }
   return { ...style, layers };
 }

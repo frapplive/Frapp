@@ -6,6 +6,8 @@ import {
   backworkDetails,
   useBackworkCourseEdit,
   useDeleteBackworkResource,
+  useDeleteDepartment,
+  useDeleteProfessor,
   useMergeDepartments,
   useMergeProfessors,
   useSaveBackworkCourse,
@@ -31,8 +33,8 @@ import { toast } from "../../ui/toast";
 
 /**
  * The Backwork view's dialogs on web (3C12, #7304): Details, Delete, a
- * course's name and nicknames, and an admin's rename and merge of a
- * professor or a department. Each is the kit's short `Dialog`, as
+ * course's name and nicknames, and an admin's rename, merge and (from the
+ * clean-up list, #7713) delete of a professor or a department. Each is the kit's short `Dialog`, as
  * Resources' Rename and Delete are; the rules are today's
  * (`spec/behavior/backwork.md` § Course Names, § Taxonomy Admin).
  *
@@ -475,5 +477,61 @@ export function TaxonomyMergeDialog({
         />
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * Delete a professor or a department no file uses (§ Taxonomy Admin), from
+ * the clean-up list, which offers it only then. The server still refuses
+ * one a draft uses, and its words are the toast.
+ */
+export function TaxonomyDeleteDialog({
+  target,
+  hold,
+  onClose,
+}: {
+  target: Omit<TaxonomyTarget, "current"> | null;
+  hold: string | null;
+  onClose: () => void;
+}) {
+  const deleteDepartment = useDeleteDepartment();
+  const deleteProfessor = useDeleteProfessor();
+  const pending = deleteDepartment.isPending || deleteProfessor.isPending;
+  const remove = () => {
+    if (!target || hold) return;
+    const done = {
+      onSuccess: () => {
+        toast({ line: BACKWORK_WORDS.deletedEntry(target.label) });
+        onClose();
+      },
+      onError: (error: unknown) =>
+        toast({ line: toastLine(BACKWORK_WORDS.cantDelete, errorCopy(error)) }),
+    };
+    if (target.entity === "department") deleteDepartment.mutate(target.id, done);
+    else deleteProfessor.mutate(target.id, done);
+  };
+  return (
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={target ? BACKWORK_WORDS.deleteEntry(target.label) : ""}
+      line={BACKWORK_WORDS.deleteEntryLine}
+      actions={
+        <>
+          <Button size="small" onClick={onClose} disabled={pending}>
+            {BACKWORK_WORDS.cancel}
+          </Button>
+          <Button
+            size="small"
+            variant="danger"
+            pending={pending}
+            unmet={hold}
+            onClick={remove}
+          >
+            {BACKWORK_WORDS.delete}
+          </Button>
+        </>
+      }
+    />
   );
 }

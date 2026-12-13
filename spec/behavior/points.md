@@ -131,7 +131,7 @@ Since #5950 (Paul's pick, 2026-11-24) points have no page in the web sidebar and
   A points notification and the assistant's "your points" source open them on both apps; its "Points standings" source opens the Directory's points standing (the source page `standings`, apart from `points` since #5950).
 - **Standings** are the Directory's sorts ([§ Standings](#standings)).
 - **The chapter ledger** opens from the Points page of Chapter settings, its Points ledger row (`?tab=points&page=points-ledger`, #6030), the `points-ledger` tool, for `points:view_all` ([`settings/README.md` § Who sees what](settings/README.md#who-sees-what)): every transaction in the chapter, newest first, a page at a time, filtered by category, by member, or to flagged ones only, with Export and Refresh ([§ Chapter-wide transaction list](#chapter-wide-transaction-list)).
-  A `points:view_all` holder reaches it on one member from the Points row of that member's card (`/settings?tab=points&page=points-ledger&member=<user id>`).
+  A `points:view_all` holder reaches it on one member from the Points row of that member's card (`/settings?tab=points&page=points-ledger&member=<user id>`). In the new look (#7713) that address opens the member in the Directory (`/members?member=<user id>`), whose pane shows their points and Adjust.
 - **Adjust points** (`points:adjust`, while Points is on) is in two places on web: the ledger's header, which asks who, and the `⋯` of a member's card, first, which starts from that member and is never offered on your own card.
   Opened from a card, the form names the member in its title ("Adjust Sam's points") and asks only the amount, category and reason.
   Both are held while the chapter's plan refuses writes.

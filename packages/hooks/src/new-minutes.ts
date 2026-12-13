@@ -1,0 +1,183 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { formatEventWhenOr } from "@repo/formatting";
+import {
+  MEETING_ENTRY_COPY,
+  MINUTES_START_COPY,
+  likelyMeeting,
+  meetingIsOn,
+  meetingWhenLabel,
+  type MeetingEventLike,
+} from "@repo/validation";
+import { minutesOpening, type MinutesOpening } from "./resources-minutes";
+import { useEvents } from "./use-events";
+import { useMeetings, type MeetingSummary } from "./use-meetings";
+
+/**
+ * New minutes in the new look (cutover #7713): one list of the calendar's
+ * recent meetings and No meeting, as today's New minutes panel lists them
+ * (`spec/behavior/meetings.md` § Writing minutes by hand; Paul, 2026-11-20:
+ * "No meeting · Link one later"). The likely meeting comes picked (the one
+ * on now, else the newest without minutes), so a calendar meeting is one
+ * press of Write minutes; with none likely, No meeting is. Each row says
+ * where it stands and nothing more. Worked out here once so web's
+ * Resources pane and a phone twin read one list.
+ */
+
+/** How far back the list reaches: through a semester (#5219). */
+export const NEW_MINUTES_RECENT_DAYS = 120;
+/** And forward: minutes started at the top of a meeting that hasn't begun. */
+export const NEW_MINUTES_AHEAD_HOURS = 24;
+/** Rows shown before Show older. */
+export const NEW_MINUTES_FIRST_ROWS = 5;
+
+/** The No meeting row's value, beside the events' ids. */
+export const NO_MEETING = "none";
+
+export const NEW_MINUTES_WORDS = {
+  ...MINUTES_START_COPY,
+  write: MEETING_ENTRY_COPY.write,
+  open: MEETING_ENTRY_COPY.open,
+  showOlder: "Show older",
+  loading: "Loading meetings",
+  cantLoad: "Meetings didn't load",
+  /** Back goes to the Minutes folder it opened over. */
+  backTo: "Minutes",
+} as const;
+
+/** One meeting in the list. */
+export type NewMinutesRow = {
+  eventId: string;
+  name: string;
+  /** "Tuesday, November 10 at 11:21 PM", or a dated event's day. */
+  when: string;
+  /** Minutes this member can already open on it: pressing opens them. */
+  opening: MinutesOpening | null;
+  /** The quiet word at the row's edge: Open minutes, Has minutes, On now. */
+  mark: string | null;
+  /** Someone else's minutes the server said exist: shown, never picked. */
+  taken: boolean;
+};
+
+type EventLike = MeetingEventLike & { calendar_only?: boolean | null };
+
+/**
+ * The list and its first pick, from `GET /v1/events` and `GET /v1/meetings`:
+ * the recent meetings newest first (never one only on the calendar, #6098),
+ * and the likely one's id or {@link NO_MEETING}. `taken` holds the events a
+ * start found already had minutes this member can't read.
+ */
+export function newMinutesChoices({
+  events,
+  meetings,
+  taken,
+  now,
+}: {
+  events: readonly unknown[];
+  meetings: readonly Pick<MeetingSummary, "id" | "event_id" | "status">[];
+  taken: ReadonlySet<string>;
+  now: number;
+}): { rows: NewMinutesRow[]; likely: string } {
+  const from = now - NEW_MINUTES_RECENT_DAYS * 86_400_000;
+  const to = now + NEW_MINUTES_AHEAD_HOURS * 3_600_000;
+  const recent = (events as EventLike[])
+    .filter((event) => {
+      if (!event?.id || typeof event.name !== "string") return false;
+      if (event.calendar_only === true) return false;
+      const at = Date.parse(event.start_time ?? "");
+      return at >= from && at <= to;
+    })
+    .sort((a, b) => Date.parse(b.start_time) - Date.parse(a.start_time));
+  const byEvent = new Map<
+    string,
+    Pick<MeetingSummary, "id" | "event_id" | "status">
+  >();
+  for (const meeting of meetings) {
+    if (meeting.event_id) byEvent.set(meeting.event_id, meeting);
+  }
+  const onNow = recent.find((event) => meetingIsOn(event, now))?.id ?? null;
+  const rows = recent.map((event): NewMinutesRow => {
+    const meeting = byEvent.get(event.id);
+    const isTaken = taken.has(event.id);
+    return {
+      eventId: event.id,
+      name: event.name,
+      when: formatEventWhenOr(event, (start) =>
+        meetingWhenLabel(start, new Date(now)),
+      ),
+      opening: meeting ? minutesOpening(meeting.id, meeting) : null,
+      mark: meeting
+        ? NEW_MINUTES_WORDS.open
+        : isTaken
+          ? NEW_MINUTES_WORDS.hasMinutes
+          : onNow === event.id
+            ? NEW_MINUTES_WORDS.onNow
+            : null,
+      taken: isTaken,
+    };
+  });
+  const likely = likelyMeeting(
+    recent,
+    new Set([...byEvent.keys(), ...taken]),
+    now,
+  );
+  return { rows, likely: likely?.id ?? NO_MEETING };
+}
+
+/** Which rows show: the first few, and the picked one wherever it sits. */
+export function shownNewMinutesRows(
+  rows: readonly NewMinutesRow[],
+  picked: string,
+  older: boolean,
+): NewMinutesRow[] {
+  if (older) return [...rows];
+  return rows.filter(
+    (row, index) => index < NEW_MINUTES_FIRST_ROWS || row.eventId === picked,
+  );
+}
+
+/**
+ * New minutes' reads and pick: the list once both reads are in, what is
+ * picked (the member's own pick, else the likely one), and `markTaken` for a
+ * start that found the meeting already had minutes.
+ */
+export function useNewMinutes(enabled = true) {
+  const events = useEvents({ enabled });
+  const meetings = useMeetings({ enabled });
+  const [now] = useState(() => Date.now());
+  const [taken, setTaken] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setChosen] = useState<string | null>(null);
+  const choices = useMemo(
+    () =>
+      events.data && meetings.data
+        ? newMinutesChoices({
+            events: events.data as unknown[],
+            meetings: meetings.data,
+            taken,
+            now,
+          })
+        : null,
+    [events.data, meetings.data, taken, now],
+  );
+  const failed = !choices && (events.isError || meetings.isError);
+  return {
+    rows: choices?.rows ?? null,
+    picked: chosen ?? choices?.likely ?? NO_MEETING,
+    pick: setChosen,
+    failed,
+    error: events.error ?? meetings.error ?? undefined,
+    retrying: events.isFetching || meetings.isFetching,
+    retry: () => {
+      if (events.isError) void events.refetch();
+      if (meetings.isError) void meetings.refetch();
+    },
+    markTaken: (eventId: string) => {
+      setTaken((before) => new Set([...before, eventId]));
+      // The pick now, not the one this render saw: the member may have
+      // picked another while the start was in flight.
+      setChosen((now) => (now === eventId ? null : now));
+      void meetings.refetch();
+    },
+  };
+}

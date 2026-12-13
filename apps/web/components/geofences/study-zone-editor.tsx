@@ -8,7 +8,15 @@ import { KeptDraftNote } from "@/components/shared/kept-draft-note";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { STUDY_ZONES_COPY, studyZoneRuleUnit } from "@repo/validation";
+import {
+  draftFromZone,
+  emptyZoneDraft,
+  sameZoneShape as sameShape,
+  STUDY_ZONES_COPY,
+  studyZoneRuleUnit,
+  zoneShapeBody,
+  type ZoneDraft,
+} from "@repo/validation";
 import { SettingsGroup, SettingsRow } from "@/components/shared/settings-row";
 import {
   Panel,
@@ -21,12 +29,6 @@ import type { SubscriptionGate } from "@/components/shared/subscription-gate";
 import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage, guardIntDraft, parseGuardedInt } from "@/lib/utils";
 import { ZonePicker } from "@/components/geofences/zone-picker";
-import {
-  draftFromZone,
-  emptyZoneDraft,
-  zoneShapeBody,
-  type ZoneDraft,
-} from "@/components/geofences/zone-shape";
 
 export type StudyZone = {
   id: string;
@@ -92,16 +94,6 @@ const RULES: readonly {
     unit: "minutes",
   },
 ];
-
-/** Whether the officer left the zone's shape as it opened. */
-function sameShape(a: ZoneDraft, b: ZoneDraft): boolean {
-  if (a.mode !== b.mode) return false;
-  return a.mode === "circle"
-    ? a.radius_m === b.radius_m &&
-        a.center?.lat === b.center?.lat &&
-        a.center?.lng === b.center?.lng
-    : JSON.stringify(a.points) === JSON.stringify(b.points);
-}
 
 /** One zone's kept draft (`@repo/hooks/kept-drafts`, #4593); null is New. */
 export function zoneDraftName(zoneId: string | null): string {

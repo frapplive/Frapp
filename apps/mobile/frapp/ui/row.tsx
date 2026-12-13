@@ -261,10 +261,14 @@ function RowView({
           accessible
           accessibilityLabel={named}
           // A radio in a group that can't change (a closed form's answer)
-          // still says which one is picked.
+          // still says which one is picked; a current row says it's held.
           accessibilityRole={radio ? "radio" : undefined}
           accessibilityState={
-            radio ? { checked: current, disabled: true } : undefined
+            radio
+              ? { checked: current, disabled: true }
+              : current
+                ? { selected: true }
+                : undefined
           }
           style={styles.main}
         >

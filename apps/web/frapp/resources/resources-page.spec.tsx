@@ -84,6 +84,23 @@ vi.mock("../shell/use-shell-access", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
+// New minutes and the clean-up list have their own specs
+// (`new-minutes.spec.tsx`, `backwork/backwork-cleanup.spec.tsx`): here,
+// only which address opens them, and where Back goes.
+vi.mock("./new-minutes", () => ({
+  NewMinutesPane: ({ onBack }: { onBack: () => void }) => (
+    <button type="button" onClick={onBack}>
+      New minutes pane
+    </button>
+  ),
+}));
+vi.mock("./backwork/backwork-cleanup", () => ({
+  BackworkCleanupPane: ({ onBack, hold }: { onBack: () => void; hold: string | null }) => (
+    <button type="button" onClick={onBack}>
+      {`Clean-up pane${hold ? `, held: ${hold}` : ""}`}
+    </button>
+  ),
+}));
 vi.mock("./backwork/backwork-view", () => ({
   BackworkView: ({ hold }: { hold: string | null }) => (
     <p>{`Backwork's list${hold ? `, held: ${hold}` : ""}`}</p>
@@ -393,7 +410,7 @@ describe("Documents and Backwork (3C12)", () => {
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
   });
 
-  it("hands an admin's clean-up list to today's page", async () => {
+  it("opens an admin's clean-up list over the view, at its own address", async () => {
     state.permissions = ["backwork:admin"];
     state.params = new URLSearchParams("view=backwork");
     render(<ResourcesPage />);
@@ -401,9 +418,41 @@ describe("Documents and Backwork (3C12)", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: /Clean up professors and departments/ }),
     );
-    expect(state.push).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/backwork\?panel=cleanup&frapp_new=/),
+    expect(state.push).toHaveBeenCalledWith("/documents?view=backwork&panel=cleanup");
+  });
+
+  it("draws the clean-up list from `view=backwork&panel=cleanup`, and Back to the view", async () => {
+    state.permissions = ["backwork:admin"];
+    state.hold = "Your chapter's plan has lapsed";
+    state.params = new URLSearchParams("view=backwork&panel=cleanup");
+    render(<ResourcesPage />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Clean-up pane, held: Your chapter's plan has lapsed",
+      }),
     );
+    expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
+  });
+
+  it("keeps the clean-up list from a member who isn't a backwork admin", () => {
+    state.permissions = ["backwork:upload"];
+    state.params = new URLSearchParams("view=backwork&panel=cleanup");
+    render(<ResourcesPage />);
+    expect(screen.queryByText(/Clean-up pane/)).toBeNull();
+    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
+  });
+
+  it("never reads `panel=cleanup` as Upload, nor `panel=upload` as the clean-up list", () => {
+    state.permissions = ["backwork:admin", "chapter_docs:upload"];
+    state.params = new URLSearchParams("panel=cleanup");
+    const view = render(<ResourcesPage />);
+    expect(screen.queryByText(/Clean-up pane/)).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument();
+    view.unmount();
+    state.params = new URLSearchParams("view=backwork&panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.queryByText(/Clean-up pane/)).toBeNull();
+    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
   });
 });
 
@@ -1104,10 +1153,33 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(field.value).toBe("");
   });
 
-  it("leaves New minutes' mark alone: today's page holds that form", () => {
+  // New minutes (#7713): New's row, today's `/meetings?new=1` and the
+  // Minutes folder's "..." all open `type=minutes&new=minutes`.
+  it("opens New minutes from `new=minutes`, and Back replaces the mark", async () => {
+    state.permissions = ["meetings:record"];
     state.params = new URLSearchParams("type=minutes&new=minutes");
     render(<ResourcesPage />);
     expect(state.replace).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "New minutes pane" }));
+    expect(state.replace).toHaveBeenCalledWith("/documents?type=minutes");
+  });
+
+  it("leaves `new=minutes` on the Minutes list for a member who doesn't record minutes", () => {
+    state.params = new URLSearchParams("type=minutes&new=minutes");
+    render(<ResourcesPage />);
+    expect(screen.queryByText("New minutes pane")).toBeNull();
+    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+    // Never Upload either: the mark names minutes.
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("offers New minutes in the Minutes folder's \"...\" to whoever records them", async () => {
+    state.permissions = ["meetings:record"];
+    state.params = new URLSearchParams("type=minutes");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for Resources" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: /New minutes/ }));
+    expect(state.push).toHaveBeenCalledWith("/documents?type=minutes&new=minutes");
   });
 
   it("draws a series folder's address as the list for that series", () => {

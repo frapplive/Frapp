@@ -5,7 +5,9 @@ import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
   RESOURCES_MINUTES_PATH,
+  SHELL_PATHS,
   calendarDayPath,
+  calendarPostingPath,
   eventPath,
   taskPath,
 } from "@/frapp/shell/places";
@@ -157,10 +159,11 @@ const one = (raw: RouteParam): string | null => {
 
 /**
  * Activity's arrivals (`(tabs)/activity.tsx`), as web's `/activity` goes to
- * Calendar (`frapp/preview.js`): a task, its review or its request for more
- * time opens the task's screen, where the new Frapp reviews and decides
- * them; anything else the bare Tasks view. A posting, a feed item and New
- * task are nothing Calendar does yet, so they keep today's Activity.
+ * Calendar (`frapp/preview.js`), first match wins: a posting up for grabs
+ * opens Calendar's Tasks on Whole chapter with it held (#7713); a task, its
+ * review or its request for more time the task's screen, where the new
+ * Frapp reviews and decides them; New task Calendar's New task; anything
+ * else, a feed item among them, the bare Tasks view.
  */
 export function activityHandoff(params: {
   task?: RouteParam;
@@ -169,14 +172,25 @@ export function activityHandoff(params: {
   posting?: RouteParam;
   item?: RouteParam;
   new?: RouteParam;
-}): Handoff | null {
-  if (one(params.posting) || one(params.item) || one(params.new)) return null;
-  return (
-    taskHandoff(params.task ?? params.review ?? params.extension) ?? {
-      path: CALENDAR_TASKS_PATH,
-      subject: null,
-    }
-  );
+}): Handoff {
+  // A posting first, as web's `/activity` rules take it (`preview.js`).
+  const posting = postingHandoff(params.posting);
+  if (posting) return posting;
+  const task = taskHandoff(params.task ?? params.review ?? params.extension);
+  if (task) return task;
+  if (one(params.new)) return { path: SHELL_PATHS.taskNew, subject: null };
+  return { path: CALENDAR_TASKS_PATH, subject: null };
+}
+
+/**
+ * A posting up for grabs by its id (Activity's `posting=`, `task-details`'
+ * `posting=`, #7713): Calendar's Tasks on Whole chapter, where Up for grabs
+ * lists it, held. The posting isn't read first: one already claimed or
+ * closed is simply not in the list, and nothing is held.
+ */
+export function postingHandoff(postingId: RouteParam): Handoff | null {
+  const id = one(postingId);
+  return id ? { path: calendarPostingPath(id), subject: null } : null;
 }
 
 /**

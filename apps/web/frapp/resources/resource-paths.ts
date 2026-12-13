@@ -1,9 +1,9 @@
 import {
+  MINUTES_TYPE_PARAM_VALUE,
   WEB_ADDRESS_PARAMS,
   documentsFolderWebHref,
 } from "@repo/validation";
-import { currentAppAddress } from "../preview.js";
-import { PLACE_PATHS } from "../shell/pages";
+import { newIntentPath, PLACE_PATHS } from "../shell/pages";
 
 /**
  * Resources' addresses on web. `/documents` is the top; `?folder=<key>`
@@ -52,11 +52,17 @@ export function drivePanelPath(): string {
 }
 
 /**
- * Today's Documents page at `path`, marked to stay on today's app: what the
- * new look hands off to until its own step builds the job. Since 3C13 only
- * Backwork's clean-up list still goes there (`resources-page.tsx`).
+ * The Minutes folder, by today's Minutes view's address (`?type=minutes`),
+ * which `placeFromAddress` stands in.
  */
-export function todaysPage(path: string): string {
-  const [pathname = PLACE_PATHS.resources, search = ""] = path.split("?");
-  return currentAppAddress(pathname, search);
-}
+export const MINUTES_PATH = `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.type}=${MINUTES_TYPE_PARAM_VALUE}`;
+
+/** The one-shot mark that opens New minutes over the Minutes folder. */
+export const NEW_MINUTES_INTENT = MINUTES_TYPE_PARAM_VALUE;
+
+/**
+ * New minutes over the Minutes folder (#7713):
+ * `/documents?type=minutes&new=minutes`, where New's New minutes and
+ * today's `/meetings?new=1` already point.
+ */
+export const NEW_MINUTES_PATH = newIntentPath(MINUTES_PATH, NEW_MINUTES_INTENT);
