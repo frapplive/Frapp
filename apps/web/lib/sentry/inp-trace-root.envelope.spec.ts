@@ -39,7 +39,10 @@ describe("an INP span that roots its own trace", () => {
     Sentry = await importSentryClientBuild();
     Sentry.init({
       ...buildWebSentryOptions("https://fixturekey@o0.ingest.example.invalid/1"),
+      // Every span sampled. The app's traces sampler (#7604) wins over
+      // `tracesSampleRate`, so it is replaced too.
       tracesSampleRate: 1,
+      tracesSampler: () => 1,
       integrations: [
         envelopeRecorder.snapshot,
         Sentry.browserTracingIntegration({

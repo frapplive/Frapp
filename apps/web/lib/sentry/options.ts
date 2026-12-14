@@ -36,7 +36,11 @@ function webRuntime(dsn: string) {
 }
 
 export function buildWebSentryOptions(dsn: string): BrowserOptions {
-  return buildAnonymousBrowserSentryOptions(webRuntime(dsn)) as BrowserOptions;
+  return buildAnonymousBrowserSentryOptions({
+    ...webRuntime(dsn),
+    moveSampleRateRaw: process.env.NEXT_PUBLIC_SENTRY_MOVE_SAMPLE_RATE,
+    timesMoves: true,
+  }) as BrowserOptions;
 }
 
 export function buildServerSentryOptions(dsn: string): NodeOptions {

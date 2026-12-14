@@ -94,3 +94,19 @@ export {
   createRefreshRefusalLogger,
 } from "./auth-failures";
 export type { AuthFailureInput } from "./auth-failures";
+
+export {
+  MOVE_ABANDON_MS,
+  MOVE_SPAN_OP,
+  createContentGate,
+  createMoveTimer,
+  isMoveScreenName,
+  moveSpanAttributes,
+} from "./move-timer";
+export type {
+  ContentGate,
+  MoveRecord,
+  MoveTimer,
+  MoveTimerOptions,
+  OpenMove,
+} from "./move-timer";

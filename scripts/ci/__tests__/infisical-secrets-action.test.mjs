@@ -502,8 +502,9 @@ describe("supabase-cli composite action", () => {
     }
   });
 
-  it("is called at all 3 sites", () => {
-    // Two in workflows; the third moved into the db-offsite-backup composite
+  it("is called at all 4 sites", () => {
+    // Three in workflows (the request-budget walk's local stack joined in
+    // #7604); the fourth moved into the db-offsite-backup composite
     // when db-backup.yml's dump sequence was extracted (#1435), which is why the
     // sibling actions are counted here too — a call site that migrates into a
     // composite is still a call site. Production's deploy and staging's share
@@ -511,7 +512,7 @@ describe("supabase-cli composite action", () => {
     const total = [...workflows, ...otherActions]
       .filter(({ name }) => name !== "supabase-cli")
       .reduce((n, w) => n + countMatching(w.text, USES_SUPABASE), 0);
-    assert.equal(total, 3);
+    assert.equal(total, 4);
   });
 
   // The shell scripts that run the CLI outside CI keep their own copy of the version. Each is a

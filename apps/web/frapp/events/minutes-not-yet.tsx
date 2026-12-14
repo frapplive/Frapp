@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldContent } from "../ui/content-ready";
 import {
   useEffect,
   useLayoutEffect,
@@ -82,7 +83,10 @@ export function MinutesNotYet({ event }: { event: MinutesEvent }) {
           aria-busy="true"
           aria-label={COPY.loading}
           className="fr:min-h-row fr:rounded-group fr:border fr:border-line fr:bg-raised"
-        />
+        >
+          {/* The event's page isn't all there yet (#7604). */}
+          <HoldContent />
+        </div>
       );
     case "ask":
       return <AskRow state={shown} />;

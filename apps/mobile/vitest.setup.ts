@@ -293,6 +293,7 @@ vi.mock("expo-router", () => {
     useLocalSearchParams: vi.fn(() => ({})),
     useGlobalSearchParams: vi.fn(() => ({})),
     usePathname: vi.fn(() => "/"),
+    useSegments: vi.fn(() => []),
     Link: "Link",
     Redirect: "Redirect",
     // The navigators' theme (`lib/navigation-theme.ts`): React Navigation's
@@ -738,6 +739,8 @@ vi.mock("@sentry/react-native", () => ({
   // spy that renders nothing, so a spec can read the `ready` it was last given.
   expoRouterIntegration: vi.fn(),
   TimeToFullDisplay: vi.fn(() => null),
+  // Click to content (#7604): one span per move.
+  startInactiveSpan: vi.fn(() => ({ end: vi.fn() })),
 }));
 
 // The glass layer's native pieces (`components/glass-surface.tsx`). String

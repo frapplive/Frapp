@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
 import { PRIVACY_URL, TERMS_URL } from "@/frapp/legal-links";
 import { FrappRoot } from "@/frapp/root/frapp-root";
+import { MoveTiming } from "@/frapp/shell/content-marker";
 import { HoverWords } from "@/frapp/ui/hover-word";
 import { LayerHost } from "@/frapp/ui/layer-host";
 
@@ -30,6 +31,8 @@ export default function NewFrappPublicLayout({
 }) {
   return (
     <FrappRoot account={false}>
+      {/* Click to content (#7604). */}
+      <MoveTiming />
       {/* What the shell's window gives its pages: a layer for the picker's
           list and the hover words. */}
       <LayerHost>

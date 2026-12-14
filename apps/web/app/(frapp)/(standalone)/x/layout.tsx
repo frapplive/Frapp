@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import "@/frapp/frapp.css";
 import { StandaloneGate } from "@/frapp/gate/standalone-gate";
+import { MoveTiming } from "@/frapp/shell/content-marker";
 
 /**
  * The new Frapp's pages that stand outside the shell: Start a council (3H
@@ -20,5 +21,11 @@ export default function NewFrappStandaloneLayout({
 }: {
   children: ReactNode;
 }) {
-  return <StandaloneGate>{children}</StandaloneGate>;
+  return (
+    <StandaloneGate>
+      {/* Click to content (#7604). */}
+      <MoveTiming />
+      {children}
+    </StandaloneGate>
+  );
 }

@@ -1325,6 +1325,76 @@ jobs:
 
       # No artifact: the failure names the route, the widest element, its width and classes.
 
+  # ── Request budgets for the new look's moves (#7604) ────────────────────
+  # Walks the sidebar and Settings twice against the demo chapter on a local
+  # stack and checks what each move asked of the network against
+  # scripts/request-budgets.json (apps/web/tests/visual/request-budget.spec.ts).
+  # Advisory until Paul makes it required (#7604): `continue-on-error`, so a
+  # red walk shows on the PR but never fails a merge queue or a push run,
+  # which would hold back the staging deploy. Runs on web changes only; an
+  # API-only change is not walked.
+  web-request-budget:
+    needs: [packages-build, changes]
+    continue-on-error: true
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.web == 'true') }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node and install dependencies
+        uses: ./.github/actions/node-setup
+        with:
+          install: ci
+
+      - name: Build shared packages
+        uses: ./.github/actions/turbo-packages-build
+
+      - name: Setup Supabase CLI
+        uses: ./.github/actions/supabase-cli
+
+      - name: Resolve Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+
+      - name: Install Playwright OS deps
+        timeout-minutes: 10
+        uses: ./.github/actions/playwright-os-deps
+
+      - name: Install Playwright browser
+        if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+
+      - name: Walk the moves against the budget file
+        run: bash scripts/ci/request-budget-stack.sh
+
+      - name: Show the API and web logs
+        if: failure()
+        run: |
+          tail -n 80 /tmp/request-budget-api.log || true
+          tail -n 40 /tmp/request-budget-web.log || true
+          # The page as the failed step left it, as text.
+          cat apps/web/test-results/*/error-context.md 2>/dev/null | head -n 200 || true
+
+      - name: Upload the walk's screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: request-budget-results
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ── The landing fold (REQUIRED) ─────────────────────────────────────────
   # No sideways scroll on any route from phone to 1440, Home's fold, one layout per
   # side of 1024, and the scenes under reduced motion (#2368, #6138). Why a

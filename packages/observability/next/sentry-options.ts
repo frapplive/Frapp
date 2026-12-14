@@ -1,5 +1,6 @@
 import {
   createNoPseudonymScrubHooks,
+  MOVE_SPAN_OP,
   parseTracesSampleRate,
   SENTRY_ERROR_SAMPLE_RATE,
   SENTRY_REPLAY_ENABLED,
@@ -24,7 +25,37 @@ export interface AnonymousNextSentryRuntime {
   environment: string;
   release?: string;
   tracesSampleRateRaw?: string;
+  /**
+   * The rate for a move's `ui.move` span (#7604), which is cheap (one span,
+   * no children) and is the click-to-content record: kept at 1 unless set.
+   * Browser only, and only with `timesMoves`; everything else keeps
+   * `tracesSampleRateRaw`.
+   */
+  moveSampleRateRaw?: string;
+  /**
+   * The app times moves (the web dashboard's new look). Without it the
+   * browser options carry no traces sampler, so `tracesSampleRate` alone
+   * decides, and a caller may still override it (the landing site).
+   */
+  timesMoves?: boolean;
   tracePropagationTargets?: string[];
+}
+
+/** What a traces sampler is asked, as far as this package reads it. */
+interface MoveSamplingContext {
+  attributes?: Record<string, unknown>;
+  inheritOrSampleWith: (fallbackSampleRate: number) => number;
+}
+
+/**
+ * A sampler that keeps a move's span at its own rate and leaves every other
+ * span on the app's rate, following its parent's decision as Sentry does.
+ */
+export function moveTracesSampler(tracesSampleRate: number, moveRate: number) {
+  return (context: MoveSamplingContext): number =>
+    context.attributes?.["sentry.op"] === MOVE_SPAN_OP
+      ? moveRate
+      : context.inheritOrSampleWith(tracesSampleRate);
 }
 
 const { scrubError, scrubTransaction, scrubEnvelope } =
@@ -96,9 +127,22 @@ export function sentryEnvelopeScrubIntegration() {
 export function buildAnonymousBrowserSentryOptions(
   runtime: AnonymousNextSentryRuntime,
 ) {
+  const shared = sharedRuntimeOptions(runtime);
+  const sampler = runtime.timesMoves
+    ? {
+        tracesSampler: moveTracesSampler(
+          shared.tracesSampleRate,
+          parseTracesSampleRate(runtime.moveSampleRateRaw, {
+            envName: "NEXT_PUBLIC_SENTRY_MOVE_SAMPLE_RATE",
+            fallback: 1,
+          }),
+        ),
+      }
+    : {};
   return {
     dsn: runtime.dsn,
-    ...sharedRuntimeOptions(runtime),
+    ...shared,
+    ...sampler,
     replaysSessionSampleRate: SENTRY_REPLAY_ENABLED ? 0.1 : 0,
     replaysOnErrorSampleRate: SENTRY_REPLAY_ENABLED ? 0.1 : 0,
     tracePropagationTargets: runtime.tracePropagationTargets ?? [],

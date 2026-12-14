@@ -299,6 +299,7 @@ function referencesTable() {
 const DIRECT_VALUES = new Map([
   ["NEXT_PUBLIC_LANDING_URL", "set directly; there is no canonical LANDING_URL to reference"],
   ["NEXT_PUBLIC_SENTRY_TRACES_SAMPLE_RATE", "a literal number with a working default"],
+  ["NEXT_PUBLIC_SENTRY_MOVE_SAMPLE_RATE", "a literal number with a working default (1)"],
   ["SENTRY_AUTH_TOKEN", "a build-time credential under its own name, not a NEXT_PUBLIC_ twin"],
 ]);
 

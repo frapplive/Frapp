@@ -1,0 +1,93 @@
+import { SETTINGS_PAGES } from "@repo/hooks/settings-pages";
+import { WEB_ADDRESS_PARAMS, webAddressRow } from "@repo/validation";
+
+/**
+ * The code's own words in the new tree's addresses: every route folder
+ * under `app/(frapp)` (`move-screen.spec.ts` keeps this in step with the
+ * folders) and the Settings pages' slugs. Only these may stay in a screen
+ * name; any other segment is `[id]`, so a mistyped link to a name
+ * (`/chat/some-channel`) can't carry it into a span.
+ */
+export const ROUTE_WORDS: ReadonlySet<string> = new Set([
+  "appearance",
+  "ask",
+  "backwork",
+  "bid",
+  "bid-night",
+  "chapter",
+  "chapters",
+  "chat",
+  "confirm",
+  "documents",
+  "events",
+  "f",
+  "found",
+  "gallery",
+  "join",
+  "meetings",
+  "members",
+  "messages",
+  "notes",
+  "photos",
+  "profile",
+  "recruitment",
+  "rush",
+  "settings",
+  "start-council",
+  "transcript",
+  "upload",
+  "welcome",
+  "whats-new",
+  "withdraw",
+  "x",
+  ...SETTINGS_PAGES.map((page) => page.slug),
+]);
+
+/**
+ * The name a move's span carries for the page at an address (#7604): the
+ * route's template and the parameters that open something on it, never a
+ * value from the address. `/meetings/8c1e…?tab=notes` is
+ * `meetings/[id]/tab`; `/chat?channel=…&thread=…` is `chat/channel/thread`;
+ * a Settings page keeps its own name (`settings/members`), which is the
+ * code's, never a member's.
+ *
+ * `of` is what the marker re-arms on: the address as it is, so another
+ * channel in the same place is another move. It is never sent.
+ */
+export function moveScreenFor(
+  pathname: string,
+  search: string,
+): { screen: string; of: string } {
+  const params = new URLSearchParams(search);
+  const row = webAddressRow(pathname);
+  const path = row ? row.path : templateOf(pathname);
+  // A jump to a message, and the one-shot handshakes, move nothing.
+  const opens = (row?.params ?? []).filter(
+    (key) => key !== WEB_ADDRESS_PARAMS.chat.message && params.has(key),
+  );
+  const parts = [...segmentsOf(path), ...opens].filter(Boolean);
+  return {
+    screen: parts.length ? parts.join("/") : "home",
+    of: `${pathname}?${params.toString()}`,
+  };
+}
+
+/** Segments, each a word of the code's or a `[param]`. */
+function segmentsOf(path: string): string[] {
+  return path
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => segment.replace(/^\[\.\.\.(\w+)\]$/, "[$1]"));
+}
+
+/**
+ * A path no page in the address table owns: the code's route words stay
+ * (`ROUTE_WORDS`), anything else (an id, a code, a slug, a name) is `[id]`.
+ */
+function templateOf(pathname: string): string {
+  return pathname
+    .split("/")
+    .filter(Boolean)
+    .map((segment) => (ROUTE_WORDS.has(segment) ? segment : "[id]"))
+    .join("/");
+}

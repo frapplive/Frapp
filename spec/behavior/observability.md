@@ -319,6 +319,22 @@ What every change is held to (Paul, 2026-11-11: "I need a higher standard for sp
 
 The API's p50 and p95 page the owner through Sentry when they regress ([`alert-routing.md` § API latency](../../docs/ops/alert-routing.md#api-latency)). Those alert lines sit above the budget and tighten toward it as speed work lands.
 
+#### Click to content
+
+Every move in the new look is timed from the press to its content, on web and on the phone (#7604, Paul 2026-12-10: "time every click to content"). A move starts at a press, a key that can move, or Back; its **response** is the first frame that answers it, and its **content** is the first frame after the new address shows with no skeleton on screen. One rule for every screen: the shell's address marker arms the content, and the shared skeleton (`frapp/ui/states.tsx`, `useHoldContent`) holds it open while it shows, so an error or an empty state counts as content. **Seen before** means no skeleton showed at all: the screen drew from what the app already had. A move nobody finishes within 10 s is dropped as abandoned, never sent as slow. Code: `packages/observability/src/move-timer.ts`, `apps/web/frapp/ui/content-ready.ts`, `apps/mobile/frapp/ui/content-ready.ts`.
+
+Each move is one Sentry span, `op: ui.move`, named `move to <screen>`, with `move.from`, `move.to`, `move.response_ms`, `move.content_ms`, `move.seen_before`, `move.page_requests` and `move.api_reads`. Screen names are route templates (`chat/channel`, `settings/chapter/members`), never an id or a name; a name with a digit is refused. The web keeps these spans at `NEXT_PUBLIC_SENTRY_MOVE_SAMPLE_RATE` (default 1) whatever its other rate; the phone samples everything during the beta.
+
+| Move                | Budget                                                       |
+| ------------------- | ------------------------------------------------------------ |
+| Response            | the next frame; 100 ms                                       |
+| Page requests (web) | 0: a move inside the new look never waits on the web server  |
+| API reads           | 3 on a first visit; 0 on a second visit within 30 s (`staleTime`) |
+
+A page request is a `?_rsc` payload or document that started between the press and the frame that answered it; one that starts after is the new page reading ahead, which nobody waited on. An API read is one network trip through `@repo/api-sdk` (`setApiReadListener`), counted while the move is open.
+
+The counts are held in CI by `scripts/request-budgets.json`, one entry per move (`<app> <from> -> <to> (first|again)`), walked by `apps/web/tests/visual/request-budget.spec.ts` in the `web-request-budget` job ([`quality-gates.md` § Request budgets](../../docs/ci-cd/quality-gates.md#request-budgets)). A move over the budget names the issue that brings it down: #7607 for page requests, #7606 for reads. Time is watched on staging and production, not asserted in CI, where a busy runner would make it flake.
+
 ### Push delivery
 
 Push delivery success/failure rate is derived from a structured log record emitted by the Expo provider (`apps/api/src/infrastructure/notifications/expo-push.provider.ts`) once per `(category, priority)` group per batch (or once per single-recipient send, which delegates to the same batch path). It follows the Structured Logging convention above — one flat JSON object per record:

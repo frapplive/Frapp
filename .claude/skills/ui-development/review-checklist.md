@@ -108,6 +108,10 @@ took more taps than the comparable app (named in the PR) would.
   new tree, the token-only rules.
 - `npm run check:dep-cruiser` passes: nothing in the new tree imports legacy UI.
 - `npm run check-types` and the touched specs pass.
+- A loading state uses the shared `Skeleton` (or `HoldContent` beside a shape of its own), so the
+  screen's click-to-content time stays true, and a move that adds a read or a page request is in
+  `scripts/request-budgets.json` (`REQUEST_BUDGET_RECORD=1`, [`quality-gates.md` § Request
+  budgets](../../../docs/ci-cd/quality-gates.md#request-budgets)).
 - A What's new line only if members see the change: none while the work is behind the preview switch,
   because the flip PR writes one (`packages/validation/release-notes/`).
 
