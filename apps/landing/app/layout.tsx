@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { searchRobotsMetadata } from "@repo/validation/search-indexing";
 import { PageviewTracker } from "../components/pageview-tracker";
+import { SHARE_IMAGE } from "../lib/route-metadata";
 import { HOME_DESCRIPTION, HOME_TITLE, SITE_URL } from "../lib/site";
 
 /*
@@ -28,22 +29,22 @@ export const metadata: Metadata = {
   title: HOME_TITLE,
   description: HOME_DESCRIPTION,
   metadataBase: new URL(SITE_URL),
-  // Listed in search since 2026-12-14 (#7939): the `landing` switch in
-  // @repo/validation/search-indexing.mjs, which also drives the
-  // `X-Robots-Tag` header in next.config.js. Off, every page says noindex.
+  // The `landing` switch in @repo/validation/search-indexing.mjs, which also
+  // drives the `X-Robots-Tag` header in next.config.js. Off, every page says
+  // noindex.
   robots: searchRobotsMetadata("landing"),
   openGraph: {
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
     type: "website",
     url: "/",
-    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Frapp. Ask your chapter anything." }],
+    images: [SHARE_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: HOME_TITLE,
     description: HOME_DESCRIPTION,
-    images: ["/opengraph-image"],
+    images: [SHARE_IMAGE.url],
   },
 };
 

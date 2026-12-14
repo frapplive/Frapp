@@ -83,7 +83,7 @@ The form posts `{ email, siteVersion }` to `POST /v1/waitlist` on `NEXT_PUBLIC_A
 - **Sign in** goes to the web app's `/sign-in`, built by [`buildAuthUrls`](../../../apps/landing/lib/auth-urls.ts) from `NEXT_PUBLIC_APP_URL`. There is no `/login` route.
 - **The analytics ids are not the labels.** Sign in reports `log-in`, as it always has, so one funnel survives every relabel. The closed lists of calls to action and surfaces are [`lib/posthog/events.ts`](../../../apps/landing/lib/posthog/events.ts).
 - **The build needs `NEXT_PUBLIC_API_URL`**, and a production build fails unless it is `https://api.frapp.live` ([`ENV_REFERENCE.md`](../../../docs/internal/environment/ENV_REFERENCE.md)).
-- **Each page exports its own metadata** through [`routeMetadata`](../../../apps/landing/lib/route-metadata.ts), with a literal title and path that `scripts/ci/__tests__/frapp-naming.test.mjs` pins.
+- **Each page exports its own metadata** through [`routeMetadata`](../../../apps/landing/lib/route-metadata.ts), with a literal title and path that `scripts/ci/__tests__/frapp-naming.test.mjs` pins. The home page is the exception: its `<head>` is the root layout's (`HOME_TITLE`), and the page exports only its canonical.
 
 ## Search
 

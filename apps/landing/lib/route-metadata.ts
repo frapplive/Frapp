@@ -7,10 +7,10 @@ import type { Metadata } from "next";
  * still inherits the root layout's whole `openGraph` and `twitter` objects:
  * a shared `/privacy` link would preview with the homepage's title and an
  * `og:url` of `/`. Setting `openGraph` replaces the layout's object outright,
- * so the share image and card type are restated here too, matching
- * `app/layout.tsx`.
+ * so the share image and card type are restated here too; the root
+ * layout uses the same `SHARE_IMAGE`.
  */
-const SHARE_IMAGE = {
+export const SHARE_IMAGE = {
   url: "/opengraph-image",
   width: 1200,
   height: 630,

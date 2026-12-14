@@ -29,8 +29,7 @@ const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 const nextConfig = {
   transpilePackages: ["@repo/theme", "@repo/validation", "@repo/observability"],
   // `X-Robots-Tag: noindex, nofollow` on every response while the `landing`
-  // switch in search-indexing.mjs is off. It is on since 2026-12-14 (#7939),
-  // so this returns nothing.
+  // switch in @repo/validation/search-indexing.mjs is off.
   async headers() {
     return searchIndexingHeaders("landing");
   },

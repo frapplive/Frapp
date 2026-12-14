@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Metadata } from "next";
@@ -254,6 +256,23 @@ describe("the sitemap", () => {
       expect(canonical, route).toBeTypeOf("string");
       expect(new URL(canonical as string, base).href).toBe(url);
     }
+  });
+});
+
+describe("the home page's search data (#7939)", () => {
+  it("puts the home description in the <head>, Open Graph and Twitter", () => {
+    // The layout loads fonts, so the spec reads its source.
+    const layout = readFileSync(join(__dirname, "layout.tsx"), "utf8");
+    expect(layout.match(/^\s*description: HOME_DESCRIPTION,$/gm)).toHaveLength(3);
+    expect(HOME_DESCRIPTION).toMatch(/fraternities and sororities/);
+  });
+
+  it("carries one JSON-LD graph on the served host", () => {
+    const json = /<script type="application\/ld\+json">([^<]*)<\/script>/.exec(page("/"))?.[1];
+    const graph = JSON.parse(json!)["@graph"] as Record<string, unknown>[];
+    expect(graph.map((n) => n["@type"])).toEqual(["SoftwareApplication", "Organization", "WebSite"]);
+    for (const node of graph) expect(node.url).toBe(`${SITE_URL}/`);
+    expect(graph[0]?.description).toBe(HOME_DESCRIPTION);
   });
 });
 
