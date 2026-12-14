@@ -136,10 +136,14 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Chat on the phone in the new look has a round back button, the channel's name in its own glass pill, and a blur under the top.",
       "Minutes show who can read them and where they'll be filed before you post, and a new folder asks who sees it.",
       "Hover labels in the new look are short dark tags that name the thing, and no longer look like buttons.",
+      "Icons now match on the phone and the web, so every action looks the same wherever you open Frapp.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
       "In the new look, the points ledger exports to CSV.",
+    ],
+    phone: [
+      "A meeting recording keeps uploading with your screen locked, and picks up by itself when you open Frapp again.",
     ],
   },
   {
