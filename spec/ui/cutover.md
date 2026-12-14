@@ -123,6 +123,20 @@ which it replaces, it is one route with its steps as state, and every gate spare
 makes the account a member mid-flow; so is the new chapter list, `/x/chapters`. With the switch off
 the join layout sends `/x/found` to `/create-chapter` and `/x/chapters` to `/chapter-picker`.
 
+A yes to a bid on the phone (Cutover 4.3, #6561) sits beside joining, in the same `(auth)` group
+and layout: `/x/bid` (a bid's link, its token as `?token=`, or with none the signed-in account's own
+bids) and `/x/bid-confirm` (the paper bid's confirm, on its token). The links are web addresses
+whose token rides the fragment, `/bid#<token>` and `/recruitment/confirm#<token>`;
+`app/+native-intent.tsx` reads each (this build's web origin, a bare path, or `frapp://bid#…`) as
+the phone's route (`frapp/onboarding/bid/bid-link.ts`), as it hands an invite link to `/x/join`.
+Neither is a universal link, so only an in-app or `frapp://` link reaches the phone this way. With
+the new Frapp off, the phone has no bid screen: joining's layout opens the same bid on the web
+(`webBidUrl`), where `/bid` and `/recruitment/confirm` are both served to everyone (below), and
+the app goes to its start (`todayPathFor`). The yes's welcome plays on the bid's own
+route. In chat, a `bid_accepted` message (the # Rush card for a yes) draws in the new look on both
+apps from one reader, `readBidAcceptedPayload` in `@repo/chat-core/bid-accepted`, beside
+`readDrawnCard`; its Say welcome opens the class's channel.
+
 ## The preview switch
 
 Every signed-in account sees the switch and can go back and forth between today's app and the new
@@ -547,7 +561,8 @@ address would be a 404 there. The flip PR decides whether it stays as an interna
 
 Since 3G9 ([#7422](https://github.com/frapplive/Frapp/issues/7422)) web also has the new tree's
 **public pages**, which a prospect opens with no account: a chapter's interest form at `/f/<slug>`,
-the withdraw link's page at `/withdraw` and the bid confirmation at `/recruitment/confirm`. They live
+the withdraw link's page at `/withdraw` and the bid confirmation at `/recruitment/confirm` (served to
+every browser since #6561, below). They live
 in their own route group inside `(frapp)`, `app/(frapp)/(public)/x/<route>/page.tsx`, under a layout
 of their own (`app/(frapp)/(public)/x/layout.tsx`: the new tree's root and stylesheet, with no
 preview gate, no app gate and no shell, and its own `error.tsx` with no shell). Being inside
@@ -557,6 +572,28 @@ ungated by `tests/proxy.spec.ts` and kept out of the shell's table and the membe
 (`NEW_TREE_PUBLIC` in the address walk, `NEW_TREE_OWES` in the way-back walk). Until the flip only a
 previewing browser sees them in the new look; signing out clears the cookie, so a tester checks
 them signed in. Every prospect keeps today's `(public)` pages until the flip.
+
+One new-tree page is **served to every browser**, cookie or not: the bid page at `/bid` (Cutover 4.3,
+[#6561](https://github.com/frapplive/Frapp/issues/6561)). The API emails a prospect
+`<origin>/bid#<token>` when a bid is extended, and today's app has no page there, so holding it
+behind the switch would answer every real prospect with a 404. It joins through `OPEN_ROUTES` in
+`frapp/preview.js`, rewritten to `/x/bid` with no condition, ungated by the proxy like the public
+pages (`tests/proxy.spec.ts`), and is named in the address walk's `NEW_TREE_OPEN`. It lives in its
+own route group, `app/(frapp)/(open)/x/`, whose layout is `StandaloneGate` with the switch left out
+(`preview={false}`): signed out it draws as the invite card does, and signed in it reads the account
+but never asks the switch, whose refusal would send a member to today's address, where nothing
+answers. It draws no shell and links into none; after a yes it hands the member to the chapter's real
+addresses, which the switch serves as it would anyway. A page joins `OPEN_ROUTES` only when today's
+app has nothing at its address, with one exception: the paper bid's confirm at
+`/recruitment/confirm` (#6561), and only that address. A yes confirmed there now saves a seat and
+sends no invite email, which today's page still promised, so every real prospect gets the new page;
+it stays in the public pages' route group and frame (`(public)`, no account), and the address walk
+names it in `NEW_TREE_OPEN`. After Yes and a sign-in it checks the account against the seat: the
+account's waiting invites (`GET /v1/invites/mine`, which now names each one's `chapter_id`) hold one
+in the bid's chapter, and Move in goes on to joining; else it is the bid page's Wrong account, with
+the masked address and a way to sign in with it. A sign-in through Apple or Google comes back to
+the page with the seat kept in the tab (`sessionStorage`), since the Yes spent the link. The phone's
+`/x/bid-confirm` makes the same check.
 
 Since 3H step 3 ([#7695](https://github.com/frapplive/Frapp/issues/7695)) web also has pages
 **outside the shell**: Start a council at `/start-council`, which a founder may open with no chapter
@@ -570,7 +607,11 @@ the one signed-out visit that reaches a page here is an invite link, which the p
 `/join` (`isInviteVisit`) so the invite's house shows before sign-in; every other address here signs
 in first. What that public card carries is the token-scoped `POST /v1/invites/details`: faces and
 initials, the sharer's first name and initial, no member's full name but the inviting officer's
-(`spec/behavior/onboarding.md`). These pages join through `NEW_FRAPP_ROUTES`, but have no line in
+(`spec/behavior/onboarding.md`). Since Cutover 4.3 ([#6561](https://github.com/frapplive/Frapp/issues/6561))
+bid night is here too: `/bid-night`, the projector page a recruitment chair puts up, counts only.
+Today's app has no page there, so it is also in `NEW_ADDRESS_ROUTES`, and leaving the preview, or
+the address opened without the cookie, lands on Recruitment (`/rush`). These pages join through
+`NEW_FRAPP_ROUTES`, but have no line in
 `SHELL_PAGES`: the way-back walk names them in `NEW_TREE_OWES`, and the address walk in
 `NEW_TREE_OUTSIDE_DASHBOARD`, since today's pages are `(auth)` pages the address table doesn't walk.
 The flip deletes today's `app/(auth)/start-council/` with the rest of today's council pages, and
@@ -812,7 +853,8 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
 1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, and
    the public pages' `app/(frapp)/(public)/x/<route>` to `app/(frapp)/(public)/<route>` (their
    legacy files are today's `app/(public)/f`, `app/(public)/withdraw` and
-   `app/(auth)/recruitment/confirm`); phone `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or
+   `app/(auth)/recruitment/confirm`), and the bid page's `app/(frapp)/(open)/x/bid` to
+   `app/(frapp)/(open)/bid` (no legacy file: `OPEN_ROUTES`' rewrite goes with the rest); phone `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or
    its tab.
 2. The legacy route file at each of those addresses goes in this PR, because two pages can't answer
    one address: on web the legacy page under `app/` with its own `layout.tsx` and `loading.tsx`, on

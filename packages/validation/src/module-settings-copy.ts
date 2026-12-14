@@ -330,6 +330,22 @@ export const RUSH_SETTINGS_COPY = {
     loadFailed: "Couldn't load the tags.",
   },
   stagesAndTagsFailed: "Couldn't load the stages and tags.",
+  /**
+   * Bids (Cutover 4.3, #6561): the class a yes moves a new member into, and
+   * whether bid night's screen (`/bid-night`, counts only) may be put up.
+   */
+  bids: {
+    heading: "Bids",
+    classLabel: "New member class",
+    classHint: "Where a yes to a bid moves in",
+    pickOne: "Pick a class",
+    noneYet: "Add a class in Members first",
+    classFailed: "Couldn't change the new member class",
+    nightLabel: "Bid night screen",
+    nightHint:
+      "How many have said yes, for a screen the room can see. Never names.",
+    nightFailed: "Couldn't change bid night",
+  },
 } as const;
 
 /** The contacts row's warning: who holding the role can't open recruitment. */

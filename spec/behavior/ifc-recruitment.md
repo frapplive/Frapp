@@ -419,17 +419,17 @@ Chat keeps working, and the card links to the candidate's page.
 
 ### Bids
 
-**Built in #5973:** extend, record a decline or an acceptance, confirm, rescind and expire, with the shipped-client compatibility below ([`rush.md` § Bids](rush.md#bids)). The PNM accepting or declining in their own view, the eligibility check, the bid window, bid-day release and the push-ups wait for their slices (§ Phasing); the eligibility check and the push-ups are hooks that do nothing yet.
+**Built in #5973:** extend, record a decline or an acceptance, confirm, rescind and expire, with the shipped-client compatibility below ([`rush.md` § Bids](rush.md#bids)). **Built in #6561** (Cutover 4.3: plan 365, which Paul approved with its six defaults): the PNM accepting or declining from their own bid link, the seat in place of a second email, "That wasn't me", bid night, the # Rush card and the class channel ([`rush.md` § Bids](rush.md#bids)). The eligibility check, the bid window, bid-day release and the push-ups wait for their slices (§ Phasing); the eligibility check and the push-ups are hooks that do nothing yet.
 
 **Decided for this slice** (Winston, 2026-11-24, before councils and interest forms exist):
-- **The PNM's email.** Record an acceptance asks the recorder for the PNM's email, filled from the account when the prospect is a linked member. It is stored only to send the one-tap confirmation and the accepted PNM's invite, members can't see it, and it is deleted once the bid is answered. With no email, only a holder of `rush:manage` confirms.
+- **The PNM's email.** Record an acceptance asks the recorder for the PNM's email, filled from the account when the prospect is a linked member. It is stored only to send the one-tap confirmation and to bind the accepted PNM's seat, members can't see it, and it is deleted once the bid is answered. With no email, only a holder of `rush:manage` confirms.
 - **How long a bid lasts.** A chapter setting on the Recruitment settings page, "Bids expire after N days", default 7, from 1 to 30. Once councils land, the council's bid window becomes its ceiling.
 - **Where an accepted PNM shows.** On the board only: the card leaves Bid extended and shows under an "Accepted" group in the folded Closed column. The stage itself doesn't change.
 
 | Action | Who | Rules |
 | --- | --- | --- |
 | **Extend** | `rush:bid` | Allowed only from `none` or `expired`. Any other state returns 409, so an old card can't undo an acceptance ([below](#compatibility-with-shipped-clients)). Blocked outside the council's bid window. For **Not eligible**, blocked or warned, as the council chooses. For **Pending**, warned. Stores the verdict at the time and gets an expiry (the council default, which the chapter can shorten). Pushed up as *bid extended*. Under bid-day release, held until release ([§ Bid day](#bid-day)) |
-| **Accept or decline** | The PNM, in [their own view](#the-pnms-own-view) | While the bid is open. A PNM can accept one bid per season unless the council turns that rule off ([§ Rules](#rules)) |
+| **Accept or decline** | The PNM, from their bid link (#6561), later in [their own view](#the-pnms-own-view) | While the bid is open. Accepting needs the PNM signed in with their rush email (anyone else: "Wrong account", nothing changes); declining needs only the link and takes an optional note for the chair. The link's page shows the house and the class's count only while the bid is open. No bid link goes to a PNM who withdrew from the chapter. A PNM can accept one bid per season unless the council turns that rule off ([§ Rules](#rules)) |
 | **Record a decline** | `rush:bid` | For a paper bid card or a verbal answer. Shown as "Recorded by {member}". Pushed up at once, since a decline changes nothing at other chapters |
 | **Record an acceptance** | `rush:bid` | For a paper bid card or a verbal answer. Shown as "Recorded by {member}, waiting to be confirmed". **It stays inside the chapter until it is confirmed** (below) |
 | **Confirm a recorded acceptance** | The PNM in their own view (one tap, from an email Frapp sends them at once), or a holder of `rush:manage` | Only then is it pushed up and do the [acceptance effects](#bids) run. A recorded acceptance nobody confirms by the bid's expiry stays `extended` and expires as usual |
@@ -441,7 +441,7 @@ Chat keeps working, and the card links to the candidate's page.
 **When a PNM accepts** (or a recorded acceptance is confirmed):
 - Under the one-acceptance rule, their other open bids close as `declined`, reason "accepted elsewhere".
 - Other chapters with an interest see "Accepted elsewhere".
-- The PNM gets this chapter's **invite to join as a new member**, through today's invite flow and its legal acceptance.
+- The PNM gets this chapter's **seat as a new member**: an invite bound to their rush email that emails no one (#6561; until then a second invite email went out). From their bid link they walk straight in, through the invite's redeem and its legal acceptance, into the bid's class; an older build's join screen lists the seat to their verified address.
   - **The invite carries the chapter's new-member role,** the role in the starting tier set's New members tier ([#4068 decision 10](https://github.com/pdcarlson/Frapp/issues/4068)), not the chapter's default invite role (`default_invite_role_id`, which in some chapters is a full-member role such as Brothers).
   - **Picking that role** is a setting on the Recruitment settings page. It defaults to the first role in the New members tier, and the page asks the chapter to pick one when that tier has none or has been renamed away.
 - Joining creates a normal membership. The candidate stays as recruitment history, subject to [retention](#retention-and-deletion).
@@ -496,7 +496,7 @@ Every chapter-side setting in this design goes on the **Recruitment module page*
 - the interest form: open or closed, blurb, questions, QR labels, replace form;
 - stages and their categories, tags, and the stale-days setting;
 - the recruitment contacts role and the card channel;
-- the new-member role an accepted PNM's invite carries;
+- the new-member role an accepted PNM's seat carries, the class a bid saves a room in, and the bid-night switch (#6561);
 - turning on `rush:read_notes` for existing chapters (built in #5924, [`rush.md` § Notes](rush.md#notes));
 - its "Who can" list, which shows the `rush:*` keys in plain words like every other module page.
 

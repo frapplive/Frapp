@@ -48,9 +48,15 @@ type Me = {
  */
 export function YourRoom({
   provider,
+  prefillName = null,
   finishes,
   onDone,
 }: {
+  /**
+   * A name from elsewhere, offered when the account has none (a bid's rush
+   * sign-up, #6561); the account's own name wins.
+   */
+  prefillName?: string | null;
   /** Where the name came from, for the line under it. */
   provider: "apple" | "google" | null;
   /** Whether leaving this step marks onboarding done. */
@@ -79,9 +85,10 @@ export function YourRoom({
 
   const stored = (me.display_name ?? "").trim();
   const locked = isDisplayNameLocked(me);
+  const offered = !stored && prefillName?.trim() ? prefillName.trim() : null;
   const name = locked
     ? stored
-    : (draft ?? initialNameField(me.display_name, me.email ?? null));
+    : (draft ?? offered ?? initialNameField(me.display_name, me.email ?? null));
   const fromLine =
     draft === null && stored ? JOIN_WORDS.nameFrom(provider) : null;
 

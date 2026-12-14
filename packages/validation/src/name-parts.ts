@@ -42,6 +42,20 @@ export function firstNameOf(name: string | null | undefined): string | null {
 }
 
 /**
+ * What a prospect goes by (#6561): their preferred name, else their first
+ * name, else null. The one copy: the bid page, its email and the walk-in's
+ * name step all read it.
+ */
+export function preferredFirstName(
+  person:
+    | { preferred_name?: string | null; first_name?: string | null }
+    | null
+    | undefined,
+): string | null {
+  return person?.preferred_name?.trim() || person?.first_name?.trim() || null;
+}
+
+/**
  * Whether the two parts joined (the name the chapter sees, `PATCH
  * /v1/users/me` joins them with one space) pass the API's cap, counted in code
  * points as the API counts them.

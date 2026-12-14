@@ -71,17 +71,22 @@ function useSignInProvider(): "apple" | "google" | null {
  * Continue saves a changed name and, when this is the last question
  * (`finishes`), marks onboarding done; on the phone Notifications is last,
  * so it usually doesn't (#5815).
+ *
+ * After a yes to a bid (Cutover 4.3, #6561) the name starts from the rush
+ * sign-up's (`prefillName`) when the account has none of its own.
  */
 export function YourRoom({
   step,
   of,
   finishes,
   onDone,
+  prefillName = null,
 }: {
   step: number;
   of: number;
   finishes: boolean;
   onDone: () => void;
+  prefillName?: string | null;
 }) {
   const userQuery = useCurrentUser();
   const house = useHouse();
@@ -119,7 +124,10 @@ export function YourRoom({
   const locked = isDisplayNameLocked(me);
   const name = locked
     ? stored
-    : (draft ?? initialNameField(me.display_name, me.email ?? null));
+    : (draft ??
+      (!stored && prefillName?.trim()
+        ? prefillName.trim()
+        : initialNameField(me.display_name, me.email ?? null)));
   const fromLine =
     draft === null && stored ? JOIN_WORDS.nameFrom(provider) : null;
 

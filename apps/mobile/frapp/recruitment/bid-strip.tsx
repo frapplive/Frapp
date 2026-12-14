@@ -55,7 +55,7 @@ export function ProspectStrip({
 }) {
   const view = rushProspectStrip(candidate, stages, today);
   if (!view) return null;
-  return (
+  const strip = (
     <View style={styles.strip} testID="bid-strip">
       <StatusSymbol status={view.status} word={view.word} />
       <Text style={styles.stripLine}>
@@ -63,6 +63,17 @@ export function ProspectStrip({
         {view.detail ? (
           <Text style={styles.stripDetail}>{` · ${view.detail}`}</Text>
         ) : null}
+      </Text>
+    </View>
+  );
+  if (!view.aside) return strip;
+  // The chair's quiet line under it (#6561): a disowned yes, or the note
+  // left with a no.
+  return (
+    <View style={styles.stripStack}>
+      {strip}
+      <Text style={styles.stripAside} testID="bid-strip-aside">
+        {view.aside}
       </Text>
     </View>
   );
@@ -323,6 +334,12 @@ const styles = StyleSheet.create({
   stripLine: { flex: 1, ...text("label"), color: color.text },
   stripLead: { ...text("label", "semibold"), color: color.text },
   stripDetail: { ...text("label"), color: color.textMuted },
+  stripStack: { gap: space[1.5] },
+  stripAside: {
+    ...text("meta"),
+    color: color.textMuted,
+    paddingHorizontal: size.controlInset,
+  },
   fields: { gap: space[1] },
   hint: { ...text("meta"), color: color.textMuted },
   count: { textAlign: "right" },

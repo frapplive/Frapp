@@ -10,6 +10,7 @@ import { ThrottlePublicTokenRead } from '../decorators/throttle-profiles.decorat
 import {
   RushBidConfirmTokenDto,
   RushBidConfirmationPreviewDto,
+  RushBidDisownResultDto,
 } from '../dtos/rush-pipeline.dto';
 
 /**
@@ -56,5 +57,18 @@ export class RushBidConfirmationController {
   @ApiNotFoundResponse({ description: 'No waiting confirmation for that link' })
   async confirm(@Body() dto: RushBidConfirmTokenDto) {
     return this.bidService.confirmByToken(dto.token);
+  }
+
+  @Post('disown')
+  @HttpCode(HttpStatus.OK)
+  @ThrottlePublicTokenRead()
+  @ApiOperation({
+    summary:
+      '"That wasn\'t me": the PNM says the acceptance a member recorded isn\'t theirs. The recording is cleared, the bid stays open, and the chair sees the flag',
+  })
+  @ApiOkResponse({ type: RushBidDisownResultDto })
+  @ApiNotFoundResponse({ description: 'No confirmation for that link' })
+  async disown(@Body() dto: RushBidConfirmTokenDto) {
+    return this.bidService.disownByToken(dto.token);
   }
 }

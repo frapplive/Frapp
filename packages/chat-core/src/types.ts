@@ -181,6 +181,9 @@ export const CHAT_MESSAGE_KINDS = [
   // Posted minutes sent to a channel (#7285): a link with the meeting's
   // name and day, never the minutes' words. Written only by the server.
   "minutes",
+  // A prospect's yes to a bid, posted to the # Rush channel (#6561). Written
+  // only by the server; a build that doesn't know it shows `content`.
+  "bid_accepted",
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 

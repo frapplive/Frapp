@@ -73,6 +73,7 @@ describe("apps/web/proxy.ts", () => {
       "/welcome",
       "/start-council",
       "/found",
+      "/bid-night",
       "/dashboard",
     ];
     for (const path of staticRoutes) {
@@ -224,9 +225,13 @@ describe("apps/web/proxy.ts", () => {
     // the rewrite serves them to (a previewer whose session lapsed, and
     // every prospect after the flip) to sign-in instead of the form.
     const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
-    const { PUBLIC_ROUTES } = await import("../frapp/preview.js");
+    // The bid page (#6561, `OPEN_ROUTES`) too: the bid email opens it
+    // signed out, and the page asks for the sign-in itself.
+    const { OPEN_ROUTES, PUBLIC_ROUTES } = await import("../frapp/preview.js");
     expect(PUBLIC_ROUTES.length).toBeGreaterThan(0);
-    for (const route of PUBLIC_ROUTES) {
+    expect(OPEN_ROUTES).toContain("/bid");
+    expect(OPEN_ROUTES).toContain("/recruitment/confirm");
+    for (const route of [...PUBLIC_ROUTES, ...OPEN_ROUTES]) {
       expect(PROTECTED_ROUTE_PREFIXES, route).not.toContain(route);
       for (const prefix of PROTECTED_ROUTE_PREFIXES) {
         expect(route === prefix || route.startsWith(`${prefix}/`), route).toBe(

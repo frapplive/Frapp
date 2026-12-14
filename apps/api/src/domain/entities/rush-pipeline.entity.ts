@@ -97,6 +97,10 @@ export interface RushSettingsRow {
   contacts_role_id: string | null;
   /** Where an interest-form submission's card is posted; null posts none. */
   card_channel_id: string | null;
+  /** The class a bid is extended into (#6561); null means the newest. */
+  new_member_class_id: string | null;
+  /** Whether the bid-night screen is on (#6561). */
+  bid_night_screen: boolean;
   updated_at: string;
 }
 
@@ -107,6 +111,8 @@ export interface RushSettingsPatch {
   new_member_role_id?: string | null;
   contacts_role_id?: string | null;
   card_channel_id?: string | null;
+  new_member_class_id?: string | null;
+  bid_night_screen?: boolean;
 }
 
 /** A member holding the contacts role who can't open recruitment. */
@@ -141,6 +147,14 @@ export interface RushSettings {
    */
   contacts_role_skipped: RushSettingsSkippedMember[];
   card_channel_id: string | null;
+  /**
+   * The class a bid is extended into (#6561), as picked; null means the
+   * chapter's newest class, or no class when it keeps none. Always set;
+   * optional in the contract for older builds.
+   */
+  new_member_class_id?: string | null;
+  /** Whether the bid-night screen is on (#6561); on by default. */
+  bid_night_screen?: boolean;
 }
 
 /**
@@ -192,8 +206,18 @@ export interface RushPipelineCandidate {
   bid_answered_by_name: string | null;
   bid_answered_via: RushBidAnsweredVia | null;
   bid_rescind_reason: string | null;
-  /** On an accepted bid: whether the PNM's invite went out; else null. */
+  /**
+   * On an accepted bid: whether the seat was saved (#6561), the invite the
+   * new member walks in with; else null. No invite email goes out.
+   */
   bid_invite_sent: boolean | null;
+  /** When the prospect said "That wasn't me" to a recorded acceptance (#6561). */
+  bid_disowned_at?: string | null;
+  /**
+   * The prospect's note with their decline (#6561). Present only for a viewer
+   * holding `rush:manage`: the chair reads it, nobody else.
+   */
+  bid_decline_note?: string | null;
 }
 
 export interface RushPipeline {

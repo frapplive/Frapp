@@ -35,6 +35,9 @@ export const CHAT_MESSAGE_KINDS = [
   // name and day, never the minutes' words. Written only by
   // `POST /v1/meetings/{id}/send` (`ChatService.sendMinutesCard`).
   'minutes',
+  // A prospect's yes to a bid in the # Rush channel (#6561). Written only by
+  // `BidWelcomeService`; a build that doesn't know it shows `content`.
+  'bid_accepted',
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 

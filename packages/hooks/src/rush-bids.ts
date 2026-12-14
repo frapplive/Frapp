@@ -254,7 +254,8 @@ export const RUSH_BID_WORDS = {
   recordedEmailed: (name: string) => `${name} was emailed a link to confirm.`,
   recordedNotEmailed: "Someone who manages recruitment confirms it.",
   confirmed: (name: string) => `${name} accepted`,
-  confirmedInvited: "They were emailed an invite to join.",
+  // The seat (#6561): no invite email goes out; they join from their bid.
+  confirmedInvited: "Their room is saved. They join from their bid.",
   confirmedNotInvited: "No invite went out. Invite them from Members.",
   failed: {
     extend: "Couldn't extend the bid",

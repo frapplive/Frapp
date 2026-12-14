@@ -81,6 +81,23 @@ export interface SendBidConfirmEmailParams {
   expiresInDays: number | null;
 }
 
+/** A bid's link to the prospect (#6561, `ifc-recruitment.md` § Bids). */
+export interface SendBidEmailParams {
+  /** The rush email: a verified PNM's school address, else a linked account's. */
+  to: string;
+  /** `<origin>/bid#<token>`, the token in the fragment so no server logs it. */
+  bidUrl: string;
+  chapterName: string;
+  /** The prospect's first (or preferred) name; null drops it. */
+  firstName: string | null;
+  /** The class the bid saves a room in; null drops it. */
+  className: string | null;
+  /** When the bid closes, ISO; null drops the date. */
+  expiresAt: string | null;
+  /** Who extended it, by first name; null drops it. */
+  extenderFirstName: string | null;
+}
+
 /**
  * Transport for transactional invite email. Delivery is best-effort per
  * address: implementations must never throw, and report success/failure via
@@ -115,6 +132,11 @@ export interface IEmailProvider {
    * never throws, `false` when it didn't go out.
    */
   sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean>;
+  /**
+   * A bid's link, "Open your bid" (#6561). Same contract: never throws,
+   * `false` when it didn't go out.
+   */
+  sendBidEmail(params: SendBidEmailParams): Promise<boolean>;
   /**
    * "You are on the Frapp waitlist", once per address (#7520). Same
    * contract: never throws, `false` when it didn't go out.

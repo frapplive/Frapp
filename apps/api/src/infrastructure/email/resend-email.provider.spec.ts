@@ -47,6 +47,35 @@ describe('ResendEmailProvider', () => {
     expect(body.text).toContain(`Open the invite: ${params.joinUrl}`);
   });
 
+  it("ends the bid email with Paul's footer and asks for no reply (#6561)", async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const provider = new ResendEmailProvider({
+      apiKey: 're_test',
+      fromAddress: 'Frapp <invites@mail.frapp.live>',
+    });
+
+    await provider.sendBidEmail({
+      to: 'leo@state.edu',
+      bidUrl: 'https://app.frapp.live/bid#token',
+      chapterName: 'Northfield',
+      firstName: 'Leo',
+      className: 'Spring 2027',
+      expiresAt: null,
+      extenderFirstName: 'Dev',
+    });
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+    expect(body.text).toContain(
+      'This bid comes from the brothers of Northfield.',
+    );
+    expect(body.html).toContain(
+      'This bid comes from the brothers of Northfield.',
+    );
+    expect(body.text).not.toContain('Reply');
+    expect(body.reply_to).toBeUndefined();
+  });
+
   it('leads with the chapter, has one button and no raw link in the HTML (#5628)', async () => {
     const fetchMock = jest
       .spyOn(global, 'fetch')

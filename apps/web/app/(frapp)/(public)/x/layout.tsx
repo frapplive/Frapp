@@ -16,7 +16,8 @@ import { LayerHost } from "@/frapp/ui/layer-host";
  *
  * Served at the real addresses only to a browser with the preview cookie
  * (`PUBLIC_ROUTES` in `frapp/preview.js`), so every real prospect keeps
- * today's pages until the flip (#6460).
+ * today's pages until the flip (#6460); the bid confirmation is served to
+ * every browser (`OPEN_ROUTES`, #6561), in this same frame.
  *
  * One phone-width column, since a PNM opens it from a QR code on their own
  * phone; on a laptop it stays a column. The links to the Privacy Policy and

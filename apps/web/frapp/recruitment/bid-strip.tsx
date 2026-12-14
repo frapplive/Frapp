@@ -66,7 +66,7 @@ export function ProspectStrip({
 }) {
   const view = rushProspectStrip(candidate, stages, today);
   if (!view) return null;
-  return (
+  const strip = (
     <div
       data-strip="bid"
       className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-2.5"
@@ -81,6 +81,20 @@ export function ProspectStrip({
         {view.detail ? (
           <span className="fr:text-text-muted">{` · ${view.detail}`}</span>
         ) : null}
+      </p>
+    </div>
+  );
+  if (!view.aside) return strip;
+  // The chair's quiet line under it (#6561): a disowned yes, or the note
+  // left with a no.
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1.5">
+      {strip}
+      <p
+        data-strip-aside=""
+        className="fr:m-0 fr:px-control-inset fr:text-meta fr:text-text-muted"
+      >
+        {view.aside}
       </p>
     </div>
   );

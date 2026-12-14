@@ -3,6 +3,7 @@ import { usePathname, useRouter } from "expo-router";
 import {
   CHOOSE_CHAPTER_PATH,
   FOUND_FLOW_PATH,
+  isBidFlowPath,
   isJoinFlowPath,
   JOIN_FLOW_PATH,
 } from "@/frapp/onboarding/join/join-paths";
@@ -37,6 +38,7 @@ export function useOnboardingRedirect(): void {
       destination === "join" &&
       pathname !== "/join" &&
       pathname !== JOIN_FLOW_PATH &&
+      !isBidFlowPath(pathname) &&
       pathname !== "/create-chapter" &&
       pathname !== FOUND_FLOW_PATH &&
       pathname !== "/chapter-picker" &&

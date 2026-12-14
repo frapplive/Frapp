@@ -260,6 +260,9 @@ const SERVER_ONLY_KINDS: ReadonlySet<ChatMessageKind> = new Set([
   // `sendMinutesCard`, from minutes `MeetingService.channelCardFor` read under
   // their own rule, so nobody can put another name or day on a meeting.
   'minutes',
+  // A prospect's yes to a bid in the # Rush channel (#6561). Written only by
+  // `BidWelcomeService`, from the bid's own counts.
+  'bid_accepted',
 ]);
 
 /**

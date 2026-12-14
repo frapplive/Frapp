@@ -52,6 +52,8 @@ import { Face } from "../ui/face";
 import { Symbol } from "../ui/symbol";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
+import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
+import { BidAcceptedCard } from "./bid-accepted-card";
 import { FaceHat, NameFlair } from "./flair";
 import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
 import { LinkPreviewCard } from "./link-preview";
@@ -149,6 +151,9 @@ function useReplyQuote(
  * in the row's label, and each is one of its actions.
  */
 export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
+  // A yes to a bid in # Rush (#6561): the house's ground floor, not a message.
+  const bid = props.tombstone ? null : readBidAcceptedPayload(props.message);
+  if (bid) return <BidAcceptedCard payload={bid} />;
   // Chapter changes in the audit log are one quiet line, as on web.
   const audit =
     !props.tombstone && props.message.kind === "system_audit"

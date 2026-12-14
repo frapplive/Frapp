@@ -19151,6 +19151,321 @@
         ]
       }
     },
+    "/v1/rush/bid-confirmations/disown": {
+      "post": {
+        "operationId": "RushBidConfirmationController_disown_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RushBidConfirmTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RushBidDisownResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No confirmation for that link"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "\"That wasn't me\": the PNM says the acceptance a member recorded isn't theirs. The recording is cleared, the bid stays open, and the chair sees the flag",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
+    "/v1/bids/preview": {
+      "post": {
+        "operationId": "BidController_preview_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BidTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidPreviewDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No bid for that link"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A bid as its link opens it, with no account: the chapter, the prospect's first name, the class, the house without names and who extended it",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/v1/bids/decline": {
+      "post": {
+        "operationId": "BidController_decline_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineBidDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidDeclineResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No bid for that link"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Say no to a bid from its link, with an optional note only the chair reads",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/v1/bids/accept": {
+      "post": {
+        "operationId": "BidController_accept_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBidDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidAcceptResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No bid for that link or id"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say yes to a bid and walk into the house. Signed in as the bid's rush email; anyone else hears `wrong_account`. A retry answers `joined` again",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/v1/bids/mine": {
+      "get": {
+        "operationId": "BidController_mine_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyBidDto"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open bids waiting for the caller's verified address: the link with no token",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/v1/bids/mine/decline": {
+      "post": {
+        "operationId": "BidController_declineMine_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclineMyBidDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidDeclineResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not one of the caller’s bids"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say no to one of the caller's own bids by its id, with an optional note",
+        "tags": [
+          "Bids"
+        ]
+      }
+    },
+    "/v1/rush/bid-night": {
+      "get": {
+        "operationId": "RushBidNightController_bidNight_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidNightDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The bid-night screen is off"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Bid night: the current class's yeses, bids out and expired, the house without names, and the link to project",
+        "tags": [
+          "Rush"
+        ]
+      }
+    },
     "/v1/rush/interest-form": {
       "get": {
         "description": "Written closed on the first read, as the form exists once Rush is on. `offered: false` for an NPHC chapter, which never gets one.",
@@ -32535,7 +32850,8 @@
               "form",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "bid_accepted"
             ],
             "description": "A `chat_messages.kind`. `imported` and `loading` are absent by design — the first is refused by the push worker before any preference is read, and the second is an internal optimistic placeholder rather than a category of message a member receives."
           },
@@ -32595,7 +32911,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "bid_accepted"
             ],
             "description": "The kind whose override was cleared. Wider than the settable set on purpose — see the DELETE route."
           },
@@ -33169,7 +33486,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "bid_accepted"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -33640,7 +33958,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "bid_accepted"
             ]
           },
           "gif": {
@@ -33849,7 +34168,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "bid_accepted"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -37128,6 +37448,11 @@
           "expires_at": {
             "type": "string"
           },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The invite’s chapter (#6561): the paper bid confirm checks that the seat it saved is among these."
+          },
           "token": {
             "type": "string",
             "description": "The single-use token, for redeem. Returned only because the invite was emailed to the address Auth verified for the caller."
@@ -37141,6 +37466,7 @@
           "invited_by",
           "role",
           "expires_at",
+          "chapter_id",
           "token"
         ]
       },
@@ -40037,7 +40363,8 @@
               "ask_answer",
               "role_picker",
               "find_time",
-              "minutes"
+              "minutes",
+              "bid_accepted"
             ],
             "nullable": true,
             "description": "Null on rows written before the column existed; read as 'text'."
@@ -46632,7 +46959,19 @@
           "bid_invite_sent": {
             "type": "boolean",
             "nullable": true,
-            "description": "On an accepted bid: whether the PNM’s invite to join went out. Null on any other."
+            "description": "On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other."
+          },
+          "bid_disowned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type."
+          },
+          "bid_decline_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else."
           }
         },
         "required": [
@@ -46992,7 +47331,17 @@
             "type": "string",
             "format": "uuid",
             "nullable": true,
-            "description": "Where an interest-form submission’s candidate card is posted. Null posts none."
+            "description": "Where an interest-form submission’s candidate card is posted, and a bid’s yes (#6561). Null posts none."
+          },
+          "new_member_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The class a bid is extended into (#6561). Null means the chapter’s newest class, or none when it keeps no classes. Always sent; optional in the contract for older builds."
+          },
+          "bid_night_screen": {
+            "type": "boolean",
+            "description": "Whether the bid-night screen is on (#6561): counts only, never names. On by default. Always sent; optional in the contract for older builds."
           }
         },
         "required": [
@@ -47044,6 +47393,16 @@
             "format": "uuid",
             "nullable": true,
             "description": "A channel everyone who can read holds `rush:view`; null posts no card."
+          },
+          "new_member_class_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The class a bid is extended into; one of this chapter’s classes. Null means the newest."
+          },
+          "bid_night_screen": {
+            "type": "boolean",
+            "description": "Turn the bid-night screen on or off."
           }
         }
       },
@@ -47300,11 +47659,23 @@
           "bid_invite_sent": {
             "type": "boolean",
             "nullable": true,
-            "description": "On an accepted bid: whether the PNM’s invite to join went out. Null on any other."
+            "description": "On an accepted bid: whether the seat was saved (#6561), the invite bound to the PNM’s rush email that the new member walks in with. No invite email goes out. Null on any other."
+          },
+          "bid_disowned_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the PNM said “That wasn’t me” to a recorded acceptance (#6561); the bid stays extended. Always sent; optional in the contract so older builds’ fixtures still type."
+          },
+          "bid_decline_note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "The PNM’s note with their decline (#6561). Only for a viewer holding `rush:manage`; absent for anyone else."
           },
           "invite_sent": {
             "type": "boolean",
-            "description": "On a confirmation: whether the accepted PNM’s invite went out to the email kept for it."
+            "description": "On a confirmation: whether the accepted PNM’s seat was saved (#6561). No invite email goes out."
           }
         },
         "required": [
@@ -47364,6 +47735,16 @@
           "chapter_name": {
             "type": "string"
           },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bid’s chapter (#6561): after Yes and sign-in, the page looks for a waiting invite (`GET /v1/invites/mine`) in it, else says Wrong account."
+          },
+          "masked_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The address the seat is saved for (the email the member typed), masked (\"l•••@state.edu\"), for the Wrong account line."
+          },
           "recorded_by_name": {
             "type": "string",
             "nullable": true
@@ -47384,7 +47765,41 @@
           },
           "invite_sent": {
             "type": "boolean",
-            "description": "On the tap that confirmed it: whether the invite to join went out."
+            "description": "On the tap that confirmed it: whether the seat was saved (#6561). No invite email goes out."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "The page’s read only (#6561): when the member recorded the yes (\"Dev Patel marked your paper bid · February 10, 9:14 PM\")."
+          },
+          "class": {
+            "nullable": true,
+            "description": "The page’s read only (#6561): the bid’s class.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HouseClassDto"
+              }
+            ]
+          },
+          "class_yes": {
+            "type": "number",
+            "description": "The page’s read only (#6561): the class’s bids accepted (\"3 of 5 in Spring 2027 have said yes\"), only while the confirm is waiting; 0 otherwise."
+          },
+          "class_size": {
+            "type": "number",
+            "description": "The page’s read only (#6561): the class’s bids in play, accepted and still out, only while the confirm is waiting; 0 otherwise."
+          },
+          "house": {
+            "nullable": true,
+            "description": "The page’s read only (#6561): the chapter’s house with no names, sent only while the confirm is waiting.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteHouseDto"
+              }
+            ]
           }
         },
         "required": [
@@ -47392,6 +47807,463 @@
           "recorded_by_name",
           "expires_at",
           "status"
+        ]
+      },
+      "RushBidDisownResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "disowned"
+            ]
+          },
+          "chapter_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "chapter_name"
+        ]
+      },
+      "BidTokenDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the bid link’s fragment (`/bid#<token>`). In the body, never a URL."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "BidChapterDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "accent_color": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "accent_color"
+        ]
+      },
+      "BidClassDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The class's name as the chapter writes it."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "BidPreviewDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "accepted",
+              "declined",
+              "expired",
+              "rescinded"
+            ],
+            "description": "`open`: it takes an answer. An extended bid past its day reads `expired`."
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/BidChapterDto"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The prospect’s preferred, else first, name. Nothing more."
+          },
+          "class": {
+            "nullable": true,
+            "description": "The class the bid saves a room in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidClassDto"
+              }
+            ]
+          },
+          "class_yes": {
+            "type": "number",
+            "description": "The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed."
+          },
+          "class_out": {
+            "type": "number",
+            "description": "The class’s bids still out and open, only while the bid is `open`; 0 otherwise."
+          },
+          "house": {
+            "nullable": true,
+            "description": "The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteHouseDto"
+              }
+            ]
+          },
+          "extended_by": {
+            "nullable": true,
+            "description": "Who extended it: first name, last initial, office; their face only while the bid is `open`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteSharerDto"
+              }
+            ]
+          },
+          "masked_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The rush email to sign in with, masked (\"l•••@state.edu\"); null when the bid has none."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "status",
+          "chapter",
+          "first_name",
+          "class",
+          "class_yes",
+          "class_out",
+          "house",
+          "extended_by",
+          "masked_email",
+          "expires_at"
+        ]
+      },
+      "DeclineBidDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the bid link’s fragment (`/bid#<token>`). In the body, never a URL."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "A note for the chapter, read only by whoever manages recruitment."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "BidDeclineResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "declined",
+              "wrong_account",
+              "closed"
+            ]
+          },
+          "masked_email": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "declined",
+              "rescinded"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "AcceptBidDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token from the bid link’s fragment (`/bid#<token>`). In the body, never a URL."
+          },
+          "bid_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The bid’s id from `GET /v1/bids/mine`, in place of a token. Answered only for the caller’s own bids."
+          },
+          "accept_terms": {
+            "type": "boolean",
+            "description": "True when the prospect agreed to the current Terms of Service and Privacy Policy (the bid page’s Terms line). Needed only if they have not accepted the current version; without it the yes stands and joining answers `legal.acceptance_required`."
+          }
+        }
+      },
+      "BidPrefillDto": {
+        "type": "object",
+        "properties": {
+          "first_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "first_name",
+          "last_name"
+        ]
+      },
+      "BidAcceptResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "joined",
+              "wrong_account",
+              "closed"
+            ]
+          },
+          "chapter_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "class": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidClassDto"
+              }
+            ]
+          },
+          "class_yes": {
+            "type": "number",
+            "description": "The class’s bids accepted."
+          },
+          "class_size": {
+            "type": "number",
+            "description": "The class’s bids in play: accepted, and still out."
+          },
+          "class_channel_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "On `joined`: the class’s own channel, where the welcome ends; null when none was made."
+          },
+          "prefill": {
+            "description": "For the name step, from the prospect’s interest form.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidPrefillDto"
+              }
+            ]
+          },
+          "masked_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "On `wrong_account`: the rush email to sign in with, masked."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "expired",
+              "declined",
+              "rescinded"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "MyBidDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "accepted",
+              "declined",
+              "expired",
+              "rescinded"
+            ],
+            "description": "`open`: it takes an answer. An extended bid past its day reads `expired`."
+          },
+          "chapter": {
+            "$ref": "#/components/schemas/BidChapterDto"
+          },
+          "first_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The prospect’s preferred, else first, name. Nothing more."
+          },
+          "class": {
+            "nullable": true,
+            "description": "The class the bid saves a room in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidClassDto"
+              }
+            ]
+          },
+          "class_yes": {
+            "type": "number",
+            "description": "The class’s bids accepted, only while the bid is `open`; 0 once it is accepted or closed."
+          },
+          "class_out": {
+            "type": "number",
+            "description": "The class’s bids still out and open, only while the bid is `open`; 0 otherwise."
+          },
+          "house": {
+            "nullable": true,
+            "description": "The house with no names (the invite card’s), only while the bid is `open`; null otherwise or when it could not be read. An accepted bid’s page draws the house from `GET /v1/house` once its member is signed in.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteHouseDto"
+              }
+            ]
+          },
+          "extended_by": {
+            "nullable": true,
+            "description": "Who extended it: first name, last initial, office; their face only while the bid is `open`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteSharerDto"
+              }
+            ]
+          },
+          "masked_email": {
+            "type": "string",
+            "nullable": true,
+            "description": "The rush email to sign in with, masked (\"l•••@state.edu\"); null when the bid has none."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "bid_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Send as `bid_id` to accept or decline."
+          }
+        },
+        "required": [
+          "status",
+          "chapter",
+          "first_name",
+          "class",
+          "class_yes",
+          "class_out",
+          "house",
+          "extended_by",
+          "masked_email",
+          "expires_at",
+          "bid_id"
+        ]
+      },
+      "DeclineMyBidDto": {
+        "type": "object",
+        "properties": {
+          "bid_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "From `GET /v1/bids/mine`."
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200,
+            "description": "A note for the chapter, read only by whoever manages recruitment."
+          }
+        },
+        "required": [
+          "bid_id"
+        ]
+      },
+      "BidNightDto": {
+        "type": "object",
+        "properties": {
+          "class": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BidClassDto"
+              }
+            ]
+          },
+          "yes": {
+            "type": "number",
+            "description": "The class’s bids accepted."
+          },
+          "out": {
+            "type": "number",
+            "description": "The class’s bids still out and open."
+          },
+          "expired": {
+            "type": "number",
+            "description": "The class’s bids that expired."
+          },
+          "house": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InviteHouseDto"
+              }
+            ]
+          },
+          "bid_url": {
+            "type": "string",
+            "description": "`<app origin>/bid`: the link with no token to project. A prospect who opens it signed in sees their own open bids (`GET /v1/bids/mine`)."
+          }
+        },
+        "required": [
+          "class",
+          "yes",
+          "out",
+          "expired",
+          "house",
+          "bid_url"
         ]
       },
       "InterestFormOptionDto": {

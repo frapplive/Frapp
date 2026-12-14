@@ -1,13 +1,26 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { statusOf } from "@repo/api-sdk";
-import { formatDay } from "@repo/formatting";
+import { useRouter } from "next/navigation";
 import {
+  bidHouseInput,
   useConfirmRushBidByToken,
+  useDisownBidConfirmation,
+  usePendingInvites,
   useRushBidConfirmationPreview,
   type RushBidConfirmationPreview,
 } from "@repo/hooks";
-import { RUSH_BID_CONFIRM_WORDS as WORDS } from "@repo/validation";
+import {
+  BID_CONFIRM_PATH,
+  BID_WORDS,
+  RUSH_BID_CONFIRM_WORDS as WORDS,
+} from "@repo/validation";
+import { signOutCurrentSession } from "@/lib/auth/session";
+import { House } from "../../onboarding/house";
+import { useJoinSession } from "../../onboarding/join/join-session";
+import { SignInWays } from "../../onboarding/join/sign-in-ways";
+import { JOIN_PATH } from "../../routes";
 import { Button } from "../../ui/button";
 import { ErrorCard, Skeleton, SkeletonLine } from "../../ui/states";
 import { useFragmentToken } from "./fragment-token";
@@ -19,6 +32,10 @@ import { PublicNotice } from "./public-header";
  * lands, sent the moment a member records an acceptance
  * (`ifc-recruitment.md` § Bids). No account.
  *
+ * Served to every browser, the preview switch or not (`OPEN_ROUTES` in
+ * `frapp/preview.js`, #6561): today's page promises an invite email the
+ * seat no longer sends.
+ *
  * Opening the page reads only, so a mail scanner that follows the link
  * confirms nothing; the button confirms. The token stays in the address
  * bar, as on today's page, so a reload still opens the bid.
@@ -26,8 +43,62 @@ import { PublicNotice } from "./public-header";
 export function BidConfirmPage() {
   const token = useFragmentToken({ drop: false });
   if (token === undefined) return <Opening />;
-  if (token === null) return <LinkGone />;
+  if (token === null) {
+    // Back from Apple or Google after a Yes: the link is spent, and the seat
+    // it saved was kept aside to check the account against.
+    const seat = readSeat();
+    return seat ? <MoveIn seat={seat} /> : <LinkGone />;
+  }
   return <ConfirmBid token={token} />;
+}
+
+/**
+ * The seat a Yes saved, as the page checks the account against it once
+ * signed in: its chapter, and the address it is saved for, masked.
+ */
+type Seat = {
+  chapter_id: string | null;
+  chapter_name: string;
+  masked_email: string | null;
+};
+
+/**
+ * Kept in this tab across a sign-in that leaves the page (Apple, Google):
+ * the link's token is spent by the Yes, so the page that comes back has
+ * nothing else to go on. Nothing in it is secret (the address is masked).
+ */
+const SEAT_KEY = "frapp.bid-confirm.seat";
+
+function keepSeat(seat: Seat) {
+  try {
+    window.sessionStorage.setItem(SEAT_KEY, JSON.stringify(seat));
+  } catch {
+    // No storage: the in-page sign-in still checks the seat.
+  }
+}
+
+function readSeat(): Seat | null {
+  try {
+    const raw = window.sessionStorage.getItem(SEAT_KEY);
+    const seat = raw ? (JSON.parse(raw) as Partial<Seat>) : null;
+    return seat && typeof seat.chapter_name === "string"
+      ? {
+          chapter_id: seat.chapter_id ?? null,
+          chapter_name: seat.chapter_name,
+          masked_email: seat.masked_email ?? null,
+        }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function dropSeat() {
+  try {
+    window.sessionStorage.removeItem(SEAT_KEY);
+  } catch {
+    // Nothing kept.
+  }
 }
 
 function Opening() {
@@ -73,6 +144,7 @@ function ConfirmBid({ token }: { token: string }) {
   return (
     <BidCard
       bid={preview.data}
+      token={token}
       pending={confirm.isPending}
       failure={confirm.isError ? confirm.error : undefined}
       onConfirm={() => confirm.mutate(token)}
@@ -81,70 +153,300 @@ function ConfirmBid({ token }: { token: string }) {
 }
 
 /**
- * The bid, its state first (rulebook § 6): waiting with the one button, then
- * what the tap did, or that there is nothing left to confirm.
+ * The paper bid's confirm (Cutover 4.3, #6561; `N-BidStates`, "Paper bid,
+ * confirm it"): "Is this you saying yes?", who marked it, the house, and
+ * "Yes, I accepted" or "That wasn't me". On Yes the seat is waiting for the
+ * email the chair wrote down, with no invite email in between (4:48 PM
+ * pick): signing in checks the account against the seat (`MoveIn`), then
+ * goes on to joining's page (`/join`), whose pending invites hold the seat
+ * for that verified address. That wasn't me
+ * clears the recorded yes and flags it to the chair; the bid stays open.
+ *
+ * The page's read carries the house with no names while the confirm waits
+ * (the class's floor, its yeses lit and its bids still out dashed, your
+ * seat by the door), the class's count over the buttons, and when the
+ * member marked it. Without a house (an older API, or a read that failed)
+ * it is Frapp's outline, and without a class the count is left out.
  */
 function BidCard({
   bid,
+  token,
   pending,
   failure,
   onConfirm,
 }: {
   bid: RushBidConfirmationPreview;
+  token: string;
   pending: boolean;
   /** Why the last tap failed, read through the shared words. */
   failure: unknown;
   onConfirm: () => void;
 }) {
+  const disown = useDisownBidConfirmation();
   const title = WORDS.title(bid.chapter_name);
-  if (bid.status === "confirmed") {
+  if (disown.isSuccess) {
     return (
       <PublicNotice
-        title={title}
-        body={
-          <>
-            <span className="fr:block fr:text-text">{WORDS.confirmed}</span>
-            {bid.invite_sent
-              ? WORDS.invited(bid.chapter_name)
-              : WORDS.inTouch(bid.chapter_name)}
-          </>
-        }
+        title={BID_WORDS.disownedTitle}
+        body={BID_WORDS.disownedLine(
+          disown.data?.chapter_name ?? bid.chapter_name,
+        )}
+      />
+    );
+  }
+  if (bid.status === "confirmed") {
+    // The tap answers whether the seat was saved; a later read doesn't say.
+    if (bid.invite_sent === false) {
+      return (
+        <PublicNotice
+          title={title}
+          body={
+            <>
+              <span className="fr:block fr:text-text">{WORDS.confirmed}</span>
+              {WORDS.inTouch(bid.chapter_name)}
+            </>
+          }
+        />
+      );
+    }
+    return (
+      <MoveIn
+        seat={{
+          chapter_id: bid.chapter_id ?? null,
+          chapter_name: bid.chapter_name,
+          masked_email: bid.masked_email ?? null,
+        }}
       />
     );
   }
   if (bid.status === "closed") {
     return <PublicNotice title={title} body={WORDS.closed(bid.chapter_name)} />;
   }
-  const expires = bid.expires_at ? formatDay(bid.expires_at) : null;
   return (
-    <section className="fr:flex fr:flex-col fr:gap-4">
+    <section className="fr:flex fr:flex-col fr:gap-5">
       <div className="fr:flex fr:flex-col fr:gap-2">
-        <h1 className="fr:m-0 fr:text-heading fr:text-text">{title}</h1>
-        <p className="fr:m-0 fr:text-body fr:text-text">
-          {WORDS.waiting(bid.recorded_by_name ?? null)}
+        <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-text-muted">
+          {bid.chapter_name}
+        </p>
+        <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+          {BID_WORDS.confirmTitle}
+        </h1>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {BID_WORDS.markedBy(
+            bid.recorded_by_name ?? null,
+            bid.recorded_at ?? null,
+          )}
         </p>
       </div>
-      <div>
+      <div className="fr:flex fr:justify-center">{confirmHouse(bid, 300)}</div>
+      <div className="fr:flex fr:flex-col fr:gap-3 fr:rounded-pane fr:border fr:border-line fr:bg-pane fr:p-pane-pad">
+        {bid.class ? (
+          <p className="fr:m-0 fr:text-center fr:text-meta fr:text-text-muted">
+            {BID_WORDS.classYes(
+              bid.class_yes ?? 0,
+              bid.class_size ?? 0,
+              bid.class.name,
+            )}
+          </p>
+        ) : null}
         <Button
           type="button"
           variant="main"
+          className="fr:w-full"
           pending={pending}
+          disabled={disown.isPending}
           onClick={onConfirm}
         >
-          {WORDS.confirm}
+          {BID_WORDS.confirmYes}
         </Button>
+        <Button
+          type="button"
+          variant="quiet"
+          className="fr:w-full fr:border-transparent fr:bg-transparent"
+          pending={disown.isPending}
+          disabled={pending}
+          onClick={() => disown.mutate(token)}
+        >
+          {BID_WORDS.disown}
+        </Button>
+        {failure !== undefined ? (
+          <ErrorCard
+            title={WORDS.confirmFailed}
+            error={failure}
+            onRetry={onConfirm}
+            retrying={pending}
+          />
+        ) : null}
+        {disown.isError ? (
+          <p
+            role="alert"
+            className="fr:m-0 fr:text-center fr:text-meta fr:text-bad"
+          >
+            {BID_WORDS.disownFailed}
+          </p>
+        ) : null}
       </div>
-      {failure !== undefined ? (
-        <ErrorCard
-          title={WORDS.confirmFailed}
-          error={failure}
-          onRetry={onConfirm}
-          retrying={pending}
-        />
-      ) : null}
-      <p className="fr:m-0 fr:text-body fr:text-text-muted">
-        {WORDS.leaveIt(expires)}
-      </p>
+    </section>
+  );
+}
+
+/**
+ * The house, at the width a stacked join screen draws it (`JoinFrame`): the
+ * chapter's with the class's floor and your seat (`bidHouseInput`, as the
+ * bid page draws it), or Frapp's outline when none was sent.
+ */
+function confirmHouse(bid: RushBidConfirmationPreview, width: number) {
+  if (!bid.house) return <House state="outline" width={width} />;
+  const yes = bid.class_yes ?? 0;
+  return (
+    <House
+      input={bidHouseInput({
+        house: bid.house,
+        class: bid.class ?? null,
+        class_yes: yes,
+        class_out: Math.max(0, (bid.class_size ?? 0) - yes),
+      })}
+      state="lit"
+      chapter={{ name: bid.chapter_name }}
+      width={width}
+    />
+  );
+}
+
+/**
+ * After Yes: the seat is saved for the email the chair wrote down, so the
+ * one step left is signing in with it. Signed in, the account is checked
+ * against the seat: its waiting invites (the ones for its verified address,
+ * as joining's page reads them) hold one for this chapter, and Move in goes
+ * on to joining's page; else it is the bid page's Wrong account, with the
+ * masked address and a way to sign in with it instead.
+ */
+function MoveIn({ seat }: { seat: Seat }) {
+  const router = useRouter();
+  const session = useJoinSession();
+  const chapter = seat.chapter_name;
+  // Kept for the trip to Apple or Google, which comes back to this page.
+  const { chapter_id, chapter_name, masked_email } = seat;
+  useEffect(() => {
+    keepSeat({ chapter_id, chapter_name, masked_email });
+  }, [chapter_id, chapter_name, masked_email]);
+  if (session.state === "signed-in") {
+    return (
+      <SeatCheck
+        seat={seat}
+        userId={session.user?.id ?? null}
+        onMoveIn={() => {
+          dropSeat();
+          router.push(JOIN_PATH);
+        }}
+        onSignOut={async () => {
+          try {
+            await signOutCurrentSession({ scope: "local" });
+          } finally {
+            session.recheck();
+          }
+        }}
+      />
+    );
+  }
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-5" aria-live="polite">
+      <div className="fr:flex fr:flex-col fr:gap-2">
+        <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-text-muted">
+          {chapter}
+        </p>
+        <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+          {BID_WORDS.confirmedTitle}
+        </h1>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {BID_WORDS.confirmedLine}
+        </p>
+      </div>
+      <div className="fr:flex fr:flex-col fr:gap-3">
+        {session.state === "signed-out" ? (
+          <SignInWays
+            returnTo={BID_CONFIRM_PATH}
+            onStart={() => keepSeat(seat)}
+            onSignedIn={session.recheck}
+          />
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * The signed-in account against the seat: a waiting invite in its chapter
+ * means it is the address the seat was saved for. One that can't be read
+ * lets them on to joining's page, which reads the same list.
+ */
+function SeatCheck({
+  seat,
+  userId,
+  onMoveIn,
+  onSignOut,
+}: {
+  seat: Seat;
+  userId: string | null;
+  onMoveIn: () => void;
+  onSignOut: () => Promise<void>;
+}) {
+  const invites = usePendingInvites(userId);
+  const [leaving, setLeaving] = useState(false);
+  if (invites.isPending && userId) return <Opening />;
+  const seated =
+    invites.isError ||
+    !seat.chapter_id ||
+    (invites.data ?? []).some(
+      (invite) => invite.chapter_id === seat.chapter_id,
+    );
+  if (!seated) {
+    return (
+      <section className="fr:flex fr:flex-col fr:gap-5" aria-live="polite">
+        <div className="fr:flex fr:flex-col fr:gap-2">
+          <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-text-muted">
+            {seat.chapter_name}
+          </p>
+          <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+            {BID_WORDS.wrongAccountTitle}
+          </h1>
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {BID_WORDS.wrongAccountLine(seat.masked_email)}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="main"
+          className="fr:w-full"
+          pending={leaving}
+          onClick={() => {
+            setLeaving(true);
+            void onSignOut().finally(() => setLeaving(false));
+          }}
+        >
+          {BID_WORDS.signInRush}
+        </Button>
+      </section>
+    );
+  }
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-5" aria-live="polite">
+      <div className="fr:flex fr:flex-col fr:gap-2">
+        <p className="fr:m-0 fr:text-meta fr:font-semibold fr:text-text-muted">
+          {seat.chapter_name}
+        </p>
+        <h1 className="fr:m-0 fr:text-display fr:font-bold fr:text-text">
+          {BID_WORDS.confirmedTitle}
+        </h1>
+      </div>
+      <Button
+        type="button"
+        variant="main"
+        className="fr:w-full"
+        onClick={onMoveIn}
+      >
+        {BID_WORDS.moveIn}
+      </Button>
     </section>
   );
 }

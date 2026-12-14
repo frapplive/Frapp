@@ -1140,6 +1140,12 @@ export const timing = {
    */
   frontDoorBeat: 1600,
   /**
+   * A yes to a bid (#6561; `M-Bid` 2): how long Hold to accept is held
+   * before it accepts, the button filling in the chapter colour over it.
+   * Letting go early empties it.
+   */
+  holdToAccept: 1300,
+  /**
    * Joining on the phone (#6560): how long Notifications waits for the
    * phone to say whether it can ask, before it asks anyway, so a slow read
    * never strands a joiner on a blank step (today's welcome waits as long).

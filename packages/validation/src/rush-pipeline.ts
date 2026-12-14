@@ -456,6 +456,8 @@ export const RUSH_BID_EXPIRY_DAYS_DEFAULT = 7;
 export const RUSH_BID_EXPIRY_DAYS_MIN = 1;
 export const RUSH_BID_EXPIRY_DAYS_MAX = 30;
 export const RUSH_BID_RESCIND_REASON_MAX = 200;
+/** A prospect's note with their decline (#6561), read only by the chair. */
+export const RUSH_BID_DECLINE_NOTE_MAX = 200;
 
 /** A recorded acceptance's state's words: "Waiting to confirm". */
 export const RUSH_BID_WAITING_TO_CONFIRM = "Waiting to confirm";
@@ -471,7 +473,10 @@ export const RUSH_BID_CONFIRM_WORDS = {
   failedBody: "Check your connection and try again.",
   title: (chapter: string) => `${chapter}'s bid`,
   confirmed: "Accepted · confirmed by you",
-  invited: (chapter: string) => `${chapter} emailed you an invite to join.`,
+  // A confirmed yes saves a seat for the email the chapter wrote down and
+  // sends no invite email (#6561): signing in with it moves them in.
+  invited: (chapter: string) =>
+    `Your spot in ${chapter} is saved. Sign in to Frapp with the email ${chapter} has for you to move in.`,
   inTouch: (chapter: string) => `${chapter} will be in touch about joining.`,
   closed: (chapter: string) =>
     `This bid is closed, so there's nothing to confirm. If that's not right, ask ${chapter}.`,

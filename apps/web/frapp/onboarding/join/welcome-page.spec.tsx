@@ -50,7 +50,7 @@ vi.mock("../../profile/photo-change", () => ({
   usePhotoChange: () => ({ busy: false, pick: state.pick, input: null }),
 }));
 
-const { WelcomePage } = await import("./welcome-page");
+const { WelcomePage, WelcomeSteps } = await import("./welcome-page");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -152,5 +152,51 @@ describe("the front door after Your room", () => {
       await screen.findByRole("button", { name: JOIN_WORDS.goInside }),
     );
     expect(state.markSeen).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * After a yes to a bid (Cutover 4.3, #6561): the same steps, the name from
+ * the rush sign-up when the account has none, ending in the class's channel.
+ */
+describe("the steps after a yes to a bid", () => {
+  it("offers the rush sign-up's name, then ends in the class's channel", async () => {
+    state.me = {
+      id: "u2",
+      email: "leo@state.edu",
+      display_name: null,
+      avatar_url: null,
+    };
+    state.frontDoorPending = false;
+    render(
+      <WelcomeSteps
+        finishPath="/chat?channel=spring"
+        prefillName="Leo Park"
+      />,
+    );
+    expect(nameField()).toHaveValue("Leo Park");
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
+    expect(state.updateUser).toHaveBeenCalledWith({ display_name: "Leo Park" });
+    await waitFor(() =>
+      expect(state.replace).toHaveBeenCalledWith("/chat?channel=spring"),
+    );
+  });
+
+  it("keeps the account's own name over the rush sign-up's", () => {
+    render(<WelcomeSteps prefillName="Leo Park" />);
+    expect(nameField()).toHaveValue("Jordan Reyes");
+  });
+
+  it("goes through the front door before the class's channel", async () => {
+    render(<WelcomeSteps finishPath="/chat?channel=spring" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: JOIN_WORDS.continue }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "You're in, Jordan." }),
+    ).toBeInTheDocument();
+    expect(state.replace).not.toHaveBeenCalled();
   });
 });
