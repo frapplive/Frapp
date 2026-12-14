@@ -32,7 +32,7 @@ const KIND_ICONS: Record<FrappLinkKind, ReactNode> = {
  * (`frappLinkRow`, the same words on the phone). A web link opens in a new
  * tab, a record opens its page; one the reader can't open, or that is
  * gone, is drawn with nothing to press, a lock on what isn't theirs. Adding
- * and removing stay in Edit.
+ * and removing come with #7974.
  */
 export function EventAttachments({ links }: { links: readonly FrappLink[] }) {
   // Nothing attached, nothing drawn and nothing read.

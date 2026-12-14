@@ -51,7 +51,7 @@ function recordPath(link: Exclude<FrappLink, { kind: "link" }>): string {
  * each, its kind's symbol, its live name and what it is (`frappLinkRow`).
  * A web link opens in the in-app browser, a record opens its screen; one
  * the reader can't open, or that is gone, has nothing to press, a lock on
- * what isn't theirs. Adding and removing stay in Edit.
+ * what isn't theirs. Adding and removing come with #7974.
  */
 export function EventAttachments({ links }: { links: readonly FrappLink[] }) {
   // Nothing attached, nothing drawn and nothing read.
