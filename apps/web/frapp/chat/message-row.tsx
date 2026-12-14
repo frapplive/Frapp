@@ -41,6 +41,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { ContextMenu, MoreMenu } from "../ui/menu";
+import { ChatHintLine } from "./chat-hint-line";
 import { mayShowAgendaOffer, MessageAgendaOffer } from "./agenda-offer";
 import { AlbumOfferLine, type AlbumOfferKit } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
@@ -117,6 +118,7 @@ export const MessageRow = memo(function MessageRow({
   receipt,
   albumOffer,
   agendaPending = false,
+  hints = false,
   kit,
 }: {
   message: ChatMessage;
@@ -136,6 +138,11 @@ export const MessageRow = memo(function MessageRow({
   albumOffer?: AlbumOfferKit | null;
   /** Whether an agenda-add mutation is in flight for this row. */
   agendaPending?: boolean;
+  /**
+   * Draws the hint Frapp found in the viewer's own message (#6299, #7870):
+   * the channel's timeline does, a thread's replies don't, as today.
+   */
+  hints?: boolean;
   kit: RowKit;
 }) {
   if (tombstone) {
@@ -163,6 +170,7 @@ export const MessageRow = memo(function MessageRow({
       receipt={receipt}
       albumOffer={albumOffer}
       agendaPending={agendaPending}
+      hints={hints}
       kit={kit}
     />
   );
@@ -176,6 +184,7 @@ type SentMessageProps = {
   receipt?: ConversationReadStatus | null;
   albumOffer?: AlbumOfferKit | null;
   agendaPending: boolean;
+  hints: boolean;
   kit: RowKit;
 };
 
@@ -216,6 +225,7 @@ function SentMessageBody({
   receipt = null,
   albumOffer = null,
   agendaPending,
+  hints,
   kit,
   photos,
 }: SentMessageProps & {
@@ -577,6 +587,12 @@ function SentMessageBody({
               {MESSAGE_WORDS.discard}
             </Button>
           </div>
+        ) : null}
+        {hints && !!kit.viewerId && message.sender_id === kit.viewerId ? (
+          <ChatHintLine
+            messageId={message.id}
+            stale={message.is_deleted || !!message.edited_at}
+          />
         ) : null}
         {receipt ? <ReadLine status={receipt} /> : null}
       </div>

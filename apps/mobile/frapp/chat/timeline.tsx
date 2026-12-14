@@ -407,6 +407,7 @@ export function Timeline({
             tombstone={item.row.visibility === "tombstone"}
             kit={kit}
             lit={item.row.message.id === landingId}
+            hints
           />
           {/* What this member asked Frapp here, under the message newest
               when it was asked (#7370): in this row's cell, so it stays

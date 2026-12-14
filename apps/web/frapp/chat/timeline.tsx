@@ -476,6 +476,7 @@ export function Timeline({
                     receipt={rowReceipt}
                     albumOffer={rowAlbumOffer}
                     agendaPending={addingAgendaId === row.message.id}
+                    hints
                     kit={kit}
                   />
                 </div>
