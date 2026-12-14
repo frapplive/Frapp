@@ -28,7 +28,8 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadManagerKey, loadProductionReadUrl, loadSecrets, loadSentrySecrets, loadStagingReadUrl, loadVercelToken } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadProductionReadUrl, loadSecrets, loadSentrySecrets, loadStagingReadUrl, loadSupabaseLogsToken, loadVercelToken } from "./secrets.js";
+import { createTeamReads } from "./team-reads.js";
 import { createStagingReader, type StagingReader } from "./staging-read.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
@@ -253,6 +254,13 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentryToken: () => speedSentryToken,
       vercelSource: () => vercelSource,
       staging: () => staging,
+      // Beta Watch's reads (#7943): staging's string as held for staging_query, production's and the log token looked up on each use.
+      team: createTeamReads({
+        url: async (where) => (where === "staging" ? stagingUrl : await loadProductionReadUrl({ projectId: config.gcpProjectId, env })),
+        logsToken: () => loadSupabaseLogsToken({ projectId: config.gcpProjectId, env }),
+        fetch,
+        ca,
+      }),
       egress,
       connectionKey: () => providerKey,
       // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a

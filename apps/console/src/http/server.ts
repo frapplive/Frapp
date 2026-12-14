@@ -24,6 +24,7 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import type { StagingReader } from "../staging-read.js";
+import type { TeamReads } from "../team-reads.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
 /** How often scheduled jobs are checked for a due run, and ended runs recorded (jobs.ts, #7584). */
@@ -172,6 +173,8 @@ export interface AppOptions {
   web?: WebAssets | null;
   /** The reader of the staging database for `staging_query` (staging-read.ts, #7764), or null while its connection string is not stored. Asked on each use. */
   staging?: () => StagingReader | null;
+  /** Beta Watch's reads of the app's databases (team-reads.ts, #7943); left out where a console has none. */
+  team?: TeamReads;
   /** The console's own count of what it reads from its database (db-egress.ts, #7776): Health's "Database egress" line. */
   egress?: EgressMeter;
 }
@@ -1375,6 +1378,7 @@ export function createApp(options: AppOptions) {
     queue,
     cards,
     staging: options.staging,
+    ...(options.team ? { team: options.team } : {}),
     keptJson,
     wantsJson,
     // The agents' read tools (tools-reads.ts, #7762): each key as this process holds it, never handed to an agent.
