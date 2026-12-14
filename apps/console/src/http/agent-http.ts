@@ -51,7 +51,6 @@ import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import type { Cards } from "../cards.js";
 import type { StagingReader } from "../staging-read.js";
-import type { TeamReads } from "../team-reads.js";
 import type { Queue } from "../queue.js";
 import type { Starts } from "../starts.js";
 import { connectPage, connectedPage, nextLabel } from "./agent-pages.js";
@@ -106,8 +105,6 @@ export interface DoorHost {
   cards: Cards;
   /** The reader of the staging database (staging-read.ts), or null while it is not set up. Asked on each use. */
   staging?: () => StagingReader | null;
-  /** Beta Watch's reads of the app's databases (team-reads.ts, #7943). */
-  team?: TeamReads;
   /** The stream open pages listen to. */
   live: Live;
   /** A React page's JSON read, kept until what it shows changes (server.ts `keptJson`): the Agents pages' (#7402). */
@@ -165,7 +162,6 @@ export function createDoor(host: DoorHost) {
         queue: host.queue,
         cards: host.cards,
         staging: host.staging ?? (() => null),
-        ...(host.team ? { team: host.team } : {}),
         ...(host.reads ? { reads: host.reads } : {}),
       };
     },

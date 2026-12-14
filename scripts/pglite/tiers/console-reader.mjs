@@ -213,63 +213,11 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
         where p.pronamespace = 'console_reader'::regnamespace
         order by 1`,
     );
-    // Beta Watch's two (20261214165014, #7943) beside them: four in all.
     check(
-      "the console_reader functions are four security definer functions only console_reader may run",
-      statsFunctions.length === 4 &&
+      "the query statistics are two security definer functions only console_reader may run",
+      statsFunctions.length === 2 &&
         statsFunctions.every((f) => f.prosecdef && f.reader && !f.everyone),
       { statsFunctions },
-    );
-    // The Dev Discussion read takes a moment and nothing else: no argument can point it at another channel or chapter.
-    const devSignature = statsFunctions.find((f) => f.fn.startsWith("console_reader.dev_channel_messages"));
-    check(
-      "the Dev Discussion read takes only a time, so no caller can name another channel",
-      devSignature?.fn === "console_reader.dev_channel_messages(timestamp with time zone)",
-      { devSignature },
-    );
-    const devRead = await asReader(
-      "select * from console_reader.dev_channel_messages(now() - interval '1 day')",
-    );
-    // Seeded inside this rolled-back transaction: the team's chapter and Dev Discussion channel (the ids the function
-    // fixes), a member and an outsider, and another channel of the same chapter. Only the member's live message in
-    // that one channel comes back, with the author's first name.
-    const TEAM = "dea81f09-3755-4870-8a9b-558762105106";
-    const DEV = "19656f4e-b76c-49d8-a3be-c84c41489b0c";
-    const OTHER = "c0c0c0c0-0000-4000-8000-0000000000aa";
-    const MEMBER = "c0c0c0c0-0000-4000-8000-0000000000b1";
-    const OUTSIDER = "c0c0c0c0-0000-4000-8000-0000000000b2";
-    await db.exec(`
-      insert into chapters (id, name, university) values ('${TEAM}', 'Team', 'U');
-      insert into users (id, supabase_auth_id, email, display_name) values
-        ('${MEMBER}', gen_random_uuid(), 'dev-member@example.com', 'Pat Member'),
-        ('${OUTSIDER}', gen_random_uuid(), 'dev-outsider@example.com', 'Out Sider');
-      insert into members (user_id, chapter_id) values ('${MEMBER}', '${TEAM}');
-      insert into chat_channels (id, chapter_id, name, type, member_ids) values
-        ('${DEV}', '${TEAM}', 'dev-discussion', 'PUBLIC', '{}'::uuid[]),
-        ('${OTHER}', '${TEAM}', 'general', 'PUBLIC', '{}'::uuid[]);
-      insert into chat_messages (channel_id, sender_id, content, metadata, is_deleted, created_at) values
-        ('${DEV}', '${MEMBER}', 'dev idea', '{}', false, now() - interval '1 hour'),
-        ('${DEV}', '${MEMBER}', 'deleted idea', '{}', true, now() - interval '1 hour'),
-        ('${DEV}', '${MEMBER}', 'too old', '{}', false, now() - interval '3 days'),
-        ('${DEV}', '${OUTSIDER}', 'not a member', '{}', false, now() - interval '1 hour'),
-        ('${OTHER}', '${MEMBER}', 'general chatter', '{}', false, now() - interval '1 hour');
-    `);
-    const seeded = await asReader(
-      "select author, content from console_reader.dev_channel_messages(now() - interval '1 day')",
-    );
-    check(
-      "as the role: only a member's live message in the Dev Discussion channel comes back, by first name",
-      seeded.error === null &&
-        seeded.rows?.length === 1 &&
-        seeded.rows[0].author === "Pat" &&
-        seeded.rows[0].content === "dev idea",
-      seeded,
-    );
-    const scans = await asReader("select * from console_reader.table_scans()");
-    check(
-      "as the role: the Dev Discussion and table-scan reads run (no rows on an empty database)",
-      devRead.error === null && scans.error === null,
-      { devRead, scans },
     );
     const stats = await asReader(
       "select * from console_reader.top_queries(5)",
