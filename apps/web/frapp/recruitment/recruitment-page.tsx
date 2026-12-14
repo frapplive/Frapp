@@ -62,6 +62,14 @@ import { RecruitmentSignups } from "./signups";
 import { RecruitmentSummary } from "./summary";
 
 const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
+const VIEW_PARAM = WEB_ADDRESS_PARAMS.rush.view;
+/**
+ * Today's Follow up view, `/rush?view=follow-up` (#7713): in the new look
+ * the Follow-up filter, on when the page first reads the address. Today's
+ * page spells it the same (`components/rush/rush-page.tsx`), and goes with
+ * it at the sweep.
+ */
+export const RUSH_FOLLOW_UP_VIEW = "follow-up";
 
 type View = "board" | "list" | "summary" | "signups";
 
@@ -85,7 +93,8 @@ const VIEWS = [
  * under the header (rulebook § 2 and "Filtering a list"). R14Board draws
  * them as a chip row and R14List the stages as tabs; the rulebook keeps
  * nothing under the header at rest. The header's "N closed" opens the List
- * on Closed (3G2, #7473).
+ * on Closed (3G2, #7473). Today's Follow up view, `?view=follow-up`, opens
+ * with the Follow-up filter on (#7713).
  *
  * A prospect opens beside the board or list at `?prospect=<id>` (3G3 and
  * 3G4, #7474 and #7475), as today's page addresses it, so a link opens it
@@ -127,7 +136,12 @@ export function RecruitmentPage() {
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [openCode, setOpenCode] = useState<RushSignupCode | null>(null);
   const [query, setQuery] = useState("");
-  const [picks, setPicks] = useState<RushFilterPicks>(RUSH_NO_FILTERS);
+  // `?view=follow-up` (today's Follow up view) turns Follow-up on, once.
+  const [picks, setPicks] = useState<RushFilterPicks>(() =>
+    params.get(VIEW_PARAM) === RUSH_FOLLOW_UP_VIEW
+      ? { ...RUSH_NO_FILTERS, followUp: true }
+      : RUSH_NO_FILTERS,
+  );
   // Held here, not in the list, so it outlives the list while a narrow
   // window shows a prospect in its place.
   const [listSort, setListSort] = useState<RushListSort>(

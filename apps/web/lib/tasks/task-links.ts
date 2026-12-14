@@ -50,7 +50,8 @@ export function tasksRedirectPath(
   const kept = new URLSearchParams();
   // `new` is `NEW_INTENT_PARAM`, spelled out: that module is a client one,
   // and this runs in the redirect's server component.
-  for (const key of [TASKS_TASK_PARAM, TASKS_GROUP_PARAM, "new"]) {
+  // `posting` too (#7713): Activity sends it on to its row in Calendar.
+  for (const key of [TASKS_TASK_PARAM, TASKS_GROUP_PARAM, "new", "posting"]) {
     const value = searchParams[key];
     const first = Array.isArray(value) ? value[0] : value;
     if (first) kept.set(key, first);

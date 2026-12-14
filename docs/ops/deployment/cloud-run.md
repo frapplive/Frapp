@@ -54,6 +54,8 @@ The API runs on Google Cloud Run ([#5228](https://github.com/frapplive/Frapp/iss
   gcloud run services add-iam-policy-binding frapp-api --project=cs-project-6vw9f5xp --region=us-east4 \
     --member=serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com --role=roles/run.viewer
   ```
+
+  Both API projects may also sit in the **metrics scope of `frapp-console`**, which is not a grant here. Speed › API reads the `frapp-api` service's CPU, memory, instances, requests and latency from Cloud Monitoring through it, as `console-runtime` with `roles/monitoring.viewer` on `frapp-console` alone ([#7513](https://github.com/frapplive/Frapp/issues/7513)). A metrics scope shares metrics, never logs or data, and binds no role on the monitored project, so the bootstrap check above still finds nothing. It is added by hand ([#7866](https://github.com/frapplive/Frapp/issues/7866) holds the steps), and until it is, Speed › API says Needs access for Cloud Run.
 - **`infisical-<org id prefix>`** is created only with `--infisical-org-id`. It is the account Infisical Cloud's sync acts as.
   - Infisical signs in as its own `infisical-us@infisical-us.iam.gserviceaccount.com` and impersonates this account.
   - Infisical requires the account's name to end with the first two parts of the Infisical organization id. That is how it keeps one customer from impersonating another customer's account.

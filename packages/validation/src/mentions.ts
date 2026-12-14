@@ -365,10 +365,48 @@ export function withMentionPick(
   held: readonly MentionPick[],
   pick: MentionPick,
 ): MentionPick[] {
+  return withLabelPick(held, pick);
+}
+
+/**
+ * The one rule behind {@link withMentionPick} and {@link withRolePick}: a
+ * pick of a label replaces the one held, newest first, up to
+ * {@link MAX_MENTION_PICKS}.
+ */
+function withLabelPick<T extends { label: string }>(
+  held: readonly T[],
+  pick: T,
+): T[] {
   return [pick, ...held.filter((kept) => kept.label !== pick.label)].slice(
     0,
     MAX_MENTION_PICKS,
   );
+}
+
+/**
+ * The one rule behind {@link mentionPicksIn} and {@link rolePicksIn}: each
+ * pick whose label `content` still writes as a whole `@` token, the first
+ * for a label winning, at most {@link MAX_MENTION_PICKS}, each copied by
+ * `copy` so nothing but the pick's own fields goes out.
+ */
+function labelPicksIn<T extends { label: string }>(
+  content: string,
+  picks: readonly T[],
+  copy: (pick: T) => T,
+): T[] {
+  const written = labelsWrittenIn(
+    content,
+    picks.map((pick) => pick.label),
+  );
+  const seen = new Set<string>();
+  const kept: T[] = [];
+  for (const pick of picks) {
+    if (kept.length >= MAX_MENTION_PICKS) break;
+    if (!written.has(pick.label) || seen.has(pick.label)) continue;
+    seen.add(pick.label);
+    kept.push(copy(pick));
+  }
+  return kept;
 }
 
 /** A pick's label as a spaced name, or `null` when it has no space or can't be one. */
@@ -396,20 +434,10 @@ export function mentionPicksIn(
   content: string,
   picks: readonly MentionPick[],
 ): MentionPick[] {
-  const written = labelsWrittenIn(
-    content,
-    picks.map((pick) => pick.label),
-  );
-  const seen = new Set<string>();
-  const kept: MentionPick[] = [];
-  for (const pick of picks) {
-    if (kept.length >= MAX_MENTION_PICKS) break;
-    if (!written.has(pick.label)) continue;
-    if (seen.has(pick.label)) continue;
-    seen.add(pick.label);
-    kept.push({ user_id: pick.user_id, label: pick.label });
-  }
-  return kept;
+  return labelPicksIn(content, picks, (pick) => ({
+    user_id: pick.user_id,
+    label: pick.label,
+  }));
 }
 
 /** Which of `labels` `content` still writes as a whole `@` token. */
@@ -573,6 +601,56 @@ export function editedRolePicks(
       (pick) => written.has(pick.label) && !reached.has(pick.label),
     ),
   ].slice(0, MAX_MENTION_PICKS);
+}
+
+/** A role pick's id: the API takes a UUID only (`RolePickDto`). */
+const ROLE_PICK_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The pick a composer holds when a role, tier or group is picked from its
+ * `@` list (#7614): its saved id beside the label the pick wrote, so a send
+ * can carry it as `role_picks`. `null` for a row that has no id of its own
+ * to send (`@here`, whose row id is the Everyone role's with a suffix), which
+ * the server saves no pick for either.
+ */
+export function rolePickFor(
+  role: { role_id: string; kind?: MentionRolePick["kind"] | string },
+  label: string,
+): MentionRolePick | null {
+  if (!ROLE_PICK_ID.test(role.role_id) || !label) return null;
+  const kind = isRolePickKind(role.kind) ? role.kind : "role";
+  return { kind, id: role.role_id, label };
+}
+
+/**
+ * The role picks a draft holds after one more: the newest pick of a label
+ * wins, newest first, up to {@link MAX_MENTION_PICKS}, as
+ * {@link withMentionPick} keeps a member's.
+ */
+export function withRolePick(
+  held: readonly MentionRolePick[],
+  pick: MentionRolePick,
+): MentionRolePick[] {
+  return withLabelPick(held, pick);
+}
+
+/**
+ * The role picks `content` still writes (#7614): each whose label is read
+ * as a whole `@` token there, one per label (the first in `picks` wins), at
+ * most {@link MAX_MENTION_PICKS}. What a composer sends as `role_picks`, as
+ * {@link mentionPicksIn} is for a member's: a pick whose words were since
+ * deleted is dropped here.
+ */
+export function rolePicksIn(
+  content: string,
+  picks: readonly MentionRolePick[],
+): MentionRolePick[] {
+  return labelPicksIn(content, picks, (pick) => ({
+    kind: pick.kind,
+    id: pick.id,
+    label: pick.label,
+  }));
 }
 
 /** A message's resolve: who it pings, and the sets it reached by name. */
@@ -753,7 +831,24 @@ export function sendMentionReading(
  */
 export type MentionChipTest = ((token: string) => boolean) & {
   names?: readonly string[];
+  /**
+   * The role chips a message's saved role picks draw (#7614), by the pick's
+   * label as `foldMentionName` folds it: the role's name now and the colour
+   * it paints. Absent, every chip draws its words as written.
+   */
+  roles?: ReadonlyMap<string, MentionRoleChip>;
 };
+
+/**
+ * How a role pick's chip draws (#7614): the role's current name, looked up
+ * by the pick's id so a rename reaches old messages, and its colour when it
+ * paints one (`roleColorOrNull`). A role since deleted draws the saved label,
+ * uncoloured.
+ */
+export interface MentionRoleChip {
+  name: string;
+  color: string | null;
+}
 
 /**
  * A chapter role as `@`-resolution sees it (2026-11-06, owner direction:
@@ -1280,6 +1375,20 @@ export function draftWithMentionPick(
 export interface MentionChipTargets {
   members?: readonly MentionCandidate[];
   roleNames?: readonly string[];
+  /**
+   * The roles by id, for a message's saved role picks (#7614). Given, a
+   * message with picks chips each pick whole, by its role's name and colour;
+   * left out, picks are ignored and every chip is matched by name.
+   */
+  roles?: readonly MentionChipRole[];
+}
+
+/** A role as a role chip reads it (`MentionChipTargets.roles`). */
+export interface MentionChipRole {
+  role_id: string;
+  name: string;
+  /** The stored colour, which may not paint (`roleColorOrNull`). */
+  color?: string | null;
 }
 
 /**

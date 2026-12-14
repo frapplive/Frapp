@@ -30,6 +30,7 @@ import { useChannelDraft } from "@/lib/chat/use-channel-draft";
 import { Composer } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 import { MessageBody } from "./message-body";
+import { OverBackgroundContext } from "./over-background";
 
 /**
  * The composer's `+` list, step 3e of #6450 (R6Composer, "Linking an event,
@@ -271,7 +272,7 @@ describe("the composer's + list (R6Composer)", () => {
     expect(list()).not.toBeInTheDocument();
     await user.keyboard("{Enter}");
     const body = `read this before saturday ${taskMentionToken(RIDE)} list`;
-    expect(onSend).toHaveBeenCalledWith(body, [], []);
+    expect(onSend).toHaveBeenCalledWith(body, [], [], []);
     expect(state.refresh).toHaveBeenCalledWith(body);
     expect(field().value).toBe("");
   });
@@ -298,6 +299,7 @@ describe("the composer's + list (R6Composer)", () => {
       `${taskMentionToken(RISK)} and ${taskMentionToken(RIDE)} +r`,
       [],
       [],
+      [],
     );
   });
 
@@ -309,7 +311,7 @@ describe("the composer's + list (R6Composer)", () => {
     await user.keyboard("{Enter}");
     await user.type(field(), "{Backspace}{Backspace}{Backspace}");
     await user.keyboard("{Escape}{Enter}");
-    expect(onSend).toHaveBeenCalledWith("+Ride list for form", [], []);
+    expect(onSend).toHaveBeenCalledWith("+Ride list for form", [], [], []);
   });
 
   it("shows an edit's tasks as their labels, and saves an unchanged one as the same token", async () => {
@@ -331,7 +333,7 @@ describe("the composer's + list (R6Composer)", () => {
     await user.type(field(), " and +ris");
     await user.keyboard("{Enter}{Enter}");
     const saved = `see ${taskMentionToken(RIDE)} and ${taskMentionToken(RISK)}`;
-    expect(onSaveEdit).toHaveBeenCalledWith("m1", saved, []);
+    expect(onSaveEdit).toHaveBeenCalledWith("m1", saved, [], []);
     expect(state.refresh).toHaveBeenCalledWith(saved);
   });
 
@@ -341,10 +343,15 @@ describe("the composer's + list (R6Composer)", () => {
     render(<Harness onSend={onSend} />);
     await user.type(field(), "+rid");
     await user.keyboard("{Enter}{Enter}");
-    expect(onSend).toHaveBeenLastCalledWith(taskMentionToken(RIDE), [], []);
+    expect(onSend).toHaveBeenLastCalledWith(taskMentionToken(RIDE), [], [], []);
     await user.type(field(), "+Ride list for formal");
     await user.keyboard("{Escape}{Enter}");
-    expect(onSend).toHaveBeenLastCalledWith("+Ride list for formal", [], []);
+    expect(onSend).toHaveBeenLastCalledWith(
+      "+Ride list for formal",
+      [],
+      [],
+      [],
+    );
   });
 
   it("links the copy picked last when a label is erased and picked again", async () => {
@@ -360,7 +367,7 @@ describe("the composer's + list (R6Composer)", () => {
     await user.clear(field());
     await user.type(field(), "+clean");
     await user.keyboard("{ArrowDown}{Enter}{Enter}");
-    expect(onSend).toHaveBeenCalledWith(taskMentionToken(RISK), [], []);
+    expect(onSend).toHaveBeenCalledWith(taskMentionToken(RISK), [], [], []);
   });
 
   it("sends the task's token for a draft that came back from storage (#6844)", async () => {
@@ -384,7 +391,7 @@ describe("the composer's + list (R6Composer)", () => {
     await waitFor(() => expect(field().value).toBe(words));
     await user.click(field());
     await user.keyboard("{Enter}");
-    expect(onSend).toHaveBeenCalledWith(taskMentionToken(RIDE), [], []);
+    expect(onSend).toHaveBeenCalledWith(taskMentionToken(RIDE), [], [], []);
     // Sent: the words and the picks are both spent.
     expect(field().value).toBe("");
     await waitFor(async () =>
@@ -409,7 +416,7 @@ describe("the composer's + list (R6Composer)", () => {
     view.rerender(<StoredHarness channelId="channel-d" onSend={onSend} />);
     await waitFor(() => expect(field().value).toBe(""));
     await user.type(field(), "+Ride list for formal{Escape}{Enter}");
-    expect(onSend).toHaveBeenCalledWith("+Ride list for formal", [], []);
+    expect(onSend).toHaveBeenCalledWith("+Ride list for formal", [], [], []);
   });
 
   it("lists tasks in a composer with no one to @, as the New message pane is", async () => {
@@ -503,6 +510,7 @@ describe("events and documents in the + list (#6843)", () => {
       `${recordMentionToken("event", MEETING)} see ${recordMentionToken("document", POLICY)}`,
       [],
       [],
+      [],
     );
   });
 
@@ -520,7 +528,7 @@ describe("events and documents in the + list (#6843)", () => {
     expect(field().value).toBe("be at +Formal");
     await user.type(field(), " early");
     await user.keyboard("{Enter}");
-    expect(onSaveEdit).toHaveBeenCalledWith("m1", `${sent} early`, []);
+    expect(onSaveEdit).toHaveBeenCalledWith("m1", `${sent} early`, [], []);
   });
 });
 
@@ -631,6 +639,33 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
     );
     const due = screen.getByRole("link").lastElementChild as HTMLElement;
     expect(due.className).toContain("fr:text-bad");
+  });
+
+  it("paints an opaque fill over a chat background, a see-through one on plain", () => {
+    state.mention = {
+      task_id: RIDE,
+      state: "ok",
+      title: "Ride list for formal",
+      done: false,
+      assignee_name: null,
+      due_at: null,
+      due_date: null,
+      status: "TODO",
+      reminder_count: 0,
+    } as TaskMention;
+    const words = (
+      <MessageBody content={taskMentionToken(RIDE)} chips={() => false} />
+    );
+    const { rerender } = render(words);
+    expect(screen.getByRole("link").className).toContain("fr:bg-fill-active");
+    rerender(
+      <OverBackgroundContext.Provider value={true}>
+        {words}
+      </OverBackgroundContext.Provider>,
+    );
+    const pill = screen.getByRole("link");
+    expect(pill.className).toContain("fr:bg-raised");
+    expect(pill.className).not.toContain("fr:bg-fill-active");
   });
 
   it('reads "a task" and opens nothing for a reader who can\'t see it', () => {

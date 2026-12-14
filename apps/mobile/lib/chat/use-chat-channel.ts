@@ -59,6 +59,7 @@ import {
   type ChatMessageFlag,
   type DraftPicks,
   type MentionPick,
+  type MentionRolePick,
 } from "@repo/validation";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
@@ -194,6 +195,7 @@ interface PendingPhotoSend {
   body: string;
   replyToId: string | null;
   mentionPicks: readonly MentionPick[] | null;
+  rolePicks: readonly MentionRolePick[] | null;
   /** The photos' keys, in the order the message shows them. */
   keys: string[];
 }
@@ -222,6 +224,8 @@ export interface SendOptions {
    * picked name reaches that member or nobody, never another by name.
    */
   mentionPicks?: readonly MentionPick[] | null;
+  /** The roles the `@` picker wrote into the body, by saved id (#7614). */
+  rolePicks?: readonly MentionRolePick[] | null;
   /**
    * What goes back into the draft when the send can't be queued, when that
    * isn't the body: the composer's task labels, which the body carries as
@@ -396,11 +400,15 @@ export interface UseChatChannelResult {
    * is merged on success, and the Realtime echo of the same edit is a no-op.
    * Rejects with a member-facing message on failure, and changes nothing.
    */
-  /** `mentionPicks`: members picked while editing (#3835). */
+  /**
+   * `mentionPicks`: members picked while editing (#3835); `rolePicks`: roles
+   * (#7614).
+   */
   edit: (
     messageId: string,
     content: string,
     mentionPicks?: readonly MentionPick[],
+    rolePicks?: readonly MentionRolePick[],
   ) => Promise<void>;
   /**
    * Soft-deletes a message (own, or any with `channels:manage`). Pessimistic
@@ -1123,6 +1131,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         content: pending.body,
         replyToId: pending.replyToId,
         mentionPicks: pending.mentionPicks,
+        rolePicks: pending.rolePicks,
         clientMessageId,
         attachmentsReady,
         attachmentCount: pending.keys.length,
@@ -1177,6 +1186,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           content: body,
           replyToId: options.replyToId ?? null,
           mentionPicks: options.mentionPicks ?? null,
+          rolePicks: options.rolePicks ?? null,
           keepDraft: true,
         });
         // A send confirmed live may have a hint for its sender (#6299).
@@ -1258,6 +1268,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           body,
           replyToId: options?.replyToId ?? null,
           mentionPicks: options?.mentionPicks ?? null,
+          rolePicks: options?.rolePicks ?? null,
           keys,
         });
         cancelDraftTimer();
@@ -1303,6 +1314,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           content: body,
           replyToId: options?.replyToId ?? null,
           mentionPicks: options?.mentionPicks ?? null,
+          rolePicks: options?.rolePicks ?? null,
           clientMessageId,
           attachments:
             staged.length > 0
@@ -1480,6 +1492,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       messageId: string,
       content: string,
       mentionPicks?: readonly MentionPick[],
+      rolePicks?: readonly MentionRolePick[],
     ) => {
       if (!channelId || !ctx) {
         throw new MemberFacingError("Couldn't edit message. Try again.");
@@ -1488,7 +1501,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         (onError) =>
           editMessage(
             { ...ctx, onError },
-            { channelId, messageId, content, mentionPicks },
+            { channelId, messageId, content, mentionPicks, rolePicks },
           ),
         "Couldn't edit message. Try again.",
       );

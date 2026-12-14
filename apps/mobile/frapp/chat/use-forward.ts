@@ -26,6 +26,7 @@ import {
   type MentionPick,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { asRoute } from "@/lib/href";
 import { channelPath } from "../shell/places";
 import { toast } from "../ui/toast";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
@@ -167,4 +168,35 @@ export function useForward({
           : COMPOSER_WORDS.forwardOffline
         : null,
   };
+}
+
+/**
+ * Forward from a thread (#7667), as web's thread pane forwards: the picker
+ * asks only where, and the message then waits above that conversation's
+ * composer, never the thread's (a thread's reply carries no forward). The
+ * thread is pushed over its own channel (`threadPath`), so picking that
+ * channel goes back to it, and the channel takes the forward as it comes
+ * to the front (`useForward`), as web's narrow window gives the middle
+ * back. Any other conversation is pushed over the thread and takes it the
+ * same way.
+ */
+export function useForwardFromThread(
+  channelId: string,
+): (waiting: ForwardTarget, destination: ForwardDestination) => void {
+  const router = useRouter();
+  return useCallback(
+    (waiting: ForwardTarget, destination: ForwardDestination) => {
+      stageForward(destination.id, waiting);
+      if (destination.id !== channelId) {
+        router.push(channelPath(destination.id));
+      } else {
+        // Down to the channel where it is under the thread; where the thread
+        // came from somewhere else (a notification, the Threads list) or
+        // from nothing, the channel takes the thread's place. A plain back
+        // would land on that other place and leave the forward unseen.
+        router.dismissTo(asRoute(channelPath(channelId)));
+      }
+    },
+    [channelId, router],
+  );
 }

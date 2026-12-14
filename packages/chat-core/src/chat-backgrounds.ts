@@ -1,8 +1,8 @@
 /**
  * How each built-in chat background looks (#3973), as data every renderer
- * reads: legacy web turns it into CSS and the phone into SVG, in the legacy
- * chat (`components/chat/chat-background.tsx` in each app) and in the new
- * look's (`apps/mobile/frapp/chat/chat-background.tsx`). The values come from
+ * reads: web turns it into CSS (`./chat-background-css`) and the phone into
+ * SVG, in the legacy chat (`components/chat/chat-background.tsx` in each app)
+ * and in the new look's (`frapp/chat/chat-background.tsx` in each app). The values come from
  * the chat concept page's backgrounds (Plain, Gold glow, Midnight, Game day,
  * Letters), and Holiday (#6149), which a channel that follows a Plain chapter
  * default shows from Dec 1 to 26 unless an officer turned the season off
@@ -395,4 +395,35 @@ export function chatBackgroundPaintSamples(
  */
 export function chatBackgroundPhotoWorstPixelOn(ground: string): string {
   return mixHex("#FFFFFF", ground, CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA);
+}
+
+/** A built-in a chapter can pick: every one but Plain, which draws nothing. */
+export type ChatBackgroundPickedKey = Exclude<
+  ChatBackgroundBuiltInKey,
+  "plain"
+>;
+
+/** What a conversation draws behind its messages, when it is not plain. */
+export type ConversationBackground =
+  | { kind: "paint"; key: ChatBackgroundPickedKey }
+  | { kind: "photo"; url: string };
+
+/**
+ * What a conversation in the new look draws behind its messages, from the
+ * resolved read (`useChatBackground` in `@repo/hooks`: the channel's own,
+ * else the chapter default, Holiday in season, Hanukkah's blue on its
+ * dates). `null` is plain: nothing to draw, so the conversation's own
+ * surface shows. That is also the answer until the read resolves, for a key
+ * this build doesn't know (a newer API), and for a photo with no address.
+ * Web's and the phone's new chat both read it.
+ */
+export function conversationBackgroundOf(
+  read: { paint?: string | null; photo_url?: string | null } | undefined,
+): ConversationBackground | null {
+  const stored = read?.paint ?? "plain";
+  if (stored === "photo") {
+    return read?.photo_url ? { kind: "photo", url: read.photo_url } : null;
+  }
+  if (stored === "plain" || !Object.hasOwn(PICKED_PAINTS, stored)) return null;
+  return { kind: "paint", key: stored as ChatBackgroundPickedKey };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import {
   blueprintHouseInput,
   houseBuildDuration,
@@ -18,6 +18,7 @@ import { curve, house, motion } from "@repo/theme/tokens";
 import { ChapterMark } from "../shell/chapter-mark";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
+import { usePrefersReducedMotion } from "../ui/reduced-motion";
 
 /**
  * The house of rooms (Cutover 4.1, #6559): the chapter drawn as a house, one
@@ -308,26 +309,6 @@ function Room({
         />
       ) : null}
     </div>
-  );
-}
-
-const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeReduced(notify: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const query = window.matchMedia(REDUCE_QUERY);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
-/** Whether the person asked their device for less motion. */
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReduced,
-    () =>
-      typeof window !== "undefined" &&
-      !!window.matchMedia?.(REDUCE_QUERY).matches,
-    () => true,
   );
 }
 

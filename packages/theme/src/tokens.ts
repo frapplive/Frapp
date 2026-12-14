@@ -431,6 +431,17 @@ export const size = {
    * digits at the label size, right-aligned, beside its unit.
    */
   numberField: 72,
+  /**
+   * The map a study zone is drawn on (#7713): tall enough to see a building,
+   * its doors and the street round it at the zoom a place search flies to.
+   */
+  zoneMap: 440,
+  /**
+   * On that map: a corner or the edge's dot an officer drags, and the pin
+   * at a circle's middle, a step larger so it reads as the one to move.
+   */
+  mapHandle: 14,
+  mapPin: 16,
 
   /**
    * The phone's one left edge (Paul, 2026-12-03, #6706): the screen's

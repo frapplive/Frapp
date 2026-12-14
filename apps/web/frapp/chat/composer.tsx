@@ -36,10 +36,13 @@ import {
 } from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
+  scheduleFromComposer,
+  sendLaterRefusal,
   useGifAvailability,
   useRefreshTaskMentionsAfterSend,
   useRecordMentionLabelFor,
   type AskPostInComposer,
+  type ComposerSendLater,
   type GifToSend,
 } from "@repo/hooks";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
@@ -59,6 +62,7 @@ import {
   type AskAccess,
   type DraftPicks,
   type MentionPick,
+  type MentionRolePick,
   type RecordMentionPick,
 } from "@repo/validation";
 import { composerAnatomy } from "@repo/theme/tokens";
@@ -68,6 +72,7 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
+import { toast } from "../ui/toast";
 import { IconButton } from "../ui/icon-button";
 import { COMPOSER_GLYPH } from "../ui/composer-glyphs";
 import { SendButton } from "../ui/send-button";
@@ -85,6 +90,7 @@ import {
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
+import { SendLater } from "./send-later";
 import { useChannelAskAccess } from "../ask/ask-in-channel";
 
 /**
@@ -140,6 +146,19 @@ import { useChannelAskAccess } from "../ask/ask-in-channel";
  * Where there is nowhere to draw an answer (a thread's reply, a new
  * message) a question is held with why. A slash command is held too.
  *
+ * Send later (R15Messages, #4956), where `sendLater` is given: a clock
+ * beside Send once there is something to send, for a new message or a
+ * reply, with three ready times and a day and time of the member's own
+ * (`send-later.tsx`). What can't be scheduled is held over the box with why
+ * (`sendLaterRefusal`). The box clears as the request goes, its words, picks
+ * and files together, and Send waits for the answer; all of it comes back if
+ * it fails while the box is still empty, and a failure after the composer
+ * has gone is a toast with the words (`scheduleFromComposer`). A reply strip
+ * goes once it is scheduled.
+ *
+ * A role picked from the `@` list is held by its saved id (#7614) and goes
+ * with the send, the edit and a scheduled message as a role pick.
+ *
  * An answer staged to post for everyone here (`askPost`) waits in the strip
  * like a forward, with what not everyone here can open, and Send posts it;
  * words written with it go as a message after it.
@@ -174,6 +193,7 @@ export type ComposerCreate = {
   drafts: ReadonlySet<CreateKind>;
   onOpen: (kind: CreateKind) => void;
 };
+
 export function Composer({
   placeholder,
   draft,
@@ -200,6 +220,7 @@ export function Composer({
   mentions,
   draftPicks,
   onDraftPicksChange,
+  sendLater = null,
 }: {
   placeholder: string;
   draft: string;
@@ -216,6 +237,8 @@ export function Composer({
     attachments: OutboxAttachment[],
     /** The people picked from the `@` list that the words still name. */
     mentionPicks: MentionPick[],
+    /** The roles picked from the `@` list that the words still name. */
+    rolePicks: MentionRolePick[],
   ) => void | false;
   /**
    * Saves the change to `target`'s message, with the people picked while
@@ -226,6 +249,7 @@ export function Composer({
     messageId: string,
     text: string,
     mentionPicks: MentionPick[],
+    rolePicks: MentionRolePick[],
   ) => Promise<void>;
   /**
    * Forwards `target`'s message here with the note written under it, which
@@ -312,6 +336,8 @@ export function Composer({
    */
   draftPicks?: DraftPicks;
   onDraftPicksChange?: (picks: DraftPicks) => void;
+  /** Send later, where the member may schedule here. */
+  sendLater?: ComposerSendLater | null;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -332,6 +358,17 @@ export function Composer({
   const staged = useStagedFiles(uploadTo);
   const gifs = useGifAvailability();
   const [held, setHeld] = useState<string | null>(null);
+  // A Send later on its way: Send and the plus wait for its answer, so
+  // nothing it took can go twice.
+  const [scheduleOut, setScheduleOut] = useState(false);
+  // Whether this composer is still on screen when a schedule answers.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   // What a press on a grey Send said; drawn only while it is still why.
   const [said, setSaid] = useState<string | null>(null);
   // Said over the box once Send was pressed without it, until it is met.
@@ -379,6 +416,12 @@ export function Composer({
     }
   }
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend(ownOrigins());
+  // The draft as it is now, for a schedule's answer to read: the member may
+  // have written again while it was out.
+  const draftNow = useRef(draft);
+  useEffect(() => {
+    draftNow.current = draft;
+  }, [draft]);
   const text = editing ? editText : draft;
   // A forward (or minutes) on its way: the field and the strip wait for its
   // answer, as today's Forward can't be closed while its request is out.
@@ -410,7 +453,7 @@ export function Composer({
     hold,
     needs,
     needsSaid,
-    canSend: true,
+    canSend: !scheduleOut,
     busy,
     sending:
       answer && askPost?.posting
@@ -520,7 +563,12 @@ export function Composer({
       setSaving(true);
       const shown = editText.trim();
       const saved = mention.bodyFor(shown);
-      void onSaveEdit(editing.messageId, saved, mention.picksFor(shown))
+      void onSaveEdit(
+        editing.messageId,
+        saved,
+        mention.picksFor(shown),
+        mention.rolePicksFor(shown),
+      )
         .then(() => {
           refreshTaskMentions(saved);
           mention.clearPicks();
@@ -632,7 +680,14 @@ export function Composer({
         .finally(() => setSaving(false));
       return;
     }
-    if (onSend(sent, staged.ready, mention.picksFor(shown)) !== false) {
+    if (
+      onSend(
+        sent,
+        staged.ready,
+        mention.picksFor(shown),
+        mention.rolePicksFor(shown),
+      ) !== false
+    ) {
       setHeld(null);
       setSaid(null);
       refreshTaskMentions(sent);
@@ -640,6 +695,79 @@ export function Composer({
       staged.clear();
       mention.clearPicks();
     }
+  };
+
+  // Send later, for a new message or a reply once there is something to
+  // send: never an edit, a forward, minutes or an answer to post.
+  const laterShown =
+    sendLater !== null &&
+    model.send.state === "ready" &&
+    (target === null || target.kind === "reply");
+  const scheduling = useRef(false);
+  const scheduleAt = (at: Date): Promise<void> => {
+    if (!sendLater) return Promise.resolve();
+    const shown = text.trim();
+    const parsed = parseSlashInput(shown);
+    const sent = mention.bodyFor(shown);
+    const replyToId = target?.kind === "reply" ? target.messageId : null;
+    const of = targetKey;
+    // What the box held, put back whole if it fails: the words, their
+    // picks and the files, cleared together as today's composer does.
+    const picks = mention.heldPicks();
+    let taken: StagedFile[] = [];
+    return scheduleFromComposer({
+      sendLater,
+      inFlight: scheduling,
+      hold: setScheduleOut,
+      refusal: sendLaterRefusal({
+        text: shown,
+        files: staged.files.length,
+        uploading: staged.uploading,
+        command: Boolean(
+          parsed.isSlash &&
+          parsed.command &&
+          getSlashCommand(parsed.command)?.implemented,
+        ),
+        // A question for Frapp is never posted (#4713); while it isn't
+        // known whether this member has Ask, it is held the same way.
+        asksFrapp:
+          askAccess !== "no" && askMentionQuestion(shown, askNames) !== null,
+        offline: sendLater.offline,
+      }),
+      send: {
+        text: sent,
+        attachments: staged.ready,
+        mentionPicks: mention.picksFor(shown),
+        rolePicks: mention.rolePicksFor(shown),
+        replyToId,
+      },
+      at,
+      words: shown,
+      say: setHeld,
+      clear: () => {
+        setSaid(null);
+        onDraftChange("");
+        mention.clearPicks();
+        taken = staged.take();
+        // Read as empty at once: an answer may come before the box draws.
+        draftNow.current = "";
+      },
+      untouched: () => draftNow.current === "" && staged.waitingNow() === 0,
+      restore: () => {
+        onDraftChange(text);
+        mention.restorePicks(picks);
+        staged.putBack(taken);
+      },
+      discard: () => staged.drop(taken),
+      shown: () => mounted.current,
+      report: (line) => toast({ line, lasting: true }),
+      scheduled: () => {
+        staged.drop(taken);
+        refreshTaskMentions(sent);
+      },
+      replyStaged: () => waitingKey.current === of,
+      cancelReply: onCancelTarget,
+    });
   };
 
   const addFiles = (picked: readonly File[]) => {
@@ -889,6 +1017,11 @@ export function Composer({
           </IconButton>
         }
       />
+      {/* Mounted while a schedule is out too, so its custom time's
+          dialog stays open, with why, if it fails. */}
+      {sendLater ? (
+        <SendLater offered={laterShown} onPick={scheduleAt} />
+      ) : null}
       <SendButton
         label={model.send.label}
         blocked={model.send.state === "off"}

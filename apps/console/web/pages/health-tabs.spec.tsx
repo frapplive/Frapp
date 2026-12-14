@@ -38,6 +38,7 @@ const CONSOLE_SPEED: SpeedData = {
   emptyAction: null,
   opens: null,
   recorded: null,
+  load: null,
 };
 
 const API_SPEED: SpeedData = {
@@ -324,6 +325,55 @@ describe("Health › Speed › API's own record (#7512)", () => {
     expect(await screen.findByText("The API has not sent its own count yet.")).toBeTruthy();
     expect(screen.queryByRole("region", { name: RECORDED.split.title })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+const LOAD: NonNullable<SpeedData["load"]> = {
+  title: "Load beside speed, last 24 hours",
+  note: "From Google Cloud's own figures.",
+  needs: [{ key: "database", words: "The database: Needs access. No PRODUCTION_READ_DATABASE_URL is stored.", action: { label: "Set up", href: "https://github.com/frapplive/Frapp/issues/7867", outside: true } }],
+  verdict: "Busy-hour slowness does not match CPU near 100%: in the 2 slow hours, CPU peaked at 42%.",
+  verdictNote: "A slow hour is one whose slowest 5% is at least twice the quiet hours'.",
+  stats: [{ label: "Highest CPU", value: "42%" }],
+  empty: null,
+  charts: [
+    { key: "requests", title: "Requests a minute, every 10 minutes", kind: "bar", series: "Requests a minute", suffix: "", points: [{ label: "9:00 AM", value: 4, said: ["40 requests"] }, { label: "9:10 AM", value: 6, said: ["60 requests"] }] },
+    { key: "cpu", title: "API CPU, slowest 5% of instances", kind: "line", series: "CPU", suffix: "%", points: [{ label: "9:00 AM", value: 20, said: ["40 requests"] }, { label: "9:10 AM", value: 42, said: ["60 requests"] }] },
+  ],
+  database: {
+    title: "Database time by statement, last 24 hours",
+    note: "Database time: how long the database spent running each statement.",
+    empty: null,
+    realtime: "Realtime polling: 75% of the database's time (30.0 s of 40.0 s).",
+    columns: ["Statement", "Run by", "Calls", "Time", "Each", "Share"],
+    rows: [{ key: "1\nauthenticator", query: "select * from realtime.list_changes($1, $2, $3, $4)", cells: ["authenticator", "4,000", "30.0 s", "7.5 ms", "75%"] }],
+  },
+};
+
+describe("Health › Speed › API's load beside speed (#7513)", () => {
+  it("draws after the API's own record: the step for a source not read, the verdict, the charts on one axis, and the database's statements", async () => {
+    opened("/health/speed?source=api", { "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, recorded: RECORDED, load: LOAD } satisfies SpeedData });
+    const load = await screen.findByRole("region", { name: LOAD.title });
+    const record = screen.getByRole("region", { name: RECORDED.title });
+    expect(record.compareDocumentPosition(load) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const step = within(load).getByRole("link", { name: "Set up" });
+    expect([step.getAttribute("href"), step.getAttribute("target")]).toEqual(["https://github.com/frapplive/Frapp/issues/7867", "_blank"]);
+    expect(within(load).getByRole("status").textContent).toBe(LOAD.verdict);
+    for (const chart of LOAD.charts) expect(within(load).getByRole("group", { name: chart.title })).toBeTruthy();
+    // A step's tooltip and name carry its requests beside its number.
+    expect(within(load).getByRole("img", { name: "9:10 AM: CPU 42%. 60 requests" })).toBeTruthy();
+    const database = within(load).getByRole("region", { name: LOAD.database.title });
+    expect(within(database).getByText(LOAD.database.realtime as string)).toBeTruthy();
+    expect(within(database).getByRole("rowheader", { name: "select * from realtime.list_changes($1, $2, $3, $4)" })).toBeTruthy();
+  });
+
+  it("says why there is nothing to draw, with no charts", async () => {
+    opened("/health/speed?source=api", {
+      "/health/speed.json?source=api&env=staging&range=24h": { ...API_SPEED, load: { ...LOAD, empty: "No Cloud Run figures for the last 24 hours yet.", charts: [], database: { ...LOAD.database, rows: [], empty: "No hourly read of the database in the last 24 hours yet." } } } satisfies SpeedData,
+    });
+    expect(await screen.findByText("No Cloud Run figures for the last 24 hours yet.")).toBeTruthy();
+    expect(screen.getByText("No hourly read of the database in the last 24 hours yet.")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: LOAD.charts[0]?.title as string })).toBeNull();
   });
 });
 

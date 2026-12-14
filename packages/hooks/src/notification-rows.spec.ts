@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   groupNotificationsBySource,
   notificationBadgeLook,
+  notificationChatTarget,
   notificationNoticeGlyph,
   isTileKind,
   NOTIFICATION_BADGE,
@@ -480,7 +481,10 @@ describe("notificationTarget (3D7, #7439)", () => {
   it("names no member for anything but a join, and nothing for a kind with nowhere to go", () => {
     expect(
       notificationTarget(
-        row({ screen: "chat", channelId: "c1" }, { senderId: "u-1", chatKind: "dm" }),
+        row(
+          { screen: "chat", channelId: "c1" },
+          { senderId: "u-1", chatKind: "dm" },
+        ),
         member,
       ),
     ).toEqual({ place: "messages", memberUserId: null, profileDoor: null });
@@ -559,5 +563,41 @@ describe("notificationBadgeLook and notificationNoticeGlyph", () => {
     expect(notificationNoticeGlyph("import")).toBe("folder");
     expect(notificationNoticeGlyph("announcement")).toBe("announcement");
     expect(notificationNoticeGlyph("chat")).toBe("notifications");
+  });
+});
+
+describe("notificationChatTarget (#7194)", () => {
+  it("opens a thread reply in its thread, at the reply", () => {
+    expect(
+      notificationChatTarget({
+        data: {
+          target: { screen: "chat", channelId: "c1", threadRootId: "root" },
+        },
+        chat_message_id: "reply-3",
+      }),
+    ).toEqual({ channelId: "c1", messageId: "reply-3", threadRootId: "root" });
+  });
+
+  it("opens a channel message on the timeline, and a bundle at the newest", () => {
+    expect(
+      notificationChatTarget({
+        data: { target: { screen: "chat", channelId: "c1" } },
+        chat_message_id: "m7",
+      }),
+    ).toEqual({ channelId: "c1", messageId: "m7", threadRootId: null });
+    expect(
+      notificationChatTarget({
+        data: {
+          target: { screen: "chat", channelId: "c1", threadRootId: "root" },
+          bundled: true,
+        },
+      }),
+    ).toEqual({ channelId: "c1", messageId: null, threadRootId: null });
+  });
+
+  it("is null for a row that isn't about a conversation", () => {
+    expect(
+      notificationChatTarget({ data: { target: { screen: "tasks" } } }),
+    ).toBeNull();
   });
 });

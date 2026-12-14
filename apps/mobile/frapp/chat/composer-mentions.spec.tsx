@@ -41,6 +41,7 @@ vi.mock("@repo/hooks", async () => {
     recordMentionFact,
     useChapterAccent: () => null,
     useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+    useRefreshTaskMentionsAfterSend: () => () => undefined,
     useNowDate: () => state.now,
     useRecordMentionsOn: () => ({
       tasks: state.tasksOn,
@@ -84,7 +85,10 @@ import {
   type ComposerSend,
 } from "@/frapp/chat/composer";
 import type { ComposerMentions } from "@/frapp/chat/use-mention-list";
+import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
+import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
 import { menuParts } from "@/frapp/ui/menu";
+import { Symbol } from "@/frapp/ui/symbol";
 import { FrappUi } from "@/frapp/ui/provider";
 import { drawnText } from "@/test/screen-text";
 
@@ -117,6 +121,9 @@ const task = (
   ...extra,
 });
 
+/** A role's saved id, which a pick carries (#7614). */
+const CABINET = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+
 const MENTIONS: ComposerMentions = {
   members: [
     { user_id: "u1", display_name: "Cole Hartman", avatar_url: null },
@@ -124,7 +131,13 @@ const MENTIONS: ComposerMentions = {
     { user_id: "u3", display_name: "Maya Kim", avatar_url: null },
   ],
   roles: [
-    { role_id: "r1", name: "Cabinet", mentionable: true, member_count: 6 },
+    {
+      role_id: CABINET,
+      name: "Cabinet",
+      mentionable: true,
+      member_count: 6,
+      color: "#8FA8FF",
+    },
     { role_id: "r3", name: "Alumni", mentionable: false, member_count: 40 },
     // The whole channel says who it reaches, never a count.
     { role_id: "r4", name: "everyone", mentionable: true, member_count: 26 },
@@ -145,9 +158,11 @@ let kept: { draft: string; picks: DraftPicks };
 function Harness({
   onSend,
   ask = null,
+  sendLater = null,
 }: {
   onSend: (send: ComposerSend) => void;
   ask?: ComposerAsk | null;
+  sendLater?: ComposerSendLater | null;
 }) {
   const [draft, setDraft] = useState(kept.draft);
   const [picks, setPicks] = useState(kept.picks);
@@ -180,6 +195,7 @@ function Harness({
           kept.picks = change(kept.picks);
           setPicks(kept.picks);
         }}
+        sendLater={sendLater}
       />
     </FrappUi>
   );
@@ -303,11 +319,12 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(onSend).toHaveBeenCalledWith({
       body: "ride with @Ben Castillo tomorrow",
       mentionPicks: [{ user_id: "u2", label: "Ben Castillo" }],
+      rolePicks: [],
       restoreText: "ride with @Ben Castillo tomorrow",
     });
   });
 
-  it("picks a role, which sends no person", async () => {
+  it("picks a role, which sends no person, held by its saved id (#7614)", async () => {
     await draw();
     await focus();
     await type("@cab");
@@ -315,8 +332,34 @@ describe("the phone composer's @ list (R6Composer)", () => {
     expect(field().props.value).toBe("@Cabinet ");
     await send();
     expect(onSend).toHaveBeenCalledWith(
-      expect.objectContaining({ body: "@Cabinet", mentionPicks: [] }),
+      expect.objectContaining({
+        body: "@Cabinet",
+        mentionPicks: [],
+        rolePicks: [{ kind: "role", id: CABINET, label: "Cabinet" }],
+      }),
     );
+  });
+
+  it("drops a role pick whose name was taken back out of the words", async () => {
+    await draw();
+    await focus();
+    await type("@cab");
+    await pickRow(0);
+    await type("never mind");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "never mind", rolePicks: [] }),
+    );
+  });
+
+  it("draws a role's row in the role's own colour", async () => {
+    await draw();
+    await focus();
+    await type("@cab");
+    const glyphs = tree!.root
+      .findAllByType(Symbol)
+      .map((node) => node.props.tint as string | undefined);
+    expect(glyphs).toContain("#8FA8FF");
   });
 
   it("drops a pick whose name was taken back out of the words", async () => {
@@ -432,6 +475,7 @@ describe("the phone composer's + list (R6Composer)", () => {
     expect(onSend).toHaveBeenCalledWith({
       body: `read this before saturday ${taskMentionToken(RIDE)} list`,
       mentionPicks: [],
+      rolePicks: [],
       restoreText: "read this before saturday +Ride list for formal list",
     });
   });
@@ -557,6 +601,57 @@ describe("events and documents in the phone's + list (#6843)", () => {
     expect(onSend).toHaveBeenCalledWith(
       expect.objectContaining({
         body: `${recordMentionToken("event", MEETING)} see ${recordMentionToken("document", POLICY)}`,
+      }),
+    );
+  });
+});
+
+/**
+ * Send later clears the box, words and picks, as the request goes; the
+ * draft keeper above spends the picks with the words, as
+ * `useChatChannel().setDraft` does, so a failed schedule must put them back
+ * itself, as today's phone does (#6844).
+ */
+describe("Send later keeps the @ picks", () => {
+  it("puts the people and roles picked back with the words when scheduling fails", async () => {
+    const schedule = vi
+      .fn<ComposerSendLater["schedule"]>()
+      .mockRejectedValueOnce(new Error("down"))
+      .mockResolvedValueOnce(undefined);
+    await act(async () => {
+      tree = create(
+        <Harness onSend={onSend} sendLater={{ offline: false, schedule }} />,
+      );
+    });
+    await focus();
+    await type("@ben");
+    await pickRow(0);
+    await type(`${field().props.value as string}and @cab`);
+    await pickRow(0);
+    await type(`${field().props.value as string}bring chairs`);
+    const later = async () => {
+      const button = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" && node.props.testID === "send-button",
+      );
+      await act(async () => button.props.onLongPress());
+      const [row] = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menuitem" &&
+          node.props.accessibilityLabel === SCHEDULE_COPY.inAnHour,
+      );
+      await act(async () => row!.props.onPress());
+    };
+    await later();
+    expect(field().props.value).toBe("@Ben Castillo and @Cabinet bring chairs");
+    expect(kept.picks.roles).toHaveLength(1);
+    await later();
+    expect(schedule).toHaveBeenCalledTimes(2);
+    expect(schedule.mock.calls[1]![0]).toEqual(
+      expect.objectContaining({
+        mentionPicks: [{ user_id: "u2", label: "Ben Castillo" }],
+        rolePicks: [{ kind: "role", id: CABINET, label: "Cabinet" }],
       }),
     );
   });

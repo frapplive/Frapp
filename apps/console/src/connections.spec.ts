@@ -394,7 +394,7 @@ describe("connecting from Health", () => {
     expect(fake.calls).toHaveLength(1);
 
     const asked = await owner.dialog("posthog");
-    expect(asked.body.disconnect).toMatch(new RegExp(`The key ending …${POSTHOG_KEY.slice(-4)} is removed from the console\\. Nothing in the console reads PostHog yet`));
+    expect(asked.body.disconnect).toMatch(new RegExp(`The key ending …${POSTHOG_KEY.slice(-4)} is removed from the console\\. Agents' analytics_query stops at once`));
     expect((await owner.dialog("sentry")).body.disconnect).toBeNull();
     const gone = await owner.press("/health/disconnect", { provider: "posthog" });
     expect([gone.status, gone.body, gone.location]).toEqual([202, { href: "/health", notice: "Key removed" }, "/health"]);

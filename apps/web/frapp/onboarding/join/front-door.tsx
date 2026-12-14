@@ -1,35 +1,11 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { JOIN_WORDS } from "@repo/validation";
 import { curve, motion, timing } from "@repo/theme/tokens";
 import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
-
-const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
-
-function subscribeReduced(notify: () => void) {
-  if (typeof window === "undefined" || !window.matchMedia) return () => {};
-  const query = window.matchMedia(REDUCE_QUERY);
-  query.addEventListener("change", notify);
-  return () => query.removeEventListener("change", notify);
-}
-
-function usePrefersReducedMotion(): boolean {
-  return useSyncExternalStore(
-    subscribeReduced,
-    () =>
-      typeof window !== "undefined" &&
-      !!window.matchMedia?.(REDUCE_QUERY).matches,
-    () => true,
-  );
-}
+import { usePrefersReducedMotion } from "../../ui/reduced-motion";
 
 /**
  * The front door (`M-Join` 4; the "Jordan joining" lane of `O-Paths`, 5):

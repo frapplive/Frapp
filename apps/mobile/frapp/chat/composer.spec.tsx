@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 
 const state = vi.hoisted(() => ({
+  // Each refresh of a task's mentions list after a send (#7062).
+  refreshedMentions: [] as string[],
   offline: false,
   gifsAvailable: true,
   pick: null as unknown,
@@ -104,6 +106,7 @@ vi.mock("@repo/hooks", () => ({
     id: gif.id,
     provider,
   }),
+  useAutoplayGifs: () => true,
   useGifSearch: () => ({
     results: [
       {
@@ -132,6 +135,9 @@ vi.mock("@repo/hooks", () => ({
   // The `@` and `+` list (4h), closed here.
   // An edit's `+` links read as the label a pick writes (#6990).
   useRecordMentionLabelFor: () => () => "+Ride list",
+  // What went out, for the tasks it links (#7062).
+  useRefreshTaskMentionsAfterSend: () => (content: string) =>
+    state.refreshedMentions.push(content),
   useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   useRecordMentionsOn: () => ({
     tasks: false,
@@ -193,8 +199,12 @@ import {
   size,
 } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
+import type { ComposerSendLater } from "@repo/hooks/composer-send-later";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { flatStyle } from "@/test/flat-style";
 import { Composer } from "./composer";
+import { SCHEDULE_COPY } from "@repo/hooks/scheduled-message-times";
+import { useState } from "react";
 import { Symbol } from "@/frapp/ui/symbol";
 import {
   COMPOSER_SIZED_PARTS,
@@ -1004,10 +1014,25 @@ describe("a message waiting to be forwarded on the phone", () => {
   it("sends the draft as its note, then empties it", async () => {
     const onForward = vi.fn(async () => undefined);
     const onDraft = vi.fn();
+    state.refreshedMentions = [];
     await draw({ draft: "  For Friday  ", onForward, onDraft });
     await press(COMPOSER_WORDS.send);
     expect(onForward).toHaveBeenCalledWith("m1", "For Friday", []);
     expect(onDraft).toHaveBeenCalledWith("");
+    // A forward that landed refreshes the tasks its note links (#7062).
+    expect(state.refreshedMentions).toEqual(["For Friday"]);
+  });
+
+  it("refreshes no task's mentions for a forward that didn't land (#7062)", async () => {
+    state.refreshedMentions = [];
+    await draw({
+      draft: "For Friday",
+      onForward: vi.fn(async () => {
+        throw new Error("refused");
+      }),
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(state.refreshedMentions).toEqual([]);
   });
 
   it("steps the plus aside, and keeps waiting photos out of the forward", async () => {
@@ -1334,13 +1359,17 @@ describe("a reply or an edit waiting above the field on the phone", () => {
 
   it("sends the draft as an ordinary send, the screen carrying the reply", async () => {
     const onSend = vi.fn();
+    state.refreshedMentions = [];
     await draw({ draft: "On my way", onSend });
     await press(COMPOSER_WORDS.send);
     expect(onSend).toHaveBeenCalledWith({
       body: "On my way",
       mentionPicks: [],
+      rolePicks: [],
       restoreText: "On my way",
     });
+    // A send refreshes the tasks its words link, as web's (#7062).
+    expect(state.refreshedMentions).toEqual(["On my way"]);
   });
 
   it("fills the field with the message's words, and Send becomes Save", async () => {
@@ -1367,13 +1396,17 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     });
     await type("Count me in, with a car");
     expect(onDraft).not.toHaveBeenCalled();
+    state.refreshedMentions = [];
     await press(COMPOSER_WORDS.saveEdit);
     expect(onSaveEdit).toHaveBeenCalledWith(
       "m2",
       "Count me in, with a car",
       [],
+      [],
     );
     expect(onCancelTarget).toHaveBeenCalledOnce();
+    // A saved edit refreshes the tasks its words link (#7062).
+    expect(state.refreshedMentions).toEqual(["Count me in, with a car"]);
     // The draft comes back when the edit has gone.
     await draw({ target: null, draft: "Half a thought", onDraft });
     expect(field().props.value).toBe("Half a thought");
@@ -1432,6 +1465,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
       "m2",
       `see ${taskMentionToken(TASK)}, today`,
       [],
+      [],
     );
   });
 
@@ -1449,7 +1483,12 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     await type("Count me in, @Maya Kim");
     await press(COMPOSER_WORDS.saveEdit);
     // The draft's pick of Maya isn't the edit's: nobody was picked here.
-    expect(onSaveEdit).toHaveBeenCalledWith("m2", "Count me in, @Maya Kim", []);
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "Count me in, @Maya Kim",
+      [],
+      [],
+    );
     expect(onDraftPicksChange).not.toHaveBeenCalled();
   });
 });
@@ -2146,5 +2185,227 @@ describe("asking Frapp from the phone's composer", () => {
     await pressSend();
     expect(onSend).not.toHaveBeenCalled();
     expect(screenText(tree!)).toContain(ASK_COPY.not_in_new);
+  });
+});
+
+describe("Send later from the phone's composer (R15Messages)", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const REPLY = {
+    kind: "reply" as const,
+    messageId: "m1",
+    name: "Maya Kim",
+    text: "Rides leave at six",
+  };
+  /** The composer with its draft kept, as the channel keeps it. */
+  function Harness({
+    start,
+    sendLater,
+    props,
+  }: {
+    start: string;
+    sendLater: ComposerSendLater;
+    props: Partial<Parameters<typeof Composer>[0]>;
+  }) {
+    const [draft, setDraft] = useState(start);
+    return (
+      <Composer
+        placeholder="Message # Brothers"
+        draft={draft}
+        onDraft={setDraft}
+        onSend={vi.fn()}
+        canSend
+        error={null}
+        mentions={null}
+        attach={attachOf()}
+        sendLater={sendLater}
+        {...props}
+      />
+    );
+  }
+  const draw = async (
+    start: string,
+    sendLater: ComposerSendLater,
+    props: Partial<Parameters<typeof Composer>[0]> = {},
+  ) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <Harness start={start} sendLater={sendLater} props={props} />
+        </FrappUi>,
+      );
+    });
+  };
+  const sendButton = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "send-button",
+    );
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === "Message # Brothers",
+    );
+  const hold = async () => act(async () => sendButton().props.onLongPress());
+  const pick = async (label: string) => {
+    const [row] = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menuitem" &&
+        node.props.accessibilityLabel === label,
+    );
+    expect(row, label).toBeDefined();
+    await act(async () => row!.props.onPress());
+  };
+
+  it("opens from a held Send, which a screen reader offers as an action", async () => {
+    await draw("On my way", { offline: false, schedule: vi.fn() });
+    expect(sendButton().props.accessibilityActions).toEqual([
+      { name: "longpress", label: SCHEDULE_COPY.sendLater },
+    ]);
+    await hold();
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.inAnHour);
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.pickDayAndTime);
+  });
+
+  it("isn't offered with nothing to send, or for an edit", async () => {
+    await draw("", { offline: false, schedule: vi.fn() });
+    expect(sendButton().props.onLongPress).toBeUndefined();
+    act(() => tree?.unmount());
+    await draw(
+      "Half a thought",
+      { offline: false, schedule: vi.fn() },
+      {
+        target: { kind: "edit", messageId: "m2", text: "Count me in" },
+        onSaveEdit: vi.fn(async () => undefined),
+      },
+    );
+    expect(sendButton().props.onLongPress).toBeUndefined();
+  });
+
+  it("schedules the words and the reply, empties the box and lets the reply go", async () => {
+    const schedule = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    await draw(
+      "On my way",
+      { offline: false, schedule },
+      { target: REPLY, onCancelTarget },
+    );
+    await hold();
+    state.refreshedMentions = [];
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: "On my way",
+        attachments: [],
+        mentionPicks: [],
+        rolePicks: [],
+        replyToId: "m1",
+      }),
+    );
+    expect(field().props.value).toBe("");
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    // Scheduled, it refreshes the tasks its words link, as web's (#7062).
+    expect(state.refreshedMentions).toEqual(["On my way"]);
+  });
+
+  it("holds what can't be scheduled over the box, and keeps the words", async () => {
+    const schedule = vi.fn(async () => undefined);
+    await draw("On my way", { offline: true, schedule });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(SCHEDULE_COPY.offline);
+    expect(field().props.value).toBe("On my way");
+  });
+
+  const uploaded = (key: string) => ({
+    ...photo(key),
+    attachment: {
+      storagePath: `chat/c1/${key}.jpg`,
+      filename: `${key}.jpg`,
+      contentType: "image/jpeg",
+    },
+  });
+  /** A schedule that answers when the test says. */
+  const heldSchedule = () => {
+    const settle: { ok: () => void; fail: (error: Error) => void } = {
+      ok: () => undefined,
+      fail: () => undefined,
+    };
+    const schedule = vi.fn(
+      () =>
+        new Promise<void>((resolve, reject) => {
+          settle.ok = resolve;
+          settle.fail = reject;
+        }),
+    );
+    return { schedule, settle };
+  };
+
+  it("says a photo that didn't upload in today's words, apart from one still going up", async () => {
+    const schedule = vi.fn(async () => undefined);
+    await draw(
+      "On my way",
+      { offline: false, schedule },
+      { attach: attachOf({ photos: [photo("p1", "failed")] }) },
+    );
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(
+      "A photo didn't upload. Tap it to try again, or remove it.",
+    );
+  });
+
+  it("holds Send while it is out, keeps the photos in the tray until it is scheduled, then lets them go", async () => {
+    const { schedule, settle } = heldSchedule();
+    const attach = attachOf({ photos: [uploaded("p1")] });
+    await draw("On my way", { offline: false, schedule }, { attach });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attachments: [expect.objectContaining({ filename: "p1.jpg" })],
+      }),
+    );
+    expect(field().props.value).toBe("");
+    // The photo still waits, so Send waits too: it can't go twice.
+    expect(sendButton().props.accessibilityState).toEqual(
+      expect.objectContaining({ disabled: true }),
+    );
+    expect(attach.removePhoto).not.toHaveBeenCalled();
+    await act(async () => settle.ok());
+    expect(attach.removePhoto).toHaveBeenCalledWith("p1");
+  });
+
+  it("says a failure that lands after the composer has gone in a toast, with the words", async () => {
+    const { schedule, settle } = heldSchedule();
+    await draw("On my way", { offline: false, schedule });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    act(() => tree?.unmount());
+    tree = undefined;
+    await act(async () => settle.fail(new Error("refused")));
+    expect(state.toasts).toEqual([
+      SCHEDULE_COPY.notScheduled(errorCopy(new Error("refused")), "On my way"),
+    ]);
+  });
+
+  it("puts the words back when the schedule fails, and says it didn't go", async () => {
+    const schedule = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    await draw("On my way", { offline: false, schedule });
+    await hold();
+    await pick(SCHEDULE_COPY.inAnHour);
+    expect(schedule).toHaveBeenCalledOnce();
+    expect(field().props.value).toBe("On my way");
+    expect(screenText(tree!)).toContain(`${SCHEDULE_COPY.failed}.`);
   });
 });

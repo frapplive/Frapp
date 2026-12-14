@@ -159,9 +159,9 @@ export function useStartGoogleCalendarConnect() {
         body:
           input.client === "mobile"
             ? { client: "mobile", return_url: input.returnUrl }
-            : // Events is the API's default, so it's left out: the request
-              // stays the shape an API without `web_return` accepts.
-              input.webReturn && input.webReturn !== "events"
+            : // Always named, Events too: Linked apps is the API's default
+              // since #7713, so today's Events menu would land there.
+              input.webReturn
               ? { client: "web", web_return: input.webReturn }
               : { client: "web" },
       });

@@ -7,6 +7,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import {
   SYSTEM_SENDER_ID,
   type MentionCandidate,
+  type MentionChipRole,
   type MentionChipTargets,
 } from "@repo/validation";
 import { forwardedFacts } from "./chat-row-facts";
@@ -104,7 +105,9 @@ export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
  */
 export function mentionTargets(
   members: readonly MentionCandidate[] | undefined,
-  roles: readonly { name: string }[] | undefined,
+  roles: readonly MentionChipRole[] | undefined,
 ): MentionChipTargets {
-  return { members, roleNames: roles?.map((role) => role.name) };
+  // `roles` by id too, so a message's saved role picks chip by the role's
+  // name and colour now (#7614).
+  return { members, roleNames: roles?.map((role) => role.name), roles };
 }

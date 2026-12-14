@@ -467,6 +467,21 @@ export function calendarDayPath(day: string): string {
 /** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
 export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
 
+/**
+ * The address's name for the posting up for grabs Calendar's Tasks view
+ * holds (`posting=<id>`, #7713), as web's `?posting=`.
+ */
+export const CALENDAR_POSTING_PARAM = "posting";
+
+/**
+ * Calendar's Tasks view on Whole chapter with one posting up for grabs
+ * scrolled to and held, `/x/calendar?view=tasks&posting=<id>` (#7713):
+ * where today's Activity posting link (`/activity?posting=`) lands.
+ */
+export function calendarPostingPath(postingId: string): string {
+  return `${CALENDAR_TASKS_PATH}&${CALENDAR_POSTING_PARAM}=${encodeURIComponent(postingId)}`;
+}
+
 /** The address's name for the task a task's screen shows. */
 export const TASK_ID_PARAM = "id";
 

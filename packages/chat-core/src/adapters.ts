@@ -1,4 +1,4 @@
-import type { MentionPick } from "@repo/validation";
+import type { MentionPick, MentionRolePick } from "@repo/validation";
 import type { OutgoingGif } from "./types";
 
 /**
@@ -104,6 +104,8 @@ export interface OutboxRow {
    * builds queued, which resolve by name.
    */
   mentionPicks?: MentionPick[] | null;
+  /** The roles the `@` picker wrote into `body` (#7614). Optional, as above. */
+  rolePicks?: MentionRolePick[] | null;
   attempts: number;
   queuedAt: number;
   status: OutboxStatus;

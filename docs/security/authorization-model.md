@@ -90,7 +90,13 @@ Paul picks a way on #7606.)_ _(2026-12-12, #7764: `console_reader` is a second r
 the developer console's `staging_query` tool on staging only. It has BYPASSRLS and no policy, and reads
 only the columns `scripts/console-reader-rule.mjs` passes (ids, times, numbers, codes, never a name or
 what a member wrote), so it sees every chapter's rows but none of their words. NOLOGIN on production.
-[`developer-console.md` § Reading staging](../guides/developer-console.md#reading-staging).)_
+[`developer-console.md` § Reading staging](../guides/developer-console.md#reading-staging).)_ _(2026-12-14, #7513:
+`console_reader` may also run two `security definer` functions in a schema of its own, `console_reader.top_queries`
+and `console_reader.statement_totals`, which return `pg_stat_statements`' normalized statements (quoted strings
+blanked, utility statements left out), calls and times. Speed › API reads them hourly on staging, and on production
+once the owner gives the role a login there and stores its string (#7867). That login also carries the role's column
+grants on production, so the string is the owner's alone, as staging's is; the console itself uses it only for the two
+functions.)_
 
 ### The four tenancy-proof idioms
 

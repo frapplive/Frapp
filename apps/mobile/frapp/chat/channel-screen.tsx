@@ -41,6 +41,7 @@ import {
   useMemberDisplayNames,
   useMyPermissions,
   useViewerUserId,
+  useComposerSendLater,
 } from "@repo/hooks";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
@@ -65,6 +66,7 @@ import {
   NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
   type MentionPick,
+  type MentionRolePick,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
@@ -90,10 +92,13 @@ import { Header } from "../ui/header";
 import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
-import { ChatBackground, useConversationBackground } from "./chat-background";
+import { useConversationBackground } from "@repo/hooks/conversation-background";
+import { ChatBackground } from "./chat-background";
+import { useConnection } from "@/lib/connection/use-connection";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
+import { ScheduledLine } from "./scheduled";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
 import { ChannelAskStage, useChannelAsk } from "../ask/ask-in-channel";
@@ -785,12 +790,13 @@ function Conversation({
   // refuses the send, the reply goes back up with the words.
   const { send, edit } = chat;
   const sendDraft = useCallback(
-    ({ body, mentionPicks, restoreText }: ComposerSend) => {
+    ({ body, mentionPicks, rolePicks, restoreText }: ComposerSend) => {
       setFollow((count) => count + 1);
       const reply = takeReply();
       void send(body, {
         replyToId: reply ? replyIdOf(reply) : null,
         mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
+        rolePicks: rolePicks.length > 0 ? rolePicks : null,
         restoreText,
       }).then((queued) => {
         if (!queued && reply) {
@@ -801,8 +807,12 @@ function Conversation({
     [send, takeReply, replyIdOf],
   );
   const saveEdit = useCallback(
-    (messageId: string, text: string, mentionPicks: MentionPick[]) =>
-      whileOut(edit(messageId, text, mentionPicks)),
+    (
+      messageId: string,
+      text: string,
+      mentionPicks: MentionPick[],
+      rolePicks: MentionRolePick[],
+    ) => whileOut(edit(messageId, text, mentionPicks, rolePicks)),
     [edit, whileOut],
   );
   const cancelTarget = useCallback(() => {
@@ -833,6 +843,9 @@ function Conversation({
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
+  // Scheduling is a write with no outbox: offline, Send later says so.
+  const { isOffline } = useConnection();
+  const sendLater = useComposerSendLater(channel.id, isOffline);
   // The plus's Poll (#7037) opens its form pushed over the conversation.
   const openCreate = useCallback(
     (kind: CreateKind) => router.push(createPath(channel.id, kind)),
@@ -924,6 +937,9 @@ function Conversation({
         viewerId={viewerId}
         nameOf={(id) => people.nameOf?.(id) ?? ""}
       />
+      {/* What the member scheduled here, over the box, even where they
+          can't post now, so it can still be changed (R15Messages). */}
+      {capability.isAuditLog ? null : <ScheduledLine channelId={channel.id} />}
       {refusal ? (
         // The composer keeps itself clear of the home bar (#7626); the
         // line in its place does the same.
@@ -955,6 +971,7 @@ function Conversation({
           dictation={{ key: channel.id, tidy: !direct }}
           ask={composerAsk}
           askPost={askPost}
+          sendLater={sendLater}
         />
       )}
     </>

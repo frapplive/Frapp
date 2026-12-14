@@ -24,6 +24,7 @@ export * from "./channel-arrange";
 export * from "./channel-badge";
 export * from "./channel-details-edit";
 export * from "./channel-jump";
+export * from "./channel-look";
 export * from "./channel-meeting";
 export * from "./channel-members";
 export * from "./channel-notification-level";
@@ -41,6 +42,7 @@ export * from "./chat-activity";
 export * from "./chat-hints";
 export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
+export * from "./composer-send-later";
 export * from "./conversation-read-cursor";
 export * from "./desktop-downloads";
 export * from "./directory-list";
@@ -89,6 +91,7 @@ export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./new-frapp-preview";
 export * from "./new-messages";
+export * from "./new-minutes";
 export * from "./open-chat-transport";
 // Your own custom-field values (#581).
 export * from "./own-custom-fields";

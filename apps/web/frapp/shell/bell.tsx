@@ -159,10 +159,8 @@ export function targetAddress(
 
 /**
  * Where a notification opens. A chat notice opens its conversation at the
- * message it is about, a thread reply's at its thread's first message
- * (`notificationChatTarget`), until this look's conversation can scroll an
- * open thread to a reply (today's panel opens the thread at the reply,
- * #4975; follow-up #7194); a direct
+ * message it is about, and a thread reply's opens its thread at the reply
+ * (`notificationChatTarget`, #7194), as today's panel does (#4975); a direct
  * conversation's address moves itself to Messages. Anything else opens
  * what it is about (`targetAddress`): a new member's page, your Points or
  * Hours, or else the page of its kind, or nothing.

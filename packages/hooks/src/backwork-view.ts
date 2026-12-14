@@ -86,8 +86,30 @@ export const BACKWORK_WORDS = {
   /** The phone has no upload: the drafts are finished on the web. */
   finishOnWeb: "Finish them on the web",
   upload: "Upload",
-  /** An admin's clean-up list, on today's page (`?panel=cleanup`). */
+  /**
+   * An admin's clean-up list (`?view=backwork&panel=cleanup`, #7713): every
+   * department and professor, each with rename and merge, and Delete for
+   * one no file uses (§ Taxonomy Admin).
+   */
   cleanUp: "Clean up professors and departments",
+  cleanUpTitle: "Clean up",
+  cleanUpLine:
+    "Rename, merge or delete the departments and professors uploads made. One a file still uses can only be merged into another.",
+  backToBackwork: "Backwork",
+  departments: "Departments",
+  professors: "Professors",
+  noneYet: "None yet",
+  /** A department's or professor's line: how many files it holds. */
+  usedBy: (count: number) =>
+    count === 0
+      ? "No files"
+      : `${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}`,
+  rename: "Rename",
+  nameIt: "Name",
+  mergeEntry: "Merge into another",
+  deleteEntry: (label: string) => `Delete ${label}?`,
+  deleteEntryLine: "No file uses it. This can't be undone.",
+  deletedEntry: (label: string) => `Deleted ${label}`,
   /** The menu's answers. */
   cantDownload: "Couldn't download the file",
   deleteFile: (title: string) => `Delete ${title}?`,
@@ -149,6 +171,68 @@ export const BACKWORK_WORDS = {
   cantMerge: "Couldn't merge it",
   showMore: (count: number) => `Show all ${count.toLocaleString("en-US")}`,
 } as const;
+
+/** One department or professor on the clean-up list. */
+export type BackworkCleanupRow = {
+  entity: "department" | "professor";
+  id: string;
+  /** A department's code, or a professor's name. */
+  label: string;
+  /** A department's full name under its code; null for a professor. */
+  fullName: string | null;
+  /** What Rename starts from: a professor's name, a department's full name. */
+  current: string;
+  /** How many of the library's files are filed under it. */
+  files: number;
+};
+
+/**
+ * The clean-up list (§ Taxonomy Admin): the chapter's departments by code
+ * and professors by name, each with how many files use it, so Delete is
+ * offered only for one none does. The server refuses a delete while any
+ * file (a draft too, which the library doesn't hold) still uses it, and
+ * that refusal is shown as its own words.
+ */
+export function backworkCleanupRows(library: {
+  rows: readonly LibraryRow[] | null;
+  departments: readonly BackworkDepartment[];
+  professors: readonly BackworkProfessor[];
+}): { departments: BackworkCleanupRow[]; professors: BackworkCleanupRow[] } {
+  const byDepartment = new Map<string, number>();
+  const byProfessor = new Map<string, number>();
+  for (const row of library.rows ?? []) {
+    if (row.department) {
+      byDepartment.set(row.department.id, (byDepartment.get(row.department.id) ?? 0) + 1);
+    }
+    if (row.professor) {
+      byProfessor.set(row.professor.id, (byProfessor.get(row.professor.id) ?? 0) + 1);
+    }
+  }
+  const byLabel = (a: BackworkCleanupRow, b: BackworkCleanupRow) =>
+    a.label.localeCompare(b.label, "en-US", { sensitivity: "base" });
+  return {
+    departments: library.departments
+      .map((department) => ({
+        entity: "department" as const,
+        id: department.id,
+        label: department.code,
+        fullName: department.name,
+        current: department.name ?? "",
+        files: byDepartment.get(department.id) ?? 0,
+      }))
+      .sort(byLabel),
+    professors: library.professors
+      .map((professor) => ({
+        entity: "professor" as const,
+        id: professor.id,
+        label: professor.name,
+        fullName: null,
+        current: professor.name,
+        files: byProfessor.get(professor.id) ?? 0,
+      }))
+      .sort(byLabel),
+  };
+}
 
 /** How many rows show before Show all, so a library of hundreds opens at once. */
 export const BACKWORK_SHOWN = 50;

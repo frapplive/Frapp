@@ -1,6 +1,6 @@
 "use client";
 
-import { isValidElement, memo, type ReactNode } from "react";
+import { isValidElement, memo, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
@@ -19,6 +19,7 @@ import {
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
+import { OverBackgroundContext } from "./over-background";
 import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
@@ -47,9 +48,9 @@ const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
 export const MENTION_CLASS =
   "fr:rounded-bar fr:bg-transparent fr:font-semibold fr:text-accent-text";
 const CODE_CLASS =
-  "fr:rounded-mark fr:bg-fill-active fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
+  "fr:rounded-mark fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
 const CODE_BLOCK_CLASS =
-  "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:bg-fill-active fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
+  "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
 
 /**
  * Lays the parsed body out the way the shared rules say (`layOutMessageBody`).
@@ -87,6 +88,24 @@ function EmojiElement({
 }
 
 /**
+ * Code, on its own fill: an opaque one over a chat background
+ * (`OverBackgroundContext` says why).
+ */
+function Code({ children }: { children?: ReactNode }) {
+  const overBackground = useContext(OverBackgroundContext);
+  return (
+    <code
+      className={cn(
+        /\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS,
+        overBackground ? "fr:bg-raised" : "fr:bg-fill-active",
+      )}
+    >
+      {children}
+    </code>
+  );
+}
+
+/**
  * How a paragraph and code draw in a message's words, shared with an Ask
  * answer (`frapp/ask/ask-markdown.tsx`) so the two read alike. A fenced
  * block and inline code both arrive as `code`; only a block holds a line
@@ -94,13 +113,7 @@ function EmojiElement({
  */
 export const WORD_ELEMENTS: Components = {
   p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
-  code: ({ children }) => (
-    <code
-      className={/\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS}
-    >
-      {children}
-    </code>
-  ),
+  code: ({ children }) => <Code>{children}</Code>,
   pre: ({ children }) => <>{children}</>,
 };
 
@@ -195,7 +208,22 @@ export const MessageBody = memo(function MessageBody({
             </a>
           );
         },
-        mark: ({ className, children }) => {
+        mark: ({ className, children, ...rest }) => {
+          const attributes = rest as Record<string, unknown>;
+          // A saved role pick's chip (#7614): its role's colour when it
+          // paints one, and never a press, since a role isn't a person.
+          if (attributes["data-role"] !== undefined) {
+            const tint = attributes["data-role-color"];
+            return (
+              <mark
+                className={className}
+                data-role="true"
+                style={typeof tint === "string" ? { color: tint } : undefined}
+              >
+                {children}
+              </mark>
+            );
+          }
           const open =
             onChip && className === MENTION_CLASS
               ? onChip(textOf(children))

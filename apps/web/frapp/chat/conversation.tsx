@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
+import { ChevronLeft, Pin, Search, Users } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
-import { visibleReactions } from "@repo/chat-core/blocks";
+import { visibleReactions, withForwardedMasked } from "@repo/chat-core/blocks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import { setChannelLocked } from "@repo/chat-core/density";
 import {
   forwardTargetLine,
   forwardTargetNamesAuthor,
@@ -15,17 +16,17 @@ import {
 } from "@repo/chat-core/forward";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
-  canChangeMessagePin,
   channelAllowsReplies,
   channelAllowsThreadReplies,
   channelAllowsThreads,
   copyableText,
-  messageActionsFor,
-  opensThread,
   replyTargetId,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
-import { closableCardKind } from "@repo/chat-core/message-menu";
+import {
+  closableCardKind,
+  messageMenuInputFor,
+} from "@repo/chat-core/message-menu";
 import {
   FIND_TIME_LINK_FAILED_TITLE,
   findTimeNotLinkedLine,
@@ -74,8 +75,12 @@ import {
   useSidebarPreferences,
   useUnbookmarkMessage,
   useViewerUserId,
+  useImportantMessages,
+  canSetChannelBackground,
+  canSetChannelDisplayLock,
   conversationTitle,
   useNotificationLevel,
+  useComposerSendLater,
 } from "@repo/hooks";
 import {
   canAddMessageToAgenda,
@@ -106,7 +111,6 @@ import {
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
-  CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
   draftWithMention,
   MESSAGE_MENU_WORDS,
@@ -125,7 +129,12 @@ import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
 import { useNetwork } from "@/lib/providers/network-provider";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import { closeAddress, pushAddress } from "@/lib/address/address";
+import { useChatDensity } from "@/lib/chat/chat-density";
+import {
+  closeAddress,
+  consumeAddressParam,
+  pushAddress,
+} from "@/lib/address/address";
 import {
   CHAT_MESSAGE_PARAM,
   CHAT_THREAD_PARAM,
@@ -155,6 +164,8 @@ import { toastLine } from "../root/toast-bridge";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
+import { useConversationBackground } from "@repo/hooks/conversation-background";
+import { ChatBackground } from "./chat-background";
 import {
   CloseCardDialog,
   ClosePollDialog,
@@ -162,6 +173,7 @@ import {
   type ClosingCard,
 } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
+import { ScheduledLine } from "./scheduled";
 import {
   useChannelAsk,
   useChannelAskStore,
@@ -178,8 +190,12 @@ import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
+import { ImportantLine } from "./important-line";
 import { MembersPane } from "./members-pane";
-import { useMessageJump, type JumpNotice } from "./message-jump";
+import { LinksPane, SavedPane, ThreadsPane } from "./more-panes";
+import { OverBackgroundContext } from "./over-background";
+import { JumpLine } from "./jump-line";
+import { useMessageJump } from "./message-jump";
 import { useMessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
@@ -201,6 +217,14 @@ import { NewEventPane } from "../events/event-form";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
+
+/**
+ * What closing a thread takes off the address: `thread=`, and the
+ * `message=` beside it, which names a reply in that thread (#7194). Left
+ * behind, that reply would become a jump in the timeline, which never holds
+ * it, and end on "can't reach".
+ */
+const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -372,7 +396,7 @@ export function Conversation({
     },
     [setAsking],
   );
-  const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
+  const closeThread = () => closeAddress(THREAD_PARAMS);
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
   const ask = (kind: AskedPane) => {
@@ -392,7 +416,7 @@ export function Conversation({
   }
   useEffect(() => {
     if (!detailsHere) return;
-    if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+    if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
     detailsOpened();
   }, [detailsHere, detailsOpened, params]);
   const showMembers = () => {
@@ -533,10 +557,15 @@ export function Conversation({
     meeting,
     toast,
   });
+  // A forward's copy goes on the agenda only where the viewer's block list
+  // clears its author, as Copy text copies it (#6997).
   const addToAgenda = useCallback(
     (message: ChatMessage) =>
-      addMessageToAgenda(message, copyableText(message)),
-    [addMessageToAgenda],
+      addMessageToAgenda(
+        message,
+        copyableText(withForwardedMasked(message, blockState, viewerId)),
+      ),
+    [addMessageToAgenda, blockState, viewerId],
   );
   const openMeeting = useCallback(() => setAsked("meeting"), [setAsked]);
   const agenda = useMemo(
@@ -561,11 +590,15 @@ export function Conversation({
   );
   const { loadOlder, loadNewer } = chat;
   // Beside `thread=`, `message=` is a reply in that thread (#4975), which
-  // this timeline never holds, so it isn't sought here (follow-up #7194
-  // scrolls the thread to it).
-  const named = params.get(CHAT_THREAD_PARAM)
-    ? null
-    : params.get(CHAT_MESSAGE_PARAM);
+  // this timeline never holds: the thread pane scrolls to it instead
+  // (#7194), and takes it off the address once it has.
+  const threadNamed = params.get(CHAT_THREAD_PARAM);
+  const named = threadNamed ? null : params.get(CHAT_MESSAGE_PARAM);
+  const threadSeek = threadNamed ? params.get(CHAT_MESSAGE_PARAM) : null;
+  const threadSought = useCallback(
+    (messageId: string) => consumeAddressParam(CHAT_MESSAGE_PARAM, messageId),
+    [],
+  );
   // The live read of who is signed in, not the id kept from the last
   // visit: until it answers, the rows may be the kept screenful.
   const liveViewerId = useViewerUserId();
@@ -800,16 +833,23 @@ export function Conversation({
 
   const menuOf = useCallback(
     (message: ChatMessage, photos?: readonly ViewerImage[]) => {
-      const actions = messageActionsFor(message, viewerId, {
-        isMember,
-        canReply,
-        canPost,
-        canManageChannel: canManage,
-        inAuditLog: isAuditLog,
-      });
+      // The rules both apps share (#6997), Copy text's masking among them.
+      const { actions, copyText, rows } = messageMenuInputFor(
+        message,
+        viewerId,
+        {
+          isMember,
+          canReply,
+          canPost,
+          canManageChannel: canManage,
+          inAuditLog: isAuditLog,
+          blockState,
+          saved: saved.has(message.id),
+          threads,
+          forwardIn: "rare",
+        },
+      );
       if (!actions.canOpen) return [];
-      const own = !!viewerId && message.sender_id === viewerId;
-      const copyText = copyableText(message);
       const more = extrasFor(message, actions);
       // A sign-up, form or Find a time its poster or a channel manager may
       // close early (#7590), where the conversation takes answers, as Close
@@ -818,23 +858,16 @@ export function Conversation({
         !isAuditLog && takesAnswers
           ? closableCardKind(message, viewerId, Date.now(), canManage)
           : null;
+      // In a direct conversation too, Pin is offered as today (Paul,
+      // 2026-12-03, #6450): its pinned list opens from its three dots.
       return messageMenu({
         ...more,
-        own,
+        ...rows,
         actions,
         copyText,
         // Download (#7567): the photos of a message that is still there.
         photos: message.is_deleted ? [] : photos,
         sentAt: message.created_at,
-        saved: saved.has(message.id),
-        // In a direct conversation too, as today (Paul, 2026-12-03, #6450):
-        // its pinned list opens from its three dots.
-        canPin: canChangeMessagePin(message, canManage, isAuditLog),
-        pinned: message.is_pinned,
-        canMarkUnread: actions.canReport && message.kind !== "imported",
-        canCopyLink: !message.thread_root_id,
-        canThread: threads && opensThread(message),
-        canRemind: !message.is_deleted,
         canClosePoll:
           !isAuditLog &&
           takesAnswers &&
@@ -843,7 +876,6 @@ export function Conversation({
             canManageChannels: canManage,
           }),
         closeCard,
-        canForward: actions.canForward,
         // The channel's next meeting takes any message that has words and
         // isn't on its agenda yet, until the meeting is over (#7689). Read
         // the clock lazily when the menu opens so 30s ticks never rebuild kit.
@@ -894,6 +926,7 @@ export function Conversation({
       canPost,
       canManage,
       isAuditLog,
+      blockState,
       takesAnswers,
       saved,
       toggleSaved,
@@ -914,6 +947,7 @@ export function Conversation({
   // pane beside. Opening one over a thread takes the pane, as the header's
   // panes do; its draft waits while anything else holds the pane.
   const { isOffline } = useNetwork();
+  const sendLater = useComposerSendLater(channelId, isOffline);
   const keptKinds = useKeptCreateKinds(viewerId, channelId);
   const create: ComposerCreate = {
     context: {
@@ -1003,7 +1037,7 @@ export function Conversation({
   // the thread, as a header pane does.
   const openProfile = useCallback(
     (userId: string) => {
-      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
       setPerson(userId);
     },
     [params, setPerson],
@@ -1031,9 +1065,24 @@ export function Conversation({
     [params, setAsking],
   );
 
+  // This browser's density here: its pick, the channel's own, or Cozy in
+  // an Always-formal channel (`useChatDensity`, § Chat density). The open
+  // channel's row says whether it is Always formal, copied into the store
+  // every density read goes through, as today's chat copies its list.
+  const displayLocked = channel.display_locked === true;
+  useEffect(() => {
+    setChannelLocked(channelId, displayLocked);
+  }, [channelId, displayLocked]);
+  const density = useChatDensity(channelId);
+  // What sits behind the messages. A task's pill and code paint an opaque
+  // fill over it (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channelId);
+  // Today's "1 important message" (#4186), over the top of the messages.
+  const important = useImportantMessages(channelId, chat.messages);
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
+      density,
       ...people,
       openProfile,
       reactionsOf: (message) =>
@@ -1070,6 +1119,7 @@ export function Conversation({
       openForm,
       scheduleFindTime,
       viewerId,
+      density,
       blockState,
       menuOf,
       canReply,
@@ -1106,6 +1156,8 @@ export function Conversation({
       openProfile,
       mentionedIn: kit.mentionedIn,
       forwardOf: kit.forwardOf,
+      flair: kit.flair,
+      density: kit.density,
       isMember,
       canManage,
       canReply: canReplyInThread,
@@ -1115,7 +1167,8 @@ export function Conversation({
       toggleSaved,
       react,
       unreact,
-      edit: (id, text, root, picks) => editRow(id, text, root, picks),
+      edit: (id, text, root, picks, roles) =>
+        editRow(id, text, root, picks, roles),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
       copy: copyWords,
@@ -1144,6 +1197,8 @@ export function Conversation({
       openProfile,
       kit.mentionedIn,
       kit.forwardOf,
+      kit.flair,
+      kit.density,
       isMember,
       canManage,
       canReplyInThread,
@@ -1228,6 +1283,8 @@ export function Conversation({
         rootId={side.rootId}
         heldRoot={byId.get(side.rootId) ?? null}
         tools={threadTools}
+        seek={threadSeek}
+        onSought={threadSought}
         onClose={closeThread}
         back={backToConversation}
       />
@@ -1251,6 +1308,16 @@ export function Conversation({
         name={title}
         direct={direct}
         onOpen={openHit}
+        onClose={() => setAsked(null)}
+        back={backToConversation}
+      />
+    ) : side?.kind === "saved" ? (
+      <SavedPane onClose={() => setAsked(null)} back={backToConversation} />
+    ) : side?.kind === "threads" ? (
+      <ThreadsPane onClose={() => setAsked(null)} back={backToConversation} />
+    ) : side?.kind === "links" ? (
+      <LinksPane
+        channelId={channelId}
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
@@ -1318,8 +1385,15 @@ export function Conversation({
       <DetailsPane
         channel={channel}
         canManage={canManage}
+        canLockDisplay={canSetChannelDisplayLock(
+          channel,
+          viewerId,
+          permissions,
+        )}
+        canSetBackground={canSetChannelBackground(channel, permissions)}
         onSeeMembers={showMembers}
         onSeePinned={() => setAsked("pinned")}
+        onSeeList={setAsked}
         onClose={() => setAsked(null)}
         back={backToConversation}
       />
@@ -1523,6 +1597,8 @@ export function Conversation({
                         side?.kind === "pinned" ? undefined : ask("pinned"),
                       notify: notify.pick,
                       pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+                      saved: () => ask("saved"),
+                      threads: () => ask("threads"),
                       leave: () => setLeaving(true),
                     },
                   })}
@@ -1538,62 +1614,81 @@ export function Conversation({
           }
         />
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
-        {chat.loadError && chat.messages.length === 0 ? (
-          <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
-            <ErrorCard
-              title={CHANNEL_VIEW_WORDS.failed}
-              error={chat.loadError}
-              onRetry={() =>
-                void queryClient.refetchQueries({
-                  queryKey: chatMessagesKey(channelId),
-                })
-              }
-            />
-          </div>
-        ) : (chat.isLoading && chat.messages.length === 0) ||
-          (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
-          <ConversationSkeleton />
-        ) : rows.length === 0 && thread.heldCount === 0 ? (
-          <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
-            <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
-          </div>
-        ) : (
-          <Timeline
-            channelId={channelId}
-            name={title}
-            rows={rows}
-            heldCount={thread.heldCount}
-            kit={kit}
-            byId={byId}
-            receipt={receipt}
-            albumOffer={albumOffer}
-            addingAgendaId={addingFrom}
-            mark={mark}
-            onMarkRead={markRead}
-            hasOlder={chat.hasOlder}
-            // A window whose read messages were all deleted since still holds
-            // the cursor: the "New" line never pages history for it (today's
-            // guard). Scrolling up still pages on.
-            olderMayHoldCursor={
-              chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-            }
-            isLoadingOlder={chat.isLoadingOlder}
-            olderError={Boolean(chat.olderError)}
-            loadOlder={() => void chat.loadOlder()}
-            landing={jumping.landing}
-            jumping={jumping.active}
-            movedIn={movedIn}
-            askPost={channelAsk ? askPostStage : null}
-            footer={
-              <p
-                aria-live="polite"
-                className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
-              >
-                {typing ? <EmojiText text={typing} /> : null}
-              </p>
-            }
-          />
-        )}
+        <ImportantLine
+          strip={important}
+          hidden={jumping.notice !== null}
+          nameFor={nameFor}
+          onJump={(messageId) => {
+            important.markSeen([messageId]);
+            goTo(messageId);
+          }}
+        />
+        {/* The channel's background behind its messages (#3973); the
+            stage above it is positioned, so it paints over the background. */}
+        <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+          <ChatBackground background={background} />
+          <OverBackgroundContext.Provider value={background !== null}>
+            <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+              {chat.loadError && chat.messages.length === 0 ? (
+                <div className="fr:flex fr:flex-1 fr:items-center fr:justify-center fr:px-pane-pad">
+                  <ErrorCard
+                    title={CHANNEL_VIEW_WORDS.failed}
+                    error={chat.loadError}
+                    onRetry={() =>
+                      void queryClient.refetchQueries({
+                        queryKey: chatMessagesKey(channelId),
+                      })
+                    }
+                  />
+                </div>
+              ) : (chat.isLoading && chat.messages.length === 0) ||
+                (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
+                <ConversationSkeleton />
+              ) : rows.length === 0 && thread.heldCount === 0 ? (
+                <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
+                  <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
+                </div>
+              ) : (
+                <Timeline
+                  channelId={channelId}
+                  name={title}
+                  rows={rows}
+                  heldCount={thread.heldCount}
+                  kit={kit}
+                  byId={byId}
+                  receipt={receipt}
+                  albumOffer={albumOffer}
+                  addingAgendaId={addingFrom}
+                  mark={mark}
+                  onMarkRead={markRead}
+                  hasOlder={chat.hasOlder}
+                  // A window whose read messages were all deleted since still holds
+                  // the cursor: the "New" line never pages history for it (today's
+                  // guard). Scrolling up still pages on.
+                  olderMayHoldCursor={
+                    chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+                  }
+                  isLoadingOlder={chat.isLoadingOlder}
+                  olderError={Boolean(chat.olderError)}
+                  loadOlder={() => void chat.loadOlder()}
+                  landing={jumping.landing}
+                  jumping={jumping.active}
+                  movedIn={movedIn}
+                  askPost={channelAsk ? askPostStage : null}
+                  footer={
+                    <p
+                      aria-live="polite"
+                      className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
+                    >
+                      {typing ? <EmojiText text={typing} /> : null}
+                    </p>
+                  }
+                />
+              )}
+            </div>
+          </OverBackgroundContext.Provider>
+        </div>
+        {isAuditLog ? null : <ScheduledLine channelId={channelId} />}
         {canPost ? (
           <Composer
             placeholder={
@@ -1610,12 +1705,12 @@ export function Conversation({
             ask={composerAsk}
             askPost={askPost}
             onTyping={chat.emitTyping}
-            onSend={(text, attachments, mentionPicks) => {
+            onSend={(text, attachments, mentionPicks, rolePicks) => {
               const replyToId =
                 target?.kind === "reply" ? target.messageId : undefined;
               setTarget(null);
               void chat
-                .send(text, { replyToId, attachments, mentionPicks })
+                .send(text, { replyToId, attachments, mentionPicks, rolePicks })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
             uploadTo={channelId}
@@ -1629,8 +1724,8 @@ export function Conversation({
                 .sendGif(gif, { replyToId })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
-            onSaveEdit={(messageId, text, mentionPicks) =>
-              chat.edit(messageId, text, null, mentionPicks)
+            onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
+              chat.edit(messageId, text, null, mentionPicks, rolePicks)
             }
             // A failure rejects: the composer keeps what waits and the
             // note, and says why under the field. The strip going is all a
@@ -1655,6 +1750,7 @@ export function Conversation({
             mentions={mentions}
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
+            sendLater={sendLater}
           />
         ) : (
           <ComposerClosed
@@ -1679,47 +1775,6 @@ function albumAddress(albumId: string): string {
 
 /** How many faces stand before a group conversation's name (R15Messages). */
 const GROUP_FACES_SHOWN = 3;
-
-/**
- * What a jump that hasn't landed says, floating over the top of the
- * messages so nothing moves (P4.2): that it is looking, or why it couldn't
- * get there. The live region is always there and only its words change,
- * because a region added with its words already in it isn't announced.
- */
-function JumpLine({
-  notice,
-  onDismiss,
-}: {
-  notice: JumpNotice | null;
-  onDismiss: () => void;
-}) {
-  return (
-    <div className="fr:relative fr:z-sticky">
-      <div
-        role="status"
-        aria-live="polite"
-        // Only the notice itself takes the pointer: the row under the rest
-        // of this strip stays pressable.
-        className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad"
-      >
-        {notice ? (
-          <div className="fr:pointer-events-auto fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:py-1 fr:pr-1 fr:pl-3.5 fr:shadow-bar">
-            <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
-              {notice.line}
-            </p>
-            <IconButton
-              size="small"
-              label={CONTROL_WORDS.dismiss}
-              onClick={onDismiss}
-            >
-              <X aria-hidden="true" />
-            </IconButton>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 /** Copies a message's link: it opens the conversation at that message. */
 function copyLink(channelId: string, messageId: string) {
