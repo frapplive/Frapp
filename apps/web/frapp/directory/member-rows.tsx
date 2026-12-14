@@ -9,6 +9,7 @@ import {
 import { directoryRowMarks } from "@repo/hooks/directory-views";
 import { lit } from "../chat/search-pane";
 import { Face } from "../ui/face";
+import { ContextMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -28,6 +29,10 @@ const OUTCOME_CLASSES = {
  * a ranking the place leads, drawn once for a shared place, and the total
  * ends the row; the viewer's own row is marked. In the give-a-role mode each
  * row has its box, and the answer for that member once a role was given.
+ *
+ * `menuOf` is a row's right-click menu (#7898 row 7, `useDirectoryRowMenu`):
+ * a shortcut to what the member's page offers, so it has no "..." of its
+ * own.
  */
 export function MemberRows({
   rows,
@@ -36,6 +41,7 @@ export function MemberRows({
   ranked = false,
   words = [],
   mode,
+  menuOf,
 }: {
   rows: readonly DirectoryRow[];
   openId: string | null;
@@ -43,21 +49,39 @@ export function MemberRows({
   ranked?: boolean;
   words?: readonly string[];
   mode?: GiveRoleMode;
+  menuOf?: (row: DirectoryRow) => MenuEntry[];
 }) {
   return (
     <Group aria-label={WORDS.title}>
-      {rows.map((row, index) => (
-        <MemberRow
-          key={row.member.user_id}
-          row={row}
-          previousRank={rows[index - 1]?.rank ?? null}
-          openId={openId}
-          onOpen={onOpen}
-          ranked={ranked}
-          words={words}
-          mode={mode}
-        />
-      ))}
+      {rows.map((row, index) => {
+        const line = (
+          <MemberRow
+            key={row.member.user_id}
+            row={row}
+            previousRank={rows[index - 1]?.rank ?? null}
+            openId={openId}
+            onOpen={onOpen}
+            ranked={ranked}
+            words={words}
+            mode={mode}
+          />
+        );
+        const entries = menuOf && !mode ? menuOf(row) : [];
+        if (entries.length === 0) return line;
+        // The rule between rows moves to the wrapper the menu needs, so each
+        // row still draws one line above it.
+        return (
+          <ContextMenu
+            key={row.member.user_id}
+            entries={entries}
+            label={WORDS.memberActions(row.name)}
+          >
+            <div className="fr:border-t fr:border-line fr:first:border-t-0">
+              {line}
+            </div>
+          </ContextMenu>
+        );
+      })}
     </Group>
   );
 }

@@ -32,10 +32,44 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   memberPoints: undefined as unknown,
   adjust: vi.fn(),
+  setRoles: vi.fn(),
+  // The fresh read a take makes first (`useTakeRole`).
+  get: vi.fn(),
+  tasksModule: true,
+  /** Each read of the blocked-from-extensions list, by whether it runs. */
+  blockedRead: vi.fn(),
+  restore: vi.fn(),
+  blockedFromExtensions: [] as { user_id: string }[],
+  presenceLine: null as string | null,
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
+}));
+vi.mock("../chat/chapter-modules", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../chat/chapter-modules")>()),
+  useChapterModules: () => ({
+    status: "ready",
+    isEnabled: (key: string) => key !== "tasks" || state.tasksModule,
+    retry: vi.fn(),
+  }),
+}));
+// Their presence and custom status, as chat's members list reads them.
+vi.mock("@/lib/providers/chapter-presence-provider", () => ({
+  useChapterPresenceContext: () => ({
+    isReady: true,
+    statusOf: () => "idle",
+    lineOf: () => state.presenceLine,
+  }),
+}));
+// Restore extension requests (#6096), for whoever manages tasks.
+vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
+  useBlockedFromExtensions: (options: { enabled?: boolean }) => {
+    state.blockedRead(options.enabled === true);
+    return { data: options.enabled ? state.blockedFromExtensions : undefined };
+  },
+  useRestoreTaskExtensions: () => ({ mutate: state.restore, isPending: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -103,7 +137,14 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     isError: state.memberError,
   }),
   useCorrectMemberProfile: () => ({ mutate: state.correct, isPending: false }),
-  useGiveRole: () => ({ mutate: state.give, isPending: false }),
+  // Give role's sheet calls `mutate`; the Roles list's tick, `mutateAsync`.
+  useGiveRole: () => ({
+    mutate: state.give,
+    mutateAsync: state.give,
+    isPending: false,
+  }),
+  // The Roles list's take (`useTakeRole`).
+  useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
   // The members Adjust can pick from.
   useMembers: () => ({ data: [state.member].filter(Boolean) }),
@@ -139,6 +180,8 @@ const COLE = {
   birthday_day: 4,
   phone: "+15185550142",
   email: "cole.hartman@example.edu",
+  pronouns: "he/him",
+  bio: "Runs the spring rush table.",
 };
 
 function dir(overrides: Record<string, unknown> = {}) {
@@ -150,6 +193,8 @@ function dir(overrides: Record<string, unknown> = {}) {
     viewerId: "22222222-2222-4222-8222-222222222222",
     chapterName: "Northfield",
     classWord: "Pledge class",
+    orderWord: "Bond number",
+    pointWords: { point: "point", points: "points", Point: "Point", Points: "Points" },
     classNameOf: (id: string | null) => (id === "c1" ? "Fall 2024" : null),
     placeOf: () => 7,
     counts: { actives: 47, alumni: 212, invited: 0 },
@@ -158,6 +203,7 @@ function dir(overrides: Record<string, unknown> = {}) {
     roles,
     givableRoles: [],
     givableRolesFor: () => [],
+    takeableRolesFor: () => [],
     invited: { status: "ready", waiting: [], recent: [] },
     reachOf: () => undefined,
     titleOf: () => "Recruitment Chair",
@@ -179,7 +225,9 @@ function dir(overrides: Record<string, unknown> = {}) {
 function withClient(node: ReactNode) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <FrappClientProvider client={{} as never}>{node}</FrappClientProvider>
+      <FrappClientProvider client={{ GET: state.get } as never}>
+        {node}
+      </FrappClientProvider>
     </QueryClientProvider>
   );
 }
@@ -205,11 +253,15 @@ beforeEach(() => {
   state.blockIds = new Set();
   state.permissions = [];
   state.memberPoints = undefined;
+  state.blockedFromExtensions = [];
+  state.presenceLine = null;
+  state.tasksModule = true;
+  state.setRoles.mockResolvedValue({});
 });
 afterEach(cleanup);
 
 describe("MemberPane", () => {
-  it("reads like a contact: Message, Call and Text, facts, roles, points", () => {
+  it("reads like a contact: Message, Call and Text, bio, facts, roles, points", () => {
     open();
     expect(
       screen.getByRole("heading", { level: 2, name: "Cole Hartman" }),
@@ -224,8 +276,18 @@ describe("MemberPane", () => {
       "href",
       "sms:+15185550142",
     );
-    expect(screen.getByText("Fall 2024, number 7")).toBeInTheDocument();
+    // Each fact a short line of its own (#7898 rows 4 and 14): the order
+    // place in the chapter's word, pronouns, and when they joined.
+    const facts = screen.getByRole("list", { name: "Cole Hartman" });
+    expect(facts).toHaveTextContent("Pledge classFall 2024");
+    expect(facts).toHaveTextContent("Bond number7");
+    expect(facts).toHaveTextContent("Pronounshe/him");
+    expect(facts).toHaveTextContent("Member sinceSeptember 2025");
+    expect(screen.queryByText(/number 7/)).toBeNull();
     expect(screen.getByText("March 4")).toBeInTheDocument();
+    expect(
+      screen.getByText("Runs the spring rush table."),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Copy email" }),
     ).toBeInTheDocument();
@@ -236,7 +298,40 @@ describe("MemberPane", () => {
     expect(screen.getByText("Role rec")).toBeInTheDocument();
     expect(screen.queryByText("Role a")).toBeNull();
     expect(screen.getByRole("button", { name: "3 more" })).toBeInTheDocument();
-    expect(screen.getByText("212 · 3rd of 47")).toBeInTheDocument();
+    // Points is the total; the place is its hover word, never "212 · 3rd".
+    const points = screen.getByRole("list", { name: "Points" });
+    expect(points).toHaveTextContent("Points212, 3rd of 47");
+    expect(screen.queryByText(/212 ·/)).toBeNull();
+  });
+
+  it("shows their presence on their face and their custom status under the name", () => {
+    state.presenceLine = "At practice till 6";
+    open();
+    expect(screen.getByText("At practice till 6")).toBeInTheDocument();
+    // The face says they are away (presence reads "idle"), as chat's faces do.
+    expect(
+      screen.getByRole("img", { name: "Cole Hartman, Idle" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the chapter's More details they may see, and no section without any", () => {
+    state.member = {
+      ...COLE,
+      custom_fields: [
+        { field_id: "f1", label: "T-shirt size", type: "select", value: "L" },
+        { field_id: "f2", label: "Allergies", type: "text", value: "  " },
+        { field_id: "f3", label: "Drives", type: "boolean", value: "true" },
+      ],
+    };
+    open();
+    const details = screen.getByRole("list", { name: "More details" });
+    expect(details).toHaveTextContent("T-shirt sizeL");
+    expect(details).toHaveTextContent("DrivesYes");
+    expect(details).not.toHaveTextContent("Allergies");
+    cleanup();
+    state.member = { ...COLE };
+    open();
+    expect(screen.queryByRole("list", { name: "More details" })).toBeNull();
   });
 
   it("shows a member holding 14 roles as three, then 11 more (3D7 scale)", async () => {
@@ -318,14 +413,195 @@ describe("MemberPane", () => {
     expect(screen.getByText("No base role yet")).toBeInTheDocument();
   });
 
-  it("gives a member no officer actions: only Block", async () => {
+  it("gives a member no officer actions: Message and Copy, then Block (#7898 row 6)", async () => {
     open();
     await userEvent.click(
       screen.getByRole("button", { name: "More for Cole Hartman" }),
     );
     expect(
       screen.getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Block Cole Hartman"]);
+    ).toEqual(["Message", "Copy phone number", "Block Cole Hartman"]);
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("orders an exec's \"...\" as the shared model does, with Adjust in it and not on the page", async () => {
+    state.permissions = ["points:view_all", "points:adjust", "roles:manage"];
+    state.member = {
+      ...COLE,
+      viewer_can_edit_profile: true,
+      viewer_can_remove: true,
+      viewer_can_timeout: true,
+      viewer_can_mute: true,
+    };
+    const roles = [{ id: "rec", name: "Recruitment Chair" }];
+    open({
+      can: { invite: true, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => roles,
+    });
+    expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual([
+      "Roles",
+      "Adjust points",
+      "Edit name and year",
+      "Time out",
+      "Mute in all channels",
+      "Block Cole Hartman",
+      "Remove from Northfield",
+    ]);
+  });
+
+  it("gives a committee chair who holds only roles:manage Roles, then Block", async () => {
+    open({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => [{ id: "rec", name: "Role rec" }],
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Roles", "Block Cole Hartman"]);
+  });
+
+  it("Roles gives and takes, one press each, and locks what the viewer can't change", async () => {
+    const roles = [
+      { id: "rec", name: "Recruitment Chair" },
+      { id: "soc", name: "Social Chair" },
+      { id: "pres", name: "President" },
+    ];
+    state.member = { ...COLE, role_ids: ["rec", "pres"] };
+    open({
+      roles,
+      heldRolesOf: (ids: string[]) => roles.filter((r) => ids.includes(r.id)),
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => roles.slice(0, 2),
+      takeableRolesFor: () => roles.slice(0, 2),
+    });
+    state.give.mockResolvedValue([
+      { member_id: "m-cole", outcome: "given", message: "Given" },
+    ]);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Roles" }));
+    const dialog = screen.getByRole("dialog", { name: "Roles" });
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Recruitment Chair" }),
+    ).toBeChecked();
+    expect(
+      within(dialog).getByRole("checkbox", { name: "Social Chair" }),
+    ).not.toBeChecked();
+    // Held but out of reach: a lock with its word, no box.
+    expect(
+      within(dialog).queryByRole("checkbox", { name: "President" }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByRole("button", {
+        name: "You can't change this role",
+      }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: "Social Chair" }),
+    );
+    // A give adds the one role on the server, never a whole list.
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "soc",
+      member_ids: ["m-cole"],
+    });
+    expect(state.setRoles).not.toHaveBeenCalled();
+    // A take reads them again and sends that list less the role, so "cab"
+    // (given elsewhere, not in the pane's copy) is kept.
+    state.get.mockResolvedValue({
+      data: { role_ids: ["rec", "pres", "soc", "cab"] },
+      error: undefined,
+    });
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: "Recruitment Chair" }),
+    );
+    expect(state.get).toHaveBeenCalledWith("/v1/members/by-user/{userId}", {
+      params: { path: { userId: COLE.user_id } },
+    });
+    expect(state.setRoles).toHaveBeenLastCalledWith({
+      id: "m-cole",
+      role_ids: ["pres", "soc", "cab"],
+    });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog", { name: "Roles" })).toBeNull();
+  });
+
+  it("opens Roles from Add role beside No base role yet", async () => {
+    const roles = [
+      { id: "rec", name: "Recruitment Chair" },
+      { id: "act", name: "Actives", system_key: "MEMBER" },
+    ];
+    state.member = { ...COLE, role_ids: ["rec"] };
+    open({
+      roles,
+      heldRolesOf: (ids: string[]) => roles.filter((r) => ids.includes(r.id)),
+      can: { invite: true, giveRole: true, seesPhoneReach: false },
+      givableRolesFor: () => roles,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Add role" }));
+    expect(screen.getByRole("dialog", { name: "Roles" })).toBeInTheDocument();
+  });
+
+  it("restores extension requests from \"...\" for whoever manages tasks", async () => {
+    state.permissions = ["tasks:manage"];
+    state.blockedFromExtensions = [{ user_id: COLE.user_id }];
+    state.restore.mockImplementation(
+      (_id: string, { onSuccess }: { onSuccess: () => void }) => onSuccess(),
+    );
+    open();
+    // Blocked from asking: a yellow clock beside their name.
+    expect(
+      screen.getByRole("button", { name: /^Can't ask for more time/ }),
+    ).toHaveAttribute("data-status", "waiting");
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Restore extension requests" }),
+    );
+    expect(state.restore).toHaveBeenCalledWith(COLE.user_id, expect.anything());
+    expect(state.toast).toHaveBeenCalledWith({
+      line: "Extension requests restored",
+    });
+  });
+
+  it("offers no Restore extension requests, and reads no blocked list, to a viewer without tasks:manage", async () => {
+    state.blockedFromExtensions = [{ user_id: COLE.user_id }];
+    open();
+    // The blocked list isn't read, so no clock beside their name either.
+    expect(state.blockedRead).toHaveBeenCalled();
+    expect(state.blockedRead).not.toHaveBeenCalledWith(true);
+    expect(
+      screen.queryByRole("button", { name: /^Can't ask for more time/ }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Restore extension requests" }),
+    ).toBeNull();
+  });
+
+  it("offers no Restore extension requests in a chapter with tasks off", async () => {
+    state.permissions = ["tasks:manage"];
+    state.tasksModule = false;
+    state.blockedFromExtensions = [{ user_id: COLE.user_id }];
+    open();
+    expect(state.blockedRead).not.toHaveBeenCalledWith(true);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Restore extension requests" }),
+    ).toBeNull();
   });
 
   it("offers nothing behind \"...\" on your own page", () => {
@@ -466,11 +742,17 @@ describe("MemberPane", () => {
       });
       state.blockIds = new Set([COLE.user_id]);
       open();
-      expect(screen.getByText(/^Timed out until .* · Spam$/)).toBeInTheDocument();
-      expect(screen.getByText("Muted in all channels")).toBeInTheDocument();
+      // Symbols beside the name, their word on hover (#7898 row 14).
       expect(
-        screen.getByText("Muted in #general · Off topic"),
+        screen.getByRole("button", { name: /^Timed out until .*\. Spam$/ }),
+      ).toHaveAttribute("data-status", "waiting");
+      expect(
+        screen.getByRole("button", { name: "Muted in all channels" }),
+      ).toHaveAttribute("data-status", "absent");
+      expect(
+        screen.getByRole("button", { name: "Muted in #general. Off topic" }),
       ).toBeInTheDocument();
+      expect(screen.queryByText(/^Timed out until/)).toBeNull();
       // Muted everywhere already: no Mute in all channels. Blocked: Unblock.
       expect(await menu()).toEqual([
         "Lift timeout",
@@ -655,14 +937,24 @@ describe("MemberPane", () => {
       state.memberPoints = LEDGER;
       open();
       expect(screen.queryByRole("list", { name: "History" })).toBeNull();
-      expect(screen.getByText("212 · 3rd of 47")).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Points" })).toHaveTextContent(
+        "212, 3rd of 47",
+      );
     });
 
-    it("opens Adjust on them for an officer who may adjust", async () => {
+    it("opens Adjust on them from \"...\" for an officer who may adjust", async () => {
       state.permissions = ["points:view_all", "points:adjust"];
       state.memberPoints = LEDGER;
       open();
-      await userEvent.click(screen.getByRole("button", { name: /^Adjust/ }));
+      // The history keeps its lines; Adjust is no button on the page.
+      expect(screen.getByRole("list", { name: "History" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /^Adjust/ })).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Cole Hartman" }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Adjust points" }),
+      );
       // Named in its title, as from today's card: no one to pick.
       const dialog = screen.getByRole("dialog", {
         name: "Adjust Cole Hartman's points",

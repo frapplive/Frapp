@@ -522,6 +522,30 @@ export function useDirectory(input: {
     });
   };
 
+  /**
+   * The roles the viewer may take from this member (#7898 row 1): the ones
+   * they could give by rank, but not the permission check, which the API
+   * applies only to giving (`member.service.ts`), never to taking away.
+   * Never a locked role or the Everyone role.
+   */
+  const takeableRolesFor = (member: {
+    userId: string;
+    roleIds: readonly string[];
+  }): ChapterRole[] => {
+    if (!canGiveRole) return [];
+    if (!rankReach.known) {
+      return roles.filter((role) => !role.everyone && !role.locked);
+    }
+    if (!rankReach.wildcard && !Number.isFinite(rankReach.rank)) return [];
+    const standing = memberStanding(rankReach, member, tieredRoles, tierRows);
+    const tieredById = new Map(tieredRoles.map((role) => [role.id, role]));
+    return roles.filter((role) => {
+      if (role.everyone || role.locked) return false;
+      const tiered = tieredById.get(role.id);
+      return !tiered || assignsRole(rankReach, tiered, tierRows, standing);
+    });
+  };
+
   const invited = invitedRead.data;
   return {
     status: membersRead.data
@@ -639,6 +663,7 @@ export function useDirectory(input: {
     roles,
     givableRoles,
     givableRolesFor,
+    takeableRolesFor,
     sort,
     sortOptions,
     /** The chapter's word for points (#7551). */
