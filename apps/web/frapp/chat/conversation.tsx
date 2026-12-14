@@ -64,6 +64,8 @@ import {
   useBookmarkMessage,
   useChannelMembers,
   reminderSetDescription,
+  useChannels,
+  useChapterRoster,
   useMemberDisplayNames,
   useMyPermissions,
   useSetChannelAlbum,
@@ -173,14 +175,24 @@ import {
   closablePoll,
   type ClosingCard,
 } from "./close-poll-dialog";
-import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
+import {
+  Composer,
+  ComposerClosed,
+  type ComposerCreate,
+  type ComposerSlash,
+} from "./composer";
 import { ScheduledLine } from "./scheduled";
 import {
   useChannelAsk,
   useChannelAskStore,
   useDismissChannelTurn,
 } from "../ask/ask-in-channel";
-import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
+import { keepCreateDraft, useKeptCreateKinds } from "@repo/hooks/create-drafts";
+import { announcementsChannelOf } from "@repo/hooks/chapter-chat-model";
+import type { DispatchResult } from "@repo/chat-core/dispatch";
+import { rosterResolver } from "@repo/chat-core/match-member";
+import { slashRunOutcome } from "@repo/chat-core/slash-step";
+import * as Sentry from "@sentry/nextjs";
 import { CreatePane } from "./create-pane";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
@@ -351,6 +363,8 @@ export function Conversation({
     | { schedule: FindTimeSchedule }
     | null
   >(null);
+  // Bumped when a typed command fills a form, so the form opens on it.
+  const [seeded, setSeeded] = useState(0);
   const asked = typeof asking === "string" ? asking : null;
   const person =
     typeof asking === "object" && asking && "person" in asking
@@ -968,9 +982,73 @@ export function Conversation({
       roleRetryHint: "",
     },
     drafts: keptKinds,
-    onOpen: (kind) => {
+    onOpen: (kind, seed) => {
+      // A typed command's details fill the form (#7873), as today's chat
+      // fills it: kept as the form's draft, and the form opened afresh.
+      if (seed !== undefined) {
+        keepCreateDraft(viewerId, channelId, kind, seed);
+        setSeeded((count) => count + 1);
+      }
       if (side?.kind === "thread") closeThread();
       setAsked(kind);
+    },
+  };
+
+  // Slash commands (#7873): run as today's web chat runs them, through the
+  // same dispatch, `/announce` into the chapter's announcements channel and
+  // `@member` read against the roster.
+  const channelsRead = useChannels();
+  const announcements = useMemo(
+    () =>
+      Array.isArray(channelsRead.data)
+        ? announcementsChannelOf(
+            channelsRead.data as {
+              id: string;
+              name: string;
+              type: string;
+              is_read_only?: boolean | null;
+              can_post?: boolean | null;
+            }[],
+          )
+        : undefined,
+    [channelsRead.data],
+  );
+  const roster = useChapterRoster();
+  const resolveMember = useMemo(
+    () => rosterResolver(roster.data),
+    [roster.data],
+  );
+  const { dispatchSlash } = chat;
+  const slash: ComposerSlash = {
+    gate: {
+      offline: isOffline,
+      moduleStatus: modules.status,
+      isModuleEnabled: modules.isEnabled,
+      canAnnounce: announcements?.can_post !== false,
+      permissions,
+    },
+    resolveMember,
+    run: async (command, args) => {
+      let result: DispatchResult;
+      try {
+        result = await dispatchSlash(
+          command,
+          args,
+          announcements?.id ?? null,
+          resolveMember,
+        );
+      } catch (error) {
+        // `/poll` and `/announce` reject when the outbox refuses the row:
+        // nothing went, so it reads as not run, and is reported.
+        Sentry.captureException(error, {
+          tags: { slash_command: command.name },
+        });
+        result = { ok: false };
+      }
+      const outcome = slashRunOutcome(result, command);
+      if (outcome.failure !== null) return outcome.failure;
+      if (outcome.lasting) toast({ line: outcome.lasting, lasting: true });
+      return null;
     },
   };
 
@@ -1345,7 +1423,7 @@ export function Conversation({
       side?.kind === "event" ||
       side?.kind === "task" ? (
       <CreatePane
-        key={`${channelId}:${side.kind}`}
+        key={`${channelId}:${side.kind}:${seeded}`}
         kind={side.kind}
         channelId={channelId}
         viewerId={viewerId}
@@ -1738,6 +1816,7 @@ export function Conversation({
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
             sendLater={sendLater}
+            slash={slash}
           />
         ) : (
           <ComposerClosed

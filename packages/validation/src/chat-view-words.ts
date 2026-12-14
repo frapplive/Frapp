@@ -313,6 +313,43 @@ export function showAllLabel(count: number): string {
 }
 
 /** The composer (R6Composer, R15Messages). */
+/**
+ * The new chat's slash commands (#7873): the `/` list over the box, and the
+ * lines over it when a typed command can't run, each naming the command.
+ * Short, as every line over the box is: the words stay in the box, so none
+ * says so.
+ */
+export const SLASH_WORDS = {
+  /** The `/` list's name for a screen reader. */
+  list: "Commands",
+  /** A command the new chat doesn't run (recruitment's, while it waits). */
+  notHere: (token: string) => `/${token} isn't in the new chat yet`,
+  /** A command typed where it can't run: a thread, a forward's note. */
+  cantRunHere: (token: string) => `/${token} runs in a channel's own box`,
+  /** Offline, for a command that doesn't queue as a message does. */
+  needsConnection: (token: string) => `/${token} needs a connection`,
+  /** The chapter's modules haven't answered yet. */
+  checking: (token: string) =>
+    `Still checking if /${token} is on. Try again in a moment.`,
+  /** The chapter's modules didn't load. */
+  couldntCheck: (token: string) =>
+    `Couldn't check if /${token} is on. Try again in a moment.`,
+  off: (token: string) => `/${token} is turned off for your chapter`,
+  offBeta: (token: string) => `/${token} is off during the beta`,
+  cantAnnounce: "You can't post announcements",
+  noFiles: (token: string) => `/${token} can't carry files. Remove them first.`,
+  noReply: (token: string) =>
+    `/${token} can't be a reply. Close the reply first.`,
+  /** A command with nothing after it that has no form to open. */
+  writeAs: (token: string, usage: string) => `Write it as /${token} ${usage}`,
+  /** A role that can't make the thing a form would open for. */
+  cantMake: (token: string) => `Your role can't use /${token}`,
+  didntRun: (token: string) => `/${token} didn't run. Try again.`,
+  /** The answer was lost, so it may or may not have run. */
+  unconfirmed: (token: string) =>
+    `Couldn't confirm /${token} ran. Check before you send it again.`,
+} as const;
+
 export const COMPOSER_WORDS = {
   /** The phone's camera beside the mic while nothing is written (#6503). */
   takePhoto: "Take a photo",
@@ -344,13 +381,6 @@ export const COMPOSER_WORDS = {
     "You're offline. You can forward this once you're back online.",
   /** Said in place of the field where the member can't post (R15Messages). */
   readOnly: (name: string) => `Only some roles post in # ${name}`,
-  /**
-   * A slash command, held: the new chat can't run one yet (#6450), and the
-   * channel would see the words as a message. A question for Frapp is asked
-   * (#7370).
-   */
-  notHereYet:
-    "Commands aren't in the new chat yet. Turn the preview off to send this.",
   /** The plus at the field's start, and its menu (R6Composer). */
   add: "Add to the message",
   photo: "Photo",

@@ -61,6 +61,7 @@ import {
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
   CREATE_CARD_WORDS,
+  SLASH_WORDS,
   MESSAGE_MENU_WORDS,
   MINUTES_CARD_WORDS,
   MORE_PANE_WORDS,
@@ -77,7 +78,10 @@ import {
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
-import type { ComposerCreate } from "./composer";
+import type { ComposerCreate, ComposerSlash } from "./composer";
+import type { DispatchResult } from "@repo/chat-core/dispatch";
+import { getSlashCommand } from "@repo/chat-core/integrations";
+import { emptyPollDraft } from "@repo/chat-core/poll-draft";
 import { Conversation } from "./conversation";
 import { OpenChannelProvider, useOpenChannel } from "../shell/open-channel";
 import { stageFirstMessage } from "@repo/chat-core/first-message";
@@ -207,6 +211,8 @@ const page = vi.hoisted(() => ({
   toggleGif: vi.fn(),
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
+  dispatchSlash: vi.fn(async (): Promise<DispatchResult> => ({ ok: true })),
+  channels: [] as unknown[],
   timeline: null as null | {
     heldCount?: number;
     landing: unknown;
@@ -369,7 +375,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     page.houseAsked.push(options?.enabled !== false);
     return { data: options?.enabled === false ? undefined : page.house };
   },
-  useChannels: () => ({ data: [] }),
+  useChannels: () => ({ data: page.channels }),
   useCategories: () => ({ data: [] }),
   useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
   useChapterRoster: () => ({ data: page.roster }),
@@ -496,6 +502,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     flag: page.flag,
     removePreview: page.removePreview,
     sendPoll: page.sendPoll,
+    dispatchSlash: page.dispatchSlash,
     postEvent: vi.fn(async () => ({ ok: true })),
     postTask: vi.fn(async () => ({ ok: true })),
   }),
@@ -809,6 +816,10 @@ beforeEach(() => {
   page.act = vi.fn(async () => undefined);
   page.timeline = null;
   page.composer = null;
+  page.dispatchSlash = vi.fn(async (): Promise<DispatchResult> => ({
+    ok: true,
+  }));
+  page.channels = [];
   page.forward = vi.fn(async () => ({}));
   page.sendMinutes = vi.fn(async () => ({}));
   page.offline = false;
@@ -2129,6 +2140,75 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
         screen.queryByRole("region", { name: CREATE_CARD_WORDS.pollTitle }),
       ).toBeNull(),
     );
+  });
+});
+
+describe("slash commands (#7873)", () => {
+  it("run through today's dispatch, /announce into the announcements channel, and say what was lost", async () => {
+    page.channels = [
+      {
+        id: "ann",
+        name: "announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+        can_post: true,
+      },
+    ];
+    render(<Conversation channel={CHANNEL} />);
+    const slash = page.composer!.slash as ComposerSlash;
+    const announce = getSlashCommand("announce")!;
+    await act(async () => {
+      expect(await slash.run(announce, "Dues are due")).toBeNull();
+    });
+    expect(page.dispatchSlash).toHaveBeenCalledWith(
+      announce,
+      "Dues are due",
+      "ann",
+      expect.any(Function),
+    );
+    // A refusal goes back to the box; a lost answer stays as a toast.
+    page.dispatchSlash.mockResolvedValueOnce({ ok: false, error: "Nope" });
+    await act(async () => {
+      expect(await slash.run(announce, "x")).toBe("Nope");
+    });
+    page.dispatchSlash.mockResolvedValueOnce({ ok: true, unconfirmed: true });
+    await act(async () => {
+      expect(await slash.run(announce, "x")).toBeNull();
+    });
+    expect(page.toast).toHaveBeenLastCalledWith({
+      line: SLASH_WORDS.unconfirmed("announce"),
+      lasting: true,
+    });
+  });
+
+  it("gates /announce on the announcements channel's own word", () => {
+    page.channels = [
+      {
+        id: "ann",
+        name: "announcements",
+        type: "PUBLIC",
+        is_read_only: true,
+        can_post: false,
+      },
+    ];
+    render(<Conversation channel={CHANNEL} />);
+    expect((page.composer!.slash as ComposerSlash).gate.canAnnounce).toBe(
+      false,
+    );
+  });
+
+  it("opens the form filled with what a typed command carried", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    const create = page.composer!.create as ComposerCreate;
+    act(() =>
+      create.onOpen("poll", { ...emptyPollDraft(), question: "Lunch?" }),
+    );
+    const form = await screen.findByRole("region", {
+      name: CREATE_CARD_WORDS.pollTitle,
+    });
+    expect(
+      within(form).getByRole("textbox", { name: CREATE_CARD_WORDS.question }),
+    ).toHaveValue("Lunch?");
   });
 });
 
