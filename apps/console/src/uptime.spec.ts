@@ -91,6 +91,8 @@ describe("the staging API mid-deploy (#7892)", () => {
     expect(judgedServing(split, {})).toBe(false);
     expect(judgedServing(service({ ready: "r", created: "r", traffic: [] }), {})).toBe(false);
     expect(judgedServing({ trafficStatuses: [latest(100)] }, {})).toBe(false);
+    // One share of traffic it can't name makes the whole check down, even beside a named one that is ready.
+    expect(judgedServing({ trafficStatuses: [latest(50), named("old", 50)] }, { old: revision("CONDITION_SUCCEEDED") })).toBe(false);
   });
 
   it("counts a serving read with no answer from Google as neither up nor down, and only a serving one", () => {
@@ -164,6 +166,15 @@ describe("one check", () => {
     expect(await probe(staging, { fetchImpl: answers(503, 200), now: () => NOON, token: async () => "t", wait, clock })).toEqual({ target: "api-staging", at: NOON, up: true, status: 200, ms: 100 });
     expect(waits).toEqual([RETRY_MS]);
     expect(await probe(staging, { fetchImpl: answers(503, 503), now: () => NOON, token: async () => "t", wait })).toMatchObject({ up: false, status: 503 });
+    // No answer at all (a timeout, a refused connection) is asked again too.
+    let tries = 0;
+    const silentOnce = (async () => {
+      tries += 1;
+      if (tries === 1) throw new TypeError("fetch failed");
+      return new Response(JSON.stringify(service({ ready: "r1", created: "r1", traffic: [latest(100)] })), { status: 200 });
+    }) as unknown as typeof fetch;
+    expect(await probe(staging, { fetchImpl: silentOnce, now: () => NOON, token: async () => "t", wait: async () => undefined })).toMatchObject({ up: true, status: 200 });
+    expect(tries).toBe(2);
     // A refusal is an answer: not asked again.
     expect(await probe(staging, { fetchImpl: answers(REFUSED, 200), now: () => NOON, token: async () => "t", wait })).toMatchObject({ up: false, status: REFUSED });
     expect(waits).toEqual([RETRY_MS, RETRY_MS]);
@@ -345,13 +356,15 @@ describe("stored checks", () => {
     const minute = (iso: string) => new Date(iso);
     // As stored before #7892: a deploy's check (status 200, judged down), Google's 503, and a good check.
     await db.query(
-      "insert into console.uptime_checks (target, at, up, ms, status) values ('api-staging', $1, false, 120, 200), ('api-staging', $2, false, 5100, 503), ('api-staging', $3, true, 110, 200), ('api', $1, false, 80, 200)",
-      [minute("2026-12-13T01:30:00.300Z"), minute("2026-12-12T18:05:00Z"), minute("2026-12-13T01:35:00Z")],
+      "insert into console.uptime_checks (target, at, up, ms, status) values ('api-staging', $1, false, 120, 200), ('api-staging', $2, false, 5100, 503), ('api-staging', $3, true, 110, 200), ('api', $1, false, 80, 200), ('api-staging', $4, false, 120, 200), ('api-staging', $5, false, 120, 200)",
+      // The fourth fired a little early for its minute; the fifth is a miss outside any listed minute, and stays one.
+      [minute("2026-12-13T01:30:00.300Z"), minute("2026-12-12T18:05:00Z"), minute("2026-12-13T01:35:00Z"), minute("2026-12-14T02:59:59.800Z"), minute("2026-12-13T05:00:00Z")],
     );
     await db.query(readFileSync(new URL("../migrations/0057_uptime_staging_deploys.sql", import.meta.url), "utf8"));
     const view = await uptimeView(db, new Date("2026-12-14T06:00:00Z"));
     const staging = view.find((row) => row.target.key === "api-staging");
-    expect(staging?.days.find((day) => day.day === "2026-12-13")).toEqual({ day: "2026-12-13", checks: 2, ups: 2 });
+    expect(staging?.days.find((day) => day.day === "2026-12-13")).toEqual({ day: "2026-12-13", checks: 3, ups: 2 });
+    expect(staging?.days.find((day) => day.day === "2026-12-14")).toEqual({ day: "2026-12-14", checks: 1, ups: 1 });
     expect(staging?.days.find((day) => day.day === "2026-12-12")).toEqual({ day: "2026-12-12", checks: 0, ups: 0 });
     // Another target's row at the same minute is not touched.
     expect(view.find((row) => row.target.key === "api")?.days.find((day) => day.day === "2026-12-13")).toEqual({ day: "2026-12-13", checks: 1, ups: 0 });
