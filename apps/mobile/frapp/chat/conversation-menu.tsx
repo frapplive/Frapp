@@ -1,237 +1,90 @@
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import {
+  countsLookUnread,
+  sidebarUnreadCounts,
+  useCategories,
+  useChannelUnreadCounts,
+  useLeaveChannel,
   useNameConversationForm,
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_CONFIRM_BODY,
   HIDE_CONVERSATION_FAILED_TITLE,
-  HIDE_CONVERSATION_LABEL,
   hideConversationConfirmTitle,
-  useLeaveChannel,
-  useNotificationLevel,
-  useSetChannelPinned,
-  useSidebarPinsKnown,
-  useSidebarPreferences,
+  type ChapterCategoryRow,
+  type RowMenuChannel,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import {
-  CONTROL_WORDS,
-  CONVERSATION_MENU_WORDS,
-  SIDE_PANE_WORDS,
-  type ChannelNotificationPick,
-} from "@repo/validation";
+import { CONTROL_WORDS, CONVERSATION_MENU_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
-import { PickerList } from "../ui/picker";
-import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { TABS } from "../shell/places";
-
-/** What a direct conversation's three dots may offer, and what each row does. */
-type ConversationMenuInput = {
-  /** A group is left; a one-to-one is hidden. */
-  group: boolean;
-  /** Already hidden from the member's list: Hide isn't offered again. */
-  hidden: boolean;
-  /** How it notifies you, once that has been read. */
-  notify: {
-    known: boolean;
-    nowLabel: string | null;
-    /** "Muted until 3:40 PM" while a mute for a while runs (#7833). */
-    mutedLabel?: string | null;
-  };
-  /** Pinned to the top of the member's list, `null` until their pins are read. */
-  pinnedToTop: boolean | null;
-  on: {
-    /** A group's first row: asks for its name. */
-    name: () => void;
-    /** Pushes the conversation's pinned messages. */
-    pinned: () => void;
-    /** Opens the sheet of levels. */
-    notify: () => void;
-    pinToTop: (pinned: boolean) => void;
-    /** Asks first: Leave for a group, Hide for a one-to-one. */
-    leave: () => void;
-  };
-};
+import { channelPath, membersPath, TABS } from "../shell/places";
+import { useChannelRowMenus } from "./channel-row-menu";
 
 /**
- * A direct conversation's own menu on the phone, in the order web's
- * `conversationMenu` lists it (R15Messages, "A group conversation"; R6DMs):
- * a group's name ("Name the conversation", #7220, which a one-to-one
- * doesn't have), its pinned messages (#6993), how it notifies you with what
- * that is now,
- * whether it sits at the top of your list, then the way out under a line. A
- * group is left, in red, because nobody can be added back; a one-to-one is
- * only hidden from your own list.
+ * What a direct conversation's Name and Leave (or Hide) rows ask first, for
+ * every menu that offers them (#7899): a conversation's header More, and
+ * its row's long press on Messages. Name opens `NameConversationDialog`;
+ * Leave asks before a group is left (red: nobody can add you back), Hide
+ * before a one-to-one leaves the member's own list. `onLeft` runs once it
+ * has left: a header goes back to Messages, as web's does.
  *
- * Web's next row for a group, People, isn't offered yet: the phone's
- * Members screen lists a channel's readers, and a row that opens nothing is
- * never shown. Notifications opens a sheet of its levels, where web opens a
- * submenu.
+ * The rows themselves are `useChannelRowMenuModel`'s, through
+ * `useChannelRowMenus`: pass `name` and `leave` there.
  */
-function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
-  const { group, notify, on } = input;
-  const rows: MenuEntry[] = [];
-  if (group) {
-    rows.push({
-      label: CONVERSATION_MENU_WORDS.name,
-      icon: "edit",
-      onSelect: on.name,
-    });
-  }
-  rows.push(pinnedRow(on.pinned), {
-    label: SIDE_PANE_WORDS.notifications,
-    icon: "notifications",
-    // A mute for a while says when it ends (#7833); a pick ends it.
-    detail: notify.mutedLabel ?? notify.nowLabel ?? undefined,
-    disabled: !notify.known,
-    onSelect: on.notify,
-  });
-  if (input.pinnedToTop !== null) {
-    const pinned = input.pinnedToTop;
-    rows.push({
-      label: pinned
-        ? CONVERSATION_MENU_WORDS.unpinFromTop
-        : CONVERSATION_MENU_WORDS.pinToTop,
-      // Not the pin: that symbol is a message's.
-      icon: pinned ? "unpinFromTop" : "pinToTop",
-      onSelect: () => on.pinToTop(!pinned),
-    });
-  }
-  if (group) {
-    rows.push("separator", {
-      label: CONVERSATION_MENU_WORDS.leave,
-      icon: "leave",
-      danger: true,
-      onSelect: on.leave,
-    });
-  } else if (!input.hidden) {
-    rows.push("separator", {
-      label: HIDE_CONVERSATION_LABEL,
-      icon: "hide",
-      onSelect: on.leave,
-    });
-  }
-  return rows;
-}
-
-/** The row that pushes a conversation's pinned messages, as web's menu names it. */
-function pinnedRow(onSelect: () => void): MenuEntry {
-  return {
-    label: CONVERSATION_MENU_WORDS.pinnedMessages,
-    icon: "pin",
-    onSelect,
-  };
-}
-
-/**
- * A conversation's menu, wired: its rows for the header's More, and what
- * they open (the sheet of notification levels, the question before it
- * leaves the list) to draw beside the screen. Leaving goes back to
- * Messages, as web's does.
- *
- * A channel's More holds only its pinned messages (#6993): web gives a
- * channel a Pinned symbol of its own, and the phone's header keeps to
- * search and More, as Slack's and Discord's phone headers do (note 107 on
- * #6993). Its details need no row here: the title, with its chevron, opens
- * them at the top of Members (#7038). `null`, while the conversation isn't
- * known, has no rows and nothing to draw.
- */
-export function useConversationMenu(
-  conversation: {
-    id: string;
-    type: string;
-    hidden?: boolean;
-    /** The stored name: a group's own, or `group-dm-…` when it has none. */
-    name?: string;
-    /** As Messages names it: the other person, or the group. */
+export function useConversationActions({
+  titleOf,
+  onLeft,
+}: {
+  /** As Messages names it: the other person, or the group. */
+  titleOf: (channel: RowMenuChannel) => string;
+  onLeft?: () => void;
+}): {
+  name: (channel: RowMenuChannel) => void;
+  leave: (channel: RowMenuChannel) => void;
+  node: ReactNode;
+} {
+  const leaveChannel = useLeaveChannel().mutate;
+  const [naming, setNaming] = useState<RowMenuChannel | null>(null);
+  const [leaving, setLeaving] = useState<{
+    channel: RowMenuChannel;
     title: string;
-    /** A direct conversation, which has the whole menu; a channel has Pinned. */
-    direct: boolean;
-  } | null,
-  onPinned: () => void,
-): { entries: MenuEntry[]; node: React.ReactNode } {
-  // Only a direct conversation reads what its menu's other rows need.
-  const direct = conversation?.direct === true ? conversation : null;
-  const channel = direct ?? { id: "", type: "", title: "", hidden: false };
-  const channelId = channel.id;
-  const group = channel.type === "GROUP_DM";
-  const notify = useNotificationLevel(channelId, () =>
-    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
-  );
-  const { pinnedIds } = useSidebarPreferences();
-  const pinsKnown = useSidebarPinsKnown();
-  const pinToTop = useSetChannelPinned({
-    onError: () => toast({ line: SIDE_PANE_WORDS.pinToTopFailed }),
-  }).mutate;
-  const leave = useLeaveChannel().mutate;
-  const [picking, setPicking] = useState(false);
-  const [leaving, setLeaving] = useState(false);
-  const [naming, setNaming] = useState(false);
+  } | null>(null);
+  const group = leaving?.channel.type === "GROUP_DM";
 
-  const entries = !conversation
-    ? []
-    : !direct
-      ? [pinnedRow(onPinned)]
-      : conversationMenu({
-          group,
-          hidden: channel.hidden === true,
-          notify,
-          pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
-          on: {
-            name: () => setNaming(true),
-            pinned: onPinned,
-            notify: () => setPicking(true),
-            pinToTop: (pinned) => pinToTop({ channelId, pinned }),
-            leave: () => setLeaving(true),
-          },
-        });
-
-  const leaveNow = () =>
-    leave(channelId, {
-      // It has left the member's list: Messages shows the list again.
-      onSuccess: () => router.dismissTo(TABS.messages.path),
+  const leaveNow = (channel: RowMenuChannel) => {
+    const leftGroup = channel.type === "GROUP_DM";
+    leaveChannel(channel.id, {
+      onSuccess: () => onLeft?.(),
       onError: (error) =>
         toast({
-          line: group
+          line: leftGroup
             ? errorCopy(error, CONVERSATION_MENU_WORDS.leaveFailed)
             : HIDE_CONVERSATION_FAILED_TITLE,
         }),
     });
+  };
 
   const node = (
     <>
-      {group && naming ? (
+      {naming ? (
         <NameConversationDialog
-          channelId={channelId}
-          name={direct?.name ?? ""}
-          onClose={() => setNaming(false)}
+          channelId={naming.id}
+          // A group named for its people has no name of its own to start on.
+          name={naming.name}
+          onClose={() => setNaming(null)}
         />
       ) : null}
-      <Sheet
-        open={picking}
-        onClose={() => setPicking(false)}
-        title={SIDE_PANE_WORDS.notifications}
-      >
-        <PickerList<ChannelNotificationPick>
-          value={notify.picked}
-          options={notify.levels}
-          onPick={(level) => {
-            setPicking(false);
-            if (level !== notify.picked) notify.pick(level);
-          }}
-        />
-      </Sheet>
       <Dialog
-        open={leaving}
-        onClose={() => setLeaving(false)}
+        open={leaving !== null}
+        onClose={() => setLeaving(null)}
         title={
           group
             ? CONVERSATION_MENU_WORDS.leaveTitle
-            : hideConversationConfirmTitle(channel.title)
+            : hideConversationConfirmTitle(leaving?.title ?? "")
         }
         line={
           group
@@ -243,7 +96,7 @@ export function useConversationMenu(
             <Button
               size="base"
               label={CONTROL_WORDS.cancel}
-              onPress={() => setLeaving(false)}
+              onPress={() => setLeaving(null)}
             />
             <Button
               size="base"
@@ -254,8 +107,9 @@ export function useConversationMenu(
                   : HIDE_CONVERSATION_CONFIRM_ACTION
               }
               onPress={() => {
-                setLeaving(false);
-                leaveNow();
+                const asked = leaving;
+                setLeaving(null);
+                if (asked) leaveNow(asked.channel);
               }}
             />
           </>
@@ -263,7 +117,108 @@ export function useConversationMenu(
       />
     </>
   );
-  return { entries, node: direct ? node : null };
+  return {
+    name: (channel) => setNaming(channel),
+    leave: (channel) => setLeaving({ channel, title: titleOf(channel) }),
+    node,
+  };
+}
+
+/**
+ * A conversation's header More on the phone (#7899), a channel's or a
+ * direct conversation's, with the rows and order of its row's long press
+ * and of web's header ⋯ (`useChannelRowMenus`, over the shared
+ * `useChannelRowMenuModel`; web: `apps/web/frapp/chat/conversation.tsx`'s
+ * header):
+ *
+ * - a channel: Channel details (Edit channel for who may manage channels),
+ *   Notifications, Pinned messages, Mark as read while it's unread, Pin to
+ *   the top, Copy link, then Delete channel last behind a line for an
+ *   officer. New channel in its category is the list's, not a
+ *   conversation's, so it isn't here.
+ * - a group: Name the conversation, People (its members' screen),
+ *   Notifications, Pinned messages, Mark as read, Pin to the top, Copy
+ *   link, then Leave, red, behind a line.
+ * - a one-to-one: the same without Name and People, and Hide in place of
+ *   Leave.
+ *
+ * Notifications opens the levels and Mute for a while (`NotificationSheet`),
+ * as the row's long press does. Leaving or hiding goes back to Messages;
+ * deleting the channel goes back to Chat. `null`, while the conversation
+ * isn't known, has no rows and nothing to draw.
+ */
+export function useConversationMenu(
+  conversation: {
+    id: string;
+    type: string;
+    hidden?: boolean;
+    /** The stored name: a group's own, or `group-dm-…` when it has none. */
+    name?: string;
+    category_id?: string | null;
+    /** As Messages names it: the other person, or the group. */
+    title: string;
+    /** A direct conversation: a one-to-one or a group. */
+    direct: boolean;
+  } | null,
+  onPinned: () => void,
+): { entries: MenuEntry[]; node: ReactNode } {
+  const categories = useCategories();
+  const categoryRows = useMemo(
+    () => (categories.data ?? []) as ChapterCategoryRow[],
+    [categories.data],
+  );
+  const counts = sidebarUnreadCounts(useChannelUnreadCounts());
+  const direct = conversation?.direct === true;
+  const actions = useConversationActions({
+    titleOf: () => conversation?.title ?? "",
+    // It has left the member's list: Messages shows the list again.
+    onLeft: () => router.dismissTo(TABS.messages.path),
+  });
+  const menus = useChannelRowMenus({
+    // New channel is the list's, so nothing is made from here.
+    onOpen: (channelId) => router.push(channelPath(channelId)),
+    categories: categoryRows,
+    isUnread: (channelId) => {
+      const unread = counts?.get(channelId);
+      return unread ? countsLookUnread(direct, unread, false) : false;
+    },
+    pinnedMessages: onPinned,
+    name: actions.name,
+    leave: actions.leave,
+    onDeleted: () => router.dismissTo(TABS.chat.path),
+  });
+
+  if (!conversation) return { entries: [], node: null };
+  const channel: RowMenuChannel = {
+    id: conversation.id,
+    name: conversation.name ?? "",
+    type: conversation.type,
+    category_id: conversation.category_id ?? null,
+    hidden: conversation.hidden,
+  };
+  const entries = menus.entriesFor(channel, { omit: ["new-channel"] });
+  // A group's people sit under its name, as web's menu has them: the shared
+  // model has no row for them, since only a group's header offers it.
+  if (conversation.type === "GROUP_DM") {
+    const at = entries.findIndex(
+      (entry) =>
+        entry !== "separator" && entry.label === CONVERSATION_MENU_WORDS.name,
+    );
+    entries.splice(at + 1, 0, {
+      label: CONVERSATION_MENU_WORDS.people,
+      icon: "people",
+      onSelect: () => router.push(membersPath(conversation.id)),
+    });
+  }
+  return {
+    entries,
+    node: (
+      <>
+        {menus.node}
+        {actions.node}
+      </>
+    ),
+  };
 }
 
 /**

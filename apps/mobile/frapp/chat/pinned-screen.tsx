@@ -48,8 +48,9 @@ import { useScreenChannel } from "./screen-channel";
  * A conversation's pinned messages on the phone (#6993, the phone's half of
  * web's `PinnedPane`, R15Messages), pushed over it from its More: each pin
  * as the whole message, newest pin first. A press goes back to the
- * conversation and to the message (`jump-request.ts`), as does Go to
- * message in the pin's own More; Unpin is there for people who can pin, by
+ * conversation and to the message (`jump-request.ts`). Who can pin also has
+ * the pin's own More, with Go to message and Unpin (#7899: a More of Go to
+ * message alone would only repeat the press, so nobody else has one), by
  * the shared rule the press-and-hold sheet and the server use
  * (`canChangeMessagePin`: `channels:manage`, and in the audit log a pin
  * from before it was read-only can still come off).
@@ -204,20 +205,22 @@ function PinnedMessage({
   const author = resolveAuthorLabel(message, nameFor, null);
   const pinner = pinnedByName(message, viewerId, blockList, nameFor);
   const pinnedDay = formatDay(message.pinned_at);
-  const entries: MenuEntry[] = [
-    {
-      label: SIDE_PANE_WORDS.goToMessage,
-      icon: "open",
-      onSelect: () => onGo(message.id),
-    },
-  ];
-  if (canUnpin) {
-    entries.push({
-      label: MESSAGE_MENU_WORDS.unpin,
-      icon: "pin",
-      onSelect: () => onUnpin(message.id),
-    });
-  }
+  // A menu of Go to message alone would only repeat the press (#7899): who
+  // can't unpin gets no More, and a press does it.
+  const entries: MenuEntry[] | null = canUnpin
+    ? [
+        {
+          label: SIDE_PANE_WORDS.goToMessage,
+          icon: "open",
+          onSelect: () => onGo(message.id),
+        },
+        {
+          label: MESSAGE_MENU_WORDS.unpin,
+          icon: "pin",
+          onSelect: () => onUnpin(message.id),
+        },
+      ]
+    : null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -237,11 +240,13 @@ function PinnedMessage({
         </Text>
         <Text style={styles.faint}>{formatDay(message.created_at)}</Text>
         <View style={styles.fill} />
-        <MoreMenu
-          size="base"
-          label={moreLabel(SIDE_PANE_WORDS.pinOf(author))}
-          entries={entries}
-        />
+        {entries ? (
+          <MoreMenu
+            size="base"
+            label={moreLabel(SIDE_PANE_WORDS.pinOf(author))}
+            entries={entries}
+          />
+        ) : null}
       </View>
       <MessageBody parsed={parsed} style={styles.words} />
       {pinnedDay ? (

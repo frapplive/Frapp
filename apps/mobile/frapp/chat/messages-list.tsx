@@ -13,6 +13,7 @@ import {
 } from "@repo/chat-core/first-message";
 import {
   conversationTitle,
+  countsLookUnread,
   HIDDEN_CONVERSATIONS_LABEL,
   MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
@@ -37,6 +38,7 @@ import {
   MESSAGES_PAGE_WORDS,
   NEW_MESSAGE_WORDS,
 } from "@repo/validation";
+import { useRouter } from "expo-router";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
@@ -44,14 +46,17 @@ import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
+import { type MenuEntry, useThingMenu } from "../ui/menu";
 import { useUi } from "../ui/provider";
 import { Group, type SpokenAction } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
-import { channelPath, SHELL_PATHS } from "../shell/places";
+import { channelPath, channelPinnedPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
+import { useChannelRowMenus } from "./channel-row-menu";
+import { useConversationActions } from "./conversation-menu";
 import { ReadCheck } from "./read-check";
 import { useSwipeToLast } from "./swipe-to-last";
 import { UnreadDot } from "./unread-marks";
@@ -209,6 +214,15 @@ export function useListedConversations() {
  * (`spec/behavior/chat/README.md` § Direct Messages). A hidden one's last
  * line isn't read out: only its name.
  *
+ * A long press on a conversation's row opens its own menu (#7899), the rows
+ * and order of web's right click on Messages (`useChannelRowMenus`, over
+ * the shared `useChannelRowMenuModel`; web: `apps/web/frapp/chat/chat-pages.tsx`):
+ * a group's name, Notifications (its levels and Mute for a while, in a
+ * sheet), Pinned messages (the conversation, with them over it), Mark as
+ * read while something is new, Pin to the top, Copy link, then, behind a
+ * line, Hide for a one-to-one or Leave for a group, each asked first
+ * (`useConversationActions`). A hidden one's row only reopens it.
+ *
  * With no conversation yet, the empty line offers New message (`onNew`).
  */
 export function MessagesList({
@@ -243,6 +257,25 @@ export function MessagesList({
     isError: unread.isError,
   });
 
+  const router = useRouter();
+  const actions = useConversationActions({ titleOf });
+  const menus = useChannelRowMenus({
+    onOpen,
+    // A direct conversation has no category, and no row of a channel's.
+    categories: NO_CATEGORIES,
+    isUnread: (channelId) => {
+      const each = counts?.get(channelId);
+      return each ? countsLookUnread(true, each, false) : false;
+    },
+    // Opens the conversation, with its pinned messages over it.
+    pinnedMessages: (channel) => {
+      router.push(channelPath(channel.id));
+      router.push(channelPinnedPath(channel.id));
+    },
+    name: actions.name,
+    leave: actions.leave,
+  });
+
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
     onOpen,
@@ -273,6 +306,7 @@ export function MessagesList({
             : null
         }
         onOpen={() => (kept ? reopen(channel) : onOpen(channel.id))}
+        menu={kept ? undefined : menus.entriesFor(channel)}
         spoken={returnTo}
       />
     );
@@ -350,6 +384,9 @@ export function MessagesList({
           )}
         </View>
       ) : null}
+      {/* After the list, so the field keeps its place between answers. */}
+      {menus.node}
+      {actions.node}
     </View>
   );
 }
@@ -371,6 +408,7 @@ function ConversationRow({
   status,
   unread,
   onOpen,
+  menu,
   spoken,
 }: {
   title: string;
@@ -381,9 +419,17 @@ function ConversationRow({
   /** What is new in it, in words, `null` when nothing is. */
   unread: string | null;
   onOpen: () => void;
+  /** Its own menu, on a long press (#7899). */
+  menu?: readonly MenuEntry[];
   spoken: SpokenAction | null;
 }) {
   const open = useGuardedBySwipe(onOpen) ?? undefined;
+  const thing = useThingMenu(menu, { label: title });
+  // The menu's actions, then the swipe's, as `Row` offers them.
+  const spokenActions = [
+    ...thing.actions.accessibilityActions,
+    ...(spoken ? [{ name: RETURN_TO_ACTION, label: spoken.label }] : []),
+  ];
   const label = [
     title,
     unread,
@@ -393,44 +439,52 @@ function ConversationRow({
     .filter(Boolean)
     .join(", ");
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityActions={
-        spoken ? [{ name: RETURN_TO_ACTION, label: spoken.label }] : undefined
-      }
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === RETURN_TO_ACTION) {
-          spoken?.onSelect();
+    <>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityActions={
+          spokenActions.length > 0 ? spokenActions : undefined
         }
-      }}
-      onPress={open}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <Face name={title} src={face.src} tint={face.tint} size="medium" />
-      <View style={styles.words}>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, unread ? styles.titleUnread : null]}
-        >
-          {emojiText(title, "bodyLarge")}
-        </Text>
-        {line === null ? null : (
-          <View style={styles.lineRow}>
-            {status ? <ReadCheck status={status} /> : null}
-            <Text
-              numberOfLines={1}
-              style={[styles.line, unread ? styles.lineUnread : null]}
-            >
-              {emojiText(line, "meta")}
-            </Text>
-          </View>
-        )}
-      </View>
-      {unread ? <UnreadDot /> : null}
-    </Pressable>
+        onAccessibilityAction={(event) => {
+          if (event.nativeEvent.actionName === RETURN_TO_ACTION) {
+            spoken?.onSelect();
+          } else {
+            thing.actions.onAccessibilityAction(event);
+          }
+        }}
+        onPress={open}
+        onLongPress={thing.onLongPress}
+        style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      >
+        <Face name={title} src={face.src} tint={face.tint} size="medium" />
+        <View style={styles.words}>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, unread ? styles.titleUnread : null]}
+          >
+            {emojiText(title, "bodyLarge")}
+          </Text>
+          {line === null ? null : (
+            <View style={styles.lineRow}>
+              {status ? <ReadCheck status={status} /> : null}
+              <Text
+                numberOfLines={1}
+                style={[styles.line, unread ? styles.lineUnread : null]}
+              >
+                {emojiText(line, "meta")}
+              </Text>
+            </View>
+          )}
+        </View>
+        {unread ? <UnreadDot /> : null}
+      </Pressable>
+      {thing.node}
+    </>
   );
 }
+
+const NO_CATEGORIES: readonly never[] = [];
 
 /** The row's spoken action that does what the tab's swipe does. */
 const RETURN_TO_ACTION = "return-to";
