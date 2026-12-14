@@ -547,6 +547,29 @@ test("web new tree: only the menu's own file draws a ⋯, and the message names 
   assert.ok(has(neighbour, MORE), `a neighbour must not be excused\n${neighbour}`);
 });
 
+test("new tree: a symbol is drawn by its meaning, from the one symbol file on each app (#7952)", async () => {
+  const ICON = "Draw a symbol by its meaning";
+  await expectEach("web", NEW_WEB_FILES, [
+    ['import { Palette } from "lucide-react"; export const A = () => <Palette />;', ICON],
+    ['import Palette from "lucide-react/dist/esm/icons/palette"; export const A = () => <Palette />;', ICON],
+  ]);
+  await expectEach("mobile", NEW_MOBILE_FILES, [
+    ['import { Palette } from "lucide-react-native"; export const A = () => <Palette />;', ICON],
+    ['import Palette from "lucide-react-native/icons/palette"; export const A = () => <Palette />;', ICON],
+    ['import { Feather } from "@expo/vector-icons"; export const A = () => <Feather name="edit-2" />;', ICON],
+  ]);
+  // Each app's symbol file, and web's composer glyphs (#7629), import the set.
+  const webHome = 'import { Palette, type LucideIcon } from "lucide-react"; export const S: Record<string, LucideIcon> = { appearance: Palette };';
+  for (const file of ["frapp/ui/symbol.tsx", "frapp/ui/composer-glyphs.ts"]) {
+    assert.ok(!has(await fenceHits("web", file, webHome), ICON), file);
+  }
+  const phoneHome = 'import Palette from "lucide-react-native/icons/palette"; export const ICON = { appearance: Palette };';
+  assert.ok(!has(await fenceHits("mobile", "frapp/ui/symbol.tsx", phoneHome), ICON));
+  // A neighbour of the symbol file is not the symbol file.
+  assert.ok(has(await fenceHits("web", "frapp/ui/menu.tsx", webHome), ICON));
+  assert.ok(has(await fenceHits("mobile", "frapp/ui/menu.tsx", phoneHome), ICON));
+});
+
 test("web new tree: a row is scrolled within its own list, never with scrollIntoView", async () => {
   const SCROLL = "Scroll a row with scrollWithin";
   await expectEach("web", NEW_WEB_FILES, [

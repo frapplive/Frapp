@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight, Paperclip } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
@@ -62,6 +61,7 @@ import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   FeaturePage,
@@ -266,7 +266,7 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
 
 function Opens() {
   return (
-    <ChevronRight
+    <S.open
       aria-hidden="true"
       className="fr:size-icon-small fr:text-text-faint"
     />
@@ -577,7 +577,7 @@ function ReportAttachments({
   const words = chatReportCopy.attachments;
   const fileRow = (name: string | null | undefined, bytes?: number | null) => (
     <>
-      <Paperclip
+      <S.attachment
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
       />

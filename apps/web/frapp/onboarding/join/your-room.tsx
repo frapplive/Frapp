@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Camera } from "lucide-react";
 import {
   useCurrentUser,
   useHouse,
@@ -22,6 +21,7 @@ import { Button } from "../../ui/button";
 import { Face } from "../../ui/face";
 import { Field, TextField } from "../../ui/field";
 import { ErrorCard } from "../../ui/states";
+import { S } from "../../ui/symbol";
 
 type Me = {
   id?: string;
@@ -145,7 +145,7 @@ export function YourRoom({
             <Face name={name || null} src={me.avatar_url} size="large" />
           ) : (
             <span className="fr:grid fr:size-photo fr:place-items-center fr:rounded-full fr:border-2 fr:border-dashed fr:border-text-muted fr:text-text-muted">
-              <Camera aria-hidden="true" className="fr:size-icon-large" />
+              <S.camera aria-hidden="true" className="fr:size-icon-large" />
             </span>
           )}
         </button>

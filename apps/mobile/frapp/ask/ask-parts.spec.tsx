@@ -12,7 +12,6 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", async () => ({
   useChapterAccent: () => null,
   // The one rule for where minutes open (3B12), real.

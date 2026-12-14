@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   BLOCKED_MEMBERS_EMPTY_TITLE,
@@ -39,6 +38,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
 
@@ -178,7 +178,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
           {blocked.status === "ready" ? (
             <RowValue>{blockedMembersValue(blocked.ids.size)}</RowValue>
           ) : null}
-          <ChevronRight
+          <S.open
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text-faint"
           />
@@ -210,7 +210,7 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
         <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
-          <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+          <S.back aria-hidden="true" className="fr:size-icon-small" />
           {CHAT_PAGE_WORDS.back}
         </LinkButton>
       </div>

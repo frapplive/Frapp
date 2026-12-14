@@ -1,6 +1,5 @@
 "use client";
 
-import { Circle } from "lucide-react";
 import {
   useOwnStatusAt,
   useUpdateUserSettings,
@@ -17,6 +16,7 @@ import {
   useOwnStatusControls,
 } from "@repo/hooks/own-status-controls";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 export { OWN_STATUSES };
@@ -49,7 +49,7 @@ export function ownStatusEntries(
     const entry = {
       label: MEMBER_STATUS_LABEL[option],
       detail: MEMBER_STATUS_HINT[option],
-      icon: <Circle aria-hidden="true" />,
+      icon: <S.presence aria-hidden="true" />,
       checked: option === status,
       onSelect: () => setStatus(option),
     };
@@ -59,7 +59,7 @@ export function ownStatusEntries(
       onSelect: () => undefined,
       submenu: dndChoices(now).map((choice) => ({
         label: choice.label,
-        icon: <Circle aria-hidden="true" />,
+        icon: <S.presence aria-hidden="true" />,
         trailing: choice.detail ?? undefined,
         onSelect: () => setStatus("dnd", choice.endsAt()),
       })),

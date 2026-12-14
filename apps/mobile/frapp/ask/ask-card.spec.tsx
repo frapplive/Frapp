@@ -49,7 +49,6 @@ vi.mock("@repo/hooks/use-point-words", () => ({
   pointWordsOf: () => pointWords.current,
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
   useAcceptAiSuggestion: () => ({

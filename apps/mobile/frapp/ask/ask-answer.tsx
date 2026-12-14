@@ -583,8 +583,7 @@ const ANSWER_NAME = "this answer";
  * why, in one press, and the offer to send the answer to the Frapp team.
  * The thumbs are drawn only for an answer whose turn the server kept a
  * trace of (`answer.ask_id`). Web's `AnswerActions` mirrored; a thumb a
- * member gave wears the chapter's colour, as Feather's lines can't be
- * filled.
+ * member gave wears the chapter's colour, as an `on` button does.
  */
 function AnswerActions({
   askId,

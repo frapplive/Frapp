@@ -1,6 +1,5 @@
 "use client";
 
-import { Hash } from "lucide-react";
 import {
   asNewChannel,
   choiceIsReadOnly,
@@ -19,6 +18,7 @@ import { Group, Row } from "../../ui/row";
 import { Choice } from "../../ui/segments";
 import { StatusSymbol } from "../../ui/status-symbol";
 import { Switch } from "../../ui/switch";
+import { S } from "../../ui/symbol";
 import {
   PermissionList,
   visibilityOptions,
@@ -129,7 +129,7 @@ export function ChannelRow({
     <Row
       lead={
         <Face name={channel.channelName} shape="thing" size="medium">
-          <Hash aria-hidden="true" className="fr:size-icon-small" />
+          <S.channel aria-hidden="true" className="fr:size-icon-small" />
         </Face>
       }
       title={`#${channel.channelName}`}

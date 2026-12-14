@@ -395,7 +395,7 @@ function Thread({
   const more: MenuEntry[] = [
     {
       label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
-      icon: "notifications",
+      icon: following ? "unfollow" : "follow",
       checked: following,
       onSelect: () =>
         void setFollow(following ? "none" : "following").catch(() =>

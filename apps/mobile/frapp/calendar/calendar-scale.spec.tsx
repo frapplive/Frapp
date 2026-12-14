@@ -28,7 +28,6 @@ const state = vi.hoisted(() => ({
   tasks: [] as Record<string, unknown>[],
 }));
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

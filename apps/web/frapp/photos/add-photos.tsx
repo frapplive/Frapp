@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, X } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -33,6 +32,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { Choice } from "../ui/segments";
 import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import {
   AddPhotoSquare,
   PHOTO_CORNER_CLASS,
@@ -296,7 +296,7 @@ function UploadPicks({
                 disabled={busy}
                 onClick={() => onRemove(upload.key)}
               >
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </span>
           </PhotoSquare>
@@ -453,7 +453,7 @@ function PickMark({ picked }: { picked: boolean }) {
           : "fr:border-line-strong fr:bg-scrim",
       )}
     >
-      {picked ? <Check className="fr:size-icon-small" /> : null}
+      {picked ? <S.check className="fr:size-icon-small" /> : null}
     </span>
   );
 }

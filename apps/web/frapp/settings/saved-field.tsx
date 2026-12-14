@@ -1,6 +1,5 @@
 "use client";
 
-import { CircleCheck } from "lucide-react";
 import {
   useEffect,
   useId,
@@ -17,6 +16,7 @@ import { Field, TextField } from "../ui/field";
 import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { Row, type RowSize } from "../ui/row";
+import { S } from "../ui/symbol";
 
 type SavedTextOptions = {
   /** What is stored. The control follows it until something is typed. */
@@ -137,7 +137,7 @@ function SavedMark({ className }: { className?: string }) {
       aria-label={WORDS.saved}
       className={cn("fr:flex fr:text-ok", className)}
     >
-      <CircleCheck aria-hidden="true" className="fr:size-icon" />
+      <S.done aria-hidden="true" className="fr:size-icon" />
     </span>
   );
 }

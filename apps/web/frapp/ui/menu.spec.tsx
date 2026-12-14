@@ -1,17 +1,17 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Copy, Pencil, Trash2 } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 import { ContextMenu, MoreMenu, moreEntry, type MenuEntry } from "./menu";
+import { S } from "./symbol";
 
 /**
  * One list draws in one order on web and on the phone (#6446's contract,
  * #6681): destructive rows last under a line, whatever order they came in.
  */
 const GIVEN: MenuEntry[] = [
-  { label: "Delete", icon: <Trash2 />, danger: true, onSelect: vi.fn() },
-  { label: "Rename", icon: <Pencil />, onSelect: vi.fn() },
-  { label: "Copy", icon: <Copy />, onSelect: vi.fn() },
+  { label: "Delete", icon: <S.delete />, danger: true, onSelect: vi.fn() },
+  { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
+  { label: "Copy", icon: <S.copy />, onSelect: vi.fn() },
 ];
 
 /** The menu's rows and lines, top to bottom. */
@@ -55,7 +55,7 @@ describe("a menu's order", () => {
       <MoreMenu
         label="More for Spring budget"
         entries={[
-          { label: "Pin", icon: <Pencil />, onSelect: vi.fn() },
+          { label: "Pin", icon: <S.edit />, onSelect: vi.fn() },
           moreEntry(GIVEN),
         ]}
       />,
@@ -78,11 +78,11 @@ describe("a menu row's symbol", () => {
       <MoreMenu
         label="More for your account"
         entries={[
-          { label: "Rename", icon: <Pencil />, onSelect: vi.fn() },
-          { label: "Leave", icon: <Copy />, danger: true, onSelect: vi.fn() },
+          { label: "Rename", icon: <S.edit />, onSelect: vi.fn() },
+          { label: "Leave", icon: <S.copy />, danger: true, onSelect: vi.fn() },
           {
             label: "Delete account",
-            icon: <Trash2 />,
+            icon: <S.delete />,
             danger: true,
             disabled: true,
             onSelect: vi.fn(),

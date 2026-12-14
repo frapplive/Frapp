@@ -74,7 +74,6 @@ vi.mock("@repo/hooks", async () => ({
     },
   }),
 }));
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/components/list-section", () => ({ ListRow: "ListRow" }));
 // The gate and the shell are drawn only for an account that stays, and each
 // has its own spec; here only which routes the calls leave.

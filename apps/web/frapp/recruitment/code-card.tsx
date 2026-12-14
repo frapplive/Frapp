@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { X } from "lucide-react";
 import {
   RUSH_SIGNUPS_WORDS as WORDS,
   rushSignupUrl,
@@ -14,6 +13,7 @@ import { copyText } from "../ui/copy";
 import { IconButton } from "../ui/icon-button";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { Viewer, ViewerClose } from "../ui/viewer";
 
@@ -133,7 +133,7 @@ export function CodeCard({
           <div className="fr:absolute fr:top-4 fr:right-4">
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </div>

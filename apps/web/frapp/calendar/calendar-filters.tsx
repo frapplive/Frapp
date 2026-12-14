@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   CALENDAR_WORDS,
   monthTitle,
@@ -14,6 +13,7 @@ import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { Choice } from "../ui/segments";
+import { S } from "../ui/symbol";
 
 const SCOPES = [
   { value: "mine", label: CALENDAR_WORDS.mine },
@@ -105,13 +105,13 @@ export function CalendarFilters({
               label={CALENDAR_WORDS.previousMonth}
               onClick={() => month.onChange(shiftMonth(month.value, -1))}
             >
-              <ChevronLeft aria-hidden="true" />
+              <S.back aria-hidden="true" />
             </IconButton>
             <IconButton
               label={CALENDAR_WORDS.nextMonth}
               onClick={() => month.onChange(shiftMonth(month.value, 1))}
             >
-              <ChevronRight aria-hidden="true" />
+              <S.open aria-hidden="true" />
             </IconButton>
           </div>
         ) : null}

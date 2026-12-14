@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
@@ -41,6 +40,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { ConfirmDelete } from "./roles-parts";
@@ -191,7 +191,7 @@ export function LogoRow({
                   disabled={busy}
                   onClick={() => setRemoving(true)}
                 >
-                  <Trash2 aria-hidden="true" />
+                  <S.delete aria-hidden="true" />
                 </IconButton>
               ) : null}
               <Button
@@ -315,7 +315,7 @@ export function Swatch({
         style={{ backgroundColor: swatch.hex }}
       >
         {picked ? (
-          <Check
+          <S.check
             aria-hidden="true"
             className="fr:size-icon-small fr:text-text fr:mix-blend-difference"
           />

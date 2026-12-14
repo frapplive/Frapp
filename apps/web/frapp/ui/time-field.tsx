@@ -1,7 +1,6 @@
 "use client";
 
 import { Command } from "cmdk";
-import { Check } from "lucide-react";
 import { useCallback, useState } from "react";
 import {
   formatDueTimeLabel,
@@ -19,6 +18,7 @@ import {
 } from "./picker";
 import { Popover } from "./popover";
 import { scrollWithin } from "./scroll-within";
+import { S } from "./symbol";
 
 /**
  * A time is picked, never typed into a native input (P7.6, rulebook § 4).
@@ -207,7 +207,7 @@ function TimeList({
               {formatTimeLabel(time)}
             </span>
             {time === value ? (
-              <Check
+              <S.check
                 aria-hidden="true"
                 className="fr:size-icon-small fr:shrink-0"
               />

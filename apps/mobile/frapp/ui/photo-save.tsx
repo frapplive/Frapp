@@ -26,7 +26,7 @@ export function PhotoSaveAction({
   if (!saver.available || saveKey === null || photos.length === 0) return null;
   return (
     <IconButton
-      symbol="save"
+      symbol="download"
       label={`Save to ${CAMERA_ROLL_NAME}`}
       held={saver.stateFor(saveKey)?.status === "saving"}
       onPress={() => void saver.save(saveKey, photos)}

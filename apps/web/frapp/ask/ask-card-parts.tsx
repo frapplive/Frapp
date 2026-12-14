@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
 import {
   fromPickerOptions,
   FROM_JUST_YOU,
@@ -36,6 +35,7 @@ import { Picker, PickerPill, type PickerOption } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Choice } from "../ui/segments";
 import { EmptyLine } from "../ui/states";
+import { S } from "../ui/symbol";
 
 /**
  * The controls a waiting Ask card holds (#7367): who a task is for, the
@@ -301,7 +301,7 @@ export function PointsMembers({
                     FOCUS_CLASS,
                   )}
                 >
-                  <X aria-hidden="true" className="fr:size-icon-small" />
+                  <S.close aria-hidden="true" className="fr:size-icon-small" />
                 </button>
               </li>
             );

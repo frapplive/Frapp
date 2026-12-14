@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, QrCode } from "lucide-react";
 import { formatTimeOfDay } from "@repo/formatting";
 import {
   useAddInterestFormLabel,
@@ -31,6 +30,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** How many of today's sign-ups show before "Show all". */
@@ -153,7 +153,7 @@ export function RecruitmentSignups({
             <span className="fr:flex fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted fr:tabular-nums">
               {form.questions.length}
               {canManage ? (
-                <ChevronRight
+                <S.open
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-faint"
                 />
@@ -179,12 +179,12 @@ export function RecruitmentSignups({
           {codes.map((code) => (
             <Row
               key={code.id ?? ""}
-              lead={<QrCode aria-hidden="true" className="fr:size-icon" />}
+              lead={<S.qrCode aria-hidden="true" className="fr:size-icon" />}
               title={code.name}
               current={openCode === (code.id ?? "")}
               onOpen={() => onOpenCode(code)}
               trailing={
-                <ChevronRight
+                <S.open
                   aria-hidden="true"
                   className="fr:size-icon-small fr:text-text-faint"
                 />

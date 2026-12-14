@@ -1,6 +1,5 @@
 "use client";
 
-import { History, SquarePen } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -39,6 +38,7 @@ import { IconButton } from "../ui/icon-button";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
 import { AskHistoryPane } from "./ask-history";
 import { AskField } from "./ask-field";
@@ -276,12 +276,12 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
               label={ASK_HISTORY_COPY.title}
               onClick={() => setView("history")}
             >
-              <History aria-hidden="true" />
+              <S.history aria-hidden="true" />
             </IconButton>
             {/* Nothing to start over from before the first question (R11Start). */}
             {starting ? null : (
               <IconButton label={ASK_COPY.new_conversation} onClick={startNew}>
-                <SquarePen aria-hidden="true" />
+                <S.compose aria-hidden="true" />
               </IconButton>
             )}
           </>

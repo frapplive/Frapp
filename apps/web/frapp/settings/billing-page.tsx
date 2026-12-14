@@ -1,6 +1,5 @@
 "use client";
 
-import { Check, ChevronLeft, ChevronRight, CircleAlert } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
@@ -37,6 +36,7 @@ import { toast } from "../ui/toast";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
 import { settingMark } from "@repo/hooks/settings-search";
+import { S } from "../ui/symbol";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452): the
@@ -66,7 +66,7 @@ export function BillingPage() {
         onClick={() => setView("page")}
         className="fr:inline-flex fr:items-center"
       >
-        <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+        <S.back aria-hidden="true" className="fr:size-icon-small" />
         {WORDS.title}
       </LinkButton>
     </div>
@@ -111,7 +111,7 @@ export function BillingPage() {
 }
 
 const opens = (
-  <ChevronRight
+  <S.open
     aria-hidden="true"
     className="fr:size-icon-small fr:text-text-faint"
   />
@@ -150,7 +150,7 @@ function LapseBanner({ line }: { line: string }) {
   // never announces a change.
   return (
     <p className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3 fr:text-label fr:text-bad">
-      <CircleAlert aria-hidden="true" className="fr:size-icon fr:shrink-0" />
+      <S.problem aria-hidden="true" className="fr:size-icon fr:shrink-0" />
       {line}
     </p>
   );
@@ -264,7 +264,10 @@ function StripeReturnLine({ stripeReturn }: { stripeReturn: StripeReturn }) {
         role="status"
         className="fr:m-0 fr:flex fr:items-center fr:gap-2 fr:px-control-inset fr:py-3.5 fr:text-label fr:font-semibold fr:text-ok"
       >
-        <Check aria-hidden="true" className="fr:size-icon-small fr:shrink-0" />
+        <S.check
+          aria-hidden="true"
+          className="fr:size-icon-small fr:shrink-0"
+        />
         {CHECKOUT_RETURN_WORDS.cleared}
       </p>
     );

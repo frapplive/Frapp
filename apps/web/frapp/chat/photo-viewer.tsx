@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
 import { useEffect, useRef, type KeyboardEvent } from "react";
 import { formatDayTime, formatTimestampFull } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
@@ -10,6 +9,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton, IconLink } from "../ui/icon-button";
+import { S } from "../ui/symbol";
 import { Viewer, ViewerClose } from "../ui/viewer";
 import type { RowKit } from "./row-kit";
 
@@ -134,11 +134,11 @@ export function PhotoViewer({
               href={photo.download_url}
               download={photo.filename}
             >
-              <Download aria-hidden="true" />
+              <S.download aria-hidden="true" />
             </IconLink>
             <ViewerClose asChild>
               <IconButton label={CONTROL_WORDS.close}>
-                <X aria-hidden="true" />
+                <S.close aria-hidden="true" />
               </IconButton>
             </ViewerClose>
           </header>
@@ -148,7 +148,7 @@ export function PhotoViewer({
                 label={MESSAGE_WORDS.previousPhoto}
                 onClick={() => step(-1)}
               >
-                <ChevronLeft aria-hidden="true" />
+                <S.back aria-hidden="true" />
               </IconButton>
             ) : null}
             <div className="fr:flex fr:size-full fr:min-w-0 fr:items-center fr:justify-center">
@@ -165,7 +165,7 @@ export function PhotoViewer({
                 label={MESSAGE_WORDS.nextPhoto}
                 onClick={() => step(1)}
               >
-                <ChevronRight aria-hidden="true" />
+                <S.open aria-hidden="true" />
               </IconButton>
             ) : null}
           </div>

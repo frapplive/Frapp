@@ -1,15 +1,5 @@
 "use client";
 
-import {
-  Archive,
-  Download,
-  FileText,
-  Info,
-  Lock,
-  Merge,
-  Pencil,
-  Trash2,
-} from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useDeferredValue,
@@ -52,6 +42,7 @@ import { FilterButton } from "../../ui/pane-header";
 import { Group } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
+import { S } from "../../ui/symbol";
 import { toast } from "../../ui/toast";
 import { ResourceRow } from "../resource-rows";
 import { saveBackworkFile } from "./backwork-file";
@@ -67,14 +58,14 @@ import { BACKWORK_UPLOAD_PATH } from "./backwork-paths";
 
 /** Each menu row's symbol (R4Menus: a symbol on every row). */
 const ICONS: Record<BackworkMenuAction, ReactNode> = {
-  download: <Download />,
-  details: <Info />,
-  "name-course": <Pencil />,
-  "rename-professor": <Pencil />,
-  "merge-professor": <Merge />,
-  "name-department": <Pencil />,
-  "merge-department": <Merge />,
-  delete: <Trash2 />,
+  download: <S.download />,
+  details: <S.details />,
+  "name-course": <S.edit />,
+  "rename-professor": <S.edit />,
+  "merge-professor": <S.merge />,
+  "name-department": <S.edit />,
+  "merge-department": <S.merge />,
+  delete: <S.delete />,
 };
 
 /**
@@ -268,13 +259,13 @@ function BackworkList({
               entries={menu.entries(row)}
               lead={
                 <Face name={line.title} shape="thing" size="medium">
-                  <FileText aria-hidden="true" />
+                  <S.document aria-hidden="true" />
                 </Face>
               }
               title={line.title}
               titleMark={
                 line.redacted ? (
-                  <Lock
+                  <S.lock
                     role="img"
                     aria-label={BACKWORK_WORDS.redacted}
                     className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-middle fr:text-text-faint"
@@ -335,7 +326,7 @@ function ZipButton({
   }
   return (
     <LinkButton onClick={onZip} className="fr:flex fr:items-center fr:gap-1">
-      <Archive aria-hidden="true" className="fr:size-icon-small" />
+      <S.archive aria-hidden="true" className="fr:size-icon-small" />
       {BACKWORK_WORDS.zip(count)}
     </LinkButton>
   );

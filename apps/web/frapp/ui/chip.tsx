@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import {
   eventTypeColorKeyOrNull,
   type EventTypeColorKey,
@@ -8,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { S } from "./symbol";
 
 /**
  * A chip. States are squared and controls are round:
@@ -133,7 +133,7 @@ export function Chip({
             FOCUS_CLASS,
           )}
         >
-          <X aria-hidden="true" className="fr:size-icon-small" />
+          <S.close aria-hidden="true" className="fr:size-icon-small" />
         </button>
       ) : null}
     </span>

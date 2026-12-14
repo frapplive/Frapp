@@ -3,14 +3,6 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Award,
-  CalendarDays,
-  CircleHelp,
-  Repeat,
-  Send,
-  UserCheck,
-} from "lucide-react";
-import {
   useEventMinutes,
   useMinutesPeople,
   type EventMinutes as EventMinutesData,
@@ -61,6 +53,7 @@ import { openMinutesEditor } from "./minutes-not-yet";
 import { useMinutesMenu } from "../minutes/minutes-menu";
 import { MinutesReadersChip } from "../minutes/minutes-readers";
 import type { MeetingMinutes } from "@repo/hooks/use-meetings";
+import { S } from "../ui/symbol";
 import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
 import { eventEditorPath, loneEntry, useEventMenu } from "./event-menu";
@@ -185,7 +178,7 @@ export function EventPage({ eventId }: { eventId: string }) {
       ? [
           {
             label: MINUTES_CARD_WORDS.sendToChannel,
-            icon: <Send />,
+            icon: <S.messages />,
             onSelect: () => setSending(true),
           },
         ]
@@ -475,11 +468,11 @@ function EventHead({
 
 /** Each fact's symbol (#7897); the phone draws the same kinds. */
 const FACT_ICONS: Record<EventPageFact["kind"], ReactNode> = {
-  required: <UserCheck />,
-  repeats: <Repeat />,
-  points: <Award />,
-  tentative: <CircleHelp />,
-  calendarOnly: <CalendarDays />,
+  required: <S.attendance />,
+  repeats: <S.repeat />,
+  points: <S.points />,
+  tentative: <S.help />,
+  calendarOnly: <S.calendar />,
 };
 
 /**

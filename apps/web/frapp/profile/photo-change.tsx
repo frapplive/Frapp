@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Trash2 } from "lucide-react";
 import {
   putSignedUpload,
   useActiveChapterId,
@@ -19,6 +18,7 @@ import {
 } from "@repo/validation";
 import { downscaleImage } from "@/lib/downscale-image";
 import { type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -100,14 +100,14 @@ export function usePhotoChange() {
       hasPhoto
         ? {
             label: WORDS.changePhoto,
-            icon: <Camera />,
+            icon: <S.camera />,
             disabled: busy,
             onSelect: () => undefined,
             submenu: [
-              { label: WORDS.uploadPhoto, icon: <Camera />, onSelect: pick },
+              { label: WORDS.uploadPhoto, icon: <S.camera />, onSelect: pick },
               {
                 label: WORDS.removePhoto,
-                icon: <Trash2 />,
+                icon: <S.delete />,
                 danger: true,
                 onSelect: drop,
               },
@@ -115,7 +115,7 @@ export function usePhotoChange() {
           }
         : {
             label: WORDS.changePhoto,
-            icon: <Camera />,
+            icon: <S.camera />,
             disabled: busy,
             onSelect: pick,
           },

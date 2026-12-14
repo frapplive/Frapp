@@ -171,7 +171,7 @@ export function EventScreen({
       ? [
           {
             label: MINUTES_CARD_WORDS.sendToChannel,
-            icon: "forward" as const,
+            icon: "message" as const,
             onSelect: () => setSendingMinutes(true),
           },
         ]

@@ -1,14 +1,5 @@
 "use client";
 
-import {
-  CalendarDays,
-  CircleCheck,
-  Pencil,
-  SquarePen,
-  Star,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   askHistoryRowMeta,
@@ -38,16 +29,17 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { S, type SymbolIcon } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /** The column every part of Ask keeps to (R11History). */
 const COLUMN_CLASS = "fr:mx-auto fr:w-full fr:max-w-ask-column";
 
 /** The symbol each kind of thing a chat made shows as (R11History). */
-const MADE_ICONS: Record<AskHistoryMade, LucideIcon> = {
-  event: CalendarDays,
-  task: CircleCheck,
-  points: Star,
+const MADE_ICONS: Record<AskHistoryMade, SymbolIcon> = {
+  event: S.calendar,
+  task: S.done,
+  points: S.star,
 };
 
 /**
@@ -141,7 +133,7 @@ export function AskHistoryPane({
               onNew();
             }}
           >
-            <SquarePen aria-hidden="true" />
+            <S.compose aria-hidden="true" />
           </IconButton>
         }
         onClose={onClose}
@@ -292,13 +284,13 @@ function HistoryRow({
   const entries: MenuEntry[] = [
     {
       label: ASK_HISTORY_COPY.rename,
-      icon: <Pencil aria-hidden="true" />,
+      icon: <S.edit aria-hidden="true" />,
       onSelect: onRename,
     },
     "separator",
     {
       label: ASK_HISTORY_COPY.delete,
-      icon: <Trash2 aria-hidden="true" />,
+      icon: <S.delete aria-hidden="true" />,
       onSelect: onDelete,
       danger: true,
     },
