@@ -64,6 +64,7 @@ import {
   useOpenChannel,
 } from "../shell/open-channel";
 import { useChannelRowMenus } from "../shell/channel-menu";
+import { YourLists } from "../shell/your-lists";
 import { UnreadDot } from "../shell/count";
 import { useWindowForm } from "../shell/use-window-form";
 import { cn } from "../ui/cn";
@@ -389,6 +390,9 @@ export function MessagesPage() {
           />
         </div>
         <PaneBody className="fr:gap-0 fr:px-3.5">
+          {/* The member's own Saved and Threads, beside the conversation
+              open, as the chat rail has them (#7899). */}
+          <YourLists channelId={writing ? null : (open?.id ?? null)} />
           {query.isError && channels.length === 0 ? (
             <ErrorCard
               title={MESSAGES_PAGE_WORDS.failed}

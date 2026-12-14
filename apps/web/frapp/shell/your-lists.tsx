@@ -19,7 +19,8 @@ const LISTS: readonly {
 ];
 
 /**
- * The member's own lists at the top of the chat rail (#7899; Paul's pick,
+ * The member's own lists at the top of the chat rail and of Messages'
+ * list (#7899; Paul's pick,
  * 12-14, as Slack's sidebar opens with Threads and Saved): Saved and
  * Threads, each opening beside the conversation on screen. They are the
  * member's, not any one conversation's, so they left a direct

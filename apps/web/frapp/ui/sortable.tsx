@@ -64,6 +64,15 @@ export interface SortableRow {
 const ROW_CLASS =
   "fr:group fr:relative fr:flex fr:min-h-row fr:items-center fr:gap-2 fr:border-t fr:border-line fr:bg-raised fr:py-2 fr:pr-control-inset fr:first:border-t-0";
 
+/** A row being dragged: lifted over the others (shared with the chat rail's drag). */
+export const HELD_ROW_CLASS = "fr:z-sticky fr:bg-held fr:shadow-float";
+/** A row making room for one dragged past it. */
+export const SLIDING_ROW_CLASS =
+  "fr:transition-transform fr:duration-micro fr:motion-reduce:transition-none";
+/** A drag grip's look; each list places it. */
+export const GRIP_CLASS =
+  "fr:grid fr:w-6 fr:cursor-grab fr:touch-none fr:place-items-center fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint fr:hover:text-text-muted fr:active:cursor-grabbing fr:disabled:cursor-default";
+
 export function Sortable({
   label,
   rows,
@@ -160,9 +169,7 @@ export function Sortable({
               className={cn(
                 ROW_CLASS,
                 !gripSpace && "fr:pl-control-inset",
-                dragging
-                  ? "fr:z-sticky fr:bg-held fr:shadow-float"
-                  : "fr:transition-transform fr:duration-micro fr:motion-reduce:transition-none",
+                dragging ? HELD_ROW_CLASS : SLIDING_ROW_CLASS,
               )}
             >
               {movable ? (
@@ -174,14 +181,21 @@ export function Sortable({
                     gripKeys(event, row, index, handle.onKeyDown)
                   }
                   className={cn(
-                    "fr:ml-1 fr:grid fr:h-control fr:w-6 fr:shrink-0 fr:cursor-grab fr:touch-none fr:place-items-center fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint fr:hover:text-text-muted fr:active:cursor-grabbing fr:disabled:cursor-default",
+                    "fr:ml-1 fr:h-control fr:shrink-0",
+                    GRIP_CLASS,
                     FOCUS_CLASS,
                   )}
                 >
-                  <GripVertical aria-hidden="true" className="fr:size-icon-small" />
+                  <GripVertical
+                    aria-hidden="true"
+                    className="fr:size-icon-small"
+                  />
                 </button>
               ) : gripSpace ? (
-                <span aria-hidden="true" className="fr:ml-1 fr:w-6 fr:shrink-0" />
+                <span
+                  aria-hidden="true"
+                  className="fr:ml-1 fr:w-6 fr:shrink-0"
+                />
               ) : null}
               <div
                 className={cn(
@@ -348,7 +362,10 @@ export function AddLine({
       <label htmlFor={id} className="fr:sr-only">
         {label}
       </label>
-      <Plus aria-hidden="true" className="fr:size-icon-small fr:shrink-0 fr:text-text-muted" />
+      <Plus
+        aria-hidden="true"
+        className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
+      />
       <input
         id={id}
         value={value}

@@ -26,6 +26,7 @@ import {
   arrangeChannelSidebar,
   channelListFilterMenu,
   countsLookUnread,
+  MANAGE_CHANNELS_PERMISSION,
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
@@ -234,7 +235,7 @@ export function ChannelList({
     items: railRows,
     channels: (channelsQuery.data ?? []) as ArrangeChannelInput[],
     categories: (categoriesQuery.data ?? []) as ArrangeCategoryInput[],
-    enabled: withHeadings && can("channels:manage", permissionList),
+    enabled: withHeadings && can(MANAGE_CHANNELS_PERMISSION, permissionList),
   });
   let railIndex = 0;
 

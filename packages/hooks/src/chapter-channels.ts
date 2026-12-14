@@ -177,7 +177,8 @@ export function movedIds(
   return next;
 }
 
-function asRows<T>(data: unknown): T[] {
+/** A list read's rows, or none while it loads or fails. */
+export function asRows<T>(data: unknown): T[] {
   return Array.isArray(data) ? (data as T[]) : [];
 }
 
@@ -308,10 +309,10 @@ export const IN_NO_CATEGORY = "none";
  * who can post. The lists show the category's until they're changed, and
  * are sent only once they are, so an untouched channel copies its
  * category's answer on the server (#3722) and follows it; a channel in no
- * category is open to everyone. Someone who may create channels but not
- * manage them (`GET /v1/channels/access-options` asks `channels:manage`)
- * isn't asked: theirs copies its category's. `onDone` gets the new
- * channel's id.
+ * category is open to everyone. `canSetAccess` is whether the lists are
+ * asked (`GET /v1/channels/access-options` asks `channels:manage`); every
+ * way into the form today asks `canCreateChannel`, which includes it.
+ * `onDone` gets the new channel's id.
  */
 export function useNewChannelForm({
   categories,

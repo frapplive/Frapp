@@ -89,7 +89,7 @@ describe("CategoryAccessDialog", () => {
     expect(within(dialog).queryByText(/#bids/)).toBeNull();
   });
 
-  it("saves a list at once, only that list, and offers Undo", async () => {
+  it("saves a list at once, only that list, with no Undo (it would move channels set differently)", async () => {
     render(<CategoryAccessDialog category={RUSH} onClose={vi.fn()} />);
     await userEvent
       .setup()
@@ -102,12 +102,9 @@ describe("CategoryAccessDialog", () => {
       body: { who_can_see: ["tier:t1", "role:r1"] },
     });
     await vi.waitFor(() =>
-      expect(toast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          line: CHANNEL_EDIT_WORDS.changed("Who can see"),
-          action: expect.objectContaining({ label: CHANNEL_EDIT_WORDS.undo }),
-        }),
-      ),
+      expect(toast).toHaveBeenCalledWith({
+        line: CHANNEL_EDIT_WORDS.changed("Who can see"),
+      }),
     );
   });
 

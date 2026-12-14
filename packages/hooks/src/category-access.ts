@@ -12,7 +12,7 @@ import {
   type ChannelEditNotice,
 } from "./channel-details-edit";
 import { CATEGORY_MENU_WORDS } from "./channel-row-menu";
-import type { ChapterCategoryRow } from "./chapter-channels";
+import { asRows, type ChapterCategoryRow } from "./chapter-channels";
 import { useHeldRowSaves } from "./held-row-saves";
 import {
   useCategories,
@@ -55,7 +55,9 @@ export const CATEGORY_ACCESS_WORDS = {
   whoCanSee: SIDE_PANE_WORDS.whoCanSee,
   whoCanPost: SIDE_PANE_WORDS.whoCanPost,
   /** The fact row naming the channels a change also moves. */
-  following: "Channels that follow it",
+  // Only the channels the viewer can read: `GET /v1/channels` leaves out the
+  // rest, which still move with the category (#7899 review).
+  following: "Channels you can see that follow it",
   noneFollowing: "None",
   done: "Done",
   loadFailed: "Couldn't load the roles.",
@@ -98,10 +100,6 @@ export function categoryFollowersLine(names: readonly string[]): string {
     : names.map((name) => `#${name}`).join(", ");
 }
 
-function rowsOf<T>(data: unknown): T[] {
-  return Array.isArray(data) ? (data as T[]) : [];
-}
-
 /**
  * Change a category's two lists. `category` is the row the menu was opened
  * on; the live row from `GET /v1/channels/categories/list` replaces it as it
@@ -118,7 +116,7 @@ export function useCategoryAccessEdit(
   const update = useUpdateCategory();
 
   const current =
-    rowsOf<ChapterCategoryRow>(categoriesQuery.data).find(
+    asRows<ChapterCategoryRow>(categoriesQuery.data).find(
       (each) => each.id === category.id,
     ) ?? category;
   const live = {
@@ -131,7 +129,7 @@ export function useCategoryAccessEdit(
     [optionsQuery.data],
   );
   const following = useMemo(
-    () => categoryFollowers(rowsOf<ChannelRow>(channelsQuery.data), current),
+    () => categoryFollowers(asRows<ChannelRow>(channelsQuery.data), current),
     [channelsQuery.data, current],
   );
 
@@ -149,7 +147,12 @@ export function useCategoryAccessEdit(
     return !error;
   }
 
-  /** Saves one list at once and offers Undo, as Details does. */
+  /**
+   * Saves one list at once. Unlike Details, it offers no Undo (#7899
+   * review): the server moves every channel whose lists equal the
+   * category's at the time, so sending the old list back would also move a
+   * channel set differently that happens to equal the new one.
+   */
   async function change(
     question: ChannelAccessQuestion,
     value: string[] | null,
@@ -160,19 +163,7 @@ export function useCategoryAccessEdit(
     // The API refuses an empty list; the pills never offer one.
     if (value !== null && value.length === 0) return false;
     const saved = await send(field, value);
-    if (saved) {
-      notify({
-        line: CHANNEL_EDIT_WORDS.changed(FIELD_WORDS[field]),
-        action: {
-          label: CHANNEL_EDIT_WORDS.undo,
-          onAction: () => {
-            void send(field, before).then((undone) => {
-              if (undone) notify({ line: CHANNEL_EDIT_WORDS.undone });
-            });
-          },
-        },
-      });
-    }
+    if (saved) notify({ line: CHANNEL_EDIT_WORDS.changed(FIELD_WORDS[field]) });
     return saved;
   }
 

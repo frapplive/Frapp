@@ -183,12 +183,13 @@ export function useChannelDetailsEdit(
 
   /**
    * `quiet` leaves a failure for the caller to say: a typed field says it
-   * under itself.
+   * under itself. `undo: false` offers no Undo, for a change the server
+   * won't take back (a private channel's who can post, cleared, #7899).
    */
   async function change<K extends ChannelEditField>(
     field: K,
     value: ChannelEditValues[K],
-    { quiet = false }: { quiet?: boolean } = {},
+    { quiet = false, undo = true }: { quiet?: boolean; undo?: boolean } = {},
   ): Promise<boolean> {
     const before = shown(field);
     if (sameValue(before, value)) return true;
@@ -201,7 +202,9 @@ export function useChannelDetailsEdit(
     // reads as such (#4542).
     if (field === "description" && before === null && value === "") return true;
     const saved = await send(field, value, quiet);
-    if (saved) {
+    if (saved && !undo) {
+      notify({ line: CHANNEL_EDIT_WORDS.changed(FIELD_WORDS[field]) });
+    } else if (saved) {
       notify({
         line: CHANNEL_EDIT_WORDS.changed(FIELD_WORDS[field]),
         action: {

@@ -116,7 +116,7 @@ describe("a category's who can see and post on the phone", () => {
     expect(text).not.toContain("#bids");
   });
 
-  it("saves a list at once, only that list, and offers Undo", async () => {
+  it("saves a list at once, only that list, with no Undo (it would move channels set differently)", async () => {
     await draw();
     await act(async () =>
       pressable(CHANNEL_EDIT_WORDS.addTo("see")).props.onPress(),
@@ -126,11 +126,8 @@ describe("a category's who can see and post on the phone", () => {
       id: "k1",
       body: { who_can_see: ["tier:t1", "role:r1"] },
     });
-    expect(toast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        line: CHANNEL_EDIT_WORDS.changed("Who can see"),
-        action: expect.objectContaining({ label: CHANNEL_EDIT_WORDS.undo }),
-      }),
-    );
+    expect(toast).toHaveBeenCalledWith({
+      line: CHANNEL_EDIT_WORDS.changed("Who can see"),
+    });
   });
 });

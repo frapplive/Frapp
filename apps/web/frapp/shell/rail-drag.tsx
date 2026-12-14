@@ -18,6 +18,7 @@ import {
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { GRIP_CLASS, HELD_ROW_CLASS, SLIDING_ROW_CLASS } from "../ui/sortable";
 import { useSortableList } from "../ui/sortable-list";
 import { toast } from "../ui/toast";
 
@@ -90,9 +91,10 @@ export function useRailDrag({
     const grip = document.querySelector<HTMLElement>(
       `[data-rail-grip="${CSS.escape(id)}"]`,
     );
-    if (!grip) return;
+    // One try: a row the list no longer draws (filed into a folded
+    // category) mustn't take the focus on some later redraw.
     refocus.current = null;
-    grip.focus();
+    grip?.focus();
   }, [channels]);
 
   const sortable = useSortableList({
@@ -140,8 +142,8 @@ export function useRailDrag({
         className={cn(
           "fr:group/rail-row fr:relative fr:shrink-0",
           dragging
-            ? "fr:z-sticky fr:rounded-control fr:bg-held fr:shadow-float"
-            : "fr:transition-transform fr:duration-micro fr:motion-reduce:transition-none",
+            ? cn(HELD_ROW_CLASS, "fr:rounded-control")
+            : SLIDING_ROW_CLASS,
         )}
       >
         {node}
@@ -151,7 +153,8 @@ export function useRailDrag({
             {...handle}
             data-rail-grip={item.id}
             className={cn(
-              "fr:absolute fr:inset-y-0 fr:left-1 fr:grid fr:w-6 fr:cursor-grab fr:touch-none fr:place-items-center fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint fr:hover:text-text-muted fr:active:cursor-grabbing fr:disabled:cursor-default",
+              "fr:absolute fr:inset-y-0 fr:left-1",
+              GRIP_CLASS,
               dragging
                 ? "fr:opacity-shown"
                 : "fr:opacity-hidden fr:group-hover/rail-row:opacity-shown fr:focus-visible:opacity-shown",

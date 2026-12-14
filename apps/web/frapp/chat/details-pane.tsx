@@ -32,6 +32,8 @@ import {
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
+  CHANNEL_NAME_MAX,
+  CHANNEL_DESCRIPTION_MAX,
 } from "@repo/hooks";
 import { setChannelLocked } from "@repo/chat-core/density";
 import {
@@ -212,7 +214,9 @@ export function DetailsPane({
           <LinkButton
             size="meta"
             disabled={edit.busy}
-            onClick={() => void edit.change("who_can_post", null)}
+            onClick={() =>
+              void edit.change("who_can_post", null, { undo: false })
+            }
           >
             {CHANNEL_SETTINGS_COPY.letEveryonePost}
           </LinkButton>
@@ -239,7 +243,7 @@ export function DetailsPane({
                 label={CHANNEL_SETTINGS_COPY.name}
                 value={edit.shown("name")}
                 required
-                maxLength={80}
+                maxLength={CHANNEL_NAME_MAX}
                 onSave={async (next) =>
                   (await edit.change("name", next, { quiet: true }))
                     ? true
@@ -249,7 +253,7 @@ export function DetailsPane({
               <SavedField
                 label={CHANNEL_SETTINGS_COPY.description}
                 value={edit.shown("description") ?? ""}
-                maxLength={500}
+                maxLength={CHANNEL_DESCRIPTION_MAX}
                 placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
                 onSave={async (next) =>
                   (await edit.change("description", next, { quiet: true }))

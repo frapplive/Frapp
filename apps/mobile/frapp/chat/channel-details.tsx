@@ -26,6 +26,8 @@ import {
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
+  CHANNEL_NAME_MAX,
+  CHANNEL_DESCRIPTION_MAX,
 } from "@repo/hooks";
 import {
   CHANNEL_ACCESS_MODE_LABELS,
@@ -210,7 +212,9 @@ export function ChannelDetails({
             size="meta"
             label={CHANNEL_SETTINGS_COPY.letEveryonePost}
             disabled={edit.busy}
-            onPress={() => void edit.change("who_can_post", null)}
+            onPress={() =>
+              void edit.change("who_can_post", null, { undo: false })
+            }
           />
         ) : null}
       </Fact>
@@ -226,7 +230,7 @@ export function ChannelDetails({
             label={CHANNEL_SETTINGS_COPY.name}
             value={edit.shown("name")}
             required
-            maxLength={80}
+            maxLength={CHANNEL_NAME_MAX}
             onSave={async (next) =>
               (await edit.change("name", next, { quiet: true }))
                 ? true
@@ -236,7 +240,7 @@ export function ChannelDetails({
           <SavedField
             label={CHANNEL_SETTINGS_COPY.description}
             value={description ?? ""}
-            maxLength={500}
+            maxLength={CHANNEL_DESCRIPTION_MAX}
             placeholder={CHANNEL_EDIT_WORDS.descriptionPlaceholder}
             onSave={async (next) =>
               (await edit.change("description", next, { quiet: true }))

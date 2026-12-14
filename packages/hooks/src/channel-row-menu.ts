@@ -266,7 +266,7 @@ export function useChannelRowMenuModel({
         label: newChannelHereLabel(categoryName(channel.category_id) ?? null),
         onSelect: () => on.newChannel(channel.category_id ?? null),
       }),
-      // Web arranges in Settings, the phone from its filter menu (#7696).
+      // Arranging is a heading's (#7899) and Settings', not a channel's.
       arrange: () => null,
       delete: () => ({
         key: "delete",
