@@ -21,7 +21,11 @@ if (typeof window !== "undefined") {
     window.ResizeObserver =
       ResizeObserverStub as unknown as typeof ResizeObserver;
   }
-  if (typeof window.matchMedia === "undefined") {
+  // Always replaced, not only when missing: jsdom 31.1 implements
+  // `matchMedia` and evaluates it against its 1024x768 window, so every `lg`
+  // query would match and the suites written for a narrow window (where a
+  // test that wants a wide one stubs its own) would render the desktop shell.
+  {
     window.matchMedia = ((query: string) => ({
       matches: false,
       media: query,
