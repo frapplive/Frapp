@@ -1,16 +1,16 @@
 import type { MetadataRoute } from "next";
-import { SEARCH_INDEXING_ENABLED } from "@repo/validation/search-indexing";
+import { SEARCH_INDEXING } from "@repo/validation/search-indexing";
+import { SITE_URL } from "../lib/site";
 
 /*
- * Crawling stays allowed even while Frapp is hidden from search (#4758,
- * `SEARCH_INDEXING_ENABLED`). The hiding is the `noindex` robots meta tag the
- * root layout puts on every page, and a crawler only reads that tag on a page
- * it may fetch: a disallow here would keep any page already in the index
- * listed, as a bare URL, until someone files a removal by hand.
+ * Crawling is allowed whether or not the site is listed (the `landing` switch,
+ * on since 2026-12-14, #7939). While it is off, the hiding is the `noindex`
+ * robots meta tag and header, and a crawler only reads those on a page it may
+ * fetch: a disallow here would keep any page already in the index listed, as
+ * a bare URL, until someone files a removal by hand.
  *
- * While hidden, the sitemap is not advertised. `sitemap.xml` itself still
- * builds, so the list is ready at launch and Search Console can still be
- * pointed at it to get the noindexed pages recrawled sooner.
+ * The sitemap is advertised only while the site is listed. `sitemap.xml`
+ * itself always builds.
  *
  * No dynamic API is read, so Next prerenders this at build time.
  */
@@ -22,8 +22,6 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
       },
     ],
-    ...(SEARCH_INDEXING_ENABLED
-      ? { sitemap: "https://frapp.live/sitemap.xml" }
-      : {}),
+    ...(SEARCH_INDEXING.landing ? { sitemap: `${SITE_URL}/sitemap.xml` } : {}),
   };
 }

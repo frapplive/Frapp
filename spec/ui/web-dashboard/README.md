@@ -1423,7 +1423,7 @@ Each row also names the new-look phone screen (`frapp`, under `/x`) its record a
   Full rules: [`spec/behavior/study-sessions.md`](../../behavior/study-sessions.md#surface-coverage).
   _(Changed in #5950 by pdcarlson, 2026-11-24: the `/study` page's timer paused through `POST /v1/study-sessions/pause` when the tab was hidden.)_
   Chapter settings' Study zones page configures each zone's shape (a circle or an outline drawn on a map), points rate, minimum session length, and pause grace.
-- **Hidden from search while Frapp is in testing (2026-11-13, #4758).** robots.txt turns crawlers away from everything but `/.well-known/` (Vercel CPU cost, app links), and every page and response also says `noindex, nofollow` (root-layout `robots` metadata and an `X-Robots-Tag` header), driven by the same switch as the landing: [landing spec § Search engines](../landing/README.md).
+- **Hidden from search while Frapp is in testing (2026-11-13, #4758).** robots.txt turns crawlers away from everything but `/.well-known/` (Vercel CPU cost, app links), and every page and response also says `noindex, nofollow` (root-layout `robots` metadata and an `X-Robots-Tag` header), driven by the `web` switch in `packages/validation/search-indexing.mjs`. The landing has its own switch and is listed since 2026-12-14 (#7939): [landing spec § Search](../landing/README.md#search).
 
 ## Responsive contract
 

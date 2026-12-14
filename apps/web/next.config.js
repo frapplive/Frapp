@@ -32,11 +32,11 @@ const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 const nextConfig = {
   transpilePackages: ["@repo/theme", "@repo/formatting", "@repo/observability"],
   // `X-Robots-Tag: noindex, nofollow` on every response while Frapp is hidden
-  // from search (#4758); `SEARCH_INDEXING_ENABLED` turns it off. The
+  // from search (#4758); the `web` switch in search-indexing.mjs turns it off. The
   // `Content-Security-Policy` limits what the app may frame (#6410).
   async headers() {
     return [
-      ...searchIndexingHeaders(),
+      ...searchIndexingHeaders("web"),
       ...contentSecurityPolicyHeaders(),
       // The Noto emoji images (#6735, `scripts/copy-emoji-images.mjs`) sit in
       // a folder named by their version, so a file never changes under its

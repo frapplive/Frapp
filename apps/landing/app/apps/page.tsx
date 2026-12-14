@@ -7,8 +7,9 @@ import { routeMetadata } from "../../lib/route-metadata";
 import { PLATFORMS } from "../../lib/site";
 
 export const metadata: Metadata = routeMetadata({
-  title: "Apps · Frapp",
-  description: "Frapp on iPhone, Android, Mac, Windows and the web. The same chapter on all of them.",
+  title: "Frapp apps for iPhone, Android, Mac, Windows and the web",
+  description:
+    "Frapp, the chapter app for fraternities and sororities, on iPhone, Android, Mac, Windows and the web. The same chapter on all of them.",
   path: "/apps",
 });
 

@@ -26,11 +26,17 @@ export function routeMetadata({
   title: string;
   description: string;
   path: string;
-  /** Keep this route out of search even once the site is indexed. */
+  /** Keep this route out of search though the site is indexed. */
   noindex?: boolean;
 }): Metadata {
   return {
-    ...(noindex ? { robots: { index: false, follow: false } } : {}),
+    // An indexed route names itself as canonical, so the apex, a trailing
+    // slash or a query string all count as this one page. The path resolves
+    // against the root layout's `metadataBase` (`SITE_URL`). A noindex route
+    // gets none: it asks to be left out, not to be listed under another URL.
+    ...(noindex
+      ? { robots: { index: false, follow: false } }
+      : { alternates: { canonical: path } }),
     title,
     description,
     openGraph: {

@@ -55,7 +55,10 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."
 const SIGNET = /\bSignet\b/g;
 const ZERO_ID = "00000000-0000-0000-0000-000000000000";
 const TAGLINE = "Ask your chapter anything.";
-const LANDING_HOME_TITLE = "Frapp. Ask your chapter anything.";
+// The share card draws the tagline, so its alt says it.
+const LANDING_SHARE_ALT = "Frapp. Ask your chapter anything.";
+// The home `<head>` says what Frapp is for, in searchable words (#7939).
+const LANDING_HOME_TITLE = "Frapp: the chapter app for fraternities and sororities";
 
 function literal(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -351,20 +354,20 @@ export const LANDING_ROUTE_TITLES = {
   "apps/landing/app/ferpa/page.tsx": "FERPA Notice · Frapp",
   "apps/landing/app/about/page.tsx": "About · Frapp",
   "apps/landing/app/changelog/page.tsx": "What's new · Frapp",
-  "apps/landing/app/chat/page.tsx": "Chat · Frapp",
-  "apps/landing/app/events/page.tsx": "Events · Frapp",
-  "apps/landing/app/tasks/page.tsx": "Tasks · Frapp",
-  "apps/landing/app/minutes/page.tsx": "Minutes · Frapp",
-  "apps/landing/app/documents/page.tsx": "Documents · Frapp",
-  "apps/landing/app/ask/page.tsx": "Ask · Frapp",
-  "apps/landing/app/chapters/page.tsx": "Chapters · Frapp",
-  "apps/landing/app/apps/page.tsx": "Apps · Frapp",
-  "apps/landing/app/compare/groupme/page.tsx": "Frapp and GroupMe",
-  "apps/landing/app/compare/discord/page.tsx": "Frapp and Discord",
+  "apps/landing/app/chat/page.tsx": "Chapter chat for fraternities and sororities · Frapp",
+  "apps/landing/app/events/page.tsx": "Chapter events and attendance · Frapp",
+  "apps/landing/app/tasks/page.tsx": "Chapter tasks · Frapp",
+  "apps/landing/app/minutes/page.tsx": "Chapter meeting minutes · Frapp",
+  "apps/landing/app/documents/page.tsx": "Chapter documents · Frapp",
+  "apps/landing/app/ask/page.tsx": "Ask your chapter anything · Frapp",
+  "apps/landing/app/chapters/page.tsx": "Fraternity and sorority chapters on Frapp",
+  "apps/landing/app/apps/page.tsx": "Frapp apps for iPhone, Android, Mac, Windows and the web",
+  "apps/landing/app/compare/groupme/page.tsx": "Frapp vs GroupMe for your fraternity or sorority",
+  "apps/landing/app/compare/discord/page.tsx": "Frapp vs Discord for your fraternity or sorority",
   "apps/landing/app/joined/page.tsx": "Waitlist · Frapp",
 };
 
-/** Routes with no `<head>` of their own: the homepage owns the root one, and /join only redirects. */
+/** Routes with no title of their own: the homepage's is the root layout's (it adds only a canonical), and /join only redirects. */
 export const LANDING_NO_METADATA = ["apps/landing/app/page.tsx", "apps/landing/app/join/page.tsx"];
 
 export const COLLECTED = [
@@ -694,7 +697,12 @@ export const PINS = [
   {
     file: "apps/landing/app/layout.tsx",
     why: "the root, OG and Twitter titles",
-    has: [{ re: new RegExp(`title: ["']${literal(LANDING_HOME_TITLE)}["']`, "g"), exactly: 3 }],
+    has: [{ re: /title: HOME_TITLE,/g, exactly: 3 }],
+  },
+  {
+    file: "apps/landing/lib/site.ts",
+    why: "the home title",
+    has: [new RegExp(`^export const HOME_TITLE = ["']${literal(LANDING_HOME_TITLE)}["'];$`, "m")],
   },
   // A route that set only `title` would inherit the layout's openGraph and
   // twitter (Next merges metadata by top-level key) and preview as the
@@ -723,18 +731,18 @@ export const PINS = [
   {
     file: "apps/landing/lib/route-metadata.ts",
     why: "the share image alt",
-    has: [new RegExp(`alt: ["']${literal(LANDING_HOME_TITLE)}["']`)],
+    has: [new RegExp(`alt: ["']${literal(LANDING_SHARE_ALT)}["']`)],
   },
   {
     // The wordmark drawn into the card is JSX text on a line of its own.
     file: "apps/landing/app/opengraph-image.tsx",
     why: "the OG card's alt and wordmark",
-    has: [new RegExp(`^export const alt = ["']${literal(LANDING_HOME_TITLE)}["'];$`, "m"), /^\s*Frapp\s*$/m],
+    has: [new RegExp(`^export const alt = ["']${literal(LANDING_SHARE_ALT)}["'];$`, "m"), /^\s*Frapp\s*$/m],
   },
   {
     file: "apps/landing/app/page.tsx",
-    why: "the JSON-LD application and brand names",
-    has: [{ re: /name:\s*(["'])Frapp\1/g, exactly: 2 }],
+    why: "the JSON-LD application, brand, organization and site names",
+    has: [{ re: /name:\s*(["'])Frapp\1/g, exactly: 4 }],
     lacks: [/name:\s*(["'])Signet\1/],
   },
   {
@@ -952,7 +960,7 @@ test("the table keeps its floors and roots", () => {
   const pinned = (file) => PINS.filter((pin) => pin.file === file).flatMap((pin) => pin.has ?? []);
   assert.equal(pinned("apps/web/components/auth/auth-frame.tsx").length, 1);
   assert.equal(pinned("apps/landing/app/layout.tsx")[0].exactly, 3);
-  assert.equal(pinned("apps/landing/app/page.tsx")[0].exactly, 2);
+  assert.equal(pinned("apps/landing/app/page.tsx")[0].exactly, 4);
   assert.deepEqual(SETTINGS_SITES, ["apps/mobile/lib/study/location-settings-path.ts"]);
   assert.deepEqual(SETTINGS_CALLERS, ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/components/study/location-primer-sheet.tsx"]);
   assert.deepEqual(
