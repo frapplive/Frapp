@@ -30,21 +30,21 @@ export const OWN_PROFILE_WORDS = {
   choosePhoto: "Choose from your photos",
   removePhoto: "Remove photo",
   settings: "Settings",
-  tabs: "Profile sections",
+  /** The web Profile's gear, whose rows are you; Settings is the account menu's. */
+  profileSettings: "Profile settings",
   about: "About",
   points: "Points",
   hours: "Hours",
   cancel: "Cancel",
   save: "Save",
-  /** A fact you haven't given, in its own place (R9bPhones, a new member). */
+  /** A chapter field you haven't filled, on your Profile's card, its only editor. */
   add: "Add",
   /** After a birthday nobody else sees (R9bBeside). */
   onlyYou: "Only you",
   roles: "Roles",
   addRole: "Add role",
-  moreRoles: (count: number) => `${count} more`,
-  fewerRoles: "Fewer",
-  noBio: "Add a line about yourself",
+  /** After the three roles your Profile's card names (Paul, 2026-12-14). */
+  andMoreRoles: (count: number) => `and ${count} more`,
   loading: "Loading your profile",
   loadFailed: "Your profile didn't load. Check your connection.",
   retry: "Try again",
@@ -224,10 +224,11 @@ export type OwnFact = {
 };
 
 /**
- * Your facts on About (R9bBeside, R9bPhones). Unlike another member's page,
- * where a fact they haven't given is left out, yours keeps its place and
- * reads Add, because most profiles are mostly empty and this is where you
- * fill them in (MANIFEST, Round 9 second pass). Nothing reads as zero.
+ * Your facts on your Profile's card (R9bBeside). One you haven't given
+ * comes back with a null value, and both apps leave it out, as another
+ * member's page does: Paul, 2026-12-14, changing the Round 9 "Add" rows (an
+ * empty profile read as a wall of Adds); Edit profile reaches every field.
+ * Nothing reads as zero.
  *
  * Your class is the chapter's to set, so it shows only when you have one;
  * so does your email, which you don't edit here. From your graduation year
@@ -385,4 +386,28 @@ export function ownProfileOf(data: unknown): OwnProfile | null {
   const fields = ownProfileFields(data);
   const id = isRecord(data) ? str(data, "id") : null;
   return fields && id ? { id, ...fields } : null;
+}
+
+/** How many roles your Profile's card names before "and N more". */
+const PROFILE_ROLES_NAMED = 3;
+
+/**
+ * Your Profile card's Roles row, on both apps (Paul, 2026-12-14: "if it's
+ * gonna say roles, just show me the roles"): the first three names as
+ * words, then "and N more" for the rest, which a press on the row lists.
+ * With no roles the row reads Add role, drawn only for someone who may give
+ * themselves one. `spoken` names every role.
+ */
+export function profileRolesLine(roles: readonly { name: string }[]): {
+  line: string;
+  more: string | null;
+  spoken: string;
+} {
+  const named = roles.slice(0, PROFILE_ROLES_NAMED).map((role) => role.name);
+  const hidden = roles.length - named.length;
+  return {
+    line: named.join(", ") || OWN_PROFILE_WORDS.addRole,
+    more: hidden > 0 ? OWN_PROFILE_WORDS.andMoreRoles(hidden) : null,
+    spoken: `${OWN_PROFILE_WORDS.roles}: ${roles.map((role) => role.name).join(", ") || OWN_PROFILE_WORDS.addRole}`,
+  };
 }

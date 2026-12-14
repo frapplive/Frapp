@@ -52,6 +52,13 @@ type ScreenProps = {
    * Otherwise the content starts under the header.
    */
   headerFloats?: boolean;
+  /**
+   * With `headerFloats`, the content starts at the screen's very top, under
+   * the status bar and the header's buttons: a photo that fills the top of
+   * your Profile (Paul, 2026-12-14). The content keeps what it draws there
+   * clear of the buttons itself.
+   */
+  bleed?: boolean;
   children: ReactNode;
 };
 
@@ -70,6 +77,7 @@ export function Screen({
   header,
   bar,
   headerFloats = false,
+  bleed = false,
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
@@ -95,9 +103,10 @@ export function Screen({
       contentContainerStyle={[
         styles.content,
         { paddingBottom: room },
-        headerFloats && {
-          paddingTop: insets.top + size.paneHeaderCompact,
-        },
+        headerFloats &&
+          (bleed
+            ? styles.bleed
+            : { paddingTop: insets.top + size.paneHeaderCompact }),
       ]}
       scrollEnabled={!locked}
       keyboardShouldPersistTaps="handled"
@@ -157,5 +166,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
   fill: { flex: 1 },
   content: { paddingTop: space[2] },
+  bleed: { paddingTop: 0 },
   floatingHeader: { position: "absolute", top: 0, left: 0, right: 0 },
 });

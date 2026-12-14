@@ -5,7 +5,7 @@ import { faceInitials, faceLabel } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
-export type FaceSize = "small" | "base" | "medium" | "large";
+export type FaceSize = "small" | "base" | "medium" | "large" | "portrait";
 export type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
@@ -25,7 +25,10 @@ type FaceProps = {
    * is a thing drawn round, a notification no person is behind (R10Phones).
    */
   shape?: FaceShape;
-  /** 24, 28, 36 or 40, as web's. */
+  /**
+   * 24, 28, 36 or 40, as web's; `portrait`, 128, is the page's subject: your
+   * photo atop your own Profile when it has no poster (Paul, 2026-12-14).
+   */
   size?: FaceSize;
   /**
    * The word for a person who is not around ("Idle", "Offline", from
@@ -185,9 +188,11 @@ const styles = StyleSheet.create({
   base: { width: size.face, height: size.face },
   medium: { width: size.faceMedium, height: size.faceMedium },
   large: { width: size.faceLarge, height: size.faceLarge },
+  portrait: { width: size.facePortrait, height: size.facePortrait },
   lettersSmall: { ...text("caption", "bold"), color: color.textMuted },
   lettersMedium: { ...text("meta", "bold"), color: color.textMuted },
   lettersLarge: { ...text("label", "bold"), color: color.textMuted },
+  lettersPortrait: { ...text("displayLarge"), color: color.textMuted },
 });
 
 const SIZE = {
@@ -195,6 +200,7 @@ const SIZE = {
   base: styles.base,
   medium: styles.medium,
   large: styles.large,
+  portrait: styles.portrait,
 } as const;
 
 const LETTERS = {
@@ -202,4 +208,5 @@ const LETTERS = {
   base: styles.lettersSmall,
   medium: styles.lettersMedium,
   large: styles.lettersLarge,
+  portrait: styles.lettersPortrait,
 } as const;

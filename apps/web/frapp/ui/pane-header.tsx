@@ -100,6 +100,7 @@ export function PaneHeader({
   filter,
   panes,
   more,
+  moreIsSettings,
   action,
   onClose,
   compact = false,
@@ -144,6 +145,11 @@ export function PaneHeader({
   panes?: ReactNode;
   /** The page's rare actions, behind "...". */
   more?: readonly MenuEntry[];
+  /**
+   * `more` is your own settings: a gear named this, not "..." (your
+   * Profile, Paul 2026-12-14).
+   */
+  moreIsSettings?: { label: string };
   /** The one main action: a `NewButton`, or a main `Button` that names the thing. */
   action?: ReactNode;
   /** Every page beside chat can close. */
@@ -340,7 +346,13 @@ export function PaneHeader({
             {filter}
             {panes}
             {action}
-            {more ? <MoreMenu label={moreLabel(title)} entries={more} /> : null}
+            {more ? (
+              <MoreMenu
+                label={moreIsSettings?.label ?? moreLabel(title)}
+                entries={more}
+                symbol={moreIsSettings ? "settings" : "more"}
+              />
+            ) : null}
             {onClose ? (
               <IconButton
                 label={closeLabel(title)}

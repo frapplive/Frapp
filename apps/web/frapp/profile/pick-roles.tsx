@@ -15,7 +15,7 @@ import { toast } from "../ui/toast";
  * themselves (Non-chapter business, #4958), each ticked while you hold it, as
  * Discord's Channels & Roles picker hands them out. A press joins or leaves
  * at once, the same write a role picker card in a conversation makes
- * (`useSetPickedRole`); Done closes. Offered from Profile's "..." only while
+ * (`useSetPickedRole`); Done closes. Offered from Profile's gear only while
  * there is a role to pick (`usePickableRoles`).
  */
 export function PickRolesDialog({

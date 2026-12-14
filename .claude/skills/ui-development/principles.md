@@ -24,7 +24,7 @@ This is the one home of Frapp's UI principles. The first part says what good loo
 
 ## 3. Quiet by default, loud only where it earns it
 
-11. **Rare actions go in the menu.** A white filled button for something you do once a semester reads as giant whatever its size; Edit profile lives in the "..." menu. (2026-11-30)
+11. **Rare actions go in the menu.** A white filled button for something you do once a semester reads as giant whatever its size; Edit profile lives in the menu (Profile's gear since 2026-12-14). (2026-11-30)
 12. **No giant full-width buttons.** Buttons are sized to their words. The phone's commit sits in the floating glass action bar. (2026-11-20)
 13. **One main action, and it is greyed until it can be done.** Mark done is greyed until the proof link is added. Applies to every screen and platform. (2026-11-28)
 14. **Pending is subtle and never moves the layout.** Grey text until sent; no spinner rows. (2026-11-06)

@@ -10,7 +10,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 
 /**
- * Pick your roles (#7898 row 2), from Profile's "...": the roles members
+ * Pick your roles (#7898 row 2), from Profile's gear: the roles members
  * add and remove themselves (Non-chapter business, #4958) as one list of
  * ticks, each a join or a leave saved at once, as a conversation's role
  * picker card does (`chat/role-picker-card.tsx`). A role an alum holds but

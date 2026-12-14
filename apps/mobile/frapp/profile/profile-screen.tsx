@@ -1,23 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { BackHandler, StyleSheet, Text, View } from "react-native";
+import { useIsFocused, useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS,
+  useActivityStanding,
   useCurrentUser,
   useDirectory,
   useMemberByUserId,
   useMemberDisplayNames,
+  useMyPoints,
   usePickableRoles,
 } from "@repo/hooks";
-import { cutChips } from "@repo/hooks/member-assignments";
 import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
   ownFacts,
   ownProfileOf,
+  profileRolesLine,
   type OwnFact,
 } from "@repo/hooks/own-profile";
 import {
+  profileFigures,
   profileTabs,
   type ProfileDoor,
   type ProfileOpening,
@@ -36,65 +39,63 @@ import {
 } from "../shell/places";
 import { useLeavePreview } from "../shell/use-leave-preview";
 import { useShellNav } from "../shell/use-shell-nav";
-import { color, size, space, text } from "../theme";
-import { Chip } from "../ui/chip";
-import { Face } from "../ui/face";
+import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
 import { type MenuEntry } from "../ui/menu";
-import { PickerPill } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { Tabs } from "../ui/segments";
-import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { OwnFactRow } from "./fact-row";
+import { OwnFactRow, StackedRow } from "./fact-row";
 import { HoursTab } from "./hours-tab";
-import { OwnDetails } from "./own-details";
+import { useOwnDetailRows } from "./own-details";
 import { useOwnStatus } from "./own-status";
 import { usePhotoChange } from "./photo-change";
 import { PickRolesSheet } from "./pick-roles-sheet";
 import { PointsTab } from "./points-tab";
+import { ProfileTop } from "./profile-top";
+import { RolesSheet } from "./roles-sheet";
+import { RecordPage } from "./record-page";
 import { StatusSheet } from "./status-sheet";
 import { useProfileStudy } from "./study-panel";
 import { usePointWords } from "@repo/hooks/use-point-words";
 
 /**
- * The Profile tab is your page (R9bPhones, #6454 step 3D5, #7437): web's
- * `frapp/profile/profile-pane.tsx` as the tab's own screen. Your face, your
- * name, and your status under your name, which opens the status sheet (your
- * class is a fact below, not said twice, #7898 row 10). No button for
- * editing sits on it: "..." holds, in its groups (#7898 row 9), Edit
- * profile, Set a status and Pick your roles (while there is one to pick);
- * the photo; What's new and Appearance; the preview's test screens, on a
- * build for development or a tester's account only; then Leave preview and
- * Sign out. About holds your roles (three, then "N more", and Add role for
- * an officer who may give themselves one), your bio, your facts, each a
- * row that opens Edit profile on its field, a missing one reading Add in
- * its own place (your class and email are your chapter's and plain), your
- * More details (`own-details.tsx`), then your Settings.
+ * The Profile tab is your page (#6454 step 3D5, #7437), rebuilt as one page
+ * (Paul, 2026-12-14: "12 different surfaces on the same page... paradigm
+ * shift"; picks: "Photo poster", "Two numbers that open pages"). Web's
+ * `frapp/profile/profile-pane.tsx` draws the same, in the same order.
  *
- * Points and Hours are tabs under your status (3D6, #7438; R9bPhones), each
- * only where the chapter uses its module, as web's pane draws them:
- * `points-tab.tsx` and `hours-tab.tsx`. About holds today's content.
+ * Top to bottom: your photo as a poster with your name and status on it, or
+ * a portrait when you have no photo (`profile-top.tsx`); your points and
+ * service hours as two numbers, each opening its page; then one card: Bio,
+ * Roles (three named, "and N more", the whole list on a press), your facts,
+ * and your chapter's own fields. A fact is read as a fact: no pencils. One
+ * you can change opens Edit profile on its field when pressed; your empty
+ * facts are left out (Edit profile lists them all). Your chapter's fields
+ * you haven't filled still read Add, as this card is their only editor.
  *
- * Edit profile is its own screen (`edit-profile-screen.tsx`), pushed over
- * this one; a draft left there comes back when it opens again (R9bDraft).
+ * The round gear in the corner holds the options, your profile's first
+ * (Edit profile, Set a status, Pick your roles while there is one to
+ * pick), then the app's (Settings, Appearance, What's new), the preview's
+ * test screens on a build for development or a tester's account only, then
+ * Leave preview and Sign out. The photo's own rows open from the photo.
  *
- * A route opens a tab (3D7, #7439), as web's `?open=`: `opening` is what
- * the tab's `open` (and New's `new`) names, `profileOpening`. Today's
- * Points, Service hours and Study screens open here at the flip, and so do
- * the inbox's Points and Service hours notices. The tab picked is said back
- * through `onDoor`, so the next notice that names a tab moves it again.
+ * Points and Hours are pages of this tab (3D6, #7438): a number opens one,
+ * with a way back to the profile. A route still opens either (3D7, #7439):
+ * `opening` is what the tab's `open` (and New's `new`) names,
+ * `profileOpening`, so today's Points, Service hours and Study screens and
+ * the inbox's notices land on them. What is shown is said back through
+ * `onDoor`, so the next notice that names a page moves it again.
  */
 export function ProfileScreen({
   opening,
   onDoor,
   onLogOpened,
 }: {
-  /** The tab the route names. */
+  /** The page the route names. */
   opening?: ProfileOpening;
-  /** The tab picked, as the route names it (`null` for About). */
+  /** The page shown, as the route names it (`null` for the profile). */
   onDoor?: (door: ProfileDoor | null) => void;
   /** New's Log hours is open: drop its mark from the route. */
   onLogOpened?: () => void;
@@ -110,29 +111,38 @@ export function ProfileScreen({
   const member = useMemberByUserId(profile?.id ?? "").data;
   const modules = useChapterModules();
   const ready = modules.status === "ready";
+  const pointsOn = ready && modules.isEnabled("points");
+  const hoursOn = ready && modules.isEnabled("hours");
   const dir = useDirectory({
     list: "actives",
     sort: null,
-    pointsOn: ready && modules.isEnabled("points"),
-    serviceOn: ready && modules.isEnabled("hours"),
+    pointsOn,
+    serviceOn: hoursOn,
   });
   const faces = useMemberDisplayNames();
   const own = useOwnStatus();
   const photo = usePhotoChange();
+  const details = useOwnDetailRows();
   const [statusOpen, setStatusOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
   const { tab, hoursView, show, pickTab, pickHoursView } = useProfileOpening(
     opening,
     onDoor,
   );
-  const tabs = profileTabs({
-    points: ready && modules.isEnabled("points"),
-    hours: ready && modules.isEnabled("hours"),
-  });
+  const tabs = profileTabs({ points: pointsOn, hours: hoursOn });
   const shownTab = tabs.includes(tab) ? tab : "about";
-  // The study session lives here, not in the Study panel, so a tap on
-  // another tab or on Service doesn't stop its heartbeat or its pause on
-  // leaving the app (#7438).
+  // The two numbers are the same reads the pages lead with, so a number and
+  // the page it opens never disagree.
+  const pointsRead = useMyPoints("semester", undefined, { enabled: pointsOn });
+  const standing = useActivityStanding({ enabled: hoursOn });
+  const figures = profileFigures({
+    points: { on: pointsOn, data: pointsRead.data },
+    hours: { on: hoursOn, standing: standing.data },
+    words,
+  });
+  // The study session lives here, not in the Study panel, so a move to
+  // another page doesn't stop its heartbeat or its pause on leaving the app
+  // (#7438).
   const { study, primer } = useProfileStudy({
     shown: shownTab === "hours" && hoursView === "study",
   });
@@ -140,7 +150,7 @@ export function ProfileScreen({
   // server on opening, or started here), Profile shows it, once per session.
   const sessionId = study.session?.id ?? null;
   // Shown through `show`, so the route names Study too and a notice that
-  // names another tab still moves it.
+  // names another page still moves it.
   const revealedRef = useRef<string | null>(null);
   const showRef = useRef(show);
   useEffect(() => {
@@ -151,6 +161,26 @@ export function ProfileScreen({
     revealedRef.current = sessionId;
     showRef.current("hours", "study");
   }, [sessionId]);
+  // Android's back on Points or Hours goes back to the profile, as the
+  // header's arrow does, rather than out of the app. Only while this tab is
+  // in front (every tab stays mounted), and one subscription for the page's
+  // life reading the latest `pickTab`: re-subscribing on each render would
+  // put it above a sheet opened on the page, which must answer back first
+  // (`ui/layer.tsx` says why).
+  const focused = useIsFocused();
+  const onPage = shownTab !== "about" && focused;
+  const backToProfile = useRef(() => pickTab("about"));
+  useEffect(() => {
+    backToProfile.current = () => pickTab("about");
+  });
+  useEffect(() => {
+    if (!onPage) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      backToProfile.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onPage]);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
 
@@ -161,7 +191,7 @@ export function ProfileScreen({
   // account the ring proof names (#7638), never anyone else's.
   const tests = __DEV__ || ringProof;
 
-  const more: MenuEntry[] = [
+  const settingsMenu: MenuEntry[] = [
     { label: WORDS.editProfile, icon: "edit", onSelect: () => edit() },
     {
       label: WORDS.setStatus,
@@ -178,24 +208,10 @@ export function ProfileScreen({
         ]
       : []),
     "separator",
-    // R15Profile's photo sheet: take one or choose one.
     {
-      label: WORDS.takePhoto,
-      icon: "camera",
-      disabled: photo.busy,
-      onSelect: () => photo.pick("camera"),
-    },
-    {
-      label: WORDS.choosePhoto,
-      icon: "photo",
-      disabled: photo.busy,
-      onSelect: () => photo.pick("library"),
-    },
-    "separator",
-    {
-      label: SHELL_WORDS.whatsNew,
-      icon: "news",
-      onSelect: () => open(SHELL_PATHS.whatsNew),
+      label: SHELL_WORDS.settings,
+      icon: "settings",
+      onSelect: () => open(SHELL_PATHS.settings),
     },
     // Your corners and spacing (#6720). A row here until your Settings are
     // built and hold the page (#6456).
@@ -203,6 +219,11 @@ export function ProfileScreen({
       label: SHELL_WORDS.appearance,
       icon: "appearance",
       onSelect: () => open(settingsPageRoute({ id: "appearance" })),
+    },
+    {
+      label: SHELL_WORDS.whatsNew,
+      icon: "news",
+      onSelect: () => open(SHELL_PATHS.whatsNew),
     },
     ...testScreenEntries(tests, open),
     "separator",
@@ -217,8 +238,103 @@ export function ProfileScreen({
       icon: "leave",
       onSelect: () => void signOut(),
     },
+  ];
+  const gear = { label: SHELL_WORDS.settings };
+
+  if (!profile) {
+    return (
+      <Screen
+        header={
+          <Header
+            title={WORDS.title}
+            more={settingsMenu}
+            moreIsSettings={gear}
+          />
+        }
+      >
+        {me.isError ? (
+          <EmptyLine line={WORDS.loadFailed} />
+        ) : (
+          <Skeleton label={WORDS.loading}>
+            <SkeletonRow lead="person" />
+            <SkeletonRow lead="none" />
+          </Skeleton>
+        )}
+      </Screen>
+    );
+  }
+
+  const sheets = (
+    <>
+      <StatusSheet open={statusOpen} onClose={() => setStatusOpen(false)} />
+      <PickRolesSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        pickable={pickable}
+      />
+      {details.editors}
+      {primer}
+    </>
+  );
+
+  if (shownTab !== "about") {
+    // A page of its own, with the way back to your profile (the route says
+    // which, so a notice lands here too).
+    return (
+      <RecordPage
+        title={shownTab === "points" ? pointsTitle(words) : WORDS.hours}
+        onBack={() => pickTab("about")}
+      >
+        {shownTab === "points" ? (
+          <PointsTab />
+        ) : (
+          <HoursTab
+            view={hoursView}
+            onView={pickHoursView}
+            study={study}
+            logRequested={opening?.logHours ?? false}
+            onLogOpened={onLogOpened}
+          />
+        )}
+        {sheets}
+      </RecordPage>
+    );
+  }
+
+  const name = profile.displayName ?? "";
+  const className = dir.classNameOf(member?.pledge_class_id ?? null);
+  const roleIds = member?.role_ids ?? [];
+  const roles = dir.heldRolesOf(roleIds);
+  // An officer gives themselves a role from the same list as a member's
+  // page (#7898 row 2), as web's pane does.
+  const givable = member
+    ? dir.givableRolesFor({ userId: profile.id, roleIds })
+    : [];
+  const canAddRole = dir.can.giveRole && givable.length > 0;
+  const facts = ownFacts({
+    profile,
+    phoneShown: formatPhone(profile.phone),
+    className,
+    classWord: dir.classWord,
+    graduatingWord: DIRECTORY_WORDS.graduating,
+  }).filter((fact) => fact.value !== null);
+  const bio = profile.bio?.trim() ?? "";
+  const photoSrc = profile.photoUrl ?? faces.avatarFor(profile.id) ?? null;
+  const photoEntries: MenuEntry[] = [
+    {
+      label: WORDS.takePhoto,
+      icon: "camera",
+      disabled: photo.busy,
+      onSelect: () => photo.pick("camera"),
+    },
+    {
+      label: WORDS.choosePhoto,
+      icon: "photo",
+      disabled: photo.busy,
+      onSelect: () => photo.pick("library"),
+    },
     // Destroys something: red, and last (the menu's rule).
-    ...(profile?.photoUrl
+    ...(profile.photoUrl
       ? [
           "separator" as const,
           {
@@ -232,170 +348,72 @@ export function ProfileScreen({
       : []),
   ];
 
-  const settings = (
-    <Group>
-      <Row
-        size="base"
-        lead={<Symbol name="settings" tint={color.textMuted} />}
-        title={SHELL_WORDS.settings}
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
-        onOpen={() => open(SHELL_PATHS.settings)}
+  const card = [
+    ...(bio
+      ? [
+          <StackedRow
+            key="bio"
+            label={WORDS.bio}
+            spoken={`${WORDS.bio}: ${bio}`}
+          >
+            <Text style={styles.value}>{bio}</Text>
+          </StackedRow>,
+        ]
+      : []),
+    ...(roles.length > 0 || canAddRole
+      ? [
+          <RolesRow
+            key="roles"
+            roles={roles}
+            onPress={() => setRolesOpen(true)}
+          />,
+        ]
+      : []),
+    ...facts.map((fact) => (
+      <FactLine
+        key={fact.key}
+        fact={fact}
+        onEdit={() => edit(ADD_FOCUS[fact.key])}
       />
-    </Group>
-  );
-
-  if (!profile) {
-    return (
-      <Screen header={<Header title={WORDS.title} more={more} />}>
-        {me.isError ? (
-          <EmptyLine line={WORDS.loadFailed} />
-        ) : (
-          <Skeleton label={WORDS.loading}>
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="none" />
-          </Skeleton>
-        )}
-        {settings}
-      </Screen>
-    );
-  }
-
-  const name = profile.displayName ?? "";
-  const className = dir.classNameOf(member?.pledge_class_id ?? null);
-  const roleIds = member?.role_ids ?? [];
-  const roles = dir.heldRolesOf(roleIds);
-  const cut = cutChips(roles, rolesOpen);
-  // An officer gives themselves a role from the same list as a member's
-  // page (#7898 row 2), as web's pane does.
-  const givable = member
-    ? dir.givableRolesFor({ userId: profile.id, roleIds })
-    : [];
-  const canAddRole = dir.can.giveRole && givable.length > 0;
-  const facts = ownFacts({
-    profile,
-    phoneShown: formatPhone(profile.phone),
-    className,
-    classWord: dir.classWord,
-    graduatingWord: DIRECTORY_WORDS.graduating,
-  });
-
-  const about = (
-    <View style={styles.body}>
-      {roles.length > 0 || canAddRole ? (
-        <View style={styles.section}>
-          <View style={styles.chips}>
-            {cut.shown.map((role) => (
-              <Chip key={role.id} label={role.name} />
-            ))}
-            {canAddRole ? (
-              <Chip
-                label={WORDS.addRole}
-                tone="on"
-                onPress={() => setGivingSelf(true)}
-              />
-            ) : null}
-          </View>
-          {cut.toggle ? (
-            <LinkButton
-              size="meta"
-              label={
-                cut.toggle.expands
-                  ? WORDS.moreRoles(cut.hidden)
-                  : WORDS.fewerRoles
-              }
-              onPress={() => setRolesOpen(cut.toggle!.expands)}
-            />
-          ) : null}
-        </View>
-      ) : null}
-
-      <View style={styles.section}>
-        {profile.bio?.trim() ? (
-          <Text style={styles.bio}>{profile.bio.trim()}</Text>
-        ) : (
-          <LinkButton
-            size="meta"
-            label={WORDS.noBio}
-            onPress={() => edit("bio")}
-          />
-        )}
-      </View>
-
-      <Group>
-        {facts.map((fact) => (
-          <FactLine
-            key={fact.key}
-            fact={fact}
-            onEdit={() => edit(ADD_FOCUS[fact.key])}
-          />
-        ))}
-      </Group>
-
-      <OwnDetails />
-
-      {settings}
-    </View>
-  );
+    )),
+    ...details.rows,
+  ];
 
   return (
-    <Screen header={<Header thing={WORDS.title} more={more} />}>
-      <View style={styles.body}>
-        <View style={styles.who}>
-          <Face
-            size="large"
-            name={name}
-            src={profile.photoUrl ?? faces.avatarFor(profile.id)}
-            tint={faces.avatarTintFor(profile.id)}
-            away={own.away}
-          />
-          <Text style={styles.name} accessibilityRole="header">
-            {name}
-          </Text>
-          {own.status ? (
-            <PickerPill
-              shown={own.until ? `${own.line} · ${own.until}` : own.line}
-              label={WORDS.status}
-              size="small"
-              held={statusOpen}
-              onPress={() => setStatusOpen(true)}
-            />
-          ) : null}
+    <Screen
+      headerFloats
+      bleed={typeof photoSrc === "string"}
+      header={
+        <Header thing={WORDS.title} more={settingsMenu} moreIsSettings={gear} />
+      }
+    >
+      <ProfileTop
+        name={name}
+        photoUrl={typeof photoSrc === "string" ? photoSrc : null}
+        tint={faces.avatarTintFor(profile.id)}
+        status={
+          own.status
+            ? { status: own.status, line: own.line, until: own.until }
+            : null
+        }
+        onStatus={() => setStatusOpen(true)}
+        photoEntries={photoEntries}
+        points={figures.points}
+        hours={figures.hours}
+        onPoints={() => pickTab("points")}
+        onHours={() => pickTab("hours")}
+      />
+      {card.length > 0 ? (
+        <View style={styles.card}>
+          <Group>{card}</Group>
         </View>
-
-        {tabs.length > 1 ? (
-          <Tabs
-            label={WORDS.tabs}
-            value={shownTab}
-            onChange={pickTab}
-            tabs={tabs.map((key) => ({
-              value: key,
-              // The Points tab in the chapter's own word (#7551).
-              label: key === "points" ? pointsTitle(words) : WORDS[key],
-              content:
-                key === "points" ? (
-                  <PointsTab />
-                ) : key === "hours" ? (
-                  <HoursTab
-                    view={hoursView}
-                    onView={pickHoursView}
-                    study={study}
-                    logRequested={opening?.logHours ?? false}
-                    onLogOpened={onLogOpened}
-                  />
-                ) : (
-                  about
-                ),
-            }))}
-          />
-        ) : (
-          about
-        )}
-      </View>
-      <StatusSheet open={statusOpen} onClose={() => setStatusOpen(false)} />
-      <PickRolesSheet
-        open={picking}
-        onClose={() => setPicking(false)}
-        pickable={pickable}
+      ) : null}
+      {sheets}
+      <RolesSheet
+        open={rolesOpen}
+        onClose={() => setRolesOpen(false)}
+        roles={roles}
+        onAddRole={canAddRole && member ? () => setGivingSelf(true) : undefined}
       />
       {member ? (
         <MemberRolesSheet
@@ -408,13 +426,40 @@ export function ProfileScreen({
           held={roleIds}
         />
       ) : null}
-      {primer}
     </Screen>
   );
 }
 
 /**
- * The preview's test screens in Profile's "...", in their own group: the
+ * Your roles on the card: the first three by name, "and N more" muted, a
+ * press opening them all (`RolesSheet`). With none yet (an officer who may
+ * give themselves one), the row still opens the sheet with Add role.
+ */
+function RolesRow({
+  roles,
+  onPress,
+}: {
+  roles: readonly { id: string; name: string }[];
+  onPress: () => void;
+}) {
+  const { line, more, spoken } = profileRolesLine(roles);
+  return (
+    <StackedRow
+      label={WORDS.roles}
+      spoken={spoken}
+      onPress={onPress}
+      trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+    >
+      <Text style={styles.value}>
+        {line}
+        {more ? <Text style={styles.muted}> {more}</Text> : null}
+      </Text>
+    </StackedRow>
+  );
+}
+
+/**
+ * The preview's test screens in Profile's gear, in their own group: the
  * gallery, the glass test and the ring switch test, only where `shown`
  * (a build for development, or the ring proof's tester, #7898 row 9).
  */
@@ -444,10 +489,9 @@ export function testScreenEntries(
 }
 
 /**
- * One of your facts: a row that opens Edit profile on its field, except
- * your class and email, which are your chapter's and read as plain text, the
- * class with a lock whose word says so. A birthday only you see carries the
- * closed eye, its word "Only you".
+ * One of your facts: a press opens Edit profile on its field, except your
+ * class and email, which are your chapter's and read as plain text. A
+ * birthday only you see carries the closed eye, its word "Only you".
  */
 function FactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
   const editable = ADD_FOCUS[fact.key] !== null;
@@ -455,27 +499,14 @@ function FactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
     <OwnFactRow
       label={fact.label}
       value={fact.value}
-      mark={
-        fact.key === "class"
-          ? { symbol: "lock", word: WORDS.nameLocked }
-          : fact.note
-            ? { symbol: "hidden", word: fact.note }
-            : undefined
-      }
+      mark={fact.note ? { symbol: "hidden", word: fact.note } : undefined}
       onEdit={editable ? onEdit : undefined}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  body: { gap: space[5], paddingBottom: space[4] },
-  who: {
-    gap: space[2],
-    alignItems: "center",
-    paddingHorizontal: size.screenInset,
-  },
-  name: { ...text("display", "light"), color: color.text, textAlign: "center" },
-  section: { gap: space[2], paddingHorizontal: size.screenInset },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space[1.5] },
-  bio: { ...text("body"), color: color.text },
+  card: { paddingTop: space[5], paddingBottom: space[4] },
+  value: { ...text("label"), color: color.text },
+  muted: { color: color.textMuted },
 });
