@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EventMinutes, MinutesPeople } from "@repo/hooks/event-minutes";
 import type { EventPage } from "@repo/hooks/event-page";
 import type { MinutesEditor } from "@repo/hooks/minutes-editor";
+import type { MinutesReadersDto } from "@repo/hooks/minutes-readers";
 import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 
 /**
@@ -27,6 +28,8 @@ const state = vi.hoisted(() => ({
   canAddEvents: false,
   hold: null as string | null,
   card: null as SuggestedTaskCard | null,
+  /** Who can read the minutes (#7891), or null while it loads. */
+  readers: null as MinutesReadersDto | null,
   /** Send to a channel's picker (#7285): the conversations it offers. */
   channels: [
     { id: "ch1", name: "general", type: "TEXT", can_post: true },
@@ -88,6 +91,31 @@ vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
   useEventMinutes: () => state.minutes,
   useMinutesPeople: () => state.people,
 }));
+// Who can read posted minutes (#7891): the shared view over what the
+// server says, read without a save (a reader changes nothing here).
+vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/minutes-readers")>();
+  return {
+    ...real,
+    useMinutesReadersPicker: () => {
+      const view = state.readers ? real.minutesReadersView(state.readers) : null;
+      return {
+        status: view ? "ready" : "loading",
+        view,
+        error: null,
+        retry: () => undefined,
+        canChange: false,
+        canEditFolder: false,
+        row: null,
+        resources: null,
+        canMove: false,
+        saving: false,
+        toggle: async () => false,
+      };
+    },
+  };
+});
 // The suggested-task card's rules are `suggested-task-card.spec.ts`'s.
 vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
@@ -400,6 +428,7 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       loadTheirs: vi.fn(async () => true),
       clearFailure: vi.fn(),
       saveType: vi.fn(async () => true),
+      saveReaders: vi.fn(async () => true),
       ...editor,
     },
   };
@@ -478,6 +507,7 @@ describe("an event's screen on the phone", () => {
     state.canAddEvents = false;
     state.hold = null;
     state.card = null;
+    state.readers = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -648,6 +678,31 @@ describe("an event's screen on the phone", () => {
     expect(
       tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
     ).toHaveLength(0);
+  });
+
+  it("names who can read posted minutes, and says it in full on a press (#7891)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    state.readers = {
+      folder: { id: "f1", name: "Minutes / Chapter Meeting" },
+      folder_open_to_everyone: false,
+      readers_added: ["role:new"],
+      groups: [
+        { entry: "role:actives", label: "Actives", count: 37, state: "on_folder" },
+        { entry: "role:new", label: "New members", count: 9, state: "added" },
+      ],
+      total: 46,
+    };
+    await draw();
+    const glyphs = tree!.root
+      .findAll((node) => (node.type as unknown) === "Feather")
+      .map((node) => node.props.name);
+    expect(glyphs).toContain("lock");
+    expect(screenText(tree!)).not.toContain("46 can read");
+    await press("Actives and New members");
+    expect(screenText(tree!)).toContain(
+      "46 can read: Actives, + New members",
+    );
   });
 
   it("puts a posted meeting's Summary under the head, led by who posted", async () => {

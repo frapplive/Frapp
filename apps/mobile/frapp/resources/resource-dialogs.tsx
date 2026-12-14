@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
   useCreateDocumentFolder,
@@ -19,6 +20,8 @@ import {
   type ResourceTarget,
   type ResourceToasts,
 } from "@repo/hooks/use-resource-dialogs";
+import { asRoute } from "@/lib/href";
+import { resourceAccessPath } from "../shell/places";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
@@ -180,6 +183,17 @@ function NewFolderForm({
   const { name, setName, error, trimmed, pending, save } = useNewFolder({
     target,
     onClose,
+    // A top-level folder made by someone who manages it opens its Who can
+    // see and edit straight away (#7891), as the folder menu's row opens
+    // it: a folder starts closed to the chapter's Actives and the maker's
+    // tier and above (#7889), and this is where its maker says otherwise.
+    // One made inside another starts with that one's lists, so opens
+    // nothing.
+    onMade: (_name, made) => {
+      if (!target.inside && made.my_level === "manage") {
+        router.push(asRoute(resourceAccessPath(made.id)));
+      }
+    },
     create: useCreateDocumentFolder(),
     toasts: RESOURCE_TOASTS,
   });

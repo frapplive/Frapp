@@ -1,14 +1,16 @@
+import { StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
   placeAudience,
+  resourceAudienceOpen,
   resourceFolderLine,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind, type FileKind } from "@repo/hooks/document-library";
 import { asRoute } from "@/lib/href";
-import { color } from "../theme";
+import { color, space } from "../theme";
 import { Face } from "../ui/face";
 import type { MenuEntry } from "../ui/menu";
 import { Row } from "../ui/row";
@@ -57,6 +59,21 @@ export function RowArrow() {
   return <Symbol name="open" size="small" tint={color.textMuted} />;
 }
 
+/**
+ * Who a folder (or a set of minutes) is for, as a mark (#7891): the lock on
+ * a limited list, the open mark on one open to the whole chapter, which
+ * folders start without since #7889. The words beside it say who.
+ */
+export function AudienceMark({ open }: { open: boolean }) {
+  return (
+    <Symbol
+      name={open ? "everyone" : "lock"}
+      size="small"
+      tint={color.textMuted}
+    />
+  );
+}
+
 /** Steps into a place: pushed, so the phone's Back steps out (R4Phones). */
 export function openPlace(key: string | null) {
   router.push(asRoute(resourcesPath(key)));
@@ -78,6 +95,9 @@ export function ResourceFolderRow({
   showAudience?: boolean;
   entries: readonly MenuEntry[];
 }) {
+  // At the first level the row says who sees it, and marks it: the lock,
+  // or the open mark on a folder open to everyone (#7891).
+  const marked = showAudience && place.folder;
   return (
     <Row
       lead={<FolderLead />}
@@ -86,7 +106,18 @@ export function ResourceFolderRow({
         place.facts,
         showAudience ? placeAudience(place, audience) : null,
       )}
-      trailing={<RowArrow />}
+      trailing={
+        marked ? (
+          <View style={styles.trailing}>
+            <AudienceMark
+              open={resourceAudienceOpen(place.folder?.who_can_see)}
+            />
+            <RowArrow />
+          </View>
+        ) : (
+          <RowArrow />
+        )
+      }
       onOpen={() => openPlace(place.key)}
       menu={entries}
       menuAs="sheet"
@@ -128,3 +159,7 @@ export function ResourceFileRow({
     />
   );
 }
+
+const styles = StyleSheet.create({
+  trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
+});

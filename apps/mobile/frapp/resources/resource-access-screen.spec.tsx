@@ -1,0 +1,152 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * A folder's Who can see and edit on the phone (3C9, #7301): web's
+ * `resources/resource-access.tsx`. What the rows offer is
+ * `useFolderAccessForm`'s; these pin who Everyone else covers and the
+ * footer's count (#7891), and that they follow the rows as they change.
+ */
+const state = vi.hoisted(() => ({
+  data: null as unknown,
+  folderFetching: false,
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/hooks")>();
+  const mutation = () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(async () => ({})),
+    isPending: false,
+  });
+  return {
+    ...actual,
+    useChapterAccent: () => null,
+    useResourcesData: () => state.data,
+    useDocumentAccessOptions: () => ({
+      data: ACCESS_OPTIONS,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
+    useDocumentFolders: () => ({
+      isFetching: state.folderFetching,
+      refetch: vi.fn(async () => ({ data: undefined })),
+    }),
+    useSetFolderLevels: mutation,
+    useSetDocumentAccess: mutation,
+  };
+});
+
+import { ACCESS_WORDS, RESOURCES_WORDS } from "@repo/hooks";
+import {
+  folderRow,
+  resetResourceRowIds,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
+import { ResourceAccessScreen } from "@/frapp/resources/resource-access-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
+import { screenText } from "@/test/screen-text";
+
+const option = (entry: string, kind: string, name: string, users: string[]) => ({
+  entry,
+  kind,
+  id: entry.split(":")[1],
+  name,
+  color: null,
+  tier_id: null,
+  user_ids: users,
+});
+
+/** Made-up names: the officers' tier, Actives, and two roles left off. */
+const ACCESS_OPTIONS = vi.hoisted(() => ({
+  options: [] as unknown[],
+  always: ["tier:top"],
+  kept_tiers: ["tier:top"],
+  outranking: [] as string[],
+}));
+ACCESS_OPTIONS.options = [
+  option("tier:top", "tier", "Officers", ["u1", "u2"]),
+  option("role:actives", "role", "Actives", ["u1", "u2", "u3", "u4"]),
+  option("role:new", "role", "New members", ["u5", "u6"]),
+  option("role:alumni", "role", "Alumni", ["u7"]),
+];
+
+describe("a folder's Who can see and edit on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  const { press } = pressByLabel(() => tree!);
+
+  beforeEach(() => {
+    resetResourceRowIds();
+    state.folderFetching = false;
+    state.data = resourcesDataFixture({
+      folders: [
+        folderRow("Rush", {
+          who_can_see: ["role:actives", "tier:top"],
+          my_level: "manage",
+        }),
+      ],
+      documents: [],
+    });
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (id = "folder-1") => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ResourceAccessScreen id={id} onClose={vi.fn()} />
+        </FrappUi>,
+      );
+    });
+  };
+
+  it("says who Everyone else covers and how many can open it (#7891)", async () => {
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(ACCESS_WORDS.everyoneElse);
+    expect(text).toContain("New members 2 · Alumni 1");
+    expect(text).toContain(ACCESS_WORDS.peopleCanOpen(4));
+  });
+
+  it("counts again as a row changes", async () => {
+    await draw();
+    await press("New members, No access");
+    await press(`${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`);
+    const text = screenText(tree!);
+    expect(text).toContain(ACCESS_WORDS.peopleCanOpen(6));
+    expect(text).toContain("Alumni 1");
+    expect(text).not.toContain("New members 2");
+  });
+
+  it("says nobody else once the rows cover the whole chapter", async () => {
+    await draw();
+    await press(`${ACCESS_WORDS.everyoneElse}, ${ACCESS_WORDS.levels.none}`);
+    await press(`${ACCESS_WORDS.levels.view}. ${ACCESS_WORDS.levelLines.view}`);
+    const text = screenText(tree!);
+    expect(text).toContain(ACCESS_WORDS.peopleCanOpen(7));
+  });
+
+  it("waits for a folder just made rather than saying it isn't there", async () => {
+    state.folderFetching = true;
+    await draw("folder-new");
+    expect(screenText(tree!)).not.toContain(RESOURCES_WORDS.noSuchFile);
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === ACCESS_WORDS.loading,
+      ).length,
+    ).toBeGreaterThan(0);
+    act(() => tree!.unmount());
+    state.folderFetching = false;
+    await draw("folder-new");
+    expect(screenText(tree!)).toContain(RESOURCES_WORDS.noSuchFile);
+  });
+});

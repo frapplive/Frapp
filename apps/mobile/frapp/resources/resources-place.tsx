@@ -6,6 +6,7 @@ import {
   movableFiles,
   placeAudience,
   documentChangedAt,
+  resourceAudienceOpen,
   resourceFileRowMeta,
   resourceFolderLine,
   resourcePath,
@@ -24,7 +25,11 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { resourcesPath } from "../shell/places";
 import type { useResourceMenu } from "./resource-menu";
-import { ResourceFileRow, ResourceFolderRow } from "./resource-rows";
+import {
+  AudienceMark,
+  ResourceFileRow,
+  ResourceFolderRow,
+} from "./resource-rows";
 
 /**
  * The path under a place's title (R4Phones, "Four folders down"): each step
@@ -72,9 +77,15 @@ export function ResourcesPlaceHead({
   return (
     <View style={styles.head}>
       <PlacePath place={place} />
-      <Text style={styles.facts}>
-        {resourceFolderLine(place.facts, audience)}
-      </Text>
+      <View style={styles.factsLine}>
+        {/* The lock, or the open mark on a folder open to everyone (#7891). */}
+        {place.folder ? (
+          <AudienceMark open={resourceAudienceOpen(place.folder.who_can_see)} />
+        ) : null}
+        <Text style={styles.facts}>
+          {resourceFolderLine(place.facts, audience)}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -199,5 +210,6 @@ const styles = StyleSheet.create({
     columnGap: space[1.5],
   },
   slash: { ...text("label"), color: color.textFaint },
-  facts: { ...text("meta"), color: color.textMuted },
+  factsLine: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  facts: { flexShrink: 1, ...text("meta"), color: color.textMuted },
 });
