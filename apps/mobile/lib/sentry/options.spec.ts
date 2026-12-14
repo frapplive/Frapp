@@ -276,7 +276,8 @@ describe("shipped options", () => {
 
   it("runs the native SDK versions whose breadcrumbs were last read (#3342)", () => {
     // The two options above, and the list of what the native SDKs still
-    // record, come from reading these exact versions' breadcrumb sources, and
+    // record, come from reading these exact versions' breadcrumb sources
+    // (sentry-cocoa 9.37.0 from its release notes only, until #7893), and
     // the React Native bridge's own native code at this exact version. Any
     // `@sentry/react-native` bump can add a crumb no JS hook sees, or stop
     // passing those options to native init, so even a patch fails here. When
@@ -289,14 +290,14 @@ describe("shipped options", () => {
     const { version } = JSON.parse(
       readFileSync(join(sdk, "package.json"), "utf8"),
     ) as { version: string };
-    expect(version).toBe("8.37.0");
+    expect(version).toBe("8.39.0");
     const podspec = readFileSync(join(sdk, "RNSentry.podspec"), "utf8");
     const gradle = readFileSync(join(sdk, "android", "build.gradle"), "utf8");
     expect(podspec.match(/sentry_cocoa_version = '([^']+)'/)?.[1]).toBe(
-      "9.36.0",
+      "9.37.0",
     );
     expect(gradle.match(/def sentryAndroidVersion = '([^']+)'/)?.[1]).toBe(
-      "8.66.0",
+      "8.67.0",
     );
   });
 

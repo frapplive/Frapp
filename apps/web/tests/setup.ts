@@ -9,8 +9,9 @@ afterEach(() => {
 });
 
 // Radix UI primitives (Dialog, Switch, Select) and cmdk rely on a handful of
-// DOM APIs that jsdom does not implement. Stub them (only when missing) so
-// component tests can render these primitives without throwing.
+// DOM APIs that jsdom does not implement. Stub them (only when missing,
+// except matchMedia below) so component tests can render these primitives
+// without throwing.
 if (typeof window !== "undefined") {
   if (typeof window.ResizeObserver === "undefined") {
     class ResizeObserverStub {
@@ -21,7 +22,11 @@ if (typeof window !== "undefined") {
     window.ResizeObserver =
       ResizeObserverStub as unknown as typeof ResizeObserver;
   }
-  if (typeof window.matchMedia === "undefined") {
+  // Always replaced, not only when missing: jsdom 31.1 implements
+  // `matchMedia` and evaluates it against its 1024x768 window, so every `lg`
+  // query would match and the suites written for a narrow window (where a
+  // test that wants a wide one stubs its own) would render the desktop shell.
+  {
     window.matchMedia = ((query: string) => ({
       matches: false,
       media: query,

@@ -77,7 +77,7 @@ RUN npm run build --workspace=apps/api
 # add `|| true` here; that would hide those too.
 # A failed upload is cached with this layer, so a same-commit rebuild does
 # not retry it; clear the build cache to retry. No glibc shim (`gcompat`):
-# the `@sentry/cli-linux-x64` binary npm installs here is static-pie.
+# `@sentry/cli` 4 is a Node script, which the script runs with this node.
 ARG SENTRY_AUTH_TOKEN
 ARG DEPLOYED_GIT_COMMIT
 RUN --mount=type=secret,id=sentry_auth_token node apps/api/dist/infrastructure/observability/upload-sentry-sourcemaps.js
