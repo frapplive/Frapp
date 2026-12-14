@@ -46,6 +46,10 @@ vi.mock("@repo/hooks/event-minutes", () => ({
   useMinutesPeople: () => null,
 }));
 vi.mock("./event-minutes", () => ({ EventMinutes: () => null }));
+// Who can read posted minutes (#7891) is `event-minutes.spec.tsx`'s.
+vi.mock("../minutes/minutes-readers", () => ({
+  MinutesReadersChip: () => null,
+}));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
   useMinutesFailureToast: () => undefined,

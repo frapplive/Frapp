@@ -310,7 +310,13 @@ export function useResourceMenu(
       <NewFolderDialog
         target={menu.shown.newFolder}
         onClose={menu.close}
-        onMade={(name) => router.push(folderPath(name))}
+        onMade={(folder, openAccess) =>
+          router.push(
+            openAccess
+              ? accessPath(folder.id, folder.name)
+              : folderPath(folder.name),
+          )
+        }
       />
       <RenameResourceDialog target={menu.shown.rename} onClose={menu.close} />
       <DeleteResourceDialog

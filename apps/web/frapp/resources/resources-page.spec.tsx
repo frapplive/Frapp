@@ -317,8 +317,18 @@ describe("the top of Documents (R4Docs)", () => {
     expect(
       folders.getAllByRole("listitem").map((row) => row.querySelector("button")?.textContent),
     ).toEqual(["Committees", "House", "Minutes"]);
-    expect(folders.getByText("1 folder · 1 file · Officers only")).toBeInTheDocument();
-    expect(folders.getByText("2 files · Everyone")).toBeInTheDocument();
+    expect(folders.getByText("1 folder · 1 file · Officers")).toBeInTheDocument();
+    expect(folders.getByText("2 files · Everyone in the chapter")).toBeInTheDocument();
+    // A folder with a list leads its words with the lock; one open to the
+    // whole chapter with the globe (#7891).
+    const rowMark = (name: string) =>
+      folders
+        .getByRole("button", { name })
+        .closest("[role='listitem']")!
+        .querySelector("[data-audience]")
+        ?.getAttribute("data-audience");
+    expect(rowMark("Committees")).toBe("limited");
+    expect(rowMark("House")).toBe("open");
   });
 
   it("says how many documents the field searches", () => {
@@ -349,7 +359,8 @@ describe("inside a folder (R4Folder, R4Inside)", () => {
     render(<ResourcesPage />);
     const path = screen.getByRole("navigation", { name: "Documents" });
     expect(path).toHaveTextContent("Documents/Committees");
-    expect(screen.getByText("Officers only")).toBeInTheDocument();
+    const who = screen.getByText("Officers");
+    expect(who.querySelector("[data-audience='limited']")).not.toBeNull();
     expect(screen.getByPlaceholderText("Search in Committees")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Stewardship" })).toBeInTheDocument();
     await userEvent.click(within(path).getByRole("button", { name: "Documents" }));
@@ -727,6 +738,45 @@ describe("the one menu (R4Menus)", () => {
     );
   });
 
+  it("opens an inner folder once made, not its lists (#7891)", async () => {
+    state.createFolder.mockImplementation((_body, { onSuccess }) =>
+      onSuccess(folderRow("House / Flyers", { id: "f-flyers", my_level: "manage" })),
+    );
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New folder" }));
+    const dialog = screen.getByRole("dialog", { name: "New folder in House" });
+    await userEvent.type(within(dialog).getByRole("textbox"), "Flyers");
+    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House%20%2F%20Flyers");
+  });
+
+  it("opens Who can see and edit on a top-level folder its maker manages (#7891)", async () => {
+    state.createFolder.mockImplementation((_body, { onSuccess }) =>
+      onSuccess(folderRow("Rush", { id: "f-rush", my_level: "manage" })),
+    );
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "New folder" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
+    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
+    expect(state.createFolder).toHaveBeenCalledWith({ name: "Rush" }, expect.anything());
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=Rush&access=f-rush");
+  });
+
+  it("just opens a top-level folder its maker can't manage", async () => {
+    state.createFolder.mockImplementation((_body, { onSuccess }) =>
+      onSuccess(folderRow("Rush", { id: "f-rush", my_level: "edit" })),
+    );
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "New folder" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Rush");
+    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=Rush");
+  });
+
   it("opens Upload here over the folder", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
@@ -926,6 +976,36 @@ describe("Who can see and edit (3C9)", () => {
       }),
       expect.anything(),
     );
+  });
+
+  it("says who Everyone else covers and how many can open it, as the rows change (#7891)", async () => {
+    const library = officerLibrary();
+    state.data = resources(library);
+    const house = library.folders[3]!;
+    state.accessOptions = {
+      options: [
+        { entry: "tier:officers", kind: "tier", id: "officers", name: "Officers", color: null, tier_id: null, user_ids: ["u1", "u2"] },
+        { entry: "role:actives", kind: "role", id: "actives", name: "Actives", color: null, tier_id: null, user_ids: ["u1", "u2", "u3", "u4"] },
+        { entry: "role:new", kind: "role", id: "new", name: "New members", color: null, tier_id: null, user_ids: ["u5", "u6"] },
+      ],
+      always: ["tier:officers"],
+      kept_tiers: ["tier:officers"],
+      outranking: [],
+    };
+    state.params = new URLSearchParams(`folder=House&access=${house.id}`);
+    render(<ResourcesPage />);
+    // House is open to everyone: all six can open it, and the rows name
+    // everyone Everyone else would.
+    expect(screen.getByText("6 people can open it")).toBeInTheDocument();
+    expect(
+      screen.getByText("Nobody else: the rows above cover the whole chapter"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
+    await userEvent.click(screen.getByRole("option", { name: /No access/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^New members/ }));
+    await userEvent.click(screen.getByRole("option", { name: /No access/ }));
+    expect(screen.getByText("New members 2")).toBeInTheDocument();
+    expect(screen.getByText("4 people can open it")).toBeInTheDocument();
   });
 
   it("says the lists changed meanwhile on a 409, and shows them as they are now", async () => {

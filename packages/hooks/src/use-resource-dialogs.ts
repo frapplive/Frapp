@@ -228,8 +228,14 @@ export function useNewFolder({
 }: {
   target: NewFolderTarget;
   onClose: () => void;
-  /** The folder's full name, to open it. */
-  onMade?: (name: string) => void;
+  /**
+   * The folder's full name, to open it, and the folder as made, so a page
+   * can open its Who can see and edit straight after (#7891).
+   */
+  onMade?: (
+    name: string,
+    folder: NonNullable<ReturnType<typeof useCreateDocumentFolder>["data"]>,
+  ) => void;
   /** `useCreateDocumentFolder()`. */
   create: ReturnType<typeof useCreateDocumentFolder>;
   toasts: ResourceToasts;
@@ -247,7 +253,7 @@ export function useNewFolder({
         onSuccess: (made) => {
           toasts.say(RESOURCES_WORDS.folderMade);
           onClose();
-          onMade?.(made.name);
+          onMade?.(made.name, made);
         },
         onError: (failure: unknown) =>
           setError(

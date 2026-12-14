@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
+  audiencePartsLine,
   documentAccessChoices,
+  folderAudienceCounts,
   foldersInsideCount,
   rowLevels,
   shownLevel,
@@ -27,6 +29,10 @@ import {
   folderAccessStart,
   useFileAccessForm,
 } from "@repo/hooks/resource-access-forms";
+import {
+  selectChannelAccessOptions,
+  type ChannelAccessOption,
+} from "@repo/hooks/channel-access";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Pane, PaneBody } from "../ui/pane";
@@ -112,6 +118,7 @@ export function FolderAccessPane({
       title={title}
       folder={folder}
       start={folderAccessStart(folder, options.data)}
+      options={selectChannelAccessOptions(options.data.options)}
       inside={foldersInsideCount(folder.name, data.folderRows ?? [])}
       onBack={onBack}
     />
@@ -122,12 +129,15 @@ function FolderAccessForm({
   title,
   folder,
   start,
+  options,
   inside,
   onBack,
 }: {
   title: string;
   folder: ResourceFolderRow;
   start: AccessState;
+  /** The chapter's tiers and roles, each with who holds it, to count by. */
+  options: readonly ChannelAccessOption[];
   inside: number;
   onBack: () => void;
 }) {
@@ -145,6 +155,9 @@ function FolderAccessForm({
     },
   });
   const { state, covers, failure } = form;
+  // Who the rows let in, as they stand (#7891): who Everyone else covers,
+  // and how many can open the folder, counted again on every change.
+  const counts = folderAudienceCounts(state, options);
 
   const group = (kind: AccessRow["kind"], heading: string) => {
     const rows = accessRowsOf(state, kind);
@@ -201,6 +214,12 @@ function FolderAccessForm({
       <Group>
         <Row
           title={ACCESS_WORDS.everyoneElse}
+          meta={
+            counts.everyoneElse.length > 0
+              ? audiencePartsLine(counts.everyoneElse)
+              : ACCESS_WORDS.everyoneElseNobody
+          }
+          wrap
           trailing={
             <Picker<EveryoneElse>
               label={ACCESS_WORDS.everyoneElse}
@@ -228,6 +247,12 @@ function FolderAccessForm({
           />
         </Group>
       ) : null}
+      <p
+        aria-live="polite"
+        className="fr:m-0 fr:text-meta fr:text-text-muted fr:tabular-nums"
+      >
+        {ACCESS_WORDS.peopleCanOpen(counts.total)}
+      </p>
     </AccessFrame>
   );
 }

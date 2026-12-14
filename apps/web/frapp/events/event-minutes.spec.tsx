@@ -179,6 +179,39 @@ vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
     failed: false,
   }),
 }));
+// Who can read posted minutes (#7891): the server's answer stood in, read
+// through the real view (`minutes-readers.spec.ts` in `@repo/hooks`).
+vi.mock("@repo/hooks/minutes-readers", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@repo/hooks/minutes-readers")>();
+  const view = actual.minutesReadersView({
+    folder: { id: "f-minutes", name: "Minutes / Chapter Meeting" },
+    folder_open_to_everyone: false,
+    readers_added: ["role:new"],
+    total: 44,
+    groups: [
+      { entry: "role:actives", label: "Actives", count: 34, state: "on_folder" },
+      { entry: "tier:top", label: "President", count: 1, state: "always" },
+      { entry: "role:new", label: "New members", count: 9, state: "added" },
+    ],
+  });
+  return {
+    ...actual,
+    useMinutesReadersPicker: () => ({
+      status: "ready",
+      view,
+      error: null,
+      retry: () => {},
+      canChange: false,
+      canEditFolder: false,
+      row: null,
+      resources: null,
+      canMove: false,
+      saving: false,
+      toggle: async () => false,
+    }),
+  };
+});
 vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
@@ -365,6 +398,12 @@ describe("a meeting's minutes on its event page", () => {
       screen.getByText(
         "Minutes posted by Elias Brandt at 10:05 PM · 43 of 50 came",
       ),
+    ).toBeTruthy();
+    // Who can read them, by the type: the lock chip, its line on hover (#7891).
+    expect(
+      screen.getByRole("button", {
+        name: "Actives and New members. 44 can read: Actives, President, + New members",
+      }),
     ).toBeTruthy();
     const tabs = screen.getByRole("tablist", { name: "Minutes of Chapter" });
     expect(
