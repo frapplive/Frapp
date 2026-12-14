@@ -52,12 +52,6 @@ describe("what counts as up", () => {
     expect(judged("behind-wall", 200, "")).toBe(true);
     expect(judged("behind-wall", 500, "")).toBe(false);
   });
-
-  it("is Cloud Run's word that the revisions taking traffic are ready, for the staging API", () => {
-    expect(judged("serving", 200, JSON.stringify(service({ ready: "frapp-api-00042", created: "frapp-api-00042", traffic: [latest(100)] })))).toBe(true);
-    expect(judged("serving", REFUSED, "")).toBe(false);
-    expect(judged("serving", 200, "<html>")).toBe(false);
-  });
 });
 
 const PATH = "projects/cs-project-6vw9f5xp/locations/us-east4/services/frapp-api/revisions";
@@ -164,7 +158,10 @@ describe("one check", () => {
         return new Response(status === 200 ? JSON.stringify(service({ ready: "r1", created: "r2", state: "CONDITION_RECONCILING", traffic: [latest(100)] })) : "", { status });
       }) as unknown as typeof fetch;
     };
-    expect(await probe(staging, { fetchImpl: answers(503, 200), now: () => NOON, token: async () => "t", wait })).toMatchObject({ up: true, status: 200 });
+    // The time is the kept answer's round trip, not the wait or the failed try: Google's hiccup doesn't make the chip amber.
+    let at = 0;
+    const clock = () => (at += 100);
+    expect(await probe(staging, { fetchImpl: answers(503, 200), now: () => NOON, token: async () => "t", wait, clock })).toEqual({ target: "api-staging", at: NOON, up: true, status: 200, ms: 100 });
     expect(waits).toEqual([RETRY_MS]);
     expect(await probe(staging, { fetchImpl: answers(503, 503), now: () => NOON, token: async () => "t", wait })).toMatchObject({ up: false, status: 503 });
     // A refusal is an answer: not asked again.
@@ -330,6 +327,14 @@ describe("stored checks", () => {
     const staging = view.find((row) => row.target.key === "api-staging");
     expect(staging).toMatchObject({ chip: "access", share: 0 });
     expect(staging?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 1, ups: 0 });
+    // Its chip and newest round trip come from real answers: three real misses behind Google's 503 are red.
+    const later = new Date(NOON.getTime() + 30 * 60_000);
+    const sinceNoon = (minutes: number) => new Date(NOON.getTime() + minutes * 60_000);
+    await db.query(
+      "insert into console.uptime_checks (target, at, up, ms, status) values ('api-staging', $1, false, 90, 200), ('api-staging', $2, false, 95, 200), ('api-staging', $3, false, 97, 200), ('api-staging', $4, false, 5100, 503)",
+      [sinceNoon(10), sinceNoon(15), sinceNoon(20), sinceNoon(25)],
+    );
+    expect((await uptimeView(db, later)).find((row) => row.target.key === "api-staging")).toMatchObject({ chip: "down", latest: { status: 200, ms: 97 } });
     // Any other target's 403, 5xx or silence is a miss like any other.
     await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('api', $1, false, 80, 503), ('api', $2, false, 10000, null)", [at(2), at(3)]);
     expect((await uptimeView(db, NOON)).find((row) => row.target.key === "api")?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 3, ups: 0 });

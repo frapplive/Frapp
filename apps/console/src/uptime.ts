@@ -84,8 +84,11 @@ export const REFUSED = 403;
  * Each is Google's or the console's trouble, not the service's. Any other target's 403, 5xx or silence is a miss.
  */
 export function noAnswer(rule: Rule, status: number | null | undefined): boolean {
-  return rule === "serving" && (status === null || status === REFUSED || (status !== undefined && status >= 500));
+  return rule === "serving" && (status === null || status === REFUSED || (status !== undefined && status >= GOOGLE_FAILED));
 }
+
+/** A `serving` answer from this status up is Google's control plane failing, not the service: no answer (`noAnswer`). */
+export const GOOGLE_FAILED = 500;
 
 /** A check that has not answered in this long is down. */
 export const TIMEOUT_MS = 10_000;
@@ -104,14 +107,13 @@ export interface Check {
   status: number | null;
 }
 
-/** Whether an answer counts as up, by the target's rule. A `serving` body alone is up only when all traffic is on the latest ready revision; `judgedServing` reads the rest. */
-export function judged(rule: Rule, status: number, body: string): boolean {
+/** Whether a site's answer counts as up, by the target's rule. A `serving` check is judged by `judgedServing`. */
+export function judged(rule: Exclude<Rule, "serving">, status: number, body: string): boolean {
   if (rule === "behind-wall" && status === 401) return true;
   if (status < 200 || status > 299) return false;
-  if (rule !== "ready" && rule !== "serving") return true;
+  if (rule !== "ready") return true;
   try {
-    const read = JSON.parse(body) as { status?: unknown };
-    return rule === "ready" ? read.status === "ok" : judgedServing(read, {});
+    return (JSON.parse(body) as { status?: unknown }).status === "ok";
   } catch {
     return false;
   }
@@ -180,13 +182,18 @@ interface ProbeOptions {
 /** How long a `serving` read waits before it asks Google once more, after a 5xx or no answer. */
 export const RETRY_MS = 2_000;
 
-type Answer = { status: number | null; body: string };
+type Answer = { status: number | null; body: string; ms: number };
 
-/** One read of Cloud Run's admin API, tried once more after Google's 5xx or no answer. Never throws. */
-async function askCloudRun(url: string, authorization: string, fetchImpl: typeof fetch, wait: (ms: number) => Promise<void>): Promise<Answer> {
-  let answer: Answer = { status: null, body: "" };
+/**
+ * One read of Cloud Run's admin API, tried once more after Google's 5xx or no answer. Never throws. Its `ms` is the
+ * round trip of the answer kept, not the wait or the failed try before it, so Google's hiccup doesn't read as slow.
+ */
+async function askCloudRun(url: string, authorization: string, fetchImpl: typeof fetch, wait: (ms: number) => Promise<void>, clock: () => number): Promise<Answer> {
+  let answer: Answer = { status: null, body: "", ms: 0 };
   for (let attempt = 0; attempt < 2; attempt += 1) {
     if (attempt) await wait(RETRY_MS);
+    const began = clock();
+    const took = () => Math.max(0, Math.round(clock() - began));
     try {
       const response = await fetchImpl(url, {
         // Cloud Run's admin API never redirects, and the console's token goes only to googleapis.com.
@@ -194,38 +201,48 @@ async function askCloudRun(url: string, authorization: string, fetchImpl: typeof
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { "user-agent": "frapp-console-uptime", Authorization: authorization },
       });
-      answer = { status: response.status, body: await response.text() };
+      answer = { status: response.status, body: await response.text(), ms: took() };
     } catch {
-      answer = { status: null, body: "" };
+      answer = { status: null, body: "", ms: took() };
     }
     if (answer.status !== null && answer.status < 500) return answer;
   }
   return answer;
 }
 
-/** A `serving` check: the service, then each revision taking traffic that isn't its latest ready one. */
-async function probeServing(target: Target, fetchImpl: typeof fetch, token: () => Promise<string>, wait: (ms: number) => Promise<void>): Promise<{ up: boolean; status: number | null }> {
+/**
+ * A `serving` check: the service, then each revision taking traffic that isn't its latest ready one. Its time is the
+ * service read's round trip alone (the answer kept), as the row's "newest round trip" has always been.
+ */
+async function probeServing(
+  target: Target,
+  fetchImpl: typeof fetch,
+  token: () => Promise<string>,
+  wait: (ms: number) => Promise<void>,
+  clock: () => number,
+): Promise<{ up: boolean; status: number | null; ms: number }> {
   const authorization = `Bearer ${await token()}`;
-  const service = await askCloudRun(target.url, authorization, fetchImpl, wait);
-  if (service.status === null || service.status < 200 || service.status > 299) return { up: false, status: service.status };
+  const service = await askCloudRun(target.url, authorization, fetchImpl, wait, clock);
+  const ms = service.ms;
+  if (service.status === null || service.status < 200 || service.status > 299) return { up: false, status: service.status, ms };
   let read: unknown;
   try {
     read = JSON.parse(service.body);
   } catch {
-    return { up: false, status: service.status };
+    return { up: false, status: service.status, ms };
   }
   const revisions: Record<string, unknown> = {};
   for (const name of revisionsToRead(read)) {
-    const revision = await askCloudRun(`${target.url}/revisions/${encodeURIComponent(name)}`, authorization, fetchImpl, wait);
+    const revision = await askCloudRun(`${target.url}/revisions/${encodeURIComponent(name)}`, authorization, fetchImpl, wait, clock);
     // A revision Google refused or failed to read stands for the whole check, so it is no answer like the service's own.
-    if (revision.status === null || revision.status < 200 || revision.status > 299) return { up: false, status: revision.status };
+    if (revision.status === null || revision.status < 200 || revision.status > 299) return { up: false, status: revision.status, ms };
     try {
       revisions[name] = JSON.parse(revision.body);
     } catch {
-      return { up: false, status: revision.status };
+      return { up: false, status: revision.status, ms };
     }
   }
-  return { up: judgedServing(read, revisions), status: service.status };
+  return { up: judgedServing(read, revisions), status: service.status, ms };
 }
 
 /** One check of one target. Never throws: a timeout or a refused connection is a check that was down. */
@@ -238,7 +255,7 @@ export async function probe(
   const took = () => Math.max(0, Math.round(clock() - began));
   try {
     // Cloud Run is asked as the console itself; any other target is asked as a stranger would.
-    if (target.rule === "serving") return { target: target.key, at, ...(await probeServing(target, fetchImpl, token, wait)), ms: took() };
+    if (target.rule === "serving") return { target: target.key, at, ...(await probeServing(target, fetchImpl, token, wait, clock)) };
     const response = await fetchImpl(target.url, {
       // A site's redirect is followed, as a member's browser does (staging web's `/` to `/sign-in`), so the time is
       // the page they land on.
@@ -351,12 +368,14 @@ export async function uptimeView(db: Db, now = new Date(), targets: readonly Tar
   // One query (Health's query budget, timing.spec.ts): the day counts, then the last three checks of each target, read from the last day only.
   const { rows } = await db.query<{ kind: "d" | "n"; target: string; day: string | null; checks: string | number | null; ups: string | number | null; at: Date | string | null; up: boolean | null; ms: number | null; status: number | null }>(
     "select 'd' as kind, target, to_char(at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*) as checks, count(*) filter (where up) as ups, null::timestamptz as at, null::boolean as up, null::integer as ms, null::smallint as status " +
-      "from console.uptime_checks where at >= $1 and not (target = any($4::text[]) and (status is null or status = $3 or status >= 500)) group by target, 3 " +
+      "from console.uptime_checks where at >= $1 and not (target = any($4::text[]) and (status is null or status = $3 or status >= $5)) group by target, 3 " +
       "union all " +
-      "select 'n', target, null, null, null, at, up, ms, status from (select *, row_number() over (partition by target order by at desc) as n from console.uptime_checks where at >= $2) as recent where n <= 3",
+      "select 'n', target, null, null, null, at, up, ms, status from (select *, row_number() over (partition by target order by at desc) as n from console.uptime_checks " +
+      "where at >= $2 and not (target = any($4::text[]) and (status is null or status >= $5))) as recent where n <= 3",
     // A `serving` check with no answer (`noAnswer`: refused, Google's 5xx, or none at all) says nothing of the service, so
-    // it is no day's check, up or down. Every other target's is a miss.
-    [since, new Date(now.getTime() - 86_400_000), REFUSED, targets.filter((target) => target.rule === "serving").map((target) => target.key)],
+    // it is no day's check, up or down. Every other target's is a miss. The newest three skip Google's 5xx and silence
+    // too, so the chip, its red and its round trip come from real answers; a refusal stays, for Needs access.
+    [since, new Date(now.getTime() - 86_400_000), REFUSED, targets.filter((target) => target.rule === "serving").map((target) => target.key), GOOGLE_FAILED],
   );
   const counted: CountRow[] = rows.filter((row) => row.kind === "d").map((row) => ({ target: row.target, day: String(row.day), checks: Number(row.checks), ups: Number(row.ups) }));
   if (!cached) closedDays.set(db, { today, rows: counted.filter((row) => row.day < today) });
