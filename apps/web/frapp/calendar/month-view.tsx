@@ -8,7 +8,8 @@ import {
 } from "@repo/hooks";
 import { monthCellSummary } from "@repo/hooks/month-cell";
 import { formatWeekdayDay, parseBareDateLocalNoon } from "@repo/formatting";
-import { eventWebHref } from "@repo/validation";
+import { eventWebHref, moreLabel } from "@repo/validation";
+import { useEventMenu } from "../events/event-menu";
 import type { EventColor } from "../ui/chip";
 import { MonthGrid, type MonthGridCell } from "../ui/month-grid";
 
@@ -87,7 +88,8 @@ export function monthCell(
 /**
  * Month (R2Month): the weeks holding the month, each day its events in
  * their type's colour and the tasks due. A day's number opens that day in
- * Schedule; an event opens its page.
+ * Schedule; an event opens its page, and its right click is the event's
+ * own menu, as on Schedule's rows (#7925).
  */
 export function MonthView({
   data,
@@ -105,16 +107,38 @@ export function MonthView({
   onDay: (day: string) => void;
 }) {
   const grid = useCalendarMonth(data, now, month);
+  const menu = useEventMenu();
   return (
-    <MonthGrid
-      label={grid.title}
-      onDay={onDay}
-      weekdays={weekdayNames()}
-      weeks={grid.weeks.map((week) =>
-        week.map((day) =>
-          monthCell(day, now, data.attendance.required, dayHref),
-        ),
-      )}
-    />
+    <>
+      <MonthGrid
+        label={grid.title}
+        onDay={onDay}
+        weekdays={weekdayNames()}
+        weeks={grid.weeks.map((week) =>
+          week.map((day) => {
+            const cell = monthCell(day, now, data.attendance.required, dayHref);
+            const events = new Map(
+              day.events.map(({ event }) => [event.id, event]),
+            );
+            return {
+              ...cell,
+              chips: cell.chips.map((chip) => {
+                const event = events.get(chip.key);
+                return event
+                  ? {
+                      ...chip,
+                      menu: {
+                        entries: () => menu.entriesFor(event),
+                        label: moreLabel(event.name),
+                      },
+                    }
+                  : chip;
+              }),
+            };
+          }),
+        )}
+      />
+      {menu.dialogs}
+    </>
   );
 }

@@ -398,6 +398,20 @@ describe("Month", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("grid", { name: /January/ })).toBeTruthy();
   });
+
+  it("opens an event chip's own menu on a right click, as Schedule's (#7925)", async () => {
+    state.permissions = ["*"];
+    draw();
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+    const grid = screen.getByRole("grid", { name: "December" });
+    await userEvent.pointer({
+      keys: "[MouseRight]",
+      target: within(grid).getByRole("link", { name: "Power Point Night" }),
+    });
+    expect(
+      screen.getAllByRole("menuitem").map((row) => row.textContent?.trim()),
+    ).toEqual(["Edit event", "Duplicate", "Copy link", "Delete event"]);
+  });
 });
 
 describe("states", () => {
