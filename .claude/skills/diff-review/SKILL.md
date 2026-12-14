@@ -46,7 +46,8 @@ node scripts/diff-review-scope.mjs        # --full forces a full review
 ```
 
 It prints one JSON line: `mode`, `review`, `base`, `head`, `branchBase`, `reviewed`, `root`,
-`files`, `changedLines`, `dirty`. Use its SHAs as given and never re-resolve `origin/main`: a
+`files`, `changedLines`, `dirty`, `ui`. `ui` is true when the diff touches a screen (the apps' UI
+or the shared packages that shape one), which brings in the UI and UX angle. Use its SHAs as given and never re-resolve `origin/main`: a
 background fetch can move it mid-review. State the scope in one line, then:
 
 | `mode` / `review` | Means | Do |
@@ -63,13 +64,14 @@ holds your fix commits and anything a merge commit changed by hand, but none of 
 (`package-lock.json`, `openapi.json`) count toward `files` but not `changedLines`.
 
 If you must review a dirty tree (`dirty: true`), say so. An explicit `<target>` (a ref or range)
-replaces the script: review exactly that as in §2, passing `{ mode: 'full', base, head }` with
-pinned SHAs, and write no marker, because it isn't the commit a push publishes.
+replaces the script: review exactly that as in §2, passing `{ mode: 'full', base, head, ui }` with
+pinned SHAs (`ui: true` when the range touches a screen), and write no marker, because it isn't the commit a push publishes.
 
 ## 2. Workflow round
 
-Bundled `diff-finder`s cover every angle in [`angles.md`](angles.md), and one more checks
-acceptance criteria and test adequacy in its own worktree. Each flagged line then goes
+Bundled `diff-finder`s cover every angle in [`angles.md`](angles.md), one more checks
+acceptance criteria and test adequacy in its own worktree, and when `ui` is true one more uses the
+changed screens as a member would ([`angles.md` § UI and UX](angles.md#ui-and-ux)). Each flagged line then goes
 to an independent `claim-verifier`. A finding it refutes goes to a second verifier on a different
 lens, and a finding is dropped only when both refute it. [`frapp-review.js`](../../workflows/frapp-review.js)
 owns the bundles, caps and verify rule, and [ADR-23](../../../spec/architecture/adr/adr-23.md) says

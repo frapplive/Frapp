@@ -35,6 +35,13 @@ const GENERATED = new Set(["package-lock.json", "openapi.json"]);
 // covered only part of the branch, so they are not evidence of one.
 const TRUSTED = new Set(["reviewed", "full", "delta"]);
 
+// What a member sees or taps: the apps' screens and the shared packages that decide how a screen
+// behaves (its controls, its theme, the composer). A diff touching one gets the UI and UX finder
+// (.claude/skills/diff-review/angles.md); tests and prose alone don't.
+const UI_PATHS = /^(?:apps\/(?:mobile|web|landing)\/|apps\/console\/web\/|packages\/(?:theme|chapter-theme|hooks|chat-core)\/)/;
+const NOT_UI = /(?:\.(?:spec|test)\.[cm]?[jt]sx?$|(?:^|\/)(?:__tests__|tests?|e2e)\/|\.md$)/;
+export const touchesUi = (file) => UI_PATHS.test(file) && !NOT_UI.test(file);
+
 function git(cwd, ...args) {
   return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 }
@@ -57,16 +64,18 @@ function trusted(root, sha) {
   return existsSync(file) && TRUSTED.has(readFileSync(file, "utf8").trim());
 }
 
-// Files, and insertions plus deletions outside the generated files.
+// Files, insertions plus deletions outside the generated files, and whether any of it is UI.
 function size(root, from, to) {
   let files = 0;
   let changedLines = 0;
+  let ui = false;
   for (const row of git(root, "diff", "--numstat", "--no-renames", from, to).split("\n").filter(Boolean)) {
     const [added, deleted, file] = row.split("\t");
     files++;
+    if (touchesUi(file)) ui = true;
     if (!GENERATED.has(path.basename(file))) changedLines += (Number(added) || 0) + (Number(deleted) || 0); // binary: "-"
   }
-  return { files, changedLines };
+  return { files, changedLines, ui };
 }
 
 // R with main merged in, as a tree: what HEAD would be if nothing but main had landed since R.
@@ -88,7 +97,7 @@ export function resolveScope({ cwd = process.cwd(), full = false, head: headRef 
   const dirty = git(root, "status", "--porcelain", "--untracked-files=no") !== "";
   // First parents only: a marker on another branch merged in reviewed that branch, not this one.
   const reviewed = git(root, "rev-list", "--first-parent", `${branchBase}..${head}`).split("\n").find((sha) => sha && trusted(root, sha)) ?? null;
-  const scope = (mode, review, base, counts = { files: 0, changedLines: 0 }) => ({ mode, review, base, head, branchBase, reviewed, root, ...counts, dirty });
+  const scope = (mode, review, base, counts = { files: 0, changedLines: 0, ui: false }) => ({ mode, review, base, head, branchBase, reviewed, root, ...counts, dirty });
 
   if (head === branchBase) return scope("empty", null, head);
   if (reviewed === head && !full) return scope("none", null, head);

@@ -98,6 +98,50 @@ These encode invariants the codebase can't enforce for itself.
   shows could not have (an E2E pass when the stack can't start).
 
 
+## UI and UX
+
+One finder holds this angle, and only when the diff touches a screen (`ui: true` from
+`scripts/diff-review-scope.mjs`); an inline review checks it itself when the delta does. It exists
+because the other angles find a niche logic path and miss what a member hits on the first tap
+(Paul, 2026-12-14): a button that changes sides while you type, a menu that drops the keyboard and
+floats over the gap, a label cut to one letter, Back leaving the screen you came from.
+
+Judge against the heuristics in [`ui-development`](../ui-development/SKILL.md), the one list of
+what good UI means here, plus the rulings in its rulebook. This angle adds no list of its own, only
+how to apply that one to a diff. They are heuristics, not a checklist: a problem of the same kind
+counts on a screen no ruling names. Read each screen the diff touches as a member, an officer and
+an exec would use it, on the phone and on the web:
+
+- **Intent.** Say why most people open the screen, in each state it has (upcoming, live, over;
+  draft, posted; theirs, someone else's). Its main action should be that reason, or absent. A rare
+  fix as the main action, or a main button on a screen people open to read, is a finding.
+- **Walk the states, not the still frame.** At rest, focused, typing, long text and long names,
+  sending, error, empty, many items (a chapter of 50 with 100 roles), keyboard up and down, a menu
+  or picker open and closed, the largest text size, a narrow web window. A control that moves,
+  swaps places, vanishes, loses its label, gets clipped, or takes or drops focus between two states
+  is a finding. So is a list that can't scroll to its end.
+- **Follow the tap.** Each tappable thing opens only what was tapped, near it, with focus where the
+  person meant. Back, swipe, Escape and Cancel return to where they came from, and typed work is
+  never lost without asking (a tap outside, a drag down, a Done that doesn't save). A screen swapped
+  in place of another instead of pushed is suspect for Back.
+- **One home, same control.** A second picker, form, editor or menu for a job something already
+  does; controls doing the same kind of job on one screen that look or work differently; a menu
+  item whose effect shows nowhere.
+- **Phone and web.** The paired screen
+  ([`ui-development` § Paired screens](../ui-development/SKILL.md#paired-screens-web-and-phone))
+  does the same thing with the same parts, including its guards (a hold, a permission).
+- **The old app is evidence.** A feature the old screen has that the new one lacks, a new feature
+  built only into the frozen old UI ([`ui-cutover`](../ui-cutover/SKILL.md)), or an old pattern
+  copied into the new tree.
+
+A shared component's other callers are in the blast radius: a defect in a shared sheet, dialog or
+row is reported once, naming the screens it reaches. Code reading predicts rendering; where the
+outcome depends on layout or a device you can't run, say so, and the verifier rates it
+`PLAUSIBLE` rather than dropping it. The failure scenario names who, the device, the state and the
+tap, then what they see: "member on the phone, keyboard up, taps + → the keyboard drops and the
+menu floats over an empty gap". A pure style preference with nothing a person would trip on is not
+a finding.
+
 ## Acceptance and tests
 
 These run in every workflow round, as one finder in its own worktree. An inline review covers

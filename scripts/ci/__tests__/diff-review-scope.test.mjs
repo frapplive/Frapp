@@ -5,7 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync 
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { INLINE_MAX_LINES, checkCommit, resolveScope, writeMarker } from "../../diff-review-scope.mjs";
+import { INLINE_MAX_LINES, checkCommit, resolveScope, touchesUi, writeMarker } from "../../diff-review-scope.mjs";
 
 // Each test builds a throwaway repo: `main` is the fork point, mirrored to refs/remotes/origin/main
 // so the default baseRef resolves, and the feature branch adds commits on top.
@@ -309,4 +309,34 @@ test("checkCommit passes commits on main and clean merges, and refuses unreviewe
   const verdict = checkCommit({ cwd: r.dir, sha: fix });
   assert.equal(verdict.ok, false);
   assert.match(verdict.reason, /1 file\(s\), 1 line\(s\) unreviewed/);
+});
+
+test("ui is true only when the diff touches a screen, not its tests or prose", (t) => {
+  const r = repo();
+  t.after(r.cleanup);
+  r.commit("apps/api/src/a.ts", "x\n");
+  r.commit("apps/mobile/frapp/chat/composer.spec.tsx", "x\n");
+  r.commit("apps/web/README.md", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).ui, false);
+  r.commit("apps/mobile/frapp/chat/composer.tsx", "x\n");
+  assert.equal(resolveScope({ cwd: r.dir }).ui, true);
+});
+
+test("touchesUi covers the apps' screens and the packages that shape them", () => {
+  for (const file of [
+    "apps/web/frapp/tasks/task-page.tsx",
+    "apps/landing/app/page.tsx",
+    "apps/console/web/src/work.tsx",
+    "packages/hooks/src/task-page.ts",
+    "packages/chat-core/src/plus-menu.ts",
+    "packages/theme/src/tokens.ts",
+  ]) assert.equal(touchesUi(file), true, file);
+  for (const file of [
+    "apps/api/src/main.ts",
+    "apps/console/src/agent-mcp.ts",
+    "packages/validation/src/limits.ts",
+    "apps/web/tests/visual/routes.ts",
+    "packages/hooks/src/__tests__/x.ts",
+    "apps/mobile/frapp/ui/sheet.spec.tsx",
+  ]) assert.equal(touchesUi(file), false, file);
 });

@@ -140,7 +140,8 @@ commits since, inline, unless they are large enough to count as new work (`INLIN
 [ADR-23](../../spec/architecture/adr/adr-23.md)). It also encodes Frapp's own invariants as
 review angles: `chapter_id` scoping and chapter-scoped role lookups, permission decorators, the
 PGlite migration gate, broken doc pointers, the tracker rule (GitHub Issues), and verification
-honesty. The first round's per-candidate verifier pass is what makes an agent-run review
+honesty. A diff that touches a screen also gets a UI and UX finder, which uses the changed screens
+as a member would ([`angles.md` § UI and UX](../../.claude/skills/diff-review/angles.md#ui-and-ux)). The first round's per-candidate verifier pass is what makes an agent-run review
 trustworthy rather than the agent agreeing with its own work — do not weaken it.
 
 ## How the gate enforces
