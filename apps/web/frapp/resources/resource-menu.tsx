@@ -160,8 +160,9 @@ export function useResourceMenu(
     copyLink,
     toasts: RESOURCE_TOASTS,
   });
-  // The member's own stars, for each menu's Star or Unstar.
-  const stars = useDocumentStars().data;
+  // The member's own stars, for each menu's Star or Unstar: read only where
+  // the library is (the stars route is behind the documents module).
+  const stars = useDocumentStars({ enabled: !!data.index }).data;
   // Upload a new version: the file input, and the file it replaces.
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<ResourceDocumentRow | null>(null);

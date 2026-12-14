@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "rea
 import {
   BACKWORK_UPLOAD_WORDS as W,
   backworkViewer,
+  draftNeedsCopy,
   draftRowMeta,
   draftRowState,
   publishUnmet,
@@ -135,7 +136,7 @@ function UploadWorkspace({
   const ws = useBulkWorkspace({ userId, chapterId, allowed: !hold });
   const review = useDraftsReview(!hold);
   // Files that aren't PDFs, saved as they are (#7835).
-  const others = useOtherFiles({ allowed: !hold });
+  const others = useOtherFiles({ allowed: !hold, userId, chapterId });
   const add = (collected: Parameters<Workspace["addCollected"]>[0]) => {
     const pdfs = others.split(collected);
     // Only other files: they show as rows of their own, and the PDF queue's
@@ -175,8 +176,9 @@ function UploadWorkspace({
   // every draft whose pages are checked. A selection left from a refused
   // publish (`publishIds` keeps the refused ones picked) never narrows
   // Publish unseen: outside Select it is not shown, so it is not used.
+  // A draft uploaded as it is with no copy picked waits too (#7835).
   const checked = review.drafts
-    .filter((draft) => !draft.draft_fields?.pages_unchecked)
+    .filter((draft) => !draft.draft_fields?.pages_unchecked && !draftNeedsCopy(draft))
     .map((draft) => draft.id);
   const targets = selected.length > 0 ? review.publishTargets : checked;
   const stopSelecting = () => {

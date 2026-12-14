@@ -164,6 +164,22 @@ describe("the phone's Document types", () => {
     expect(state.create).toHaveBeenCalledWith({ name: "Budget" });
   });
 
+  it("renames a type from its row", async () => {
+    await draw(<ResourcesDocumentTypesScreen />);
+    const row = tree!.root.findAll(
+      (each) =>
+        (each.type as unknown) === "Pressable" &&
+        String(each.props.accessibilityLabel ?? "").startsWith("Minutes"),
+    )[0];
+    await act(async () => row!.props.onPress());
+    await type("Meeting minutes");
+    await press("Save");
+    expect(state.update).toHaveBeenCalledWith({
+      id: "t2",
+      name: "Meeting minutes",
+    });
+  });
+
   it("deletes a type only after asking", async () => {
     await draw(<ResourcesDocumentTypesScreen />);
     const row = tree!.root.findAll(

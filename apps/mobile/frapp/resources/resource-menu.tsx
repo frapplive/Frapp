@@ -142,8 +142,9 @@ export function useResourceMenu(
     toasts: RESOURCE_TOASTS,
   });
   const minutesOf = menu.minutesOf;
-  // The member's own stars, for each menu's Star or Unstar.
-  const stars = useDocumentStars().data;
+  // The member's own stars, for each menu's Star or Unstar: read only where
+  // the library is (the stars route is behind the documents module).
+  const stars = useDocumentStars({ enabled: !!data.index }).data;
 
   // A new version takes the file's place (#6055): picked, gated and sent as
   // today's Documents screen sends one.

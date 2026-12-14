@@ -5,7 +5,9 @@ import {
   DOCUMENT_TYPE_DELETE_CONSEQUENCE,
   DOCUMENT_TYPE_NAME_MAX_LENGTH,
   DOCUMENT_TYPES_MAX,
+  TYPE_DELETE,
   TYPE_NAME_REQUIRED,
+  TYPE_NONE,
   can,
   documentTypeKey,
   tidyTypeName,
@@ -44,7 +46,7 @@ export const DOCUMENT_TYPES_WORDS = {
   editType: "Edit type",
   name: "Name",
   save: "Save",
-  delete: "Delete type",
+  delete: TYPE_DELETE,
   deleteTitle: (name: string) => `Delete ${name}?`,
   deleteLine: DOCUMENT_TYPE_DELETE_CONSEQUENCE,
   deleteConfirm: "Delete",
@@ -58,7 +60,7 @@ export const DOCUMENT_TYPES_WORDS = {
   offline: CHAPTER_CHANNELS_WORDS.offline,
   /** Upload's Type picker. */
   type: "Type",
-  noType: "No type",
+  noType: TYPE_NONE,
 } as const;
 
 /** Who may add, rename and delete a type: the routes' `chapter_docs:manage`. */

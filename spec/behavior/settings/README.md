@@ -101,6 +101,8 @@ The module screens need `chapter-config:view`, as the rest of the phone's Chapte
 
   Changed in #7713 by `pdcarlson`, 2026-12-13: on web, drawing a zone now happens in the new Settings too. New zone or a zone's row opens a map editor in place of the Study zones list, with the zone's name, its shape (a circle with a radius in feet, or an outline traced corner by corner) and what it earns, saved together. It is addressed as `/settings/chapter/points?tab=study&view=study-zones&item=<id>` (`item=new` for a new zone), and today's `/settings?tab=geofences&page=study-zones&zone=<id|new>` and `/geofences?zone=` open it. The phone still has no map, so it keeps the name-and-Earns form.
 
+  Changed in #7900 by `pdcarlson`, 2026-12-14 (plan 376): **Resources**' Documents tab holds **Document types** beside Google Drive on both apps, the chapter's list for every reader of the page, added to, renamed and deleted with `chapter_docs:manage` ([`../chapter-docs.md` § Document types](../chapter-docs.md#document-types)); Google Drive's Disconnect moved from a loud button into its folder's "...", still asking first.
+
 ## Semester (`?tab=semester`)
 
 The settings-rows shape (#6028, Paul's "go as drawn" 2026-11-27). Web only: ending a semester is a twice-a-year desk task (#4074). Implementation: `apps/web/components/settings/settings-semester-tab.tsx`; the words and the archive rules are `SEMESTER_SETTINGS_COPY`, `currentSemesterStart` and `semesterRolloverOpensOn` in `@repo/validation` ([`../semester-rollover.md`](../semester-rollover.md) owns the rollover itself).

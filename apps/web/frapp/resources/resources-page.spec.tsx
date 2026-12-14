@@ -1325,7 +1325,7 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 
-  it("offers New minutes in the Minutes folder's \"...\" to whoever records them", async () => {
+  it("offers New minutes in the Minutes folder as its own button to whoever records them", async () => {
     state.permissions = ["meetings:record"];
     state.params = new URLSearchParams("type=minutes");
     render(<ResourcesPage />);

@@ -16,7 +16,7 @@ const { mockMint, mockConfirm, mockInvalidate, state } = vi.hoisted(() => ({
   mockMint: vi.fn(),
   mockConfirm: vi.fn(),
   mockInvalidate: vi.fn(),
-  state: { hold: null as string | null },
+  state: { hold: null as string | null, typesFailed: false },
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => {
@@ -26,12 +26,16 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
     useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
     useInvalidateDocuments: () => mockInvalidate,
-    useDocumentTypes: () => ({
-      data: [
-        { id: "t1", name: "Bylaws", sort_order: 0 },
-        { id: "t2", name: "Minutes", sort_order: 1 },
-      ],
-    }),
+    useDocumentTypes: () =>
+      state.typesFailed
+        ? { data: undefined, isSuccess: false, isError: true }
+        : {
+            data: [
+              { id: "t1", name: "Bylaws", sort_order: 0 },
+              { id: "t2", name: "Minutes", sort_order: 1 },
+            ],
+            isSuccess: true,
+          },
   };
 });
 vi.mock("../chat/chapter-modules", () => ({
@@ -87,6 +91,7 @@ describe("Import a folder", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.hold = null;
+    state.typesFailed = false;
     setFolderImport("chap-1", null);
     mockMint.mockImplementation(
       async ({ files }: { files: { filename: string }[] }) => ({
@@ -155,6 +160,16 @@ describe("Import a folder", () => {
     expect(
       within(leftOut).getByText("Drop/Media/clip.mov"),
     ).toBeInTheDocument();
+  });
+
+  it("still suggests the starting types when the chapter's list can't be read", async () => {
+    state.typesFailed = true;
+    draw();
+    pick([picked("Drop/Governance/bylaws.pdf", "a")]);
+    const type = await screen.findByRole("button", {
+      name: /Type for Drop\/Governance\/bylaws\.pdf/,
+    });
+    expect(type).toHaveTextContent("Bylaws");
   });
 
   it("imports what's kept with the edits, then Done goes back", async () => {

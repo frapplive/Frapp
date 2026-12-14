@@ -23,8 +23,8 @@ import {
   useRequestDocumentUploadUrls,
   type ResourcesData,
 } from "@repo/hooks";
-import { MemberFacingError } from "@repo/hooks/error-copy";
 import { MAX_UPLOAD_LABEL, acceptAttribute } from "@repo/validation";
+import { liveAccountGuard } from "@/lib/auth/live-account";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import {
   collectFromDrop,
@@ -32,6 +32,7 @@ import {
   type CollectedFiles,
 } from "@/lib/bulk-upload/collect-files";
 import { LEFT_OUT_LABEL } from "@/lib/documents/folder-import";
+import { documentTypeOptions } from "@/lib/documents/upload-defaults";
 import {
   FolderImport,
   duplicateReasons,
@@ -45,7 +46,7 @@ import {
 } from "@/lib/documents/folder-import-session";
 import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -150,7 +151,7 @@ export function FolderImportPane({
   const invalidate = useInvalidateDocuments();
   const chapterId = useChapterStore((s) => s.activeChapterId);
   const userId = useAuthUserId();
-  const types = documentTypeRows(useDocumentTypes().data);
+  const typesQuery = useDocumentTypes();
 
   // The latest mutations, read when a batch goes out rather than when the
   // import was made.
@@ -161,7 +162,14 @@ export function FolderImportPane({
 
   const context = useMemo<ImportContext>(
     () => ({
-      typeOptions: types.map((type) => type.name),
+      // The chapter's list once it reads; until then, or if it can't be
+      // read, the starting types plus the ones the library uses, as today's
+      // Documents does (chapter-docs.md § Document types).
+      typeOptions: typesQuery.isSuccess
+        ? documentTypeRows(typesQuery.data).map((type) => type.name)
+        : documentTypeOptions(
+            (data.index?.documents ?? []).map((doc) => doc.document_type),
+          ),
       folders: (data.folderRows ?? []).map((row) => row.name),
       documents: (data.index?.documents ?? []).flatMap((doc) =>
         typeof doc.storage_path === "string"
@@ -177,7 +185,7 @@ export function FolderImportPane({
           : [],
       ),
     }),
-    [types, data.folderRows, data.index],
+    [typesQuery.isSuccess, typesQuery.data, data.folderRows, data.index],
   );
 
   const run = useSyncExternalStore(
@@ -217,13 +225,11 @@ export function FolderImportPane({
             .results,
         // Nothing files once the chapter or the signed-in account has
         // changed since the import began.
-        assertChapter: async () => {
-          const stale = () =>
-            useChapterStore.getState().activeChapterId !== startedIn;
-          if (stale() || (await liveUserId()) !== startedBy || stale()) {
-            throw new MemberFacingError(W.switched);
-          }
-        },
+        assertChapter: liveAccountGuard({
+          userId: startedBy,
+          chapterId: startedIn,
+          message: W.switched,
+        }),
         onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
         onSettled: invalidate,
       });
@@ -365,12 +371,6 @@ export function FolderImportPane({
       </PaneBody>
     </Pane>
   );
-}
-
-/** The signed-in account right now: the one the API client's token is for. */
-async function liveUserId(): Promise<string | null> {
-  const { data } = await createSupabaseBrowserClient().auth.getSession();
-  return data.session?.user?.id ?? null;
 }
 
 const noSubscribe = () => () => undefined;

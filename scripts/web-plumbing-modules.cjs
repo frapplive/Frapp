@@ -31,6 +31,9 @@ const WEB_PLUMBING_MODULES = [
   "supabase/auth-fetch",
   "auth/session",
   "auth/request-token",
+  // The live account and chapter check a long upload runs before each
+  // step (backwork's and the folder import, both trees; #7900).
+  "auth/live-account",
   "auth/use-auth-user-id",
   "auth/rejected-session",
   "auth/base64url",

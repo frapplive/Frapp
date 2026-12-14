@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BACKWORK_UPLOAD_WORDS,
+  draftNeedsCopy,
   draftRowMeta,
   draftRowState,
   publishUnmet,
@@ -72,6 +73,17 @@ describe("a saved draft", () => {
       symbol: "done",
       word: "Ready to publish",
     });
+  });
+
+  it("holds a draft saved as it is with no copy until one is picked (#7835)", () => {
+    expect(draftNeedsCopy(draft({}, false))).toBe(true);
+    expect(draftRowState(draft({}, false), null)).toEqual({
+      symbol: "waiting",
+      word: "Pick its copy before you publish it.",
+    });
+    expect(draftNeedsCopy(draft({ document_variant: "Blank Copy" }, false))).toBe(false);
+    // A flattened draft was redacted whatever its copy, so it isn't held.
+    expect(draftNeedsCopy(draft({}))).toBe(false);
   });
 });
 

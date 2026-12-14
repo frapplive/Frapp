@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   BACKWORK_UPLOAD_WORDS as W,
   putSignedUpload,
@@ -12,15 +12,16 @@ import {
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,
   inspectUploadFile,
-  readSignedUpload,
 } from "@repo/validation";
 import { EMPTY_FIELDS } from "@/lib/backwork-bulk/fields";
-import { confirmFields } from "@/lib/backwork-bulk/finish";
+import { confirmFields, storeFile } from "@/lib/backwork-bulk/finish";
+import { batchGuard, holdOtherFile } from "@/lib/backwork-bulk/session";
 import {
   isPdfFile,
   type CollectedFiles,
 } from "@/lib/bulk-upload/collect-files";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
+import { toast } from "../../ui/toast";
 
 /** A file that isn't a PDF, on its way to being a draft. */
 export type OtherFile = {
@@ -45,9 +46,26 @@ let nextId = 0;
  * upload sheet filed them the same way, as it is (`is_redacted: false`).
  *
  * A file is a row here only while it uploads or after it failed; once its
- * draft is saved, the draft's own row takes its place.
+ * draft is saved, the draft's own row takes its place. Such a draft has no
+ * copy picked, so it waits for one before Publish takes it
+ * (`draftNeedsCopy`).
+ *
+ * The files go up one at a time, through the PDF queue's own upload step
+ * (`storeFile`): its rate-limit waits, and its check before each request that
+ * the chapter and account are still the ones the files were dropped under
+ * (`batchGuard`). Each is held (`holdOtherFile`) until it is saved or fails,
+ * so a chapter switch, sign-out or a closing tab asks first. One that fails
+ * after the page closed is said in a toast, as the PDF queue says its own.
  */
-export function useOtherFiles({ allowed }: { allowed: boolean }) {
+export function useOtherFiles({
+  allowed,
+  userId,
+  chapterId,
+}: {
+  allowed: boolean;
+  userId: string;
+  chapterId: string;
+}) {
   const requestUpload = useRequestBackworkUploadUrl();
   const confirmUpload = useConfirmBackworkUpload();
   const [rows, setRows] = useState<OtherFile[]>([]);
@@ -56,6 +74,15 @@ export function useOtherFiles({ allowed }: { allowed: boolean }) {
   useLayoutEffect(() => {
     live.current = { requestUpload, confirmUpload };
   });
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // One file at a time: the line's tail.
+  const line = useRef<Promise<void>>(Promise.resolve());
 
   const patch = (id: string, change: Partial<OtherFile> | null) =>
     setRows((current) =>
@@ -64,7 +91,7 @@ export function useOtherFiles({ allowed }: { allowed: boolean }) {
         : current.map((row) => (row.id === id ? { ...row, ...change } : row)),
     );
 
-  const send = async (id: string, file: File) => {
+  const upload = async (id: string, file: File) => {
     const inspected = inspectUploadFile(
       "document",
       file,
@@ -78,39 +105,49 @@ export function useOtherFiles({ allowed }: { allowed: boolean }) {
       });
       return;
     }
-    patch(id, { state: "uploading", reason: null });
+    const release = holdOtherFile(id);
+    const assertChapter = batchGuard(userId, chapterId);
     try {
+      await assertChapter();
       const hash = await sha256Hex(new Uint8Array(await file.arrayBuffer()));
-      const signed = await live.current.requestUpload.mutateAsync({
-        filename: file.name,
-        content_type: inspected.contentType,
-        size_bytes: file.size,
+      const storagePath = await storeFile(file, file.name, inspected.contentType, {
+        assertChapter,
+        requestUpload: (body) => live.current.requestUpload.mutateAsync(body),
+        put: ({ signedUrl, body, signal }) =>
+          putSignedUpload({
+            signedUrl,
+            body,
+            signal,
+            contentType: inspected.contentType,
+            upsert: true,
+            describeRejection: () => W.couldntUpload,
+          }),
       });
-      const { signedUrl, storagePath } = readSignedUpload(signed);
-      await putSignedUpload({
-        signedUrl,
-        body: file,
-        contentType: inspected.contentType,
-        upsert: true,
-        describeRejection: () => W.couldntUpload,
-      });
+      await assertChapter();
       await live.current.confirmUpload.mutateAsync({
         storage_path: storagePath,
         file_hash: hash,
         // No copy picked: bulk upload's default, Student copy, is only ever
-        // a flattened PDF, and the API refuses one saved as it is.
+        // a flattened PDF, and the API refuses one saved as it is. The
+        // draft waits for its copy before it can be published.
         ...confirmFields({ ...EMPTY_FIELDS, document_variant: "" }, file.name),
         is_redacted: false,
         draft: true,
       });
       patch(id, null);
     } catch (error) {
-      patch(id, {
-        state: "failed",
-        reason: errorCopy(error, W.couldntUpload),
-        retryable: true,
-      });
+      const reason = errorCopy(error, W.couldntUpload);
+      if (!mounted.current) toast({ line: W.otherFailedOffPage });
+      patch(id, { state: "failed", reason, retryable: true });
+    } finally {
+      release();
     }
+  };
+
+  const send = (id: string, file: File) => {
+    patch(id, { state: "uploading", reason: null });
+    const next = line.current.then(() => upload(id, file));
+    line.current = next.catch(() => undefined);
   };
 
   /** Takes the files that aren't PDFs; answers the rest, for the PDF queue. */
@@ -126,7 +163,7 @@ export function useOtherFiles({ allowed }: { allowed: boolean }) {
         retryable: true,
       }));
       setRows((current) => [...current, ...added]);
-      for (const row of added) void send(row.id, row.file);
+      for (const row of added) send(row.id, row.file);
     }
     return { ...collected, files: pdfs };
   };
@@ -135,7 +172,7 @@ export function useOtherFiles({ allowed }: { allowed: boolean }) {
     rows,
     split,
     retry: (row: OtherFile) => {
-      if (allowed && row.retryable) void send(row.id, row.file);
+      if (allowed && row.retryable) send(row.id, row.file);
     },
     remove: (id: string) => patch(id, null),
   };

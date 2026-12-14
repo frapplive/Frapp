@@ -304,6 +304,18 @@ describe("the phone's Resources", () => {
     expect(text).toContain("Pin for the chapter");
   });
 
+  it("opens a folder's sheet from the row's visible \"...\" (#7900)", async () => {
+    await draw();
+    await press("More for House");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menuitem",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
   it("stars a file for the member from its sheet (#7900)", async () => {
     await draw("folder-3");
     await longPress("Rush budget");
@@ -321,14 +333,12 @@ describe("the phone's Resources", () => {
     expect(screenText(tree!)).toContain("New folder");
   });
 
-  it("puts New folder and New minutes in the header's \"...\" for an exec who may do both (#7900)", async () => {
+  it("offers no New minutes, which the phone can't start yet, so New folder stays one button (#7900)", async () => {
     state.permissions = ["meetings:record"];
     await draw();
-    await press("More for Resources");
-    const text = screenText(tree!);
-    expect(text.indexOf("New folder")).toBeLessThan(text.indexOf("New minutes"));
-    await press("New minutes");
-    expect(router.push).toHaveBeenCalledWith("/x/new?action=newMinutes");
+    expect(named("More for Resources")).toBeUndefined();
+    expect(named("New minutes")).toBeUndefined();
+    expect(named("New folder")).toBeDefined();
   });
 
   // A PDF opens in the viewer only on a build with the WebView (3C8); the
@@ -447,6 +457,15 @@ describe("the phone's Resources", () => {
       expect(text).not.toContain("Rename");
     });
 
+    it("opens a file's sheet from the row's visible \"...\" too (#7900)", async () => {
+      await draw();
+      await press("Backwork");
+      await press("More for Midterm 2");
+      const text = screenText(tree!);
+      expect(text).toContain("Save or share");
+      expect(text).toContain("Details");
+    });
+
     it("presents only the latest tap's share sheet", async () => {
       state.backwork = [
         ...state.backwork,
@@ -534,6 +553,19 @@ describe("the phone's Resources", () => {
       expect(router.push).toHaveBeenCalledWith("/x/event?id=event-m-29");
       await press("Cabinet Meeting, Monday, November 30");
       expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-30");
+    });
+
+    it("opens posted minutes' sheet from the row's visible \"...\" (#7900)", async () => {
+      await draw("folder-1");
+      expect(named("More for Chapter, Sunday, November 29")).toBeDefined();
+      await press("More for Chapter, Sunday, November 29");
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.accessibilityRole === "menuitem",
+        ).length,
+      ).toBeGreaterThan(0);
     });
 
     it("starts minutes on a meeting with none with Write minutes", async () => {
