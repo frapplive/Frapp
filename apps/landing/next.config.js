@@ -28,10 +28,10 @@ const sentryGitSha = process.env.VERCEL_GIT_COMMIT_SHA || "";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ["@repo/theme", "@repo/validation", "@repo/observability"],
-  // `X-Robots-Tag: noindex, nofollow` on every response while Frapp is hidden
-  // from search (#4758); `SEARCH_INDEXING_ENABLED` turns it off.
+  // `X-Robots-Tag: noindex, nofollow` on every response while the `landing`
+  // switch in @repo/validation/search-indexing.mjs is off.
   async headers() {
-    return searchIndexingHeaders();
+    return searchIndexingHeaders("landing");
   },
   experimental: {
     // Next 16 defaults this to true and then looks for `typescript/bin/tsc`.
