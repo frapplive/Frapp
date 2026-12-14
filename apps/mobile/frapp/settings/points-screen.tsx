@@ -26,6 +26,7 @@ import { SavedNumberRow } from "./saved-field";
 import {
   PointsLedgerRow,
   ServiceHistoryRow,
+  ServiceReviewRow,
   StudyZonesRow,
 } from "./points-tools";
 import { FEATURE_PAGE_WORDS } from "@repo/hooks/settings-feature-page";
@@ -276,13 +277,12 @@ function ToolsSection({ view }: { view: PointsToolView }) {
     <View>
       <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
       <Group>
-        {view === "ledger" ? (
-          <PointsLedgerRow />
-        ) : view === "service-history" ? (
-          <ServiceHistoryRow />
-        ) : (
-          <StudyZonesRow />
-        )}
+        {/* Siblings, not a fragment: the group draws a line between each
+            of its children. */}
+        {view === "ledger" ? <PointsLedgerRow /> : null}
+        {view === "service-history" ? <ServiceReviewRow /> : null}
+        {view === "service-history" ? <ServiceHistoryRow /> : null}
+        {view === "study-zones" ? <StudyZonesRow /> : null}
       </Group>
     </View>
   );

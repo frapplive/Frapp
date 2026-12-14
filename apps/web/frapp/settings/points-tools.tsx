@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight, Paperclip, Plus } from "lucide-react";
+import { ChevronRight, Download, Paperclip, Plus, X } from "lucide-react";
+import { exportFileName, rowsToCsv } from "@repo/formatting";
 import { useState, type ReactNode } from "react";
 import {
   ADJUST_WORDS,
@@ -8,6 +9,10 @@ import {
   POINTS_LEDGER_WORDS,
   SERVICE_HISTORY_WORDS,
   SERVICE_OUTCOME_OPTIONS,
+  SERVICE_REVIEW_WORDS,
+  pendingEntryMeta,
+  useServiceReviewQueue,
+  type PendingEntry,
   NEW_STUDY_ZONE,
   STUDY_ZONES_WORDS,
   canManageStudyZones,
@@ -37,12 +42,15 @@ import {
 import { settingMark } from "@repo/hooks/settings-search";
 import type { PointCategory } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
+import { downloadBlob } from "../download";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Picker } from "../ui/picker";
+import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
+import { ReasonDialog } from "../tasks/task-dialogs";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
@@ -149,6 +157,24 @@ export function PointsLedgerView() {
           onChange={(show) => ledger.set({ show })}
         />
         <span className="fr:flex-1" />
+        <Button
+          unmet={
+            ledger.lines.length === 0
+              ? POINTS_LEDGER_WORDS.nothingToExport
+              : null
+          }
+          onClick={() =>
+            downloadBlob(
+              new Blob([rowsToCsv(ledger.exportRows())], {
+                type: "text/csv;charset=utf-8",
+              }),
+              exportFileName(POINTS_LEDGER_WORDS.exportFile, "csv"),
+            )
+          }
+        >
+          <Download aria-hidden="true" className="fr:size-icon-small" />
+          {POINTS_LEDGER_WORDS.exportCsv}
+        </Button>
         {ledger.canAdjust ? (
           <Button
             {...settingMark("adjust-points")}
@@ -438,6 +464,142 @@ export function ServiceHistoryView() {
           })}
         </Group>
       )}
+    </div>
+  );
+}
+
+// ── Waiting for review ──────────────────────────────────────────────────
+
+/**
+ * Waiting for review's row under Service hours' Tools, for an approver
+ * (`service:approve`), with how many wait (#7897 row 12).
+ */
+export function ServiceReviewRow({ onOpen }: { onOpen: () => void }) {
+  const queue = useServiceReviewQueue({ openUrl: openInNewTab, tell });
+  if (!queue.canReview) return null;
+  return (
+    <Row
+      setting="service-review"
+      title={SERVICE_REVIEW_WORDS.title}
+      onOpen={onOpen}
+      trailing={
+        <>
+          {queue.pending.length > 0 ? (
+            <RowValue>
+              {SERVICE_REVIEW_WORDS.count(queue.pending.length)}
+            </RowValue>
+          ) : null}
+          <Opens />
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * The approver's queue (#7897 row 12, folds #7730): each pending entry with
+ * who logged it, what, the day and how long. Approve is the row's one
+ * button; its ⋯ holds View proof and, last, Reject, which asks first with
+ * an optional comment for the member (today's review). The phone's
+ * `ServiceReviewScreen` is this view.
+ */
+export function ServiceReviewView() {
+  const queue = useServiceReviewQueue({ openUrl: openInNewTab, tell });
+  const [rejecting, setRejecting] = useState<PendingEntry | null>(null);
+  const [approving, setApproving] = useState<string | null>(null);
+  const { query } = queue;
+
+  if (!queue.canReview) return <Line>{SERVICE_HISTORY_WORDS.cantView}</Line>;
+  if (query.isError && query.data === undefined) {
+    return (
+      <ErrorCard
+        title={SERVICE_REVIEW_WORDS.failed}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
+  }
+  // The viewer's own entry can't be left out until they are known.
+  if (!queue.ready) return <Loading />;
+
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      <Line>{SERVICE_REVIEW_WORDS.line}</Line>
+      {queue.pending.length === 0 ? (
+        <EmptyLine>{SERVICE_REVIEW_WORDS.none}</EmptyLine>
+      ) : (
+        <Group aria-label={SERVICE_REVIEW_WORDS.title}>
+          {queue.pending.map((entry) => {
+            const name = queue.nameOf(entry.userId);
+            const symbol = serviceSymbol(entry.status);
+            const entries = [
+              ...(entry.proofPath
+                ? [
+                    {
+                      label: SERVICE_HISTORY_WORDS.viewProof,
+                      icon: <Paperclip />,
+                      onSelect: () => void queue.viewProof(entry.id),
+                    },
+                    "separator" as const,
+                  ]
+                : []),
+              {
+                label: SERVICE_REVIEW_WORDS.reject,
+                icon: <X />,
+                danger: true,
+                onSelect: () => setRejecting(entry),
+              },
+            ];
+            return (
+              <Row
+                key={entry.id}
+                title={name}
+                meta={pendingEntryMeta(entry)}
+                menu={entries}
+                menuLabel={SERVICE_REVIEW_WORDS.more(name)}
+                trailing={
+                  <>
+                    <StatusSymbol status={symbol.status} word={symbol.word} />
+                    <Button
+                      size="small"
+                      pending={approving === entry.id}
+                      onClick={async () => {
+                        setApproving(entry.id);
+                        await queue.approve(entry);
+                        setApproving(null);
+                      }}
+                    >
+                      {SERVICE_REVIEW_WORDS.approve}
+                    </Button>
+                    <MoreMenu
+                      size="small"
+                      label={SERVICE_REVIEW_WORDS.more(name)}
+                      entries={entries}
+                    />
+                  </>
+                }
+              />
+            );
+          })}
+        </Group>
+      )}
+      {rejecting ? (
+        <ReasonDialog
+          formId="service-review-reject"
+          open
+          onOpenChange={(open) => (open ? null : setRejecting(null))}
+          title={SERVICE_REVIEW_WORDS.rejectTitle(rejecting.description)}
+          line={SERVICE_REVIEW_WORDS.rejectLine}
+          label={SERVICE_REVIEW_WORDS.commentLabel}
+          placeholder={SERVICE_REVIEW_WORDS.commentPlaceholder}
+          commit={SERVICE_REVIEW_WORDS.rejectCommit}
+          maxLength={SERVICE_REVIEW_WORDS.commentMax}
+          pending={queue.busy}
+          onSend={(comment) => queue.reject(rejecting, comment)}
+          failed={SERVICE_REVIEW_WORDS.rejectFailed}
+        />
+      ) : null}
     </div>
   );
 }

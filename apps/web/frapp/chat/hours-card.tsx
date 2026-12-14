@@ -2,11 +2,16 @@
 
 import type { HoursPayload } from "@repo/chat-core/integrations/payloads";
 import { formatBareDateMedium, formatMinutesExact } from "@repo/formatting";
-import { SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
+import { SERVICE_ENTRY_CARD_LABELS, usePermissionList } from "@repo/hooks";
+import {
+  cardOffersReview,
+  SERVICE_REVIEW_WORDS,
+} from "@repo/hooks/points-tools";
+import { serviceReviewWebPath } from "@repo/hooks/settings-pages";
 import { useCardServiceEntry } from "@repo/hooks/card-service-entry";
 import { CHAT_CARD_WORDS, MORE_CARD_WORDS } from "@repo/validation";
 import { EmojiText } from "../ui/emoji";
-import { CardLine, CardShell, CardType } from "../ui/message-card";
+import { CardLine, CardLink, CardShell, CardType } from "../ui/message-card";
 import type { RowKit } from "./row-kit";
 
 /**
@@ -17,7 +22,8 @@ import type { RowKit } from "./row-kit";
  * Only someone who may read the entry asks for it
  * (`canReadCardServiceEntry` in `@repo/hooks`, today's card's rule);
  * everyone else, and every card before its read is in, has no status.
- * Review happens on the service hours page, so the card offers nothing.
+ * An approver's card for an entry still waiting carries Review, which opens
+ * Settings › Points and hours › Waiting for review (#7897).
  */
 export function HoursCard({
   payload,
@@ -63,6 +69,30 @@ export function HoursCard({
           &rdquo;
         </CardLine>
       ) : null}
+      {live?.status === "PENDING" && payload.user_id !== kit.viewerId ? (
+        <ReviewLink loggedBy={payload.user_id} viewerId={kit.viewerId} />
+      ) : null}
     </CardShell>
+  );
+}
+
+/** Review, for an approver: mounted only on a pending entry of someone else's. */
+function ReviewLink({
+  loggedBy,
+  viewerId,
+}: {
+  loggedBy: string;
+  viewerId: string | null;
+}) {
+  const permissions = usePermissionList();
+  if (!cardOffersReview("PENDING", loggedBy, viewerId, permissions)) {
+    return null;
+  }
+  return (
+    <div className="fr:mt-1.5">
+      <CardLink href={serviceReviewWebPath()}>
+        {SERVICE_REVIEW_WORDS.review}
+      </CardLink>
+    </div>
   );
 }

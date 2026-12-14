@@ -1,4 +1,7 @@
-import type { SettingsPageView } from "@repo/hooks/settings-search";
+import {
+  settingEntryById,
+  type SettingsPageView,
+} from "@repo/hooks/settings-search";
 import type { OldSettingsLink } from "@repo/hooks/settings-old-links";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type {
@@ -633,6 +636,8 @@ export function notificationTargetPath(
   if (!target || !page) return null;
   if (target.memberUserId) return memberPath(target.memberUserId);
   if (target.profileDoor) return profilePath(target.profileDoor);
+  // An approver's "<Name> logged hours": Waiting for review (#7897).
+  if (target.reviewQueue) return serviceReviewPath();
   return page;
 }
 
@@ -696,6 +701,19 @@ export function plusSheetActions<T extends string>(
   available: readonly T[],
 ): T[] {
   return available.filter((key) => key !== "hostCheckIn");
+}
+
+/**
+ * Points and hours' Waiting for review (#7897 row 12), where an approver's
+ * "<Name> logged hours" notice and a chat hours card's Review open: the
+ * `service-review` setting's own home, as web's `serviceReviewWebPath`.
+ */
+export function serviceReviewPath(): string {
+  const home = settingEntryById("service-review")?.home;
+  return settingsPageRoute(
+    { id: home?.page ?? "points-and-hours" },
+    { tab: home?.tab, view: home?.view },
+  );
 }
 
 /**

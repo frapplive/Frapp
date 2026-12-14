@@ -32,7 +32,7 @@ import { toast } from "../ui/toast";
  * sends (Send back, Decline), Ask for more time, and the one destructive
  * question (Take off this task, Delete).
  */
-function ReasonSheet({
+export function ReasonSheet({
   open,
   onClose,
   title,
@@ -44,6 +44,7 @@ function ReasonSheet({
   maxLength,
   pending,
   onSend,
+  failed = TASK_PAGE_WORDS.failed,
 }: {
   open: boolean;
   onClose: () => void;
@@ -51,11 +52,14 @@ function ReasonSheet({
   line?: string;
   label: string;
   placeholder: string;
-  unmet: string;
+  /** Why Send waits for a reason; left out, the reason is optional. */
+  unmet?: string;
   commit: string;
   maxLength: number;
   pending: boolean;
   onSend: (reason: string) => Promise<void>;
+  /** What a refused send says, before the error's own words. */
+  failed?: string;
 }) {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -66,14 +70,14 @@ function ReasonSheet({
     onClose();
   };
   const submit = async () => {
-    if (!trimmed || pending) return;
+    if ((!trimmed && unmet) || pending) return;
     setProblem(null);
     try {
       await onSend(trimmed);
       setReason("");
       onClose();
     } catch (error) {
-      setProblem(`${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`);
+      setProblem(`${failed} ${errorCopy(error)}`);
     }
   };
   return (
@@ -110,7 +114,7 @@ function ReasonSheet({
           <Button
             variant="main"
             label={commit}
-            unmet={trimmed ? null : unmet}
+            unmet={trimmed || !unmet ? null : unmet}
             pending={pending}
             onPress={() => void submit()}
           />

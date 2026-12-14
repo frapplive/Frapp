@@ -32,6 +32,7 @@ import { GoalScreen } from "./goal-view";
 import {
   PointsLedgerScreen,
   ServiceHistoryScreen,
+  ServiceReviewScreen,
   StudyZonesScreen,
 } from "./points-tools";
 import { RecruitmentScreen, RecruitmentViewScreen } from "./recruitment-screen";
@@ -203,6 +204,7 @@ export const BUILT_PAGE_SCREENS: Partial<
     if (metric) return <GoalScreen metric={metric} />;
     if (view === "ledger") return <PointsLedgerScreen />;
     if (view === "service-history") return <ServiceHistoryScreen />;
+    if (view === "service-review") return <ServiceReviewScreen />;
     if (view === "study-zones") return <StudyZonesScreen />;
     return <PointsScreen tab={tab} can={can} straight={straight} />;
   },
