@@ -272,4 +272,39 @@ describe("useMinutesEditor", () => {
     expect(state.update).toHaveBeenCalledTimes(1);
     expect(ready(result).dirty).toBe(false);
   });
+
+  it("saves a draft's readers on its version, and a refusal leaves the words' save alone", async () => {
+    state.update = vi.fn(async () =>
+      minutes({ updated_at: "2026-11-29T22:07:00.000Z" }),
+    );
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    let ok = false;
+    await act(async () => {
+      ok = await ready(result).saveReaders(["role:new"]);
+    });
+    expect(ok).toBe(true);
+    expect(state.update).toHaveBeenCalledWith({
+      id: "m1",
+      body: {
+        expected_updated_at: "2026-11-29T22:00:00.000Z",
+        readers_added: ["role:new"],
+      },
+    });
+
+    const refusal = Object.assign(new Error("nope"), { status: 400 });
+    state.update.mockImplementation(async () => {
+      throw refusal;
+    });
+    let thrown: unknown = null;
+    await act(async () => {
+      try {
+        await ready(result).saveReaders(null);
+      } catch (error) {
+        thrown = error;
+      }
+    });
+    expect(thrown).toBe(refusal);
+    expect(ready(result).failure).toBeNull();
+    expect(ready(result).stale).toBe(false);
+  });
 });

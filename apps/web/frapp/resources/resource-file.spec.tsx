@@ -80,6 +80,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   // Drive's Settings link reads who holds the chapter's config permissions.
   useMyPermissions: () => ({ data: { permissions: [] } }),
   useResourcesData: () => state.data,
+  // The page watches the folders' re-read for a folder's access address.
+  useDocumentFolders: () => ({ isFetching: false }),
   useMinutesMeetings: () => ({
     meetings: [],
     byId: new Map([

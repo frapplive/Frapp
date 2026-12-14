@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
+import { MINUTES_DRAFT_COPY } from "@repo/validation";
 import { EventPage } from "./event-page";
 
 /**
@@ -46,6 +47,13 @@ vi.mock("@repo/hooks/event-minutes", () => ({
   useMinutesPeople: () => null,
 }));
 vi.mock("./event-minutes", () => ({ EventMinutes: () => null }));
+// Who can read the minutes (#7891): what the chip says is
+// `event-minutes.spec.tsx`'s; here, which minutes the head names.
+vi.mock("../minutes/minutes-readers", () => ({
+  MinutesReadersChip: ({ meeting }: { meeting: { id: string } }) => (
+    <span data-testid="readers-chip">{meeting.id}</span>
+  ),
+}));
 vi.mock("../minutes/minutes-editor", () => ({
   MinutesStaleBanner: () => null,
   useMinutesFailureToast: () => undefined,
@@ -496,6 +504,40 @@ describe("Send to a channel on posted minutes (#7285)", () => {
     expect(
       screen.queryByRole("menuitem", { name: /Send to a channel/ }),
     ).toBeNull();
+  });
+});
+
+describe("who reads the minutes, in the head (#7891)", () => {
+  const meeting = { id: "meeting-1", event_name: "Chapter" };
+
+  it("names who will read the reader's own draft beside its Draft chip, before Post", () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = {
+      status: "draft",
+      meeting,
+      tabs: [],
+      savedLine: "Saved at 9:41 PM",
+      editor: {
+        failure: null,
+        dirty: false,
+        posting: false,
+        save: vi.fn(),
+        post: vi.fn(),
+      },
+    };
+    render(<EventPage eventId="e1" />);
+    const chip = screen.getByTestId("readers-chip");
+    expect(chip.textContent).toBe("meeting-1");
+    // Beside Draft, in the head's type line.
+    expect(chip.previousElementSibling?.textContent).toBe(
+      MINUTES_DRAFT_COPY.badge,
+    );
+  });
+
+  it("names nobody while the meeting has no minutes", () => {
+    state.page = ready({ phase: "past" });
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByTestId("readers-chip")).toBeNull();
   });
 });
 

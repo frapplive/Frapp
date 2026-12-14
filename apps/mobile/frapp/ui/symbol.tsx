@@ -139,6 +139,11 @@ const GLYPH = {
   report: "flag",
   /** A card closed to answers before its deadline (web's Lucide `lock`). */
   lock: "lock",
+  /**
+   * Open to the whole chapter, where a limited list wears `lock` (#7891):
+   * a folder, a set of minutes (web's Lucide `globe`).
+   */
+  everyone: "globe",
   delete: "trash-2",
   retry: "refresh-cw",
   /** Restart into a downloaded update; web's Restart to update draws Lucide's `RotateCw`. */
