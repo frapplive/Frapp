@@ -17,13 +17,12 @@ import {
   useIsPermissionHidden,
 } from "@repo/hooks";
 import { memberLabel } from "@repo/hooks/display-names";
-import { useUpdateMemberRoles } from "@repo/hooks/use-members";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import {
   holderTakeable,
   MEMBER_ROLES_WORDS,
-  memberRolesAfterTick,
   ROLE_HOLDER_WORDS,
+  useTakeRole,
 } from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
@@ -283,8 +282,8 @@ function Holders({
   /** The viewer may change this role (`useRoleView`). */
   writable: boolean;
 }) {
-  const update = useUpdateMemberRoles();
-  const [pending, setPending] = useState<string | null>(null);
+  const takeRole = useTakeRole();
+  const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const holders = (data.membersQuery.data ?? [])
     .filter((member) => member.role_ids?.includes(role.id))
     .map((member) => ({
@@ -298,25 +297,28 @@ function Holders({
     ));
   }
   const take = (member: (typeof holders)[number]["member"], name: string) => {
-    if (pending) return;
-    setPending(member.id);
-    update
-      .mutateAsync({
-        id: member.id,
-        // Settled as the API settles it, as the member page's Roles list
-        // does: the Everyone role stays.
-        role_ids: memberRolesAfterTick(
-          member.role_ids ?? [],
-          role.id,
-          false,
-          parseChapterRoles(data.rolesQuery.data),
-        ),
+    if (pending.has(member.id)) return;
+    const id = member.id;
+    setPending((prev) => new Set(prev).add(id));
+    // From a fresh read of their roles, as web's holder rows take it.
+    takeRole
+      .take({
+        memberId: id,
+        userId: member.user_id,
+        roleId: role.id,
+        roles: parseChapterRoles(data.rolesQuery.data),
       })
       .then(
         () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),
         (error: unknown) => failed(MEMBER_ROLES_WORDS.failed, error),
       )
-      .finally(() => setPending(null));
+      .finally(() =>
+        setPending((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        }),
+      );
   };
   return holders.map(({ member, name }) => (
     <Row

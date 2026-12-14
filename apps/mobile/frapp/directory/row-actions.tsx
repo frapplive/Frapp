@@ -49,12 +49,6 @@ export function useDirectoryRowActions(dir: Directory): {
       : null,
   );
 
-  const givableFor = (row: DirectoryRow) =>
-    dir.givableRolesFor({
-      userId: row.member.user_id,
-      roleIds: row.member.role_ids ?? [],
-    });
-
   const message = (row: DirectoryRow) =>
     dm.mutate(
       { member_id: row.member.user_id },
@@ -81,7 +75,9 @@ export function useDirectoryRowActions(dir: Directory): {
           memberId: otherRealMemberId(userId, dir.viewerId),
           blockList,
         }).kind === "ready",
-      canSetRoles: dir.can.giveRole && givableFor(row).length > 0,
+      // A cheap check per row; the Roles list itself applies the rank rules
+      // and locks what the viewer can't change, as web's row menu does.
+      canSetRoles: dir.can.giveRole && dir.givableRoles.length > 0,
       blocked: blockList.ids.has(userId),
     });
     return actions.map((action): MenuEntry => {
@@ -125,9 +121,9 @@ export function useDirectoryRowActions(dir: Directory): {
         open={roles !== null}
         onClose={() => setRoles(null)}
         memberId={rolesOf?.member.id ?? null}
+        userId={rolesOf?.member.user_id ?? ""}
         name={rolesOf?.name ?? ""}
-        roles={dir.roles}
-        givable={rolesOf ? givableFor(rolesOf) : []}
+        dir={dir}
         held={rolesOf?.member.role_ids ?? []}
       />
       <BlockDialog

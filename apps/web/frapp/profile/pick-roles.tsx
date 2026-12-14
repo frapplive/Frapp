@@ -55,7 +55,10 @@ function PickRolesList() {
 
   const toggle = (id: string) => {
     const role = pickable.roles.find((each) => each.id === id);
-    if (!role || pending.has(id)) return;
+    // Until your own roles are read every role reads as not held, so a
+    // press would join one you hold (#4958 review); one pick at a time, as
+    // the phone's sheet takes them.
+    if (!role || !pickable.heldKnown || pending.size > 0) return;
     const join = !role.held;
     if (join && !role.joinable) return;
     mark(id, true);
@@ -81,7 +84,12 @@ function PickRolesList() {
         name: role.name,
         held: role.held,
       }))}
-      pending={pending}
+      // Every row waits while your roles are read or a pick is saving.
+      pending={
+        !pickable.heldKnown || pending.size > 0
+          ? new Set(pickable.roles.map((role) => role.id))
+          : pending
+      }
       onToggle={toggle}
       label={WORDS.pickRoles}
     />

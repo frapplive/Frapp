@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   pick: vi.fn(),
   giveRole: false,
   updateRoles: vi.fn(),
+  give: vi.fn(),
   fields: undefined as Record<string, unknown>[] | undefined,
   saveFields: vi.fn(),
 }));
@@ -86,6 +87,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       { id: "rec", name: "Role rec" },
       { id: "social", name: "Social Chair" },
     ],
+    takeableRolesFor: () => [
+      { id: "rec", name: "Role rec" },
+      { id: "social", name: "Social Chair" },
+    ],
   }),
   usePickableRoles: () => ({
     roles: state.pickable,
@@ -120,13 +125,16 @@ vi.mock("@repo/hooks/own-custom-fields", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useGiveRole: () => ({ mutateAsync: state.give, isPending: false }),
   useUpdateMemberRoles: () => ({
     mutateAsync: state.updateRoles,
     isPending: false,
   }),
 }));
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { PREVIEW_WORDS } from "@repo/validation";
 import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
@@ -154,7 +162,13 @@ const MAYA = {
 let tree: ReactTestRenderer | undefined;
 const draw = async (node: React.ReactNode) => {
   await act(async () => {
-    tree = create(<FrappUi>{node}</FrappUi>);
+    tree = create(
+      <QueryClientProvider client={new QueryClient()}>
+        <FrappClientProvider client={{} as never}>
+          <FrappUi>{node}</FrappUi>
+        </FrappClientProvider>
+      </QueryClientProvider>,
+    );
   });
 };
 const text = () => screenText(tree!);
@@ -319,14 +333,18 @@ describe("your Profile tab", () => {
 
   it("gives an officer Add role, the Roles list for themselves (#7898 row 2)", async () => {
     state.giveRole = true;
-    state.updateRoles.mockResolvedValue({});
+    state.give.mockResolvedValue([
+      { member_id: "m-maya", outcome: "given", message: "Given" },
+    ]);
     await draw(<ProfileScreen />);
     await press("Add role");
     await press("Social Chair");
-    expect(state.updateRoles).toHaveBeenCalledWith({
-      id: "m-maya",
-      role_ids: expect.arrayContaining(["rec", "social"]),
+    // A give adds the one role on the server, never a whole list.
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "social",
+      member_ids: ["m-maya"],
     });
+    expect(state.updateRoles).not.toHaveBeenCalled();
   });
 
   it("shows no Add role to a member who can't give one", async () => {

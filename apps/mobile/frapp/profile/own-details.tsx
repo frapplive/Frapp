@@ -91,7 +91,7 @@ export function OwnDetails() {
                 field.visibility === "chapter"
                   ? undefined
                   : {
-                      symbol: "hide",
+                      symbol: "hidden",
                       word: CUSTOM_FIELD_AUDIENCE_LINE[field.visibility],
                     }
               }

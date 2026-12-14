@@ -7,7 +7,9 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DIRECTORY_WORDS as WORDS } from "@repo/hooks";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { DIRECTORY_WORDS as WORDS, FrappClientProvider } from "@repo/hooks";
 import {
   directoryFixture,
   directoryRowFixture,
@@ -216,6 +218,8 @@ describe("DirectoryPage", () => {
   it("opens Message, Roles and Block from a row's right-click (#7898 row 7)", async () => {
     state.dir = directory({
       can: { invite: false, giveRole: true, seesPhoneReach: false },
+      // Roles shows only to a viewer with a role they may give at all.
+      givableRoles: [{ id: "r-soc", name: "Social Chair" }],
       givableRolesFor: () => [{ id: "r-soc", name: "Social Chair" }],
       roles: [{ id: "r-soc", name: "Social Chair" }],
     });
@@ -223,7 +227,14 @@ describe("DirectoryPage", () => {
       (_body: unknown, { onSuccess }: { onSuccess: (d: unknown) => void }) =>
         onSuccess({ id: "dm-1" }),
     );
-    render(<DirectoryPage />);
+    // The Roles list's writes need the client (`useMemberRoles`).
+    render(<DirectoryPage />, {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappClientProvider client={{} as never}>{children}</FrappClientProvider>
+        </QueryClientProvider>
+      ),
+    });
     const row = () =>
       within(screen.getByRole("list", { name: "Directory" })).getAllByRole(
         "listitem",

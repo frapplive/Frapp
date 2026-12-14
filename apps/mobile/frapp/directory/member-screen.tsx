@@ -199,9 +199,9 @@ export function MemberScreen({ userId }: { userId: string }) {
             open={asking === "role"}
             onClose={closeAsk}
             memberId={profile.id}
+            userId={userId}
             name={name}
-            roles={dir.roles}
-            givable={givable}
+            dir={dir}
             held={member.role_ids ?? []}
           />
           <Sheet

@@ -33,6 +33,11 @@ const state = vi.hoisted(() => ({
   memberPoints: undefined as unknown,
   adjust: vi.fn(),
   setRoles: vi.fn(),
+  // The fresh read a take makes first (`useTakeRole`).
+  get: vi.fn(),
+  tasksModule: true,
+  /** Each read of the blocked-from-extensions list, by whether it runs. */
+  blockedRead: vi.fn(),
   restore: vi.fn(),
   blockedFromExtensions: [] as { user_id: string }[],
   presenceLine: null as string | null,
@@ -45,7 +50,7 @@ vi.mock("../chat/chapter-modules", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../chat/chapter-modules")>()),
   useChapterModules: () => ({
     status: "ready",
-    isEnabled: () => true,
+    isEnabled: (key: string) => key !== "tasks" || state.tasksModule,
     retry: vi.fn(),
   }),
 }));
@@ -60,9 +65,10 @@ vi.mock("@/lib/providers/chapter-presence-provider", () => ({
 // Restore extension requests (#6096), for whoever manages tasks.
 vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
-  useBlockedFromExtensions: (options: { enabled?: boolean }) => ({
-    data: options.enabled ? state.blockedFromExtensions : undefined,
-  }),
+  useBlockedFromExtensions: (options: { enabled?: boolean }) => {
+    state.blockedRead(options.enabled === true);
+    return { data: options.enabled ? state.blockedFromExtensions : undefined };
+  },
   useRestoreTaskExtensions: () => ({ mutate: state.restore, isPending: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -131,8 +137,13 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
     isError: state.memberError,
   }),
   useCorrectMemberProfile: () => ({ mutate: state.correct, isPending: false }),
-  useGiveRole: () => ({ mutate: state.give, isPending: false }),
-  // The Roles list's one write (`useMemberRoles`).
+  // Give role's sheet calls `mutate`; the Roles list's tick, `mutateAsync`.
+  useGiveRole: () => ({
+    mutate: state.give,
+    mutateAsync: state.give,
+    isPending: false,
+  }),
+  // The Roles list's take (`useTakeRole`).
   useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
   // The members Adjust can pick from.
@@ -192,6 +203,7 @@ function dir(overrides: Record<string, unknown> = {}) {
     roles,
     givableRoles: [],
     givableRolesFor: () => [],
+    takeableRolesFor: () => [],
     invited: { status: "ready", waiting: [], recent: [] },
     reachOf: () => undefined,
     titleOf: () => "Recruitment Chair",
@@ -213,7 +225,9 @@ function dir(overrides: Record<string, unknown> = {}) {
 function withClient(node: ReactNode) {
   return (
     <QueryClientProvider client={new QueryClient()}>
-      <FrappClientProvider client={{} as never}>{node}</FrappClientProvider>
+      <FrappClientProvider client={{ GET: state.get } as never}>
+        {node}
+      </FrappClientProvider>
     </QueryClientProvider>
   );
 }
@@ -241,6 +255,7 @@ beforeEach(() => {
   state.memberPoints = undefined;
   state.blockedFromExtensions = [];
   state.presenceLine = null;
+  state.tasksModule = true;
   state.setRoles.mockResolvedValue({});
 });
 afterEach(cleanup);
@@ -293,6 +308,10 @@ describe("MemberPane", () => {
     state.presenceLine = "At practice till 6";
     open();
     expect(screen.getByText("At practice till 6")).toBeInTheDocument();
+    // The face says they are away (presence reads "idle"), as chat's faces do.
+    expect(
+      screen.getByRole("img", { name: "Cole Hartman, Idle" }),
+    ).toBeInTheDocument();
   });
 
   it("shows the chapter's More details they may see, and no section without any", () => {
@@ -461,7 +480,11 @@ describe("MemberPane", () => {
       heldRolesOf: (ids: string[]) => roles.filter((r) => ids.includes(r.id)),
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRolesFor: () => roles.slice(0, 2),
+      takeableRolesFor: () => roles.slice(0, 2),
     });
+    state.give.mockResolvedValue([
+      { member_id: "m-cole", outcome: "given", message: "Given" },
+    ]);
     await userEvent.click(
       screen.getByRole("button", { name: "More for Cole Hartman" }),
     );
@@ -485,16 +508,27 @@ describe("MemberPane", () => {
     await userEvent.click(
       within(dialog).getByRole("checkbox", { name: "Social Chair" }),
     );
-    expect(state.setRoles).toHaveBeenCalledWith({
-      id: "m-cole",
-      role_ids: ["rec", "pres", "soc"],
+    // A give adds the one role on the server, never a whole list.
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "soc",
+      member_ids: ["m-cole"],
+    });
+    expect(state.setRoles).not.toHaveBeenCalled();
+    // A take reads them again and sends that list less the role, so "cab"
+    // (given elsewhere, not in the pane's copy) is kept.
+    state.get.mockResolvedValue({
+      data: { role_ids: ["rec", "pres", "soc", "cab"] },
+      error: undefined,
     });
     await userEvent.click(
       within(dialog).getByRole("checkbox", { name: "Recruitment Chair" }),
     );
+    expect(state.get).toHaveBeenCalledWith("/v1/members/by-user/{userId}", {
+      params: { path: { userId: COLE.user_id } },
+    });
     expect(state.setRoles).toHaveBeenLastCalledWith({
       id: "m-cole",
-      role_ids: ["pres", "soc"],
+      role_ids: ["pres", "soc", "cab"],
     });
     await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     expect(screen.queryByRole("dialog", { name: "Roles" })).toBeNull();
@@ -537,6 +571,37 @@ describe("MemberPane", () => {
     expect(state.toast).toHaveBeenCalledWith({
       line: "Extension requests restored",
     });
+  });
+
+  it("offers no Restore extension requests, and reads no blocked list, to a viewer without tasks:manage", async () => {
+    state.blockedFromExtensions = [{ user_id: COLE.user_id }];
+    open();
+    // The blocked list isn't read, so no clock beside their name either.
+    expect(state.blockedRead).toHaveBeenCalled();
+    expect(state.blockedRead).not.toHaveBeenCalledWith(true);
+    expect(
+      screen.queryByRole("button", { name: /^Can't ask for more time/ }),
+    ).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Restore extension requests" }),
+    ).toBeNull();
+  });
+
+  it("offers no Restore extension requests in a chapter with tasks off", async () => {
+    state.permissions = ["tasks:manage"];
+    state.tasksModule = false;
+    state.blockedFromExtensions = [{ user_id: COLE.user_id }];
+    open();
+    expect(state.blockedRead).not.toHaveBeenCalledWith(true);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Cole Hartman" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Restore extension requests" }),
+    ).toBeNull();
   });
 
   it("offers nothing behind \"...\" on your own page", () => {

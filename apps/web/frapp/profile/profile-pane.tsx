@@ -177,9 +177,9 @@ export function ProfilePane({
             open={asking === "role"}
             onOpenChange={(open) => setAsking(open ? "role" : null)}
             memberId={member.id}
+            userId={profile.id}
             name={name}
-            roles={dir.roles}
-            givable={givable}
+            dir={dir}
             held={roleIds}
           />
         ) : null}
@@ -294,9 +294,9 @@ export function ProfilePane({
           open={asking === "role"}
           onOpenChange={(open) => setAsking(open ? "role" : null)}
           memberId={member.id}
+          userId={profile.id}
           name={name}
-          roles={dir.roles}
-          givable={givable}
+          dir={dir}
           held={roleIds}
         />
       ) : null}

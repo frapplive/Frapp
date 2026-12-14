@@ -41,12 +41,11 @@ import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Field, TextArea, TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { HoverWord } from "../ui/hover-word";
+import { LockMark } from "../ui/lock-mark";
 import { Picker } from "../ui/picker";
 import { Screen } from "../ui/screen";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
-import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
@@ -209,9 +208,7 @@ function EditProfileForm({
             <Text style={styles.lockedValue} numberOfLines={2}>
               {profile.displayName ?? ""}
             </Text>
-            <HoverWord word={WORDS.nameLocked}>
-              <Symbol name="lock" size="small" tint={color.textMuted} />
-            </HoverWord>
+            <LockMark word={WORDS.nameLocked} />
           </View>
         ) : (
           <>

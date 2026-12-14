@@ -74,7 +74,6 @@ export function useDirectoryRowMenu(dir: Directory) {
 
   const entriesOf = (row: DirectoryRow): MenuEntry[] => {
     const userId = row.member.user_id;
-    const roleIds = row.member.role_ids ?? [];
     const actions = directoryRowMenu({
       self: userId === dir.viewerId,
       canMessage:
@@ -82,10 +81,9 @@ export function useDirectoryRowMenu(dir: Directory) {
           memberId: otherRealMemberId(userId, dir.viewerId),
           blockList,
         }).kind === "ready",
-      canSetRoles:
-        dir.can.giveRole &&
-        Boolean(row.member.id) &&
-        dir.givableRolesFor({ userId, roleIds }).length > 0,
+      // A cheap check per row; the Roles list itself applies the rank rules
+      // and locks what the viewer can't change.
+      canSetRoles: dir.can.giveRole && dir.givableRoles.length > 0,
       blocked: blockList.ids.has(userId),
     });
     return actions.map((action): MenuEntry => {
@@ -121,7 +119,12 @@ export function useDirectoryRowMenu(dir: Directory) {
     });
   };
 
-  const roleRow = asked?.action === "roles" ? asked.row : null;
+  // The member as the list reads them now, not as the row was when the menu
+  // opened, so a change that lands meanwhile shows.
+  const roleRow =
+    asked?.action === "roles"
+      ? (dir.rowFor(asked.row.member.user_id) ?? asked.row)
+      : null;
   const dialogs: ReactNode = (
     <>
       {roleRow ? (
@@ -129,12 +132,9 @@ export function useDirectoryRowMenu(dir: Directory) {
           open
           onOpenChange={(open) => (open ? undefined : close())}
           memberId={roleRow.member.id}
+          userId={roleRow.member.user_id}
           name={roleRow.name}
-          roles={dir.roles}
-          givable={dir.givableRolesFor({
-            userId: roleRow.member.user_id,
-            roleIds: roleRow.member.role_ids ?? [],
-          })}
+          dir={dir}
           held={roleRow.member.role_ids ?? []}
         />
       ) : null}

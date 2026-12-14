@@ -31,7 +31,8 @@ vi.mock("@repo/hooks/presidency-claim", () => ({
   }),
 }));
 // Taking a role from one holder (#7898 row 1) writes through this.
-const memberRoles = vi.hoisted(() => ({ update: vi.fn() }));
+// It reads the member again first (`useTakeRole`), through `get`.
+const memberRoles = vi.hoisted(() => ({ update: vi.fn(), get: vi.fn() }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useUpdateMemberRoles: () => ({
@@ -43,7 +44,10 @@ vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
 
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async () => ({
+  FrappClientProvider: (
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks")
+  ).FrappClientProvider,
   useActiveChapterId: () => "c1",
   useChapterAccent: () => null,
   useIsPermissionHidden: () => () => false,
@@ -79,6 +83,8 @@ vi.mock("@repo/hooks/roles-page", async (importOriginal) => {
   );
 });
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
 import { PRESIDENCY_CLAIM_WORDS } from "@repo/validation";
 import { rolePreviewStore } from "@/lib/role-preview-store";
 import { menuEntries } from "@/frapp/settings/roles-parts";
@@ -113,7 +119,16 @@ describe("the phone's Roles and permissions", () => {
 
   const draw = async (screen: React.ReactNode) => {
     await act(async () => {
-      tree = create(<FrappUi>{screen}</FrappUi>);
+      tree = create(
+        <QueryClientProvider client={new QueryClient()}>
+          <FrappClientProvider
+            client={{ GET: memberRoles.get } as never}
+            chapterId="c1"
+          >
+            <FrappUi>{screen}</FrappUi>
+          </FrappClientProvider>
+        </QueryClientProvider>,
+      );
     });
     return tree!;
   };
@@ -414,12 +429,21 @@ describe("the phone's Roles and permissions", () => {
 
     it("takes the role from one holder at once, and says so (#7898)", async () => {
       memberRoles.update.mockResolvedValue({});
+      // A fresh read holds a role given since the list was read: it stays.
+      memberRoles.get.mockResolvedValue({
+        data: { role_ids: ["r-vp", "r-rec", "r-new"] },
+        error: undefined,
+      });
       await draw(<RolesPageScreen view="role" item="r-rec" />);
       await press("Members");
       await press("Remove Jordan Lee from Recruitment Chair");
+      expect(memberRoles.get).toHaveBeenCalledWith(
+        "/v1/members/by-user/{userId}",
+        { params: { path: { userId: "u-jordan" } } },
+      );
       expect(memberRoles.update).toHaveBeenCalledWith({
         id: "m-u-jordan",
-        role_ids: ["r-vp"],
+        role_ids: ["r-vp", "r-new"],
       });
       expect(toast).toHaveBeenCalledWith({
         line: "Jordan Lee no longer holds Recruitment Chair",

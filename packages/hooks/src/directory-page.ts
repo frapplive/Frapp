@@ -426,7 +426,12 @@ export function memberFacts(input: {
     birthday_day?: number | null;
     phone?: string | null;
     email?: string | null;
-    /** When they joined the chapter: "Member since March 2024". */
+    /**
+     * When their membership was made in Frapp: "Member since March 2024",
+     * as today's profile labels it. Not when they joined the chapter
+     * (`spec/behavior/members.md` § Directory), which for a chapter that
+     * moved to Frapp is later.
+     */
     created_at?: string | null;
   };
   /** The member's class's name, or `null`. */
@@ -802,6 +807,8 @@ export const DIRECTORY_WORDS = {
   editNameAndYear: "Edit name and year",
   giveRole: "Give a role",
   restoreExtension: "Restore extension requests",
+  /** A toast's title: why follows it (`TASK_EXTENSION_COPY.restoreFailed` is a whole sentence). */
+  restoreFailed: "Couldn't restore extension requests",
   removeFrom: (chapter: string) => `Remove from ${chapter}`,
   removeTitle: (name: string, chapter: string) =>
     `Remove ${name} from ${chapter}?`,

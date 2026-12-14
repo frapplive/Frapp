@@ -1,6 +1,8 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { FrappClientProvider } from "@repo/hooks";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
 import { ProfilePane } from "./profile-pane";
 
@@ -27,6 +29,7 @@ const state = vi.hoisted(() => ({
   fields: [] as Record<string, unknown>[],
   saveFields: vi.fn(),
   setRoles: vi.fn(),
+  give: vi.fn(),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -82,6 +85,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useUpdateMemberRoles: () => ({ mutateAsync: state.setRoles, isPending: false }),
+  useGiveRole: () => ({ mutateAsync: state.give, isPending: false }),
 }));
 // Your More details (#7898 row 3).
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
@@ -133,12 +137,20 @@ function dir(overrides: Record<string, unknown> = {}) {
   // may give yourself every role you may give at all.
   return {
     givableRolesFor: () => fake.givableRoles,
+    takeableRolesFor: () => fake.givableRoles,
     ...fake,
   } as never;
 }
 
 function open(overrides: Record<string, unknown> = {}) {
-  return render(<ProfilePane dir={dir(overrides)} onClose={vi.fn()} />);
+  // The Roles list's writes need the client (`useMemberRoles`).
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FrappClientProvider client={{} as never}>
+        <ProfilePane dir={dir(overrides)} onClose={vi.fn()} />
+      </FrappClientProvider>
+    </QueryClientProvider>,
+  );
 }
 
 beforeEach(() => {
@@ -640,11 +652,16 @@ describe("Add role on yourself (#7898 row 2)", () => {
     });
     await user.click(screen.getByRole("button", { name: "Add role" }));
     const dialog = screen.getByRole("dialog", { name: "Roles" });
+    state.give.mockResolvedValue([
+      { member_id: "m-maya", outcome: "given", message: "Given" },
+    ]);
     await user.click(within(dialog).getByRole("checkbox", { name: "Social" }));
-    expect(state.setRoles).toHaveBeenCalledWith({
-      id: "m-maya",
-      role_ids: ["rec", "intra", "a", "b", "c", "x"],
+    // A give adds the one role on the server, never a whole list.
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "x",
+      member_ids: ["m-maya"],
     });
+    expect(state.setRoles).not.toHaveBeenCalled();
   });
 });
 

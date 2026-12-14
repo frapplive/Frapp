@@ -24,14 +24,13 @@ import {
   settingsPagePath,
   useChapterRoleColors,
   useIsPermissionHidden,
-  useUpdateMemberRoles,
 } from "@repo/hooks";
 import { parseChapterRoles } from "@repo/hooks/chapter-roles";
 import {
   holderTakeable,
   MEMBER_ROLES_WORDS,
-  memberRolesAfterTick,
   ROLE_HOLDER_WORDS,
+  useTakeRole,
 } from "@repo/hooks/member-roles";
 import {
   ROLES_PAGE_WORDS,
@@ -312,7 +311,7 @@ function HolderRows({
   writable: boolean;
 }) {
   const { reach, roles, tiers, canManage, rolesQuery, membersQuery } = data;
-  const update = useUpdateMemberRoles();
+  const takeRole = useTakeRole();
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
   const chapterRoles = useMemo(
     () => parseChapterRoles(rolesQuery.data),
@@ -335,15 +334,12 @@ function HolderRows({
     if (!member.id || pending.has(member.id)) return;
     const id = member.id;
     setPending((prev) => new Set(prev).add(id));
-    update
-      .mutateAsync({
-        id,
-        role_ids: memberRolesAfterTick(
-          member.role_ids ?? [],
-          role.id,
-          false,
-          chapterRoles,
-        ),
+    takeRole
+      .take({
+        memberId: id,
+        userId: member.user_id,
+        roleId: role.id,
+        roles: chapterRoles,
       })
       .then(
         () => toast({ line: ROLE_HOLDER_WORDS.removed(name, role.name) }),

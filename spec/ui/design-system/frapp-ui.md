@@ -215,7 +215,7 @@ Never a text pill for a status, and the same status is the same symbol on both a
 
 Why a value can't be changed here, or who sees it: a small lock (a name the chapter set, a role out of the viewer's reach) or a struck-through eye (a birthday only you see, a field only officers see), with its word under the pointer, on focus or on a tap (#7898; Paul, 2026-12-14: "Maybe it's an icon, that you hover over and you see something").
 The value beside it is plain text: never a greyed field and never a "Your role can't…" sentence.
-Web's `LockMark` (`apps/web/frapp/ui/lock-mark.tsx`) is a button, like `StatusSymbol`, so the word is reachable by keyboard and touch; the phone draws the same as `HoverWord` around a `lock` or `hide` `Symbol`.
+Web's `LockMark` (`apps/web/frapp/ui/lock-mark.tsx`) is a button, like `StatusSymbol`, so the word is reachable by keyboard and touch; the phone's twin (`apps/mobile/frapp/ui/lock-mark.tsx`) is a `HoverWord` around the `lock` or `hide` `Symbol`.
 
 ### Emoji
 

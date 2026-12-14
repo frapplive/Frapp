@@ -436,7 +436,7 @@ export function useMemberPage<I>(
     restore.mutate(userId, {
       onSuccess: () => say?.toast(TASK_EXTENSION_COPY.restored),
       onError: (error) =>
-        say?.toast(say.failedLine(TASK_EXTENSION_COPY.restoreFailed, error)),
+        say?.toast(say.failedLine(WORDS.restoreFailed, error)),
     });
   };
 
@@ -569,6 +569,7 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
   const alumnus = member.is_alumni === true;
   const [rolesOpen, setRolesOpen] = useState(false);
 
+  const joinFacts = memberJoinFacts(member, dir);
   const facts = [
     ...memberFacts({
       member,
@@ -576,8 +577,12 @@ export function useMemberBody(member: MemberPageMember, dir: Directory) {
       classWord: dir.classWord,
       place: dir.placeOf(userId),
       orderWord: dir.orderWord,
-    }),
-    ...memberJoinFacts(member, dir),
+    }).filter(
+      // "Joined" already says when for a member who joined lately; "Member
+      // since" would say it again from the same time.
+      (fact) => fact.key !== "since" || joinFacts.length === 0,
+    ),
+    ...joinFacts,
   ];
   const held = dir.heldRolesOf(member.role_ids ?? []);
 

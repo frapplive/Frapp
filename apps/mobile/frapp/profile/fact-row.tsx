@@ -1,8 +1,8 @@
 import { StyleSheet, Text, View, Pressable } from "react-native";
 import { OWN_PROFILE_WORDS as WORDS } from "@repo/hooks/own-profile";
 import { color, size, space, text } from "../theme";
-import { HoverWord } from "../ui/hover-word";
-import { Symbol, type SymbolName } from "../ui/symbol";
+import { LockMark } from "../ui/lock-mark";
+import { Symbol } from "../ui/symbol";
 
 /**
  * One fact on your own Profile (#7898 rows 9 and 14): what you can change
@@ -22,7 +22,7 @@ export function OwnFactRow({
   /** `null` reads Add. */
   value: string | null;
   /** A symbol after the value and the word its tap shows. */
-  mark?: { symbol: SymbolName; word: string };
+  mark?: { symbol: "lock" | "hidden"; word: string };
   /** Opens its editor; none draws the fact as plain text. */
   onEdit?: () => void;
 }) {
@@ -40,9 +40,7 @@ export function OwnFactRow({
           </Text>
         )}
         {mark ? (
-          <HoverWord word={mark.word}>
-            <Symbol name={mark.symbol} size="small" tint={color.textMuted} />
-          </HoverWord>
+          <LockMark word={mark.word} symbol={mark.symbol} />
         ) : null}
       </View>
     </>

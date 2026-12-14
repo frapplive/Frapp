@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   memberDetails,
+  memberJoinFacts,
   memberMarks,
   memberMenuActions,
   type MemberMenuIcon,
+  type MemberPageMember,
 } from "./member-page";
+import { formatWeekdayDay } from "@repo/formatting";
 import { DEFAULT_POINT_WORDS } from "@repo/validation";
+import type { Directory } from "./use-directory";
 
 const ICONS: Record<MemberMenuIcon, string> = {
   edit: "edit",
@@ -190,5 +194,67 @@ describe("memberDetails (#7898 row 3)", () => {
       ]),
     ).toEqual([{ id: "f1", label: "Shirt size", value: "L" }]);
     expect(memberDetails(undefined)).toEqual([]);
+  });
+});
+
+describe("memberJoinFacts (R8Exec)", () => {
+  type Recent = Directory["invited"]["recent"][number];
+  const invite = (over: Partial<Recent> = {}): Recent => ({
+    id: "inv-1",
+    token: "tok-1",
+    role: "member",
+    email: "sam@example.edu",
+    reusable: false,
+    status: "joined",
+    created_at: "2026-11-30T15:00:00Z",
+    expires_at: "2026-12-07T15:00:00Z",
+    invited_by_id: "u-paul",
+    invited_by_name: "Paul Carlson",
+    joined_user_id: "u-sam",
+    joined_name: "Sam Ortiz",
+    joined_at: "2026-12-02T15:00:00Z",
+    use_count: 1,
+    ...over,
+  });
+  const member = (over: Record<string, unknown> = {}) =>
+    ({
+      user_id: "u-sam",
+      has_completed_onboarding: true,
+      created_at: "2026-12-01T15:00:00Z",
+      ...over,
+    }) as unknown as MemberPageMember;
+  const facts = (m: MemberPageMember, recent: Recent[]) =>
+    memberJoinFacts(m, {
+      invited: { recent } as unknown as Directory["invited"],
+    }).map((fact) => [fact.key, fact.label, fact.value]);
+
+  it("says the day they joined and who invited them", () => {
+    expect(facts(member(), [invite()])).toEqual([
+      ["joined", "Joined", formatWeekdayDay("2026-12-02T15:00:00Z")],
+      ["invitedBy", "Invited by", "Paul Carlson"],
+    ]);
+  });
+
+  it("names the chapter link for one who joined by the reusable link", () => {
+    expect(
+      facts(member(), [invite({ reusable: true, email: null })]),
+    ).toEqual([
+      ["joined", "Joined", formatWeekdayDay("2026-12-02T15:00:00Z")],
+      ["invitedBy", "Invited by", "The chapter link"],
+    ]);
+  });
+
+  it("dates one still setting up, with no invite, from when they were added", () => {
+    expect(
+      facts(member({ has_completed_onboarding: false }), [
+        invite({ joined_user_id: "u-someone-else" }),
+      ]),
+    ).toEqual([["joined", "Joined", formatWeekdayDay("2026-12-01T15:00:00Z")]]);
+  });
+
+  it("says nothing of one who finished setting up and joined by no recent invite", () => {
+    expect(facts(member(), [])).toEqual([]);
+    // A row that ran out isn't a join.
+    expect(facts(member(), [invite({ status: "expired" })])).toEqual([]);
   });
 });

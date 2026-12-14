@@ -24,8 +24,13 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   memberPoints: undefined as unknown,
   updateRoles: vi.fn(),
+  give: vi.fn(),
+  get: vi.fn(),
   restore: vi.fn(),
   blockedExt: [] as { user_id: string }[],
+  /** Each read of the blocked-from-extensions list, by whether it runs. */
+  blockedRead: vi.fn(),
+  tasksModule: true,
   presence: { status: null, line: null } as {
     status: string | null;
     line: string | null;
@@ -48,7 +53,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   useChapterModules: () => ({
     status: "ready",
-    isEnabled: () => true,
+    isEnabled: (key: string) => key !== "tasks" || state.tasksModule,
     retry: vi.fn(),
   }),
   usePaidWriteHold: () => ({ hold: null, loading: false }),
@@ -122,7 +127,7 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberByUserId: () => ({ data: state.profile, isError: false }),
   useCorrectMemberProfile: () => ({ mutate: vi.fn(), isPending: false }),
-  useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
+  useGiveRole: () => ({ mutateAsync: state.give, isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
   useUpdateMemberRoles: () => ({
     mutateAsync: state.updateRoles,
@@ -132,9 +137,10 @@ vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
 // Restore extension requests (#7898 row 5), run from "...".
 vi.mock("@repo/hooks/use-task-extensions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-extensions")>()),
-  useBlockedFromExtensions: ({ enabled }: { enabled: boolean }) => ({
-    data: enabled ? state.blockedExt : undefined,
-  }),
+  useBlockedFromExtensions: ({ enabled }: { enabled: boolean }) => {
+    state.blockedRead(enabled === true);
+    return { data: enabled ? state.blockedExt : undefined };
+  },
   useRestoreTaskExtensions: () => ({ mutate: state.restore, isPending: false }),
 }));
 // Their presence and custom status (#7898 row 4).
@@ -194,6 +200,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     roles: ROLES,
     givableRoles: ROLES,
     givableRolesFor: () => ROLES,
+    takeableRolesFor: () => ROLES,
     reachOf: () => undefined,
     titleOf: () => "Recruitment Chair",
     heldRolesOf: () => ROLES,
@@ -226,7 +233,7 @@ const draw = async () => {
   await act(async () => {
     tree = create(
       <QueryClientProvider client={new QueryClient()}>
-        <FrappClientProvider client={{} as never}>
+        <FrappClientProvider client={{ GET: state.get } as never}>
           <FrappUi>
             <MemberScreen userId="u1" />
           </FrappUi>
@@ -287,6 +294,7 @@ beforeEach(() => {
   state.permissions = [];
   state.memberPoints = undefined;
   state.blockedExt = [];
+  state.tasksModule = true;
   state.presence = { status: null, line: null };
 });
 afterEach(() => {
@@ -326,9 +334,17 @@ describe("a member's page on the phone", () => {
         { field_id: "f2", label: "Allergies", type: "text", value: "  " },
       ],
     };
-    state.presence = { status: "away", line: "At practice till 6" };
+    state.presence = { status: "idle", line: "At practice till 6" };
     await draw();
     const shown = text();
+    // Their face says they're away, in the word chat's faces use.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityLabel === "Cole Hartman, Idle",
+      ).length,
+    ).toBeGreaterThan(0);
     expect(shown).toContain("Runs the grill at every tailgate.");
     expect(shown).toContain(WORDS.pronouns);
     expect(shown).toContain("he/him");
@@ -470,15 +486,17 @@ describe("a member's page on the phone", () => {
 
   describe("Roles, the list that gives and takes (#7898 row 1)", () => {
     beforeEach(() => {
+      const mayChange = [...ROLES.slice(1), { id: "r6", name: "Role 6" }];
       state.dir = directory({
         can: { invite: false, giveRole: true, seesPhoneReach: false },
         roles: [...ROLES, { id: "r6", name: "Role 6" }],
-        givableRolesFor: () => [
-          ...ROLES.slice(1),
-          { id: "r6", name: "Role 6" },
-        ],
+        givableRolesFor: () => mayChange,
+        takeableRolesFor: () => mayChange,
       });
       state.updateRoles.mockResolvedValue({});
+      state.give.mockResolvedValue([
+        { member_id: "m-u1", outcome: "given", message: "Given" },
+      ]);
     });
 
     it("ticks what they hold, gives a role and takes one", async () => {
@@ -487,12 +505,23 @@ describe("a member's page on the phone", () => {
       await press(WORDS.roles);
       expect(checkbox("Role 2").props.accessibilityState.checked).toBe(true);
       expect(checkbox("Role 6").props.accessibilityState.checked).toBe(false);
+      // A give adds the one role on the server, never a whole list.
       await act(async () => checkbox("Role 6").props.onPress());
-      expect(state.updateRoles).toHaveBeenLastCalledWith({
-        id: "m-u1",
-        role_ids: ["r1", "r2", "r3", "r4", "r5", "r6"],
+      expect(state.give).toHaveBeenCalledWith({
+        role_id: "r6",
+        member_ids: ["m-u1"],
+      });
+      expect(state.updateRoles).not.toHaveBeenCalled();
+      // A take reads them again and sends that list less the role, so r6
+      // (given meanwhile, not yet in the page's copy) is kept.
+      state.get.mockResolvedValue({
+        data: { role_ids: ["r1", "r2", "r3", "r4", "r5", "r6"] },
+        error: undefined,
       });
       await act(async () => checkbox("Role 2").props.onPress());
+      expect(state.get).toHaveBeenCalledWith("/v1/members/by-user/{userId}", {
+        params: { path: { userId: "u1" } },
+      });
       expect(state.updateRoles).toHaveBeenLastCalledWith({
         id: "m-u1",
         role_ids: ["r1", "r3", "r4", "r5", "r6"],
@@ -566,6 +595,26 @@ describe("a member's page on the phone", () => {
       expect(state.toast).toHaveBeenCalledWith({
         line: TASK_EXTENSION_COPY.restored,
       });
+    });
+
+    it("offers no Restore, and reads no blocked list, to a viewer without tasks:manage", async () => {
+      state.blockedExt = [{ user_id: "u1" }];
+      await draw();
+      expect(state.blockedRead).toHaveBeenCalled();
+      expect(state.blockedRead).not.toHaveBeenCalledWith(true);
+      expect(labels()).not.toContain(TASK_EXTENSION_COPY.blockedBadge);
+      await press(/^More for/);
+      expect(menuRows()).not.toContain(WORDS.restoreExtension);
+    });
+
+    it("offers no Restore in a chapter with tasks off", async () => {
+      state.permissions = ["tasks:manage"];
+      state.tasksModule = false;
+      state.blockedExt = [{ user_id: "u1" }];
+      await draw();
+      expect(state.blockedRead).not.toHaveBeenCalledWith(true);
+      await press(/^More for/);
+      expect(menuRows()).not.toContain(WORDS.restoreExtension);
     });
   });
 

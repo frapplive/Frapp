@@ -402,9 +402,9 @@ export function ProfileScreen({
           open={givingSelf}
           onClose={() => setGivingSelf(false)}
           memberId={member.id}
+          userId={profile.id}
           name={name}
-          roles={dir.roles}
-          givable={givable}
+          dir={dir}
           held={roleIds}
         />
       ) : null}
@@ -459,7 +459,7 @@ function FactLine({ fact, onEdit }: { fact: OwnFact; onEdit: () => void }) {
         fact.key === "class"
           ? { symbol: "lock", word: WORDS.nameLocked }
           : fact.note
-            ? { symbol: "hide", word: fact.note }
+            ? { symbol: "hidden", word: fact.note }
             : undefined
       }
       onEdit={editable ? onEdit : undefined}

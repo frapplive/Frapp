@@ -90,7 +90,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
-  useGiveRole: () => ({ mutate: state.give, isPending: false }),
+  // Give role's sheet calls `mutate`; the Roles list's tick, `mutateAsync`.
+  useGiveRole: () => ({
+    mutate: state.give,
+    mutateAsync: state.give,
+    isPending: false,
+  }),
   useUpdateMemberRoles: () => ({
     mutateAsync: state.updateRoles,
     isPending: false,
@@ -695,7 +700,9 @@ describe("a Directory row's long press (#7898 row 7)", () => {
     state.dir = directory({
       can: { invite: false, giveRole: true, seesPhoneReach: false },
     });
-    state.updateRoles.mockResolvedValue({});
+    state.give.mockResolvedValue([
+      { member_id: "m-u1", outcome: "given", message: "Given" },
+    ]);
     await draw();
     await holdRow("Aaron Blake");
     expect(menuRows()).toEqual([
@@ -706,10 +713,11 @@ describe("a Directory row's long press (#7898 row 7)", () => {
     await press(WORDS.roles);
     expect(text()).toContain("Aaron Blake");
     await press("Secretary");
-    expect(state.updateRoles).toHaveBeenCalledWith({
-      id: "m-u1",
-      role_ids: expect.arrayContaining(["r1"]),
+    expect(state.give).toHaveBeenCalledWith({
+      role_id: "r1",
+      member_ids: ["m-u1"],
     });
+    expect(state.updateRoles).not.toHaveBeenCalled();
   });
 
   it("offers Unblock for someone blocked, and asks before blocking", async () => {

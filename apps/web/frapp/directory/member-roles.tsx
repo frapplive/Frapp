@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { ChapterRole } from "@repo/hooks/chapter-roles";
+import type { Directory } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
@@ -16,6 +16,13 @@ import { SearchField } from "../ui/field";
 import { LockMark } from "../ui/lock-mark";
 import { PICKER_SEARCH_PAST } from "../ui/picker";
 import { toast } from "../ui/toast";
+
+/** Web's toasts: the title, then why. */
+const SAY = {
+  toast: (line: string) => toast({ line }),
+  failedLine: (title: string, error: unknown) =>
+    `${title}. ${errorCopy(error)}`,
+};
 
 /** One row of a list of roles that are each held or not. */
 export type RoleToggleRow = {
@@ -116,18 +123,20 @@ export function MemberRolesDialog({
   open,
   onOpenChange,
   memberId,
+  userId,
   name,
-  roles,
-  givable,
+  dir,
   held,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** `members.id`, which the write takes. */
+  /** `members.id`, which the writes take. */
   memberId: string;
+  /** `users.id`: the rank rules place them by it, and a take reads them again by it. */
+  userId: string;
   name: string;
-  roles: readonly ChapterRole[];
-  givable: readonly Pick<ChapterRole, "id">[];
+  dir: Pick<Directory, "roles" | "givableRolesFor" | "takeableRolesFor">;
+  /** The role ids they hold, from the newest read the caller has. */
   held: readonly string[];
 }) {
   return (
@@ -145,8 +154,8 @@ export function MemberRolesDialog({
       {open ? (
         <MemberRolesList
           memberId={memberId}
-          roles={roles}
-          givable={givable}
+          userId={userId}
+          dir={dir}
           held={held}
         />
       ) : null}
@@ -156,21 +165,24 @@ export function MemberRolesDialog({
 
 function MemberRolesList({
   memberId,
-  roles,
-  givable,
+  userId,
+  dir,
   held,
 }: {
   memberId: string;
-  roles: readonly ChapterRole[];
-  givable: readonly Pick<ChapterRole, "id">[];
+  userId: string;
+  dir: Pick<Directory, "roles" | "givableRolesFor" | "takeableRolesFor">;
   held: readonly string[];
 }) {
+  const standing = { userId, roleIds: held };
   const list = useMemberRoles({
     memberId,
-    roles,
-    givable,
+    userId,
+    roles: dir.roles,
+    givable: dir.givableRolesFor(standing),
+    takeable: dir.takeableRolesFor(standing),
     held,
-    say: (line, error) => toast({ line: `${line}. ${errorCopy(error)}` }),
+    say: SAY,
   });
   return (
     <RoleToggleList

@@ -238,9 +238,9 @@ export function MemberPane({
             open={asking === "role"}
             onOpenChange={(open) => setAsking(open ? "role" : null)}
             memberId={profile.id}
+            userId={userId}
             name={name}
-            roles={dir.roles}
-            givable={givable}
+            dir={dir}
             held={profile.role_ids ?? []}
           />
           <RemoveDialog
