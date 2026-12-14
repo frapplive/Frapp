@@ -85,8 +85,6 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
     isSuccess: true,
   }),
   useCurrentUser: () => ({ data: { id: "u1", email: "a@example.test" } }),
-  currentUserIdOf: (data: unknown) =>
-    (data as { id?: string } | undefined)?.id ?? null,
 }));
 vi.mock("@repo/hooks/use-invoices", () => ({
   useInvoices: () =>
