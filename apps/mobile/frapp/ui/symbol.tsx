@@ -129,6 +129,8 @@ const GLYPH = {
   /** A conversation leaves your own list; nothing is deleted. */
   hide: "eye-off",
   report: "flag",
+  /** A card closed to answers before its deadline (web's Lucide `lock`). */
+  lock: "lock",
   delete: "trash-2",
   retry: "refresh-cw",
   /** Restart into a downloaded update; web's Restart to update draws Lucide's `RotateCw`. */

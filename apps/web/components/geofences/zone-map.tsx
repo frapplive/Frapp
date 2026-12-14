@@ -12,17 +12,16 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Feature, FeatureCollection } from "geojson";
 import {
+  clampRadius,
   destinationPoint,
   distanceMeters,
-  type ZonePoint,
-} from "@repo/validation";
-import { MAP_STYLE_URL } from "@/lib/maps/map-provider";
-import { readableDarkStyle } from "@/lib/maps/readable-dark-style";
-import {
-  clampRadius,
   draftPolygon,
   type ZoneDraft,
-} from "@/components/geofences/zone-shape";
+  type ZonePoint,
+} from "@repo/validation";
+import { signetDarkTokens } from "@repo/theme/signet";
+import { MAP_STYLE_URL } from "@repo/hooks/map-provider";
+import { readableDarkStyle } from "@repo/hooks/readable-dark-style";
 
 /*
   MapLibre finds its worker next to its own module at runtime, which a bundle
@@ -178,7 +177,9 @@ export function ZoneMap({
         container,
         style: MAP_STYLE_URL,
         // The stock dark style buries buildings and names; this re-inks it.
-        transformStyle: (_previous, next) => readableDarkStyle(next),
+        // On `--surface-1`, a notch above Signet's base, so it reads as a surface.
+        transformStyle: (_previous, next) =>
+          readableDarkStyle(next, signetDarkTokens.color.surface.surface1),
         center: FALLBACK_VIEW.center,
         zoom: FALLBACK_VIEW.zoom,
         attributionControl: { compact: true },

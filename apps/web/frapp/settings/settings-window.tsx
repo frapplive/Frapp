@@ -101,7 +101,7 @@ export const BUILT_PAGE_VIEWS: Partial<
     ComponentType<{
       context: SettingsPagesContext;
       view?: SettingsPageView;
-      /** The tier, role or group a view opens (`?item=`). */
+      /** The tier, role, group or study zone a view opens (`?item=`). */
       item?: string;
     }>
   >

@@ -63,8 +63,8 @@ import type { RowKit } from "./row-kit";
  *
  * Export (#3926 step 4) is its creator's or a `channels:manage` holder's
  * once anyone has signed up: the list goes to the share sheet as a CSV.
- * Closing one early waits for its row in the press-and-hold sheet, which
- * Close poll will share (`message-menu.ts` has no row for it yet).
+ * Closing one early is the press-and-hold sheet's Close sign-ups
+ * (`closableCardKind`, #7590), which asks first in today's words.
  */
 export function SignupCard({
   message,

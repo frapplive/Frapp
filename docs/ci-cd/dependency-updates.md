@@ -19,10 +19,12 @@ non-allowlisted high/critical advisory.
 All three entries share the weekly Monday 09:00 UTC schedule, the `area:deps` label, and the `chore`
 commit prefix with `include: scope` (`chore(deps): …` / `chore(deps-dev): …`).
 
-**Schedule and noise floor.** Weekly, Monday 09:00 UTC, `open-pull-requests-limit: 6`. Minor and
-patch updates are grouped into **one** PR (`npm-minor-and-patch`); majors are deliberately left
-ungrouped so each arrives as its own reviewable diff. Every Dependabot PR costs a babysit cycle under
-the [Autonomous PR lifecycle](../../AGENTS.md), which is why grouping is aggressive.
+**Schedule and noise floor (root `npm` `/`).** `open-pull-requests-limit: 6` (see
+[`.github/dependabot.yml`](../../.github/dependabot.yml) for the smaller caps on
+`/tools/desktop-release` and `github-actions`). Minor and patch updates
+are grouped into **one** PR (`npm-minor-and-patch`); majors are deliberately left ungrouped so each
+arrives as its own reviewable diff. Every Dependabot PR costs a babysit cycle under the
+[Autonomous PR lifecycle](../../AGENTS.md), which is why grouping is aggressive.
 
 **The exceptions to "majors arrive alone": the `vitest`, `sentry` and `stripe-js` groups.** The `sentry` group
 (`@sentry/nestjs` + `@sentry/nextjs`, which pin `@sentry/core` and `@sentry/node` exactly) groups
@@ -494,19 +496,44 @@ a PR that never touched it.
 
 ## GitHub Actions updates
 
-The `github-actions` entry (`directories: ["/", "/.github/actions/*"]`,
-`open-pull-requests-limit: 4`) follows the same weekly Monday 09:00 UTC schedule, `area:deps` label,
-and `chore` commit prefix (`include: scope`, yielding `chore(deps): bump …`) as `npm`, covering all
-external `uses:` references in `.github/workflows/` and `.github/actions/`. Minor and patch updates
-collapse into one weekly `github-actions-minor-and-patch` PR; major updates stay individual so each
-gets its own diff. Every third-party action reference must keep its 40-character commit SHA and
-trailing `# vX.Y.Z` comment — enforced on every PR by Rule D in
-`scripts/ci/__tests__/workflow-secrets-scope.test.mjs` and the Node 24 runtime floor in
-`scripts/ci/__tests__/action-runtime-floor.test.mjs`.
+The `github-actions` entry (`directories: ["/", "/.github/actions/*"]`) uses the shared schedule,
+label, and commit prefix listed under **Ecosystem entries** above, covering external `uses:`
+references in `.github/workflows/` and `.github/actions/`. Its `open-pull-requests-limit` and
+`cooldown.default-days` are configured in [`.github/dependabot.yml`](../../.github/dependabot.yml);
+the cooldown delays newly tagged releases before Dependabot opens a PR.
+
+**Grouping:**
+- `github-actions-minor-and-patch` collapses minor and patch updates across all monitored directories
+  into one weekly PR, **excluding `Infisical/secrets-action`**.
+- `github-actions-major` uses `group-by: dependency-name` for `major` updates so each action's major
+  bump arrives as a single PR spanning both `.github/workflows/` and `.github/actions/*` (avoiding
+  split PRs that would break `scripts/ci/__tests__/node-setup-action.test.mjs` or consume the PR
+  limit).
+- **`Infisical/secrets-action`** arrives as its own PR so it cannot hold the weekly group red.
+  `scripts/ci/__tests__/infisical-secrets-action.test.mjs` asserts the exact pinned commit SHA and
+  trailing version comment in `.github/actions/infisical-secrets/action.yml` and requires
+  [`docs/internal/environment/SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md)
+  to quote the same version, so any PR bumping `Infisical/secrets-action` must update that test
+  assertion and doc version alongside the pin — and its upstream diff must be reviewed manually
+  because no PR workflow executes it.
+
+**What a green PR does and doesn't prove.** `npm run check:npm-audit` does not cover GitHub Actions.
+On an action bump PR, CI runs the static `ci-scripts-tests` guards (pinning, Node 24 runtime floor,
+and action-specific assertions — see [`.github/actions/README.md`](../../.github/actions/README.md)
+for the pinning and Node 24 runtime-floor rules) and exercises only the actions invoked by PR
+workflows (such as `supabase/setup-cli`, the Docker buildx/build-push actions,
+`lycheeverse/lychee-action`, and `dorny/paths-filter`). Actions used only in deploy, scheduled, or
+dispatched workflows — including `Infisical/secrets-action` and `actions/create-github-app-token` —
+never run on a PR, so a green PR does not verify them at runtime. For SHA-pinned third-party actions
+like `Infisical/secrets-action`, read the upstream diff before merging. First-party `actions/*`
+major-tag refs (such as `actions/create-github-app-token@v3`) float on minor and patch releases with
+no Dependabot PR or cooldown; only their major bumps arrive as PRs for review.
 
 **CI enforcement.** `scripts/ci/__tests__/dependabot-config.test.mjs` (run by `npm run
-test:ci-scripts`) fails CI if `github-actions` is missing or omits any composite action in
-`.github/actions/*` with an external `uses:`.
+test:ci-scripts`) owns the CI assertions for the `github-actions` entry: coverage of `/` and every
+composite action in `.github/actions/*` with an external `uses:`, schedule, label, commit prefix,
+groups, and valid ranges for `cooldown.default-days` (`>= 1`) and `open-pull-requests-limit`
+(`1`–`5`).
 
 Digest-pinning the Node base images, the `docker` ecosystem entry, and the deploy step change that
 pinning needs are tracked in #7843.

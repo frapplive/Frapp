@@ -18,7 +18,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { codeOf, randomClientId, statusOf } from "@repo/api-sdk";
-import type { MentionPick } from "@repo/validation";
+import type { MentionPick, MentionRolePick } from "@repo/validation";
 import { firstName } from "./channel-preview";
 import { replyPreviewText } from "./reply-preview";
 import { TOMBSTONE_TEXT } from "./block-copy";
@@ -332,6 +332,8 @@ export interface SendThreadReplyArgs {
   content: string;
   /** The members the `@` picker wrote into `content` (#3835). */
   mentionPicks?: readonly MentionPick[] | null;
+  /** The roles the `@` picker wrote into `content`, by saved id (#7614). */
+  rolePicks?: readonly MentionRolePick[] | null;
   /** Reuse the failed row's id for Retry, so the server dedupes. */
   clientMessageId?: string;
   /**
@@ -360,6 +362,7 @@ export async function sendThreadReply(
       senderId: args.senderId,
       content: args.content,
       gif: args.gif ?? null,
+      rolePicks: args.rolePicks ?? null,
     }),
     thread_root_id: args.rootId,
   };
@@ -377,6 +380,7 @@ export async function sendThreadReply(
         mention_picks: args.mentionPicks?.length
           ? [...args.mentionPicks]
           : undefined,
+        role_picks: args.rolePicks?.length ? [...args.rolePicks] : undefined,
         gif: args.gif ? gifRequestBody(args.gif) : undefined,
       },
     });

@@ -98,6 +98,10 @@ describe("every legacy phone screen has a home in the new tree", () => {
     if (entry.then) expect(isNewScreen(entry.then)).toBe(true);
   });
 
+  it("owes nothing to #7713 any more", () => {
+    expect(Object.values(STILL_OWED)).not.toContain(7713);
+  });
+
   it.each(Object.entries(STILL_OWED))("%s is owed by #%i", (_key, issue) => {
     expect(issue).toBeGreaterThan(0);
   });

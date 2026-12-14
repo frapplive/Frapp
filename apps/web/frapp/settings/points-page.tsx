@@ -63,10 +63,17 @@ import { SavedNumberRow } from "./saved-field";
  * `@repo/hooks/points-hours-settings`; the phone's page is
  * `apps/mobile/frapp/settings/points-screen.tsx`.
  */
-export function PointsPage({ view }: { view?: SettingsPageView }) {
+export function PointsPage({
+  view,
+  item,
+}: {
+  view?: SettingsPageView;
+  /** A study zone the Study zones view opens its map editor on (`new` for a new one, #7713). */
+  item?: string;
+}) {
   const metric = goalOfView(view);
   const words = usePointWords();
-  const tool = view ? pointsTool(view, words) : undefined;
+  const tool = view ? pointsTool(view, words, item) : undefined;
   const opened = metric
     ? {
         key: goalView(metric),
@@ -103,6 +110,7 @@ function pointsParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
 function pointsTool(
   view: SettingsPageView,
   words: ReturnType<typeof usePointWords>,
+  item?: string,
 ): FeatureView | undefined {
   if (view === "ledger") {
     return { key: view, title: ledgerTitle(words), body: <PointsLedgerView /> };
@@ -118,7 +126,7 @@ function pointsTool(
     return {
       key: view,
       title: STUDY_ZONES_WORDS.title,
-      body: <StudyZonesView />,
+      body: <StudyZonesView item={item} />,
     };
   }
   return undefined;

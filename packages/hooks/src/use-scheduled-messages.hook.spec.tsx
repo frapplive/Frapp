@@ -9,6 +9,7 @@ import { createHookWrapper } from "./test-utils";
 import {
   useScheduleMessage,
   useScheduledMessages,
+  useUpdateScheduledMessage,
 } from "./use-scheduled-messages";
 
 describe("useScheduleMessage (#4971)", () => {
@@ -72,6 +73,74 @@ describe("useScheduleMessage (#4971)", () => {
         send_at: sendAt.toISOString(),
         thread_root_id: "r-1",
       },
+    });
+  });
+});
+
+describe("role picks on a scheduled message (#7614)", () => {
+  const role = {
+    kind: "role" as const,
+    id: "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f",
+    label: "Cabinet",
+  };
+  const sendAt = new Date("2026-11-15T14:00:00.000Z");
+
+  it("sends the roles picked when it is scheduled", async () => {
+    const post = vi.fn(async () => ({ data: { id: "s-1" }, error: undefined }));
+    const wrapper = createHookWrapper({
+      client: { POST: post },
+      queryClient: new QueryClient(),
+      chapterId: "ch-1",
+    });
+    const { result } = renderHook(() => useScheduleMessage(), { wrapper });
+    await act(() =>
+      result.current.mutateAsync({
+        channelId: "c",
+        content: "@Cabinet meet at 7",
+        sendAt,
+        rolePicks: [role],
+      }),
+    );
+    expect(post).toHaveBeenCalledWith("/v1/scheduled-messages", {
+      body: {
+        channel_id: "c",
+        content: "@Cabinet meet at 7",
+        send_at: sendAt.toISOString(),
+        role_picks: [role],
+      },
+    });
+  });
+
+  it("sends the roles picked in an edit, and none when there are none", async () => {
+    const patch = vi.fn(async () => ({
+      data: { id: "s-1" },
+      error: undefined,
+    }));
+    const wrapper = createHookWrapper({
+      client: { PATCH: patch },
+      queryClient: new QueryClient(),
+      chapterId: "ch-1",
+    });
+    const { result } = renderHook(() => useUpdateScheduledMessage(), {
+      wrapper,
+    });
+    await act(() =>
+      result.current.mutateAsync({
+        id: "s-1",
+        content: "@Cabinet at 8",
+        rolePicks: [role],
+      }),
+    );
+    expect(patch).toHaveBeenLastCalledWith("/v1/scheduled-messages/{id}", {
+      params: { path: { id: "s-1" } },
+      body: { content: "@Cabinet at 8", role_picks: [role] },
+    });
+    await act(() =>
+      result.current.mutateAsync({ id: "s-1", content: "at 8", rolePicks: [] }),
+    );
+    expect(patch).toHaveBeenLastCalledWith("/v1/scheduled-messages/{id}", {
+      params: { path: { id: "s-1" } },
+      body: { content: "at 8" },
     });
   });
 });

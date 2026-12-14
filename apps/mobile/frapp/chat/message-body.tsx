@@ -339,7 +339,12 @@ function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
   const onAccent = useContext(OnAccentContext);
   const chip = useContext(ChipPressContext);
   const { bold, italic } = useContext(EmphasisContext);
-  const open = chip ? chip.open(textOf(node as HastNode)) : null;
+  const properties = (node as HastNode | undefined)?.properties;
+  // A saved role pick's chip (#7614): its role's colour when it paints one,
+  // and never a press, since a role isn't a person.
+  const role = properties?.["data-role"] !== undefined;
+  const tint = properties?.["data-role-color"];
+  const open = chip && !role ? chip.open(textOf(node as HastNode)) : null;
   return (
     <Text
       accessibilityRole={open ? "link" : undefined}
@@ -347,7 +352,7 @@ function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
       onLongPress={open ? chip?.hold : undefined}
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
-        color: accent.text,
+        color: typeof tint === "string" ? tint : accent.text,
         // On the viewer's own bubble it paints an opaque pair of its own
         // (§11 § Bubbles), never the accent's text on the accent.
         ...(onAccent ? { backgroundColor: color.raised } : null),

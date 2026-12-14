@@ -198,9 +198,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // Speed, Errors and Deploys became React reads too (#7184), with no sidebar. Measured, a first load: the console's own
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
-  // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory.
+  // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory. The API's source reads
+  // one more, beside those two: its own record (#7512), in one query.
   "/health/speed.json?source=console": 1,
-  "/health/speed.json?source=api&env=staging": 4,
+  "/health/speed.json?source=api&env=staging": 5,
   "/health/errors.json": 3,
   "/health/deploys.json": 1,
 };

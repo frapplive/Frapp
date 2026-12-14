@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { localIsoDate } from "@repo/formatting";
+import { addIsoDays, localIsoDate } from "@repo/formatting";
 import {
   customReminderProblem,
   MESSAGE_REMINDER_MAX_AHEAD_DAYS,
@@ -13,13 +13,6 @@ import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
 import { TimeField } from "../ui/time-field";
-
-/** The day `days` after `now`, as the date field reads one. */
-function dayFrom(now: Date, days: number): string {
-  return localIsoDate(
-    new Date(now.getFullYear(), now.getMonth(), now.getDate() + days),
-  );
-}
 
 /**
  * Remind me, at a day and time of your own (R6Menu's "Pick a day and
@@ -57,7 +50,9 @@ function RemindForm({
   onPick: (at: Date) => void;
 }) {
   const [opened] = useState(() => new Date());
-  const [day, setDay] = useState<string | null>(() => dayFrom(opened, 1));
+  const [day, setDay] = useState<string | null>(() =>
+    addIsoDays(localIsoDate(opened), 1),
+  );
   const [time, setTime] = useState<string | null>("09:00");
   const [problem, setProblem] = useState<string | null>(null);
   const set = () => {
@@ -79,8 +74,11 @@ function RemindForm({
         <Field label={REMINDER_WORDS.day} error={problem}>
           <DateField
             value={day}
-            min={dayFrom(opened, 0)}
-            max={dayFrom(opened, MESSAGE_REMINDER_MAX_AHEAD_DAYS)}
+            min={localIsoDate(opened)}
+            max={addIsoDays(
+              localIsoDate(opened),
+              MESSAGE_REMINDER_MAX_AHEAD_DAYS,
+            )}
             onChange={(next) => {
               setProblem(null);
               setDay(next || null);

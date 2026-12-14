@@ -70,6 +70,9 @@ export const WEB_ADDRESS_PARAMS = {
     task: "task",
     view: "view",
     whose: "whose",
+    // An open task up for grabs, its row picked out in the Tasks view on
+    // Whole chapter (#7713), where today's Activity opened it (`posting`).
+    posting: "posting",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
@@ -351,7 +354,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/events",
     params: Object.values(P.events),
-    ids: [P.events.event, P.events.minutes, P.events.task],
+    ids: [P.events.event, P.events.minutes, P.events.task, P.events.posting],
     frapp: [
       // An event (#7005), with Ask to be excused once (`excuse=1`). Its
       // editor, a day and the hours stay on the dashboard page.
@@ -374,6 +377,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/x/task",
         params: { [P.events.task]: "id" },
       },
+      // A posting up for grabs, held in Calendar's Tasks (#7713).
+      {
+        when: [P.events.posting],
+        pathname: "/x/calendar",
+        params: { [P.events.posting]: "posting" },
+        implied: [P.events.view, P.events.whose],
+      },
     ],
     phone: [
       {
@@ -390,6 +400,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.events.task],
         pathname: "/activity",
         params: { [P.events.task]: "task" },
+      },
+      // A posting: today's Activity, which hands it on to the new
+      // Calendar's Tasks with it held (`activityHandoff`, #7713).
+      {
+        when: [P.events.posting],
+        pathname: "/activity",
+        params: { [P.events.posting]: "posting" },
+        implied: [P.events.view, P.events.whose],
       },
       // The Tasks view is today's phone's Activity (which hands a link on
       // to the new Calendar's Tasks with the switch on); whose tasks it
@@ -414,19 +432,27 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
       P.activity.item,
     ],
     frappMissing: Object.fromEntries(
-      [P.activity.group, P.activity.posting, P.activity.item].map((param) => [
+      [P.activity.group, P.activity.item].map((param) => [
         param,
-        "The new-look phone has no screen that opens a task group, a posting or an Activity item by id yet: the link stays a web page there.",
+        "The new-look phone has no screen that opens a task group or an Activity item by id: the link stays a web page there.",
       ]),
     ),
-    // A task's own screen (#7007), whichever of Activity's ways named it.
-    frapp: [P.activity.task, P.activity.review, P.activity.extension].map(
-      (param) => ({
-        when: [param],
-        pathname: "/x/task",
-        params: { [param]: "id" },
-      }),
-    ),
+    // A posting held in Calendar's Tasks (#7713), first as on web; then a
+    // task's own screen (#7007), whichever of Activity's ways named it.
+    frapp: [
+      {
+        when: [P.activity.posting],
+        pathname: "/x/calendar",
+        params: { [P.activity.posting]: "posting" },
+      },
+      ...[P.activity.task, P.activity.review, P.activity.extension].map(
+        (param) => ({
+          when: [param],
+          pathname: "/x/task",
+          params: { [param]: "id" },
+        }),
+      ),
+    ],
     phone: [
       {
         when: [P.activity.task],

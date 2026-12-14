@@ -432,6 +432,7 @@ describe("photos waiting above the field", () => {
         }),
       ],
       [],
+      [],
     );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
@@ -446,6 +447,7 @@ describe("photos waiting above the field", () => {
     expect(onSend).toHaveBeenCalledWith(
       "",
       [expect.objectContaining({ filename: "beach.png" })],
+      [],
       [],
     );
   });
@@ -946,7 +948,7 @@ describe("asking Frapp from a channel's composer", () => {
     const onSend = vi.fn();
     render(<AskHarness ask={null} onSend={onSend} />);
     await user.type(field(), "@Frapp is a great app{Enter}");
-    expect(onSend).toHaveBeenCalledWith("@Frapp is a great app", [], []);
+    expect(onSend).toHaveBeenCalledWith("@Frapp is a great app", [], [], []);
   });
 
   it("lists Frapp first in the @ list only for a member with Ask", async () => {

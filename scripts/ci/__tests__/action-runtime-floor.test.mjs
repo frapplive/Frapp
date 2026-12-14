@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { actionFiles, WORKFLOW_DIR, workflowFiles } from "./helpers/workflow-yaml.mjs";
+import { actionFiles, externalUses, WORKFLOW_DIR, workflowFiles } from "./helpers/workflow-yaml.mjs";
 
 // Keeps every action this repo runs on a release that runs on Node 24 (#3108).
 //
@@ -37,12 +37,11 @@ const FLOORS = {
   "supabase/setup-cli": { floor: "v2.1.2", checked: "composite at v2.1.2, nesting oven-sh/setup-bun@0c5077e (node24)" },
 };
 
-const USES_RE = /(?:^|[\s{,-])uses:\s*["']?([^"'\s,}#]+)["']?(.*)$/;
 const VERSION_RE = /^v\d+(?:\.\d+)*$/;
 const SHA_RE = /^[0-9a-f]{40}$/;
 
-/** `{ where, ref, comment }` for every `uses:` in the workflows and composite actions. */
-function usesRefs() {
+/** `{ where, ref, comment }` for every external `uses:` (not `./` or `docker://`) in workflows and composite actions. */
+function externalRefs() {
   const files = [
     ...workflowFiles().map((name) => ({
       where: `.github/workflows/${name}`,
@@ -51,16 +50,9 @@ function usesRefs() {
     ...actionFiles().map((a) => ({ where: `.github/actions/${a.name}/${a.file}`, text: a.text })),
   ];
   return files.flatMap(({ where, text }) =>
-    text.split(/\r?\n/).flatMap((line, i) => {
-      if (/^\s*#/.test(line)) return [];
-      const m = line.match(USES_RE);
-      return m ? [{ where: `${where}:${i + 1}`, ref: m[1], comment: m[2] }] : [];
-    }),
+    externalUses(text).map(({ line, ref, comment }) => ({ where: `${where}:${line}`, ref, comment })),
   );
 }
-
-/** The external refs: not a local action or reusable workflow, not a Docker image (no Node runtime). */
-const externalRefs = () => usesRefs().filter((u) => !u.ref.startsWith("./") && !u.ref.startsWith("docker://"));
 
 /** `owner/repo`, lowercased (GitHub resolves it case-insensitively), and the version a ref pins. */
 function parse({ ref, comment }) {

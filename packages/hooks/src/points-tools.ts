@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   formatDayTime,
   formatMinutesRounded,
@@ -13,7 +13,16 @@ import {
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
   STUDY_ZONES_COPY,
+  ZONE_RADIUS_MAX_M,
+  ZONE_RADIUS_MIN_M,
+  clampRadius,
+  draftFromZone,
+  emptyZoneDraft,
+  feetToMeters,
+  metersToFeet,
+  sameZoneShape,
   studyZoneRulesLine,
+  zoneShapeBody,
   can,
   memberFallbackLabel,
   memberLabel,
@@ -23,6 +32,8 @@ import {
   signedPoints,
   type PointCategory,
   type PointWords,
+  type ZoneDraft,
+  type ZonePoint,
 } from "@repo/validation";
 import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
 import { errorCopy } from "./error-copy";
@@ -33,7 +44,7 @@ import {
   type ServiceEntryModel,
   type ServiceStatus,
 } from "./profile-records";
-import { SETTINGS_INDEX, settingWebPath } from "./settings-search";
+import { settingsPageById, settingsPagePath } from "./settings-pages";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { ORG_POINTS_DEFAULTS, useOrgConfig } from "./use-org-config";
 import { useAdjustPoints, usePointsTransactions } from "./use-points";
@@ -42,6 +53,7 @@ import {
   useServiceEntries,
 } from "./use-service-entries";
 import {
+  useCreateGeofence,
   useDeleteGeofence,
   useGeofences,
   useUpdateGeofence,
@@ -696,10 +708,33 @@ export const STUDY_ZONES_WORDS = {
   loading: "Loading the study zones",
   none: "No study zones yet. Add the library or wherever the chapter studies, and members can start a session there.",
   newZone: "New zone",
-  editOutline: "Edit outline",
-  /** Over the list: what the map does still opens today's editor. */
-  outlineLine:
-    "Drawing a zone's outline opens today's map, until it's rebuilt.",
+  /** The map editor's title (#7713): New, or the zone it opened on. */
+  newTitle: "New study zone",
+  editTitle: (name: string) => `Edit ${name}`,
+  /** A zone the address names that the chapter doesn't have (any more). */
+  gone: "This study zone isn't here any more. It may have been deleted.",
+  namePlaceholder: "Main library",
+  where: "Where",
+  findPlace: "Find a building or address",
+  searching: "Searching…",
+  noPlaces: "No places match. Try the street address.",
+  searchDown: "Search isn't answering. Click the map instead.",
+  places: "Places",
+  shape: "Zone shape",
+  circle: "Circle",
+  outline: "Outline",
+  radius: "Radius",
+  feet: "ft",
+  undoCorner: "Undo corner",
+  clearCorners: "Clear",
+  noCorners: "No corners yet.",
+  mapDown:
+    "The map couldn't load. Check your connection and open the zone again.",
+  roomLine:
+    "Leave some room around the building: phones drift 50 to 150 ft indoors.",
+  create: "Create zone",
+  created: (name: string) => `Members can study at ${name} now.`,
+  createFailed: "Couldn't create the zone.",
   /** On the phone, where there's no map. */
   onWeb: "Drawing a zone is on the web.",
   edit: "Edit zone",
@@ -788,7 +823,21 @@ export type StudyZoneModel = {
   name: string;
   active: boolean;
   rules: Record<StudyZoneRule, number>;
+  /** Its stored outline, and the circle it was drawn as, if it was (the map editor's). */
+  coordinates: ZonePoint[] | null;
+  circle: unknown;
 };
+
+function zonePoints(value: unknown): ZonePoint[] | null {
+  if (!Array.isArray(value)) return null;
+  return value.flatMap((point) =>
+    isRecord(point) &&
+    typeof point.lat === "number" &&
+    typeof point.lng === "number"
+      ? [{ lat: point.lat, lng: point.lng }]
+      : [],
+  );
+}
 
 /** `GET /v1/geofences` as zones, in the order sent. */
 export function studyZones(data: unknown): StudyZoneModel[] {
@@ -806,6 +855,8 @@ export function studyZones(data: unknown): StudyZoneModel[] {
       name: str(row, "name") ?? "",
       active: row.is_active !== false,
       rules,
+      coordinates: zonePoints(row.coordinates),
+      circle: row.circle ?? null,
     });
   }
   return zones;
@@ -844,24 +895,21 @@ export function studyZoneDraftOf(zone: StudyZoneModel): StudyZoneDraft {
   };
 }
 
+type NameAndRules = { name?: string } & Partial<Record<StudyZoneRule, number>>;
+
 /**
- * What a save sends, only what changed, or why it can't: a name left
- * empty, a box that isn't a whole number at or past its floor, or nothing
- * changed. The outline is never sent from here (the map's editor owns it).
+ * The name and the Earns boxes as a body: against a zone, only what
+ * changed; for a new zone (`null`), all of them. Or why it can't: a name
+ * left empty, or a box that isn't a whole number at or past its floor.
  */
-export function studyZoneChange(
+function nameAndRulesBody(
   draft: StudyZoneDraft,
-  zone: StudyZoneModel,
-):
-  | {
-      ok: true;
-      body: { name?: string } & Partial<Record<StudyZoneRule, number>>;
-    }
-  | { ok: false; unmet: string } {
+  zone: StudyZoneModel | null,
+): { ok: true; body: NameAndRules } | { ok: false; unmet: string } {
   const name = draft.name.trim();
   if (!name) return { ok: false, unmet: STUDY_ZONES_WORDS.nameRequired };
-  const body: { name?: string } & Partial<Record<StudyZoneRule, number>> = {};
-  if (name !== zone.name) body.name = name;
+  const body: NameAndRules = {};
+  if (name !== zone?.name) body.name = name;
   for (const rule of STUDY_ZONE_RULES) {
     const typed = draft.rules[rule.key].trim();
     const value = Number(typed);
@@ -872,13 +920,115 @@ export function studyZoneChange(
     ) {
       return { ok: false, unmet: STUDY_ZONES_WORDS.rulesUnmet };
     }
-    if (value !== zone.rules[rule.key]) body[rule.key] = value;
+    if (value !== zone?.rules[rule.key]) body[rule.key] = value;
   }
+  return { ok: true, body };
+}
+
+/**
+ * What a save sends, only what changed, or why it can't: a name left
+ * empty, a box that isn't a whole number at or past its floor, or nothing
+ * changed. The outline is never sent from here (the map's editor owns it).
+ */
+export function studyZoneChange(
+  draft: StudyZoneDraft,
+  zone: StudyZoneModel,
+): { ok: true; body: NameAndRules } | { ok: false; unmet: string } {
+  const change = nameAndRulesBody(draft, zone);
+  if (change.ok && Object.keys(change.body).length === 0) {
+    return { ok: false, unmet: STUDY_ZONES_WORDS.unchanged };
+  }
+  return change;
+}
+
+/** The map editor's draft: the name and Earns boxes, and the shape drawn. */
+export type StudyZoneEditorDraft = StudyZoneDraft & { shape: ZoneDraft };
+
+/** A blank new zone: no name, today's default rates, nothing drawn yet. */
+export function newStudyZoneDraft(): StudyZoneEditorDraft {
+  return {
+    name: "",
+    rules: Object.fromEntries(
+      STUDY_ZONE_RULES.map((rule) => [
+        rule.key,
+        String(RULE_DEFAULTS[rule.key]),
+      ]),
+    ) as Record<StudyZoneRule, string>,
+    shape: emptyZoneDraft(),
+  };
+}
+
+/** A saved zone as the map editor opens on it: a circle, or its outline. */
+export function studyZoneEditorDraftOf(
+  zone: StudyZoneModel,
+): StudyZoneEditorDraft {
+  return { ...studyZoneDraftOf(zone), shape: draftFromZone(zone) };
+}
+
+type ZoneShapeBody = {
+  coordinates?: ZonePoint[];
+  circle?: { lat: number; lng: number; radius_m: number };
+};
+
+/**
+ * What the map editor's save sends (#7713). A new zone sends everything,
+ * on. An edit sends only what changed, and the shape only when it moved, so
+ * a rename leaves the stored outline exactly as it was instead of redrawing
+ * it from the draft. Or why it can't: the name, the boxes, the shape not
+ * drawn yet (`zoneShapeBody`'s words), or nothing changed.
+ */
+export function studyZoneEditorChange(
+  draft: StudyZoneEditorDraft,
+  zone: StudyZoneModel | null,
+):
+  | {
+      ok: true;
+      body: NameAndRules & ZoneShapeBody & { is_active?: boolean };
+    }
+  | { ok: false; unmet: string } {
+  const named = nameAndRulesBody(draft, zone);
+  if (!named.ok) return named;
+  const moved = !zone || !sameZoneShape(draft.shape, draftFromZone(zone));
+  const shape = moved ? zoneShapeBody(draft.shape) : null;
+  if (shape && !shape.ok) return { ok: false, unmet: shape.error };
+  const body = { ...named.body, ...(shape?.ok ? shape.body : {}) };
+  if (!zone) return { ok: true, body: { ...body, is_active: true } };
   if (Object.keys(body).length === 0) {
     return { ok: false, unmet: STUDY_ZONES_WORDS.unchanged };
   }
   return { ok: true, body };
 }
+
+/** What the map says to do next, by what is drawn so far. */
+export function zoneDraftHint(shape: ZoneDraft): string {
+  if (shape.mode === "circle") {
+    return shape.center
+      ? "Drag the pin to move it, or the white dot to resize."
+      : "Search for the place, or click the map to drop the pin.";
+  }
+  const corners = shape.points.length;
+  if (corners === 0) return "Click each corner of the building in turn.";
+  if (corners < 3) return `${corners} of at least 3 corners. Keep clicking.`;
+  return `${corners} corners. Drag one to move it, right-click to remove it.`;
+}
+
+/** A circle's radius as the box shows it: whole feet. */
+export function zoneRadiusFeet(shape: ZoneDraft): string {
+  return String(Math.round(metersToFeet(shape.radius_m)));
+}
+
+/** The box's feet as the draft's meters, kept inside the API's bounds. */
+export function zoneRadiusFromFeet(feet: string): number | null {
+  const typed = feet.trim();
+  if (!/^\d+$/.test(typed)) return null;
+  return Math.round(clampRadius(feetToMeters(Number(typed))));
+}
+
+/** The radius box's bounds, in feet, for its arrow keys. */
+export const ZONE_RADIUS_FEET = {
+  min: Math.ceil(metersToFeet(ZONE_RADIUS_MIN_M)),
+  max: Math.floor(metersToFeet(ZONE_RADIUS_MAX_M)),
+} as const;
 
 /** Who may change the zones: the routes' `geofences:manage`. */
 export function canManageStudyZones(
@@ -887,18 +1037,24 @@ export function canManageStudyZones(
   return can("geofences:manage", permissions ?? []);
 }
 
+/** What `item` names to open the map editor on a new zone. */
+export const NEW_STUDY_ZONE = "new";
+
 /**
- * Today's map editor for a zone (`zone=<id>`) or a new one (`zone=new`):
- * the address the settings search's `study-zones` entry opens, with the
- * zone named. The new tree has no map, so drawing stays there.
+ * The Study zones view in the new Settings (Points and hours › Study hours,
+ * `?view=study-zones`), and with `item` its map editor on that zone or on a
+ * new one (`item=new`, #7713). Today's `/settings?…&zone=` and
+ * `/geofences?zone=` land here too (`settings-old-links.ts`).
  */
-export function studyZoneOutlineAddress(zoneId: string | null): string | null {
-  const entry = SETTINGS_INDEX.find(
-    (candidate) => candidate.id === "study-zones",
-  );
-  const path = entry ? settingWebPath(entry) : null;
-  if (!path) return null;
-  return `${path}&zone=${encodeURIComponent(zoneId ?? "new")}`;
+export function studyZonesAddress(item?: string): string {
+  const params = new URLSearchParams({ tab: "study", view: "study-zones" });
+  if (item) params.set("item", item);
+  return `${settingsPagePath(settingsPageById("points-and-hours"))}?${params}`;
+}
+
+/** The map editor's address: a zone's, or a new one's (`null`). */
+export function studyZoneOutlineAddress(zoneId: string | null): string {
+  return studyZonesAddress(zoneId ?? NEW_STUDY_ZONE);
 }
 
 /** The zones, who can change them, and the switch and delete on each. */
@@ -977,6 +1133,89 @@ export function useStudyZoneForm({
         return true;
       } catch (error) {
         tell(errorCopy(error, STUDY_ZONES_WORDS.saveFailed));
+        return false;
+      }
+    },
+  };
+}
+
+/**
+ * The map editor of one zone, or of a new one (`zone` null; #7713): its
+ * name, Earns boxes and shape in one draft, and the save, which creates the
+ * zone or sends only what changed (`studyZoneEditorChange`). The draft is
+ * read from the zone once, when the editor opens on it, so a refetch while
+ * the officer draws never wipes what they've done.
+ */
+export function useStudyZoneEditor({
+  zone,
+  tell,
+}: {
+  zone: StudyZoneModel | null;
+  tell: (line: string) => void;
+}) {
+  const words = usePointWords();
+  const create = useCreateGeofence();
+  const update = useUpdateGeofence();
+  const [draft, setDraft] = useState<StudyZoneEditorDraft>(() =>
+    zone ? studyZoneEditorDraftOf(zone) : newStudyZoneDraft(),
+  );
+  // A place picked from search names a zone that has no name yet, once.
+  const named = useRef(Boolean(zone));
+  const change = studyZoneEditorChange(draft, zone);
+  const saving = create.isPending || update.isPending;
+  return {
+    words,
+    draft,
+    setName: (name: string) => {
+      named.current = true;
+      setDraft((current) => ({ ...current, name }));
+    },
+    setRule: (key: StudyZoneRule, value: string) =>
+      setDraft((current) => ({
+        ...current,
+        rules: { ...current.rules, [key]: value.replace(/[^\d]/g, "") },
+      })),
+    setShape: (shape: ZoneDraft) =>
+      setDraft((current) => ({ ...current, shape })),
+    /** A place picked from search: the pin goes there, and an empty name takes it. */
+    pickPlace: (place: { name: string; lat: number; lng: number }) =>
+      setDraft((current) => ({
+        ...current,
+        name:
+          !named.current && !current.name.trim() ? place.name : current.name,
+        shape:
+          current.shape.mode === "circle"
+            ? { ...current.shape, center: { lat: place.lat, lng: place.lng } }
+            : current.shape,
+      })),
+    unmet: change.ok ? null : change.unmet,
+    saving,
+    /** Saves, and says whether it did. */
+    save: async (): Promise<boolean> => {
+      if (!change.ok || saving) return false;
+      try {
+        if (zone) {
+          await update.mutateAsync({ id: zone.id, body: change.body });
+        } else {
+          const { name, ...rest } = change.body;
+          await create.mutateAsync({
+            name: name ?? draft.name.trim(),
+            is_active: true,
+            ...RULE_DEFAULTS,
+            ...rest,
+          });
+          tell(STUDY_ZONES_WORDS.created(name ?? draft.name.trim()));
+        }
+        return true;
+      } catch (error) {
+        tell(
+          errorCopy(
+            error,
+            zone
+              ? STUDY_ZONES_WORDS.saveFailed
+              : STUDY_ZONES_WORDS.createFailed,
+          ),
+        );
         return false;
       }
     },
