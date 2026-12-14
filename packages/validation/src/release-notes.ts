@@ -137,6 +137,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Minutes show who can read them and where they'll be filed before you post, and a new folder asks who sees it.",
       "Hover labels in the new look are short dark tags that name the thing, and no longer look like buttons.",
       "Icons now match on the phone and the web, so every action looks the same wherever you open Frapp.",
+      "Your profile is simpler: a big photo, your status in one line, and everything about you on one card.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
@@ -144,6 +145,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     ],
     phone: [
       "A meeting recording keeps uploading with your screen locked, and picks up by itself when you open Frapp again.",
+      "Chat's message box puts the plus back on the left, and dictation shows your voice as you talk.",
     ],
   },
   {
