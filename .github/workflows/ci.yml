@@ -1374,6 +1374,17 @@ jobs:
         run: |
           tail -n 80 /tmp/request-budget-api.log || true
           tail -n 40 /tmp/request-budget-web.log || true
+          # The page as the failed step left it, as text.
+          cat apps/web/test-results/*/error-context.md 2>/dev/null | head -n 200 || true
+
+      - name: Upload the walk's screenshots
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: request-budget-results
+          path: apps/web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # ── The landing fold (REQUIRED) ─────────────────────────────────────────
   # No sideways scroll on any route from phone to 1440, Home's fold, one layout per
