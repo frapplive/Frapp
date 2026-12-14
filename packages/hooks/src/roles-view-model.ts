@@ -85,9 +85,11 @@ export type PermissionSwitchesProps = {
 };
 
 /**
- * One switch's row: whether it is on, why the viewer can't flip it (said
- * on the row, "Locked · Your own role does not have this", since touch has
- * no hover), and whether it is held.
+ * One switch's row: whether it is on, why the viewer can't flip it, and
+ * whether it is held. A switch the viewer can't flip is drawn as a fact, On
+ * or Off with a lock whose word is `locked` (the view's reason, else the
+ * row's; Paul, 2026-12-14, a fact is not a control). `disabled` is only the
+ * moment's hold: offline, or its own save on the way.
  */
 export function permissionSwitchRow(
   props: Pick<
@@ -101,23 +103,14 @@ export function permissionSwitchRow(
   permission: string,
 ): {
   on: boolean;
-  reason: string | null;
-  meta: string | undefined;
+  locked: string | null;
   disabled: boolean;
 } {
   const on = props.isOn(permission);
-  const reason = props.lockedReason
-    ? null
-    : props.rowLockedReason(permission, on);
   return {
     on,
-    reason,
-    meta: reason ? `${ROLES_PAGE_WORDS.locked} · ${reason}` : undefined,
-    disabled:
-      props.disabled ||
-      Boolean(props.lockedReason) ||
-      reason !== null ||
-      props.pendingPermission === permission,
+    locked: props.lockedReason ?? props.rowLockedReason(permission, on),
+    disabled: props.disabled || props.pendingPermission === permission,
   };
 }
 

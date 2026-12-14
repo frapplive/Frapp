@@ -105,13 +105,19 @@ describe("Settings › Chapter › Meetings", () => {
     });
   });
 
-  it("holds the switches for a role that can't change them", () => {
+  it("shows the switches as facts with a lock for a role that can't change them", () => {
     state.permissions = ["members:view", "chapter-config:view"];
     render(<MeetingsPage view="sections" />);
-    expect(screen.getByRole("switch", { name: "Decisions" })).toBeDisabled();
-    expect(
-      screen.getByText(/Your role can't change these\./),
-    ).toBeInTheDocument();
+    // Facts, never greyed switches or a sentence under them.
+    expect(screen.queryByRole("switch", { name: "Decisions" })).toBeNull();
+    const locks = screen.getAllByRole("button", {
+      name: "Your role can't change this",
+    });
+    expect(locks.length).toBeGreaterThan(1);
+    for (const lock of locks) {
+      expect(lock.parentElement).toHaveTextContent(/^(On|Off)$/);
+    }
+    expect(screen.queryByText(/Your role can't change these\./)).toBeNull();
   });
 
   it("says a failed read with a retry", () => {

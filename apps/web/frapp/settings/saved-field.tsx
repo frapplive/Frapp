@@ -10,9 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import { CHAPTER_PROFILE_WORDS as WORDS } from "@repo/hooks";
+import { LOCKED_WORDS } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { cn } from "../ui/cn";
 import { Field, TextField } from "../ui/field";
+import { LockedValue } from "../ui/locked";
 import { NumberField } from "../ui/number-field";
 import { Row, type RowSize } from "../ui/row";
 
@@ -167,6 +169,7 @@ export function SavedField({
   required = false,
   accept,
   disabled = false,
+  locked,
   placeholder,
   maxLength,
   inputMode,
@@ -176,7 +179,13 @@ export function SavedField({
   label: string;
   /** Whether a keystroke's result is taken at all. */
   accept?: (next: string) => boolean;
+  /** A moment it can't be typed in (offline, a save out). */
   disabled?: boolean;
+  /**
+   * The viewer can't change it: the reason, or `true` for the plain one.
+   * It is then a fact, the value in words with a lock, never a greyed field.
+   */
+  locked?: string | boolean | null;
   placeholder?: string;
   maxLength?: number;
   inputMode?: "numeric" | "url" | "text";
@@ -187,6 +196,19 @@ export function SavedField({
   const { input, shown, problem, saved, change, commit, revert } = useSavedText(
     { value, onSave, check, required },
   );
+
+  if (locked) {
+    return (
+      <Field label={label}>
+        <LockedValue
+          why={typeof locked === "string" ? locked : null}
+          className={cn("fr:text-body fr:text-text", className)}
+        >
+          {value.trim() || LOCKED_WORDS.notSet}
+        </LockedValue>
+      </Field>
+    );
+  }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
@@ -243,6 +265,7 @@ export function SavedNumberRow({
   max,
   placeholder,
   disabled = false,
+  locked,
   check,
   required,
   onSave,
@@ -259,7 +282,10 @@ export function SavedNumberRow({
   max?: number;
   /** What a blank box means: "No limit". */
   placeholder?: string;
+  /** A moment it can't be typed in (offline, a save out). */
   disabled?: boolean;
+  /** The viewer can't change it: the reason, or `true` for the plain one. */
+  locked?: string | boolean | null;
   onSave: (next: string) => Promise<true | string>;
   /** One more control after the number (remove this role's goal). */
   trailing?: ReactNode;
@@ -270,6 +296,26 @@ export function SavedNumberRow({
     { value, onSave, check, required },
   );
   const errorId = useId();
+  if (locked) {
+    const words = value.trim()
+      ? unit
+        ? `${value.trim()} ${unit}`
+        : value.trim()
+      : (placeholder ?? LOCKED_WORDS.notSet);
+    return (
+      <Row
+        title={title}
+        size={size}
+        wrap
+        meta={meta}
+        trailing={
+          <LockedValue why={typeof locked === "string" ? locked : null}>
+            {words}
+          </LockedValue>
+        }
+      />
+    );
+  }
   return (
     <Row
       title={title}

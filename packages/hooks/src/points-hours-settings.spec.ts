@@ -128,8 +128,10 @@ describe("Points and hours' model (3F9, #7451)", () => {
       roles: false,
     });
     expect(pointsHoursAccess(["*"]).manages).toBe(true);
-    expect(rulesFootnote(false)).toBe(
-      "Changes are recorded in Logs. Your role can't change these.",
+    // Who can change them is each row's lock, never a sentence here.
+    expect(rulesFootnote()).toBe("Changes are recorded in Logs.");
+    expect(rulesFootnote("Points.")).toBe(
+      "Points. Changes are recorded in Logs.",
     );
   });
 });

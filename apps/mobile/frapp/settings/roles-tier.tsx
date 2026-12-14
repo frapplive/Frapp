@@ -21,7 +21,6 @@ import { Symbol } from "../ui/symbol";
 import {
   ColorDot,
   ConfirmDelete,
-  Footnote,
   PermissionSwitches,
   RoleValueTrailing,
   RowValue,
@@ -31,6 +30,7 @@ import {
   rolesStyles,
   useOffline,
 } from "./roles-parts";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
@@ -89,13 +89,14 @@ function TierBody({
   return (
     <Screen header={header(tier.name, menuEntries(view.menu))}>
       <View style={rolesStyles.groups}>
-        {view.lockedReason ? <Footnote>{view.lockedReason}</Footnote> : null}
+        {view.lockedReason ? <ReadOnlyLine why={view.lockedReason} /> : null}
         <SavedField
           label={ROLES_PAGE_WORDS.name}
           value={tier.name}
           required
           maxLength={ROLE_TIER_NAME_MAX_LENGTH}
-          disabled={!view.editable || isOffline}
+          disabled={isOffline}
+          locked={view.lockedReason}
           onSave={(name) =>
             savedOrSaid(
               () => view.rename(name),
@@ -112,6 +113,7 @@ function TierBody({
                 label={ROLES_PAGE_WORDS.mention}
                 checked={tier.mentionable}
                 disabled={view.mentionDisabled}
+                locked={view.lockedReason}
                 onCheckedChange={view.setMentionable}
               />
             }

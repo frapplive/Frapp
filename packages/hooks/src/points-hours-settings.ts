@@ -7,9 +7,9 @@ import {
   GOAL_METRIC_COPY,
   GOAL_PAGE_COPY,
   GOAL_ROLE_LIMIT,
+  LOCKED_WORDS,
   POINTS_ADJUSTMENT_MAX,
   POINTS_RULES_COPY,
-  ROLE_CANT_CHANGE_THESE,
   SERVICE_MINUTES_PER_POINT_DEFAULT,
   SERVICE_RULES_COPY,
   can,
@@ -91,7 +91,7 @@ export const POINTS_HOURS_WORDS = {
     `Couldn't make proof ${on ? "required" : "optional"}. Try again in a moment.`,
   /** Under a section's rows: logged, and the role's line. */
   logged: "Changes are recorded in Logs.",
-  cantChange: ROLE_CANT_CHANGE_THESE,
+  cantChange: LOCKED_WORDS.why,
   rulesFailed: "Couldn't load the rules.",
   /** Goal. */
   goalLabel: (metric: GoalMetric, term: PointWords) =>
@@ -119,12 +119,15 @@ export const POINTS_HOURS_WORDS = {
   offline: "You're offline. Changes wait until you're back.",
 } as const;
 
-/** Rules' footnote: the module's lead, that it's logged, and the role's line. */
-export function rulesFootnote(canManage: boolean, lead?: string): string {
-  const said = lead
+/**
+ * Rules' footnote: the module's lead and that it's logged. A viewer who
+ * can't change the rules sees each one as a fact with a lock (Paul,
+ * 2026-12-14), not a sentence here.
+ */
+export function rulesFootnote(lead?: string): string {
+  return lead
     ? `${lead} ${POINTS_HOURS_WORDS.logged}`
     : POINTS_HOURS_WORDS.logged;
-  return canManage ? said : `${said} ${POINTS_HOURS_WORDS.cantChange}`;
 }
 
 // ── Tabs, goals and views ─────────────────────────────────────────────────

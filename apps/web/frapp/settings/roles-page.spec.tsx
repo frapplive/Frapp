@@ -272,17 +272,24 @@ describe("Roles and permissions", () => {
       ).toHaveAttribute("aria-checked", "false");
     });
 
-    it("greys a switch the viewer's own role doesn't have, and says why", () => {
+    it("draws a switch the viewer's own role doesn't have as a fact with a lock, its word why", () => {
       state.permissions = ["members:view", "roles:manage", "events:create"];
       state.viewer = "u-jordan";
       render(<RolesPage context={context()} view="tier" item="t-chairs" />);
-      const locked = screen.getByRole("switch", {
-        name: "See chapter settings for Chairs",
-      });
-      expect(locked).toBeDisabled();
+      // No greyed switch and no "Locked ·" line: its value, and a lock.
       expect(
-        screen.getAllByText("Locked · Your own role does not have this").length,
-      ).toBeGreaterThan(0);
+        screen.queryByRole("switch", {
+          name: "See chapter settings for Chairs",
+        }),
+      ).toBeNull();
+      const locks = screen.getAllByRole("button", {
+        name: "Your own role does not have this",
+      });
+      expect(locks.length).toBeGreaterThan(0);
+      for (const lock of locks) {
+        expect(lock.parentElement).toHaveTextContent(/^(On|Off)$/);
+      }
+      expect(screen.queryByText(/Locked ·/)).toBeNull();
       expect(
         screen.getByRole("switch", { name: "Create events for Chairs" }),
       ).toBeEnabled();
@@ -586,14 +593,24 @@ describe("Roles and permissions", () => {
       expect(screen.queryByRole("button", { name: /View as/ })).toBeNull();
     });
 
-    it("locks the President's role, which only moves by transfer", () => {
+    it("shows the President's role as View only, each part a fact, since it only moves by transfer", () => {
       render(<RolesPage context={context()} view="role" item="r-pres" />);
+      const why = /only moves through Transfer presidency/;
+      // View only over the role, its word the reason: never a sentence.
+      const viewOnly = screen.getByRole("button", { name: /^View only\. / });
+      expect(viewOnly).toHaveAccessibleName(why);
+      expect(viewOnly).toHaveAttribute("data-view-only");
+      expect(screen.queryByText(why)).toBeNull();
+      // Each part is a fact with a lock: no field, switch or picker.
       expect(
-        screen.getByText(/only moves through Transfer presidency/),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("switch", { name: "Create events for President" }),
-      ).toBeDisabled();
+        screen.queryByRole("switch", { name: "Create events for President" }),
+      ).toBeNull();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      const locks = screen
+        .getAllByRole("button", { name: why })
+        .filter((node) => node.hasAttribute("data-locked"));
+      expect(locks.length).toBeGreaterThan(1);
+      expect(screen.getAllByText("President").length).toBeGreaterThan(0);
     });
   });
 

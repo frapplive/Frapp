@@ -214,13 +214,24 @@ describe("Chapter profile", () => {
     expect(field("Donation link")).toBeDisabled();
   });
 
-  it("reads, and says so, for a role that can't change it", () => {
+  it("shows each field as a fact, under View only, for a role that can't change it", () => {
     state.settings = settings({ canManage: false, canEditProfile: false });
     render(<ChapterProfilePage />);
+    // Facts with a lock, never greyed fields or a sentence under them.
+    expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    expect(screen.getAllByText("Northfield").length).toBeGreaterThan(0);
+    const viewOnly = screen.getByRole("button", {
+      name: "View only. Your role can't change chapter settings.",
+    });
+    expect(viewOnly).toHaveAttribute("data-view-only");
+    expect(viewOnly).toHaveTextContent("View only");
+    // A blank field says so in words.
+    expect(screen.getByText("Not set")).toBeInTheDocument();
     expect(
-      screen.getByText("Your role can't change chapter settings."),
-    ).toBeInTheDocument();
-    expect(field("Name")).toBeDisabled();
+      screen.getAllByRole("button", { name: "Your role can't change this" })
+        .length,
+    ).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText(/Your role can't/)).toBeNull();
   });
 
   it.each([
@@ -260,24 +271,54 @@ describe("Chapter profile", () => {
     });
   });
 
-  it.each([
-    ["read-only", { canManage: false, canEditProfile: false }, false],
-    ["offline", {}, true],
-  ] as const)("holds every Vocabulary word %s", (_, over, offline) => {
-    state.settings = settings(over);
-    state.offline = offline;
+  it("shows every Vocabulary word as a fact for a role that can't change them", () => {
+    state.settings = settings({ canManage: false, canEditProfile: false });
+    render(<ChapterProfilePage view="vocabulary" />);
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    expect(screen.getByText("Points term")).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Your role can't change this" })
+        .length,
+    ).toBeGreaterThan(1);
+    expect(
+      screen.getByRole("button", {
+        name: "View only. Your role can't change chapter settings.",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("holds every Vocabulary word offline", () => {
+    state.offline = true;
     render(<ChapterProfilePage view="vocabulary" />);
     const words = screen.getAllByRole("textbox");
     expect(words.length).toBeGreaterThan(1);
     for (const word of words) expect(word).toBeDisabled();
   });
 
-  it.each([
-    ["read-only", { canManage: false, canEditProfile: false }, false],
-    ["offline", {}, true],
-  ] as const)("holds every Accent swatch %s", async (_, over, offline) => {
-    state.settings = settings(over);
-    state.offline = offline;
+  it("draws no Accent swatches for a role that can't change them, only the color as a fact", () => {
+    state.settings = settings({ canManage: false, canEditProfile: false });
+    render(<ChapterProfilePage view="accent" />);
+    expect(
+      screen
+        .queryAllByRole("button")
+        .filter((button) => button.hasAttribute("aria-pressed")),
+    ).toHaveLength(0);
+    expect(screen.queryByRole("textbox", { name: "Custom color" })).toBeNull();
+    // A reader sees the color by its swatch's name, not its hex.
+    expect(screen.getByText("Color")).toBeInTheDocument();
+    const lock = screen.getByRole("button", {
+      name: "Your role can't change this",
+    });
+    expect(lock.parentElement).toHaveTextContent(/^Purple$/);
+    expect(
+      screen.getByRole("button", {
+        name: "View only. Your role can't change chapter settings.",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("holds every Accent swatch offline", async () => {
+    state.offline = true;
     render(<ChapterProfilePage view="accent" />);
     const swatches = screen
       .getAllByRole("button")

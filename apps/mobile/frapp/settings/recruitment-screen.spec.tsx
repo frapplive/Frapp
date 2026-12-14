@@ -222,9 +222,17 @@ describe("the phone's Chapter › Recruitment", () => {
   it("reads the days to a role that can't change them", async () => {
     state.permissions = ["members:view", "rush:view"];
     await draw(<RecruitmentScreen />);
+    // Each is a fact, its value and a lock whose word says why.
     const said = screenText(tree!);
-    expect(said).toContain("Bids expire after 3 days");
-    expect(said).toContain("Your role can't change this.");
+    expect(said).toContain("Bids expire after");
+    expect(said).toContain("3 days");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === "Your role can't change this.",
+      ).length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("says a failed read", async () => {
@@ -311,6 +319,7 @@ describe("the phone's Chapter › Recruitment", () => {
     await draw(<TagsScreen />);
     const said = screenText(tree!);
     expect(said).toContain("legacy");
-    expect(said).toContain("Your role can't change this.");
+    expect(said).toContain("View only");
+    expect(said).not.toContain("Your role can't change this.");
   });
 });

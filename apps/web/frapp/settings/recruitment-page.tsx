@@ -19,7 +19,9 @@ import {
   useSaveRushSettings,
 } from "@repo/hooks/use-rush-pipeline";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { LOCKED_WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { LockedValue } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -126,13 +128,11 @@ function Rules() {
       />
     );
   }
-  const locked = !access.manage || isOffline;
+  // A role that can't change them reads each as a fact with a lock.
+  const locked = access.manage ? false : WORDS.cantChange;
   const days = (kind: RecruitmentDays) => {
     const stored = page.days(kind) ?? 0;
     const rule = RECRUITMENT_DAYS[kind];
-    if (!access.manage) {
-      return <Row title={rule.readOnly(stored)} meta={WORDS.cantChange} />;
-    }
     return (
       <SavedNumberRow
         title={rule.label}
@@ -144,6 +144,7 @@ function Rules() {
         required
         check={(next) => daysProblem(kind, next)}
         disabled={isOffline}
+        locked={locked}
         onSave={(next) => page.saveDays(kind, next)}
       />
     );
@@ -169,7 +170,8 @@ function Rules() {
                     ? WORDS.joining.rolesFailed
                     : WORDS.joining.pick
                 }
-                disabled={locked || page.saving || !page.roles.isSuccess}
+                disabled={isOffline || page.saving || !page.roles.isSuccess}
+                locked={locked}
                 onPick={(next) => void page.pick("role", next)}
               />
             </Group>
@@ -184,7 +186,8 @@ function Rules() {
                 value={picks.contacts.value}
                 options={picks.contacts.options}
                 placeholder={WORDS.signUps.pickContacts}
-                disabled={locked || page.saving || !page.roles.isSuccess}
+                disabled={isOffline || page.saving || !page.roles.isSuccess}
+                locked={locked}
                 onPick={(next) => void page.pick("contacts", next)}
               />
               <PickRow
@@ -193,16 +196,14 @@ function Rules() {
                 value={picks.card.value}
                 options={picks.card.options}
                 placeholder={WORDS.signUps.pickChannel}
-                disabled={locked || page.saving || !page.channels.isSuccess}
+                disabled={isOffline || page.saving || !page.channels.isSuccess}
+                locked={locked}
                 onPick={(next) => void page.pick("card", next)}
               />
             </Group>
-            <Footnote>
-              {WORDS.signUps.footnote}
-              {access.manage ? null : ` ${WORDS.cantChange}`}
-            </Footnote>
+            <Footnote>{WORDS.signUps.footnote}</Footnote>
           </div>
-          <BidRules locked={locked} />
+          <BidRules locked={locked} offline={isOffline} />
         </>
       ) : null}
     </div>
@@ -213,7 +214,13 @@ function Rules() {
  * Bids (Cutover 4.3, #6561): the class a yes moves a new member into, and
  * whether bid night's screen (`/bid-night`, counts only) may be put up.
  */
-function BidRules({ locked }: { locked: boolean }) {
+function BidRules({
+  locked,
+  offline,
+}: {
+  locked: string | false;
+  offline: boolean;
+}) {
   const settings = useRushSettings();
   const classes = usePledgeClasses();
   const save = useSaveRushSettings();
@@ -243,7 +250,8 @@ function BidRules({ locked }: { locked: boolean }) {
               ? WORDS.bids.noneYet
               : WORDS.bids.pickOne
           }
-          disabled={locked || save.isPending || options.length === 0}
+          disabled={offline || save.isPending || options.length === 0}
+          locked={locked}
           onPick={(next) =>
             save.mutate(
               { new_member_class_id: next },
@@ -261,7 +269,8 @@ function BidRules({ locked }: { locked: boolean }) {
             <Switch
               checked={on}
               label={WORDS.bids.nightLabel}
-              disabled={locked || save.isPending}
+              disabled={offline || save.isPending}
+              locked={locked}
               onCheckedChange={(next) =>
                 save.mutate(
                   { bid_night_screen: next },
@@ -286,6 +295,7 @@ function PickRow({
   options,
   placeholder,
   disabled,
+  locked,
   onPick,
 }: {
   title: string;
@@ -294,6 +304,8 @@ function PickRow({
   options: readonly RecruitmentOption[];
   placeholder: string;
   disabled: boolean;
+  /** The viewer's role can't change it: the pick as a fact, with a lock. */
+  locked: string | false;
   onPick: (value: string) => void;
 }) {
   return (
@@ -301,15 +313,22 @@ function PickRow({
       title={title}
       meta={meta}
       trailing={
-        <Picker<string>
-          label={title}
-          value={value}
-          options={options}
-          placeholder={placeholder}
-          disabled={disabled}
-          align="end"
-          onChange={onPick}
-        />
+        locked ? (
+          <LockedValue why={locked}>
+            {options.find((option) => option.value === value)?.label ??
+              LOCKED_WORDS.notSet}
+          </LockedValue>
+        ) : (
+          <Picker<string>
+            label={title}
+            value={value}
+            options={options}
+            placeholder={placeholder}
+            disabled={disabled}
+            align="end"
+            onChange={onPick}
+          />
+        )
       }
     />
   );

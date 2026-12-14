@@ -123,9 +123,8 @@ function Analytics() {
                   <Switch
                     label={WORDS.analytics}
                     checked={analytics.on}
-                    disabled={
-                      !analytics.manages || analytics.pending || isOffline
-                    }
+                    disabled={analytics.pending || isOffline}
+                    locked={!analytics.manages}
                     onCheckedChange={(on) => void analytics.set(on)}
                   />
                 }

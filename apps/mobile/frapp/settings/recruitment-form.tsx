@@ -27,6 +27,7 @@ import {
   FORM_QUESTION_TITLE_MAX_LENGTH,
   INTEREST_FORM_BLURB_MAX_LENGTH,
   INTEREST_FORM_LABEL_MAX_LENGTH,
+  LOCKED_WORDS,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -38,6 +39,7 @@ import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
+import { LockedValue } from "../ui/locked";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -49,6 +51,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { Footnote } from "./feature-page-screen";
 import { RECRUITMENT_TITLE } from "./recruitment-lists";
 import { SavedField } from "./saved-field";
@@ -134,7 +137,9 @@ function FormScreen() {
     body = <EmptyLine line={WORDS.form.nphc} />;
   } else {
     const manage = editor.access.manage;
-    const locked = !manage || isOffline;
+    const locked = isOffline;
+    // A role that can't change the form reads it as facts with locks.
+    const role = manage ? false : WORDS.form.readOnly;
     const step = (id: string) =>
       open(
         settingsPageRoute(
@@ -144,7 +149,11 @@ function FormScreen() {
       );
     body = (
       <View style={styles.stack}>
-        <Footnote>{manage ? WORDS.form.intro : WORDS.form.readOnly}</Footnote>
+        {manage ? (
+          <Footnote>{WORDS.form.intro}</Footnote>
+        ) : (
+          <ReadOnlyLine why={WORDS.form.readOnly} />
+        )}
         <Group>
           <Row
             size="base"
@@ -154,6 +163,7 @@ function FormScreen() {
                 label={WORDS.form.open}
                 checked={form.is_open}
                 disabled={locked || editor.pending}
+                locked={role}
                 onCheckedChange={(next) =>
                   void editor.update({ is_open: next })
                 }
@@ -179,6 +189,7 @@ function FormScreen() {
                 label={WORDS.form.askReferrer}
                 checked={form.ask_referrer}
                 disabled={locked || editor.pending}
+                locked={role}
                 onCheckedChange={(next) =>
                   void editor.update({ ask_referrer: next })
                 }
@@ -193,6 +204,7 @@ function FormScreen() {
           maxLength={INTEREST_FORM_BLURB_MAX_LENGTH}
           placeholder={WORDS.form.blurbHint}
           disabled={locked}
+          locked={role}
           onSave={editor.saveBlurb}
         />
         <View>
@@ -381,37 +393,54 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   const { isOffline } = useConnection();
   const router = useRouter();
   const locked = !editor.access.manage || isOffline;
+  // A role that can't change the form reads each answer as a fact.
+  const role = editor.access.manage ? false : WORDS.form.readOnly;
   const question = useInterestQuestionDraft(item, editor, locked);
   const { draft } = question;
   const [deleting, setDeleting] = useState(false);
   if (!draft || !editor.form) return <EmptyLine line={WORDS.questionGone} />;
   return (
     <View style={styles.stack}>
+      {role ? <ReadOnlyLine why={role} /> : null}
       <Field label={WORDS.questionTitle} error={question.problem}>
-        <TextField
-          value={draft.title}
-          maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
-          placeholder={WORDS.questionPlaceholder}
-          disabled={locked}
-          autoFocus={!question.onForm}
-          onChangeText={question.setTitle}
-          onBlur={() => question.commit(draft)}
-        />
+        {role ? (
+          <LockedValue why={role} tone="body">
+            {draft.title.trim() || LOCKED_WORDS.notSet}
+          </LockedValue>
+        ) : (
+          <TextField
+            value={draft.title}
+            maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
+            placeholder={WORDS.questionPlaceholder}
+            disabled={locked}
+            autoFocus={!question.onForm}
+            onChangeText={question.setTitle}
+            onBlur={() => question.commit(draft)}
+          />
+        )}
       </Field>
       <Group>
         <Row
           size="base"
           title={WORDS.kind}
           trailing={
-            <Picker<InterestFormQuestion["type"]>
-              label={WORDS.kind}
-              value={draft.type}
-              options={INTEREST_QUESTION_KINDS}
-              disabled={locked}
-              onChange={(type) =>
-                question.commit(withQuestionType(draft, type))
-              }
-            />
+            role ? (
+              <LockedValue why={role}>
+                {INTEREST_QUESTION_KINDS.find(
+                  (kind) => kind.value === draft.type,
+                )?.label ?? LOCKED_WORDS.notSet}
+              </LockedValue>
+            ) : (
+              <Picker<InterestFormQuestion["type"]>
+                label={WORDS.kind}
+                value={draft.type}
+                options={INTEREST_QUESTION_KINDS}
+                disabled={locked}
+                onChange={(type) =>
+                  question.commit(withQuestionType(draft, type))
+                }
+              />
+            )
           }
         />
         <Row
@@ -422,6 +451,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
               label={WORDS.required}
               checked={draft.required}
               disabled={locked}
+              locked={role}
               onCheckedChange={(required) =>
                 question.commit({ ...draft, required })
               }
@@ -432,29 +462,40 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
       {isChoiceQuestion(draft.type) ? (
         <View style={styles.options}>
           <SectionHeader title={WORDS.options} />
-          {question.options.map((option, at) => (
-            <View key={option.id} style={styles.option}>
-              <View style={styles.optionField}>
-                <TextField
-                  accessibilityLabel={WORDS.option(at + 1)}
-                  placeholder={WORDS.option(at + 1)}
-                  value={option.label}
-                  maxLength={FORM_OPTION_LABEL_MAX_LENGTH}
-                  disabled={locked}
-                  onChangeText={(label) => question.setOption(option.id, label)}
-                  onBlur={() => question.commit(draft)}
-                />
-              </View>
-              {locked || question.options.length <= 1 ? null : (
-                <IconButton
-                  size="base"
-                  symbol="close"
-                  label={WORDS.removeOption(at + 1)}
-                  onPress={() => question.removeOption(option.id)}
-                />
-              )}
-            </View>
-          ))}
+          {role ? (
+            <Group>
+              {question.options.map((option) => (
+                <Row key={option.id} size="base" title={option.label} />
+              ))}
+            </Group>
+          ) : null}
+          {role
+            ? null
+            : question.options.map((option, at) => (
+                <View key={option.id} style={styles.option}>
+                  <View style={styles.optionField}>
+                    <TextField
+                      accessibilityLabel={WORDS.option(at + 1)}
+                      placeholder={WORDS.option(at + 1)}
+                      value={option.label}
+                      maxLength={FORM_OPTION_LABEL_MAX_LENGTH}
+                      disabled={locked}
+                      onChangeText={(label) =>
+                        question.setOption(option.id, label)
+                      }
+                      onBlur={() => question.commit(draft)}
+                    />
+                  </View>
+                  {locked || question.options.length <= 1 ? null : (
+                    <IconButton
+                      size="base"
+                      symbol="close"
+                      label={WORDS.removeOption(at + 1)}
+                      onPress={() => question.removeOption(option.id)}
+                    />
+                  )}
+                </View>
+              ))}
           {locked ? null : (
             <Button
               variant="quiet"
@@ -466,7 +507,6 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
           )}
         </View>
       ) : null}
-      {editor.access.manage ? null : <Footnote>{WORDS.form.readOnly}</Footnote>}
       {editor.access.manage && question.onForm ? (
         <Button
           variant="quietDanger"

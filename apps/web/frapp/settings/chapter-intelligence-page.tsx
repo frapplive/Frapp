@@ -7,6 +7,7 @@ import {
   useChapterIntelligenceSettings,
 } from "@repo/hooks/chapter-intelligence-settings";
 import {
+  AI_SETTINGS_COPY,
   ASK_DIAGNOSTICS_COPY,
   ASK_DIAGNOSTICS_DAYS,
   formatAiAnswerDate,
@@ -91,8 +92,8 @@ export function ChapterIntelligencePage() {
                 <Switch
                   label={row.label}
                   checked={row.checked}
+                  locked={ai.canChange ? false : AI_SETTINGS_COPY.presidentOnly}
                   disabled={
-                    !ai.canChange ||
                     ai.pending ||
                     isOffline ||
                     // Waiting on its parent blocks turning it on, never off.

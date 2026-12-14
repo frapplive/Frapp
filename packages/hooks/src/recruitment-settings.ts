@@ -172,7 +172,6 @@ export const RECRUITMENT_DAYS: Record<
     max: number;
     label: string;
     hint: string;
-    readOnly: (days: number) => string;
     failed: string;
     field: keyof Pick<RushSettingsPatch, "stale_days" | "bid_expiry_days">;
   }
@@ -182,7 +181,6 @@ export const RECRUITMENT_DAYS: Record<
     max: RUSH_STALE_DAYS_MAX,
     label: RUSH_SETTINGS_COPY.staleDays.label,
     hint: RUSH_SETTINGS_COPY.staleDays.hint,
-    readOnly: RUSH_SETTINGS_COPY.staleDays.readOnly,
     failed: RUSH_SETTINGS_COPY.staleDays.failed,
     field: "stale_days",
   },
@@ -191,7 +189,6 @@ export const RECRUITMENT_DAYS: Record<
     max: RUSH_BID_EXPIRY_DAYS_MAX,
     label: RUSH_SETTINGS_COPY.bidDays.label,
     hint: RUSH_SETTINGS_COPY.bidDays.hint,
-    readOnly: RUSH_SETTINGS_COPY.bidDays.readOnly,
     failed: RUSH_SETTINGS_COPY.bidDays.failed,
     field: "bid_expiry_days",
   },

@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
   type ChapterProfileSettings,
 } from "@repo/hooks";
 import { color, space, text } from "../theme";
+import { ViewOnly } from "../ui/locked";
 import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 
 /**
  * Chapter profile's own parts on the phone, shared by its screens: the
- * config read's states, a pick of one and the read-only line. Its fields
+ * config read's states, a pick of one and the View only mark. Its fields
  * save on their own through `SavedField` (`./saved-field`). Web's are
  * `apps/web/frapp/settings/chapter-profile-field.tsx`.
  */
@@ -53,9 +54,19 @@ export function ConfigGate({
   );
 }
 
-/** Over a screen the viewer's role can only read. */
-export function ReadOnlyLine() {
-  return <Text style={styles.footnote}>{WORDS.readOnly}</Text>;
+/**
+ * Over a screen, or a part of one, the viewer's role can only read: "View
+ * only" with a lock at the trailing edge, whose word says what, never which
+ * key (`why`, Chapter profile's own by default). Its fields are facts, not
+ * greyed controls (`SavedField`'s `locked`). A section with a header puts
+ * `ViewOnly` in the header's `action` instead.
+ */
+export function ReadOnlyLine({ why = WORDS.readOnly }: { why?: string }) {
+  return (
+    <View style={styles.viewOnly}>
+      <ViewOnly why={why} />
+    </View>
+  );
 }
 
 /** A line under a group, muted. */
@@ -121,6 +132,11 @@ export function Choices<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  viewOnly: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: space[1],
+  },
   footnote: {
     ...text("meta"),
     color: color.textMuted,

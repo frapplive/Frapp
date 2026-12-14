@@ -3,6 +3,7 @@ import {
   CHAPTER_INTELLIGENCE_WORDS as WORDS,
   useChapterIntelligenceSettings,
 } from "@repo/hooks/chapter-intelligence-settings";
+import { AI_SETTINGS_COPY } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
 import { Header } from "../ui/header";
@@ -77,8 +78,9 @@ export function ChapterIntelligenceScreen({
                   <Switch
                     label={row.label}
                     checked={row.checked}
-                    disabled={
-                      !ai.canChange || ai.pending || isOffline || row.waits
+                    disabled={ai.pending || isOffline || row.waits}
+                    locked={
+                      ai.canChange ? false : AI_SETTINGS_COPY.presidentOnly
                     }
                     onCheckedChange={(next) => void ai.flip(row.key, next)}
                   />

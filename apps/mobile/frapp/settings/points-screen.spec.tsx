@@ -154,6 +154,19 @@ describe("the phone's Chapter › Points and hours", () => {
         typeof node.props.onChangeText === "function" &&
         node.props.accessibilityLabel === label,
     );
+  const typed = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.props.onChangeText === "function" &&
+        node.props.accessibilityLabel === label,
+    );
+  /** The locks whose word is `why`: a value the viewer can't change. */
+  const locks = (why: string) =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === why,
+    );
   const typeInto = async (label: string, next: string) => {
     await act(async () => field(label).props.onChangeText(next));
     await act(async () => field(label).props.onBlur());
@@ -233,10 +246,11 @@ describe("the phone's Chapter › Points and hours", () => {
   it("locks the rules for a role that can't change them", async () => {
     state.permissions = ["chapter-config:view"];
     await draw(<PointsScreen tab="points" />);
-    expect(field("Adjustments per officer each hour").props.editable).toBe(
-      false,
-    );
-    expect(screenText(tree!)).toContain("Your role can't change these.");
+    // Each rule is a fact, its number and a lock whose word says why.
+    expect(typed("Adjustments per officer each hour")).toHaveLength(0);
+    expect(screenText(tree!)).toContain("Adjustments per officer each hour");
+    expect(locks("Your role can't change this").length).toBe(2);
+    expect(screenText(tree!)).not.toContain("Your role can't change these.");
   });
 
   it("locks the rules while offline", async () => {
@@ -286,8 +300,9 @@ describe("the phone's Chapter › Points and hours", () => {
     it("holds the goal for a role that can't change it", async () => {
       state.permissions = ["chapter-config:view", "members:view"];
       await draw(<GoalScreen metric="points" />);
-      expect(field("Everyone (points)").props.editable).toBe(false);
-      expect(screenText(tree!)).toContain("Your role can't change these.");
+      expect(typed("Everyone (points)")).toHaveLength(0);
+      expect(locks("Your role can't change this").length).toBeGreaterThan(0);
+      expect(screenText(tree!)).not.toContain("Your role can't change these.");
     });
   });
 });

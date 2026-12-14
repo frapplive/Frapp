@@ -379,6 +379,15 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 - On wears the chapter's colour, since a switch that is on is a thing that is on (principle 25); off is a quiet track.
 - It has no words of its own: the row it sits in names it, and `label` says the same to a screen reader.
 - On the phone it is the system's own switch in the same colours, first needed by a channel's details at the top of Members (#7038).
+- A viewer who can't change it sees `locked` instead: "On" or "Off" as a `LockedValue`, never a greyed switch (rulebook § 4, "A fact is not a control"; 2026-12-14). `disabled` is only offline or a save on its way.
+
+### Locked
+
+`LockMark`, `ViewOnly` and `LockedValue` (`frapp/ui/locked.tsx` on both apps): what the viewer can't change, drawn as a fact (Paul, 2026-12-14).
+- `LockMark` is the lock alone, a status-size button whose word (`HoverWord`: hover and focus on web, a tap on the phone) says why. Its default word is "Your role can't change this".
+- `LockedValue` is a value in words with the lock after it, in a row's trailing place or a field's place. `Switch`, `SavedField` and `SavedNumberRow` draw it through their `locked` prop (a string is the reason); a picker draws it with the picked option's label, or "Not set".
+- `ViewOnly` is "View only" with the lock, said once for a part of a page the viewer can only read: a section header's `action`, or the top of the view.
+- Never a "Your role can't…" sentence under a form, or a "Locked ·" line on a row.
 
 ### UnsavedGuard
 

@@ -49,6 +49,8 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
     );
   }
   const locked = !goal.access.manages || isOffline;
+  // A viewer who can't change goals reads each as a fact with a lock.
+  const role = goal.access.manages ? false : WORDS.cantChange;
   const max = goalTypedMax(metric);
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
@@ -62,6 +64,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
           max={max}
           placeholder={WORDS.noGoal}
           disabled={locked}
+          locked={role}
           check={(next) => goalProblem(metric, next)}
           onSave={goal.saveEveryone}
         />
@@ -77,6 +80,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
             max={max}
             placeholder={WORDS.noGoal}
             disabled={locked}
+            locked={role}
             check={(next) => goalProblem(metric, next)}
             onSave={(next) => goal.saveRole(row.roleId, next)}
             trailing={
@@ -113,9 +117,6 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
           />
         </div>
       ) : null}
-      {/* The line over the group already says what a goal does (#7573):
-          only someone who can't change it is told so. */}
-      {goal.access.manages ? null : <Line>{WORDS.cantChange}</Line>}
     </div>
   );
 }

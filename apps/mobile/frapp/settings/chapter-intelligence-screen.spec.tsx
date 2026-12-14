@@ -131,10 +131,17 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
   it("locks the switches for a role that isn't the president, and offline", async () => {
     state.settings = { ...PRESIDENT, can_change: false };
     await draw();
-    expect(switchNamed("Minutes from notes").props.disabled).toBe(true);
-    expect(screenText(tree!)).toContain(
-      "Only the chapter president can turn these on or off.",
-    );
+    // A role that can't change them reads each as a fact: its value and a
+    // lock whose word says why, never a greyed switch.
+    expect(switches()).toHaveLength(0);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel ===
+            "Only the chapter president can turn these on or off.",
+      ).length,
+    ).toBeGreaterThan(0);
     act(() => tree?.unmount());
     state.settings = PRESIDENT;
     state.offline = true;

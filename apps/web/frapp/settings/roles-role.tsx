@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  Ban,
-  ChevronDown,
-  ChevronRight,
-  Droplet,
-  Eye,
-} from "lucide-react";
+import { Ban, ChevronDown, ChevronRight, Droplet, Eye } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   useId,
@@ -45,6 +39,7 @@ import {
   ROLE_COLOR_PICKER_COPY,
   ROLE_NAME_MAX_LENGTH,
   ROLE_PREVIEW_WORDS,
+  LOCKED_WORDS,
   isActiveRole,
   roleColorLabel,
   roleColorOrNull,
@@ -57,10 +52,12 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Picker, PickerPill, type PickerOption } from "../ui/picker";
 import { Field, TextField } from "../ui/field";
+import { LockedValue } from "../ui/locked";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { Switch } from "../ui/switch";
+import { ReadOnlyLine } from "./chapter-profile-field";
 import { RowValue } from "./notifications-page";
 import {
   ColorDot,
@@ -140,7 +137,7 @@ function RoleBody({
     failed,
     onDeleted: onBack,
   });
-  const { everyone, lockedReason, writable, names, membersOpen } = view;
+  const { everyone, lockedReason, names, membersOpen } = view;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -154,13 +151,14 @@ function RoleBody({
       {everyone ? (
         <LockedLine>{ROLES_PAGE_WORDS.everyoneLine}</LockedLine>
       ) : null}
-      {lockedReason ? <LockedLine>{lockedReason}</LockedLine> : null}
+      {lockedReason ? <ReadOnlyLine why={lockedReason} /> : null}
       <SavedField
         label={ROLES_PAGE_WORDS.name}
         value={role.name}
         maxLength={ROLE_NAME_MAX_LENGTH}
         required
-        disabled={!writable || everyone}
+        disabled={isOffline || everyone}
+        locked={lockedReason}
         onSave={(name) =>
           savedOrSaid(
             () => view.rename(name),
@@ -176,7 +174,8 @@ function RoleBody({
             <TierPicker
               data={data}
               role={role}
-              disabled={!writable || everyone || isActiveRole(role)}
+              disabled={isOffline || everyone || isActiveRole(role)}
+              locked={lockedReason}
               onPick={(tierId) => view.saveQuietly({ tier_id: tierId })}
             />
           }
@@ -187,7 +186,8 @@ function RoleBody({
           trailing={
             <ColorPicker
               value={roleColorOrNull(role.color)}
-              disabled={!writable || view.saving}
+              disabled={isOffline || view.saving}
+              locked={lockedReason}
               onPick={(color) => view.saveQuietly({ color })}
             />
           }
@@ -231,7 +231,8 @@ function RoleBody({
             <Switch
               label={view.mentionWords}
               checked={role.mentionable}
-              disabled={!writable || view.saving}
+              disabled={isOffline || view.saving}
+              locked={lockedReason}
               onCheckedChange={(on) => view.saveQuietly({ mentionable: on })}
             />
           }
@@ -246,6 +247,7 @@ function RoleBody({
                 label={ROLES_PAGE_WORDS.nonChapterBusiness}
                 checked={role.self_assignable}
                 disabled={view.pickableDisabled}
+                locked={lockedReason}
                 onCheckedChange={(on) =>
                   view.saveQuietly({ self_assignable: on })
                 }
@@ -254,9 +256,7 @@ function RoleBody({
           />
         )}
       </Group>
-      {view.viewAs ? (
-        <ViewAsRow role={role} permissions={view.viewAs} />
-      ) : null}
+      {view.viewAs ? <ViewAsRow role={role} permissions={view.viewAs} /> : null}
       {view.tier && !view.wildcard ? (
         <OverrideList
           role={role}
@@ -289,14 +289,25 @@ function TierPicker({
   data,
   role,
   disabled,
+  locked,
   onPick,
 }: {
   data: RolesPageData;
   role: TieredRole;
   disabled: boolean;
+  /** The viewer's role can't change it: the tier as a fact, with a lock. */
+  locked: string | null;
   onPick: (tierId: string | null) => void;
 }) {
   const choices = roleTierChoices(data, role);
+  if (locked) {
+    return (
+      <LockedValue why={locked}>
+        {choices.options.find((option) => option.value === choices.value)
+          ?.label ?? LOCKED_WORDS.notSet}
+      </LockedValue>
+    );
+  }
   return (
     <Picker<string>
       size="chip"
@@ -370,14 +381,25 @@ function roleAddress(roleId: string): string {
 function ColorPicker({
   value,
   disabled,
+  locked,
   onPick,
 }: {
   value: string | null;
   disabled: boolean;
+  /** The viewer's role can't change it: the color as a fact, with a lock. */
+  locked: string | null;
   onPick: (color: string | null) => void;
 }) {
   const picker = useRoleColorPicker(value, onPick, useChapterRoleColors());
   const { open, setOpen, swatches, pick, same, shown, custom } = picker;
+  if (locked) {
+    return (
+      <span className="fr:inline-flex fr:items-center fr:gap-2">
+        <ColorDot hex={value} />
+        <LockedValue why={locked}>{roleColorLabel(value)}</LockedValue>
+      </span>
+    );
+  }
   return (
     <Popover
       open={open}
@@ -711,19 +733,19 @@ function OverrideList({
                     ) : undefined
                   }
                   trailing={
-                    <SetApartPicker
-                      label={`${entry.label} for ${role.name}`}
-                      value={row.choice}
-                      shown={row.shown}
-                      setApart={row.setApart}
-                      options={row.options}
-                      disabled={
-                        disabled ||
-                        Boolean(lockedReason) ||
-                        pending === entry.permission
-                      }
-                      onPick={(choice) => pick(entry.permission, choice)}
-                    />
+                    lockedReason ? (
+                      <LockedValue why={lockedReason}>{row.shown}</LockedValue>
+                    ) : (
+                      <SetApartPicker
+                        label={`${entry.label} for ${role.name}`}
+                        value={row.choice}
+                        shown={row.shown}
+                        setApart={row.setApart}
+                        options={row.options}
+                        disabled={disabled || pending === entry.permission}
+                        onPick={(choice) => pick(entry.permission, choice)}
+                      />
+                    )
                   }
                 />
               );

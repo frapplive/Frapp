@@ -11,10 +11,12 @@ import {
   type RecruitmentOption,
 } from "@repo/hooks/recruitment-settings";
 import type { SettingsPageView } from "@repo/hooks";
+import { LOCKED_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
+import { LockedValue } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
@@ -86,19 +88,11 @@ function Rules() {
     );
   }
   if (pipeline.isPending || settings.isPending) return null;
-  const locked = !access.manage || isOffline;
+  // A role that can't change them reads each as a fact with a lock.
+  const locked = access.manage ? false : WORDS.cantChange;
   const days = (kind: RecruitmentDays) => {
     const stored = page.days(kind) ?? 0;
     const rule = RECRUITMENT_DAYS[kind];
-    if (!access.manage) {
-      return (
-        <Row
-          size="large"
-          title={rule.readOnly(stored)}
-          meta={WORDS.cantChange}
-        />
-      );
-    }
     return (
       <SavedNumberRow
         title={rule.label}
@@ -109,6 +103,7 @@ function Rules() {
         required
         check={(next) => daysProblem(kind, next)}
         disabled={isOffline}
+        locked={locked}
         onSave={(next) => page.saveDays(kind, next)}
       />
     );
@@ -134,7 +129,8 @@ function Rules() {
                     ? WORDS.joining.rolesFailed
                     : WORDS.joining.pick
                 }
-                disabled={locked || page.saving || !page.roles.isSuccess}
+                disabled={isOffline || page.saving || !page.roles.isSuccess}
+                locked={locked}
                 onPick={(next) => void page.pick("role", next)}
               />
             </Group>
@@ -149,7 +145,8 @@ function Rules() {
                 value={picks.contacts.value}
                 options={picks.contacts.options}
                 placeholder={WORDS.signUps.pickContacts}
-                disabled={locked || page.saving || !page.roles.isSuccess}
+                disabled={isOffline || page.saving || !page.roles.isSuccess}
+                locked={locked}
                 onPick={(next) => void page.pick("contacts", next)}
               />
               <PickRow
@@ -158,15 +155,12 @@ function Rules() {
                 value={picks.card.value}
                 options={picks.card.options}
                 placeholder={WORDS.signUps.pickChannel}
-                disabled={locked || page.saving || !page.channels.isSuccess}
+                disabled={isOffline || page.saving || !page.channels.isSuccess}
+                locked={locked}
                 onPick={(next) => void page.pick("card", next)}
               />
             </Group>
-            <Footnote>
-              {access.manage
-                ? WORDS.signUps.footnote
-                : `${WORDS.signUps.footnote} ${WORDS.cantChange}`}
-            </Footnote>
+            <Footnote>{WORDS.signUps.footnote}</Footnote>
           </View>
         </>
       ) : null}
@@ -181,6 +175,7 @@ function PickRow({
   options,
   placeholder,
   disabled,
+  locked,
   onPick,
 }: {
   title: string;
@@ -189,6 +184,8 @@ function PickRow({
   options: readonly RecruitmentOption[];
   placeholder: string;
   disabled: boolean;
+  /** The viewer's role can't change it: the pick as a fact, with a lock. */
+  locked: string | false;
   onPick: (value: string) => void;
 }) {
   return (
@@ -197,14 +194,21 @@ function PickRow({
       title={title}
       meta={meta}
       trailing={
-        <Picker<string>
-          label={title}
-          value={value}
-          options={options}
-          placeholder={placeholder}
-          disabled={disabled}
-          onChange={onPick}
-        />
+        locked ? (
+          <LockedValue why={locked}>
+            {options.find((option) => option.value === value)?.label ??
+              LOCKED_WORDS.notSet}
+          </LockedValue>
+        ) : (
+          <Picker<string>
+            label={title}
+            value={value}
+            options={options}
+            placeholder={placeholder}
+            disabled={disabled}
+            onChange={onPick}
+          />
+        )
       }
     />
   );

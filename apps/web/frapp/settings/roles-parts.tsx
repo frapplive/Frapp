@@ -297,9 +297,8 @@ export function NameDialog({
 /**
  * One switch per permission, grouped by place in the app (Zoho's grouped
  * switches, R15Settings), saved on the flip. A switch the viewer can't
- * change is greyed and its row says why ("Locked · Your own role does not
- * have this"), on the row itself as well as to a screen reader, since touch
- * has no hover.
+ * change is a fact, On or Off with a lock whose word says why (Paul,
+ * 2026-12-14), never greyed.
  */
 export function PermissionSwitches(props: PermissionSwitchesProps) {
   const { holderName, extra, onToggle } = props;
@@ -312,7 +311,7 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
           <SectionHeader title={group.label} />
           <Group>
             {group.entries.map((row) => {
-              const { on, reason, meta, disabled } = permissionSwitchRow(
+              const { on, locked, disabled } = permissionSwitchRow(
                 props,
                 row.permission,
               );
@@ -320,17 +319,12 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
                 <Row
                   key={row.permission}
                   size="compact"
-                  title={
-                    <span className={reason ? "fr:text-text-muted" : undefined}>
-                      {row.label}
-                    </span>
-                  }
-                  meta={meta}
+                  title={row.label}
                   trailing={
                     <Switch
                       label={`${row.label} for ${holderName}`}
-                      aria-description={meta}
                       checked={on}
+                      locked={locked}
                       disabled={disabled}
                       onCheckedChange={() => onToggle(row.permission, on)}
                     />

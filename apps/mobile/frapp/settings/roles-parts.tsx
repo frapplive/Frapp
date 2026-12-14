@@ -259,8 +259,8 @@ export function NameDialog({
 
 /**
  * One switch per permission, grouped by place in the app, as web's
- * `PermissionSwitches`: a switch the viewer can't change is greyed and its
- * row says why.
+ * `PermissionSwitches`. A switch the viewer can't change is a fact, "On" or
+ * "Off" with a lock whose word says why (Paul, 2026-12-14), never greyed.
  */
 export function PermissionSwitches(props: PermissionSwitchesProps) {
   const { holderName, extra, onToggle } = props;
@@ -273,7 +273,7 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
           <SectionHeader title={group.label} />
           <Group>
             {group.entries.map((row) => {
-              const { on, meta, disabled } = permissionSwitchRow(
+              const { on, locked, disabled } = permissionSwitchRow(
                 props,
                 row.permission,
               );
@@ -282,11 +282,11 @@ export function PermissionSwitches(props: PermissionSwitchesProps) {
                   key={row.permission}
                   size="compact"
                   title={row.label}
-                  meta={meta}
                   trailing={
                     <Switch
                       label={`${row.label} for ${holderName}`}
                       checked={on}
+                      locked={locked}
                       disabled={disabled}
                       onCheckedChange={() => onToggle(row.permission, on)}
                     />

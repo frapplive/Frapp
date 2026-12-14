@@ -199,7 +199,14 @@ describe("the phone's Chapter › Calendar", () => {
     state.permissions = ["members:view"];
     await draw(<CalendarEventTypesScreen />);
     expect(named("New type")).toHaveLength(0);
-    expect(screenText(tree!)).toContain("Your role can't change event types.");
+    // A fact with a lock, its word the reason: never a sentence under it.
+    expect(screenText(tree!)).toContain("View only");
+    expect(screenText(tree!)).not.toContain(
+      "Your role can't change event types.",
+    );
+    expect(
+      named("View only. Your role can't change event types."),
+    ).toHaveLength(1);
   });
 
   it("says a failed read", async () => {

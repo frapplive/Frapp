@@ -1,0 +1,108 @@
+"use client";
+
+import { Lock } from "lucide-react";
+import type { ReactNode } from "react";
+import { LOCKED_WORDS } from "@repo/validation";
+import { cn } from "./cn";
+import { FOCUS_CLASS } from "./focus";
+import { HoverWord } from "./hover-word";
+
+/**
+ * Facts and things you change look different (Paul, 2026-12-14; rulebook §
+ * "A fact is not a control"). What the viewer can't change is drawn as a
+ * fact: its value in plain words with a small lock, and the lock's word on
+ * hover or keyboard focus says why (the phone's opens on a tap). Never a greyed field, a greyed switch or a
+ * "Your role can't…" sentence under the form.
+ *
+ * The phone's are `apps/mobile/frapp/ui/locked.tsx`.
+ */
+
+/**
+ * The lock alone, after a value or a row's title. A button, so the reason
+ * is reachable by keyboard and touch and read out, like a status symbol.
+ */
+export function LockMark({
+  why,
+  className,
+}: {
+  /** Why it can't be changed: "At or above your rank". */
+  why?: string | null;
+  className?: string;
+}) {
+  const word = why || LOCKED_WORDS.why;
+  return (
+    <HoverWord word={word}>
+      <button
+        type="button"
+        aria-label={word}
+        data-locked=""
+        className={cn(
+          "fr:grid fr:size-status-button fr:shrink-0 fr:cursor-default fr:place-items-center fr:rounded-full fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint",
+          FOCUS_CLASS,
+          className,
+        )}
+      >
+        <Lock aria-hidden="true" className="fr:size-icon-small" />
+      </button>
+    </HoverWord>
+  );
+}
+
+/**
+ * "View only" with the lock: on a section header (its `action`) or a page
+ * header, for a part of a page the viewer can read but not change. Its word
+ * on hover is the reason.
+ */
+export function ViewOnly({
+  why,
+  className,
+}: {
+  why?: string | null;
+  className?: string;
+}) {
+  const word = why || LOCKED_WORDS.why;
+  return (
+    <HoverWord word={word}>
+      <button
+        type="button"
+        aria-label={`${LOCKED_WORDS.viewOnly}. ${word}`}
+        data-view-only=""
+        className={cn(
+          "fr:inline-flex fr:shrink-0 fr:cursor-default fr:items-center fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-meta fr:text-text-faint",
+          FOCUS_CLASS,
+          className,
+        )}
+      >
+        <Lock aria-hidden="true" className="fr:size-icon-small" />
+        {LOCKED_WORDS.viewOnly}
+      </button>
+    </HoverWord>
+  );
+}
+
+/**
+ * A value as a fact, with the lock after it: a row's trailing end, in place
+ * of the control the viewer can't use.
+ */
+export function LockedValue({
+  children,
+  why,
+  className,
+}: {
+  /** The value in words: "On", "30 days", "Founders". */
+  children: ReactNode;
+  why?: string | null;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        "fr:inline-flex fr:min-w-0 fr:items-center fr:gap-1 fr:text-label fr:text-text-muted",
+        className,
+      )}
+    >
+      <span className="fr:min-w-0 fr:truncate">{children}</span>
+      <LockMark why={why} />
+    </span>
+  );
+}

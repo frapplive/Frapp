@@ -29,7 +29,7 @@ describe("roles view model", () => {
     expect(rolesMenu([entry("moveDown")], [])).toEqual([entry("moveDown")]);
   });
 
-  it("says why a switch is locked on its row, unless the whole view is", () => {
+  it("locks a switch with the view's reason, else the row's", () => {
     const base = {
       isOn: (permission: string) => permission === "events:create",
       lockedReason: null,
@@ -39,16 +39,18 @@ describe("roles view model", () => {
     };
     expect(permissionSwitchRow(base, "events:create")).toEqual({
       on: true,
-      reason: "Your own role does not have this",
-      meta: "Locked · Your own role does not have this",
-      disabled: true,
+      locked: "Your own role does not have this",
+      disabled: false,
     });
     expect(
       permissionSwitchRow(
         { ...base, lockedReason: "Your role can't change permissions." },
         "events:create",
       ),
-    ).toMatchObject({ reason: null, meta: undefined, disabled: true });
+    ).toMatchObject({
+      locked: "Your role can't change permissions.",
+      disabled: false,
+    });
     expect(
       permissionSwitchRow(
         { ...base, rowLockedReason: () => null, pendingPermission: "x" },

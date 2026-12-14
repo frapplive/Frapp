@@ -176,7 +176,8 @@ function CouncilProfile({ view: opened }: { view?: SettingsPageView }) {
         label={COUNCIL_SETTINGS_COPY.name}
         value={profile.name}
         maxLength={COUNCIL_NAME_MAX}
-        disabled={!settings.canEditProfile || isOffline}
+        disabled={isOffline}
+        locked={!settings.canEditProfile}
         onSave={save("name")}
       />
       {facts.length > 0 ? (
@@ -306,7 +307,8 @@ function ProfileFields({
 }) {
   const update = useUpdateChapter();
   const { isOffline } = useNetwork();
-  const disabled = !settings.canEditProfile || isOffline;
+  const disabled = isOffline;
+  const locked = !settings.canEditProfile;
   const save = chapterProfileFieldSave(profile, update, savedOrSaid);
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -315,6 +317,7 @@ function ProfileFields({
         value={profile.name}
         maxLength={CHAPTER_NAME_MAX_LENGTH}
         disabled={disabled}
+        locked={locked}
         onSave={save("name")}
       />
       <SavedField
@@ -322,6 +325,7 @@ function ProfileFields({
         value={profile.university}
         maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
         disabled={disabled}
+        locked={locked}
         onSave={save("university")}
       />
       <SavedField
@@ -331,6 +335,7 @@ function ProfileFields({
         inputMode="url"
         placeholder={WORDS.donationPlaceholder}
         disabled={disabled}
+        locked={locked}
         onSave={save("donation_url")}
       />
     </div>

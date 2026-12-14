@@ -162,7 +162,7 @@ function SwitchGroup({
 }) {
   const settings = tab.module!;
   if (!module.ready) return null;
-  const line = featureSwitchLine(settings, module.on, module.canManage);
+  const line = featureSwitchLine(settings, module.on);
   return (
     <Group>
       <Row
@@ -172,6 +172,14 @@ function SwitchGroup({
         trailing={
           settings.alwaysOn ? (
             <Text style={styles.value}>{FEATURE_PAGE_WORDS.alwaysOn}</Text>
+          ) : !module.canManage ? (
+            // A role that can't turn it reads it as a fact, with a lock.
+            <Switch
+              label={settings.label}
+              checked={module.on}
+              locked={FEATURE_PAGE_WORDS.cantSwitch}
+              onCheckedChange={() => undefined}
+            />
           ) : (
             <View style={styles.trailing}>
               <Text style={styles.value}>
@@ -180,7 +188,7 @@ function SwitchGroup({
               <Switch
                 label={settings.label}
                 checked={module.on}
-                disabled={!module.canManage || module.pending}
+                disabled={module.pending}
                 onCheckedChange={(next) =>
                   // The switch is the confirmation; only a failure is said.
                   void module.set(next).then((landed) => {

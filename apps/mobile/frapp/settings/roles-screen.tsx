@@ -377,6 +377,7 @@ export function GroupsScreen() {
                         label={CLASS_MENTION_COPY.switchLabel(group.name)}
                         checked={group.mentionable}
                         disabled={disabled}
+                        locked={!canManage}
                         onCheckedChange={(on) => setMentionable(group.id, on)}
                       />
                     }

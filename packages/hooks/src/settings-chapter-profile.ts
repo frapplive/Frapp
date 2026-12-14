@@ -81,6 +81,8 @@ export const CHAPTER_PROFILE_WORDS = {
   moreColors: "More colors",
   colors: "Colors",
   customColor: "Custom color",
+  /** A reader's fact: the chapter's color by its swatch name, or its hex. */
+  accentColor: "Color",
   customColorProblem: "Enter a color as #RRGGBB.",
   photo: "Photo",
   replacePhoto: "Replace photo",
