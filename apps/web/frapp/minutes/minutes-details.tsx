@@ -35,14 +35,18 @@ const CANCEL = MINUTES_PAGE_EDITOR_COPY.cancel;
 export function MinutesDetailsDialog({
   meeting,
   saveType,
+  eventFields = true,
   onClose,
 }: {
   meeting: MeetingMinutes;
   saveType?: (next: MinutesTypeValue) => Promise<boolean>;
+  /** False on the event page, whose own Edit owns the name and time. */
+  eventFields?: boolean;
   onClose: () => void;
 }) {
   const details = useMinutesDetailsForm(meeting, {
     saveType,
+    eventFields,
     tell: (line) => toast({ line }),
     onSaved: onClose,
   });
@@ -55,7 +59,13 @@ export function MinutesDetailsDialog({
         if (!next && !details.saving) onClose();
       }}
       title={WORDS.title}
-      line={details.canEditEvent ? WORDS.eventNote : WORDS.eventOnly}
+      line={
+        !details.eventFields
+          ? WORDS.typeOnly
+          : details.canEditEvent
+            ? WORDS.eventNote
+            : WORDS.eventOnly
+      }
       size="wide"
       actions={
         <>

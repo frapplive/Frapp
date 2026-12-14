@@ -7,12 +7,27 @@
  * own, and what the API stores is the instant.
  */
 
-import { formatWeekdayDay, localClock, localIsoDate } from "@repo/formatting";
+import {
+  addIsoDays,
+  formatWeekdayDay,
+  localClock,
+  localIsoDate,
+} from "@repo/formatting";
 
 /** What the presets send at: 9 AM, Slack's default. */
 const SCHEDULE_PRESET_HOUR = 9;
 /** The furthest ahead the API takes a message, in days. */
 export const SCHEDULE_MAX_DAYS = 120;
+
+/**
+ * The days a scheduled message's date picker offers: today through the
+ * furthest the API takes. The same for a new one and for an edit, so an
+ * edit can't pick a day the server will refuse (sweep 12-14, finding 11).
+ */
+export function scheduleDayRange(now: Date): { first: string; last: string } {
+  const first = localIsoDate(now);
+  return { first, last: addIsoDays(first, SCHEDULE_MAX_DAYS) };
+}
 
 export interface SchedulePreset {
   key: "tomorrow" | "monday";

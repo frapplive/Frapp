@@ -82,6 +82,11 @@ export const MINUTES_READ_COPY = {
   menu: {
     label: "More",
     editDetails: "Edit details",
+    /**
+     * The event page's row for the minutes' kind alone: the event's own Edit
+     * there owns its name and time (sweep 12-14, finding 6).
+     */
+    editType: "Change minutes type",
     editMinutes: "Edit minutes",
     attendance: "Mark who was there",
     copyLink: "Copy link",
@@ -121,6 +126,9 @@ export const MINUTES_READ_COPY = {
     startRequired: "Pick when it starts.",
     eventNote:
       "Name, time and who can read belong to the meeting's event, so changing them here changes the event too.",
+    /** On the event page, where the event's own Edit is beside it. */
+    typeOnly:
+      "The name and time are the event's: change them with the event's Edit.",
     eventOnly:
       "You can change the type. The name, time and who can read belong to the event, which only someone who can edit events can change.",
     save: "Save",

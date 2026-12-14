@@ -12,6 +12,7 @@ import {
   formatScheduledFor,
   SCHEDULE_COPY,
   scheduleAtParts,
+  scheduleDayRange,
   scheduledFailureCopy,
   scheduledLine,
   scheduledMessageExtras,
@@ -307,6 +308,7 @@ function EditScheduled({
       parts: failed
         ? { date: "", time: "" }
         : scheduleParts(new Date(row.send_at)),
+      days: scheduleDayRange(new Date()),
     };
   });
   const [value, setValue] = useState(opened.text);
@@ -382,6 +384,8 @@ function EditScheduled({
           <DateField
             label={SCHEDULE_COPY.date}
             value={date || null}
+            min={opened.days.first}
+            max={opened.days.last}
             onChange={setDate}
           />
         </Field>

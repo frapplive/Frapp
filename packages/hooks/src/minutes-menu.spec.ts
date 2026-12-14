@@ -98,6 +98,9 @@ describe("minutesMenuKeys (#7897 row 11)", () => {
     expect(minutesMenuLabel("copyLink", "event")).toBe("Copy minutes link");
     expect(minutesMenuLabel("copyLink", "editor")).toBe("Copy link");
     expect(minutesMenuLabel("delete", "event")).toBe("Delete minutes");
+    // The event page's own Edit owns the name and time there (sweep 12-14).
+    expect(minutesMenuLabel("details", "event")).toBe("Change minutes type");
+    expect(minutesMenuLabel("details", "editor")).toBe("Edit details");
   });
 
   it("puts Delete minutes after the event's Delete, behind one line", () => {

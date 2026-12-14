@@ -904,7 +904,7 @@ describe("an event's screen on the phone", () => {
     };
     await draw();
     await openMore();
-    expect(labelled("Edit details").length).toBeGreaterThan(0);
+    expect(labelled("Change minutes type").length).toBeGreaterThan(0);
     expect(labelled("Copy minutes link").length).toBeGreaterThan(0);
     await press("Transcript");
     expect(state.push).toHaveBeenCalledWith(

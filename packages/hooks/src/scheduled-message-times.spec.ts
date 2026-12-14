@@ -5,6 +5,7 @@ import {
   scheduleAtParts,
   scheduledLine,
   scheduledSoonestFirst,
+  scheduleDayRange,
   scheduleParts,
   scheduleTimeProblem,
   schedulePresets,
@@ -15,6 +16,15 @@ import {
 // Local-time constructors, so the cases read the same in any zone.
 const at = (y: number, mo: number, d: number, h = 0, mi = 0) =>
   new Date(y, mo - 1, d, h, mi);
+
+describe("scheduleDayRange", () => {
+  it("offers today through the furthest the API takes, for a new message and an edit", () => {
+    expect(scheduleDayRange(new Date(2026, 11, 14, 18))).toEqual({
+      first: "2026-12-14",
+      last: "2027-04-13",
+    });
+  });
+});
 
 describe("schedulePresets", () => {
   it("offers tomorrow at 9 and next Monday at 9 on a weekday", () => {
