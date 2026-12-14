@@ -3,10 +3,12 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { classifyMessage } from "@repo/chat-core/blocks";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
+import type { MentionPick, MentionRolePick } from "@repo/validation";
 import {
   useComposerSendLater,
   useMyPermissions,
@@ -55,6 +57,7 @@ import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { useMessageActions } from "./message-actions";
+import { useForwardFromThread } from "./use-forward";
 import { useReaderCount } from "./reader-count";
 import { useRosterLookups } from "./roster-lookups";
 import { TypingLine } from "./typing-line";
@@ -216,20 +219,77 @@ function Thread({
     () => (root ? [root, ...thread.messages] : thread.messages),
     [root, thread.messages],
   );
+  // Edit (#7667): the message being changed waits above the composer, as
+  // in the channel (#6990), and saves through the thread's writes, which
+  // name the row's home: the first message edits as a channel post, a
+  // reply as a reply. While a save is out its strip waits for the answer,
+  // so nothing else is opened over it.
+  const [editing, setEditing] = useState<Extract<
+    ComposerTarget,
+    { kind: "edit" }
+  > | null>(null);
+  const [out, setOut] = useState(0);
+  const startEdit = useCallback(
+    (message: ChatMessage) =>
+      setEditing({
+        kind: "edit",
+        messageId: message.id,
+        text: message.content,
+      }),
+    [],
+  );
+  // A message deleted underneath its edit takes the strip with it.
+  if (
+    editing !== null &&
+    reactable.some(
+      (message) => message.id === editing.messageId && message.is_deleted,
+    )
+  ) {
+    setEditing(null);
+  }
+  const { edit: editRow } = writes;
+  const saveEdit = useCallback(
+    (
+      messageId: string,
+      text: string,
+      mentionPicks: MentionPick[],
+      rolePicks: MentionRolePick[],
+    ) => {
+      setOut((count) => count + 1);
+      return editRow(messageId, text, mentionPicks, rolePicks).finally(() =>
+        setOut((count) => count - 1),
+      );
+    },
+    [editRow],
+  );
+  const cancelEdit = useCallback(() => setEditing(null), []);
+  // Forward (#7667): the conversation picked opens with the message
+  // waiting above its composer; this one, by going back to it.
+  const forwardTo = useForwardFromThread(channelId);
   // The press-and-hold sheet (#7590), the channel's own rows for a thread:
   // no Reply (a reply here is the composer) and nothing pinned or marked
-  // unread. Edit, Forward and Flag wait for the thread's own writes
-  // (#7667). Its picker is the chips' + too (#6967).
+  // unread; Edit, Forward and Flag write through the thread (#7667), as
+  // web's thread pane. Its picker is the chips' + too (#6967).
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const { nameFor, isMember, markDeparted } = useRosterLookups();
   const isAuditLog = channel.is_audit_log === true;
+  // Web's rule: the first message edits as a post in the channel, which a
+  // read-only channel's thread can still take replies under.
+  const channelCanPost = isAuditLog
+    ? false
+    : (channel.can_post ?? !channel.is_read_only);
+  const canPostFor = useCallback(
+    (message: ChatMessage) =>
+      message.id === rootId ? channelCanPost : canReply,
+    [rootId, channelCanPost, canReply],
+  );
   const messageActions = useMessageActions({
     channelId,
     viewerId,
     messages: reactable,
     blockState,
-    canPost: canReply,
+    canPost: canPostFor,
     canReply: false,
     canManage: can("channels:manage", permissions),
     isAuditLog,
@@ -238,11 +298,14 @@ function Thread({
     setPinned: null,
     remove: writes.remove,
     markUnread: null,
+    forwardTo,
+    startEdit: out > 0 ? null : startEdit,
     channel,
     permissions,
     isMember,
     onNotAMember: markDeparted,
     nameFor,
+    flag: writes.flag,
     removePreview: writes.removePreview,
   });
   const { openActions, heldId } = messageActions;
@@ -527,6 +590,9 @@ function Thread({
                   hold={isOffline ? SIDE_PANE_WORDS.offline : null}
                   onTyping={thread.emitTyping}
                   attach={gifAttach}
+                  target={editing}
+                  onCancelTarget={cancelEdit}
+                  onSaveEdit={saveEdit}
                   // A thread's words are its own: they never land in the
                   // channel's, and a direct conversation's are never tidied.
                   dictation={{

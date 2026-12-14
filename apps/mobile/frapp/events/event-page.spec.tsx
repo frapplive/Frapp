@@ -123,6 +123,20 @@ vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
   useMinutesStartCard: () => null,
 }));
+// Send to a channel's and To tell's picker read their list in the shared
+// hook (`@repo/hooks/use-forward-destinations`, #7062), by its own paths.
+vi.mock("@repo/hooks/use-chat", () => ({
+  useChannels: () => ({
+    data: state.channels,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-members", () => ({
+  useMemberDisplayNames: () => ({ byId: {} }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")

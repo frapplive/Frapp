@@ -4,6 +4,8 @@ import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** Each refresh of a task's mentions list after a send (#7062). */
+  refreshedMentions: [] as string[],
   scrolledTo: [] as string[],
   /** Where each recorded jump put its row (`useJumpToMessage`'s placement). */
   placements: [] as unknown[],
@@ -107,6 +109,21 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/channel-pass`), which reads these from this module.
   useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
   useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
+  // The Forward picker's list, read in the shared hook
+  // (`@repo/hooks/use-forward-destinations`, #7062).
+  useChannels: () => ({
+    data: state.channels,
+    isError: false,
+    isFetching: false,
+    refetch: state.refetchChannels,
+  }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  // The Forward picker's names, read in the shared hook (#7062).
+  useMemberDisplayNames: () => ({
+    byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
+  }),
 }));
 // The crest is a bundled image, which only Metro reads.
 vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
@@ -282,6 +299,9 @@ vi.mock("@repo/hooks", async () => {
     }),
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
+    // What went out, for the tasks it links (#7062).
+    useRefreshTaskMentionsAfterSend: () => (content: string) =>
+      state.refreshedMentions.push(content),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -568,6 +588,7 @@ function message(
 describe("a channel on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
+    state.refreshedMentions = [];
     vi.clearAllMocks();
     resetChatDensityForTests();
     resetLockedChannelsForTests();
@@ -890,6 +911,7 @@ describe("a channel on the phone", () => {
     state.chat = { ...state.chat, draft: "On my way" };
     await draw();
     expect(send().props.disabled).toBeFalsy();
+    state.refreshedMentions = [];
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith("On my way", {
       replyToId: null,
@@ -897,6 +919,8 @@ describe("a channel on the phone", () => {
       rolePicks: null,
       restoreText: "On my way",
     });
+    // The tasks its words link are read again, as web's send does (#7062).
+    expect(state.refreshedMentions).toEqual(["On my way"]);
   });
 
   it("keeps an @ pick in the channel's draft and sends it beside the words (#6996)", async () => {
@@ -2090,6 +2114,8 @@ describe("a channel on the phone", () => {
       expect(state.toasts).toContain(FORWARD_DONE_ANNOUNCEMENT);
       expect(state.chat.setDraft).toHaveBeenCalledWith("");
       expect(strip()).toHaveLength(0);
+      // The tasks its note links are read again once it landed (#7062).
+      expect(state.refreshedMentions).toContain("For Friday");
     });
 
     it("stays waiting when it fails, and Send again reuses its key until the note changes", async () => {

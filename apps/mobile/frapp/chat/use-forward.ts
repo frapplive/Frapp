@@ -168,3 +168,33 @@ export function useForward({
         : null,
   };
 }
+
+/**
+ * Forward from a thread (#7667), as web's thread pane forwards: the picker
+ * asks only where, and the message then waits above that conversation's
+ * composer, never the thread's (a thread's reply carries no forward). The
+ * thread is pushed over its own channel (`threadPath`), so picking that
+ * channel goes back to it, and the channel takes the forward as it comes
+ * to the front (`useForward`), as web's narrow window gives the middle
+ * back. Any other conversation is pushed over the thread and takes it the
+ * same way.
+ */
+export function useForwardFromThread(
+  channelId: string,
+): (waiting: ForwardTarget, destination: ForwardDestination) => void {
+  const router = useRouter();
+  return useCallback(
+    (waiting: ForwardTarget, destination: ForwardDestination) => {
+      stageForward(destination.id, waiting);
+      if (destination.id !== channelId) {
+        router.push(channelPath(destination.id));
+      } else if (router.canGoBack()) {
+        router.back();
+      } else {
+        // Opened with nothing under it: the channel takes its place.
+        router.replace(channelPath(channelId));
+      }
+    },
+    [channelId, router],
+  );
+}

@@ -92,8 +92,12 @@ export type MessageActionsInput = {
   /** The loaded messages, which an open sheet reads its message from live. */
   messages: readonly ChatMessage[];
   blockState: BlockState;
-  /** The member can post here (an edit authorizes as a post). */
-  canPost: boolean;
+  /**
+   * The member can post here (an edit authorizes as a post). In a thread
+   * it is read per message, as web's thread pane reads it: the first
+   * message edits as a channel post, a reply as a reply (#7667).
+   */
+  canPost: boolean | ((message: ChatMessage) => boolean);
   /** `channelAllowsReplies` for the channel. */
   canReply: boolean;
   /** The member holds `channels:manage`. */
@@ -149,7 +153,10 @@ export type MessageActionsInput = {
   nameFor?: (userId: string) => string | null;
   /** A Block the API refused as "not a member": stop offering it for them. */
   onNotAMember?: (userId: string) => void;
-  /** `useChatChannel().flag`: Flag's write (#3921). */
+  /**
+   * Flag's write (#3921): `useChatChannel().flag`, or in a thread
+   * `useThreadRowWrites().flag`, which writes the row where it lives.
+   */
   flag?: (messageId: string, flag: ChatMessageFlag | null) => Promise<void>;
   /** `useChatChannel().removePreview` (#4806). */
   removePreview?: (messageId: string) => Promise<void>;
@@ -180,8 +187,8 @@ export type MessageActionsInput = {
  * saves a photo message's photos to the camera roll after Copy text, as
  * today's long-press does, and says how it went in a toast. Close poll waits for
  * the poll card and its plus (4f, 4g). The thread screen opens this sheet too
- * (#7590), without Reply, pins or Mark unread; its Edit, Forward and Flag
- * wait for the thread's own writes (#7667).
+ * (#7590), without Reply, pins or Mark unread, and with Edit, Forward and
+ * Flag through the thread's own writes (#7667), as web's thread pane.
  *
  * Today's other rows came over in #7590, each where its input is given:
  * Flag opens its choices in a sheet of their own, Mention puts `@Name` in
@@ -315,7 +322,7 @@ export function useMessageActions(input: MessageActionsInput): {
       // Only Block reads it.
       isMember: isMember ?? (() => null),
       canReply,
-      canPost,
+      canPost: typeof canPost === "function" ? canPost(acting) : canPost,
       canManageChannel: canManage,
       inAuditLog: isAuditLog,
       blockState,

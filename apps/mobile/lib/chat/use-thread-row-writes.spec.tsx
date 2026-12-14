@@ -43,6 +43,7 @@ vi.mock("@repo/chat-core/chat-client", () => ({
   closePoll: dispatcher("closePoll"),
   closeCard: dispatcher("closeCard"),
   scheduleFindTime: dispatcher("scheduleFindTime"),
+  setMessageFlag: dispatcher("flag"),
 }));
 vi.mock("./use-chat-channel", async () => {
   const { MemberFacingError } = await import("@repo/hooks/error-copy");
@@ -187,6 +188,43 @@ describe("useThreadRowWrites", () => {
       await slow;
     });
     expect(hook.result.current.reactionError).toBeNull();
+  });
+
+  it("flags a reply in the thread's cache and the first message in the channel's (#7667)", async () => {
+    const { hook, refreshRoot } = setup(false);
+    await act(async () => {
+      await hook.result.current.flag("r1", "important");
+      await hook.result.current.flag(ROOT, null);
+    });
+    expect(calls).toEqual([
+      {
+        fn: "flag",
+        args: {
+          channelId: CHANNEL,
+          messageId: "r1",
+          flag: "important",
+          threadRootId: ROOT,
+        },
+      },
+      {
+        fn: "flag",
+        args: {
+          channelId: CHANNEL,
+          messageId: ROOT,
+          flag: null,
+          threadRootId: null,
+        },
+      },
+    ]);
+    // The first message's own read, which the write doesn't patch.
+    expect(refreshRoot).toHaveBeenCalledTimes(1);
+    // A refusal rejects with the server's reason, for the toast.
+    outcome = "reject";
+    await act(async () => {
+      await expect(hook.result.current.flag("r1", "important")).rejects.toThrow(
+        "Too late to edit",
+      );
+    });
   });
 
   it("rejects a refused edit with the member-facing reason, so the edit keeps its text", async () => {
