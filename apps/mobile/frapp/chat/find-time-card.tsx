@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   canAnswerFindTime,
+  canScheduleFindTime,
   castAvailability,
   FIND_TIME_ACTION_TYPE,
   FIND_TIME_ANSWER_LABELS,
@@ -13,6 +14,8 @@ import {
   findTimeNamesLine,
   findTimeOptionLabel,
   findTimeZoneLine,
+  SCHEDULE_FIND_TIME_LABEL,
+  scheduleFindTimeSpoken,
   scheduledFindTimeOption,
   tallyFindTime,
   VIEW_SCHEDULED_EVENT_LABEL,
@@ -21,9 +24,12 @@ import {
   type PendingFindTimeAnswers,
 } from "@repo/chat-core/find-times";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useNow } from "@repo/hooks";
+import { useMyPermissions, useNow } from "@repo/hooks";
 import {
+  can,
+  canAll,
   CHAT_CARD_WORDS,
+  EVENT_CREATE_PERMISSIONS,
   recordMentionToken,
   MORE_CARD_WORDS,
 } from "@repo/validation";
@@ -36,7 +42,9 @@ import {
   CardTitle,
   CardType,
 } from "../ui/message-card";
+import { LinkButton } from "../ui/section-header";
 import { Choice, type SegmentOption } from "../ui/segments";
+import { useOpenFindTimeSchedule } from "./find-time-schedule";
 import { openBodyLink } from "./open-link";
 import type { RowKit } from "./row-kit";
 
@@ -62,10 +70,13 @@ const ANSWER_TONE = {
  * viewer's whole map each time, `castAvailability`). A scheduled card names
  * its time and opens its event (View event).
  *
- * Not here yet: Schedule, which opens New event filled in from a time and
- * links the event it makes (it waits for the new tree's event form to take
- * a template), and Close, which waits for its row in the press-and-hold
- * sheet (`message-menu.ts`).
+ * Its organizer (its creator, or a `channels:manage` holder) whose role can
+ * make events finds **Schedule** on each time until one is scheduled, open
+ * or closed (`canScheduleFindTime`, today's rule): it pushes New event
+ * filled in from the card and that time (`useOpenFindTimeSchedule`), and
+ * once the event is made the card is linked to it, as web's does. Closing
+ * it early is the press-and-hold sheet's Close Find a time
+ * (`closableCardKind`).
  */
 export function FindTimeCard({
   message,
@@ -79,9 +90,22 @@ export function FindTimeCard({
   const now = useNow();
   const pending = useRef<PendingFindTimeAnswers | null>(null);
   const { viewerId, act } = kit;
+  const permissions = useMyPermissions().data?.permissions;
+  const openSchedule = useOpenFindTimeSchedule();
   const tally = tallyFindTime(message, payload, viewerId);
   const canAnswer =
     !!viewerId && act !== null && canAnswerFindTime(message, payload, now);
+  // Linking the event is a Close-level write, which a conversation that
+  // takes no answers refuses after the event is made (#5388).
+  const showSchedule =
+    act !== null &&
+    canScheduleFindTime(
+      message,
+      payload,
+      viewerId,
+      can("channels:manage", permissions),
+      canAll(EVENT_CREATE_PERMISSIONS, permissions),
+    );
   const scheduled = scheduledFindTimeOption(payload);
   const lead = findTimeLeadLine(payload, tally);
   const nameOf = (userId: string) =>
@@ -116,7 +140,17 @@ export function FindTimeCard({
               testID="find-time-option"
               style={styles.option}
             >
-              <Text style={styles.time}>{label}</Text>
+              <View style={styles.timeRow}>
+                <Text style={styles.time}>{label}</Text>
+                {showSchedule ? (
+                  <LinkButton
+                    size="meta"
+                    label={SCHEDULE_FIND_TIME_LABEL}
+                    hint={scheduleFindTimeSpoken(label)}
+                    onPress={() => openSchedule(message, option.id)}
+                  />
+                ) : null}
+              </View>
               <CardLine>
                 {isScheduled
                   ? CHAT_CARD_WORDS.typed(
@@ -172,7 +206,13 @@ const styles = StyleSheet.create({
   lead: { ...text("meta"), color: color.text, marginTop: space[1] },
   options: { marginVertical: space[2], gap: space[3] },
   option: { gap: space[1.5] },
-  time: { ...text("label", "semibold"), color: color.text },
+  timeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[3],
+  },
+  time: { ...text("label", "semibold"), color: color.text, flexShrink: 1 },
   names: { ...text("meta"), color: color.textMuted },
   namesLead: { ...text("meta", "semibold"), color: color.textMuted },
   link: { flexDirection: "row" },

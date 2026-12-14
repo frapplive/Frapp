@@ -114,7 +114,13 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
 }));
 
 import type { BlockState } from "@repo/chat-core/blocks";
-import { FIND_TIME_ANSWER_LABELS } from "@repo/chat-core/find-times";
+import { handedFindTimeSchedule } from "@repo/chat-core/find-time-schedule";
+import {
+  FIND_TIME_ANSWER_LABELS,
+  SCHEDULE_FIND_TIME_LABEL,
+} from "@repo/chat-core/find-times";
+import { FORM_PAGE_WORDS } from "@repo/chat-core/forms";
+import { useRouter } from "expo-router";
 import { ROLE_PICKER_CLOSED_CAPTION } from "@repo/chat-core/role-pickers";
 import { RUSH_BID_WORDS, SERVICE_ENTRY_CARD_LABELS } from "@repo/hooks";
 import {
@@ -509,6 +515,70 @@ describe("the Find a time card", () => {
   });
 });
 
+describe("the Find a time card's Schedule (#7590)", () => {
+  const FIND = {
+    title: "Exec retreat",
+    duration_minutes: 60,
+    options: [
+      { id: "o1", starts_at: new Date(2026, 11, 4, 19, 0).toISOString() },
+      { id: "o2", starts_at: new Date(2026, 11, 6, 19, 0).toISOString() },
+    ],
+  };
+  const MAKES_EVENTS = ["events:create", "members:view"];
+  const card = (overrides: Partial<ChatMessage> = {}) =>
+    message({ kind: "find_time", payload: FIND, ...overrides });
+  const schedules = () => controls("link", SCHEDULE_FIND_TIME_LABEL);
+
+  it("offers its poster Schedule on each time, which pushes New event filled in from it", () => {
+    const push = useRouter().push as unknown as ReturnType<typeof vi.fn>;
+    push.mockClear();
+    data.permissions = MAKES_EVENTS;
+    draw(card({ sender_id: VIEWER }));
+    expect(schedules()).toHaveLength(2);
+    expect(schedules()[1]!.props.accessibilityHint).toMatch(/^Schedule /);
+    press(schedules()[1]!);
+    expect(push.mock.calls).toEqual([
+      ["/x/event-new?schedule=find-time%3Am1%3Ao2"],
+    ]);
+    // The template and the link ride beside the address.
+    const handed = handedFindTimeSchedule("find-time:m1:o2");
+    expect(handed?.template.draft.name).toBe("Exec retreat");
+    expect(handed?.link).toEqual({
+      channelId: "brothers",
+      messageId: "m1",
+      optionId: "o2",
+      threadRootId: null,
+    });
+  });
+
+  it("is a manager's who can make events, never a member's or someone who can't", () => {
+    data.permissions = MAKES_EVENTS;
+    draw(card());
+    expect(schedules()).toEqual([]);
+
+    data.permissions = ["channels:manage", ...MAKES_EVENTS];
+    draw(card());
+    expect(schedules()).toHaveLength(2);
+
+    data.permissions = ["events:create"];
+    draw(card({ sender_id: VIEWER }));
+    expect(schedules()).toEqual([]);
+  });
+
+  it("is gone once a time is scheduled, and where nothing may be answered", () => {
+    data.permissions = MAKES_EVENTS;
+    draw(
+      card({
+        sender_id: VIEWER,
+        payload: { ...FIND, scheduled_option_id: "o2", event_id: "e9" },
+      } as Partial<ChatMessage>),
+    );
+    expect(schedules()).toEqual([]);
+    draw(card({ sender_id: VIEWER }), { act: null });
+    expect(schedules()).toEqual([]);
+  });
+});
+
 describe("the form card", () => {
   const FORM = {
     title: "Formal RSVP",
@@ -528,8 +598,41 @@ describe("the form card", () => {
     expect(text()).toContain("Tell us about your date");
     expect(text()).toMatch(/2 questions · Closes /);
     expect(tree!.root.findAllByProps({ testID: "form-answered" })).toEqual([]);
-    // The form's screens are a later step: no button that goes nowhere.
-    expect(controls("button", /./)).toEqual([]);
+    // A member who didn't post it has the one button, and no Responses.
+    expect(
+      controls("button", /./).map((b) => b.props.accessibilityLabel),
+    ).toEqual(["Fill out"]);
+  });
+
+  it("pushes the form's screen, and Responses for the member who posted it", () => {
+    vi.mocked(useRouter().push).mockClear();
+    data.ownForm = null;
+    draw(
+      message({
+        kind: "form",
+        payload: FORM,
+        sender_id: VIEWER,
+      } as Partial<ChatMessage>),
+    );
+    press(only("button", "Fill out"));
+    press(only("button", FORM_PAGE_WORDS.responses));
+    expect(vi.mocked(useRouter().push).mock.calls).toEqual([
+      ["/x/form?channel=brothers&message=m1"],
+      ["/x/form?channel=brothers&message=m1&view=responses"],
+    ]);
+  });
+
+  it("waits while its answers load, and holds Fill out where nothing is answered", () => {
+    data.ownForm = undefined;
+    draw(message({ kind: "form", payload: FORM } as Partial<ChatMessage>));
+    expect(controls("button", "Open")).toHaveLength(1);
+    data.ownForm = null;
+    draw(message({ kind: "form", payload: FORM } as Partial<ChatMessage>), {
+      act: null,
+    });
+    expect(only("button", "Fill out").props.accessibilityHint).toBe(
+      FORM_PAGE_WORDS.cantAnswerHere,
+    );
   });
 
   it("says the viewer answered, and a closed form says Closed", () => {
@@ -542,6 +645,7 @@ describe("the form card", () => {
     );
     expect(text()).toContain("Form · Closed");
     expect(text()).toContain(MORE_CARD_WORDS.formAnswered);
+    expect(controls("button", "View your answers")).toHaveLength(1);
   });
 });
 

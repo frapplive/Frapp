@@ -23,7 +23,10 @@ import {
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
+import type { ClosableCardKind } from "@repo/chat-core/chat-client";
 import {
+  CLOSE_CARD_QUESTION,
+  closableCardKind,
   messageMenuInputFor,
   messageMenuRows,
   savePhotosLabel,
@@ -167,6 +170,15 @@ export type MessageActionsInput = {
    * the message on it. Left out where there is none, and in a thread.
    */
   meeting?: ChannelMeetingEvent | null;
+  /**
+   * Closes a sign-up, a form or a Find a time before its deadline (#7590):
+   * `useChatChannel().closeCard`, or the thread's own write. The sheet's
+   * Close row shows on a card its organizer may close (`closableCardKind`),
+   * and asks first as today's card does. Left out, or `null`, where nothing
+   * here takes answers (an archived conversation, the audit log).
+   */
+  closeCard?:
+    ((messageId: string, kind: ClosableCardKind) => Promise<void>) | null;
 };
 
 /**
@@ -185,8 +197,10 @@ export type MessageActionsInput = {
  * Forward asks only where (`forward-picker.tsx`, #7028) and hands the
  * message and the conversation picked to the screen. Save to Photos (#7567)
  * saves a photo message's photos to the camera roll after Copy text, as
- * today's long-press does, and says how it went in a toast. Close poll waits for
- * the poll card and its plus (4f, 4g). The thread screen opens this sheet too
+ * today's long-press does, and says how it went in a toast. Close sign-ups,
+ * Close form and Close Find a time (#7590) ask first, in today's words, then
+ * close the card early through `closeCard`. Close poll waits for the poll
+ * card and its plus (4f, 4g). The thread screen opens this sheet too
  * (#7590), without Reply, pins or Mark unread, and with Edit, Forward and
  * Flag through the thread's own writes (#7667), as web's thread pane.
  *
@@ -231,6 +245,7 @@ export function useMessageActions(input: MessageActionsInput): {
     removePreview,
     mention,
     meeting = null,
+    closeCard = null,
   } = input;
   const { add: addToAgenda } = useMessageToAgenda({
     channelId,
@@ -264,6 +279,11 @@ export function useMessageActions(input: MessageActionsInput): {
   const [actingId, setActingId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  // The card whose Close row was picked, while its question is open.
+  const [closing, setClosing] = useState<{
+    id: string;
+    kind: ClosableCardKind;
+  } | null>(null);
   // The message Forward was picked on, while its picker asks where.
   const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
   // Remind me: the message, and whether its times or its own day and time
@@ -338,6 +358,10 @@ export function useMessageActions(input: MessageActionsInput): {
     const target = senderTarget(acting, name, isMember ?? (() => null));
     const starrable = starrableGif(acting, blockState, viewerId, gifs);
     const starred = starrable ? isStarred(starrable.id) : false;
+    // Web's rule (`conversation.tsx`): its organizer, on a card still open.
+    const closable = closeCard
+      ? closableCardKind(acting, viewerId, new Date().getTime(), canManage)
+      : null;
     const rows = messageMenuRows({
       ...base.rows,
       // A build without the media library draws no Save (`canSavePhotos`).
@@ -353,6 +377,7 @@ export function useMessageActions(input: MessageActionsInput): {
         acting,
         copyText,
       ),
+      closeCard: closable,
       canFlag:
         !!flag && canFlagMessage(acting, viewerId, canManage, isAuditLog),
       canMention:
@@ -423,6 +448,12 @@ export function useMessageActions(input: MessageActionsInput): {
           : undefined,
       block: target ? () => setBlocking(target) : undefined,
     };
+    if (closable) {
+      const close = () => setClosing({ id, kind: closable });
+      on.closeSignup = close;
+      on.closeForm = close;
+      on.closeFindTime = close;
+    }
     return messageSheetEntries(rows, on, {
       savePhotos: savePhotosLabel(
         { app: "phone", place: CAMERA_ROLL_NAME },
@@ -462,6 +493,7 @@ export function useMessageActions(input: MessageActionsInput): {
     muteHere,
     meeting,
     addToAgenda,
+    closeCard,
   ]);
 
   // Flag's choices (#3921): Important first, the one it has ticked
@@ -556,6 +588,43 @@ export function useMessageActions(input: MessageActionsInput): {
           if (forwarding) forwardTo?.(forwarding, destination);
         }}
         onClose={() => setForwarding(null)}
+      />
+      <Dialog
+        open={closing !== null}
+        title={closing ? CLOSE_CARD_QUESTION[closing.kind].title : ""}
+        line={closing ? CLOSE_CARD_QUESTION[closing.kind].body : ""}
+        onClose={() => setClosing(null)}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              size="base"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setClosing(null)}
+            />
+            <Button
+              variant="main"
+              size="base"
+              label={closing ? CLOSE_CARD_QUESTION[closing.kind].confirm : ""}
+              onPress={() => {
+                const card = closing;
+                setClosing(null);
+                // Pessimistic, as Delete: the card shows Closed when the
+                // server's row does, and a refusal says so.
+                if (card && closeCard) {
+                  void closeCard(card.id, card.kind).catch((error: unknown) =>
+                    toast({
+                      line: toastLine(
+                        CLOSE_CARD_QUESTION[card.kind].failed,
+                        errorCopy(error),
+                      ),
+                    }),
+                  );
+                }
+              }}
+            />
+          </>
+        }
       />
       <Dialog
         open={deleting !== null}

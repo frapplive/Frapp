@@ -1,3 +1,5 @@
+import { awaitShared, noteHeldLookup } from '../observability/request-trips';
+
 /**
  * How long a read request may reuse the caller's request context
  * (`get_request_context`: user row, chapter gate fields, membership, roles)
@@ -32,21 +34,32 @@ export class HeldLookups<T> {
   >();
   private readonly holdMs: number;
   private readonly now: () => number;
+  private readonly counted: boolean;
 
+  /**
+   * `counted`: each lookup is counted as a held hit or miss for the speed
+   * recorder (#7512). Only the request context's lookups are, so the
+   * console's hit rate is that one's alone.
+   */
   constructor(
     private readonly keep: (answer: T) => boolean,
-    options: { holdMs?: number; now?: () => number } = {},
+    options: { holdMs?: number; now?: () => number; counted?: boolean } = {},
   ) {
     this.holdMs = options.holdMs ?? REQUEST_CONTEXT_HOLD_MS;
     this.now = options.now ?? (() => performance.now());
+    this.counted = options.counted ?? false;
   }
 
   run(key: string, scope: string, load: () => PromiseLike<T>): Promise<T> {
     const now = this.now();
     const existing = this.entries.get(key);
     if (existing && now - existing.startedAt <= this.holdMs) {
-      return existing.call;
+      if (this.counted) noteHeldLookup(true);
+      // A request that joins another's read waits on it too: its wait is
+      // database time in its own split, not its own code (#7512).
+      return awaitShared(existing.call);
     }
+    if (this.counted) noteHeldLookup(false);
     this.sweep(now);
 
     const entry = { startedAt: now, scope } as {

@@ -1144,4 +1144,11 @@ export const SPEED_MEANS = {
   slowest: "Slowest 5%: one wait in twenty was this long or longer.",
   firstByte: "Server first byte: how long the web server took to start answering. A member's page still has to load after it.",
   serverTime: "Server time: how long the API took to answer a request. A member's screen still has to draw after it.",
+  recorded:
+    "Counted inside the API for every request it answered, not a sample, and sent here each minute. Only routes, counts, times and the calling app and version are sent: never a member, an address or what was asked.",
+  split:
+    "Checks: sign-in and permission checks. Database: time with a database, sign-in or file storage call in flight. Our code: the rest of the request's own time. Waiting: on top of that, how long the API was busy with other work while this request was in it. Each bar is the average request plus its wait, so the parts add up to the bar.",
+  routeTable:
+    "Share: of all the time the API spent answering. Checks kept: permission and membership checks answered from what the request had already read. Hidden tabs: calls from a browser tab nobody was looking at.",
+  callers: "Web versions are the build's commit; the phone's is the app's version. A version whose calls mostly come from hidden tabs is flagged: a tab is asking while nobody uses it.",
 } as const;

@@ -2,6 +2,9 @@
 
 import { useCallback, useState } from "react";
 import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
+import type { FindTimeSchedule } from "@repo/chat-core/find-time-schedule";
+import type { FormPageView } from "@repo/chat-core/forms";
+import type { ChatMessage } from "@repo/chat-core/types";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 
 /**
@@ -14,7 +17,16 @@ export type SidePane =
   | { kind: "members" }
   | { kind: "thread"; rootId: string }
   | { kind: "person"; userId: string }
+  | { kind: "form"; message: ChatMessage; view: FormPageView }
+  | { kind: "schedule"; schedule: FindTimeSchedule }
   | { kind: AskedPane };
+
+/**
+ * A form a card opened (#7590 part 3b): the form to answer, or its
+ * creator's Responses. The row as the card had it when pressed, which the
+ * pane keeps for a form the conversation doesn't hold live (a thread's).
+ */
+export type OpenForm = { message: ChatMessage; view: FormPageView };
 
 /**
  * A pane the member opened, for this visit only: from the header, Search,
@@ -61,6 +73,13 @@ export function sidePaneFor(input: {
    * takes it back.
    */
   person?: string | null;
+  /** A form a card opened, which takes the pane as a profile does. */
+  form?: OpenForm | null;
+  /**
+   * New event a Find a time's Schedule opened (#7590), which takes the pane
+   * as a profile does.
+   */
+  schedule?: FindTimeSchedule | null;
   /**
    * The details are a channel's. A direct conversation has none: its three
    * dots are a menu, which is also where its pinned list opens from.
@@ -71,6 +90,8 @@ export function sidePaneFor(input: {
     return { kind: "thread", rootId: input.threadId };
   }
   if (input.person) return { kind: "person", userId: input.person };
+  if (input.form) return { kind: "form", ...input.form };
+  if (input.schedule) return { kind: "schedule", schedule: input.schedule };
   // The details and the Links are a channel's own.
   const channelOnly = input.asked === "details" || input.asked === "links";
   if (input.asked && (!channelOnly || input.channel)) {

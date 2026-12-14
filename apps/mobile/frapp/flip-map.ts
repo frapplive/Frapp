@@ -59,8 +59,6 @@ function opens(
   return { kind: "opens", to, ...more };
 }
 
-/** Old addresses no other open issue owns (#7713). */
-const OWED = 7713;
 
 /**
  * Where an old settings screen opens in the new Settings, as an old link to
@@ -84,11 +82,12 @@ export const PHONE_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Tabs: Chat, Activity, Messages, You become Chat, Calendar, Messages,
   // Profile (R10Phones).
   "/": opens(TABS.chat.path),
-  // A posting, a feed item and New task stay on today's Activity
-  // (`activityHandoff` in `lib/links/link-arrival.ts`).
+  // As `activityHandoff` in `lib/links/link-arrival.ts` (#7713): a posting
+  // opens Calendar's Tasks with its Up for grabs row picked out
+  // (`calendarPostingPath`), a feed item the Tasks view, and New task
+  // Calendar's New task (`SHELL_PATHS.taskNew`).
   "/activity": opens(CALENDAR_TASKS_PATH, {
     why: "Activity's job is Calendar's Tasks",
-    owes: { posting: OWED, item: OWED, new: OWED },
   }),
   "/messages": opens(TABS.messages.path),
   "/you": opens(TABS.profile.path),

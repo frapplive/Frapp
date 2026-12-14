@@ -209,14 +209,93 @@ export function sdkLineViolations({ declared, bundled, copies }) {
   return violations;
 }
 
+const indentOf = (line) => line.length - line.trimStart().length;
+const isContent = (line) => line.trim() !== "" && !line.trim().startsWith("#");
+const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
+const stripComment = (raw) => raw.trim().replace(/(^|\s+)#.*$/, "").trim();
+
 const normalizeDependabotDir = (dir) => {
-  const cleaned = dir.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/\/+$/, "");
+  const cleaned = unquote(dir).replace(/\/+$/, "");
   return cleaned === "" ? "/" : cleaned.startsWith("/") ? cleaned : `/${cleaned}`;
 };
 
+function readDependabotList(lines, keyLineIndex, endIndex, inlineValue) {
+  const inline = /^\[(.*)\]$/.exec(inlineValue);
+  if (inline) {
+    return inline[1].split(",").map(unquote).filter(Boolean);
+  }
+  const keyIndent = indentOf(lines[keyLineIndex]);
+  const items = [];
+  for (let i = keyLineIndex + 1; i < endIndex; i++) {
+    const line = lines[i];
+    if (!isContent(line)) continue;
+    if (indentOf(line) <= keyIndent) break;
+    const item = /^\s*-\s+(.+?)\s*(#.*)?$/.exec(line);
+    if (item) items.push(unquote(stripComment(item[1])));
+  }
+  return items;
+}
+
+function readDependabotMap(lines, keyLineIndex, endIndex) {
+  const keyIndent = indentOf(lines[keyLineIndex]);
+  const result = {};
+  for (let i = keyLineIndex + 1; i < endIndex; i++) {
+    const line = lines[i];
+    if (!isContent(line)) continue;
+    if (indentOf(line) <= keyIndent) break;
+    const kv = /^\s*([A-Za-z0-9_-]+):\s*(.*?)\s*$/.exec(line);
+    if (kv) result[kv[1]] = unquote(stripComment(kv[2]));
+  }
+  return result;
+}
+
+function readDependabotGroups(lines, keyLineIndex, endIndex) {
+  const groupsIndent = indentOf(lines[keyLineIndex]);
+  const groups = {};
+  let currentName = null;
+  let currentIndent = -1;
+
+  for (let i = keyLineIndex + 1; i < endIndex; i++) {
+    const line = lines[i];
+    if (!isContent(line)) continue;
+    const indent = indentOf(line);
+    if (indent <= groupsIndent) break;
+
+    if (currentName === null || indent <= currentIndent) {
+      const groupHeader = /^\s*([A-Za-z0-9_.-]+):\s*(#.*)?$/.exec(line);
+      if (groupHeader) {
+        currentName = groupHeader[1];
+        currentIndent = indent;
+        groups[currentName] = {
+          patterns: [],
+          excludePatterns: [],
+          updateTypes: null,
+          groupBy: null,
+        };
+      }
+      continue;
+    }
+
+    const kv = /^\s*([A-Za-z0-9_-]+):\s*(.*?)\s*$/.exec(line);
+    if (!kv) continue;
+    const key = kv[1];
+    const value = stripComment(kv[2]);
+    if (key === "patterns") {
+      groups[currentName].patterns = readDependabotList(lines, i, endIndex, value);
+    } else if (key === "exclude-patterns") {
+      groups[currentName].excludePatterns = readDependabotList(lines, i, endIndex, value);
+    } else if (key === "update-types") {
+      groups[currentName].updateTypes = readDependabotList(lines, i, endIndex, value);
+    } else if (key === "group-by") {
+      groups[currentName].groupBy = unquote(value);
+    }
+  }
+  return groups;
+}
+
 /**
- * Split `.github/dependabot.yml`'s `updates:` entries into
- * `{ ecosystem, directories, start, end, indent, lines }`.
+ * Parse `.github/dependabot.yml`'s `updates:` entries into
+ * `{ ecosystem, directories, schedule, openPullRequestsLimit, labels, commitMessage, cooldown, groups, start, end, indent, lines }`.
  *
  * A line reader, not a YAML parser: the repo has no YAML dependency, and this
  * file's shape is fixed (block style). Supports both `directory:` and
@@ -224,10 +303,6 @@ const normalizeDependabotDir = (dir) => {
  */
 export function dependabotUpdateEntries(text) {
   const lines = text.split(/\r?\n/);
-  const indentOf = (line) => line.length - line.trimStart().length;
-  const isContent = (line) => line.trim() !== "" && !line.trim().startsWith("#");
-  const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
-  const stripComment = (raw) => raw.trim().replace(/(^|\s+)#.*$/, "").trim();
 
   const starts = [];
   lines.forEach((line, i) => {
@@ -239,7 +314,20 @@ export function dependabotUpdateEntries(text) {
     const ecosystem = unquote(
       stripComment(/package-ecosystem:\s*(.+?)\s*(#.*)?$/.exec(lines[e.start])?.[1] ?? ""),
     );
-    let directories = [];
+    const entry = {
+      ecosystem,
+      directories: [],
+      schedule: {},
+      openPullRequestsLimit: null,
+      labels: [],
+      commitMessage: {},
+      cooldown: {},
+      groups: {},
+      start: e.start,
+      end,
+      indent: e.indent,
+      lines,
+    };
     let propIndent = null;
     for (let i = e.start + 1; i < end; i++) {
       const line = lines[i];
@@ -249,31 +337,30 @@ export function dependabotUpdateEntries(text) {
       if (propIndent === null) propIndent = indent;
       if (indent !== propIndent) continue;
 
-      const dirMatch = /^\s*directory:\s*(.+?)\s*(#.*)?$/.exec(line);
-      if (dirMatch) {
-        directories = [normalizeDependabotDir(stripComment(dirMatch[1]))];
-        continue;
-      }
-      const dirsMatch = /^\s*directories:\s*(.*?)\s*(#.*)?$/.exec(line);
-      if (dirsMatch) {
-        const val = stripComment(dirsMatch[1]);
-        const inline = /^\[(.*)\]$/.exec(val);
-        if (inline) {
-          directories = inline[1].split(",").map(unquote).filter(Boolean).map(normalizeDependabotDir);
-        } else {
-          const items = [];
-          for (let j = i + 1; j < end; j++) {
-            const sub = lines[j];
-            if (!isContent(sub)) continue;
-            if (indentOf(sub) <= indent) break;
-            const item = /^\s*-\s+(.+?)\s*(#.*)?$/.exec(sub);
-            if (item) items.push(normalizeDependabotDir(stripComment(item[1])));
-          }
-          directories = items;
-        }
+      const kv = /^\s*([A-Za-z0-9_-]+):\s*(.*?)\s*$/.exec(line);
+      if (!kv) continue;
+      const key = kv[1];
+      const value = stripComment(kv[2]);
+
+      if (key === "directory") {
+        entry.directories = [normalizeDependabotDir(value)];
+      } else if (key === "directories") {
+        entry.directories = readDependabotList(lines, i, end, value).map(normalizeDependabotDir);
+      } else if (key === "schedule") {
+        entry.schedule = readDependabotMap(lines, i, end);
+      } else if (key === "open-pull-requests-limit") {
+        entry.openPullRequestsLimit = Number(unquote(value));
+      } else if (key === "labels") {
+        entry.labels = readDependabotList(lines, i, end, value);
+      } else if (key === "commit-message") {
+        entry.commitMessage = readDependabotMap(lines, i, end);
+      } else if (key === "cooldown") {
+        entry.cooldown = readDependabotMap(lines, i, end);
+      } else if (key === "groups") {
+        entry.groups = readDependabotGroups(lines, i, end);
       }
     }
-    return { ecosystem, directories, start: e.start, end, indent: e.indent, lines };
+    return entry;
   });
 }
 
@@ -297,10 +384,6 @@ export function dependabotIgnoreNames(text) {
  * (every update is ignored). Same reader and loud failures as {@link dependabotIgnoreNames}.
  */
 export function dependabotIgnoreEntries(text, { ecosystem = "npm", directory = "/" } = {}) {
-  const indentOf = (line) => line.length - line.trimStart().length;
-  const isContent = (line) => line.trim() !== "" && !line.trim().startsWith("#");
-  const unquote = (value) => value.trim().replace(/^(["'])(.*)\1$/, "$2");
-
   const targetDir = normalizeDependabotDir(directory);
   const entry = dependabotUpdateEntries(text).find(
     (e) => e.ecosystem === ecosystem && e.directories.includes(targetDir),

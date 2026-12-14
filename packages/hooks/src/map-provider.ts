@@ -6,8 +6,8 @@
  *
  * - **Tiles: OpenFreeMap** (`tiles.openfreemap.org`), vector tiles built from
  *   OpenStreetMap, no limits on views or requests, commercial use allowed, a
- *   dark style that sits on Signet's near-black. Rendered with MapLibre GL JS,
- *   re-inked at load by `readable-dark-style.ts` so buildings, roads and
+ *   dark style that sits on the app's near-black. Rendered with MapLibre GL
+ *   JS, re-inked at load by `readable-dark-style.ts` so buildings, roads and
  *   place names read (the stock dark style hides them).
  * - **Search: Photon** (`photon.komoot.io`), OpenStreetMap search made for
  *   search-as-you-type. Nominatim, the other free one, forbids autocomplete.
@@ -17,7 +17,10 @@
  * here: a MapTiler or Mapbox style URL and its geocoder (both have free tiers
  * far above this volume, and need a key in Infisical). The re-inking in
  * `readable-dark-style.ts` is keyed to OpenFreeMap's layer ids, so a new
- * style needs its own pass there (or drop the transform in zone-map.tsx).
+ * style needs its own pass there (or drop the transform in each `zone-map.tsx`).
+ *
+ * Moved out of today's `apps/web/lib/maps` (#7713): today's map editor and
+ * the new Settings' (`apps/web/frapp/settings/zone-map.tsx`) both read it.
  */
 
 export const MAP_STYLE_URL = "https://tiles.openfreemap.org/styles/dark";

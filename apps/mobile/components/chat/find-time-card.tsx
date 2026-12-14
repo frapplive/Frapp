@@ -8,6 +8,7 @@ import {
   FIND_TIME_ACTION_TYPE,
   FIND_TIME_ANSWER_LABELS,
   FIND_TIME_ANSWERS,
+  FIND_TIME_LINK_FAILED_TITLE,
   SCHEDULE_FIND_TIME_LABEL,
   VIEW_SCHEDULED_EVENT_LABEL,
   canAnswerFindTime,
@@ -19,6 +20,7 @@ import {
   findTimeFooter,
   findTimeLeadLine,
   findTimeNamesLine,
+  findTimeNotLinkedLine,
   findTimeOptionLabel,
   findTimeAnswerSpoken,
   findTimeZoneLine,
@@ -113,8 +115,6 @@ interface Scheduling {
   optionId: string;
   template: NewEventDraft;
 }
-
-const LINK_FAILED_TITLE = "Couldn't link the event";
 
 export function FindTimeCard(props: FindTimeCardProps) {
   const {
@@ -229,14 +229,14 @@ export function FindTimeCard(props: FindTimeCardProps) {
       // Made, but the answer that carried its id was lost: the card can't
       // point at it, so say where it is.
       Alert.alert(
-        LINK_FAILED_TITLE,
-        `${outcome.name} is on the calendar, but Find a time couldn't link to it.`,
+        FIND_TIME_LINK_FAILED_TITLE,
+        findTimeNotLinkedLine(outcome.name),
       );
       return;
     }
     onSchedule(message.id, optionId, outcome.id).catch((error: unknown) => {
       Alert.alert(
-        LINK_FAILED_TITLE,
+        FIND_TIME_LINK_FAILED_TITLE,
         error instanceof Error && error.message
           ? error.message
           : "Try again in a moment.",

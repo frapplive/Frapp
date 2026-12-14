@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import type { BlockState } from "./blocks";
+import { CLOSE_FIND_TIME_CONFIRM_TITLE } from "./find-times";
+import { CLOSE_FORM_LABEL } from "./forms";
 import {
+  closableCardKind,
   MESSAGE_MENU_ROW_LABELS,
   messageMenuInputFor,
   messageMenuRows,
@@ -10,7 +13,8 @@ import {
   type MessageMenuRowsInput,
 } from "./message-menu";
 import { CLOSE_POLL_LABEL } from "./polls";
-import { normalizeRow, type RawChatMessage } from "./types";
+import { CLOSE_SIGNUP_LABEL } from "./signups";
+import { normalizeRow, type ChatMessage, type RawChatMessage } from "./types";
 
 const NONE: MessageMenuRowsInput = {
   own: false,
@@ -361,5 +365,121 @@ describe("messageMenuInputFor", () => {
       context(),
     );
     expect(actions.canOpen).toBe(false);
+  });
+});
+
+describe("closing a sign-up, a form or a Find a time early (#7590)", () => {
+  it("puts Close in the poll's place among the rare rows, in today's words", () => {
+    for (const [kind, id, label] of [
+      ["signup", "closeSignup", CLOSE_SIGNUP_LABEL],
+      ["form", "closeForm", CLOSE_FORM_LABEL],
+      ["find_time", "closeFindTime", "Close Find a time"],
+    ] as const) {
+      const rows = messageMenuRows({
+        ...everything(false),
+        canClosePoll: false,
+        closeCard: kind,
+      });
+      expect(rows.rare[0]).toBe(id);
+      expect(MESSAGE_MENU_ROW_LABELS[id]).toBe(label);
+    }
+    expect(CLOSE_SIGNUP_LABEL).toBe("Close sign-ups");
+    expect(CLOSE_FORM_LABEL).toBe("Close form");
+    // The menu row names the card its question names.
+    expect(CLOSE_FIND_TIME_CONFIRM_TITLE).toBe("Close Find a time?");
+  });
+
+  it("draws no Close row without a closable card", () => {
+    const rows = messageMenuRows({ ...everything(false), closeCard: null });
+    expect(rows.rare).not.toContain("closeSignup");
+    expect(rows.rare).not.toContain("closeForm");
+    expect(rows.rare).not.toContain("closeFindTime");
+  });
+});
+
+describe("closableCardKind (#7590)", () => {
+  const NOW = Date.parse("2026-12-01T12:00:00.000Z");
+  const payloads = {
+    signup: { title: "Rides", slots: [{ id: "s1", label: "Car 1" }] },
+    form: {
+      title: "Dues survey",
+      questions: [{ id: "q1", type: "short_answer", title: "Name?" }],
+    },
+    find_time: {
+      title: "Formal planning",
+      duration_minutes: 60,
+      options: [{ id: "a", starts_at: "2026-12-03T03:00:00.000Z" }],
+    },
+    poll: { question: "Pizza?", options: [{ id: "o1", label: "Yes" }] },
+  } as const;
+  const card = (
+    kind: keyof typeof payloads,
+    extra: Record<string, unknown> = {},
+    row: Partial<ChatMessage> = {},
+  ): ChatMessage =>
+    ({
+      id: `m-${kind}`,
+      channel_id: "c1",
+      sender_id: "poster",
+      kind,
+      _status: "confirmed",
+      is_deleted: false,
+      payload: { ...payloads[kind], ...extra },
+      actions: [],
+      ...row,
+    }) as unknown as ChatMessage;
+
+  it("offers its poster Close on each open card", () => {
+    expect(closableCardKind(card("signup"), "poster", NOW, false)).toBe(
+      "signup",
+    );
+    expect(closableCardKind(card("form"), "poster", NOW, false)).toBe("form");
+    expect(closableCardKind(card("find_time"), "poster", NOW, false)).toBe(
+      "find_time",
+    );
+  });
+
+  it("offers it to a channels:manage holder on someone else's card, never to another member", () => {
+    expect(closableCardKind(card("signup"), "officer", NOW, true)).toBe(
+      "signup",
+    );
+    expect(closableCardKind(card("signup"), "member", NOW, false)).toBeNull();
+    expect(closableCardKind(card("signup"), null, NOW, true)).toBeNull();
+  });
+
+  it("offers nothing on a closed, sending or deleted card, or a poll", () => {
+    expect(
+      closableCardKind(
+        card("form", { closed_at: "2026-12-01T00:00:00.000Z" }),
+        "poster",
+        NOW,
+        false,
+      ),
+    ).toBeNull();
+    expect(
+      closableCardKind(
+        card("find_time", { closes_at: "2026-12-01T11:00:00.000Z" }),
+        "poster",
+        NOW,
+        false,
+      ),
+    ).toBeNull();
+    expect(
+      closableCardKind(
+        card("signup", {}, { _status: "pending" }),
+        "poster",
+        NOW,
+        false,
+      ),
+    ).toBeNull();
+    expect(
+      closableCardKind(
+        card("signup", {}, { is_deleted: true }),
+        "poster",
+        NOW,
+        false,
+      ),
+    ).toBeNull();
+    expect(closableCardKind(card("poll"), "poster", NOW, false)).toBeNull();
   });
 });

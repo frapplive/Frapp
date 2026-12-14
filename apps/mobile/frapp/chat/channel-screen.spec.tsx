@@ -486,7 +486,7 @@ import {
   HIDE_CONVERSATION_LABEL,
   hideConversationConfirmTitle,
 } from "@repo/hooks/hide-conversation";
-import { errorCopy } from "@repo/hooks/error-copy";
+import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
   MESSAGE_REMINDER_PRESETS,
   reminderSetDescription,
@@ -510,6 +510,12 @@ import {
   stageMinutes,
   takeStagedMinutes,
 } from "@repo/chat-core/staged-minutes";
+import {
+  CLOSE_SIGNUP_CONFIRM_BODY,
+  CLOSE_SIGNUP_CONFIRM_LABEL,
+  CLOSE_SIGNUP_CONFIRM_TITLE,
+  CLOSE_SIGNUP_LABEL,
+} from "@repo/chat-core/signups";
 import { chatMessagesKey } from "@repo/chat-core/types";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
@@ -1522,6 +1528,89 @@ describe("a channel on the phone", () => {
       expect(screenText(tree!)).toContain(DELETE_MESSAGE_CONFIRM_TITLE);
       await press(DELETE_MESSAGE_CONFIRM_LABEL);
       expect(state.chat.remove).toHaveBeenCalledWith("m3");
+    });
+
+    describe("Close sign-ups, Close form and Close Find a time (#7590)", () => {
+      const withSignup = (sender: string) =>
+        (state.chat.messages as ChatMessage[]).push(
+          message(sender, "Car wash", "2026-12-04T18:06:00Z", {
+            kind: "signup",
+            payload: {
+              title: "Car wash",
+              slots: [{ id: "s1", label: "Friday", capacity: 2 }],
+            },
+            actions: [],
+          } as Partial<ChatMessage>),
+        );
+      // A card's press-and-hold is the card's own (`kit.openActions`).
+      const holdCard = async () => {
+        const card = (state.chat.messages as ChatMessage[]).at(-1)!;
+        const kit = state.cardKits[state.cardKits.length - 1]!;
+        await act(async () =>
+          (kit.openActions as (message: ChatMessage) => void)(card),
+        );
+      };
+
+      it("gives the poster Close sign-ups, which asks in today's words, then closes", async () => {
+        state.chat.closeCard = vi.fn(async () => undefined);
+        withSignup("u2");
+        await draw();
+        await holdCard();
+        expect(rows()).toContain(CLOSE_SIGNUP_LABEL);
+        await press(CLOSE_SIGNUP_LABEL);
+        expect(state.chat.closeCard).not.toHaveBeenCalled();
+        expect(screenText(tree!)).toContain(CLOSE_SIGNUP_CONFIRM_TITLE);
+        expect(screenText(tree!)).toContain(CLOSE_SIGNUP_CONFIRM_BODY);
+        await press(CLOSE_SIGNUP_CONFIRM_LABEL);
+        const card = (state.chat.messages as ChatMessage[]).at(-1)!;
+        expect(state.chat.closeCard).toHaveBeenCalledWith(card.id, "signup");
+      });
+
+      it("says why a close was refused", async () => {
+        state.chat.closeCard = vi.fn(async () => {
+          throw new MemberFacingError("This sign-up is already closed.");
+        });
+        withSignup("u2");
+        await draw();
+        await holdCard();
+        await press(CLOSE_SIGNUP_LABEL);
+        await press(CLOSE_SIGNUP_CONFIRM_LABEL);
+        expect(state.toasts).toEqual([
+          "Couldn't close sign-ups. This sign-up is already closed.",
+        ]);
+      });
+
+      it("is a manager's on someone else's card, never another member's", async () => {
+        state.chat.closeCard = vi.fn(async () => undefined);
+        withSignup("u1");
+        await draw();
+        await holdCard();
+        expect(rows()).not.toContain(CLOSE_SIGNUP_LABEL);
+        act(() => tree?.unmount());
+
+        state.permissions = ["channels:manage"];
+        await draw();
+        await holdCard();
+        expect(rows()).toContain(CLOSE_SIGNUP_LABEL);
+      });
+
+      it("offers none in an archived conversation", async () => {
+        state.chat.closeCard = vi.fn(async () => undefined);
+        state.channels = [
+          {
+            id: "ch1",
+            name: "Trip",
+            type: "GROUP_DM",
+            can_post: false,
+            member_ids: ["u1"],
+            archived_at: "2026-11-17T00:00:00.000Z",
+          },
+        ];
+        withSignup("u2");
+        await draw();
+        await holdCard();
+        expect(rows()).not.toContain(CLOSE_SIGNUP_LABEL);
+      });
     });
 
     it("reacts from the quick row, and from the picker", async () => {

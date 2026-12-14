@@ -211,6 +211,7 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
     act: vi.fn(async () => undefined),
     memberCount: null,
     closePoll: vi.fn(() => Promise.resolve()),
+    closeCard: vi.fn(() => Promise.resolve()),
     forward: vi.fn(),
     ...overrides,
   };

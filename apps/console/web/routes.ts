@@ -424,12 +424,17 @@ export const SPEED_ENVS = ["staging", "production"] as const;
 export type SpeedEnv = (typeof SPEED_ENVS)[number];
 export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "web";
 export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
+/** The spans the API's own record is read over (#7512): the last 24 hours by default, or the last 7 days. */
+export const SPEED_RANGES = ["24h", "7d"] as const;
+export type SpeedRange = (typeof SPEED_RANGES)[number];
+export const speedRange = (asked: string | null): SpeedRange => SPEED_RANGES.find((range) => range === asked) ?? "24h";
 
 /** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
-export function speedHref(source: SpeedSource, env: SpeedEnv = "staging"): string {
+export function speedHref(source: SpeedSource, env: SpeedEnv = "staging", range: SpeedRange = "24h"): string {
   const query = new URLSearchParams();
   if (source !== "web") query.set("source", source);
   if (source !== "console" && env !== "staging") query.set("env", env);
+  if (source === "api" && range !== "24h") query.set("range", range);
   const search = query.toString();
   return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;
 }
@@ -466,6 +471,28 @@ export interface SpeedBars {
   bars: readonly SpeedBar[];
 }
 
+/**
+ * The API's own record of every request (#7512), on Speed › API: what the recorder inside the API counted, exactly. Every
+ * word and number is the server's.
+ */
+export interface ApiRecordView {
+  title: string;
+  /** What it counts, in the glossary's words. */
+  note: string;
+  /** Last 24 hours and Last 7 days. */
+  ranges: readonly SwitchChoice[];
+  /** Requests, failed, cold starts, last report. */
+  stats: readonly { label: string; value: string }[];
+  /** Why there is nothing to draw, when there is nothing. */
+  empty: string | null;
+  /** Where the time went, per request, for the routes that took the most: one segment a part, in `legend`'s order. */
+  split: { title: string; note: string; legend: readonly string[]; bars: readonly (SpeedBar & { parts: readonly number[] })[] };
+  /** The routes, most of the API's time first; each cell already in words. */
+  routes: { title: string; note: string; columns: readonly string[]; rows: readonly { key: string; route: string; href: string | null; cells: readonly string[]; hot: boolean }[] };
+  /** Who called: each app and version, with calls from hidden tabs flagged. */
+  callers: { title: string; note: string; columns: readonly string[]; rows: readonly { key: string; cells: readonly string[]; flag: string | null }[] };
+}
+
 /** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
 export interface SpeedData {
   sources: readonly SwitchChoice[];
@@ -497,6 +524,8 @@ export interface SpeedData {
    * 5% behind it, a full load, a first open and a repeat open apart. Only for the console's own pages; null otherwise.
    */
   opens: (SpeedBars & { empty: string | null }) | null;
+  /** The API's own record (#7512), first on Speed › API; null for the other sources. */
+  recorded: ApiRecordView | null;
 }
 
 /**
@@ -512,8 +541,10 @@ export const OPENS_PATH = "/speed/opens";
 export function speedRead(search: URLSearchParams): Read {
   const source = speedSource(search.get("source"));
   const env = speedEnv(search.get("env"));
-  const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams({ source, env });
-  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, facts: ["health"] };
+  const range = speedRange(search.get("range"));
+  const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams(source === "api" ? { source, env, range } : { source, env });
+  const key = ["health", "speed", source, source === "console" ? "" : env];
+  return { key: source === "api" ? [...key, range] : key, url: `${SPEED_PATH}.json?${query}`, facts: ["health"] };
 }
 
 /** What an error's row ends with: the issue that holds it, the press that files it, or why it cannot be filed from here. */
