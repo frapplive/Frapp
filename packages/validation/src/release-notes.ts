@@ -128,6 +128,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Channels have their own menu: right-click or press and hold one to mute it for a while, see its details or, for officers, edit it right there.",
       "Starting a chapter that's already on Frapp now asks you to join it with a brother's invite instead.",
+      "A prospect who says yes to a bid gets their seat right away, with no second invite email.",
     ],
     web: [
       "Chat messages can carry a video up to 3 minutes, and it plays right in the thread when you tap it.",
