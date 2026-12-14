@@ -622,8 +622,24 @@ export const CLOSE_FIND_TIME_CONFIRM_TITLE = "Close Find a time?";
 export const CLOSE_FIND_TIME_CONFIRM_BODY =
   "No one can answer or change their answers after it closes, and it can't be reopened. You can still schedule a time.";
 export const CLOSE_FIND_TIME_CONFIRM_LABEL = "Close";
+/**
+ * Close's row in a message's menu (#7590): the card's name goes with it
+ * there, since the menu has no card around it, as Close poll and Close
+ * sign-ups carry theirs. The question it asks is the card's own.
+ */
+export const CLOSE_FIND_TIME_MENU_LABEL = "Close Find a time";
 export const SCHEDULE_FIND_TIME_LABEL = "Schedule";
 export const VIEW_SCHEDULED_EVENT_LABEL = "View event";
+/** Schedule's name for a screen reader: "Schedule Thursday, December 4 · …". */
+export function scheduleFindTimeSpoken(optionLabel: string): string {
+  return `${SCHEDULE_FIND_TIME_LABEL} ${optionLabel}`;
+}
+
+/** What a failed link says, after the event was made: today's words. */
+export const FIND_TIME_LINK_FAILED_TITLE = "Couldn't link the event";
+export function findTimeNotLinkedLine(name: string): string {
+  return `${name} is on the calendar, but Find a time couldn't link to it.`;
+}
 
 /**
  * Whether the viewer is offered Schedule on the card's times: they organize

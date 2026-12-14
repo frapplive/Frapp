@@ -338,6 +338,112 @@ export function formCardAction(
 }
 
 /**
+ * Which of a form's two surfaces a card opened: the form to answer, or (its
+ * creator's) Responses (#3926 step 4). Both apps' new forms open one at a
+ * time from the card: web's pane beside the conversation, the phone's
+ * pushed screen (#7590).
+ */
+export type FormPageView = "fill" | "responses";
+
+/**
+ * What a form card offers the viewer, the same on both apps (#7590):
+ *
+ * - `fill`: everyone's one button, Open while their answers load, then Fill
+ *   out or Edit your answers, and on a closed form View or View your
+ *   answers ({@link formCardAction}). `done` once they have answered.
+ *   `unmet` says why it can't be pressed yet: a card still sending, or one
+ *   in a conversation that takes no answers (an archived one, #5388) that
+ *   the viewer has nothing in to read.
+ * - `responses`: the creator's Responses, `null` for anyone else
+ *   (`isFormCreator`: only the poster, as the API decides).
+ */
+export function formCardButtons(input: {
+  /** {@link formAnsweredState} of the viewer's own read. */
+  answered: boolean | undefined;
+  closed: boolean;
+  /** The card is on the server (not still sending). */
+  confirmed: boolean;
+  /** The conversation takes answers: not archived, not the audit log. */
+  takesAnswers: boolean;
+  /** The viewer posted it. */
+  creator: boolean;
+}): {
+  fill: { label: string; done: boolean; unmet: string | null };
+  responses: { label: string; unmet: string | null } | null;
+} {
+  const action = formCardAction(input.answered, input.closed);
+  const sending = input.confirmed ? null : FORM_PAGE_WORDS.notPostedYet;
+  // A closed form's View, and the viewer's own answers, still open to be
+  // read where nothing may be answered.
+  const refused =
+    !input.takesAnswers && !input.closed && !action.done
+      ? FORM_PAGE_WORDS.cantAnswerHere
+      : null;
+  return {
+    fill: { ...action, unmet: sending ?? refused },
+    responses: input.creator
+      ? { label: FORM_PAGE_WORDS.responses, unmet: sending }
+      : null,
+  };
+}
+
+/**
+ * Whether a form's row can still be answered or read: a form, not deleted,
+ * and one this client can draw. Its open surface leaves when it isn't.
+ */
+export function formPageLive(
+  message: Pick<ChatMessage, "kind" | "is_deleted" | "payload"> | null,
+): boolean {
+  return (
+    !!message &&
+    message.kind === "form" &&
+    !message.is_deleted &&
+    readFormPayload(message as ChatMessage) !== null
+  );
+}
+
+/**
+ * The words of a form's surfaces, the same on web and the phone (#7590),
+ * carried over from today's form page (`form-fill-dialog.tsx`,
+ * `form-fill-page.tsx`). The type line over the title is the card's own
+ * (`MORE_CARD_WORDS.form`).
+ */
+export const FORM_PAGE_WORDS = {
+  /** The creator's button, and the responses surface's title. */
+  responses: "Responses",
+  yourAnswer: "Your answer",
+  choose: "Choose",
+  clearSelection: "Clear selection",
+  /** Spoken after a required question's title, where the eye sees `*`. */
+  required: "(required)",
+  /** Spoken before a question's title. */
+  question: (index: number) => `Question ${index + 1}`,
+  loadingAnswers: "Loading your answers",
+  loadFailed: "Couldn't load your answers",
+  sendFailed: "Couldn't send your answers",
+  send: "Send",
+  update: "Update answers",
+  /** The toast once the answers are in. */
+  sent: "Answers sent",
+  updated: "Answers updated",
+  /** Why the card's buttons wait. */
+  notPostedYet: "Opens once the form has posted",
+  cantAnswerHere: "This conversation doesn't take answers",
+  /** The form went away while it was open. */
+  gone: "This form isn't here any more.",
+} as const;
+
+/** The form's commit: Send, or Update answers once the viewer has sent some. */
+export function formSendLabel(answered: boolean): string {
+  return answered ? FORM_PAGE_WORDS.update : FORM_PAGE_WORDS.send;
+}
+
+/** The toast once a send lands: Answers sent, or Answers updated. */
+export function formSentLine(answeredBefore: boolean): string {
+  return answeredBefore ? FORM_PAGE_WORDS.updated : FORM_PAGE_WORDS.sent;
+}
+
+/**
  * What's wrong with a member's answers, by question id, in a member's words:
  * a blank required question, or an answer longer than its question takes.
  * Empty when the form can be sent. The same rules the API holds the answers

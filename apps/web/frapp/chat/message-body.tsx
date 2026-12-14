@@ -195,7 +195,22 @@ export const MessageBody = memo(function MessageBody({
             </a>
           );
         },
-        mark: ({ className, children }) => {
+        mark: ({ className, children, ...rest }) => {
+          const attributes = rest as Record<string, unknown>;
+          // A saved role pick's chip (#7614): its role's colour when it
+          // paints one, and never a press, since a role isn't a person.
+          if (attributes["data-role"] !== undefined) {
+            const tint = attributes["data-role-color"];
+            return (
+              <mark
+                className={className}
+                data-role="true"
+                style={typeof tint === "string" ? { color: tint } : undefined}
+              >
+                {children}
+              </mark>
+            );
+          }
           const open =
             onChip && className === MENTION_CLASS
               ? onChip(textOf(children))

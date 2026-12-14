@@ -56,7 +56,9 @@ describe("mentionTargets", () => {
   ];
 
   it("names the chapter's roles, so a spaced role name is read whole", () => {
-    const targets = mentionTargets(members, [{ name: "New Member" }]);
+    const targets = mentionTargets(members, [
+      { role_id: "r1", name: "New Member" },
+    ]);
     expect(targets.roleNames).toEqual(["New Member"]);
     const chips = mentionChipFilter(["u1"], targets);
     expect(chips("New Member")).toBe(true);

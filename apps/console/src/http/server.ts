@@ -51,7 +51,7 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, OPENS_PATH, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, READS_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, ROADMAP_PATH, SETTINGS_PATH, STUCK_HREF, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRange, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type RoadmapAnswer, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, egressLine, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { egressDays, type EgressMeter } from "../db-egress.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
@@ -101,6 +101,8 @@ import { MANIFEST_PATH, MARK_512_PATH, MARK_MASKABLE_PATH, webManifest } from ".
 import { createOpens, parseOpens, type Opens } from "../opens.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
+import { BadReport, INGEST_API_SPEED, MAX_REPORT_BYTES, parseReport, RUNTIME_ACCOUNTS, storeReport } from "../api-speed.js";
+import { googleIdentity, type IdentityCheck } from "../google-identity.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
 
 export interface AppOptions {
@@ -156,6 +158,8 @@ export interface AppOptions {
   timings?: Timings;
   /** What browsers measured opening each page (opens.ts, #7665); made here when not given. */
   opens?: Opens;
+  /** Checks the Google identity token on the API's speed reports (#7512); made from `fetchImpl` for the console's own address when not given. */
+  identity?: IdentityCheck;
   /** The official Claude CLI on the machine (claude-cli.ts, #7467 step 0); made from the machine's environment when not given. */
   cli?: Cli;
   /** The longest a read is kept (fact-cache.ts), unless something it shows is announced as changed first. A test that writes the database behind the console's back sets 0, which keeps none. */
@@ -382,6 +386,7 @@ export function createApp(options: AppOptions) {
   };
   const callbackUrl = `${config.publicUrl}/auth/callback`;
   // `live` is made below, and is there by the time a read lands.
+  const identity = options.identity ?? googleIdentity(new URL(config.publicUrl).origin, fetchImpl, now);
   const github = options.github ?? createGithub({ fetchImpl, now, loaded: () => announce(live, ["health"]) });
   const startedAt = now();
   const font = options.font ?? null;
@@ -637,6 +642,56 @@ export function createApp(options: AppOptions) {
     return plain(taken ? 202 : 200);
   }
 
+  /**
+   * The API's speed report (#7512, api-speed.ts): let in by a Google identity token for the API's own runtime account in
+   * the environment the report names, under the same bounds as a hook's body (`signedDelivery`): a stated length over the
+   * cap, no read, and only a few read at one moment. The log names the environment and the counts, never the token.
+   */
+  let reportsBeingRead = 0;
+  async function ingestApiSpeed(request: IncomingMessage, response: ServerResponse) {
+    const plain = (status: number, headers: Record<string, string> = {}) => send(response, status, "", headers, "text/plain");
+    if (request.method !== "POST") return plain(405, { Allow: "POST", Connection: "close" });
+    const token = /^Bearer ([A-Za-z0-9_.-]+)$/.exec(request.headers.authorization ?? "")?.[1];
+    if (!token) return plain(401, { Connection: "close" });
+    if (Number(request.headers["content-length"] ?? 0) > MAX_REPORT_BYTES) return plain(413, { Connection: "close" });
+    if (!(request.headers["content-type"] ?? "").startsWith("application/json")) return plain(415, { Connection: "close" });
+    const checked = await identity(token);
+    if ("refused" in checked) {
+      log(JSON.stringify({ event: "api_speed_refused", reason: checked.refused }));
+      return plain(401, { Connection: "close" });
+    }
+    // Only the API's runtime accounts get as far as a read slot and the body; which environment it may write is checked
+    // once the report names one.
+    if (!Object.values(RUNTIME_ACCOUNTS).includes(checked.identity.email)) {
+      log(JSON.stringify({ event: "api_speed_refused", reason: "another account" }));
+      return plain(403, { Connection: "close" });
+    }
+    if (reportsBeingRead >= HOOKS_AT_ONCE) return plain(503, { Connection: "close" });
+    let body: Buffer;
+    reportsBeingRead += 1;
+    try {
+      body = await readBody(request, MAX_REPORT_BYTES);
+    } finally {
+      reportsBeingRead -= 1;
+    }
+    let report;
+    try {
+      report = parseReport(JSON.parse(body.toString("utf8")), now());
+    } catch (error) {
+      const reason = error instanceof BadReport ? error.message : "not JSON";
+      log(JSON.stringify({ event: "api_speed_refused", reason }));
+      return plain(400);
+    }
+    // The account must be the one that runs the API in the environment the report names: staging cannot write production's.
+    if (checked.identity.email !== RUNTIME_ACCOUNTS[report.env]) {
+      log(JSON.stringify({ event: "api_speed_refused", reason: "another account", env: report.env }));
+      return plain(403);
+    }
+    const { added, repeated } = await storeReport(db, report);
+    log(JSON.stringify({ event: "api_speed_report", env: report.env, revision: report.revision.slice(0, 100), added, repeated, skipped: report.skipped }));
+    return plain(204);
+  }
+
   const githubState = (): GithubState => options.githubState?.() ?? (options.copy?.() ? "connected" : options.copyBlocked?.() ? "blocked" : "not_configured");
 
   /**
@@ -742,6 +797,7 @@ export function createApp(options: AppOptions) {
     if (await door.open(request, response, path)) return;
     if (path === "/hooks/github") return hook(request, response);
     if (path === "/hooks/sentry") return sentryHook(request, response);
+    if (path === INGEST_API_SPEED) return ingestApiSpeed(request, response);
     const asset = ASSETS[path];
     if (asset && reading) {
       const headers = { ETag: asset.etag, "Cache-Control": "no-cache" };
@@ -910,7 +966,7 @@ export function createApp(options: AppOptions) {
       return keptJson(request, response, read, String(person.owner), async () =>
         source === "console"
           ? consoleSpeed(timings.read(), opens.read())
-          : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner)), by(read));
+          : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner), speedRange(url.searchParams.get("range"))), by(read));
     }
     if (path === `${ERRORS_PATH}.json`) {
       const read = errorsRead(url.searchParams);

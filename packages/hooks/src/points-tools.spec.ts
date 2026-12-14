@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pointsCountOf } from "@repo/validation";
+import { circleToPolygon, pointsCountOf } from "@repo/validation";
 import { pointWordsOf } from "./use-point-words";
 import {
   ADJUST_WORDS,
@@ -17,12 +17,18 @@ import {
   reviewedEntries,
   reviewedEntryMeta,
   serviceMemberOptions,
+  newStudyZoneDraft,
   studyZoneChange,
+  studyZoneEditorChange,
+  studyZoneEditorDraftOf,
   studyZoneDraftOf,
   studyZoneLine,
   studyZoneOutlineAddress,
   studyZoneUnit,
   studyZones,
+  zoneDraftHint,
+  zoneRadiusFeet,
+  zoneRadiusFromFeet,
 } from "./points-tools";
 
 const POINTS = { point: "point", points: "points" };
@@ -301,10 +307,109 @@ describe("study zones", () => {
     });
   });
 
-  it("opens today's map editor for an outline", () => {
+  it("opens the new Settings' map editor on a zone, or a new one", () => {
     expect(studyZoneOutlineAddress("z1")).toBe(
-      "/settings?tab=geofences&page=study-zones&setting=study-zones&zone=z1",
+      "/settings/chapter/points?tab=study&view=study-zones&item=z1",
     );
-    expect(studyZoneOutlineAddress(null)).toMatch(/&zone=new$/);
+    expect(studyZoneOutlineAddress(null)).toBe(
+      "/settings/chapter/points?tab=study&view=study-zones&item=new",
+    );
+  });
+});
+
+describe("the study zone map editor", () => {
+  const circle = { lat: 42.7298, lng: -73.6826, radius_m: 75 };
+  const [zone] = studyZones([
+    {
+      id: "z1",
+      name: "Main library",
+      is_active: true,
+      points_per_interval: 1,
+      minutes_per_point: 60,
+      min_session_minutes: 15,
+      pause_grace_minutes: 5,
+      circle,
+      coordinates: circleToPolygon(circle),
+    },
+  ]);
+
+  it("reopens a zone drawn as a circle on its circle", () => {
+    expect(studyZoneEditorDraftOf(zone!).shape).toMatchObject({
+      mode: "circle",
+      center: { lat: circle.lat, lng: circle.lng },
+      radius_m: 75,
+    });
+  });
+
+  it("creates a new zone with everything, once a place is drawn", () => {
+    const blank = newStudyZoneDraft();
+    expect(studyZoneEditorChange({ ...blank, name: "Hall" }, null)).toEqual({
+      ok: false,
+      unmet: "Search for the place or click the map to drop the pin.",
+    });
+    const drawn = {
+      ...blank,
+      name: " Hall ",
+      shape: { ...blank.shape, center: { lat: 1, lng: 2 } },
+    };
+    expect(studyZoneEditorChange(drawn, null)).toEqual({
+      ok: true,
+      body: {
+        name: "Hall",
+        is_active: true,
+        points_per_interval: 1,
+        minutes_per_point: 30,
+        min_session_minutes: 15,
+        pause_grace_minutes: 5,
+        circle: { lat: 1, lng: 2, radius_m: 75 },
+      },
+    });
+  });
+
+  it("sends a rename without redrawing the shape", () => {
+    const draft = studyZoneEditorDraftOf(zone!);
+    expect(studyZoneEditorChange(draft, zone!)).toEqual({
+      ok: false,
+      unmet: STUDY_ZONES_WORDS.unchanged,
+    });
+    expect(studyZoneEditorChange({ ...draft, name: "Annex" }, zone!)).toEqual({
+      ok: true,
+      body: { name: "Annex" },
+    });
+  });
+
+  it("sends the shape once it moves, and an outline needs three corners", () => {
+    const draft = studyZoneEditorDraftOf(zone!);
+    expect(
+      studyZoneEditorChange(
+        { ...draft, shape: { ...draft.shape, radius_m: 100 } },
+        zone!,
+      ),
+    ).toEqual({
+      ok: true,
+      body: { circle: { lat: circle.lat, lng: circle.lng, radius_m: 100 } },
+    });
+    const outline = {
+      ...draft.shape,
+      mode: "outline" as const,
+      points: [
+        { lat: 1, lng: 1 },
+        { lat: 1, lng: 2 },
+      ],
+    };
+    expect(studyZoneEditorChange({ ...draft, shape: outline }, zone!)).toEqual({
+      ok: false,
+      unmet: "Click at least three corners around the building.",
+    });
+    expect(zoneDraftHint(outline)).toBe(
+      "2 of at least 3 corners. Keep clicking.",
+    );
+  });
+
+  it("reads the radius in feet, kept inside the API's bounds", () => {
+    expect(zoneRadiusFeet(studyZoneEditorDraftOf(zone!).shape)).toBe("246");
+    expect(zoneRadiusFromFeet("328")).toBe(100);
+    expect(zoneRadiusFromFeet("1")).toBe(25);
+    expect(zoneRadiusFromFeet("")).toBeNull();
   });
 });

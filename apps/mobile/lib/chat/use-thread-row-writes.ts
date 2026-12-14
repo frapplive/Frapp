@@ -11,7 +11,7 @@ import {
   scheduleFindTime as scheduleFindTimeAction,
   unreact as unreactAction,
 } from "@repo/chat-core/chat-client";
-import type { MentionPick } from "@repo/validation";
+import type { MentionPick, MentionRolePick } from "@repo/validation";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   closeCardFailure,
@@ -48,6 +48,8 @@ export interface ThreadRowWrites {
     content: string,
     /** Members picked while editing (#3835). */
     mentionPicks?: readonly MentionPick[],
+    /** Roles picked while editing (#7614). */
+    rolePicks?: readonly MentionRolePick[],
   ) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   remove: (messageId: string) => Promise<void>;
@@ -202,6 +204,7 @@ export function useThreadRowWrites({
       messageId: string,
       content: string,
       mentionPicks?: readonly MentionPick[],
+      rolePicks?: readonly MentionRolePick[],
     ) => {
       const failure = "Couldn't edit message. Try again.";
       if (!ctx) throw new MemberFacingError(failure);
@@ -217,6 +220,7 @@ export function useThreadRowWrites({
                 content,
                 threadRootId: targetOf(messageId),
                 mentionPicks,
+                rolePicks,
               },
             ),
           failure,

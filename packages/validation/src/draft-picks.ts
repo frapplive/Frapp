@@ -13,7 +13,10 @@ import {
   mentionPicksIn,
   readMentionPicks,
   readPickEntries,
+  readRolePicks,
+  rolePicksIn,
   type MentionPick,
+  type MentionRolePick,
 } from "./mentions";
 import {
   RECORD_MENTION_KINDS,
@@ -33,6 +36,12 @@ export interface DraftPicks {
   readonly people: readonly MentionPick[];
   /** One per pick, in the order made (`withNewRecordPick`). */
   readonly links: readonly RecordMentionPick[];
+  /**
+   * The roles, tiers and groups picked from the `@` list, by id (#7614):
+   * newest first, one per label (`withRolePick`). Left out by a draft that
+   * picked none, and by a record from before role picks.
+   */
+  readonly roles?: readonly MentionRolePick[];
 }
 
 /** A draft with nothing picked. */
@@ -43,7 +52,11 @@ export const NO_DRAFT_PICKS: DraftPicks = Object.freeze({
 
 /** Whether anything is picked. */
 export function hasDraftPicks(picks: DraftPicks): boolean {
-  return picks.people.length > 0 || picks.links.length > 0;
+  return (
+    picks.people.length > 0 ||
+    picks.links.length > 0 ||
+    (picks.roles?.length ?? 0) > 0
+  );
 }
 
 /**
@@ -63,7 +76,7 @@ const isRecordKind = (kind: unknown): kind is RecordMentionKind =>
  */
 export function draftPicksFrom(value: unknown): DraftPicks {
   if (!value || typeof value !== "object") return NO_DRAFT_PICKS;
-  const { people, links } = value as Record<string, unknown>;
+  const { people, links, roles } = value as Record<string, unknown>;
   // A link of a kind this build doesn't know is left out, as any entry that
   // isn't a pick is: its label then sends as the words written.
   const readLinks: RecordMentionPick[] = (
@@ -78,8 +91,17 @@ export function draftPicksFrom(value: unknown): DraftPicks {
     })
     .slice(-DRAFT_LINK_PICKS_MAX);
   const readPeople = readMentionPicks(people);
-  if (readPeople.length === 0 && readLinks.length === 0) return NO_DRAFT_PICKS;
-  return { people: readPeople, links: readLinks };
+  const readRoles = readRolePicks(roles);
+  if (
+    readPeople.length === 0 &&
+    readLinks.length === 0 &&
+    readRoles.length === 0
+  ) {
+    return NO_DRAFT_PICKS;
+  }
+  return readRoles.length > 0
+    ? { people: readPeople, links: readLinks, roles: readRoles }
+    : { people: readPeople, links: readLinks };
 }
 
 /**
@@ -101,8 +123,11 @@ export function draftPicksIn(body: string, picks: DraftPicks): DraftPicks {
     links.unshift({ kind: pick.kind, id: pick.id, label: pick.label });
   }
   const people = mentionPicksIn(body, picks.people);
-  if (people.length === 0 && links.length === 0) return NO_DRAFT_PICKS;
-  return { people, links };
+  const roles = rolePicksIn(body, picks.roles ?? []);
+  if (people.length === 0 && links.length === 0 && roles.length === 0) {
+    return NO_DRAFT_PICKS;
+  }
+  return roles.length > 0 ? { people, links, roles } : { people, links };
 }
 
 /** A draft as a store answers it: its words and the picks in them. */
@@ -160,7 +185,7 @@ export function withTaskPicks(
   tasks: readonly { task_id: string; label: string }[],
 ): DraftPicks {
   return {
-    people: picks.people,
+    ...picks,
     links: [
       ...picks.links.filter((pick) => pick.kind !== "task"),
       ...tasks.map((pick) => ({

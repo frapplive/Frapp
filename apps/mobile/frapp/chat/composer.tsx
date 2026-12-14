@@ -16,6 +16,14 @@ import {
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
 import { useRecordMentionLabelFor, type AskPostInComposer } from "@repo/hooks";
+import {
+  SCHEDULE_COPY,
+  sendLaterRefusal,
+} from "@repo/hooks/scheduled-message-times";
+import {
+  scheduleFromComposer,
+  type ComposerSendLater,
+} from "@repo/hooks/composer-send-later";
 import { useCleanDictation } from "@repo/hooks/use-ask-dictation";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
@@ -38,6 +46,7 @@ import {
   type AskAccess,
   type DraftPicks,
   type MentionPick,
+  type MentionRolePick,
   type RecordMentionPick,
 } from "@repo/validation";
 import {
@@ -75,6 +84,7 @@ import {
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
+import { SendLaterSheets, type SendLaterStep } from "./send-later";
 import { StagedPhotos } from "./staged-photos";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
@@ -127,6 +137,8 @@ export type ComposerSend = {
   body: string;
   /** The people picked with `@` that the words still name (#3835). */
   mentionPicks: MentionPick[];
+  /** The roles picked with `@` that the words still name (#7614). */
+  rolePicks: MentionRolePick[];
   /** The words as typed, for the draft if the send can't be queued. */
   restoreText: string;
 };
@@ -209,6 +221,20 @@ export type ComposerSend = {
  * (someone to send it to) once Send is pressed without it, and waits
  * `busy`, dimmed with its words still in it, while the conversation starts:
  * web's two, in web's words.
+ *
+ * Send later (R15Messages: "Press and hold the arrow", #4956), where
+ * `sendLater` is given: holding a ready Send, for a new message or a reply,
+ * opens three ready times and a day and time of the member's own
+ * (`send-later.tsx`), as web's clock beside Send does. What can't be
+ * scheduled is held over the box with why (`sendLaterRefusal`). The words
+ * and their picks clear as the request goes and Send waits for the answer;
+ * they come back if it fails while the box is still empty, and a failure
+ * after the composer has gone is a toast with the words
+ * (`scheduleFromComposer`). The photos leave the tray and a reply strip
+ * goes once it is scheduled.
+ *
+ * A role picked from the `@` list is held by its saved id (#7614) and goes
+ * with the send, the edit and a scheduled message as a role pick.
  */
 export function Composer({
   placeholder,
@@ -233,6 +259,7 @@ export function Composer({
   dictation = null,
   ask = null,
   askPost = null,
+  sendLater = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -295,6 +322,7 @@ export function Composer({
     messageId: string,
     text: string,
     mentionPicks: MentionPick[],
+    rolePicks: MentionRolePick[],
   ) => Promise<void>;
   /** The mic, where the screen offers it (#7628); without it, no mic. */
   dictation?: ComposerDictation | null;
@@ -302,6 +330,8 @@ export function Composer({
   ask?: ComposerAsk | null;
   /** The answer waiting in the strip, with `target` "ask". */
   askPost?: AskPostInComposer | null;
+  /** Send later, where the member may schedule here. */
+  sendLater?: ComposerSendLater | null;
 }) {
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
@@ -318,6 +348,17 @@ export function Composer({
   // message a forward failed for doesn't inherit the forward's line.
   const targetKey = target ? composerTargetKey(target) : null;
   const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
+  // A Send later on its way: Send and the plus wait for its answer, so the
+  // photos it took can't go twice.
+  const [scheduleOut, setScheduleOut] = useState(false);
+  // Whether this composer is still on screen when a schedule answers.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const heldLine = held && held.of === (targetKey ?? "") ? held.line : null;
   // What a press on a grey Send said; drawn only while it is still why.
   const [said, setSaid] = useState<string | null>(null);
@@ -364,6 +405,12 @@ export function Composer({
   }
   const editNow = editing && edit?.of === editingId ? edit : null;
   const text = editing ? (editNow?.text ?? "") : draft;
+  // The draft as it is now, for a schedule's answer to read: the member may
+  // have written again while it was out.
+  const draftNow = useRef(draft);
+  useEffect(() => {
+    draftNow.current = draft;
+  }, [draft]);
   const write = (body: string) => {
     setHeld(null);
     setSaid(null);
@@ -453,7 +500,7 @@ export function Composer({
     hold,
     needs,
     needsSaid,
-    canSend,
+    canSend: canSend && !scheduleOut,
     busy,
     sending: answer && askPost?.posting ? "post" : sending,
     asking:
@@ -534,7 +581,7 @@ export function Composer({
       }
       setHeld(null);
       setSending("edit");
-      void onSaveEdit(id, body, list.picksFor(shown))
+      void onSaveEdit(id, body, list.picksFor(shown), list.rolePicksFor(shown))
         .then(() => {
           list.clearPicks();
           if (waitingId.current === of) onCancelTarget?.();
@@ -660,9 +707,90 @@ export function Composer({
     onSend({
       body: list.bodyFor(shown),
       mentionPicks: list.picksFor(shown),
+      rolePicks: list.rolePicksFor(shown),
       restoreText: shown,
     });
     list.clearPicks();
+  };
+
+  // Send later, for a new message or a reply once there is something to
+  // send: never an edit, a forward, minutes or an answer to post.
+  const laterShown =
+    sendLater !== null &&
+    !dictating &&
+    model.send.state === "ready" &&
+    (target === null || target.kind === "reply");
+  const [later, setLater] = useState<SendLaterStep>(null);
+  // Its sheets go with it (the box was sent or emptied meanwhile), except
+  // the day and time while a schedule from it is out.
+  const scheduling = useRef(false);
+  if (!laterShown && later === "times") setLater(null);
+  const scheduleAt = (at: Date): Promise<void> => {
+    if (!sendLater) return Promise.resolve();
+    const of = targetKey ?? "";
+    const shown = text.trim();
+    const photosSent = staged;
+    const replyToId = target?.kind === "reply" ? target.messageId : null;
+    // The picks in the words, put back with them if it fails (#6844).
+    const picks = list.heldPicks();
+    return scheduleFromComposer({
+      sendLater,
+      inFlight: scheduling,
+      hold: setScheduleOut,
+      refusal: sendLaterRefusal({
+        text: shown,
+        files: staged.length,
+        uploading: staged.some(
+          (photo) => photo.status === "uploading" || !photo.attachment,
+        ),
+        failedUpload: staged.some((photo) => photo.status === "failed"),
+        // The phone's box runs no commands.
+        command: false,
+        // A question for Frapp is never posted (#4713); while it isn't
+        // known whether this member has Ask, it is held the same way.
+        asksFrapp:
+          ask !== null &&
+          ask.access !== "no" &&
+          askMentionQuestion(shown, askNames) !== null,
+        offline: sendLater.offline,
+      }),
+      send: {
+        text: list.bodyFor(shown),
+        attachments: photosSent.flatMap((photo) =>
+          photo.attachment ? [photo.attachment] : [],
+        ),
+        mentionPicks: list.picksFor(shown),
+        rolePicks: list.rolePicksFor(shown),
+        replyToId,
+      },
+      at,
+      words: shown,
+      say: (line) => setHeld(line === null ? null : { of, line }),
+      // The words and their picks clear on the press; the photos leave the
+      // tray only once it is scheduled, as today's phone does, and Send
+      // waits meanwhile so they can't go twice.
+      clear: () => {
+        setSaid(null);
+        voice.clearOriginal();
+        voice.dictation.dismiss();
+        onDraft("");
+        list.clearPicks();
+        // Read as empty at once: an answer may come before the box draws.
+        draftNow.current = "";
+      },
+      untouched: () => draftNow.current === "",
+      restore: () => {
+        onDraft(text);
+        list.restorePicks(picks);
+      },
+      shown: () => mounted.current,
+      report: (line) => toast({ line, lasting: true }),
+      scheduled: () => {
+        for (const photo of photosSent) attach?.removePhoto(photo.key);
+      },
+      replyStaged: () => waitingId.current === of,
+      cancelReply: () => onCancelTarget?.(),
+    });
   };
   const pickPhotos = model.adds ? (attach?.pickPhotos ?? null) : null;
   const entries: MenuEntry[] =
@@ -860,6 +988,8 @@ export function Composer({
         glyph={model.send.glyph}
         inert={model.send.press === "wait"}
         onPress={send}
+        onLongPress={laterShown ? () => setLater("times") : undefined}
+        longPressLabel={laterShown ? SCHEDULE_COPY.sendLater : undefined}
       />
     ),
   };
@@ -1071,6 +1201,9 @@ export function Composer({
         side="above"
         label={COMPOSER_WORDS.add}
       />
+      {sendLater ? (
+        <SendLaterSheets step={later} onStep={setLater} onPick={scheduleAt} />
+      ) : null}
       {gif ? (
         <GifPicker
           open={pickingGif}

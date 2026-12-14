@@ -706,7 +706,7 @@ describe("the composer", () => {
       screen.getByRole("button", { name: COMPOSER_WORDS.send }),
     ).toHaveAttribute("aria-disabled", "false");
     await user.keyboard("{Enter}");
-    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent", [], []);
+    expect(onSend).toHaveBeenCalledWith("bring chairs\nand a tent", [], [], []);
     expect(box).toHaveValue("");
   });
 
@@ -756,7 +756,7 @@ describe("the composer", () => {
     await user.click(
       screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }),
     );
-    expect(onSaveEdit).toHaveBeenCalledWith("m2", "works for me too", []);
+    expect(onSaveEdit).toHaveBeenCalledWith("m2", "works for me too", [], []);
     await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
   });
 
@@ -807,9 +807,7 @@ describe("what a send holds back", () => {
     );
     expect(heldReason("@Frapp when is dues day?", "no")).toBeNull();
     // A channel's composer reads the question itself.
-    expect(
-      heldReason("@Frapp when is dues day?", "yes", [], true),
-    ).toBeNull();
+    expect(heldReason("@Frapp when is dues day?", "yes", [], true)).toBeNull();
     expect(heldReason("tailgate starts at 11")).toBeNull();
     expect(heldReason("/notacommand hello")).toBeNull();
     expect(heldReason("and/or")).toBeNull();

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { randomClientId } from "@repo/api-sdk";
-import type { MentionPick } from "@repo/validation";
+import type { MentionPick, MentionRolePick } from "@repo/validation";
 import { memberThreadKeys, useFrappClient } from "@repo/hooks";
 import {
   chatRealtime,
@@ -48,6 +48,8 @@ import { getRealtimeClient } from "@/lib/realtime/supabase-realtime";
  * remounts the hook, and Retry must still carry them.
  */
 const failedReplyPicks = new Map<string, readonly MentionPick[]>();
+/** The roles a failed reply was sent with, for its Retry (#7614). */
+const failedReplyRoles = new Map<string, readonly MentionRolePick[]>();
 
 /**
  * One open message thread (#3785): its parent, its replies, the viewer's
@@ -280,6 +282,7 @@ export function useMessageThread(
       clientMessageId?: string,
       mentionPicks?: readonly MentionPick[],
       gif?: OutgoingGif | null,
+      rolePicks?: readonly MentionRolePick[],
     ) => {
       if (!viewerId) return { error: "You're signed out." };
       // The id is minted here, not in `sendThreadReply`, so a failed reply's
@@ -287,6 +290,8 @@ export function useMessageThread(
       const clientId = clientMessageId ?? randomClientId();
       const picks = mentionPicks ?? failedReplyPicks.get(clientId);
       if (picks?.length) failedReplyPicks.set(clientId, picks);
+      const roles = rolePicks ?? failedReplyRoles.get(clientId);
+      if (roles?.length) failedReplyRoles.set(clientId, roles);
       const result = await sendThreadReply(queryClient, api, {
         channelId,
         rootId,
@@ -294,9 +299,13 @@ export function useMessageThread(
         content,
         clientMessageId: clientId,
         mentionPicks: picks,
+        rolePicks: roles,
         gif,
       });
-      if (!result.error) failedReplyPicks.delete(clientId);
+      if (!result.error) {
+        failedReplyPicks.delete(clientId);
+        failedReplyRoles.delete(clientId);
+      }
       // Replying follows the thread (the server's rule); show it now.
       if (!result.error && !meta.data?.follow_state) patchFollow("following");
       return result;
@@ -332,6 +341,7 @@ export function useMessageThread(
   const discard = useCallback(
     (clientMessageId: string) => {
       failedReplyPicks.delete(clientMessageId);
+      failedReplyRoles.delete(clientMessageId);
       discardThreadReply(queryClient, channelId, rootId, clientMessageId);
     },
     [queryClient, channelId, rootId],

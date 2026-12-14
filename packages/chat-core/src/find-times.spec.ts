@@ -6,6 +6,7 @@ import {
   castAvailability,
   findTimeDraftErrors,
   findTimeEventDraft,
+  findTimeNotLinkedLine,
   findTimeEyebrow,
   findTimeFooter,
   findTimeLeadLine,
@@ -19,6 +20,11 @@ import {
   tallyFindTime,
   type FindTimePayload,
 } from "./find-times";
+import {
+  findTimeSchedule,
+  handFindTimeSchedule,
+  handedFindTimeSchedule,
+} from "./find-time-schedule";
 import type { ChatMessage } from "./types";
 
 const NOW = Date.parse("2026-11-30T12:00:00.000Z");
@@ -320,5 +326,89 @@ describe("form helpers", () => {
     expect(first.getHours()).toBe(19);
     const second = nextFindTimeStart([first.toISOString()], NOW);
     expect(second.getTime() - first.getTime()).toBe(24 * 3_600_000);
+  });
+});
+
+describe("findTimeSchedule (#7590)", () => {
+  it("fills New event from the card and one time, on this device's clock", () => {
+    const scheduled = findTimeSchedule(
+      message([], {
+        channel_id: "c1",
+        payload: { ...payload, note: "Bring ideas" },
+      } as Partial<ChatMessage>),
+      "b",
+      new Date(NOW),
+    );
+    // 2026-12-04T03:00Z is 7:00 PM on Dec 3 in Los Angeles (`npm test`'s
+    // zone), and it runs 90 minutes.
+    expect(scheduled?.template).toMatchObject({
+      key: "find-time:m1:b",
+      channelId: "c1",
+      draft: {
+        name: "Formal planning",
+        description: "Bring ideas",
+        date: "2026-12-03",
+        startTime: "19:00",
+        endTime: "20:30",
+        endDate: "2026-12-03",
+        allDay: false,
+      },
+    });
+    expect(scheduled?.link).toEqual({
+      channelId: "c1",
+      messageId: "m1",
+      optionId: "b",
+      threadRootId: null,
+    });
+  });
+
+  it("ends the next day for a time that runs past midnight, and keeps the card's thread", () => {
+    const late = findTimeSchedule(
+      message([], {
+        channel_id: "c1",
+        thread_root_id: "root",
+        payload: {
+          ...payload,
+          options: [{ id: "z", starts_at: "2026-12-04T07:30:00.000Z" }],
+        },
+      } as Partial<ChatMessage>),
+      "z",
+      new Date(NOW),
+    );
+    expect(late?.template.draft).toMatchObject({
+      date: "2026-12-03",
+      startTime: "23:30",
+      endTime: "01:00",
+      endDate: "2026-12-04",
+    });
+    expect(late?.link.threadRootId).toBe("root");
+  });
+
+  it("is null for a time the card doesn't have, or a message that isn't one", () => {
+    expect(findTimeSchedule(message([]), "nope")).toBeNull();
+    expect(
+      findTimeSchedule(
+        { id: "x", channel_id: "c1", payload: null } as unknown as ChatMessage,
+        "a",
+      ),
+    ).toBeNull();
+  });
+
+  it("hands a Schedule over beside its address, read back only under its key", () => {
+    const scheduled = findTimeSchedule(message([]), "b", new Date(NOW))!;
+    handFindTimeSchedule(scheduled);
+    expect(handedFindTimeSchedule("find-time:m1:b")).toBe(scheduled);
+    // Read, not taken: a second render reads it again.
+    expect(handedFindTimeSchedule("find-time:m1:b")).toBe(scheduled);
+    expect(handedFindTimeSchedule("find-time:m1:a")).toBeNull();
+    expect(handedFindTimeSchedule(null)).toBeNull();
+    handFindTimeSchedule(null);
+    expect(handedFindTimeSchedule("find-time:m1:b")).toBeNull();
+  });
+
+  it("says where the event is when the link fails, in today's words", () => {
+    expect(findTimeNotLinkedLine("Formal")).toBe(
+      "Formal is on the calendar, but Find a time couldn't link to it.",
+    );
   });
 });

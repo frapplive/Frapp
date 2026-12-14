@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { VirtuosoMockContext } from "react-virtuoso";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { SCHEDULE_FIND_TIME_LABEL } from "@repo/chat-core/find-times";
+import { REPORTS_PAGE_WORDS } from "@repo/hooks/reports-settings";
 import { MORE_CARD_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
@@ -41,6 +43,7 @@ const data = vi.hoisted(() => ({
   rushOn: true,
   hold: null as string | null,
   toast: vi.fn(),
+  exportRows: vi.fn(),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
@@ -128,6 +131,10 @@ vi.mock("next/link", () => ({
   ),
 }));
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+// The sign-up card's Export writes through Reports' own writer (#7590).
+vi.mock("../settings/reports-export", () => ({
+  exportReportRows: data.exportRows,
+}));
 vi.mock("../ui/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ui/toast")>()),
   toast: data.toast,
@@ -158,6 +165,8 @@ beforeEach(() => {
   data.rushOn = true;
   data.hold = null;
   data.toast.mockReset();
+  data.exportRows.mockReset();
+  data.exportRows.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
 
@@ -389,6 +398,77 @@ describe("the sign-up card", () => {
   });
 });
 
+describe("the sign-up card's Export (#7590)", () => {
+  const signedUp = (overrides: Partial<ChatMessage> = {}) =>
+    message({
+      kind: "signup",
+      payload: SIGNUP,
+      actions: [claim("b", ["s1"]), claim("c", ["s2"])],
+      ...overrides,
+    } as Partial<ChatMessage>);
+  const exportButton = () =>
+    screen.queryByRole("button", { name: MORE_CARD_WORDS.exportList });
+
+  it("offers its poster today's three file types, each built from the card's rows", async () => {
+    draw(signedUp({ sender_id: VIEWER }));
+    await userEvent.click(exportButton()!);
+    expect(
+      screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.xlsx }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.sheets }),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.csv }),
+    );
+    expect(data.exportRows).toHaveBeenCalledTimes(1);
+    const [rows, prefix, format] = data.exportRows.mock.calls[0]!;
+    expect(format).toBe("csv");
+    expect(prefix).toBe("signup-car-wash");
+    expect(rows).toHaveLength(2);
+    expect(JSON.stringify(rows)).toContain("Person b");
+  });
+
+  it("says how many rows it copied for a Google Sheet, and when a copy failed", async () => {
+    draw(signedUp({ sender_id: VIEWER }));
+    await userEvent.click(exportButton()!);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.sheets }),
+    );
+    await waitFor(() =>
+      expect(data.toast).toHaveBeenCalledWith({
+        line: REPORTS_PAGE_WORDS.copied(2),
+      }),
+    );
+    data.exportRows.mockRejectedValueOnce(new Error("denied"));
+    await userEvent.click(exportButton()!);
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: REPORTS_PAGE_WORDS.sheets }),
+    );
+    await waitFor(() =>
+      expect(data.toast).toHaveBeenLastCalledWith({
+        line: REPORTS_PAGE_WORDS.copyFailed,
+      }),
+    );
+  });
+
+  it("is a manager's too, never another member's, and waits for a first sign-up", () => {
+    // Another member's card, without `channels:manage`.
+    draw(signedUp());
+    expect(exportButton()).toBeNull();
+    cleanup();
+
+    data.permissions = ["channels:manage"];
+    draw(signedUp());
+    expect(exportButton()).toBeTruthy();
+    cleanup();
+
+    // Nobody has signed up yet: nothing to export.
+    draw(message({ kind: "signup", payload: SIGNUP, sender_id: VIEWER }));
+    expect(exportButton()).toBeNull();
+  });
+});
+
 const HEADCOUNT = {
   title: "Formal",
   format: "headcount",
@@ -461,6 +541,75 @@ describe("the Find a time card", () => {
   });
 });
 
+describe("the Find a time card's Schedule (#7590)", () => {
+  const MAKES_EVENTS = ["events:create", "members:view"];
+  const spoken = /^Schedule /;
+
+  it("offers its poster Schedule on each time, which hands that time over", async () => {
+    data.permissions = MAKES_EVENTS;
+    const scheduleFindTime = vi.fn();
+    const entry = message({
+      kind: "find_time",
+      payload: FIND_TIME,
+      sender_id: VIEWER,
+    });
+    draw(entry, { scheduleFindTime });
+    const buttons = screen.getAllByRole("button", { name: spoken });
+    expect(buttons).toHaveLength(2);
+    expect(buttons[1]!.textContent).toBe(SCHEDULE_FIND_TIME_LABEL);
+    await userEvent.click(buttons[1]!);
+    expect(scheduleFindTime).toHaveBeenCalledWith(entry, "o2");
+  });
+
+  it("is a manager's who can make events, never a member's or someone who can't", () => {
+    const scheduleFindTime = vi.fn();
+    // Another member's card.
+    data.permissions = MAKES_EVENTS;
+    draw(message({ kind: "find_time", payload: FIND_TIME }), {
+      scheduleFindTime,
+    });
+    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
+    cleanup();
+
+    // A manager who can make events.
+    data.permissions = ["channels:manage", ...MAKES_EVENTS];
+    draw(message({ kind: "find_time", payload: FIND_TIME }), {
+      scheduleFindTime,
+    });
+    expect(screen.getAllByRole("button", { name: spoken })).toHaveLength(2);
+    cleanup();
+
+    // The poster, whose role can't make events.
+    data.permissions = ["events:create"];
+    draw(
+      message({ kind: "find_time", payload: FIND_TIME, sender_id: VIEWER }),
+      { scheduleFindTime },
+    );
+    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
+  });
+
+  it("is gone once a time is scheduled, and where nothing may be answered", () => {
+    data.permissions = MAKES_EVENTS;
+    const scheduleFindTime = vi.fn();
+    draw(
+      message({
+        kind: "find_time",
+        sender_id: VIEWER,
+        payload: { ...FIND_TIME, scheduled_option_id: "o2", event_id: "e9" },
+      }),
+      { scheduleFindTime },
+    );
+    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
+    cleanup();
+
+    draw(
+      message({ kind: "find_time", payload: FIND_TIME, sender_id: VIEWER }),
+      { scheduleFindTime, act: null },
+    );
+    expect(screen.queryByRole("button", { name: spoken })).toBeNull();
+  });
+});
+
 const FORM = {
   title: "Formal RSVP",
   description: "Tell us your plus one.",
@@ -489,6 +638,29 @@ describe("the form card", () => {
     );
     expect(screen.getByText("2 questions · Closed")).toBeTruthy();
     await waitFor(() => expect(screen.getByText("You answered")).toBeTruthy());
+  });
+
+  it("opens the form, and its Responses for the member who posted it", async () => {
+    const openForm = vi.fn();
+    const entry = message({ kind: "form", payload: FORM, sender_id: VIEWER });
+    draw(entry, { openForm });
+    const fill = await screen.findByRole("button", { name: "Fill out" });
+    await userEvent.click(fill);
+    await userEvent.click(screen.getByRole("button", { name: "Responses" }));
+    expect(openForm.mock.calls).toEqual([
+      [entry, "fill"],
+      [entry, "responses"],
+    ]);
+  });
+
+  it("shows a member no Responses, and holds Fill out where nothing is answered", async () => {
+    draw(message({ kind: "form", payload: FORM }), {
+      openForm: vi.fn(),
+      act: null,
+    });
+    const fill = await screen.findByRole("button", { name: "Fill out" });
+    expect(fill.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Responses" })).toBeNull();
   });
 });
 
