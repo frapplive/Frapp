@@ -1,0 +1,197 @@
+import { describe, expect, it } from "vitest";
+import {
+  MOVE_ABANDON_MS,
+  createContentGate,
+  createMoveTimer,
+  isMoveScreenName,
+  moveSpanAttributes,
+  type MoveRecord,
+} from "./move-timer";
+
+function timer() {
+  let clock = 1_000;
+  const moves: MoveRecord[] = [];
+  const t = createMoveTimer({ now: () => clock, onMove: (m) => moves.push(m) });
+  return {
+    t,
+    moves,
+    tick: (ms: number) => {
+      clock += ms;
+    },
+  };
+}
+
+describe("createMoveTimer (#7604)", () => {
+  it("times a press to its first frame and to the content, with the counts", () => {
+    const { t, moves, tick } = timer();
+    t.content("chat", { seenBefore: false });
+    t.press();
+    tick(16);
+    t.responded();
+    tick(4);
+    t.responded(); // only the first frame counts
+    t.pageRequest();
+    t.apiRead();
+    t.apiRead();
+    tick(80);
+    t.content("settings/[page]", { seenBefore: false });
+    expect(moves).toEqual([
+      {
+        from: "chat",
+        to: "settings/[page]",
+        responseMs: 16,
+        contentMs: 100,
+        seenBefore: false,
+        pageRequests: 1,
+        apiReads: 2,
+      },
+    ]);
+    expect(t.current()).toBe("settings/[page]");
+    expect(t.open()).toBeNull();
+  });
+
+  it("counts nothing outside a move, and a screen's first report only sets where the next starts", () => {
+    const { t, moves } = timer();
+    t.apiRead();
+    t.pageRequest();
+    t.responded();
+    t.content("chat", { seenBefore: true });
+    expect(moves).toEqual([]);
+    t.press();
+    t.content("events", { seenBefore: true });
+    expect(moves[0]).toMatchObject({
+      from: "chat",
+      to: "events",
+      apiReads: 0,
+      responseMs: null,
+    });
+  });
+
+  it("drops a move nobody reports in time as abandoned, never as slow", () => {
+    const { t, moves, tick } = timer();
+    t.content("chat", { seenBefore: false });
+    t.press();
+    tick(MOVE_ABANDON_MS + 1);
+    t.apiRead();
+    t.content("events", { seenBefore: false });
+    expect(moves).toEqual([]);
+    expect(t.current()).toBe("events");
+  });
+
+  it("ignores the current screen reporting again before anything answered the press", () => {
+    const { t, moves, tick } = timer();
+    t.content("chat", { seenBefore: false });
+    t.press();
+    tick(5);
+    t.content("chat", { seenBefore: true });
+    expect(moves).toEqual([]);
+    tick(5);
+    t.responded();
+    t.content("chat/channel", { seenBefore: false });
+    expect(moves).toHaveLength(1);
+  });
+
+  it("restarts the clock on a second press", () => {
+    const { t, moves, tick } = timer();
+    t.press();
+    t.apiRead();
+    tick(50);
+    t.press();
+    tick(10);
+    t.content("events", { seenBefore: false });
+    expect(moves[0]).toMatchObject({ contentMs: 10, apiReads: 0 });
+  });
+});
+
+describe("moveSpanAttributes", () => {
+  it("carries the move and nothing about a member", () => {
+    expect(
+      moveSpanAttributes({
+        from: null,
+        to: "chat",
+        responseMs: null,
+        contentMs: 120,
+        seenBefore: true,
+        pageRequests: 0,
+        apiReads: 1,
+      }),
+    ).toEqual({
+      "move.from": "launch",
+      "move.to": "chat",
+      "move.content_ms": 120,
+      "move.seen_before": true,
+      "move.page_requests": 0,
+      "move.api_reads": 1,
+    });
+  });
+});
+
+describe("isMoveScreenName", () => {
+  it("takes route templates and refuses anything that could hold an id or a name", () => {
+    expect(isMoveScreenName("settings/[page]")).toBe(true);
+    expect(isMoveScreenName("chat/channel")).toBe(true);
+    expect(isMoveScreenName("chat/1f0c")).toBe(false);
+    expect(isMoveScreenName("Chat")).toBe(false);
+    expect(isMoveScreenName("chat/a b")).toBe(false);
+    expect(isMoveScreenName("chat?channel=x")).toBe(false);
+  });
+});
+
+describe("createContentGate (#7604)", () => {
+  function gate() {
+    const frames: (() => void)[] = [];
+    const seen: [string, boolean][] = [];
+    const g = createContentGate(
+      { content: (screen, { seenBefore }) => seen.push([screen, seenBefore]) },
+      (run) => frames.push(run),
+    );
+    const flush = () => {
+      while (frames.length) frames.shift()!();
+    };
+    return { g, seen, flush };
+  }
+
+  it("reports a screen with no skeleton at the next frame, as seen before", () => {
+    const { g, seen, flush } = gate();
+    g.arm("events");
+    expect(seen).toEqual([]);
+    flush();
+    expect(seen).toEqual([["events", true]]);
+  });
+
+  it("waits for every skeleton to go, and says it wasn't seen before", () => {
+    const { g, seen, flush } = gate();
+    const a = g.hold();
+    const b = g.hold();
+    g.arm("settings/members");
+    flush();
+    a();
+    a(); // letting go twice counts once
+    flush();
+    expect(seen).toEqual([]);
+    b();
+    flush();
+    expect(seen).toEqual([["settings/members", false]]);
+  });
+
+  it("a skeleton that shows again before the frame holds the report", () => {
+    const { g, seen, flush } = gate();
+    g.arm("chat");
+    const again = g.hold();
+    flush();
+    expect(seen).toEqual([]);
+    again();
+    flush();
+    expect(seen).toEqual([["chat", true]]);
+  });
+
+  it("a later marker replaces one still waiting", () => {
+    const { g, seen, flush } = gate();
+    const held = g.hold();
+    g.arm("chat");
+    g.arm("events");
+    held();
+    flush();
+    expect(seen).toEqual([["events", false]]);
+  });
+});

@@ -9,6 +9,7 @@ import { realPathFor } from "../preview.js";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
 import { FindDialog } from "./find-dialog";
+import { MoveTiming } from "./content-marker";
 import { NewFrappNotice } from "./new-frapp-notice";
 import {
   OpenChannelProvider,
@@ -50,6 +51,8 @@ export function FrappShell({ children }: { children: ReactNode }) {
     <Window
       accent={accent ? (chapterAccentVars(accent) as CSSProperties) : undefined}
     >
+      {/* Click to content (#7604): every move in the shell is timed. */}
+      <MoveTiming />
       <OpenChannelProvider>
         <ShellLive>
           <AskHost>

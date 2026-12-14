@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useHoldContent } from "./content-ready";
 import { StyleSheet, Text, View } from "react-native";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
 import { ERROR_CARD_WORDS } from "@repo/validation";
@@ -150,6 +151,8 @@ export function Skeleton({
   label: string;
   children: ReactNode;
 }) {
+  // A screen's content is not there while a skeleton shows (#7604).
+  useHoldContent();
   return (
     <View
       accessible

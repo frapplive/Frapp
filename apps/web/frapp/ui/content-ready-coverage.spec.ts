@@ -1,0 +1,58 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+/**
+ * Every new-look page reports when its content is there (#7604): the marker
+ * is keyed on the address in each of the new look's roots
+ * (`shell/content-marker.tsx`), and a page's content waits on every loading
+ * shape it shows. So a loading shape must be the shared `Skeleton`, or hold
+ * the content itself (`HoldContent`, `useHoldContent`); one that does
+ * neither would let a page report before its rows are there.
+ */
+const FRAPP = join(__dirname, "..");
+const APP = join(FRAPP, "..", "app", "(frapp)");
+
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return files(path);
+    return /\.tsx?$/.test(entry.name) && !/\.spec\.tsx?$/.test(entry.name)
+      ? [path]
+      : [];
+  });
+}
+
+/** Busy shapes that are not a page loading, and why. */
+const NOT_A_PAGE: Record<string, string> = {
+  "ui/states.tsx": "the shared Skeleton itself",
+  "ui/button.tsx": "a pressed button's pending state",
+  "ask/ask-card.tsx": "an answer streaming in after the page is there",
+  "chat/gif-picker.tsx": "a picker's tiles, inside an open sheet",
+};
+
+describe("click to content covers the new web (#7604)", () => {
+  it("every loading shape holds the page's content", () => {
+    const loose = files(FRAPP).filter((path) => {
+      const name = relative(FRAPP, path);
+      if (name in NOT_A_PAGE) return false;
+      const source = readFileSync(path, "utf8");
+      const loads =
+        /aria-busy="true"/.test(source) ||
+        /export function \w*Skeleton\b/.test(source);
+      const holds = /<Skeleton\b|HoldContent|useHoldContent/.test(source);
+      return loads && !holds;
+    });
+    expect(loose).toEqual([]);
+  });
+
+  it("each of the new look's roots times its moves", () => {
+    for (const root of [
+      join(FRAPP, "shell", "frapp-shell.tsx"),
+      join(APP, "(standalone)", "x", "layout.tsx"),
+      join(APP, "(public)", "x", "layout.tsx"),
+    ]) {
+      expect(readFileSync(root, "utf8"), root).toMatch(/<MoveTiming \/>/);
+    }
+  });
+});

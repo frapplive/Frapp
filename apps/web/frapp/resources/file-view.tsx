@@ -1,5 +1,6 @@
 "use client";
 
+import { HoldContent } from "../ui/content-ready";
 import { Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from "lucide-react";
 import {
   useCallback,
@@ -274,6 +275,8 @@ function FileStage({
 export function FileSkeleton() {
   return (
     <div className="fr:flex fr:flex-1 fr:justify-center fr:overflow-hidden fr:px-8 fr:pt-4">
+      {/* The file isn't there yet (#7604). */}
+      <HoldContent />
       <div
         role="status"
         aria-label={RESOURCES_WORDS.loadingFile}

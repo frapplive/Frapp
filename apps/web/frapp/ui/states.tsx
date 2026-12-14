@@ -1,5 +1,6 @@
 "use client";
 
+import { useHoldContent } from "./content-ready";
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { canTryAgain, errorCopy } from "@repo/hooks/error-copy";
@@ -183,6 +184,8 @@ export function Skeleton({
   className?: string;
   children: ReactNode;
 }) {
+  // A screen's content is not there while a skeleton shows (#7604).
+  useHoldContent();
   return (
     <div role="status" aria-label={label} aria-busy="true" className={className}>
       {children}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { MoveTiming } from "./move-timer";
 import { StyleSheet, View } from "react-native";
 import { useShapeFollow } from "../shape";
 import { color } from "../theme";
@@ -18,7 +19,10 @@ export function FrappShell({ children }: { children: ReactNode }) {
   return (
     <View style={styles.root}>
       {/* `@Frapp` in a channel (#7370): held once above every screen. */}
-      <ChannelAskBridge>{children}</ChannelAskBridge>
+      <ChannelAskBridge>
+        {/* Click to content (#7604): every move is timed. */}
+        <MoveTiming>{children}</MoveTiming>
+      </ChannelAskBridge>
       <Toaster />
     </View>
   );

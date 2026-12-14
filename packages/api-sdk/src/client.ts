@@ -15,6 +15,7 @@ import {
   CHANNEL_OPEN_TIMEOUT_MS,
   createChannelOpenMiddleware,
 } from "./channel-open-batch";
+import { noteApiRequest } from "./read-counter";
 import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 
 // Re-exported: callers have always imported these from the client.
@@ -196,6 +197,8 @@ const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 const fetchWithTimeout =
   (timeoutOf: (request: Request) => number) =>
   async (request: Request, init?: RequestInit): Promise<Response> => {
+    // The click-to-content timer's read count (#7604): one per trip.
+    noteApiRequest(request.method);
     const controller = new AbortController();
     const callerSignal = request.signal as AbortSignal | null | undefined;
     // Never removed: a stream's body outlives this function, and the caller
