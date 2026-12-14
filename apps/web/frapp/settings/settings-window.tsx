@@ -22,6 +22,7 @@ import {
   settingsMatchCount,
   settingsPageBySlug,
   settingsPagePath,
+  settingsPagesToWarm,
   useCurrentChapter,
   useCurrentUser,
   useSettingsPages,
@@ -247,13 +248,19 @@ export function SettingsWindow(props: {
   // opened page and the first few of its group as the window opens, and a
   // row's page when the pointer rests on it or focus lands on it.
   const warm = useWarmSettingsPages(context);
-  useWarmSettingsOnOpen(
-    warm,
-    page
-      ? pages.filter((each) => each.area === page.area).map((each) => each.id)
-      : [],
-    page?.id,
-  );
+  const inArea = (of: SettingsArea) =>
+    pages.filter((each) => each.area === of).map((each) => each.id);
+  useWarmSettingsOnOpen(warm, page ? inArea(page.area) : [], page?.id);
+  // A row's intent warms what opening it will (#7931): its page, and, for a
+  // row of the other group, that group's first pages too. Left to the
+  // effect above, those start a frame after the move commits, so whether
+  // they land before the page's content showed is down to timing.
+  const warmFor = (next: SettingsPage) =>
+    warm(
+      next.area === page?.area
+        ? [next.id]
+        : settingsPagesToWarm(inArea(next.area), next.id),
+    );
   // A move inside the window keeps its page column mounted, so each page
   // opens at its top here, as a fresh route did (#7605); `opening` sends
   // the open page back to its top when the list opens it again.
@@ -315,7 +322,7 @@ export function SettingsWindow(props: {
                   current={typed ? undefined : page}
                   userName={userName}
                   chapterName={chapterName}
-                  onIntent={(next) => warm([next.id])}
+                  onIntent={warmFor}
                   onOpen={(next) => {
                     setTyped("");
                     setOpening((count) => count + 1);
