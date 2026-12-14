@@ -133,6 +133,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In the new look, a task's menu has Duplicate and Copy link, and New task can add steps or go up for grabs.",
       "In the new look, service hours waiting for approval have their own list, with Approve and Reject.",
       "In the new look, the minutes' menu has Edit details, Copy link, Transcript and Delete.",
+      "Chat on the phone in the new look has a round back button, the channel's name in its own glass pill, and a blur under the top.",
+      "Minutes show who can read them and where they'll be filed before you post, and a new folder asks who sees it.",
     ],
     web: [
       "Drag a channel in Chat's list to arrange it, if you manage channels.",
