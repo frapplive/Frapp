@@ -378,12 +378,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.text,
   },
   subject: { ...text("meta"), color: color.textMuted, textAlign: "center" },
-  actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space[2],
-    justifyContent: "center",
-  },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: space[2], justifyContent: "center" },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
   problem: { color: color.bad },
   time: {
