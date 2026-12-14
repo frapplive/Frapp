@@ -412,6 +412,38 @@ describe("a conversation's right click on Messages (#7899)", () => {
     expect(page.leave).toHaveBeenCalledWith("dm-sam", expect.anything());
   });
 
+  it("stays on the open conversation when another is hidden from its row, and shows the list when the open one is", async () => {
+    page.params = new URLSearchParams("channel=dm-sam");
+    page.channels = [DM_SAM, { ...DM_RAVI, hidden: false }];
+    page.leave = vi.fn((_id: string, options: { onSuccess: () => void }) =>
+      options.onSuccess(),
+    );
+    render(<MessagesPage />);
+    expect(middle()).toBe("conversation dm-sam");
+    const hide = async (row: RegExp) => {
+      page.replace.mockClear();
+      page.push.mockClear();
+      fireEvent.contextMenu(screen.getByRole("button", { name: row }));
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: HIDE_CONVERSATION_LABEL }),
+      );
+      await userEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Hide",
+        }),
+      );
+    };
+
+    await hide(/Ravi Shah/);
+    expect(page.leave).toHaveBeenCalledWith("dm-ravi", expect.anything());
+    expect(page.replace).not.toHaveBeenCalled();
+    expect(page.push).not.toHaveBeenCalled();
+
+    await hide(/Sam Whitlock/);
+    expect(page.leave).toHaveBeenCalledWith("dm-sam", expect.anything());
+    expect(page.replace).toHaveBeenCalledWith("/messages");
+  });
+
   it("gives no menu to a hidden conversation waiting folded at the end", async () => {
     page.channels = [DM_SAM, DM_RAVI];
     render(<MessagesPage />);

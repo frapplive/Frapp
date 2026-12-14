@@ -57,6 +57,8 @@ const state = vi.hoisted(() => ({
   pinToTop: vi.fn(),
   leave: vi.fn(),
   rename: vi.fn(),
+  /** Delete channel's request, from the header More's typed-name dialog. */
+  deleteChannel: vi.fn<(channelId: string) => Promise<unknown>>(),
   pickLevel: vi.fn(),
   markChannelRead: vi.fn(),
   /** The member's notification levels, as the menus read them (#7899). */
@@ -146,8 +148,9 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   usePermissionList: () => state.permissions,
 }));
 // What the header's menu opens beside it has its own specs; here, the rows.
+// Delete channel's typed-name dialog is drawn for real: where it lands after
+// is this screen's (`useConversationMenu`'s `onDeleted`).
 vi.mock("./new-channel-sheet", () => ({ NewChannelSheet: () => null }));
-vi.mock("./delete-channel-dialog", () => ({ DeleteChannelDialog: () => null }));
 vi.mock("./category-access-sheet", () => ({ CategoryAccessSheet: () => null }));
 vi.mock("./category-dialogs", () => ({ CategoryDialogs: () => null }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
@@ -268,6 +271,10 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
     useLeaveChannel: () => ({ mutate: state.leave }),
+    useDeleteChannel: () => ({
+      mutateAsync: state.deleteChannel,
+      isPending: false,
+    }),
     ...newMessages,
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
@@ -592,6 +599,7 @@ import {
   eventPath,
   createPath,
   membersPath,
+  TABS,
 } from "@/frapp/shell/places";
 import {
   JUMP_MAX_OLDER_PAGES,
@@ -3222,6 +3230,31 @@ describe("a channel on the phone", () => {
       // New channel is the list's, not a conversation's.
       expect(rows.some((label) => label.startsWith("New channel"))).toBe(false);
       expect(rows.at(-1)).toBe(DELETE_CHANNEL_LABEL);
+    });
+
+    it("takes an officer back to the Chat tab once they delete the channel from its More", async () => {
+      state.permissions = ["channels:manage", "channels:create"];
+      state.deleteChannel.mockResolvedValue(undefined);
+      const { dismissTo } = expoRouter.useRouter() as unknown as {
+        dismissTo: ReturnType<typeof vi.fn>;
+      };
+      dismissTo.mockClear();
+      await draw();
+      await openChannelMore();
+      await press(DELETE_CHANNEL_LABEL);
+      const field = tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.autoCapitalize === "none" &&
+          node.props.returnKeyType === "done",
+      );
+      await act(async () => field.props.onChangeText("general"));
+      const confirm = pressables().filter(
+        (each) => each.props.accessibilityLabel === DELETE_CHANNEL_LABEL,
+      );
+      await act(async () => confirm.at(-1)!.props.onPress());
+      expect(state.deleteChannel).toHaveBeenCalledWith("ch1");
+      expect(dismissTo).toHaveBeenCalledWith(TABS.chat.path);
     });
 
     it("pushes the channel's pinned messages from its More", async () => {
