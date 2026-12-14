@@ -4956,6 +4956,27 @@ describe('TaskService', () => {
         service.addSubtask('task-1', 'ch-1', 'One more'),
       ).rejects.toThrow('up to 20 subtasks');
     });
+
+    it('removes one, and refuses once the task is confirmed (#7914)', async () => {
+      mockTaskRepo.findById.mockResolvedValue(baseTask);
+      mockTaskRepo.deleteSubtask.mockResolvedValue(true);
+      await service.deleteSubtask('task-1', 'sub-1', 'ch-1');
+      expect(mockTaskRepo.deleteSubtask).toHaveBeenCalledWith(
+        'ch-1',
+        'task-1',
+        'sub-1',
+      );
+
+      mockTaskRepo.deleteSubtask.mockClear();
+      mockTaskRepo.findById.mockResolvedValue({
+        ...baseTask,
+        points_awarded: true,
+      });
+      await expect(
+        service.deleteSubtask('task-1', 'sub-1', 'ch-1'),
+      ).rejects.toThrow('This task is already confirmed');
+      expect(mockTaskRepo.deleteSubtask).not.toHaveBeenCalled();
+    });
   });
   describe('photos and proof kinds (#4565, #4635)', () => {
     // Each in its uploader's own folder (#6337): the officer who creates or

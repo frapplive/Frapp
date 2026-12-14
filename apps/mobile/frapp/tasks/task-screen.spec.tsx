@@ -18,6 +18,9 @@ const state = vi.hoisted(() => ({
   pushed: [] as string[],
   canSave: true,
   saved: [] as unknown[],
+  tick: vi.fn(),
+  addStep: vi.fn(),
+  removeStep: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -96,6 +99,9 @@ vi.mock("@repo/hooks", async () => {
     useReleaseTask: () => write(vi.fn()),
     useRemoveFromTaskGroup: () => write(vi.fn()),
     useDeleteTask: () => write(vi.fn()),
+    useSetSubtaskDone: () => write(state.tick),
+    useAddSubtask: () => write(state.addStep),
+    useDeleteSubtask: () => write(state.removeStep),
   };
 });
 
@@ -150,6 +156,7 @@ function ready(
     extensionToDecide: null,
     people: null,
     history: [],
+    steps: null,
     ...overrides,
   };
 }
@@ -496,6 +503,77 @@ describe("a task's screen on the phone", () => {
     await press(TASK_PAGE_WORDS.proofPhoto(1, 2));
     expect(viewers()).toHaveLength(1);
     expect(labelled("Save to Photos")).toHaveLength(0);
+  });
+
+  it("lets the member tick a step, struck once done, with no add or remove (#7914)", async () => {
+    state.page = ready(
+      {},
+      {
+        steps: {
+          rows: [
+            { id: "s-1", title: "Rinse the bins", done: true },
+            { id: "s-2", title: "Sweep the porch", done: false },
+          ],
+          count: "1 of 2",
+          canTick: true,
+          canEdit: false,
+          full: false,
+        },
+      },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("1 of 2");
+    await press("Sweep the porch");
+    expect(state.tick).toHaveBeenCalledWith(
+      { taskId: "t-1", subtaskId: "s-2", done: true },
+      expect.anything(),
+    );
+    expect(labelled(TASK_PAGE_WORDS.removeStep("Rinse the bins"))).toEqual(
+      [],
+    );
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === TASK_PAGE_WORDS.addStep,
+      ),
+    ).toEqual([]);
+  });
+
+  it("lets an exec add a step from the keyboard and remove one (#7914)", async () => {
+    state.page = ready(
+      {},
+      {
+        steps: {
+          rows: [{ id: "s-1", title: "Rinse the bins", done: false }],
+          count: "0 of 1",
+          canTick: true,
+          canEdit: true,
+          full: false,
+        },
+      },
+      { viewerId: "exec", canManage: true },
+    );
+    await draw();
+    const [field] = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === TASK_PAGE_WORDS.addStep &&
+        typeof node.props.onChangeText === "function",
+    );
+    await act(async () => field!.props.onChangeText("Sweep the porch"));
+    const [typed] = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === TASK_PAGE_WORDS.addStep &&
+        typeof node.props.onSubmitEditing === "function",
+    );
+    await act(async () => typed!.props.onSubmitEditing());
+    expect(state.addStep).toHaveBeenCalledWith(
+      { taskId: "t-1", title: "Sweep the porch" },
+      expect.anything(),
+    );
+    await press(TASK_PAGE_WORDS.removeStep("Rinse the bins"));
+    expect(state.removeStep).toHaveBeenCalledWith(
+      { taskId: "t-1", subtaskId: "s-1" },
+      expect.anything(),
+    );
   });
 
   it("says a task that is gone is gone", async () => {

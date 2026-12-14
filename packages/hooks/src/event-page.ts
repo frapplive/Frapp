@@ -26,6 +26,8 @@ import {
   type EventPagePhase,
   type EventTimingFields,
   DEFAULT_POINT_WORDS,
+  readFrappLinks,
+  type FrappLink,
   type PointWords,
   type StatusSymbolName,
 } from "@repo/validation";
@@ -369,6 +371,11 @@ export type EventPage =
       facts: EventPageFact[];
       /** What the event's details say, or `null` for none (#7897). */
       description: string | null;
+      /**
+       * What is attached to it (#7924): web links and Chapter Files
+       * documents, minutes, events and messages, in the event's order.
+       */
+      attachments: FrappLink[];
       /** "Chapter · Sunday, December 13 · 6:45 – 7:45 PM", the ask's subtitle. */
       askSubtitle: string;
       canEdit: boolean;
@@ -797,6 +804,7 @@ export function useEventPage(eventId: string): EventPage {
       words,
     ),
     description: event.description?.trim() || null,
+    attachments: readFrappLinks(event.attachments),
     askSubtitle: [event.name, formatEventDayTime(event, now)]
       .filter((part): part is string => !!part)
       .join(" · "),

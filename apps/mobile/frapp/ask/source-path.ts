@@ -5,10 +5,9 @@ import {
   type AskSourcePage,
 } from "@repo/validation";
 import {
-  LINK_ARRIVAL_PARAM,
-  LINK_ARRIVAL_VALUE,
-} from "@/lib/links/link-arrival";
-import { minutesOpeningRoute } from "../resources/open-file";
+  minutesArrivalRoute,
+  minutesOpeningRoute,
+} from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
@@ -59,13 +58,9 @@ export function askSourcePath(
         target.meeting_id,
         minutes?.get(target.meeting_id),
       );
-      // Not placed yet (the list still on its way, or failed): today's
-      // address, marked as arriving by link, so its route reads the minutes
-      // and hands them on as a link to them does (`useMinutesLinkHandoff`),
-      // keeping today's screen only for minutes with nowhere else to open.
+      // Not placed yet (the list still on its way, or failed).
       if (opening.kind === "today") {
-        const id = encodeURIComponent(target.meeting_id);
-        return `/minutes-details?id=${id}&${LINK_ARRIVAL_PARAM}=${LINK_ARRIVAL_VALUE}`;
+        return minutesArrivalRoute(target.meeting_id);
       }
       return minutesOpeningRoute(opening);
     }

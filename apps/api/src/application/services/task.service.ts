@@ -1376,12 +1376,20 @@ export class TaskService {
     return created;
   }
 
-  /** An officer removes one of a task's subtasks (#4003). */
+  /**
+   * An officer removes one of a task's subtasks (#4003). A confirmed task's
+   * steps are frozen, as adding and ticking them are (#7914).
+   */
   async deleteSubtask(
     taskId: string,
     subtaskId: string,
     chapterId: string,
   ): Promise<void> {
+    const task = await this.taskRepo.findById(taskId, chapterId);
+    if (!task) throw new NotFoundException('Task not found');
+    if (task.points_awarded) {
+      throw new BadRequestException('This task is already confirmed');
+    }
     const removed = await this.taskRepo.deleteSubtask(
       chapterId,
       taskId,

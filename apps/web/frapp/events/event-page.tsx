@@ -37,6 +37,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { EventAgenda } from "./event-agenda";
+import { EventAttachments } from "./event-attachments";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import {
   MinutesStaleBanner,
@@ -348,6 +349,7 @@ function EventPageBody({
                 : null
             }
           />
+          <EventAttachments links={page.attachments} />
           {minutes.status === "draft" ? (
             <MinutesStaleBanner editor={minutes.editor} />
           ) : null}
