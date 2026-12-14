@@ -493,6 +493,44 @@ export interface ApiRecordView {
   callers: { title: string; note: string; columns: readonly string[]; rows: readonly { key: string; cells: readonly string[]; flag: string | null }[] };
 }
 
+/** One small chart of the load, on the shared time axis: every chart of the load has the same steps in the same order. */
+export interface LoadChart {
+  key: string;
+  title: string;
+  kind: "bar" | "line";
+  series: string;
+  /** Said after each number: "%" for the CPU. */
+  suffix: string;
+  points: readonly { label: string; value: number; said: readonly string[] }[];
+}
+
+/**
+ * Load beside speed (#7513), on Speed › API under the API's own record and on its span: the API's requests, CPU,
+ * Cloud Run's slowest 5% and its instances on one time axis, a plain verdict on whether busy-hour slowness matches its
+ * CPU, and the database's costliest statements. Every word and number is the server's.
+ */
+export interface ApiLoadView {
+  title: string;
+  note: string;
+  /** Each source the console may not read yet, or whose last read failed, with the owner's step where there is one. */
+  needs: readonly { key: string; words: string; action: LineAction | null }[];
+  /** One plain sentence: does busy-hour slowness match CPU near 100%, or too little to say. */
+  verdict: string;
+  stats: readonly { label: string; value: string }[];
+  /** Nothing to draw, and why; the charts are empty then. */
+  empty: string | null;
+  charts: readonly LoadChart[];
+  database: {
+    title: string;
+    note: string;
+    empty: string | null;
+    /** Realtime polling's share of the database's time, or null with nothing to tell it by. */
+    realtime: string | null;
+    columns: readonly string[];
+    rows: readonly { key: string; query: string; cells: readonly string[] }[];
+  };
+}
+
 /** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
 export interface SpeedData {
   sources: readonly SwitchChoice[];
@@ -526,6 +564,8 @@ export interface SpeedData {
   opens: (SpeedBars & { empty: string | null }) | null;
   /** The API's own record (#7512), first on Speed › API; null for the other sources. */
   recorded: ApiRecordView | null;
+  /** Load beside speed (#7513), after the API's own record; null for the other sources. */
+  load: ApiLoadView | null;
 }
 
 /**

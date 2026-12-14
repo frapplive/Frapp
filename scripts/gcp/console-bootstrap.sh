@@ -237,10 +237,16 @@ step "Service accounts"
 ensure_sa "$RUNTIME_SA_NAME" "Console (runs on the machine)"
 ensure_sa "$DEPLOYER_SA_NAME" "GitHub Actions console deploys"
 
-step "What the machine may do: read this project's secrets, write logs and metrics"
+step "What the machine may do: read this project's secrets, write logs and metrics, read its metrics scope"
 project_role "serviceAccount:$RUNTIME_SA" roles/secretmanager.secretAccessor
 project_role "serviceAccount:$RUNTIME_SA" roles/logging.logWriter
 project_role "serviceAccount:$RUNTIME_SA" roles/monitoring.metricWriter
+# Speed › API reads the API's Cloud Run metrics through this project's metrics
+# scope, which the owner adds the staging and production projects to by hand
+# (#7513, #7866). The role is on this project only: a metrics scope shares
+# metrics, never logs or data, and puts no grant on an API project, so the
+# check at the end still finds none there.
+project_role "serviceAccount:$RUNTIME_SA" roles/monitoring.viewer
 
 step "Machine $MACHINE ($MACHINE_TYPE, Ubuntu 24.04 LTS) in $ZONE"
 if ! exists compute instances describe "$MACHINE" --zone="$ZONE"; then
@@ -347,6 +353,8 @@ step "Checking no console identity is granted anything on the staging or product
 # allowed is console-runtime's roles/run.viewer on staging's frapp-api service,
 # for Health's staging API row. It is made by hand and was not yet made when
 # this was written (#7380; docs/ops/deployment/cloud-run.md § Identities).
+# The API projects' place in this project's metrics scope (#7866) is not a
+# grant on them, and nothing here reads it.
 # Not covered: a grant on one resource inside those projects (a single
 # secret, bucket or service account), which these policies do not list.
 #

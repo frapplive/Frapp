@@ -12,6 +12,8 @@ import { sweepHolds } from "./holds.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
 import { pruneApiSpeed } from "./api-speed.js";
+import { cloudRunPass, LOAD_EVERY_MS, membersPass, pruneApiLoad } from "./api-load.js";
+import { createDbStatsReader, databasePass } from "./db-load.js";
 import { createEgressMeter, pruneEgress } from "./db-egress.js";
 import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
@@ -26,7 +28,7 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadStagingReadUrl, loadVercelToken } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadProductionReadUrl, loadSecrets, loadSentrySecrets, loadStagingReadUrl, loadVercelToken } from "./secrets.js";
 import { createStagingReader, type StagingReader } from "./staging-read.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
@@ -289,6 +291,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await pruneUptime(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneApiSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await pruneApiLoad(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneEgress(db, new Date()).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;
@@ -527,6 +530,34 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       void keepSpeed();
     }, untilNextWindow()).unref();
   nextSpeed();
+
+  // Load beside speed (#7513): the API's Cloud Run figures every 10 minutes (api-load.ts), and every hour the members
+  // active in PostHog and each database's costliest statements (db-load.ts). Each says on Speed › API when it may not
+  // read yet, and none throws into its timer. A pass still running skips the next.
+  const loadPasses = oneAtATime(async () => {
+    await cloudRunPass(db, { log: (line) => console.error(line) });
+    announce(live, ["health"]);
+  });
+  setTimeout(() => void loadPasses.tick(), 90_000).unref();
+  setInterval(() => void loadPasses.tick(), LOAD_EVERY_MS).unref();
+  const loadHourly = oneAtATime(async () => {
+    const posthog = await providerKeys.read("posthog").catch(() => null);
+    await membersPass(db, posthog?.host ? { key: posthog.key, host: posthog.host } : null, { log: (line) => console.error(line) });
+    // A reader of one connection for each database, made for the pass and closed after it: nothing is held between hours.
+    const productionUrl = await loadProductionReadUrl({ projectId: config.gcpProjectId, env }).catch((error: unknown) => {
+      console.error(JSON.stringify({ event: "production_read_blocked", reason: reason(error).slice(0, 300) }));
+      return null;
+    });
+    const readers = { staging: stagingUrl ? createDbStatsReader(stagingUrl, { ca }) : null, production: productionUrl ? createDbStatsReader(productionUrl, { ca }) : null };
+    try {
+      await databasePass(db, readers, { log: (line) => console.error(line) });
+    } finally {
+      await Promise.all([readers.staging?.close(), readers.production?.close()].map((closing) => closing?.catch(() => {})));
+    }
+    announce(live, ["health"]);
+  });
+  setTimeout(() => void loadHourly.tick(), 120_000).unref();
+  setInterval(() => void loadHourly.tick(), 3_600_000).unref();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

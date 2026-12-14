@@ -201,6 +201,35 @@ console.log("\n=== Functional: console_reader (20261212003802) ===");
       /permission denied/.test(auth.error ?? ""),
       auth,
     );
+
+    // The query statistics (20261213234541, #7513): two functions in a schema of
+    // their own, executable by console_reader and by nobody through PUBLIC.
+    const statsFunctions = await rows(
+      `select p.oid::regprocedure::text as fn, p.prosecdef,
+              has_function_privilege('console_reader', p.oid, 'execute') as reader,
+              exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0) as everyone
+         from pg_proc p
+        where p.pronamespace = 'console_reader'::regnamespace
+        order by 1`,
+    );
+    check(
+      "the query statistics are two security definer functions only console_reader may run",
+      statsFunctions.length === 2 &&
+        statsFunctions.every((f) => f.prosecdef && f.reader && !f.everyone),
+      { statsFunctions },
+    );
+    const stats = await asReader(
+      "select * from console_reader.top_queries(5)",
+    );
+    const totals = await asReader(
+      "select * from console_reader.statement_totals()",
+    );
+    // PGlite has no pg_stat_statements: both answer no rows rather than fail.
+    check(
+      "as the role: the query statistics read (no rows without pg_stat_statements)",
+      stats.error === null && totals.error === null,
+      { stats, totals },
+    );
   } catch (e) {
     check("the tier ran to the end", false, {
       error: String(e?.message ?? e).split("\n")[0],

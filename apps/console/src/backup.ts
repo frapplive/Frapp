@@ -104,6 +104,12 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "api_speed_minutes",
   "api_speed_hours",
   "api_speed_callers",
+  // Load beside speed (api-load.ts, db-load.ts): read again from Cloud Monitoring, PostHog and the databases.
+  "api_load_minutes",
+  "api_load_hours",
+  "db_top_queries",
+  "db_query_totals",
+  "api_load_reads",
   // Saved state (item-now.ts): worked out again in full when the console boots.
   "item_now",
   // Each account's last usage meter reading (meter.ts): read again within a minute, and trusted only while fresh.

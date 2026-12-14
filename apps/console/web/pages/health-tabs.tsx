@@ -12,7 +12,7 @@ import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { DEPLOYS_READ, errorsRead, speedRead, type ApiRecordView, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedBars, type SpeedData, type SwitchChoice } from "../routes.js";
+import { DEPLOYS_READ, errorsRead, speedRead, type ApiLoadView, type ApiRecordView, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedBars, type SpeedData, type SwitchChoice } from "../routes.js";
 import { Header, useTitle } from "./health.js";
 
 /**
@@ -165,6 +165,89 @@ function Recorded({ view }: { view: ApiRecordView }) {
   );
 }
 
+/** A table of the server's cells under its heading, the first column a row's heading. */
+function CellTable({ columns, rows }: { columns: readonly string[]; rows: readonly { key: string; head: string; cells: readonly string[] }[] }) {
+  return (
+    <div className="grp mtw">
+      <table className="mtb">
+        <thead>
+          <tr>
+            {columns.map((column) => (
+              <th key={column} scope="col">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key}>
+              <th scope="row" className="rte stm">
+                {row.head}
+              </th>
+              {row.cells.map((cell, index) => (
+                <td key={index}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/**
+ * Load beside speed (#7513), under the API's own record and on its span: what is not read yet with the owner's step, the
+ * verdict, the totals, the requests, CPU, slowest 5% and instances as small charts on one time axis, and the database's
+ * costliest statements.
+ */
+function Load({ view }: { view: ApiLoadView }) {
+  return (
+    <section className="st rec" aria-label={view.title}>
+      <h2 className="sec">{view.title}</h2>
+      <p className="note">{view.note}</p>
+      {view.needs.map((need) => (
+        <p key={need.key} className="note">
+          {need.words}{" "}
+          {need.action ? (
+            need.action.outside ? (
+              <a href={need.action.href} target="_blank" rel="noreferrer">
+                {need.action.label}
+              </a>
+            ) : (
+              <Link to={need.action.href}>{need.action.label}</Link>
+            )
+          ) : null}
+        </p>
+      ))}
+      <p className="note" role="status">
+        <strong>{view.verdict}</strong>
+      </p>
+      <Stats stats={view.stats} />
+      {view.empty ? <p className="note">{view.empty}</p> : null}
+      {view.charts.map((chart) => (
+        <section key={chart.key} className="st" aria-label={chart.title}>
+          <h3 className="sec">{chart.title}</h3>
+          <Chart
+            title={chart.title}
+            kind={chart.kind}
+            series={[chart.series]}
+            suffix={chart.suffix}
+            points={chart.points.map((point) => ({ label: point.label, values: { [chart.series]: point.value }, said: point.said }))}
+          />
+        </section>
+      ))}
+      <section className="st" aria-label={view.database.title}>
+        <h3 className="sec">{view.database.title}</h3>
+        <p className="note">{view.database.note}</p>
+        {view.database.realtime ? <p className="note">{view.database.realtime}</p> : null}
+        {view.database.empty ? <p className="note">{view.database.empty}</p> : null}
+        {view.database.rows.length ? <CellTable columns={view.database.columns} rows={view.database.rows.map((row) => ({ key: row.key, head: row.query, cells: row.cells }))} /> : null}
+      </section>
+    </section>
+  );
+}
+
 /**
  * Health › Speed: a source switch; for the app's sources, first what members wait for, then one bar per route with
  * its slowest 5% behind it, against the goal; then the median over time.
@@ -195,6 +278,8 @@ export function SpeedPage() {
             {data.members ? <BarsSection chart={data.members} goal={data.goalMs} goalLabel={data.goal} empty={data.members.empty === data.empty ? null : data.members.empty} /> : null}
             {/* The API's own count (#7512) after what members wait for, and before Sentry's sampled routes. */}
             {data.recorded ? <Recorded view={data.recorded} /> : null}
+            {/* Load beside speed (#7513), on the record's span. */}
+            {data.load ? <Load view={data.load} /> : null}
             {data.opens ? <BarsSection chart={data.opens} goal={data.goalMs} goalLabel={data.goal} empty={data.opens.empty} /> : null}
             {data.members ? (
               <BarsSection chart={data.routes} goal={data.goalMs} goalLabel={data.goal} />
