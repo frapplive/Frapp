@@ -1,6 +1,12 @@
 import * as Sentry from "@sentry/react-native";
 import { NavigationContext } from "expo-router/react-navigation";
-import { useContext, useEffect, useLayoutEffect, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+} from "react";
 import {
   MOVE_SPAN_OP,
   createContentGate,
@@ -86,18 +92,23 @@ export function useHoldContent(): void {
 /** Focused, or drawn outside any navigator (the launch's still screen). */
 function useFocusedOrAlone(): boolean {
   const navigation = useContext(NavigationContext);
-  const [focused, setFocused] = useState(() => navigation?.isFocused() ?? true);
-  useEffect(() => {
-    if (!navigation) return;
-    setFocused(navigation.isFocused());
-    const onFocus = navigation.addListener("focus", () => setFocused(true));
-    const onBlur = navigation.addListener("blur", () => setFocused(false));
-    return () => {
-      onFocus();
-      onBlur();
-    };
-  }, [navigation]);
-  return focused;
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!navigation) return () => undefined;
+      const offFocus = navigation.addListener("focus", onChange);
+      const offBlur = navigation.addListener("blur", onChange);
+      return () => {
+        offFocus();
+        offBlur();
+      };
+    },
+    [navigation],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => navigation?.isFocused() ?? true,
+    () => true,
+  );
 }
 
 /** `useHoldContent` for a loading shape that is not the shared `Skeleton`. */
