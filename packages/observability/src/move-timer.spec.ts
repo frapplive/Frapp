@@ -24,7 +24,7 @@ function timer() {
 describe("createMoveTimer (#7604)", () => {
   it("times a press to its first frame and to the content, with the counts", () => {
     const { t, moves, tick } = timer();
-    t.content("chat", { seenBefore: false });
+    t.content("chat", { seenBefore: false, address: "/chat" });
     t.press();
     tick(16);
     t.responded();
@@ -34,7 +34,7 @@ describe("createMoveTimer (#7604)", () => {
     t.apiRead();
     t.apiRead();
     tick(80);
-    t.content("settings/[page]", { seenBefore: false });
+    t.content("settings/[page]", { seenBefore: false, address: "/settings/[page]" });
     expect(moves).toEqual([
       {
         from: "chat",
@@ -55,39 +55,53 @@ describe("createMoveTimer (#7604)", () => {
     t.apiRead();
     t.pageRequest();
     t.responded();
-    t.content("chat", { seenBefore: true });
+    t.content("chat", { seenBefore: true, address: "/chat" });
     expect(moves).toEqual([]);
     t.press();
-    t.content("events", { seenBefore: true });
+    t.content("events", { seenBefore: true, address: "/events" });
     expect(moves[0]).toMatchObject({
       from: "chat",
       to: "events",
       apiReads: 0,
-      responseMs: null,
+      responseMs: 0,
     });
   });
 
   it("drops a move nobody reports in time as abandoned, never as slow", () => {
     const { t, moves, tick } = timer();
-    t.content("chat", { seenBefore: false });
+    t.content("chat", { seenBefore: false, address: "/chat" });
     t.press();
     tick(MOVE_ABANDON_MS + 1);
     t.apiRead();
-    t.content("events", { seenBefore: false });
+    t.content("events", { seenBefore: false, address: "/events" });
     expect(moves).toEqual([]);
     expect(t.current()).toBe("events");
   });
 
-  it("ignores the current screen reporting again before anything answered the press", () => {
+  it("ends a move to the same screen at a new address, with no frame seen before the content", () => {
     const { t, moves, tick } = timer();
-    t.content("chat", { seenBefore: false });
+    t.content("chat/channel", { seenBefore: true, address: "/chat?channel=a" });
+    t.press();
+    tick(30);
+    t.content("chat/channel", { seenBefore: true, address: "/chat?channel=b" });
+    expect(moves[0]).toMatchObject({
+      from: "chat/channel",
+      to: "chat/channel",
+      responseMs: 30,
+      contentMs: 30,
+    });
+  });
+
+  it("ignores the current address reporting again before anything answered the press", () => {
+    const { t, moves, tick } = timer();
+    t.content("chat", { seenBefore: false, address: "/chat" });
     t.press();
     tick(5);
-    t.content("chat", { seenBefore: true });
+    t.content("chat", { seenBefore: true, address: "/chat" });
     expect(moves).toEqual([]);
     tick(5);
     t.responded();
-    t.content("chat/channel", { seenBefore: false });
+    t.content("chat/channel", { seenBefore: false, address: "/chat/channel" });
     expect(moves).toHaveLength(1);
   });
 
@@ -98,7 +112,7 @@ describe("createMoveTimer (#7604)", () => {
     tick(50);
     t.press();
     tick(10);
-    t.content("events", { seenBefore: false });
+    t.content("events", { seenBefore: false, address: "/events" });
     expect(moves[0]).toMatchObject({ contentMs: 10, apiReads: 0 });
   });
 });
@@ -119,7 +133,7 @@ describe("page fetches read from the app's record", () => {
     clock = 60;
     t.responded();
     clock = 120;
-    t.content("events", { seenBefore: false });
+    t.content("events", { seenBefore: false, address: "/events" });
     expect(moves[0]?.pageRequests).toBe(1);
   });
 });
@@ -130,7 +144,7 @@ describe("moveSpanAttributes", () => {
       moveSpanAttributes({
         from: null,
         to: "chat",
-        responseMs: null,
+        responseMs: 40,
         contentMs: 120,
         seenBefore: true,
         pageRequests: 0,
@@ -139,6 +153,7 @@ describe("moveSpanAttributes", () => {
     ).toEqual({
       "move.from": "launch",
       "move.to": "chat",
+      "move.response_ms": 40,
       "move.content_ms": 120,
       "move.seen_before": true,
       "move.page_requests": 0,
@@ -174,7 +189,7 @@ describe("createContentGate (#7604)", () => {
 
   it("reports a screen with no skeleton at the next frame, as seen before", () => {
     const { g, seen, flush } = gate();
-    g.arm("events");
+    g.arm("events", "/events");
     expect(seen).toEqual([]);
     flush();
     expect(seen).toEqual([["events", true]]);
@@ -184,7 +199,7 @@ describe("createContentGate (#7604)", () => {
     const { g, seen, flush } = gate();
     const a = g.hold();
     const b = g.hold();
-    g.arm("settings/members");
+    g.arm("settings/members", "/settings/members");
     flush();
     a();
     a(); // letting go twice counts once
@@ -197,7 +212,7 @@ describe("createContentGate (#7604)", () => {
 
   it("a skeleton that shows again before the frame holds the report", () => {
     const { g, seen, flush } = gate();
-    g.arm("chat");
+    g.arm("chat", "/chat");
     const again = g.hold();
     flush();
     expect(seen).toEqual([]);
@@ -209,8 +224,8 @@ describe("createContentGate (#7604)", () => {
   it("a later marker replaces one still waiting", () => {
     const { g, seen, flush } = gate();
     const held = g.hold();
-    g.arm("chat");
-    g.arm("events");
+    g.arm("chat", "/chat");
+    g.arm("events", "/events");
     held();
     flush();
     expect(seen).toEqual([["events", false]]);

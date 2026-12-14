@@ -68,7 +68,7 @@ const gate = createContentGate(phoneMoveTimer, nextFrame);
  */
 export function useContentReady(screen: string, of: string): void {
   useEffect(() => {
-    gate.arm(screen);
+    gate.arm(screen, of);
   }, [screen, of]);
 }
 

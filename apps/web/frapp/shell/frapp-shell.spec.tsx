@@ -9,6 +9,7 @@ const { pass } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   usePathname: () => "/x/messages",
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("../ask/ask-host", () => ({ AskHost: pass }));

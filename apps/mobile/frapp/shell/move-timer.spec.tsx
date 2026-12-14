@@ -40,7 +40,9 @@ async function draw(loading: boolean) {
     if (tree) tree.update(element);
     else tree = create(element);
   });
-  await act(async () => vi.advanceTimersByTime(1));
+  await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
 }
 
 describe("click to content on the phone (#7604)", () => {
@@ -57,7 +59,9 @@ describe("click to content on the phone (#7604)", () => {
     vi.mocked(useGlobalSearchParams).mockReturnValue({ channel: "5f0c" });
     await draw(true);
     expect(movesSent()).toEqual([]);
-    await act(async () => vi.advanceTimersByTime(30));
+    await act(async () => {
+      vi.advanceTimersByTime(30);
+    });
     await draw(false);
     expect(movesSent()).toHaveLength(1);
     expect(movesSent()[0]).toMatchObject({

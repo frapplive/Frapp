@@ -29,8 +29,11 @@ export interface MoveRecord {
   from: string | null;
   /** The screen that reported its content. */
   to: string;
-  /** Press to the first frame that answered it; `null` when none was seen. */
-  responseMs: number | null;
+  /**
+   * Press to the first frame that answered it. When the content itself was
+   * that frame (a screen drawn from what the app had), the two are equal.
+   */
+  responseMs: number;
   /** Press to the content. */
   contentMs: number;
   /** The content was already there when the screen first drew (a cache hit). */
@@ -69,11 +72,16 @@ export interface MoveTimer {
   /** An API request went out. */
   apiRead: () => void;
   /**
-   * A screen's content is there. Ends the open move with it as `to`; with no
-   * move open it only becomes the `from` of the next one. A screen already
-   * current reporting again (a refetch) ends nothing.
+   * A screen's content is there, at `address` (what armed its marker: the
+   * page with its parameters, never sent). Ends the open move with it as
+   * `to`; with no move open it only becomes the `from` of the next one. The
+   * address already current reporting again (its marker remounted) ends
+   * nothing, but the same screen at a new address (another channel) does.
    */
-  content: (screen: string, options: { seenBefore: boolean }) => void;
+  content: (
+    screen: string,
+    options: { seenBefore: boolean; address: string },
+  ) => void;
   /** The move in progress, for a walk that reads its counts. */
   open: () => Readonly<OpenMove> | null;
   /** The screen that last reported its content. */
@@ -93,6 +101,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
   const abandonAfter = options.abandonAfterMs ?? MOVE_ABANDON_MS;
   let move: OpenMove | null = null;
   let current: string | null = null;
+  let currentAddress: string | null = null;
 
   // Lazy: an open move past its limit is dropped by the next event that
   // reads it, so the timer needs no timer of its own.
@@ -123,26 +132,27 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       const open = live();
       if (open) open.apiReads += 1;
     },
-    content(screen, { seenBefore }) {
+    content(screen, { seenBefore, address }) {
       const open = live();
       if (!open) {
         current = screen;
+        currentAddress = address;
         return;
       }
-      // The screen already showing reported again (a refetch, a re-render):
+      // The address already showing reported again (its marker remounted):
       // the press hasn't opened anything yet.
-      if (screen === open.from && open.respondedAt === null) return;
+      if (address === currentAddress) return;
       const at = options.now();
       const pageRequests = options.pageRequestsDuring
         ? options.pageRequestsDuring(open.pressedAt, open.respondedAt ?? at)
         : open.pageRequests;
       move = null;
       current = screen;
+      currentAddress = address;
       options.onMove({
         from: open.from,
         to: screen,
-        responseMs:
-          open.respondedAt === null ? null : open.respondedAt - open.pressedAt,
+        responseMs: (open.respondedAt ?? at) - open.pressedAt,
         contentMs: at - open.pressedAt,
         seenBefore,
         pageRequests,
@@ -164,9 +174,7 @@ export function moveSpanAttributes(
   return {
     "move.from": move.from ?? "launch",
     "move.to": move.to,
-    ...(move.responseMs === null
-      ? {}
-      : { "move.response_ms": move.responseMs }),
+    "move.response_ms": move.responseMs,
     "move.content_ms": move.contentMs,
     "move.seen_before": move.seenBefore,
     "move.page_requests": move.pageRequests,
@@ -196,7 +204,7 @@ export interface ContentGate {
   /** A skeleton is showing; call what it returns when it goes. */
   hold: () => () => void;
   /** A screen's marker: it is now the screen being opened. */
-  arm: (screen: string) => void;
+  arm: (screen: string, address: string) => void;
 }
 
 export function createContentGate(
@@ -204,7 +212,11 @@ export function createContentGate(
   nextFrame: (run: () => void) => void,
 ): ContentGate {
   let holds = 0;
-  let pending: { screen: string; seenBefore: boolean } | null = null;
+  let pending: {
+    screen: string;
+    address: string;
+    seenBefore: boolean;
+  } | null = null;
   let waiting = false;
   const settle = () => {
     if (!pending || holds > 0 || waiting) return;
@@ -212,9 +224,9 @@ export function createContentGate(
     nextFrame(() => {
       waiting = false;
       if (!pending || holds > 0) return;
-      const { screen, seenBefore } = pending;
+      const { screen, address, seenBefore } = pending;
       pending = null;
-      timer.content(screen, { seenBefore });
+      timer.content(screen, { seenBefore, address });
     });
   };
   return {
@@ -228,8 +240,8 @@ export function createContentGate(
         settle();
       };
     },
-    arm(screen) {
-      pending = { screen, seenBefore: holds === 0 };
+    arm(screen, address) {
+      pending = { screen, address, seenBefore: holds === 0 };
       settle();
     },
   };

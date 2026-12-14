@@ -92,16 +92,16 @@ const gate = createContentGate(webMoveTimer, (run) =>
  * The marker every new-look screen carries (#7604): `screen` is its name, a
  * route template (`settings/members`, `chat/channel`), never an id or a name.
  * Its content is there once no skeleton shows (`useHoldContent`), so an
- * error or an empty state counts as there. `of` re-arms it when the same
- * screen shows something else without remounting (another channel); it is
- * never sent.
+ * error or an empty state counts as there. `of` is the address it shows (the
+ * page with its parameters): a new one re-arms it when the same screen shows
+ * something else without remounting (another channel). It is never sent.
  */
-export function useContentReady(screen: string, of?: string | null): void {
+export function useContentReady(screen: string, of: string): void {
   if (process.env.NODE_ENV !== "production" && !isMoveScreenName(screen)) {
     throw new Error(`useContentReady: "${screen}" is not a screen name`);
   }
   useEffect(() => {
-    gate.arm(screen);
+    gate.arm(screen, of);
   }, [screen, of]);
 }
 
