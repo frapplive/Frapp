@@ -1,8 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { canAll, TASK_CREATE_PERMISSIONS } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
-import { handedSuggestionChange } from "@/frapp/events/suggestion-change";
+import {
+  handedSuggestionChange,
+  handSuggestionChange,
+} from "@/frapp/events/suggestion-change";
 import {
   DuplicateTaskScreen,
   NewTaskScreen,
@@ -33,8 +36,13 @@ export default function NewFrappTaskNew() {
   }>();
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
   const suggesting = !!firstParam(params[TASK_SUGGESTION_PARAM]);
-  const suggestion = suggesting ? handedSuggestionChange() : null;
+  // Taken once as the screen opens, and let go of on the way out, so the
+  // next visit never opens on a suggestion already dealt with.
+  const [suggestion] = useState(() =>
+    suggesting ? handedSuggestionChange() : null,
+  );
   const close = () => {
+    if (suggesting) handSuggestionChange(null);
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(CALENDAR_TASKS_PATH));
   };
