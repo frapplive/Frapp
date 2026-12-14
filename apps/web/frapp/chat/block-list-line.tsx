@@ -61,8 +61,7 @@ export function BlockListLine({
                 size="small"
                 variant="quiet"
                 onClick={onRetry}
-                disabled={isRetrying}
-                aria-busy={isRetrying}
+                pending={isRetrying}
               >
                 {CONTROL_WORDS.retry}
               </Button>
