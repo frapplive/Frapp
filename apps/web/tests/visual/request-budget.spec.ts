@@ -81,33 +81,66 @@ async function settled(page: Page, screen: RegExp): Promise<void> {
 }
 
 /**
- * How long the page must ask the API nothing before the walk times a move:
- * past the chat inbox's join check (`CHAT_JOIN_CHECK_MS`, 1 s, plus its
- * 250 ms coalescing in `chat-activity.ts`), which reads the unread counts
- * again about 1.5 s after a page loads (#4961). Left to run into the walk,
- * that read lands in whichever move is open when it fires (#7931).
+ * A page load starts one read on its own clock: the chat inbox's join check
+ * (`CHAT_JOIN_CHECK_MS`, 1 s after the realtime join, then 250 ms of
+ * coalescing in `chat-activity.ts`) reads the unread counts again (#4961).
+ * Left to run into the walk, it lands in whichever move is open when it
+ * fires (#7931). The walk waits for it, up to `RESYNC_WAIT_MS` for a page
+ * whose realtime never joins, and then for the API to settle.
  */
-const QUIET_MS = 2_500;
+const RESYNC_WAIT_MS = 10_000;
 
-/**
- * Notes when the page last asked the API for anything, for `quiet`. Set up
- * once, before the page loads.
- */
-function watchApi(page: Page): () => number {
+/** How long the API must be idle, nothing asked and nothing in flight. */
+const QUIET_MS = 1_000;
+
+type ApiWatch = {
+  /** How long the page has had no `/v1/` request open or started. */
+  idleFor: () => number;
+  /**
+   * Resolves once the unread counts are read on their own route, which a
+   * page load reads only inside its bootstrap: that is the join check's
+   * read. Ask before the load, so the read can't come first.
+   */
+  unreadResync: () => Promise<void>;
+};
+
+function watchApi(page: Page): ApiWatch {
+  const isApi = (url: string) => new URL(url).pathname.startsWith("/v1/");
+  let open = 0;
   let last = Date.now();
+  const ended = (request: { url: () => string }) => {
+    if (!isApi(request.url())) return;
+    open = Math.max(0, open - 1);
+    last = Date.now();
+  };
   page.on("request", (request) => {
-    if (new URL(request.url()).pathname.startsWith("/v1/")) last = Date.now();
+    if (!isApi(request.url())) return;
+    open += 1;
+    last = Date.now();
   });
-  return () => last;
+  page.on("requestfinished", ended);
+  page.on("requestfailed", ended);
+  return {
+    idleFor: () => (open > 0 ? 0 : Date.now() - last),
+    unreadResync: () =>
+      page
+        .waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === "/v1/channels/unread",
+          { timeout: RESYNC_WAIT_MS },
+        )
+        .then(
+          () => undefined,
+          () => undefined,
+        ),
+  };
 }
 
-/** Waits until the page has asked the API nothing for `QUIET_MS`. */
-async function quiet(lastApiRequest: () => number): Promise<void> {
+/** Waits for the load's own resync, then for the API to be idle. */
+async function loaded(api: ApiWatch, resync: Promise<void>): Promise<void> {
+  await resync;
   await expect
-    .poll(() => Date.now() - lastApiRequest(), {
-      timeout: 30_000,
-      intervals: [250],
-    })
+    .poll(() => api.idleFor(), { timeout: 30_000, intervals: [250] })
     .toBeGreaterThanOrEqual(QUIET_MS);
 }
 
@@ -139,7 +172,8 @@ test.describe("Request budgets for the new look's moves", () => {
     context,
     baseURL,
   }) => {
-    const lastApiRequest = watchApi(page);
+    const api = watchApi(page);
+    const signInResync = api.unreadResync();
     await page.setViewportSize({ width: 1440, height: 960 });
     await signInAsDemoPresident(page);
     await context.addCookies([
@@ -157,31 +191,31 @@ test.describe("Request budgets for the new look's moves", () => {
     await settled(page, /./);
     await dismissNewAppDialogs(page);
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // A second visit counts as one only inside the read cache's 30 s; a
+    // runner too slow for that fails as slow, never as a regression. Timed
+    // from the walk's start, not each page's first visit: the screen a walk
+    // starts on, and its reads, came before its first move.
+    let walkAt = Date.now();
+    const againInTime = (visit: "first" | "again") => {
+      if (visit === "first") return;
+      const since = Date.now() - walkAt;
+      expect(
+        since,
+        `the second visit came ${since} ms after its walk began, past the 30 s the read cache keeps; the runner is too slow for this walk`,
+      ).toBeLessThan(28_000);
+    };
     // Every walk starts from the same screen, so its moves keep their keys.
+    walkAt = Date.now();
     await sidebar.getByRole("link", { name: /^Messages$/ }).click();
     await settled(page, /^messages$/);
     // Each walk starts once the page's own loading has finished, so a read
     // on a clock that started with the page isn't counted into a move.
-    await quiet(lastApiRequest);
+    await loaded(api, signInResync);
 
     const measured: Measured[] = [];
-    // A second visit counts as one only inside the read cache's 30 s; a
-    // runner too slow for that fails as slow, never as a regression.
-    const firstAt: number[] = [];
-    const visitAt = (visit: "first" | "again", index: number) => {
-      if (visit === "first") {
-        firstAt[index] = Date.now();
-        return;
-      }
-      const since = Date.now() - (firstAt[index] ?? 0);
-      expect(
-        since,
-        `the second visit came ${since} ms after the first, past the 30 s the read cache keeps; the runner is too slow for this walk`,
-      ).toBeLessThan(28_000);
-    };
     for (const visit of ["first", "again"] as const) {
-      for (const [index, [role, name]] of SIDEBAR.entries()) {
-        visitAt(visit, index);
+      for (const [role, name] of SIDEBAR) {
+        againInTime(visit);
         const move = await timedMove(page, () =>
           sidebar.getByRole(role, { name }).click(),
         );
@@ -189,14 +223,16 @@ test.describe("Request budgets for the new look's moves", () => {
       }
     }
 
+    const settingsResync = api.unreadResync();
+    walkAt = Date.now();
     await page.goto("/settings/notifications", { waitUntil: "networkidle" });
     const settings = page.getByRole("navigation", { name: "Settings" });
     await expect(settings).toBeVisible();
     await settled(page, /^settings\/notifications$/);
-    await quiet(lastApiRequest);
+    await loaded(api, settingsResync);
     for (const visit of ["first", "again"] as const) {
-      for (const [index, name] of SETTINGS.entries()) {
-        visitAt(visit, SIDEBAR.length + index);
+      for (const name of SETTINGS) {
+        againInTime(visit);
         const move = await timedMove(page, () =>
           settings.getByRole("button", { name, exact: true }).click(),
         );

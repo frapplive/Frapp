@@ -3,7 +3,7 @@
     "web chat/channel -> chat/channel (again)": {
       "pageRequests": 0,
       "apiReads": 1,
-      "issue": 7606
+      "issue": 7971
     },
     "web chat/channel -> chat/channel (first)": {
       "pageRequests": 0,
@@ -24,7 +24,7 @@
     "web events -> documents (again)": {
       "pageRequests": 0,
       "apiReads": 1,
-      "issue": 7606
+      "issue": 7971
     },
     "web events -> documents (first)": {
       "pageRequests": 0,
