@@ -73,7 +73,7 @@ function LinkedMark({ tone }: { tone: LinkedAppTone }) {
  *   press on the row opens a sheet with Open Google Calendar and Disconnect.
  * - Calendar apps: Copy link, and a "..." with the apps it adds to and
  *   Make a new link, which asks first.
- * - Discord: Connect, or once linked a press opens a sheet with Unlink.
+ * - Discord: Connect, or once linked Unlink, which asks first (#7900).
  *
  * Disconnect and Unlink ask first (`useGoogleCalendarConnection`,
  * `useDiscordLinkConnection`).
@@ -84,7 +84,7 @@ export function LinkedAppsScreen() {
     returnPath: GOOGLE_RETURN_PATH,
   });
   const discord = useDiscordLinkConnection({ returnPath: DISCORD_RETURN_PATH });
-  const [sheet, setSheet] = useState<"google" | "discord" | null>(null);
+  const [sheet, setSheet] = useState<"google" | null>(null);
 
   const googleState = googleCalendarLinkedState(google.status.data);
   const discordState: LinkedAppState | null = discord.linking
@@ -116,16 +116,7 @@ export function LinkedAppsScreen() {
             onSelect: google.confirmDisconnect,
           },
         ]
-      : sheet === "discord"
-        ? [
-            {
-              label: LINKED_APPS_WORDS.unlink,
-              icon: "close",
-              danger: true,
-              onSelect: () => void discord.confirmUnlink(),
-            },
-          ]
-        : [];
+      : [];
 
   return (
     <Screen
@@ -188,19 +179,20 @@ export function LinkedAppsScreen() {
               title={LINKED_APPS_WORDS.discord}
               state={discordState}
               offLine={discord.linking ? LINKED_APPS_WORDS.linking : undefined}
+              // Unlink is its one action once linked: the row's button,
+              // which asks first, not a one-item sheet (#7900), as web's.
               action={
                 discordState.tone === "connected"
-                  ? null
+                  ? {
+                      label: LINKED_APPS_WORDS.unlink,
+                      pending: discord.busy,
+                      onPress: () => void discord.confirmUnlink(),
+                    }
                   : {
                       label: LINKED_APPS_WORDS.connect,
                       pending: discord.busy,
                       onPress: () => void discord.connect(),
                     }
-              }
-              onOpen={
-                discordState.tone === "connected"
-                  ? () => setSheet("discord")
-                  : undefined
               }
             />
           ) : null}
@@ -209,16 +201,8 @@ export function LinkedAppsScreen() {
       <MenuSheet
         open={sheet !== null}
         onClose={() => setSheet(null)}
-        title={
-          sheet === "discord"
-            ? LINKED_APPS_WORDS.discord
-            : LINKED_APPS_WORDS.googleCalendar
-        }
-        label={
-          sheet === "discord"
-            ? LINKED_APPS_WORDS.discord
-            : LINKED_APPS_WORDS.googleCalendar
-        }
+        title={LINKED_APPS_WORDS.googleCalendar}
+        label={LINKED_APPS_WORDS.googleCalendar}
         entries={sheetEntries}
       />
     </Screen>

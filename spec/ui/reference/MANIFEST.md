@@ -1622,6 +1622,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > 3. A setting about one thing stays on that thing: a conversation, a folder, a channel. Settings shows what you changed there, and Search settings finds it.
 > 4. No page for one switch.
 > 5. You see only what you can change. A member has five pages. A chair has those and their own area. An exec has all nineteen.
+>
+> Changed in #7900 by `pdcarlson`, 2026-12-14: a page is also listed for whoever can read it or holds one of its tools (a treasurer with `billing:view`, a config reader, a points chair), as today's rail did, and shows them facts, not controls (Paul's overnight go: "full exposure of all the tools that need to be exposed for the right users").
 > 6. The same pages, words and order on the web and the phone.
 > 7. No grey line under a row. The label says what it does and the row shows what it is set to.
 >

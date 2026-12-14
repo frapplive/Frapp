@@ -189,17 +189,23 @@ export function ViewFallback({
   );
 }
 
-/** Delete's question, naming what goes: Cancel, or the red answer. */
+/**
+ * Delete's question, naming what goes: Cancel, or the red answer. Settings'
+ * other removals ask with it too (a code, the logo: #7900); `unmet` holds
+ * the answer while it can't be done (offline).
+ */
 export function ConfirmDelete({
   open,
   onOpenChange,
   words,
   onConfirm,
+  unmet,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  words: { title: string; body: string; action: string };
+  words: { title: string; body?: string; action: string };
   onConfirm: () => void;
+  unmet?: string | null;
 }) {
   return (
     <Dialog
@@ -212,7 +218,7 @@ export function ConfirmDelete({
           <Button variant="quiet" onClick={() => onOpenChange(false)}>
             {CONTROL_WORDS.cancel}
           </Button>
-          <Button variant="danger" onClick={onConfirm}>
+          <Button variant="danger" unmet={unmet} onClick={onConfirm}>
             {words.action}
           </Button>
         </>

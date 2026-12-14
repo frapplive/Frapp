@@ -36,6 +36,7 @@ import { color, radius, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
+import { ConfirmDelete } from "./roles-parts";
 import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -76,9 +77,12 @@ type QrTarget = { name: string; path: string };
 function LinkTools({
   target,
   onQr,
+  onRemove,
 }: {
   target: QrTarget;
   onQr: (target: QrTarget) => void;
+  /** A code's Remove, last behind a separator, for whoever manages it. */
+  onRemove?: { run: () => void; disabled: boolean };
 }) {
   const entries: MenuEntry[] = [
     {
@@ -87,6 +91,18 @@ function LinkTools({
       onSelect: () => void Share.share({ message: fullUrl(target.path) }),
     },
     { label: WORDS.showQr, icon: "sheet", onSelect: () => onQr(target) },
+    ...(onRemove
+      ? [
+          "separator" as const,
+          {
+            label: WORDS.removeCode,
+            icon: "delete" as const,
+            danger: true,
+            disabled: onRemove.disabled,
+            onSelect: onRemove.run,
+          },
+        ]
+      : []),
   ];
   return (
     <View style={styles.tools}>
@@ -114,6 +130,9 @@ function FormScreen() {
   const { isOffline } = useConnection();
   const open = useShellNav();
   const [qr, setQr] = useState<QrTarget | null>(null);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [replacing, setReplacing] = useState(false);
   const header = (
     <Header lead="back" backTo={RECRUITMENT_TITLE} title={WORDS.form.title} />
@@ -240,23 +259,19 @@ function FormScreen() {
                   key={code.id}
                   size="base"
                   title={code.label}
-                  menu={
-                    manage
-                      ? [
-                          {
-                            label: WORDS.removeCode,
-                            icon: "delete",
-                            danger: true,
-                            disabled: isOffline,
-                            onSelect: () => void editor.removeCode(code.id),
-                          },
-                        ]
-                      : undefined
-                  }
                   trailing={
                     <LinkTools
                       target={{ name: code.label, path: code.path }}
                       onQr={setQr}
+                      onRemove={
+                        manage
+                          ? {
+                              run: () =>
+                                setRemoving({ id: code.id, name: code.label }),
+                              disabled: isOffline,
+                            }
+                          : undefined
+                      }
                     />
                   }
                 />
@@ -316,6 +331,20 @@ function FormScreen() {
           </View>
         ) : null}
       </Sheet>
+      <ConfirmDelete
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        words={{
+          title: removing ? WORDS.removeCodeTitle(removing.name) : "",
+          action: WORDS.removeCode,
+        }}
+        unmet={isOffline ? WORDS.offline : null}
+        onConfirm={() => {
+          if (!removing) return;
+          setRemoving(null);
+          void editor.removeCode(removing.id);
+        }}
+      />
       <Dialog
         open={replacing}
         title={WORDS.replaceTitle}

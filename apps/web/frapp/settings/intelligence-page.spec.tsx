@@ -172,8 +172,9 @@ describe("Frapp Intelligence", () => {
     ).toBeInTheDocument();
   });
 
-  it("gives no door to an officer who can't change the chapter's switches", () => {
-    state.permissions = ["chapter-config:view"];
+  it("gives no door to a member who can't read the chapter's switches", () => {
+    // A config reader has the page read-only since #7900, as today's AI tab.
+    state.permissions = ["members:view"];
     render(<IntelligencePage />);
     expect(screen.queryByText("What the chapter has on")).toBeNull();
   });

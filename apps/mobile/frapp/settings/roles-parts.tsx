@@ -167,11 +167,14 @@ export function ConfirmDelete({
   onClose,
   words,
   onConfirm,
+  unmet,
 }: {
   open: boolean;
   onClose: () => void;
-  words: { title: string; body: string; action: string };
+  words: { title: string; body?: string; action: string };
   onConfirm: () => void;
+  /** Holds the answer while it can't be done (offline), as web's. */
+  unmet?: string | null;
 }) {
   return (
     <Dialog
@@ -191,6 +194,7 @@ export function ConfirmDelete({
             label={words.action}
             variant="danger"
             size="base"
+            unmet={unmet}
             onPress={onConfirm}
           />
         </>

@@ -44,8 +44,8 @@ import { RowValue } from "./notifications-page";
  * given where the companies are named, as everywhere else. Turning it off
  * is immediate.
  *
- * Whoever can change the chapter's switches (the president, `chapter-ai`'s
- * `requires`) also gets a group named for the chapter with how many are
+ * Whoever has the chapter's switches' page (the president, who changes
+ * them, and config readers, who read them: `chapter-ai`, #7900) also gets a group named for the chapter with how many are
  * on, which opens Chapter › Frapp Intelligence, whatever their own answer:
  * the door is to the chapter's switches, not theirs. Gated on the page's
  * own listing, so it never opens onto "Your role can't change anything".
@@ -68,6 +68,8 @@ export function IntelligencePage({
   const changesChapter =
     !!consent &&
     !!chapterAi &&
+    // A council's routes refuse the chapter's AI switches.
+    !context.council &&
     isSettingListed(chapterAi, { ...context, platform: "web" });
 
   if (consentQuery.isPending) {

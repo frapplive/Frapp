@@ -56,11 +56,11 @@ export const CHAPTER_PROFILE_WORDS = {
   type: "School and council",
   vocabulary: "Vocabulary",
   logo: "Logo",
-  logoNone: "None",
-  logoAdded: "Added",
   uploadLogo: "Upload logo",
   replaceLogo: "Replace logo",
   removeLogo: "Remove logo",
+  /** Asked first (#7900): a removal used to run at once. */
+  removeLogoTitle: "Remove the chapter's logo?",
   logoFailed: "Couldn't upload the logo",
   logoRemoveFailed: "Couldn't remove the logo",
   logoWrongType: "Logos can be JPEG, PNG, GIF or WebP.",

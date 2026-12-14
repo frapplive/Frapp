@@ -108,8 +108,12 @@ describe("SETTINGS_PAGE_READS", () => {
     });
   });
 
-  it("reads the chapter's AI switches on Frapp Intelligence only for whoever may change them", () => {
-    expect(keysOf("intelligence", ctx(["chapter-config:view"]))).toEqual([]);
+  it("reads the chapter's AI switches on Frapp Intelligence only for whoever has their page", () => {
+    // A config reader has the page read-only since #7900, as today's AI tab.
+    expect(keysOf("intelligence", ctx(["chapter-config:view"]))).toEqual([
+      JSON.stringify(["ai", "settings", "c1"]),
+    ]);
+    expect(keysOf("intelligence", ctx(["members:view"]))).toEqual([]);
     expect(keysOf("intelligence", ctx(["*"]))).toEqual([
       JSON.stringify(["ai", "settings", "c1"]),
     ]);

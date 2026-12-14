@@ -8,7 +8,8 @@ import {
 import { MODULE_SETTINGS } from "./module-settings";
 
 /**
- * Settings search: one list of every setting a member can change, with the
+ * Settings search: one list of every setting a member can change or, in
+ * the new Settings, read (`views`, #7900), with the
  * words people use for it, read by the search field on both settings pages
  * (today's: web's Chapter settings and Settings, the phone's Chapter settings
  * and Settings; the new tree's: web's Settings window and the phone's two
@@ -28,10 +29,11 @@ import { MODULE_SETTINGS } from "./module-settings";
  * same way: a hand-kept list of settings with keywords, matched on the
  * client, each opening its page scrolled to the field.
  *
- * **Only what the viewer can change.** Each entry names the permissions it
- * takes to change it (`requires`); one the viewer can't change is never
- * listed, so a member searching "roles" isn't sent to a page that only says
- * who can change it. `"president"` is the wildcard holder, who alone changes
+ * **What the viewer can change or read.** Each entry names the permissions it
+ * takes to change it (`requires`) and, where a reader has its page too, the
+ * read route's keys (`views`, #7900); one the viewer can neither change nor
+ * read is never listed, so a member searching "roles" isn't sent to a page
+ * they can't open. `"president"` is the wildcard holder, who alone changes
  * the chapter's AI switches and hands on the presidency.
  *
  * **Where an entry opens is per platform.** `web` names the Chapter settings
@@ -181,6 +183,16 @@ export type SettingEntry = {
   home: SettingHome;
   /** Every one is needed to change it; `"president"` is the wildcard holder. */
   requires?: readonly string[] | "president";
+  /**
+   * Holding all of these is enough to have its page in the new Settings
+   * (#7900), read-only: a viewer who can't change it still gets the page
+   * its read route serves them, as today's rail showed config viewers and
+   * a treasurer with `billing:view` alone their tabs (`settings-access.ts`).
+   * Only a page's own entry carries it, never an action on the page (New
+   * role), so search never offers what the reader can't do. Each page
+   * draws what the viewer can't change as a fact, by its own access.
+   */
+  views?: readonly string[];
   /** Listed only while this module is on (and not off for the beta). */
   module?: string;
   /** Listed only while this module isn't off for every chapter in the beta. */
@@ -231,6 +243,22 @@ export type SettingEntry = {
 };
 
 const CONFIG = ["chapter-config:view", "chapter-config:manage"] as const;
+
+/** `GET /v1/billing/status` and the invoice list (`billing.controller.ts`). */
+const BILLING_READ = ["billing:view"] as const;
+
+/**
+ * Recruitment's settings change with these (`recruitmentAccess`). No read
+ * key lists them: every member holds `members:view` and `rush:view`
+ * (`rbac.md` member defaults), and today's rail gave members no Recruitment.
+ */
+const RUSH_MANAGE = ["members:view", "rush:view", "rush:manage"] as const;
+
+/**
+ * Roles and permissions for a config viewer, read-only (today's Roles tab
+ * let one in): its lists read `members:view` (`roles-page.tsx`).
+ */
+const ROLES_READ = ["chapter-config:view", "members:view"] as const;
 
 /** The search's words, the same on web and the phone. */
 export const SETTINGS_SEARCH_COPY = {
@@ -761,6 +789,8 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "chat as a source",
     ],
     requires: "president",
+    // Every officer who opens it reads the switches (#7900; today's AI tab).
+    views: ["chapter-config:view"],
     needsAi: true,
     web: { page: "ai" },
     phone: { screen: "/chapter-ai" },
@@ -781,6 +811,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     ],
     // The Billing tab and its controller both need `billing:view` as well.
     requires: ["billing:view", "billing:manage"],
+    views: BILLING_READ,
     web: { page: "billing", anchor: "plan-panel-heading" },
   },
   {
@@ -790,8 +821,10 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     section: "Plan and billing",
     home: { page: "billing", view: "invoices" },
     keywords: ["receipts", "billing history", "payments", "invoice"],
-    // Viewing alone changes nothing there, and search lists what can change.
+    // A `billing:view` reader reads the list in the new Settings (#7900);
+    // its moves stay with `billing:manage`.
     requires: ["billing:view", "billing:manage"],
+    views: BILLING_READ,
     // The list is drawn only while dues is on (off for the beta), on its
     // own page of Plan and billing (#6031).
     betaModule: "dues",
@@ -837,6 +870,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "who can",
     ],
     requires: ["roles:manage"],
+    views: ROLES_READ,
     web: { page: "roles" },
     phone: { screen: "/chapter-roles" },
   },
@@ -990,6 +1024,81 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       params: { module: "rush", page: "tags" },
       chapterOnly: true,
     },
+  },
+  // Recruitment's other settings, findable since #7900; each changes with
+  // `rush:manage` (`recruitmentAccess`), the interest form's likewise
+  // (`interest-form.controller.ts`).
+  {
+    id: "interest-form",
+    label: "Interest form",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment", view: "interest-form" },
+    newSettingsOnly: true,
+    keywords: ["sign up form", "signup", "form", "join code", "code", "qr"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "follow-up-days",
+    label: "Needs follow-up after",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: ["follow up", "stale", "days", "reminder"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "bid-expiry",
+    label: "Bids expire after",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: ["bid", "expire", "expiry", "days", "offer"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "joining-role",
+    label: "New member role",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: ["joining", "accepted", "role", "new member", "bid accepted"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "signup-contacts",
+    label: "Recruitment contacts",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: ["contacts", "sign-ups", "who hears", "recruitment chair"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
+  },
+  {
+    id: "card-channel",
+    label: "Card channel",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment" },
+    newSettingsOnly: true,
+    keywords: ["channel", "sign-up card", "post", "announce sign ups"],
+    requires: RUSH_MANAGE,
+    module: "rush",
+    web: { page: "rush" },
   },
   {
     id: "channels",
@@ -1147,6 +1256,51 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       chapterOnly: true,
     },
   },
+  // Points and hours' tools (#7900): today's rail gave each holder its
+  // page with no config (`settings-access.ts` SETTINGS_TOOLS), so a points
+  // chair or a treasurer reaches Points and hours by its tool alone.
+  {
+    id: "points-ledger",
+    label: "Points ledger",
+    area: "chapter",
+    section: "Points",
+    home: { page: "points-and-hours", tab: "points", view: "ledger" },
+    newSettingsOnly: true,
+    keywords: ["ledger", "transactions", "audit", "history", "flagged"],
+    requires: ["points:view_all"],
+    module: "points",
+    web: { page: "points" },
+  },
+  {
+    id: "adjust-points",
+    label: "Adjust points",
+    area: "chapter",
+    section: "Points",
+    home: { page: "points-and-hours", tab: "points", view: "ledger" },
+    newSettingsOnly: true,
+    keywords: ["adjust", "give points", "take points", "correct", "award"],
+    // Adjust points sits in the ledger, which only a `points:view_all`
+    // holder opens (`ledgerAccess`), as today's rail tool.
+    requires: ["points:view_all", "points:adjust"],
+    module: "points",
+    web: { page: "points" },
+  },
+  {
+    id: "service-history",
+    label: "Service history",
+    area: "chapter",
+    section: "Service hours",
+    home: {
+      page: "points-and-hours",
+      tab: "service",
+      view: "service-history",
+    },
+    newSettingsOnly: true,
+    keywords: ["service", "approved", "rejected", "volunteer", "hours log"],
+    requires: ["service:approve"],
+    module: "hours",
+    web: { page: "hours" },
+  },
   {
     id: "minutes-sections",
     label: "Sections in the minutes",
@@ -1169,6 +1323,38 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       params: { module: "meetings", page: "sections" },
       chapterOnly: true,
     },
+  },
+  {
+    id: "event-types",
+    label: "Event types",
+    area: "chapter",
+    section: "Events",
+    home: { page: "calendar", tab: "events", view: "event-types" },
+    newSettingsOnly: true,
+    keywords: [
+      "event type",
+      "categories",
+      "kinds of events",
+      "chapter meeting",
+    ],
+    // `event-type.controller.ts`: reads `members:view`, writes add
+    // `events:update`.
+    requires: ["members:view", "events:update"],
+    module: "events",
+    web: { page: "events" },
+  },
+  {
+    id: "drive-folder",
+    label: "Google Drive folder",
+    area: "chapter",
+    section: "Documents",
+    home: { page: "resources", tab: "documents", view: "drive" },
+    newSettingsOnly: true,
+    keywords: ["google drive", "drive", "folder", "connect drive", "sync"],
+    // `google-drive.controller.ts` carries `chapter_docs:manage`.
+    requires: ["chapter_docs:manage"],
+    module: "documents",
+    web: { page: "documents" },
   },
   {
     id: "export-reports",
@@ -1521,12 +1707,24 @@ export function isSettingListed(
     if (isBetaOffModule(entry.module)) return false;
     if (!ctx.isModuleEnabled?.(entry.module)) return false;
   }
-  if (entry.requires === "president") {
-    return !!ctx.permissions?.includes("*");
-  }
-  if (entry.requires) {
-    return canAll(entry.requires, ctx.permissions);
-  }
+  if (canChangeSetting(entry, ctx.permissions)) return true;
+  // A reader's page is the new Settings' (#7900); today's frozen searches
+  // keep listing only what the viewer can change.
+  return (
+    !!ctx.newSettings && !!entry.views && canAll(entry.views, ctx.permissions)
+  );
+}
+
+/**
+ * Whether this viewer can change a setting by its `requires`, not only
+ * read it (#7900). Unknown permissions change nothing.
+ */
+export function canChangeSetting(
+  entry: SettingEntry,
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  if (entry.requires === "president") return !!permissions?.includes("*");
+  if (entry.requires) return canAll(entry.requires, permissions);
   return true;
 }
 
@@ -1638,7 +1836,8 @@ export function settingHint(entry: SettingEntry): string {
 }
 
 /**
- * The settings that match, best first, of those this viewer can change. Ties
+ * The settings that match, best first, of those this viewer can change (or,
+ * in the new Settings, read: `views`). Ties
  * keep the index's order, which is the pages' order.
  */
 export function searchSettings(

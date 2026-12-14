@@ -18,6 +18,7 @@ import {
   useFindDocuments,
   useSearch,
   useSettingsPages,
+  isSettingsPageBuilt,
   withHomeHints,
   type FindFilter,
   type FindGroup,
@@ -159,8 +160,10 @@ export function SearchScreen() {
         ? // A setting only the web dashboard changes says so, as the
           // Settings lists' rows do.
           withHomeHints(searchSettings(letters, settingsContext)).map(
+            // A built page opens here whatever today's phone screen had
+            // (`SettingRow`'s rule), so its new entries never say "web".
             (match) =>
-              match.opensHere
+              match.opensHere || isSettingsPageBuilt(match.entry.home.page)
                 ? match
                 : { ...match, hint: SETTINGS_SEARCH_COPY.onWeb },
           )
