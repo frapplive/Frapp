@@ -104,6 +104,7 @@ import {
   EVENT_FORM_WORDS,
   eventFormDraftFrom,
 } from "@repo/chat-core/event-form";
+import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
 import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import {
@@ -235,6 +236,98 @@ describe("New event and Edit on the phone", () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(text).not.toContain("Points for coming");
     pointWords.current = { point: "point", points: "points" };
+  });
+
+  describe("Find a time inside New event (#7490)", () => {
+    const findTime = vi.fn();
+    const drawFromChat = async () => {
+      await act(async () => {
+        tree = create(
+          <FrappUi>
+            <NewEventScreen
+              onClose={onClose}
+              chat={{
+                channelId: "c1",
+                viewerId: "u1",
+                post: vi.fn(),
+                findTime,
+              }}
+            />
+          </FrappUi>,
+        );
+      });
+    };
+    beforeEach(() => {
+      findTime.mockImplementation(async () => ({ ok: true }));
+    });
+
+    it("is offered only from a conversation, never from Calendar", async () => {
+      await drawNew();
+      expect(named(EVENT_FORM_LABELS.findTime)).toBeUndefined();
+      act(() => tree?.unmount());
+      await drawFromChat();
+      expect(named(EVENT_FORM_LABELS.findTime)).toBeDefined();
+    });
+
+    it("swaps to Find a time in place, and New event comes back as it was", async () => {
+      await drawFromChat();
+      await type(EVENT_FORM_LABELS.name, "Alumni dinner");
+      await press(EVENT_FORM_LABELS.findTime);
+      expect(screenText(tree!)).toContain(FIND_TIME_FORM_WORDS.title);
+      expect(
+        pressables().some((node) =>
+          String(node.props.accessibilityLabel ?? "").startsWith(
+            FIND_TIME_FORM_WORDS.time(3),
+          ),
+        ),
+      ).toBe(true);
+      await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
+      await press(FIND_TIME_FORM_WORDS.backToEvent);
+      expect(screenText(tree!)).toContain(EVENT_FORM_LABELS.newTitle);
+      const name = tree!.root
+        .findAll((each) => (each.type as unknown) === "TextInput")
+        .find(
+          (each) => each.props.accessibilityLabel === EVENT_FORM_LABELS.name,
+        );
+      expect(name?.props.value).toBe("Alumni dinner");
+      await press(EVENT_FORM_LABELS.findTime);
+      const title = tree!.root
+        .findAll((each) => (each.type as unknown) === "TextInput")
+        .find(
+          (each) => each.props.accessibilityLabel === FIND_TIME_FORM_WORDS.name,
+        );
+      expect(title?.props.value).toBe("Rush planning");
+    });
+
+    it("says what is missing on Post, and posts the card into the conversation", async () => {
+      await drawFromChat();
+      await press(EVENT_FORM_LABELS.findTime);
+      await press(FIND_TIME_FORM_WORDS.send);
+      expect(findTime).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain("Add a title.");
+      await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
+      await press(FIND_TIME_FORM_WORDS.send);
+      expect(findTime).toHaveBeenCalledTimes(1);
+      const card = findTime.mock.calls[0]![0] as {
+        payload: { title: string; options: unknown[] };
+      };
+      expect(card.payload.title).toBe("Rush planning");
+      expect(card.payload.options).toHaveLength(3);
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("keeps the draft and says so when the card couldn't post", async () => {
+      findTime.mockImplementation(async () => ({
+        ok: false,
+        error: FIND_TIME_FORM_WORDS.failed,
+      }));
+      await drawFromChat();
+      await press(EVENT_FORM_LABELS.findTime);
+      await type(FIND_TIME_FORM_WORDS.name, "Rush planning");
+      await press(FIND_TIME_FORM_WORDS.send);
+      expect(screenText(tree!)).toContain(FIND_TIME_FORM_WORDS.failed);
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   it("keeps Create greyed until there is a name and a time", async () => {

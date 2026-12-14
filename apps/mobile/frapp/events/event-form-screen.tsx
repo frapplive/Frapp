@@ -85,6 +85,7 @@ import { RepeatSheet } from "../calendar/repeat-sheet";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoSheet } from "../calendar/who-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { FindTimeScreen, type PostFindTime } from "../chat/find-time-form";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
 import { SHOWS_IN_AUTO, useShowsInOptions } from "@repo/hooks/channel-meeting";
 import { Button } from "../ui/button";
@@ -115,6 +116,11 @@ export type EventFormChat = {
   viewerId: string | null;
   post: (input: EventInput) => Promise<DispatchResult>;
   hold?: { refused: string | null; loading: boolean };
+  /**
+   * Posts a Find a time card into the conversation: with it, New event
+   * offers "Find a time instead" (#7490), as web's does from chat.
+   */
+  findTime?: PostFindTime;
 };
 
 /** What the create starts from: a day, a name. */
@@ -186,6 +192,8 @@ export function NewEventScreen({
   );
   const grants = useEventFormGrants(chat?.hold);
   const [problem, setProblem] = useState<Problem>(null);
+  // Find a time swapped in place of the form (#7490); both drafts are kept.
+  const [findingTime, setFindingTime] = useState(false);
 
   const submit = () => {
     const checked = checkEventForm(kept.draft, {
@@ -240,9 +248,24 @@ export function NewEventScreen({
     });
   };
 
+  if (findingTime && chat?.findTime) {
+    return (
+      <FindTimeScreen
+        channelId={chat.channelId}
+        viewerId={viewerId}
+        post={chat.findTime}
+        onBackToEvent={() => setFindingTime(false)}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <EventFormFrame
       heading={seed ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
+      onFindTime={
+        chat?.findTime && !seed ? () => setFindingTime(true) : undefined
+      }
       actionLabel={seed ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
       draft={kept.draft}
       update={(next) => {
@@ -513,6 +536,7 @@ function EventFormFrame({
   failure,
   changed,
   question,
+  onFindTime,
 }: {
   heading: string;
   actionLabel: string;
@@ -530,6 +554,8 @@ function EventFormFrame({
   changed: boolean;
   /** Edit's "Change which events?", drawn over the form. */
   question?: ReactNode;
+  /** "Find a time instead", above the times: only from a conversation. */
+  onFindTime?: () => void;
 }) {
   const words = usePointWords();
   const guard = useUnsavedGuard({ changed });
@@ -628,6 +654,14 @@ function EventFormFrame({
             <Text accessibilityRole="alert" style={styles.failure}>
               {failure}
             </Text>
+          ) : null}
+          {onFindTime ? (
+            <View style={styles.findTime}>
+              <LinkButton
+                label={EVENT_FORM_LABELS.findTime}
+                onPress={onFindTime}
+              />
+            </View>
           ) : null}
         </View>
         <Group>
@@ -959,6 +993,7 @@ function CheckInRows({
 const styles = StyleSheet.create({
   form: { gap: space[4], paddingTop: space[2], paddingBottom: space[8] },
   inset: { gap: space[3], paddingHorizontal: size.screenInset },
+  findTime: { alignSelf: "flex-start" },
   rule: {
     height: space[0.5],
     borderRadius: radius.bar,

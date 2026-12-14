@@ -5,6 +5,7 @@ import * as Sentry from "@sentry/react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   postEvent,
+  postFindTime,
   postPoll,
   postTask,
   SIGNED_OUT_POST_COPY,
@@ -338,6 +339,11 @@ function ChatFormScreen({
               ? withChatRecordRefresh(queryClient, "event", () =>
                   postEvent(ctx, channelId, input),
                 )
+              : { ok: false, error: SIGNED_OUT_POST_COPY },
+          // Through the outbox like a poll, so it queues offline.
+          findTime: async (card) =>
+            ctx
+              ? postFindTime(ctx, channelId, card)
               : { ok: false, error: SIGNED_OUT_POST_COPY },
         }}
       />
