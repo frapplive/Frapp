@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
   chatBackgroundPaints,
-  conversationBackgroundOf,
   type ChatBackgroundLayer,
   type ChatBackgroundPickedKey,
   type ConversationBackground,
@@ -14,8 +13,7 @@ import {
   chatBackgroundCss,
   chatBackgroundSnowTile,
 } from "@repo/chat-core/chat-background-css";
-import { useChatBackground, useCurrentChapter } from "@repo/hooks";
-import { chapterMarkFor } from "@repo/hooks/chapter-identity";
+import { useChapterLetters } from "@repo/hooks/conversation-background";
 import { color } from "@repo/theme/tokens";
 import { usePrefersReducedMotion } from "../ui/reduced-motion";
 
@@ -30,27 +28,6 @@ const PAINTS = chatBackgroundPaints(color.ground);
 const MS_IN_SECOND = 1000;
 
 type SnowLayer = Extract<ChatBackgroundLayer, { kind: "snow" }>;
-
-/**
- * What sits behind a conversation's messages (#3973, kept in the new look
- * by Paul's pick of 2026-12-03 on #6450), as today's chat and the phone's
- * new chat draw it: the channel's own background, else the chapter default,
- * else plain; Holiday in season, Hanukkah's blue on its dates. One rule
- * (`conversationBackgroundOf`) for both apps. `null` is plain, and also the
- * answer until the read resolves and on any failure: a background is
- * decoration and never holds up the conversation.
- */
-export function useConversationBackground(
-  channelId: string | null,
-): ConversationBackground | null {
-  const { data } = useChatBackground(channelId);
-  const stored = data?.paint;
-  const url = data?.photo_url;
-  return useMemo(
-    () => conversationBackgroundOf({ paint: stored, photo_url: url }),
-    [stored, url],
-  );
-}
 
 /**
  * A conversation's background on web (#7590), filling its positioned parent
@@ -149,14 +126,4 @@ function Snowfall({ layer }: { layer: SnowLayer }) {
       }}
     />
   );
-}
-
-/**
- * The chapter's letters for the Letters background: its mark as text
- * (`chapterMarkFor`, the rule every crest reads). Nothing until the chapter
- * has loaded.
- */
-function useChapterLetters(): string {
-  const { data } = useCurrentChapter();
-  return useMemo(() => (data ? chapterMarkFor(data).text : ""), [data]);
 }

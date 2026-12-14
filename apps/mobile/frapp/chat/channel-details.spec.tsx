@@ -90,7 +90,11 @@ vi.mock("expo-router", () => ({
 }));
 
 import { Switch } from "react-native";
-import { CHANNEL_EDIT_WORDS, DELETE_CHANNEL_LABEL } from "@repo/hooks";
+import {
+  CHANNEL_EDIT_WORDS,
+  CHAPTER_PROFILE_WORDS,
+  DELETE_CHANNEL_LABEL,
+} from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   FOLLOW_MY_SETTING_LABEL,
@@ -402,6 +406,28 @@ describe("a channel's details on the phone", () => {
         background: "photo",
         storagePath: "p/a.jpg",
       });
+    });
+
+    it("replaces a channel's photo, which picking Photo again can't", async () => {
+      state.background = {
+        background: "photo",
+        source: "channel",
+        photo_url: null,
+        paint: "plain",
+      };
+      await draw(CHANNEL, false, { canSetBackground: true });
+      await act(async () =>
+        pressable(CHAPTER_PROFILE_WORDS.replacePhoto).props.onPress(),
+      );
+      expect(state.saveBackground).toHaveBeenCalledWith(
+        "photo",
+        expect.objectContaining({ save: expect.any(Function) }),
+      );
+    });
+
+    it("offers Replace photo only over a photo", async () => {
+      await draw(CHANNEL, false, { canSetBackground: true });
+      expect(labelled(CHAPTER_PROFILE_WORDS.replacePhoto)).toHaveLength(0);
     });
 
     it("follows the chapter default again with null", async () => {

@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChannelLink, MemberThread } from "@repo/hooks";
+import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { MORE_PANE_WORDS } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
@@ -27,7 +28,26 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
     refetch: state.threadsRefetch,
   }),
-  useChannels: () => ({ data: [{ id: "c1", name: "general" }] }),
+  // A channel, an unnamed group and a one-to-one, as `GET /v1/channels`
+  // lists them (the server names a group it wasn't given a name for).
+  useChannels: () => ({
+    data: [
+      { id: "c1", name: "general", type: "PUBLIC" },
+      {
+        id: "g1",
+        name: "group-dm-1732212000000",
+        type: "GROUP_DM",
+        member_ids: ["u1", "u2", "u3"],
+      },
+      {
+        id: "d1",
+        name: "dm-00000000-0000-0000-0000-000000000001",
+        type: "DM",
+        member_ids: ["u1", "u2"],
+      },
+    ],
+  }),
+  useViewerUserId: () => "u1",
   useChannelLinks: () => ({
     data: state.links,
     isError: false,
@@ -36,7 +56,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetActivityLinkState: () => ({ mutate: state.markDone }),
   useClearActivityLinkState: () => ({ mutate: state.clear }),
   useMemberDisplayNames: () => ({
-    nameFor: (id: string) => ({ u2: "Jordan Hale" })[id] ?? null,
+    nameFor: (id: string) =>
+      ({ u2: "Jordan Hale", u3: "Sam Ortiz" })[id] ?? null,
+    byId: { u2: "Jordan Hale", u3: "Sam Ortiz" },
   }),
 }));
 
@@ -112,6 +134,51 @@ describe("SavedPane", () => {
     expect(state.unsave).toHaveBeenCalledWith("m1");
   });
 
+  it("opens a saved reply in its thread, at the reply", () => {
+    state.bookmarks = [
+      {
+        id: "b1",
+        message_id: "m2",
+        created_at: "2026-11-21T18:00:00Z",
+        message_available: true,
+        message: {
+          ...message("m2", "I'll drive"),
+          thread_root_id: "r1",
+          has_gif: false,
+        },
+      },
+    ];
+    render(<SavedPane {...frame} />);
+    expect(screen.getByRole("link", { name: /Jordan Hale/ })).toHaveAttribute(
+      "href",
+      "/chat?channel=c1&thread=r1&message=m2",
+    );
+  });
+
+  it("reads a blocked member's saved message as the tombstone, and still opens it", () => {
+    state.bookmarks = [
+      {
+        id: "b1",
+        message_id: "m1",
+        created_at: "2026-11-21T18:00:00Z",
+        message_available: true,
+        // The API masks it, with a sentinel for its words.
+        message: {
+          ...message("m1", "[blocked]"),
+          sender_blocked: true,
+          has_gif: false,
+        },
+      },
+    ];
+    render(<SavedPane {...frame} />);
+    const link = screen.getByRole("link", { name: /Jordan Hale/ });
+    expect(link).toHaveAttribute("href", "/chat?channel=c1&message=m1");
+    expect(
+      screen.getByText((text) => text.includes(TOMBSTONE_TEXT)),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/\[blocked\]/)).not.toBeInTheDocument();
+  });
+
   it("opens nothing for a message in a channel the member can't read, and still takes it off", async () => {
     state.bookmarks = [
       {
@@ -158,6 +225,25 @@ describe("ThreadsPane", () => {
     });
     expect(link).toHaveAttribute("href", "/chat?channel=c1&thread=r1");
     expect(screen.getByText("3 replies")).toBeInTheDocument();
+  });
+
+  it("names a group and a one-to-one by their people, with no #, as their own headers do", () => {
+    state.threads = [
+      thread({ thread_root_id: "r1", channel_id: "g1" }),
+      thread({ thread_root_id: "r2", channel_id: "d1" }),
+    ];
+    render(<ThreadsPane {...frame} />);
+    expect(
+      screen.getByRole("link", {
+        name: "Jordan Hale, Sam Ortiz · Who's driving Saturday?",
+      }),
+    ).toHaveAttribute("href", "/chat?channel=g1&thread=r1");
+    expect(
+      screen.getByRole("link", {
+        name: "Jordan Hale · Who's driving Saturday?",
+      }),
+    ).toHaveAttribute("href", "/chat?channel=d1&thread=r2");
+    expect(screen.queryByText(/group-dm-/)).not.toBeInTheDocument();
   });
 
   it("marks a thread with replies new to the member, and counts them", () => {

@@ -134,7 +134,9 @@ through `focusMessageId` (from the push's `messageId`, or the row's `chat_messag
 web through `?message=`. A thread reply opens its thread scrolled to the reply, on web
 through `?thread=<first message>&message=<reply>` (#4975), since the channel's timeline
 doesn't hold replies; the new look's bell and thread pane do the same, paging older
-replies back for one not yet loaded (#7194). A bundle quotes no one message and opens the channel at
+replies back for one not yet loaded by the conversation's own jump rules (`@repo/chat-core/jump`:
+the same bound, one failed read ends it, and a reply out of reach says why), and closing the thread
+takes the reply off the address with it (#7194). A bundle quotes no one message and opens the channel at
 its newest messages, as does a row written before rows carried the id.
 
 A **reminder** (#4957, [`chat/README.md`](./chat/README.md) § Reminders (personal)) was

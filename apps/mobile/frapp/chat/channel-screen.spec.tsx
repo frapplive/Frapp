@@ -132,6 +132,21 @@ const askWire = vi.hoisted(() => ({
   askPost: null as object | null,
   cancel: vi.fn(),
 }));
+// The background's reads (`@repo/hooks/conversation-background`).
+vi.mock("@repo/hooks/use-chat-background", async () => ({
+  ...(await vi.importActual<typeof import("@repo/hooks/use-chat-background")>(
+    "@repo/hooks/use-chat-background",
+  )),
+  useChatBackground: (channelId: string | null) => ({
+    data: channelId ? state.background[channelId] : undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-chapters", async () => ({
+  ...(await vi.importActual<typeof import("@repo/hooks/use-chapters")>(
+    "@repo/hooks/use-chapters",
+  )),
+  useCurrentChapter: () => ({ data: undefined }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -228,9 +243,6 @@ vi.mock("@repo/hooks", async () => {
     useUnbookmarkMessage: () => ({ mutateAsync: state.unbookmark }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
     CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
-    useChatBackground: (channelId: string | null) => ({
-      data: channelId ? state.background[channelId] : undefined,
-    }),
     useCurrentChapter: () => ({ data: undefined }),
     // Imported authors' own pictures (#1231): none here.
     useAuthorAvatars: () => ({ data: undefined }),

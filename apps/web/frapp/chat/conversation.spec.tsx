@@ -140,9 +140,19 @@ const page = vi.hoisted(() => ({
   ],
   mentionRoles: [{ name: "New Member" }],
   threadTools: null as unknown,
+  /** Who the details pane was told may set Always formal and a background. */
+  detailsLook: null as null | {
+    canLockDisplay?: boolean;
+    canSetBackground?: boolean;
+  },
   /** What the thread pane was given to seek, and how it lets it go. */
   threadSeek: undefined as
-    undefined | { seek: string | null; onSought?: (id: string) => void },
+    | undefined
+    | {
+        seek: string | null;
+        onSought?: (id: string) => void;
+        onClose?: () => void;
+      },
   edit: vi.fn(async () => undefined),
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
   draftPicks: { people: [], links: [] } as unknown,
@@ -230,6 +240,16 @@ const askWire = vi.hoisted(() => ({
   askPost: null as object | null,
   cancel: vi.fn(),
 }));
+// The background reads the API (`@repo/hooks/conversation-background`);
+// `chat-background.spec.tsx` draws it.
+vi.mock("@repo/hooks/use-chat-background", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-background")>()),
+  useChatBackground: () => ({ data: page.background }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: undefined }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // The season's flair reads the chapter (`row-people.spec.tsx`).
@@ -237,8 +257,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useHanukkahCandles: () => null,
   // The Important line reads the API; `important-line.spec.tsx` draws it.
   useImportantMessages: () => page.important,
-  // The background reads the API; `chat-background.spec.tsx` draws it.
-  useChatBackground: () => ({ data: page.background }),
   // Send later's hook schedules through the API (`scheduled.spec.tsx`).
   useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
   // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
@@ -504,18 +522,34 @@ vi.mock("./thread-pane", () => ({
     tools: unknown;
     seek?: string | null;
     onSought?: (id: string) => void;
+    onClose: () => void;
   }) => {
     page.threadTools = props.tools;
-    page.threadSeek = { seek: props.seek ?? null, onSought: props.onSought };
+    page.threadSeek = {
+      seek: props.seek ?? null,
+      onSought: props.onSought,
+      onClose: props.onClose,
+    };
     return null;
   },
 }));
 vi.mock("./details-pane", () => ({
-  DetailsPane: ({ onSeeMembers }: { onSeeMembers: () => void }) => (
-    <div data-testid="pane">
-      details<button onClick={onSeeMembers}>see all</button>
-    </div>
-  ),
+  DetailsPane: ({
+    onSeeMembers,
+    canLockDisplay,
+    canSetBackground,
+  }: {
+    onSeeMembers: () => void;
+    canLockDisplay?: boolean;
+    canSetBackground?: boolean;
+  }) => {
+    page.detailsLook = { canLockDisplay, canSetBackground };
+    return (
+      <div data-testid="pane">
+        details<button onClick={onSeeMembers}>see all</button>
+      </div>
+    );
+  },
 }));
 // The lists from More have their own spec (`more-panes.spec.tsx`).
 vi.mock("./more-panes", () => ({
@@ -592,6 +626,7 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.detailsLook = null;
   page.blockedIds = [];
   page.background = undefined;
   page.important = {
@@ -981,6 +1016,49 @@ describe("the pane beside a channel", () => {
     expect(pane()).toContain("details");
     await press("see all");
     expect(pane()).toBe("members");
+  });
+});
+
+describe("who may change a channel's look from its details (#4031)", () => {
+  const openDetails = async (channel: ChatChannel) => {
+    render(<Conversation channel={channel} />);
+    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+  };
+
+  it("lets the channel's own creator turn on Always formal without channels:manage, but not set a background", async () => {
+    page.permissions = [];
+    await openDetails({ ...CHANNEL, created_by: "u1" });
+    expect(page.detailsLook).toEqual({
+      canLockDisplay: true,
+      canSetBackground: false,
+    });
+  });
+
+  it("gives a member who neither made nor manages it neither", async () => {
+    page.permissions = [];
+    await openDetails({ ...CHANNEL, created_by: "u2" });
+    expect(page.detailsLook).toEqual({
+      canLockDisplay: false,
+      canSetBackground: false,
+    });
+  });
+
+  it("gives whoever manages channels both", async () => {
+    page.permissions = ["channels:manage"];
+    await openDetails(CHANNEL);
+    expect(page.detailsLook).toEqual({
+      canLockDisplay: true,
+      canSetBackground: true,
+    });
+  });
+
+  it("sets no background in the audit log or an archived channel, even for a manager", async () => {
+    page.permissions = ["channels:manage"];
+    await openDetails({ ...CHANNEL, is_audit_log: true });
+    expect(page.detailsLook?.canSetBackground).toBe(false);
+    cleanup();
+    await openDetails({ ...CHANNEL, archived_at: "2026-11-17T00:00:00.000Z" });
+    expect(page.detailsLook?.canSetBackground).toBe(false);
   });
 });
 
@@ -1401,6 +1479,18 @@ describe("a link to a thread's reply (#7194)", () => {
     expect(consumeAddressParam).toHaveBeenCalledWith(CHAT_MESSAGE_PARAM, "r3");
   });
 
+  it("takes the reply off the address with the thread when the thread closes, so the timeline doesn't go looking for it", () => {
+    page.params = new URLSearchParams({ thread: "m1", message: "r3" });
+    render(<Conversation channel={CHANNEL} />);
+    page.threadSeek?.onClose?.();
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
+    // Not a jump in the timeline meanwhile: the reply is the thread's.
+    expect(page.timeline).toMatchObject({ landing: null });
+  });
+
   it("gives the thread pane nothing to seek for a thread named alone", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={CHANNEL} />);
@@ -1657,7 +1747,10 @@ describe("the plus's forms and Close poll (#6450 step 3c, #6804)", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.composer!.create as ComposerCreate).onOpen("task"));
-    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
   });
 
   it("opens a form from the plus in the pane beside, and posts there", async () => {
@@ -1910,7 +2003,10 @@ describe("Forward is pick, then go (#6524)", () => {
     render(<Conversation channel={CHANNEL} />);
     act(() => (page.threadTools as ThreadTools).forward(message("m2")));
     await userEvent.click(screen.getByRole("button", { name: "to here" }));
-    expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
+    expect(closeAddress).toHaveBeenCalledWith([
+      CHAT_THREAD_PARAM,
+      CHAT_MESSAGE_PARAM,
+    ]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
   });
 });

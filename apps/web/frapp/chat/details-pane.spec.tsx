@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHANNEL_EDIT_WORDS } from "@repo/hooks";
+import { CHANNEL_EDIT_WORDS, CHAPTER_PROFILE_WORDS } from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   FOLLOW_MY_SETTING_LABEL,
@@ -391,6 +391,41 @@ describe("how the channel looks (#7590)", () => {
       background: "photo",
       photo: { body: file, filename: "house.jpg", contentType: "image/jpeg" },
     });
+  });
+  it("replaces a channel's photo, which picking Photo again can't", async () => {
+    state.background = {
+      background: "photo",
+      source: "channel",
+      photo_url: null,
+      paint: "plain",
+    };
+    pane(CHANNEL, { canSetBackground: true });
+    const asked = vi
+      .spyOn(HTMLInputElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: CHAPTER_PROFILE_WORDS.replacePhoto,
+      }),
+    );
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
+    const file = new File(["jpeg"], "porch.jpg", { type: "image/jpeg" });
+    await userEvent.upload(screen.getByLabelText("Photo"), file);
+    expect(state.setBackground).toHaveBeenCalledWith({
+      channelId: "c1",
+      background: "photo",
+      photo: { body: file, filename: "porch.jpg", contentType: "image/jpeg" },
+    });
+  });
+
+  it("offers Replace photo only over a photo", () => {
+    pane(CHANNEL, { canSetBackground: true });
+    expect(
+      screen.queryByRole("button", {
+        name: CHAPTER_PROFILE_WORDS.replacePhoto,
+      }),
+    ).not.toBeInTheDocument();
   });
 });
 

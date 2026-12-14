@@ -239,7 +239,7 @@ A message thread (#3785) opened from the channel shows the same background behin
   The chapter has one default background, set in Chat settings on web and Settings → Chat background on mobile, by whoever edits the chapter profile (`CHAPTER_PROFILE_PERMISSIONS`, the same people who set the logo).
   Every chapter starts on Plain.
 - **Channel override.**
-  A channel can have its own background, set from the channel menu by `channels:manage`: Background in web's channel menu, and in the channel row's long-press menu on mobile, beside Display (#4031). The new look offers it in the channel's details under Display, Chapter default first and named for what it draws now, then each built-in and Photo (`channelBackgroundPicker`, #7590).
+  A channel can have its own background, set from the channel menu by `channels:manage`: Background in web's channel menu, and in the channel row's long-press menu on mobile, beside Display (#4031). The new look offers it in the channel's details under Display, Chapter default first and named for what it draws now, then each built-in and Photo (`channelBackgroundPicker`, #7590), with Replace photo once a photo is set, as the chapter default's page has.
   Both clients offer it by one rule (`canSetChannelBackground` in `@repo/hooks`, over `channelTakesBackground` in `@repo/validation`, which the API applies too), so neither offers it on a channel that can't take a background.
   A photo also needs the setter's own right to post in the channel (below), which only the save checks.
   "Chapter default" clears it.
@@ -898,7 +898,7 @@ The #489 decision above, that a reply lands in the timeline, still holds for Rep
   Because a thread reply never counts toward its channel, the channel list on both surfaces counts a channel with an unread thread as unread for arranging only (`withUnreadThreadChannels`, `@repo/hooks`): Unread only keeps it and a folded section keeps it in view, while the row's own badge stays the server's.
   The phone's Messages tab counts a group DM whose thread has new replies, and Messages draws no thread rows under search results.
   A failed read says so in one line on Chat home, and the pull re-reads it.
-  The new look's web chat (#7590) lists them in a side pane beside the conversation, reached from a channel's details (Your lists → Threads) or a direct conversation's three-dot menu, with the same rows, counts and unread reading; a row opens the thread (`apps/web/frapp/chat/more-panes.tsx`).
+  The new look's web chat (#7590) lists them in a side pane beside the conversation, reached from a channel's details (Your lists → Threads) or a direct conversation's three-dot menu, with the same rows, counts and unread reading; a row names its conversation as that conversation's own header does (a channel with its "#", a group or one-to-one by its name or its people) and opens the thread (`apps/web/frapp/chat/more-panes.tsx`).
   A channel with none draws nothing under it, so there is no Threads entry, no empty state and no sheet; a thread that has dropped off is still on its parent's thread card.
   The list is the same `GET /v1/threads` read, re-read once a minute and right after the member reads a thread.
   _Changed 2026-11-17 ([#5277](https://github.com/frapplive/Frapp/issues/5277), asked by Paul):_ it was the Threads row, the first row of Chat home's channel list and always drawn, badged in house gold, opening a sheet of the rows above (#5139, 2026-11-16; a title-row button before that, #4960).
@@ -1005,7 +1005,7 @@ Reading the message still needs access to its channel.
 - On the phone (#3723), Save message / Remove from Saved on a message's long-press sheet, and the list is Saved messages in the thread header's menu (web's is Saved in the channel menu).
   A row opens its message in its channel, or in its thread when it is a reply (`GET /v1/bookmarks` carries `thread_root_id` for that); a jump that can't reach it says why; a row whose channel the viewer can no longer read does not open.
   Save is also on a message thread's sheet, root and replies, as on web.
-  The new look's web chat (#7590) lists them as Saved, a side pane reached from a channel's details (Your lists → Saved) or a direct conversation's three-dot menu: a row opens its message, one whose channel the viewer can no longer read does not open, and an × removes it from Saved.
+  The new look's web chat (#7590) lists them as Saved, a side pane reached from a channel's details (Your lists → Saved) or a direct conversation's three-dot menu: a row opens its message, a reply in its thread at the reply, as the phone's list does; a message from a member the viewer blocked reads as the tombstone and still opens; one whose channel the viewer can no longer read does not open; and an × removes it from Saved.
 - A bookmark does not affect the underlying message's lifecycle.
   If the original message is deleted, the bookmark surfaces a "[message deleted]" placeholder.
 - Bookmarks are the right answer for "I want to remember this myself" without elevating to chapter-wide visibility.
@@ -1447,7 +1447,7 @@ Tenor, which most apps used, shut its API down on 2026-06-30; Discord moved to K
   Changed in #6329 by gampheadband, 2026-11-30: GIFs play regardless of the OS setting; a member turns them still with Play GIFs automatically.
   The switch is on by default and kept on the account (`user_settings.autoplay_gifs`, served by `GET` and `PATCH /v1/settings`), so it follows the member to every device; it sits under Settings → Chat → GIFs on both apps, as Discord keeps its "Automatically play GIFs" apart from its Reduced Motion setting.
   Turned off, every GIF above behaves as this bullet first described, in threads, replies, thread replies, forwards and the picker; turning it off stills a playing GIF.
-  The new look does the same on both apps (#6817): web's message rows and picker hold the first frame (`apps/web/frapp/chat/gif-image.tsx`), the rows under a "GIF" mark and playing while hovered or focused; the phone's rows hold still until a tap, and its picker's tiles stay still.
+  The new look does the same on both apps (#6817): web's message rows and picker hold the first frame (`apps/web/frapp/chat/gif-image.tsx`), the rows under a "GIF" mark and playing while hovered or focused, or from a tap or click until the next one, so a touch screen plays them too, and the picker's stills fetch their GIF only once near the view; the phone's rows hold still until a tap, and its picker's tiles stay still.
   Until the settings read answers, GIFs play, the server's default.
 - **Not yet.**
   Phones on builds from before GIFs draw a GIF message as an empty one until they update.

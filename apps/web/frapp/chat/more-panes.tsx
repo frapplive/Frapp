@@ -2,10 +2,13 @@
 
 import { useEffect, useMemo, type ReactNode } from "react";
 import { Check, ExternalLink, X } from "lucide-react";
+import type { components } from "@repo/api-sdk";
+import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { forwardedFromOf } from "@repo/chat-core/types";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import { formatDay } from "@repo/formatting";
 import {
+  conversationTitle,
   resolveAuthorLabel,
   useBookmarks,
   useChannelLinks,
@@ -18,8 +21,10 @@ import {
   type ChannelLink,
   type MemberThread,
 } from "@repo/hooks";
-import { MORE_PANE_WORDS } from "@repo/validation";
+import { isDirectChannel, MORE_PANE_WORDS } from "@repo/validation";
+import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { chatDeepLink } from "@/lib/chat/chat-links";
+import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { IconButton } from "../ui/icon-button";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
@@ -93,32 +98,21 @@ function ListPane({
 }
 
 /** A saved message, as `GET /v1/bookmarks` lists it. */
-type SavedEntry = {
-  id: string;
-  message_id: string;
-  created_at: string;
-  message_available?: boolean;
-  message: Parameters<typeof replyPreviewText>[0] & {
-    id: string;
-    channel_id: string;
-    sender_id: string | null;
-    created_at: string;
-    is_deleted: boolean;
-    forwarded_from?: unknown;
-  };
-};
+type SavedEntry = components["schemas"]["BookmarkDto"];
 
 /**
  * Saved (#462): every message the member saved in this chapter, newest
- * first, private to them. A row opens its message in its channel; one in a
- * channel they can no longer read opens nothing and says so, and its X still
- * takes it off, the only way left to.
+ * first, private to them. A row opens its message in its channel, a reply
+ * in its thread; one in a channel they can no longer read opens nothing and
+ * says so, and its X still takes it off, the only way left to. A message
+ * from someone they blocked reads as the timeline's tombstone and still
+ * opens, landing on that tombstone, as the phone's list does.
  */
 export function SavedPane(frame: PaneFrame) {
   const saved = useBookmarks();
   const unsave = useUnbookmarkMessage();
   const { nameFor } = useMemberDisplayNames();
-  const rows = (Array.isArray(saved.data) ? saved.data : []) as SavedEntry[];
+  const rows: SavedEntry[] = Array.isArray(saved.data) ? saved.data : [];
   return (
     <ListPane
       {...frame}
@@ -134,13 +128,25 @@ export function SavedPane(frame: PaneFrame) {
       {rows.map((entry) => {
         // `!== false`: an older cached answer has no such field.
         const available = entry.message_available !== false;
-        const preview = replyPreviewText({
-          ...entry.message,
-          forwarded_from: forwardedFromOf(entry.message.forwarded_from),
-        });
+        // A blocked member's message comes back masked, with a sentinel for
+        // its content: it reads as the thread's tombstone, as a pin does.
+        const blocked = entry.message.sender_blocked === true;
+        const preview = blocked
+          ? TOMBSTONE_TEXT
+          : replyPreviewText({
+              ...entry.message,
+              forwarded_from: forwardedFromOf(entry.message.forwarded_from),
+            });
         return (
           <Row
             key={entry.id}
+            // Greyed where the phone greys it: a tombstone, a deleted
+            // message, or one there is no way back to.
+            emphasis={
+              blocked || entry.message.is_deleted || !available
+                ? "read"
+                : "normal"
+            }
             title={
               available
                 ? resolveAuthorLabel(entry.message, nameFor, null)
@@ -155,6 +161,7 @@ export function SavedPane(frame: PaneFrame) {
               available
                 ? chatDeepLink({
                     channelId: entry.message.channel_id,
+                    threadRootId: entry.message.thread_root_id ?? undefined,
                     messageId: entry.message_id,
                   })
                 : undefined
@@ -178,27 +185,36 @@ export function SavedPane(frame: PaneFrame) {
 /**
  * Threads (#4960): every thread the member started, replied in or was
  * mentioned in, across the channels they read, newest activity first, as
- * Slack's Threads view lists them. A row names the channel and the parent's
- * words, then its replies; one with replies new to them is bold, its count
+ * Slack's Threads view lists them. A row names the conversation as its own
+ * header does (a channel with its "#", a group by its name or its people)
+ * and the parent's words, then its replies; one with replies new to them is bold, its count
  * in its meta. It opens the thread beside its channel. Read again each time
  * it opens.
  */
 export function ThreadsPane(frame: PaneFrame) {
   const threads = useMemberThreads();
   const channels = useChannels();
+  const viewerId = useChatViewerId();
+  const { byId } = useMemberDisplayNames();
   const { refetch } = threads;
   useEffect(() => {
     void refetch();
   }, [refetch]);
-  const nameOf = useMemo(() => {
-    const names = new Map<string, string>();
+  const placeOf = useMemo(() => {
+    const byChannel = new Map<string, ChatChannel>();
     for (const channel of (Array.isArray(channels.data)
       ? channels.data
-      : []) as { id: string; name: string }[]) {
-      names.set(channel.id, channel.name);
+      : []) as ChatChannel[]) {
+      byChannel.set(channel.id, channel);
     }
-    return (id: string) => names.get(id) ?? null;
-  }, [channels.data]);
+    return (id: string): string | null => {
+      const channel = byChannel.get(id);
+      if (!channel) return null;
+      return isDirectChannel(channel)
+        ? conversationTitle(channel, viewerId, byId)
+        : `# ${channel.name}`;
+    };
+  }, [channels.data, viewerId, byId]);
   const rows: MemberThread[] = threads.data ?? [];
   return (
     <ListPane
@@ -215,7 +231,7 @@ export function ThreadsPane(frame: PaneFrame) {
       isEmpty={rows.length === 0}
     >
       {rows.map((thread) => {
-        const channel = nameOf(thread.channel_id);
+        const place = placeOf(thread.channel_id);
         const words = replyPreviewText({
           ...thread.root,
           forwarded_from: forwardedFromOf(thread.root.forwarded_from),
@@ -230,7 +246,7 @@ export function ThreadsPane(frame: PaneFrame) {
           <Row
             key={thread.thread_root_id}
             emphasis={thread.unread_count > 0 ? "unread" : "read"}
-            title={channel ? `# ${channel} · ${words}` : words}
+            title={place ? `${place} · ${words}` : words}
             meta={facts.join(" · ")}
             href={chatDeepLink({
               channelId: thread.channel_id,

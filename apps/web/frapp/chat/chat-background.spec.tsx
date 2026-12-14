@@ -15,11 +15,15 @@ const state = vi.hoisted(() => ({
   asked: [] as (string | null)[],
 }));
 
-vi.mock("@repo/hooks", () => ({
+// The reads `useConversationBackground` and the Letters paint make
+// (`@repo/hooks/conversation-background`).
+vi.mock("@repo/hooks/use-chat-background", () => ({
   useChatBackground: (channelId: string | null) => {
     state.asked.push(channelId);
     return { data: state.data };
   },
+}));
+vi.mock("@repo/hooks/use-chapters", () => ({
   useCurrentChapter: () => ({ data: state.chapter }),
 }));
 
@@ -27,7 +31,8 @@ import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
 } from "@repo/chat-core/chat-backgrounds";
-import { ChatBackground, useConversationBackground } from "./chat-background";
+import { useConversationBackground } from "@repo/hooks/conversation-background";
+import { ChatBackground } from "./chat-background";
 
 /**
  * A conversation's background on web's new chat (#7590): the channel's own,

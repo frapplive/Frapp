@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
+import { ChevronLeft, Pin, Search, Users } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
@@ -99,7 +99,6 @@ import {
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
-  CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
   draftWithMention,
   MESSAGE_MENU_WORDS,
@@ -152,7 +151,8 @@ import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { MeetingHeaderCard, MeetingPane } from "./meeting-pane";
-import { ChatBackground, useConversationBackground } from "./chat-background";
+import { useConversationBackground } from "@repo/hooks/conversation-background";
+import { ChatBackground } from "./chat-background";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { ScheduledLine } from "./scheduled";
@@ -176,7 +176,8 @@ import { ImportantLine } from "./important-line";
 import { MembersPane } from "./members-pane";
 import { LinksPane, SavedPane, ThreadsPane } from "./more-panes";
 import { OverBackgroundContext } from "./over-background";
-import { useMessageJump, type JumpNotice } from "./message-jump";
+import { JumpLine } from "./jump-line";
+import { useMessageJump } from "./message-jump";
 import { useMessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
@@ -191,6 +192,14 @@ import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
 import { Timeline } from "./timeline";
+
+/**
+ * What closing a thread takes off the address: `thread=`, and the
+ * `message=` beside it, which names a reply in that thread (#7194). Left
+ * behind, that reply would become a jump in the timeline, which never holds
+ * it, and end on "can't reach".
+ */
+const THREAD_PARAMS = [CHAT_THREAD_PARAM, CHAT_MESSAGE_PARAM] as const;
 
 /**
  * One conversation (R6Chat, R6DMs): its header, its messages and the
@@ -343,7 +352,7 @@ export function Conversation({
     },
     [setAsking],
   );
-  const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
+  const closeThread = () => closeAddress(THREAD_PARAMS);
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
   const ask = (kind: AskedPane) => {
@@ -363,7 +372,7 @@ export function Conversation({
   }
   useEffect(() => {
     if (!detailsHere) return;
-    if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+    if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
     detailsOpened();
   }, [detailsHere, detailsOpened, params]);
   const showMembers = () => {
@@ -971,7 +980,7 @@ export function Conversation({
   // the thread, as a header pane does.
   const openProfile = useCallback(
     (userId: string) => {
-      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      if (params.get(CHAT_THREAD_PARAM)) closeAddress(THREAD_PARAMS);
       setPerson(userId);
     },
     [params, setPerson],
@@ -1622,47 +1631,6 @@ function albumAddress(albumId: string): string {
 
 /** How many faces stand before a group conversation's name (R15Messages). */
 const GROUP_FACES_SHOWN = 3;
-
-/**
- * What a jump that hasn't landed says, floating over the top of the
- * messages so nothing moves (P4.2): that it is looking, or why it couldn't
- * get there. The live region is always there and only its words change,
- * because a region added with its words already in it isn't announced.
- */
-function JumpLine({
-  notice,
-  onDismiss,
-}: {
-  notice: JumpNotice | null;
-  onDismiss: () => void;
-}) {
-  return (
-    <div className="fr:relative fr:z-sticky">
-      <div
-        role="status"
-        aria-live="polite"
-        // Only the notice itself takes the pointer: the row under the rest
-        // of this strip stays pressable.
-        className="fr:pointer-events-none fr:absolute fr:inset-x-0 fr:top-2 fr:flex fr:justify-center fr:px-pane-pad"
-      >
-        {notice ? (
-          <div className="fr:pointer-events-auto fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-float fr:py-1 fr:pr-1 fr:pl-3.5 fr:shadow-bar">
-            <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
-              {notice.line}
-            </p>
-            <IconButton
-              size="small"
-              label={CONTROL_WORDS.dismiss}
-              onClick={onDismiss}
-            >
-              <X aria-hidden="true" />
-            </IconButton>
-          </div>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 /** Copies a message's link: it opens the conversation at that message. */
 function copyLink(channelId: string, messageId: string) {

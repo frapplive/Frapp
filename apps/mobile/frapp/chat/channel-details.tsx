@@ -4,6 +4,7 @@ import { StyleSheet, Text, View, type ViewStyle } from "react-native";
 import {
   CHANNEL_EDIT_WORDS,
   CHANNEL_LOOK_WORDS,
+  CHAPTER_PROFILE_WORDS,
   DELETE_CHANNEL_LABEL,
   channelBackgroundPicker,
   channelDisplayPicker,
@@ -508,8 +509,9 @@ function AlwaysFormalRow({
 /**
  * Background (#4031): the channel's own, or the chapter default, for
  * whoever manages channels, as web's details pane. A pick saves at once;
- * Photo opens the library and uploads the one picked. A save that fails
- * says why and the pick goes back.
+ * Photo opens the library and uploads the one picked, and once a photo is
+ * set Replace photo picks another, as the chapter default's page does. A
+ * save that fails says why and the pick goes back.
  */
 function BackgroundRow({ channelId }: { channelId: string }) {
   const read = useChatBackground(channelId);
@@ -539,22 +541,40 @@ function BackgroundRow({ channelId }: { channelId: string }) {
     if (result.status === "refused") toast({ line: result.reason });
   };
   return (
-    <Row
-      size="large"
-      title={CHANNEL_LOOK_WORDS.background}
-      meta={CHANNEL_LOOK_WORDS.backgroundLine}
-      trailing={
-        <Picker<string>
-          size="chip"
-          label={CHANNEL_LOOK_WORDS.background}
-          placeholder={CHANNEL_LOOK_WORDS.background}
-          disabled={isOffline || picking !== null || picker.value === null}
-          value={picking ?? picker.value}
-          options={picker.options}
-          onChange={(next) => void pick(next)}
+    <>
+      <Row
+        size="large"
+        title={CHANNEL_LOOK_WORDS.background}
+        meta={CHANNEL_LOOK_WORDS.backgroundLine}
+        trailing={
+          <Picker<string>
+            size="chip"
+            label={CHANNEL_LOOK_WORDS.background}
+            placeholder={CHANNEL_LOOK_WORDS.background}
+            disabled={isOffline || picking !== null || picker.value === null}
+            value={picking ?? picker.value}
+            options={picker.options}
+            onChange={(next) => void pick(next)}
+          />
+        }
+      />
+      {/* The picker only answers a change, so picking Photo again over a
+          photo does nothing: a new one comes from here. */}
+      {picker.value === "photo" ? (
+        <Row
+          title={CHAPTER_PROFILE_WORDS.photo}
+          trailing={
+            <Button
+              size="base"
+              label={CHAPTER_PROFILE_WORDS.replacePhoto}
+              pending={picking !== null}
+              unmet={isOffline ? CHAPTER_PROFILE_WORDS.offline : null}
+              onPress={() => void pick("photo")}
+            />
+          }
         />
-      }
-    />
+      ) : null}
+    </>
   );
 }
 

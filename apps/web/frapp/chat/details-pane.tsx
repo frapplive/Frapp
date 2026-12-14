@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   CHANNEL_EDIT_WORDS,
   CHANNEL_LOOK_WORDS,
@@ -9,7 +9,6 @@ import {
   DELETE_CHANNEL_LABEL,
   channelBackgroundPicker,
   channelDisplayPicker,
-  chatBackgroundErrorCopy,
   channelAccessPills,
   channelCategoryPicker,
   channelDefaultLevelPicker,
@@ -38,9 +37,7 @@ import {
   CHANNEL_SETTINGS_COPY,
   MORE_PANE_WORDS,
   SIDE_PANE_WORDS,
-  acceptAttribute,
   channelAlbumLine,
-  inspectUploadFile,
 } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import {
@@ -61,6 +58,7 @@ import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { useBackgroundPick } from "./background-photo-pick";
 import { DeleteChannelDialog } from "./delete-channel-dialog";
 import { RolePills } from "./role-pills";
 
@@ -570,78 +568,57 @@ function AlwaysFormalRow({
 /**
  * Background (#4031): the channel's own, or the chapter default, for
  * whoever manages channels. A pick saves at once; Photo asks for one first
- * and uploads it. A save that fails says why and the pick goes back.
+ * and uploads it, and once a photo is set Replace photo asks for another,
+ * as the chapter default's page does (`useBackgroundPick`, the flow both
+ * share). A save that fails says why and the pick goes back.
  */
 function BackgroundRow({ channelId }: { channelId: string }) {
   const read = useChatBackground(channelId);
   const chapterDefault = useChapterChatBackground();
   const set = useSetChannelBackground();
   const { isOffline } = useNetwork();
-  const input = useRef<HTMLInputElement | null>(null);
-  const [picking, setPicking] = useState<string | null>(null);
   const picker = channelBackgroundPicker({
     channel: read.data,
     chapterDefault: chapterDefault.data,
     now: new Date(),
   });
-  const save = (
-    value: string,
-    photo?: { body: Blob; filename: string; contentType: string },
-  ) => {
-    setPicking(value);
-    set
-      .mutateAsync({ channelId, background: picker.saved(value), photo })
-      .catch((error: unknown) =>
-        toast({ line: chatBackgroundErrorCopy(error) }),
-      )
-      .finally(() => setPicking(null));
-  };
+  const { picking, pick, replacePhoto, fileInput } = useBackgroundPick<string>(
+    (value, photo) =>
+      set.mutateAsync({ channelId, background: picker.saved(value), photo }),
+  );
   return (
-    <SettingRow
-      title={CHANNEL_LOOK_WORDS.background}
-      meta={CHANNEL_LOOK_WORDS.backgroundLine}
-    >
-      <Picker<string>
-        size="chip"
-        align="end"
-        label={CHANNEL_LOOK_WORDS.background}
-        disabled={isOffline || set.isPending || picker.value === null}
-        value={picking ?? picker.value}
-        placeholder={CHANNEL_LOOK_WORDS.background}
-        options={picker.options}
-        onChange={(next) => {
-          if (next === "photo") input.current?.click();
-          else save(next);
-        }}
-      />
-      <input
-        ref={input}
-        type="file"
-        hidden
-        accept={acceptAttribute("image")}
-        aria-label={CHAPTER_PROFILE_WORDS.photo}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file) return;
-          const inspected = inspectUploadFile("image", file);
-          if (!inspected.ok) {
-            toast({
-              line:
-                inspected.reason === "size"
-                  ? CHAPTER_PROFILE_WORDS.photoTooLarge
-                  : CHAPTER_PROFILE_WORDS.photoWrongType,
-            });
-            return;
-          }
-          save("photo", {
-            body: file,
-            filename: file.name,
-            contentType: inspected.contentType,
-          });
-        }}
-      />
-    </SettingRow>
+    <>
+      <SettingRow
+        title={CHANNEL_LOOK_WORDS.background}
+        meta={CHANNEL_LOOK_WORDS.backgroundLine}
+      >
+        <Picker<string>
+          size="chip"
+          align="end"
+          label={CHANNEL_LOOK_WORDS.background}
+          disabled={isOffline || set.isPending || picker.value === null}
+          value={picking ?? picker.value}
+          placeholder={CHANNEL_LOOK_WORDS.background}
+          options={picker.options}
+          onChange={pick}
+        />
+        {fileInput}
+      </SettingRow>
+      {/* The picker only answers a change, so picking Photo again over a
+          photo does nothing: a new one comes from here. */}
+      {picker.value === "photo" ? (
+        <SettingRow title={CHAPTER_PROFILE_WORDS.photo}>
+          <Button
+            size="small"
+            pending={set.isPending}
+            disabled={isOffline}
+            onClick={replacePhoto}
+          >
+            {CHAPTER_PROFILE_WORDS.replacePhoto}
+          </Button>
+        </SettingRow>
+      ) : null}
+    </>
   );
 }
 

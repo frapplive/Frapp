@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
@@ -23,13 +23,11 @@ import {
   CHAT_BACKGROUND_PHOTO_BLUR_PX,
   CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA,
   chatBackgroundPaints,
-  conversationBackgroundOf,
   type ChatBackgroundLayer,
   type ChatBackgroundPickedKey,
   type ConversationBackground,
 } from "@repo/chat-core/chat-backgrounds";
-import { useChatBackground, useCurrentChapter } from "@repo/hooks";
-import { chapterMarkFor } from "@repo/hooks/chapter-identity";
+import { useChapterLetters } from "@repo/hooks/conversation-background";
 import { color } from "../theme";
 import { useUi } from "../ui/provider";
 
@@ -44,28 +42,6 @@ const PAINTS = chatBackgroundPaints(color.ground);
  * strip one unit wide: the pattern stretches it across.
  */
 const STRIP = 1;
-
-/**
- * What sits behind a conversation's messages (#3973, kept in the new look
- * by Paul's pick of 2026-12-03 on #6450): the channel's own background, else
- * the chapter default, else plain; Holiday in season, and Hanukkah's blue on
- * its dates. `useChatBackground` (`@repo/hooks`) resolves all of that, the
- * read today's chat makes, and `conversationBackgroundOf`
- * (`@repo/chat-core/chat-backgrounds`, which web's new chat reads too) turns
- * it into what to draw. `null` is plain: nothing to draw, so the screen's
- * own ground shows.
- */
-export function useConversationBackground(
-  channelId: string | null,
-): ConversationBackground | null {
-  const { data } = useChatBackground(channelId);
-  const stored = data?.paint;
-  const url = data?.photo_url;
-  return useMemo(
-    () => conversationBackgroundOf({ paint: stored, photo_url: url }),
-    [stored, url],
-  );
-}
 
 /**
  * A conversation's background on the phone (#6851), filling its parent
@@ -322,18 +298,6 @@ function Snowfall({ layer, id }: { layer: SnowLayer; id: string }) {
 }
 
 const MS_IN_SECOND = 1000;
-
-/**
- * The chapter's letters for the Letters background: its mark as text
- * (`chapterMarkFor`, the one rule every crest and legacy web's Letters
- * tile read): its short name, else its Greek letters unless it or its
- * organization keeps them off (#3421), else its initials. Nothing until
- * the chapter has loaded.
- */
-function useChapterLetters(): string {
-  const { data } = useCurrentChapter();
-  return useMemo(() => (data ? chapterMarkFor(data).text : ""), [data]);
-}
 
 /** One full-bleed rect painted with the definition it wraps. */
 function Fill({ id, children }: { id: string; children: ReactNode }) {

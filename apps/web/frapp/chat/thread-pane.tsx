@@ -19,8 +19,7 @@ import type {
 import { messageMenuInputFor } from "@repo/chat-core/message-menu";
 import { visibleReactions, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
-import { JUMP_MAX_OLDER_PAGES } from "@repo/chat-core/jump";
-import { JUMP_LIT_FOR } from "@repo/hooks/message-jump";
+import { useMessageJump } from "@repo/hooks/message-jump";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
@@ -51,6 +50,7 @@ import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { DeleteMessageDialog } from "./delete-dialog";
+import { JumpLine } from "./jump-line";
 import type { ComposerMentions } from "./mention-list";
 import type { MessageExtras } from "./message-extras";
 import { messageMenu } from "./message-menu";
@@ -192,11 +192,16 @@ export function ThreadPane({
   /**
    * A reply to bring on screen, as a link to it names it
    * (`&thread=<root>&message=<reply>`, #7194): scrolled to and lit, with
-   * older replies paged back for while it isn't loaded, up to
-   * `JUMP_MAX_OLDER_PAGES`, as today's thread does (#4975).
+   * older replies paged back for while it isn't loaded, by the jump rules
+   * the conversation keeps (`useMessageJump`, `@repo/chat-core/jump`): one
+   * failed read ends it, the bound holds, a reply the block list hasn't
+   * answered for waits, and one out of reach says why.
    */
   seek?: string | null;
-  /** The reply is on screen, or can't be reached: the link is spent. */
+  /**
+   * The reply is on screen, or can't be reached (the thread itself among
+   * the ways it can't): the link is spent.
+   */
   onSought?: (messageId: string) => void;
 }) {
   const { viewerId } = tools;
@@ -474,56 +479,61 @@ export function ThreadPane({
     if (node && atEnd.current) node.scrollTop = node.scrollHeight;
   }, [replyCount, hasRoot]);
 
-  // A link to a reply (#7194): once its row is drawn, scroll to it and
-  // light it for a moment. A reply older than the loaded ones is paged back
-  // for, a page at a time as each lands; one that is gone (deleted, held by
-  // the block list, or further back than the bound) lets the link go.
-  const [litId, setLitId] = useState<string | null>(null);
-  const seekPages = useRef<{ id: string; pages: number } | null>(null);
+  // A link to a reply (#7194), by the conversation's own jump rules
+  // (`useMessageJump`): once its row is drawn, scroll to it and light it
+  // for a moment. One older than the loaded replies is paged back for, a
+  // page at a time, within the bound, and a failed page ends it; one held by
+  // a block list that hasn't answered waits for it; one out of reach says
+  // why over the replies. Either way the link is let go (`onSought`), and so
+  // is one into a thread that didn't load. A thread's replies are read
+  // newest first as it opens, so there is nothing newer to read for it.
   const {
     hasOlder: olderLeft,
     isLoadingOlder,
     isReadingReplies,
     loadOlder: loadOlderReplies,
   } = thread;
-  useEffect(() => {
-    if (!seek || !hasRoot) return;
-    const node = list.current?.querySelector(
-      `[data-message-id="${CSS.escape(seek)}"]`,
-    );
-    if (node) {
-      // The reader is where the link put them, not at the newest.
-      atEnd.current = false;
-      scrollWithin(node, { block: "center", container: list.current });
-      setLitId(seek);
-      onSought?.(seek);
-      return;
-    }
-    if (isReadingReplies || isLoadingOlder) return;
-    if (seekPages.current?.id !== seek) {
-      seekPages.current = { id: seek, pages: 0 };
-    }
-    if (olderLeft && seekPages.current.pages < JUMP_MAX_OLDER_PAGES) {
-      seekPages.current.pages += 1;
-      void loadOlderReplies();
-      return;
-    }
-    onSought?.(seek);
-  }, [
-    seek,
-    hasRoot,
-    replyCount,
-    olderLeft,
+  const rootFailed = !root && Boolean(thread.metaError);
+  const drawnIds = useMemo(
+    () => new Set(rows.map(({ row }) => row.message.id)),
+    [rows],
+  );
+  const loadOlderForJump = useCallback(async () => {
+    const result = await loadOlderReplies();
+    setOlderFailed(Boolean(result.error));
+    return result;
+  }, [loadOlderReplies]);
+  const nothingNewer = useCallback(async () => 0, []);
+  const letGo = useCallback(
+    (messageId: string) => onSought?.(messageId),
+    [onSought],
+  );
+  const jumping = useMessageJump({
+    named: seek,
+    ready: hasRoot || rootFailed,
+    messages: thread.messages,
+    drawnIds,
+    isLoading: !rootFailed && (thread.isLoading || isReadingReplies),
+    loadError: rootFailed || (Boolean(thread.repliesError) && replyCount === 0),
+    hasOlder: olderLeft,
     isLoadingOlder,
-    isReadingReplies,
-    loadOlderReplies,
-    onSought,
-  ]);
+    olderError: olderFailed,
+    loadOlder: loadOlderForJump,
+    loadNewer: nothingNewer,
+    consumeNamed: letGo,
+  });
+  const { landing } = jumping;
+  const litId = landing?.id ?? null;
   useEffect(() => {
-    if (!litId) return;
-    const timer = setTimeout(() => setLitId(null), JUMP_LIT_FOR);
-    return () => clearTimeout(timer);
-  }, [litId]);
+    if (!landing) return;
+    const node = list.current?.querySelector(
+      `[data-message-id="${CSS.escape(landing.id)}"]`,
+    );
+    if (!node) return;
+    // The reader is where the link put them, not at the newest.
+    atEnd.current = false;
+    scrollWithin(node, { block: "center", container: list.current });
+  }, [landing]);
 
   // The line under the first message: the thread's own count while older
   // replies aren't loaded yet, else the replies held. Unsent ones never
@@ -673,6 +683,7 @@ export function ThreadPane({
         more={more}
         onClose={back ? undefined : onClose}
       />
+      <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       {body}
       <ScheduledLine channelId={channelId} threadRootId={rootId} />
       {canReply ? (
