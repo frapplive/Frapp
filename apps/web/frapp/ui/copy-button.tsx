@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
 import { timing } from "@repo/theme/tokens";
 import { MEMBER_CONTACT_COPY } from "@repo/validation";
 import { IconButton } from "./icon-button";
+import { S } from "./symbol";
 import { toast } from "./toast";
 
 /**
@@ -57,7 +57,11 @@ export function CopyButton({
         word={copied ? undefined : word}
         onClick={copy}
       >
-        {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+        {copied ? (
+          <S.check aria-hidden="true" />
+        ) : (
+          <S.copy aria-hidden="true" />
+        )}
       </IconButton>
       <span role="status" className="fr:sr-only">
         {copied ? MEMBER_CONTACT_COPY.copied : ""}

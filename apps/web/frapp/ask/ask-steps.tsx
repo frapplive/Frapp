@@ -2,25 +2,6 @@
 
 import { useState } from "react";
 import {
-  BookOpen,
-  CalendarDays,
-  ChevronDown,
-  Clock,
-  Dot,
-  FileSearch,
-  FileText,
-  Hash,
-  ListChecks,
-  CircleDashed,
-  MessagesSquare,
-  NotebookText,
-  Star,
-  UserCheck,
-  Users,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
-import {
   ASK_COPY,
   askReadRowSpoken,
   askReadRows,
@@ -32,23 +13,24 @@ import {
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { usePointWords } from "@repo/hooks/use-point-words";
+import { S, type SymbolIcon } from "../ui/symbol";
 
 /** One symbol per kind of read, as today's web and the phone draw them. */
-const KIND_ICONS: Record<AskStepKind, LucideIcon> = {
-  chat: MessagesSquare,
-  channels: Hash,
-  records: FileSearch,
-  document: FileText,
-  minutes: NotebookText,
-  events: CalendarDays,
-  attendance: UserCheck,
-  people: Users,
-  tasks: ListChecks,
-  points: Star,
-  dues: Wallet,
-  hours: Clock,
-  backwork: BookOpen,
-  other: Dot,
+const KIND_ICONS: Record<AskStepKind, SymbolIcon> = {
+  chat: S.conversations,
+  channels: S.channel,
+  records: S.records,
+  document: S.document,
+  minutes: S.minutes,
+  events: S.calendar,
+  attendance: S.attendance,
+  people: S.people,
+  tasks: S.task,
+  points: S.star,
+  dues: S.dues,
+  hours: S.hours,
+  backwork: S.study,
+  other: S.dot,
 };
 
 const LINE_CLASS =
@@ -76,7 +58,7 @@ export function AskSteps({
     <>
       {line.thinking ? (
         // Still, not turning: the new look has no looping motion.
-        <CircleDashed
+        <S.notStarted
           aria-hidden="true"
           className="fr:size-icon-small fr:shrink-0"
         />
@@ -101,7 +83,7 @@ export function AskSteps({
           )}
         >
           {words}
-          <ChevronDown
+          <S.expand
             aria-hidden="true"
             className={cn(
               "fr:size-icon-small fr:shrink-0 fr:motion-safe:transition-transform",

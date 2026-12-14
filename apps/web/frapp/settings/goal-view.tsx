@@ -1,6 +1,5 @@
 "use client";
 
-import { X } from "lucide-react";
 import {
   POINTS_HOURS_WORDS as WORDS,
   goalProblem,
@@ -13,6 +12,7 @@ import { IconButton } from "../ui/icon-button";
 import { Picker } from "../ui/picker";
 import { Group } from "../ui/row";
 import { ErrorCard, SkeletonRow } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { SavedNumberRow } from "./saved-field";
 
@@ -95,7 +95,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
                     })
                   }
                 >
-                  <X aria-hidden="true" className="fr:size-icon-small" />
+                  <S.close aria-hidden="true" className="fr:size-icon-small" />
                 </IconButton>
               ) : null
             }

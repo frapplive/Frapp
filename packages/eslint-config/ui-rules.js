@@ -617,6 +617,17 @@ const newTreeWebRules = {
       message: `Scroll a row with scrollWithin from frapp/ui/scroll-within.ts in the new tree ${FENCE}: scrollIntoView also scrolls the window frame and the panes around the list, and the whole app shifts.`,
     },
   ],
+  // One symbol per meaning, the same on web and the phone (Paul,
+  // 2026-12-14: Appearance drew a palette on web and a pencil on the
+  // phone). A screen draws `<S.appearance />` from frapp/ui/symbol.tsx,
+  // which maps `@repo/theme/symbols`' names to Lucide; only that file (and
+  // the composer's registered glyph map) imports the icon set.
+  iconSet: [
+    {
+      selector: "ImportDeclaration[source.value=/^lucide-react($|\\/)/]",
+      message: `Draw a symbol by its meaning in the new tree ${FENCE}: <S.edit /> from frapp/ui/symbol.tsx, never an icon imported here, so web and the phone draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first.`,
+    },
+  ],
   // The new tree's one action menu (rulebook § 9). The current app's rule of
   // the same name points at its own RowMenu, which the fence forbids here,
   // so the new tree's config drops that one and takes this in its place.
@@ -632,7 +643,7 @@ const newTreeWebRules = {
 /**
  * The new tree's web rules minus the named ones (`"tokens"`, `"numberProp"`,
  * `"numberConstant"`, `"sizeStep"`, `"glassOnly"`, `"moreMenu"`,
- * `"titleTooltip"`, `"scrollWithin"`).
+ * `"titleTooltip"`, `"scrollWithin"`, `"iconSet"`).
  * A config object for one file replaces the rule's whole option list, so it
  * spreads this after the app's own UI rules, as the new tree's object does.
  *
@@ -658,6 +669,19 @@ export const GLASS_PRIMITIVE_FILES = ["frapp/ui/glass.tsx"];
  * that may draw a ⋯ (`moreMenu`).
  */
 export const MENU_HOME_FILES = ["frapp/ui/menu.tsx"];
+
+/**
+ * The files in the web app's new tree that may import the icon set
+ * (`iconSet`): the symbol map, and the composer's registered glyph map
+ * (#7629), which `frapp/ui/symbol.spec.tsx` holds to the same icons.
+ */
+export const SYMBOL_HOME_FILES = [
+  "frapp/ui/symbol.tsx",
+  "frapp/ui/composer-glyphs.ts",
+];
+
+/** The phone's symbol map, the one new-tree file that imports an icon set. */
+export const MOBILE_SYMBOL_HOME_FILES = ["frapp/ui/symbol.tsx"];
 
 // ---- Phone --------------------------------------------------------------
 
@@ -709,6 +733,16 @@ const newTreeMobileRules = {
   systemAlert,
   numberProp,
   numberConstant,
+  // One symbol per meaning, the same as web's (see `newTreeWebRules`):
+  // `<Symbol name="appearance" />` from frapp/ui/symbol.tsx, the one file
+  // that imports an icon set.
+  iconSet: [
+    {
+      selector:
+        "ImportDeclaration[source.value=/^(lucide-react-native|@expo\\/vector-icons|react-native-vector-icons)($|\\/)/]",
+      message: `Draw a symbol by its meaning in the new tree ${FENCE}: <Symbol name="edit" /> from frapp/ui/symbol.tsx, never an icon set imported here, so the phone and web draw one icon per meaning. A meaning that has no name yet goes into packages/theme/src/symbols.ts first.`,
+    },
+  ],
   sizeStep: [
     `${PHONE_BOX_SIDE}:has(> ${PHONE_SPACE_TO_24}) ~ ${PHONE_BOX_SIDE} > ${PHONE_SPACE_TO_24}.value`,
     `Property[key.name=/^(height|minHeight|maxHeight)$/] > ${PHONE_SPACE_READ}.value[property.value=8]`,
@@ -717,7 +751,8 @@ const newTreeMobileRules = {
 
 /**
  * The new tree's phone rules minus the named ones (`"numberProp"`,
- * `"numberConstant"`, `"sizeStep"`), for a grandfathered file. The token
+ * `"numberConstant"`, `"sizeStep"`, `"iconSet"`), for a grandfathered file
+ * or the symbol home. The token
  * rules (`newTreeMobileSyntax`'s first part) are never excused.
  *
  * @param {(keyof typeof newTreeMobileRules)[]} except

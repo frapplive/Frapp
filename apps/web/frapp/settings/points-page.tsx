@@ -1,6 +1,5 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import {
   FEATURE_PAGE_WORDS,
   type FeatureTab,
@@ -33,6 +32,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import {
   FeaturePage,
@@ -366,7 +366,7 @@ function GoalRow({
         trailing={
           <>
             {goal.value ? <RowValue>{goal.value}</RowValue> : null}
-            <ChevronRight
+            <S.open
               aria-hidden="true"
               className="fr:size-icon-small fr:text-text-faint"
             />

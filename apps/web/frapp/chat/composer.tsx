@@ -11,14 +11,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import {
-  Calendar,
-  ChartNoAxesColumn,
-  CircleCheck,
-  Image,
-  Paperclip,
-  Smile,
-} from "lucide-react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
 import {
@@ -88,6 +80,7 @@ import {
   type ComposerMentions,
 } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
+import { S } from "../ui/symbol";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 import { ownOrigins } from "./own-link";
 import { SendLater } from "./send-later";
@@ -178,9 +171,9 @@ const RemoveGlyph = COMPOSER_GLYPH[composerAnatomy.glyph.remove];
 
 /** The symbol on each of the plus's form rows (R6Composer). */
 const CREATE_ICONS: Record<CreateKind, ReactNode> = {
-  poll: <ChartNoAxesColumn />,
-  event: <Calendar />,
-  task: <CircleCheck />,
+  poll: <S.poll />,
+  event: <S.calendar />,
+  task: <S.done />,
 };
 
 /**
@@ -874,7 +867,7 @@ export function Composer({
       ? [
           {
             label: COMPOSER_WORDS.photo,
-            icon: <Image />,
+            icon: <S.photo />,
             onSelect: () => filePicker.current?.click(),
           },
         ]
@@ -1013,7 +1006,7 @@ export function Composer({
         onPick={insertEmoji}
         trigger={
           <IconButton label={COMPOSER_WORDS.emoji}>
-            <Smile aria-hidden="true" />
+            <S.status aria-hidden="true" />
           </IconButton>
         }
       />
@@ -1264,7 +1257,7 @@ function WaitingFile({
         />
       ) : (
         <span className="fr:flex fr:size-full fr:flex-col fr:items-center fr:justify-center fr:gap-1 fr:px-1.5 fr:text-small fr:text-text-muted">
-          <Paperclip
+          <S.attachment
             aria-hidden="true"
             className="fr:size-icon-small fr:shrink-0"
           />

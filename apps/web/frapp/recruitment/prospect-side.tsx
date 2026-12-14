@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Plus, Star, ThumbsUp, X } from "lucide-react";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushStageLabel,
@@ -42,6 +41,7 @@ import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { failed } from "./failed";
 
 /** A member the owner picker offers (`rushMemberOptions`). */
@@ -280,7 +280,7 @@ function FollowUpValue(props: RushProspectFollowUpProps) {
             disabled={followUp.clearing}
             onClick={followUp.clear}
           >
-            <X aria-hidden="true" />
+            <S.close aria-hidden="true" />
           </IconButton>
         ) : stale ? (
           <StatusSymbol status="waiting" word={RUSH_NEEDS_FOLLOW_UP} />
@@ -370,7 +370,7 @@ function Rating({
               FOCUS_CLASS,
             )}
           >
-            <Star
+            <S.star
               aria-hidden="true"
               fill={lit ? "currentColor" : "none"}
               className="fr:size-icon-small"
@@ -404,14 +404,14 @@ function Votes({
           <Chip
             tone="on"
             lead={
-              <ThumbsUp aria-hidden="true" className="fr:size-icon-small" />
+              <S.thumbsUp aria-hidden="true" className="fr:size-icon-small" />
             }
           >
             {WORDS.voted}
           </Chip>
         ) : writable ? (
           <Button size="small" pending={pending} onClick={vote}>
-            <ThumbsUp aria-hidden="true" className="fr:size-icon-small" />
+            <S.thumbsUp aria-hidden="true" className="fr:size-icon-small" />
             {WORDS.vote}
           </Button>
         ) : null
@@ -515,7 +515,7 @@ function TagAdder({
       className="fr:w-menu"
       trigger={
         <Button size="small" aria-label={`${WORDS.addTag} a tag to ${name}`}>
-          <Plus aria-hidden="true" className="fr:size-icon-small" />
+          <S.plus aria-hidden="true" className="fr:size-icon-small" />
           {WORDS.addTag}
         </Button>
       }
@@ -549,7 +549,7 @@ function TagAdder({
                 onClick={search.create}
                 className={cn(TAG_ROW_CLASS, FOCUS_CLASS)}
               >
-                <Plus aria-hidden="true" className="fr:size-icon-small" />
+                <S.plus aria-hidden="true" className="fr:size-icon-small" />
                 {WORDS.createTag(search.typed)}
               </button>
             </li>

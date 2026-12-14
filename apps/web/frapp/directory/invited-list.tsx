@@ -1,6 +1,5 @@
 "use client";
 
-import { Link2, Mail, Trash2 } from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
   invitedRowLine,
@@ -21,6 +20,7 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -148,7 +148,7 @@ export function InvitedList({ dir }: { dir: Directory }) {
 }
 
 const ICONS = {
-  link: <Link2 />,
-  again: <Mail />,
-  revoke: <Trash2 />,
+  link: <S.link />,
+  again: <S.email />,
+  revoke: <S.delete />,
 };

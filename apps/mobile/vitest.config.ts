@@ -14,6 +14,15 @@ export default defineConfig({
     // `lib/theme.spec.tsx` asserts on a `Platform.select` call made at *module
     // load* — clearing between tests erases that record and fails the mono
     // fallback test. A spec that asserts on navigation clears its own mocks.
+    server: {
+      deps: {
+        // The new tree's symbols (`frapp/ui/symbol.tsx`) draw Lucide's phone
+        // package, which imports `react-native-svg`. Left to Node, that
+        // import skips the suite's `react-native-svg` stand-ins and parses
+        // the untranspiled source; inlined, it takes the stand-ins.
+        inline: ["lucide-react-native"],
+      },
+    },
   },
   define: {
     __DEV__: true,

@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, MessageSquare, Tag } from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
   directoryRowMenu,
@@ -27,6 +26,7 @@ import { useBlockedUserIds } from "@repo/hooks/use-chat-safety";
 import { AskFirst, BlockDialog } from "../chat/moderation-dialogs";
 import { chatAddress } from "../shell/open-channel";
 import type { MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 
@@ -93,26 +93,26 @@ export function useDirectoryRowMenu(dir: Directory) {
         case "message":
           return {
             label: WORDS.message,
-            icon: <MessageSquare />,
+            icon: <S.message />,
             onSelect: () => message(row),
           };
         case "roles":
           return {
             label: WORDS.roles,
-            icon: <Tag />,
+            icon: <S.roles />,
             onSelect: () => setAsked({ action, row }),
           };
         case "block":
           return {
             label: blockActionLabel(row.name || null),
-            icon: <Ban />,
+            icon: <S.block />,
             danger: true,
             onSelect: () => setAsked({ action, row }),
           };
         case "unblock":
           return {
             label: unblockActionLabel(row.name || null),
-            icon: <Ban />,
+            icon: <S.block />,
             onSelect: () => setAsked({ action, row }),
           };
       }

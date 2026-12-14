@@ -211,12 +211,12 @@ function PinnedMessage({
     ? [
         {
           label: SIDE_PANE_WORDS.goToMessage,
-          icon: "open",
+          icon: "goTo",
           onSelect: () => onGo(message.id),
         },
         {
           label: MESSAGE_MENU_WORDS.unpin,
-          icon: "pin",
+          icon: "unpin",
           onSelect: () => onUnpin(message.id),
         },
       ]

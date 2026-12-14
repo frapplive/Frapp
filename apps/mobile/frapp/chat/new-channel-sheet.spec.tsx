@@ -15,7 +15,6 @@ vi.mock("react-native", async () => {
     await import("@/test/react-native-stub");
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/ui/toast", () => ({ toast: vi.fn() }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: false }),

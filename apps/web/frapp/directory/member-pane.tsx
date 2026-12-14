@@ -3,18 +3,6 @@
 import { type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Ban,
-  Coins,
-  Copy,
-  MessageSquare,
-  MessageSquareOff,
-  Pencil,
-  RotateCcw,
-  Tag,
-  Timer,
-  Trash2,
-} from "lucide-react";
-import {
   DIRECTORY_WORDS as WORDS,
   dialable,
   useMemberByUserId,
@@ -73,6 +61,7 @@ import { Group, Row } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { MemberRolesDialog } from "./member-roles";
 
@@ -300,16 +289,16 @@ export function MemberPane({
 }
 
 const MENU_ICONS: Record<MemberMenuIcon, ReactNode> = {
-  edit: <Pencil />,
-  role: <Tag />,
-  adjust: <Coins />,
-  restore: <RotateCcw />,
-  message: <MessageSquare />,
-  copy: <Copy />,
-  remove: <Trash2 />,
-  timeOut: <Timer />,
-  mute: <MessageSquareOff />,
-  block: <Ban />,
+  edit: <S.edit />,
+  role: <S.tag />,
+  adjust: <S.adjustPoints />,
+  restore: <S.retry />,
+  message: <S.thread />,
+  copy: <S.copy />,
+  remove: <S.delete />,
+  timeOut: <S.timeOut />,
+  mute: <S.mute />,
+  block: <S.block />,
 };
 
 /** Web's toasts: the title, then why. */

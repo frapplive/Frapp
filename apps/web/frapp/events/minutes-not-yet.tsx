@@ -9,7 +9,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Circle, CircleCheck, LoaderCircle } from "lucide-react";
 import { memberLabel, useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
   useMinutesNotYet,
@@ -32,6 +31,7 @@ import { TextArea } from "../ui/field";
 import { growField } from "../ui/grow-field";
 import { LinkButton } from "../ui/section-header";
 import { Picker, type PickerOption } from "../ui/picker";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useRecordingUpload } from "./recording-upload";
 
@@ -239,7 +239,7 @@ function DraftingCard({
 /** Done is a tick in green; under way, a part-drawn ring; next, a dim ring. Nothing spins. */
 function StepMark({ state }: { state: MinutesDraftStep["state"] }) {
   const Mark =
-    state === "done" ? CircleCheck : state === "now" ? LoaderCircle : Circle;
+    state === "done" ? S.done : state === "now" ? S.thinking : S.unread;
   return (
     <Mark
       aria-hidden="true"

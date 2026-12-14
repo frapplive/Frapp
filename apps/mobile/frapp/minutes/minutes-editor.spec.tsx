@@ -37,7 +37,6 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -150,6 +149,7 @@ import { MinutesEditorScreen } from "@/frapp/minutes/minutes-editor";
 import { resourceAccessPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<MinutesEditorRead, { status: "ready" }>;
 
@@ -576,9 +576,7 @@ describe("the minutes editor on the phone", () => {
           node.props.accessibilityLabel.startsWith(`${C.readers}, `),
       );
     const glyphs = () =>
-      tree!.root
-        .findAll((node) => (node.type as unknown) === "Feather")
-        .map((node) => node.props.name);
+      drawnSymbols(tree!.root).map((symbol) => symbol.name);
     const openReaders = async () => {
       const [pill] = readersPill();
       expect(pill).toBeDefined();
@@ -599,7 +597,7 @@ describe("the minutes editor on the phone", () => {
       const [pill] = readersPill();
       expect(pill!.props.accessibilityLabel).toBe(`${C.readers}, Actives · 38`);
       expect(glyphs()).toContain("lock");
-      expect(glyphs()).not.toContain("globe");
+      expect(glyphs()).not.toContain("everyone");
       const text = screenText(tree!);
       expect(text).toContain(C.filedIn);
       expect(text).toContain("Minutes / Chapter Meeting");
@@ -624,7 +622,7 @@ describe("the minutes editor on the phone", () => {
       expect(readersPill()[0]!.props.accessibilityLabel).toBe(
         `${C.readers}, ${C.everyone} · 38`,
       );
-      expect(glyphs()).toContain("globe");
+      expect(glyphs()).toContain("everyone");
     });
 
     it("lists the groups beside the pill, and a tick adds one through the draft's save", async () => {

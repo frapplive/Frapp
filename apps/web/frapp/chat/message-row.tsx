@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
-import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
@@ -52,6 +51,7 @@ import { LinkPreviewCard } from "./link-preview";
 import { FaceHat, NameFlair } from "./flair";
 import { MessageBody } from "./message-body";
 import { readBidAcceptedPayload } from "@repo/chat-core/bid-accepted";
+import { S } from "../ui/symbol";
 import { BidAcceptedCard } from "./bid-accepted-card";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
@@ -597,7 +597,7 @@ function SentMessageBody({
               onPick={(emoji) => reactWith(kit, message, emoji)}
               trigger={
                 <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-                  <SmilePlus aria-hidden="true" />
+                  <S.react aria-hidden="true" />
                 </IconButton>
               }
             />
@@ -608,7 +608,7 @@ function SentMessageBody({
               size="small"
               onClick={() => kit.startReply(message)}
             >
-              <Reply aria-hidden="true" />
+              <S.reply aria-hidden="true" />
             </IconButton>
           ) : null}
           {kit.openThread && opensThread(message) ? (
@@ -617,7 +617,7 @@ function SentMessageBody({
               size="small"
               onClick={() => kit.openThread?.(message)}
             >
-              <MessageSquare aria-hidden="true" />
+              <S.thread aria-hidden="true" />
             </IconButton>
           ) : null}
           {canOpenMenu ? (
@@ -923,7 +923,7 @@ function Reactions({
           onPick={(emoji) => reactWith(kit, message, emoji)}
           trigger={
             <IconButton label={MESSAGE_MENU_WORDS.react} size="small">
-              <SmilePlus aria-hidden="true" />
+              <S.react aria-hidden="true" />
             </IconButton>
           }
         />

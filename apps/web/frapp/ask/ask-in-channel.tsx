@@ -8,7 +8,6 @@ import {
   useMemo,
   type ReactNode,
 } from "react";
-import { Sparkle } from "lucide-react";
 import {
   askTurnPostState,
   useAskTurnIn,
@@ -24,6 +23,7 @@ import { ASK_COPY, ASK_POST_COPY, type AskAccess } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { S } from "../ui/symbol";
 import { AskTurn } from "./ask-answer";
 import { useMeetGate } from "./meet-dialog";
 
@@ -154,7 +154,7 @@ export const ChannelAskTurn = memo(function ChannelAskTurn({
       className="fr:mt-1.5 fr:mb-0.5 fr:ml-10 fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-dashed fr:border-house-gold-line fr:bg-house-gold-private fr:px-3.5 fr:py-3"
     >
       <p className="fr:m-0 fr:flex fr:flex-wrap fr:items-center fr:gap-x-2">
-        <Sparkle
+        <S.ask
           aria-hidden="true"
           className="fr:size-icon-small fr:text-house-gold"
         />

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera } from "lucide-react";
 import { useUpdateUser } from "@repo/hooks";
 import {
   hasKeptDraft,
@@ -47,6 +46,7 @@ import { AboutMark } from "../ui/about-mark";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 import type { PhotoChange } from "./photo-change";
@@ -238,7 +238,7 @@ export function EditProfile({
               disabled={photo.busy}
               onClick={photo.pick}
             >
-              <Camera />
+              <S.camera />
             </IconButton>
           </div>
 

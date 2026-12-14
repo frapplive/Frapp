@@ -45,7 +45,6 @@ vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useCurrentUser: () => ({ data: { id: USER } }),

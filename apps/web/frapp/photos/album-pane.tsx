@@ -1,6 +1,5 @@
 "use client";
 
-import { ImagePlus, Images, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   usePhotoAlbum,
@@ -29,6 +28,7 @@ import { PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { ConfirmDialog } from "./album-dialogs";
 import { ALBUM_TILE_ATTRIBUTE, AlbumViewer } from "./album-viewer";
@@ -132,19 +132,19 @@ export function AlbumPane({
     ? [
         {
           label: PHOTOS_COPY.rename,
-          icon: <Pencil aria-hidden="true" />,
+          icon: <S.edit aria-hidden="true" />,
           onSelect: () => onRename(album),
         },
         {
           label: PHOTOS_COPY.changeCover,
-          icon: <ImagePlus aria-hidden="true" />,
+          icon: <S.addPhoto aria-hidden="true" />,
           disabled: album.photos.length < 2,
           onSelect: () => setPickingCover(true),
         },
         "separator",
         {
           label: PHOTOS_COPY.deleteAlbum,
-          icon: <Trash2 aria-hidden="true" />,
+          icon: <S.delete aria-hidden="true" />,
           danger: true,
           onSelect: () => onDelete(album),
         },
@@ -219,14 +219,14 @@ export function AlbumPane({
                       ? [
                           {
                             label: PHOTOS_COPY.makeCover,
-                            icon: <Images aria-hidden="true" />,
+                            icon: <S.addPhoto aria-hidden="true" />,
                             disabled: isCover,
                             onSelect: () => void setCover(photo),
                           },
                           "separator",
                           {
                             label: PHOTOS_COPY.removeFromAlbum,
-                            icon: <Trash2 aria-hidden="true" />,
+                            icon: <S.delete aria-hidden="true" />,
                             danger: true,
                             onSelect: () => setRemoving(photo),
                           },

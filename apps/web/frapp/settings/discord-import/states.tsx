@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Bot, ChevronRight, CircleAlert, FileUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { formatDay } from "@repo/formatting";
 import { useDiscordImports } from "@repo/hooks";
@@ -34,6 +33,7 @@ import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { EmptyLine } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
+import { S } from "../../ui/symbol";
 import {
   ArrivalCategories,
   ArrivalMark,
@@ -108,7 +108,7 @@ function Value({
 
 function Opens() {
   return (
-    <ChevronRight
+    <S.open
       aria-hidden="true"
       className="fr:size-icon-small fr:text-text-faint"
     />
@@ -196,7 +196,7 @@ export function ImportLanding({
           <Row
             lead={
               <Face name="Connect Discord" shape="thing" size="medium">
-                <Bot aria-hidden="true" className="fr:size-icon-small" />
+                <S.bot aria-hidden="true" className="fr:size-icon-small" />
               </Face>
             }
             title="Connect your server"
@@ -212,7 +212,7 @@ export function ImportLanding({
           <Row
             lead={
               <Face name="Upload an export" shape="thing" size="medium">
-                <FileUp aria-hidden="true" className="fr:size-icon-small" />
+                <S.upload aria-hidden="true" className="fr:size-icon-small" />
               </Face>
             }
             title={DISCORD_IMPORT_COPY.upload}
@@ -531,7 +531,7 @@ export function ImportFinished({
             {warned > 0 ? (
               <Row
                 lead={
-                  <CircleAlert
+                  <S.problem
                     aria-hidden="true"
                     className="fr:size-icon-small fr:text-text-muted"
                   />

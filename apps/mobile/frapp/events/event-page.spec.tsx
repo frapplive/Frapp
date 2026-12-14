@@ -45,7 +45,6 @@ vi.mock("react-native", async () => {
   // Send to a channel's picker lists its conversations (#7285).
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 // The chapter's word for points (#7551): the task form reads it.
 vi.mock("@repo/hooks/use-point-words", () => ({
   usePointWords: () => ({ point: "point", points: "points" }),
@@ -218,6 +217,7 @@ import {
 import { EventScreen } from "@/frapp/events/event-page";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
+import { drawnSymbols } from "@/test/symbols";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -685,9 +685,7 @@ describe("an event's screen on the phone", () => {
       total: 46,
     };
     await draw();
-    const glyphs = tree!.root
-      .findAll((node) => (node.type as unknown) === "Feather")
-      .map((node) => node.props.name);
+    const glyphs = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(glyphs).toContain("lock");
     expect(screenText(tree!)).not.toContain("46 can read");
     await press("Actives and New members");
@@ -1110,9 +1108,7 @@ describe("an event's screen on the phone", () => {
     const draftAt = lines.indexOf(MINUTES_DRAFT_COPY.barTitle);
     expect(draftAt).toBeGreaterThan(-1);
     expect(lines[draftAt + 1]).toBe("Actives");
-    const glyphs = tree!.root
-      .findAll((node) => (node.type as unknown) === "Feather")
-      .map((node) => node.props.name);
+    const glyphs = drawnSymbols(tree!.root).map((symbol) => symbol.name);
     expect(glyphs).toContain("lock");
     await press("Actives");
     expect(screenText(tree!)).toContain("37 can read: Actives");

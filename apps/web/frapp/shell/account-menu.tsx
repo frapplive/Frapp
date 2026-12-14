@@ -1,16 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Circle,
-  LogOut,
-  Palette,
-  Pencil,
-  SlidersHorizontal,
-  Sparkles,
-  Undo2,
-  User,
-} from "lucide-react";
 import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
 import { MEMBER_STATUS_LABEL } from "@repo/hooks/member-status";
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
@@ -27,6 +17,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
+import { S } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
@@ -101,38 +92,38 @@ export function AccountMenu({
       ? [
           {
             label: MEMBER_STATUS_LABEL[status],
-            icon: <Circle aria-hidden="true" />,
+            icon: <S.presence aria-hidden="true" />,
             onSelect: () => undefined,
             submenu: ownStatusEntries(status, setStatus),
           } satisfies MenuEntry,
           {
             label: OWN_PROFILE_WORDS.customStatus,
-            icon: <Pencil aria-hidden="true" />,
+            icon: <S.status aria-hidden="true" />,
             onSelect: () => setEditingLine(true),
           } satisfies MenuEntry,
         ]
       : []),
     {
       label: SHELL_WORDS.profile,
-      icon: <User aria-hidden="true" />,
+      icon: <S.profile aria-hidden="true" />,
       onSelect: () => onOpen(PAGE_PATHS.profile),
     },
     {
       label: SHELL_WORDS.settings,
-      icon: <SlidersHorizontal aria-hidden="true" />,
+      icon: <S.settings aria-hidden="true" />,
       onSelect: () => onOpen(PAGE_PATHS.settings),
     },
     // Your density (#7947; #6720). A row of its own until Settings'
     // window is built and holds the page (#6456).
     {
       label: SHELL_WORDS.appearance,
-      icon: <Palette aria-hidden="true" />,
+      icon: <S.appearance aria-hidden="true" />,
       onSelect: () => onOpen(PAGE_PATHS.appearance),
     },
     "separator",
     {
       label: SHELL_WORDS.whatsNew,
-      icon: <Sparkles aria-hidden="true" />,
+      icon: <S.news aria-hidden="true" />,
       // Entries this browser stood down from showing (`WhatsNewHost`).
       detail: whatsNewUnread ? ACCOUNT_MENU_WORDS.whatsNewUnread : undefined,
       trailing: whatsNewUnread ? <UnreadDot /> : undefined,
@@ -140,7 +131,7 @@ export function AccountMenu({
     },
     {
       label: SHELL_WORDS.signOut,
-      icon: <LogOut aria-hidden="true" />,
+      icon: <S.leave aria-hidden="true" />,
       onSelect: signOut,
     },
     ...(preview.on
@@ -148,7 +139,7 @@ export function AccountMenu({
           "separator" as const,
           {
             label: PREVIEW_WORDS.leave,
-            icon: <Undo2 aria-hidden="true" />,
+            icon: <S.undo aria-hidden="true" />,
             disabled: preview.leaving,
             onSelect: preview.leave,
           } satisfies MenuEntry,

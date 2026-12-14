@@ -1,9 +1,9 @@
-import { Check, CheckCheck } from "lucide-react";
 import {
   CONVERSATION_READ_STATUS_LABEL,
   type ConversationReadStatus,
 } from "@repo/chat-core/channel-preview";
 import { cn } from "../ui/cn";
+import { S } from "../ui/symbol";
 
 const READ_CHECK_CLASSES: Record<ConversationReadStatus, string> = {
   sent: "fr:text-text-faint",
@@ -16,7 +16,7 @@ const READ_CHECK_CLASSES: Record<ConversationReadStatus, string> = {
  * member's Read receipts switch (`conversationReadStatus`).
  */
 export function ReadCheck({ status }: { status: ConversationReadStatus }) {
-  const Mark = status === "read" ? CheckCheck : Check;
+  const Mark = status === "read" ? S.readAll : S.check;
   return (
     <Mark
       role="img"

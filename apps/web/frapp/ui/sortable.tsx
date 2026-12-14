@@ -1,6 +1,5 @@
 "use client";
 
-import { GripVertical, Plus } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -17,6 +16,7 @@ import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "./menu";
 import { useSortableList } from "./sortable-list";
+import { S } from "./symbol";
 
 /**
  * A list a person puts in order (cutover 3B9, #7283; R15Meetings' agenda):
@@ -186,10 +186,7 @@ export function Sortable({
                     FOCUS_CLASS,
                   )}
                 >
-                  <GripVertical
-                    aria-hidden="true"
-                    className="fr:size-icon-small"
-                  />
+                  <S.grip aria-hidden="true" className="fr:size-icon-small" />
                 </button>
               ) : gripSpace ? (
                 <span
@@ -362,7 +359,7 @@ export function AddLine({
       <label htmlFor={id} className="fr:sr-only">
         {label}
       </label>
-      <Plus
+      <S.plus
         aria-hidden="true"
         className="fr:size-icon-small fr:shrink-0 fr:text-text-muted"
       />

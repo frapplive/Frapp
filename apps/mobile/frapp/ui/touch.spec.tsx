@@ -6,7 +6,6 @@ import {
 } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -75,7 +74,7 @@ const frame = (box: Record<string, unknown>) =>
  *    padding and edge, and never under its `minHeight`.
  */
 function drawnHeight(node: Node): number | null {
-  if (isHost(node, "Feather")) return num(node.props.size) || null;
+  if (isHost(node, "Svg")) return num(node.props.height) || null;
   const own = style(node);
   if (isHost(node, "Text")) {
     return typeof own.lineHeight === "number" ? own.lineHeight : null;
@@ -137,8 +136,8 @@ function drawnWidth(node: Node): number | null {
   const own = style(node);
   if (typeof own.width === "number") return own.width;
   const inside = hostChildren(node);
-  if (inside.length === 1 && isHost(inside[0], "Feather")) {
-    return num(inside[0].props.size) || null;
+  if (inside.length === 1 && isHost(inside[0], "Svg")) {
+    return num(inside[0].props.width) || null;
   }
   return null;
 }
