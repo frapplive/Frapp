@@ -1,4 +1,4 @@
-import { FIRST_WEEK_PLACEHOLDER } from '@repo/validation';
+import { FIRST_WEEK_MESSAGE } from '@repo/validation';
 import type { IRushBidRepository } from '#domain/repositories/rush-bid.repository.interface';
 import type { IPledgeClassRepository } from '#domain/repositories/pledge-class.repository.interface';
 import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
@@ -136,7 +136,7 @@ describe('BidWelcomeService (#6561)', () => {
         expect.objectContaining({
           channel_id: 'chan-new',
           sender_id: CHAIR,
-          content: FIRST_WEEK_PLACEHOLDER,
+          content: FIRST_WEEK_MESSAGE,
           system_originated: true,
         }),
       );

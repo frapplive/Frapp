@@ -14,17 +14,29 @@ import { firstNameOf } from "./name-parts";
 import { joinShortDate } from "./join-words";
 
 /**
- * The bid email's footer, in Paul's words once he writes them (plan 365,
- * default 5). Until then the email carries this placeholder, so nobody ships
- * words he hasn't approved without seeing it.
+ * The bid email's footer, in Paul's words (picked 2026-12-13, plan 365):
+ * "This bid comes from the brothers of Northfield. Questions? Reply to this
+ * email and a brother will get back to you." The reply sentence is there
+ * only when a reply reaches someone: the email's reply address is the
+ * brother who extended the bid, and without one a reply would go to the
+ * sending address, which nobody reads.
  */
-export const BID_EMAIL_FOOTER_PLACEHOLDER = "[Footer in Paul's words]";
+export function bidEmailFooter(
+  chapter: string,
+  replyReachesABrother: boolean,
+): string {
+  const from = `This bid comes from the brothers of ${chapter}.`;
+  return replyReachesABrother
+    ? `${from} Questions? Reply to this email and a brother will get back to you.`
+    : from;
+}
 
 /**
  * The pinned "Your first week" message in a class's own channel, in Paul's
- * words once he writes them (plan 365). The placeholder until then.
+ * words (picked 2026-12-13, plan 365).
  */
-export const FIRST_WEEK_PLACEHOLDER = "[Your first week, in Paul's words]";
+export const FIRST_WEEK_MESSAGE =
+  "Welcome home. This week: add a photo, meet your new member educator, and come to chapter. Ask anything here.";
 
 /** The path a bid link opens, its token in the fragment (`/bid#<token>`). */
 export const BID_PATH = "/bid";

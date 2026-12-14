@@ -10,7 +10,7 @@ import type {
   SendSchoolCodeEmailParams,
   SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
-import { BID_EMAIL_FOOTER_PLACEHOLDER, BID_WORDS } from '@repo/validation';
+import { BID_WORDS, bidEmailFooter } from '@repo/validation';
 import { logThrowable } from '../observability/log-throwable';
 
 export interface ResendProviderOptions {
@@ -289,8 +289,13 @@ function bidSubject(params: SendBidEmailParams): string {
 function bidLines(params: SendBidEmailParams): {
   line: string;
   until: string;
+  footer: string;
 } {
   return {
+    footer: bidEmailFooter(
+      clipName(params.chapterName) ?? 'the chapter',
+      Boolean(params.replyTo),
+    ),
     line: BID_WORDS.emailLine(
       clipName(params.firstName),
       clipName(params.className),
@@ -304,7 +309,7 @@ function bidLines(params: SendBidEmailParams): {
 
 function bidEmailHtml(params: SendBidEmailParams): string {
   const chapter = clipName(params.chapterName) ?? 'Your bid';
-  const { line, until } = bidLines(params);
+  const { line, until, footer } = bidLines(params);
   return (
     EMAIL_WRAP_OPEN +
     `<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">${escapeHtml(chapter)}</h1>` +
@@ -313,20 +318,20 @@ function bidEmailHtml(params: SendBidEmailParams): string {
     (until
       ? `<p style="margin:0 0 24px;font-size:13px;color:#5d5a6b">${escapeHtml(until)}</p>`
       : '') +
-    `<p style="margin:0;font-size:13px;color:#5d5a6b">${escapeHtml(BID_EMAIL_FOOTER_PLACEHOLDER)}</p>` +
+    `<p style="margin:0;font-size:13px;color:#5d5a6b">${escapeHtml(footer)}</p>` +
     `</div>`
   );
 }
 
 function bidEmailText(params: SendBidEmailParams): string {
   const chapter = clipName(params.chapterName) ?? 'Your bid';
-  const { line, until } = bidLines(params);
+  const { line, until, footer } = bidLines(params);
   return [
     chapter,
     line,
     `${BID_WORDS.openBid}: ${params.bidUrl}`,
     until,
-    BID_EMAIL_FOOTER_PLACEHOLDER,
+    footer,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -486,6 +491,7 @@ export class ResendEmailProvider implements IEmailProvider {
       subject: bidSubject(params),
       html: bidEmailHtml(params),
       text: bidEmailText(params),
+      ...(params.replyTo ? { reply_to: params.replyTo } : {}),
     }));
   }
 
@@ -513,7 +519,7 @@ export class ResendEmailProvider implements IEmailProvider {
       subject: string;
       html: string;
       text: string;
-      /** Resend's field name; only the waitlist mail sets one. */
+      /** Resend's field name; the waitlist and bid mails set one. */
       reply_to?: string;
     },
   ): Promise<boolean> {

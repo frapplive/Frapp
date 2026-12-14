@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   BID_WORDS,
-  FIRST_WEEK_PLACEHOLDER,
+  FIRST_WEEK_MESSAGE,
   classChannelName,
 } from '@repo/validation';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
@@ -297,7 +297,7 @@ export class BidWelcomeService {
         chapter_id: chapterId,
         channel_id: channelId,
         sender_id: chair,
-        content: FIRST_WEEK_PLACEHOLDER,
+        content: FIRST_WEEK_MESSAGE,
         system_originated: true,
       });
       await this.messageRepo.update(message.id, {

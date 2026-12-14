@@ -812,6 +812,7 @@ export class RushBidService {
         className: klass?.name ?? null,
         expiresAt: row.bid_expires_at,
         extenderFirstName: extender ? nameParts(extender).first || null : null,
+        replyTo: extender?.email?.trim() || null,
       });
       if (!sent) {
         this.logger.warn(`Bid email was not sent (candidate ${row.id})`);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  BID_EMAIL_FOOTER_PLACEHOLDER,
   BID_WORDS,
-  FIRST_WEEK_PLACEHOLDER,
+  FIRST_WEEK_MESSAGE,
+  bidEmailFooter,
   classChannelName,
   maskRushEmail,
 } from "./bid-words";
@@ -70,9 +70,19 @@ describe("BID_WORDS", () => {
     );
   });
 
-  it("keeps Paul's words as visible placeholders until he writes them", () => {
-    expect(BID_EMAIL_FOOTER_PLACEHOLDER).toBe("[Footer in Paul's words]");
-    expect(FIRST_WEEK_PLACEHOLDER).toMatch(/^\[.*\]$/);
+  it("writes Paul's footer, promising a reply only when one reaches a brother", () => {
+    expect(bidEmailFooter("Northfield", true)).toBe(
+      "This bid comes from the brothers of Northfield. Questions? Reply to this email and a brother will get back to you.",
+    );
+    expect(bidEmailFooter("Northfield", false)).toBe(
+      "This bid comes from the brothers of Northfield.",
+    );
+  });
+
+  it("keeps Paul's first-week message", () => {
+    expect(FIRST_WEEK_MESSAGE).toBe(
+      "Welcome home. This week: add a photo, meet your new member educator, and come to chapter. Ask anything here.",
+    );
   });
 });
 
