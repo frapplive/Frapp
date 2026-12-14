@@ -38,6 +38,7 @@ import {
   useHouse,
   useConversationOpenMark,
   useConversationReadCursor,
+  otherMemberId,
   useMemberDisplayNames,
   useMyPermissions,
   useViewerUserId,
@@ -87,8 +88,9 @@ import {
   type TabKey,
 } from "../shell/places";
 import { color, size, space, text } from "../theme";
-import { IconButton } from "../ui/button";
-import { Header } from "../ui/header";
+import { Face } from "../ui/face";
+import { Header, TitleMark } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
 import { useChapterModules } from "./chapter-modules";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -213,7 +215,8 @@ export function ChannelScreen({
   // The channel the next launch opens, in either Frapp (#7153): on focus, as
   // today's thread keeps it (`lib/chat/last-channel.ts`).
   useKeepLastChannel(viewerId, channelId);
-  const { byId } = useMemberDisplayNames();
+  const names = useMemberDisplayNames();
+  const { byId } = names;
   const direct = channel !== null && isDirectChannel(channel);
   // A direct conversation goes by the name Messages shows it by.
   const backTo = useBackTo(direct);
@@ -228,6 +231,31 @@ export function ChannelScreen({
     () => router.push(channelPinnedPath(channelId)),
   );
   const hasMembers = channel !== null && !direct;
+  // The menu leads with Search: the header has one button on each side
+  // (Paul's pick, 2026-12-14, "one round ··· on the right").
+  const more: MenuEntry[] = channel
+    ? [
+        {
+          label: SIDE_PANE_WORDS.search,
+          icon: "search",
+          onSelect: () => router.push(channelSearchPath(channelId)),
+        },
+        ...menu.entries,
+      ]
+    : menu.entries;
+  // A person's face before a direct conversation's name, the channel's #
+  // before a channel's, as Messages and the channel list show them.
+  const other = channel && direct ? otherMemberId(channel, viewerId) : null;
+  const titleIcon = !channel ? undefined : direct ? (
+    <Face
+      name={name}
+      src={other ? names.avatarFor(other) : null}
+      tint={other ? names.avatarTintFor(other) : null}
+      size="medium"
+    />
+  ) : (
+    <TitleMark symbol="channel" />
+  );
   // The channel's next meeting, as one line under its name (#7689, Paul's
   // pick 2026-12-11: no strip under the header). A press opens the meeting.
   const modules = useChapterModules();
@@ -240,23 +268,13 @@ export function ChannelScreen({
     <ConversationFrame
       header={
         <Header
-          capsule
+          floating
           lead="back"
           backTo={backTo}
           title={name}
           thing={name || undefined}
-          search={
-            channel ? (
-              <IconButton
-                surface="inGlass"
-                size="base"
-                symbol="search"
-                label={SIDE_PANE_WORDS.search}
-                onPress={() => router.push(channelSearchPath(channelId))}
-              />
-            ) : undefined
-          }
-          more={menu.entries}
+          titleIcon={titleIcon}
+          more={more}
           onTitle={
             hasMembers
               ? () => router.push(channelDetailsPath(channelId))
