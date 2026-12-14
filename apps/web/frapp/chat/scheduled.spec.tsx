@@ -1,0 +1,274 @@
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SCHEDULE_COPY, type ScheduledMessage } from "@repo/hooks";
+import { ScheduledLine } from "./scheduled";
+
+/**
+ * The scheduled line above the box and its list (R15Messages, #4956): how
+ * many wait and when the next goes, each row's time, words and why it didn't
+ * send, and Edit, Send now and Delete from its More.
+ */
+const hooks = vi.hoisted(() => ({
+  rows: [] as ScheduledMessage[],
+  sendNow: vi.fn(),
+  remove: vi.fn(),
+  update: vi.fn(),
+  threadRootId: undefined as string | null | undefined,
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useScheduledMessages: (_channel: string, threadRootId?: string | null) => {
+    hooks.threadRootId = threadRootId;
+    return { data: hooks.rows };
+  },
+  useSendScheduledMessageNow: () => ({
+    mutate: hooks.sendNow,
+    isPending: false,
+  }),
+  useDeleteScheduledMessage: () => ({ mutate: hooks.remove, isPending: false }),
+  useUpdateScheduledMessage: () => ({ mutate: hooks.update, isPending: false }),
+  useScheduleMessage: () => ({ mutateAsync: vi.fn() }),
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionLabelFor: () => () => "+Task",
+}));
+
+const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+
+vi.mock("./composer-mentions", () => ({
+  useComposerMentions: () => ({
+    members: [{ user_id: "u3", display_name: "Maya Kim", avatar_url: null }],
+    roles: [
+      {
+        role_id: ROLE_ID,
+        name: "Cabinet",
+        kind: "role",
+        mentionable: true,
+        member_count: 6,
+      },
+    ],
+    spacedNames: ["Maya Kim"],
+    titleOf: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => ({ fill: "#333", text: "#eee" }),
+  }),
+}));
+
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast,
+}));
+
+function row(over: Partial<ScheduledMessage>): ScheduledMessage {
+  return {
+    id: "s1",
+    channel_id: "c1",
+    content: "dues close friday",
+    mention_picks: null,
+    attachments: [],
+    reply_to_id: null,
+    thread_root_id: null,
+    send_at: new Date(Date.now() + 2 * 60 * 60_000).toISOString(),
+    status: "pending",
+    failure_reason: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  hooks.rows = [];
+  hooks.sendNow.mockReset();
+  hooks.remove.mockReset();
+  hooks.update.mockReset();
+  toast.mockReset();
+});
+afterEach(cleanup);
+
+const line = () => screen.queryByRole("button", { name: /scheduled message/ });
+
+async function openList(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(line()!);
+  return screen.findByRole("dialog", { name: SCHEDULE_COPY.list });
+}
+
+describe("the scheduled line and its list", () => {
+  it("draws nothing while nothing is scheduled", () => {
+    render(<ScheduledLine channelId="c1" />);
+    expect(line()).not.toBeInTheDocument();
+  });
+
+  it("counts what waits, says when the next goes and how many didn't send, and lists them soonest first", async () => {
+    const user = userEvent.setup();
+    hooks.rows = [
+      row({
+        id: "late",
+        content: "composites in one hour",
+        send_at: new Date(Date.now() + 5 * 60 * 60_000).toISOString(),
+      }),
+      row({ id: "soon", content: "house meeting moved to 8" }),
+      row({
+        id: "failed",
+        content: "photos from formal",
+        status: "failed",
+        failure_reason: "send_failed",
+        send_at: new Date(Date.now() - 60 * 60_000).toISOString(),
+      }),
+    ];
+    render(<ScheduledLine channelId="c1" />);
+    expect(line()).toHaveTextContent(/^3 scheduled messages · next /);
+    expect(line()).toHaveTextContent(SCHEDULE_COPY.notSent(1));
+    const list = await openList(user);
+    const items = within(list).getAllByRole("listitem");
+    expect(
+      items.map((item) => item.getAttribute("data-scheduled-row")),
+    ).toEqual(["failed", "pending", "pending"]);
+    expect(items[1]).toHaveTextContent("house meeting moved to 8");
+    expect(items[0]).toHaveTextContent("Not sent.");
+    expect(list).toHaveTextContent(SCHEDULE_COPY.listNote);
+  });
+
+  it("shows only a thread's own with its root", () => {
+    render(<ScheduledLine channelId="c1" threadRootId="root" />);
+    expect(hooks.threadRootId).toBe("root");
+  });
+
+  it("sends one now, which a message that didn't send doesn't offer", async () => {
+    const user = userEvent.setup();
+    hooks.rows = [
+      row({ id: "s1" }),
+      row({
+        id: "s2",
+        status: "failed",
+        failure_reason: "send_failed",
+        send_at: new Date(Date.now() - 60_000).toISOString(),
+      }),
+    ];
+    hooks.sendNow.mockImplementation(
+      (_id: string, handlers: { onSuccess: () => void }) =>
+        handlers.onSuccess(),
+    );
+    render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+    const [failed, pending] = within(list).getAllByRole("button", {
+      name: SCHEDULE_COPY.moreFor,
+    });
+    await user.click(failed!);
+    expect(
+      screen.queryByRole("menuitem", { name: SCHEDULE_COPY.sendNow }),
+    ).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(pending!);
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.sendNow }),
+    );
+    expect(hooks.sendNow).toHaveBeenCalledWith("s1", expect.anything());
+    expect(toast).toHaveBeenCalledWith({ line: SCHEDULE_COPY.sent });
+  });
+
+  it("deletes one once it is confirmed", async () => {
+    const user = userEvent.setup();
+    hooks.rows = [row({ id: "s1" })];
+    hooks.remove.mockImplementation(
+      (_id: string, handlers: { onSuccess: () => void }) =>
+        handlers.onSuccess(),
+    );
+    render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+    await user.click(
+      within(list).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.delete }),
+    );
+    const confirm = await screen.findByRole("dialog", {
+      name: SCHEDULE_COPY.deleteTitle,
+    });
+    expect(hooks.remove).not.toHaveBeenCalled();
+    await user.click(
+      within(confirm).getByRole("button", { name: SCHEDULE_COPY.delete }),
+    );
+    expect(hooks.remove).toHaveBeenCalledWith("s1", expect.anything());
+  });
+
+  it("edits the words with the @ list, keeping the stored picks and sending a role by its id", async () => {
+    const user = userEvent.setup();
+    const stored = { user_id: "u3", label: "Maya Kim" };
+    hooks.rows = [
+      row({ id: "s1", content: "ask @Maya Kim", mention_picks: [stored] }),
+    ];
+    render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+    await user.click(
+      within(list).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.edit }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: SCHEDULE_COPY.editTitle,
+    });
+    const field = within(dialog).getByRole("textbox", {
+      name: SCHEDULE_COPY.message,
+    });
+    expect(field).toHaveValue("ask @Maya Kim");
+    await user.type(field, " and @cab");
+    await user.click(screen.getByRole("option", { name: /Cabinet/ }));
+    await user.click(
+      within(dialog).getByRole("button", { name: SCHEDULE_COPY.save }),
+    );
+    expect(hooks.update).toHaveBeenCalledWith(
+      {
+        id: "s1",
+        content: "ask @Maya Kim and @Cabinet ",
+        mentionPicks: [stored],
+        rolePicks: [{ kind: "role", id: ROLE_ID, label: "Cabinet" }],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("opens a message that didn't send with its time empty, which sends it once saved", async () => {
+    const user = userEvent.setup();
+    hooks.rows = [
+      row({ id: "s1", status: "failed", failure_reason: "send_failed" }),
+    ];
+    render(<ScheduledLine channelId="c1" />);
+    const list = await openList(user);
+    await user.click(
+      within(list).getByRole("button", { name: SCHEDULE_COPY.moreFor }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: SCHEDULE_COPY.edit }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: SCHEDULE_COPY.editTitle,
+    });
+    expect(dialog).toHaveTextContent(SCHEDULE_COPY.sendAtOnce);
+    await user.click(
+      within(dialog).getByRole("button", { name: SCHEDULE_COPY.save }),
+    );
+    // Nothing changed but the time it goes: at once, so no time is sent.
+    await waitFor(() =>
+      expect(hooks.update).toHaveBeenCalledWith(
+        { id: "s1" },
+        expect.anything(),
+      ),
+    );
+  });
+});

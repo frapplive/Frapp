@@ -28,6 +28,8 @@ export function SendButton({
   glyph,
   inert = false,
   onPress,
+  onLongPress,
+  longPressLabel,
   testID = "send-button",
 }: {
   label: string;
@@ -38,6 +40,13 @@ export function SendButton({
   /** Grey with nothing to say: a press does nothing. */
   inert?: boolean;
   onPress: () => void;
+  /**
+   * A press and hold, where Send holds more (the composer's Send later,
+   * R15Messages: "Press and hold the arrow"), named `longPressLabel` for a
+   * screen reader, which offers it as an action.
+   */
+  onLongPress?: () => void;
+  longPressLabel?: string;
   /** Dictation's Done, drawn as Send in its place (#7628), names itself. */
   testID?: string;
 }) {
@@ -53,6 +62,19 @@ export function SendButton({
       disabled={inert || undefined}
       hitSlop={SEND_REACH}
       onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityActions={
+        onLongPress && longPressLabel
+          ? [{ name: "longpress", label: longPressLabel }]
+          : undefined
+      }
+      onAccessibilityAction={
+        onLongPress
+          ? (event) => {
+              if (event.nativeEvent.actionName === "longpress") onLongPress();
+            }
+          : undefined
+      }
       testID={testID}
       style={({ pressed }) => [
         styles.send,

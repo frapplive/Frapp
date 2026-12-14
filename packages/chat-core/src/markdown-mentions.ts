@@ -1,7 +1,9 @@
 import {
   extractMentionTokens,
   findMentionSpans,
+  foldMentionName,
   type MentionChipTest,
+  type MentionRoleChip,
 } from "@repo/validation";
 
 /**
@@ -131,6 +133,7 @@ function splitTextNode(
   addressed: ReadonlySet<string>,
   properties: MentionChipProperties,
   names: readonly string[],
+  roles: ReadonlyMap<string, MentionRoleChip> | undefined,
 ): MdastNode[] {
   // `accept` rather than a filter afterwards: where a spaced name and the
   // bare token both fit an `@`, the one that was addressed is the chip.
@@ -146,8 +149,21 @@ function splitTextNode(
     if (span.start > cursor) {
       parts.push({ type: "text", value: value.slice(cursor, span.start) });
     }
+    const role = roles?.get(foldMentionName(span.token));
+    // A saved role pick (#7614) draws the role's name now, whole, with its
+    // colour for the client to paint and a mark that it names a role.
     parts.push(
-      mentionChip(value.slice(span.start, span.end), span.token, properties),
+      role
+        ? mentionChip(`@${role.name}`, span.token, {
+            ...properties,
+            "data-role": "true",
+            ...(role.color ? { "data-role-color": role.color } : null),
+          })
+        : mentionChip(
+            value.slice(span.start, span.end),
+            span.token,
+            properties,
+          ),
     );
     cursor = span.end;
   }
@@ -178,6 +194,7 @@ function transform(
   addressed: ReadonlySet<string>,
   properties: MentionChipProperties,
   names: readonly string[],
+  roles: ReadonlyMap<string, MentionRoleChip> | undefined,
 ): void {
   const stack: Array<{ node: MdastNode; opaque: boolean }> = [
     { node: root, opaque: false },
@@ -188,7 +205,9 @@ function transform(
     const next: MdastNode[] = [];
     for (const child of node.children) {
       if (!opaque && child.type === "text" && child.value !== undefined) {
-        next.push(...splitTextNode(child.value, addressed, properties, names));
+        next.push(
+          ...splitTextNode(child.value, addressed, properties, names, roles),
+        );
         continue;
       }
       stack.push({
@@ -236,6 +255,6 @@ export function remarkMentionChips(options: MentionChipOptions) {
     // Nothing was addressed, so nothing can be chipped and the tree does not
     // need walking — the overwhelmingly common case for a chat message.
     if (addressed.size === 0) return;
-    transform(tree, addressed, properties, names);
+    transform(tree, addressed, properties, names, chips.roles);
   };
 }

@@ -76,6 +76,7 @@ import {
   useViewerUserId,
   conversationTitle,
   useNotificationLevel,
+  useComposerSendLater,
 } from "@repo/hooks";
 import {
   canAddMessageToAgenda,
@@ -162,6 +163,7 @@ import {
   type ClosingCard,
 } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
+import { ScheduledLine } from "./scheduled";
 import {
   useChannelAsk,
   useChannelAskStore,
@@ -914,6 +916,7 @@ export function Conversation({
   // pane beside. Opening one over a thread takes the pane, as the header's
   // panes do; its draft waits while anything else holds the pane.
   const { isOffline } = useNetwork();
+  const sendLater = useComposerSendLater(channelId, isOffline);
   const keptKinds = useKeptCreateKinds(viewerId, channelId);
   const create: ComposerCreate = {
     context: {
@@ -1115,7 +1118,8 @@ export function Conversation({
       toggleSaved,
       react,
       unreact,
-      edit: (id, text, root, picks) => editRow(id, text, root, picks),
+      edit: (id, text, root, picks, roles) =>
+        editRow(id, text, root, picks, roles),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
       copy: copyWords,
@@ -1594,6 +1598,7 @@ export function Conversation({
             }
           />
         )}
+        {isAuditLog ? null : <ScheduledLine channelId={channelId} />}
         {canPost ? (
           <Composer
             placeholder={
@@ -1610,12 +1615,12 @@ export function Conversation({
             ask={composerAsk}
             askPost={askPost}
             onTyping={chat.emitTyping}
-            onSend={(text, attachments, mentionPicks) => {
+            onSend={(text, attachments, mentionPicks, rolePicks) => {
               const replyToId =
                 target?.kind === "reply" ? target.messageId : undefined;
               setTarget(null);
               void chat
-                .send(text, { replyToId, attachments, mentionPicks })
+                .send(text, { replyToId, attachments, mentionPicks, rolePicks })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
             uploadTo={channelId}
@@ -1629,8 +1634,8 @@ export function Conversation({
                 .sendGif(gif, { replyToId })
                 .catch((error: unknown) => toast({ line: errorCopy(error) }));
             }}
-            onSaveEdit={(messageId, text, mentionPicks) =>
-              chat.edit(messageId, text, null, mentionPicks)
+            onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
+              chat.edit(messageId, text, null, mentionPicks, rolePicks)
             }
             // A failure rejects: the composer keeps what waits and the
             // note, and says why under the field. The strip going is all a
@@ -1655,6 +1660,7 @@ export function Conversation({
             mentions={mentions}
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
+            sendLater={sendLater}
           />
         ) : (
           <ComposerClosed

@@ -27,6 +27,9 @@ import {
   type MentionCandidate,
   type MentionPick,
   type MentionRole,
+  rolePickFor,
+  rolePicksIn,
+  withRolePick,
 } from "./mentions";
 
 const JANE: MentionCandidate = {
@@ -1865,5 +1868,39 @@ describe("editedRolePicks (#7612)", () => {
     expect(editedRolePicks("@Officers", many, [officers])).toHaveLength(
       MAX_MENTION_PICKS,
     );
+  });
+});
+
+describe("a composer's role picks (#7614)", () => {
+  const ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+  const OTHER = "0b1c2d3e-4f50-4617-8899-aabbccddeeff";
+
+  it("holds a role, tier or group by its saved id, and nothing without one", () => {
+    expect(rolePickFor({ role_id: ID, kind: "tier" }, "Officers")).toEqual({
+      kind: "tier",
+      id: ID,
+      label: "Officers",
+    });
+    expect(rolePickFor({ role_id: ID }, "Officers")?.kind).toBe("role");
+    // `@here`'s row id is the Everyone role's with a suffix.
+    expect(rolePickFor({ role_id: `${ID}:@here` }, "here")).toBeNull();
+    expect(rolePickFor({ role_id: ID }, "")).toBeNull();
+  });
+
+  it("keeps the newest pick of a label first", () => {
+    const first = { kind: "role" as const, id: ID, label: "Officers" };
+    const again = { kind: "role" as const, id: OTHER, label: "Officers" };
+    const other = { kind: "group" as const, id: OTHER, label: "Seniors" };
+    expect(withRolePick([first, other], again)).toEqual([again, other]);
+  });
+
+  it("sends the ones the words still write whole, one per label", () => {
+    const picks = [
+      { kind: "role" as const, id: ID, label: "Social Chairs" },
+      { kind: "role" as const, id: OTHER, label: "Social Chairs" },
+      { kind: "group" as const, id: OTHER, label: "Seniors" },
+    ];
+    expect(rolePicksIn("@Social Chairs meet at 7", picks)).toEqual([picks[0]]);
+    expect(rolePicksIn("@Social meet at 7", picks)).toEqual([]);
   });
 });

@@ -7,7 +7,11 @@ import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { useMyPermissions, useViewerUserId } from "@repo/hooks";
+import {
+  useComposerSendLater,
+  useMyPermissions,
+  useViewerUserId,
+} from "@repo/hooks";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -46,6 +50,7 @@ import {
   WithConversationRoom,
 } from "./screen-channel";
 import { Composer, ComposerRefusal, type ComposerSend } from "./composer";
+import { ScheduledLine } from "./scheduled";
 import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
@@ -331,7 +336,7 @@ function Thread({
 
   const { send } = thread;
   const sendDraft = useCallback(
-    ({ body, mentionPicks }: ComposerSend) => {
+    ({ body, mentionPicks, rolePicks }: ComposerSend) => {
       // Refused before it becomes a row (signed out): the words stay.
       if (!viewerId) return;
       setDraft("");
@@ -339,12 +344,14 @@ function Thread({
       // A reply keeps no draft record, so its `@` and `+` picks last as long
       // as the screen does (#6996); a failed reply's picks are held for its
       // Retry by `send` (#3835).
-      void send(body, undefined, mentionPicks).then(({ error }) =>
-        notSent(error),
+      void send(body, undefined, mentionPicks, undefined, rolePicks).then(
+        ({ error }) => notSent(error),
       );
     },
     [viewerId, setDraft, send, notSent],
   );
+  // Send later from the reply box schedules into this thread (#5005).
+  const sendLater = useComposerSendLater(channelId, isOffline, rootId);
   const askAccess = useAiSurfaces().askAccess;
   const askHere = useMemo(
     () => ({ access: askAccess, busy: false }),
@@ -508,31 +515,35 @@ function Thread({
       <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
         <ConversationStage
           foot={
-            canReply ? (
-              <Composer
-                placeholder={SIDE_PANE_WORDS.threadPlaceholder}
-                draft={draft}
-                onDraft={setDraft}
-                onSend={sendDraft}
-                canSend={!!viewerId}
-                mentions={composerMentions}
-                error={null}
-                hold={isOffline ? SIDE_PANE_WORDS.offline : null}
-                onTyping={thread.emitTyping}
-                attach={gifAttach}
-                // A thread's words are its own: they never land in the
-                // channel's, and a direct conversation's are never tidied.
-                dictation={{
-                  key: `${channelId}|${rootId}`,
-                  tidy: !isDirectChannel(channel),
-                }}
-                // A reply naming `@Frapp` has nowhere to draw the answer, so
-                // it is held with where to ask instead (#7370).
-                ask={askHere}
-              />
-            ) : (
-              <ComposerRefusal line={COMPOSER_WORDS.readOnly(channel.name)} />
-            )
+            <>
+              <ScheduledLine channelId={channelId} threadRootId={rootId} />
+              {canReply ? (
+                <Composer
+                  placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+                  draft={draft}
+                  onDraft={setDraft}
+                  onSend={sendDraft}
+                  canSend={!!viewerId}
+                  mentions={composerMentions}
+                  error={null}
+                  hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+                  onTyping={thread.emitTyping}
+                  attach={gifAttach}
+                  // A thread's words are its own: they never land in the
+                  // channel's, and a direct conversation's are never tidied.
+                  dictation={{
+                    key: `${channelId}|${rootId}`,
+                    tidy: !isDirectChannel(channel),
+                  }}
+                  // A reply naming `@Frapp` has nowhere to draw the answer, so
+                  // it is held with where to ask instead (#7370).
+                  ask={askHere}
+                  sendLater={sendLater}
+                />
+              ) : (
+                <ComposerRefusal line={COMPOSER_WORDS.readOnly(channel.name)} />
+              )}
+            </>
           }
         >
           {body}

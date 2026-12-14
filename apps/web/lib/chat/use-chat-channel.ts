@@ -19,6 +19,7 @@ import type {
   ChatMessageFlag,
   DraftPicks,
   MentionPick,
+  MentionRolePick,
 } from "@repo/validation";
 import {
   useCallback,
@@ -163,6 +164,8 @@ export interface UseChatChannelResult {
       attachments?: OutboxAttachment[];
       /** The members the `@` list put in `content` (#3835). */
       mentionPicks?: readonly MentionPick[];
+      /** The roles the `@` list put in `content`, by saved id (#7614). */
+      rolePicks?: readonly MentionRolePick[];
       /**
        * The words didn't come from this conversation's composer (a new
        * message written elsewhere, #6450): its draft, saved or being
@@ -198,6 +201,8 @@ export interface UseChatChannelResult {
     threadRootId?: string | null,
     /** Members picked while editing (#3835). */
     mentionPicks?: readonly MentionPick[],
+    /** Roles picked while editing (#7614). */
+    rolePicks?: readonly MentionRolePick[],
   ) => Promise<void>;
   /** Own message, or any message with `channels:manage` (server-enforced). */
   delete: (messageId: string, threadRootId?: string | null) => Promise<void>;
@@ -686,6 +691,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         replyToId?: string | null;
         attachments?: OutboxAttachment[];
         mentionPicks?: readonly MentionPick[];
+        rolePicks?: readonly MentionRolePick[];
         keepDraft?: boolean;
       },
     ): Promise<void> => {
@@ -706,6 +712,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         replyToId: opts?.replyToId ?? null,
         attachments: opts?.attachments ?? null,
         mentionPicks: opts?.mentionPicks ?? null,
+        rolePicks: opts?.rolePicks ?? null,
         keepDraft,
       });
       // A send confirmed live may have a hint for its sender (#6299).
@@ -757,6 +764,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       content: string,
       threadRootId?: string | null,
       mentionPicks?: readonly MentionPick[],
+      rolePicks?: readonly MentionRolePick[],
     ) => {
       if (!channelId) return;
       await editMessageAction(ctx, {
@@ -765,6 +773,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         content,
         threadRootId,
         mentionPicks: mentionPicks ?? null,
+        rolePicks: rolePicks ?? null,
       });
     },
     [channelId, ctx],

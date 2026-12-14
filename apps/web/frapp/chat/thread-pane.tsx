@@ -32,6 +32,7 @@ import {
   SIDE_PANE_WORDS,
   type DraftPicks,
   type MentionPick,
+  type MentionRolePick,
 } from "@repo/validation";
 import { useMessageThread } from "@/lib/chat/use-message-thread";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -45,7 +46,9 @@ import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { threadTitle } from "@repo/hooks/chat-row-facts";
+import { useComposerSendLater } from "@repo/hooks/use-scheduled-messages";
 import { Composer, ComposerClosed } from "./composer";
+import { ScheduledLine } from "./scheduled";
 import { useChapterModules } from "./chapter-modules";
 import {
   CloseCardDialog,
@@ -93,6 +96,8 @@ export type ThreadTools = {
     root: string | null,
     /** People picked from the `@` list while editing. */
     mentionPicks?: readonly MentionPick[],
+    /** Roles picked from the `@` list while editing (#7614). */
+    rolePicks?: readonly MentionRolePick[],
   ) => Promise<void>;
   remove: (id: string, root: string | null) => Promise<void>;
   setPinned: (id: string, pinned: boolean) => Promise<void>;
@@ -262,6 +267,7 @@ export function ThreadPane({
 
   const { send: sendReply, retry, discard } = thread;
   const { isOffline } = useNetwork();
+  const sendLater = useComposerSendLater(channelId, isOffline, rootId);
   // A reply that didn't send stays as a row with Retry; the toast says why.
   const notSent = useCallback((error: string | null) => {
     if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
@@ -631,6 +637,7 @@ export function ThreadPane({
         onClose={back ? undefined : onClose}
       />
       {body}
+      <ScheduledLine channelId={channelId} threadRootId={rootId} />
       {canReply ? (
         <Composer
           className="fr:px-3.5 fr:pt-2 fr:pb-3.5"
@@ -644,10 +651,14 @@ export function ThreadPane({
           mentions={mentions}
           draftPicks={draftPicks}
           onDraftPicksChange={setDraftPicks}
-          onSend={(text, _attachments, mentionPicks) => {
-            void sendReply(text, undefined, mentionPicks).then(({ error }) =>
-              notSent(error),
-            );
+          onSend={(text, _attachments, mentionPicks, rolePicks) => {
+            void sendReply(
+              text,
+              undefined,
+              mentionPicks,
+              undefined,
+              rolePicks,
+            ).then(({ error }) => notSent(error));
             // Refused before it becomes a row (signed out): the words, and
             // the people picked in them, stay in the box rather than vanish.
             if (!viewerId) return false;
@@ -661,11 +672,18 @@ export function ThreadPane({
             void thread.sendGif(gif).then(({ error }) => notSent(error));
           }}
           // Rejects on failure, so the composer keeps the edit open.
-          onSaveEdit={(messageId, text, mentionPicks) =>
-            edit(messageId, text, rootOf(messageId), mentionPicks).then(() => {
+          onSaveEdit={(messageId, text, mentionPicks, rolePicks) =>
+            edit(
+              messageId,
+              text,
+              rootOf(messageId),
+              mentionPicks,
+              rolePicks,
+            ).then(() => {
               if (messageId === rootId && !heldRoot) refreshRoot();
             })
           }
+          sendLater={sendLater}
         />
       ) : (
         <ComposerClosed line={COMPOSER_WORDS.readOnly(name)} />

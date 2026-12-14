@@ -178,6 +178,41 @@ export function useStagedFiles(channelId: string | null) {
     });
   }, [channelId]);
 
+  /**
+   * Takes everything waiting off the row, previews kept, for a Send later
+   * that clears the box as it goes (#4956): `putBack` returns them if it
+   * fails, `drop` lets them go once they went or can't come back.
+   */
+  const take = useCallback((): StagedFile[] => {
+    if (!channelId) return NONE;
+    const taken = rowsOf(channelId);
+    if (taken.length > 0) change(channelId, () => NONE);
+    return taken;
+  }, [channelId]);
+
+  /**
+   * Puts taken files back, into a row nothing new was staged in since;
+   * otherwise they go, as today's composer's do. Answers whether they came
+   * back.
+   */
+  const putBack = useCallback(
+    (taken: readonly StagedFile[]): boolean => {
+      if (taken.length === 0) return true;
+      if (!channelId || rowsOf(channelId).length > 0) {
+        for (const row of taken) release(row.previewUrl);
+        return false;
+      }
+      change(channelId, () => [...taken]);
+      return true;
+    },
+    [channelId],
+  );
+
+  /** Lets taken files go: their previews are released. */
+  const drop = useCallback((taken: readonly StagedFile[]) => {
+    for (const row of taken) release(row.previewUrl);
+  }, []);
+
   return {
     files,
     uploading: files.some((row) => !row.attachment),
@@ -186,6 +221,11 @@ export function useStagedFiles(channelId: string | null) {
     add,
     remove,
     clear,
+    take,
+    putBack,
+    drop,
+    /** How many wait right now, read at the call rather than the render. */
+    waitingNow: () => rowsOf(channelId).length,
   };
 }
 

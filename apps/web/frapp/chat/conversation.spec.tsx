@@ -211,6 +211,8 @@ const askWire = vi.hoisted(() => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+  useComposerSendLater: () => ({ offline: false, schedule: async () => {} }),
   // Asking Frapp from a channel has its own spec (`ask-in-channel.spec`).
   useAskPostStage: () => ({
     turnId: null,
@@ -415,6 +417,11 @@ vi.mock("../ui/toast", () => ({
 vi.mock("./report-dialog", () => ({ ReportDialog: () => null }));
 vi.mock("./composer-mentions", () => ({
   useComposerMentions: () => page.mentions,
+}));
+// The scheduled line and Send later read the API; `scheduled.spec.tsx`
+// covers them.
+vi.mock("./scheduled", () => ({
+  ScheduledLine: () => null,
 }));
 vi.mock("./composer", () => ({
   // Kept so a test can play the composer: what the conversation does with
@@ -1261,21 +1268,32 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       screen.getByRole("region", { name: CHANNEL.name }),
     );
     const pick = { user_id: "u2", label: "Maya Kim" };
+    const role = {
+      kind: "role" as const,
+      id: "00000000-0000-4000-8000-000000000001",
+      label: "Officers",
+    };
     act(() =>
       (
         composer.onSend as (
           text: string,
           files: unknown[],
           picks: unknown[],
+          roles: unknown[],
         ) => void
-      )("work party pics @Maya Kim", [photo], [pick]),
+      )("work party pics @Maya Kim @Officers", [photo], [pick], [role]),
     );
-    // A person picked from the `@` list goes with the send (#6450 step 3d).
-    expect(page.send).toHaveBeenCalledWith("work party pics @Maya Kim", {
-      replyToId: undefined,
-      attachments: [photo],
-      mentionPicks: [pick],
-    });
+    // A person picked from the `@` list goes with the send (#6450 step 3d),
+    // and a role by its id (#7614).
+    expect(page.send).toHaveBeenCalledWith(
+      "work party pics @Maya Kim @Officers",
+      {
+        replyToId: undefined,
+        attachments: [photo],
+        mentionPicks: [pick],
+        rolePicks: [role],
+      },
+    );
   });
 
   it("gives the composer the channel draft's picks to keep, so they are stored with its words (#6844)", () => {
@@ -1289,22 +1307,37 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
     render(<Conversation channel={CHANNEL} />);
     expect(page.composer!.mentions).toBe(page.mentions);
     const pick = { user_id: "u2", label: "Maya Kim" };
+    // A role picked while editing goes by its id (#7614).
+    const role = {
+      kind: "role" as const,
+      id: "00000000-0000-4000-8000-000000000001",
+      label: "Officers",
+    };
     void (
       page.composer!.onSaveEdit as (
         id: string,
         text: string,
         picks: unknown[],
+        roles: unknown[],
       ) => Promise<void>
-    )("m1", "ask @Maya Kim", [pick]);
-    expect(page.edit).toHaveBeenLastCalledWith("m1", "ask @Maya Kim", null, [
-      pick,
-    ]);
+    )("m1", "ask @Maya Kim", [pick], [role]);
+    expect(page.edit).toHaveBeenLastCalledWith(
+      "m1",
+      "ask @Maya Kim",
+      null,
+      [pick],
+      [role],
+    );
     const tools = page.threadTools as ThreadTools;
     expect(tools.mentions).toBe(page.mentions);
-    void tools.edit("r1", "ask @Maya Kim", "m1", [pick]);
-    expect(page.edit).toHaveBeenLastCalledWith("r1", "ask @Maya Kim", "m1", [
-      pick,
-    ]);
+    void tools.edit("r1", "ask @Maya Kim", "m1", [pick], [role]);
+    expect(page.edit).toHaveBeenLastCalledWith(
+      "r1",
+      "ask @Maya Kim",
+      "m1",
+      [pick],
+      [role],
+    );
   });
 
   it("sends a GIF as its own message", () => {

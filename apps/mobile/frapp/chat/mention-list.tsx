@@ -12,6 +12,7 @@ import {
   mentionRoleHint,
   peopleCountLabel,
   reservedMentionName,
+  roleColorOrNull,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Face } from "../ui/face";
@@ -158,7 +159,16 @@ function RowBody({
       typeof role.member_count === "number"
         ? peopleCountLabel(role.member_count)
         : mentionRoleHint(role.name, role.kind, role.group_kind);
-    return <Line symbol="people" name={role.name} trailing={reach} />;
+    // The role's colour by its chip's rule (#7614), so the row and the
+    // chip it writes agree; the name says which role either way.
+    return (
+      <Line
+        symbol="people"
+        name={role.name}
+        trailing={reach}
+        tint={roleColorOrNull(role.color) ?? undefined}
+      />
+    );
   }
   return null;
 }
@@ -195,14 +205,17 @@ function Line({
   symbol,
   name,
   trailing,
+  tint,
 }: {
   symbol: SymbolName;
   name: string;
   trailing: string | null;
+  /** The symbol's colour, where it wears one: a role's. */
+  tint?: string;
 }) {
   return (
     <>
-      <Glyph name={symbol} />
+      <Glyph name={symbol} tint={tint} />
       <Name words={name} />
       <Trailing words={trailing} />
     </>
@@ -210,10 +223,10 @@ function Line({
 }
 
 /** A row's symbol, in a face's square so names line up under people's. */
-function Glyph({ name }: { name: SymbolName }) {
+function Glyph({ name, tint }: { name: SymbolName; tint?: string }) {
   return (
     <View style={styles.glyph}>
-      <Symbol name={name} size="small" tint={color.textMuted} />
+      <Symbol name={name} size="small" tint={tint ?? color.textMuted} />
     </View>
   );
 }

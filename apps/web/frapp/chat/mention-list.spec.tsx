@@ -53,6 +53,9 @@ vi.mock("@/lib/chat/chat-scope", () => ({
 
 afterEach(cleanup);
 
+/** A role's saved id, which a role pick carries (#7614). */
+const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";
+
 const MENTIONS: ComposerMentions = {
   members: [
     { user_id: "u1", display_name: "Cole Hartman", avatar_url: null },
@@ -88,7 +91,9 @@ function Harness({
   onForward,
   target = null,
   initialDraft = "",
+  mentions = MENTIONS,
 }: {
+  mentions?: ComposerMentions;
   onSend?: (...args: unknown[]) => void;
   onSaveEdit?: (...args: unknown[]) => Promise<void>;
   onForward?: (...args: unknown[]) => Promise<void>;
@@ -107,7 +112,7 @@ function Harness({
       onSaveEdit={onSaveEdit}
       onForward={onForward}
       onTyping={() => undefined}
-      mentions={MENTIONS}
+      mentions={mentions}
     />
   );
 }
@@ -180,6 +185,7 @@ describe("the composer's @ list (R6Composer)", () => {
       "can @Ben Castillo has it",
       [],
       [{ user_id: "u2", label: "Ben Castillo" }],
+      [],
     );
   });
 
@@ -218,7 +224,66 @@ describe("the composer's @ list (R6Composer)", () => {
     expect(field()).toHaveValue("@Cabinet ");
     expect(field()).toHaveFocus();
     await user.keyboard("meet at 7{Enter}");
-    expect(onSend).toHaveBeenCalledWith("@Cabinet meet at 7", [], []);
+    expect(onSend).toHaveBeenCalledWith("@Cabinet meet at 7", [], [], []);
+  });
+
+  it("holds a role by its saved id and sends it as a role pick, in the role's colour in the list (#7614)", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSend={onSend}
+        mentions={{
+          ...MENTIONS,
+          roles: [
+            {
+              role_id: ROLE_ID,
+              name: "Committee chairs",
+              kind: "role",
+              mentionable: true,
+              member_count: 8,
+              color: "#8fa8ff",
+            },
+            // Too dark to read: no tint, as its chip has none.
+            {
+              role_id: "r5",
+              name: "Cabinet",
+              mentionable: true,
+              color: "#6B7280",
+            },
+          ],
+        }}
+      />,
+    );
+    await user.type(field(), "@comm");
+    const row = screen.getByRole("option", { name: /Committee chairs/ });
+    // Its symbol wears the role's colour; the name beside it says which.
+    expect(row.querySelector("span[style]")).toHaveStyle({
+      color: "#8FA8FF",
+    });
+    await user.click(row);
+    await user.keyboard("meet at 7{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      "@Committee chairs meet at 7",
+      [],
+      [],
+      [{ kind: "role", id: ROLE_ID, label: "Committee chairs" }],
+    );
+    await user.type(field(), "@cab");
+    expect(
+      screen
+        .getByRole("option", { name: /Cabinet/ })
+        .querySelector("span[style]"),
+    ).toBeNull();
+  });
+
+  it("sends no role pick for a role whose words were taken out, or one with no saved id", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness onSend={onSend} />);
+    // `Cabinet` here has no saved id, as `@here` has none.
+    await user.type(field(), "@cab{Tab}hi{Enter}");
+    expect(onSend).toHaveBeenLastCalledWith("@Cabinet hi", [], [], []);
   });
 
   it("drops a pick whose name was taken back out of the words", async () => {
@@ -229,7 +294,7 @@ describe("the composer's @ list (R6Composer)", () => {
     expect(field()).toHaveValue("@Maya Kim ");
     await user.clear(field());
     await user.type(field(), "never mind{Enter}");
-    expect(onSend).toHaveBeenCalledWith("never mind", [], []);
+    expect(onSend).toHaveBeenCalledWith("never mind", [], [], []);
   });
 
   it("closes on Escape and stays closed for that @, without stopping a reply", async () => {
@@ -286,9 +351,12 @@ describe("the composer's @ list (R6Composer)", () => {
     await user.keyboard("{Enter}");
     expect(field()).toHaveValue("ask @Cole Hartman ");
     await user.keyboard("{Enter}");
-    expect(onSaveEdit).toHaveBeenCalledWith("m2", "ask @Cole Hartman", [
-      { user_id: "u1", label: "Cole Hartman" },
-    ]);
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "ask @Cole Hartman",
+      [{ user_id: "u1", label: "Cole Hartman" }],
+      [],
+    );
   });
 
   it("says who @everyone reaches rather than counting it", async () => {
@@ -345,10 +413,11 @@ describe("the composer's @ list (R6Composer)", () => {
       "@Maya Kim",
       [],
       [{ user_id: "u3", label: "Maya Kim" }],
+      [],
     );
     await user.type(field(), "@Maya Kim again");
     await user.keyboard("{Escape}{Enter}");
-    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim again", [], []);
+    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim again", [], [], []);
   });
 
   it("keeps a draft's picks while a message is edited, and drops an edit's picks when it is given up", async () => {
@@ -377,6 +446,7 @@ describe("the composer's @ list (R6Composer)", () => {
       "@Maya Kim",
       [],
       [{ user_id: "u3", label: "Maya Kim" }],
+      [],
     );
     // Editing the same message again, the given-up pick is gone.
     view.rerender(
@@ -389,7 +459,12 @@ describe("the composer's @ list (R6Composer)", () => {
     await user.click(field());
     // A change, so the save goes out (an unchanged one just closes).
     await user.keyboard("{End}?{Enter}");
-    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman?", []);
+    expect(onSaveEdit).toHaveBeenLastCalledWith(
+      "m2",
+      "ask @Cole Hartman?",
+      [],
+      [],
+    );
   });
 
   it("keeps a draft's picks when an edit is saved in between", async () => {
@@ -407,9 +482,12 @@ describe("the composer's @ list (R6Composer)", () => {
     );
     await user.type(field(), " @cole{Enter}");
     await user.keyboard("{Enter}");
-    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman", [
-      { user_id: "u1", label: "Cole Hartman" },
-    ]);
+    expect(onSaveEdit).toHaveBeenLastCalledWith(
+      "m2",
+      "ask @Cole Hartman",
+      [{ user_id: "u1", label: "Cole Hartman" }],
+      [],
+    );
     view.rerender(<Harness onSend={onSend} onSaveEdit={onSaveEdit} />);
     await user.click(field());
     await user.keyboard("{End}{Enter}");
@@ -417,6 +495,7 @@ describe("the composer's @ list (R6Composer)", () => {
       "@Maya Kim",
       [],
       [{ user_id: "u3", label: "Maya Kim" }],
+      [],
     );
   });
 
@@ -462,6 +541,7 @@ describe("the composer's @ list (R6Composer)", () => {
       "@Cole Hartman",
       [],
       [{ user_id: "u1", label: "Cole Hartman" }],
+      [],
     );
   });
 

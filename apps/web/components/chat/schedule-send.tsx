@@ -20,8 +20,12 @@ import {
   type ScheduledMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  SCHEDULE_COPY,
+  scheduleAtParts,
+  scheduleParts,
+} from "@repo/hooks/scheduled-message-times";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { localClock, localIsoDate } from "@repo/formatting";
 import { mentionPicksIn, type MentionPick } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,39 +63,19 @@ import { useEditorDialog } from "./editor-dialog";
 
 /**
  * What the channel composer and a thread's reply box say when scheduling
- * (#5005), so the two say the same thing.
+ * (#5005), so the two say the same thing: shared since #7590 with the new
+ * look, from `@repo/hooks`.
  */
-export const SCHEDULE_COPY = {
-  offline: "Reconnect to schedule a message.",
-  empty: "Type a message to schedule.",
-  askFrapp: "Questions for Frapp can't be scheduled. Send them now.",
-  /** A second schedule while the first is still out: refused, not dropped. */
-  busy: "Wait for the last message to finish scheduling.",
-  failed: "Couldn't schedule it",
-  notPutBack: (detail: string, where: string) =>
-    `${detail} It couldn't be put back in the ${where}.`,
-  scheduled: (at: Date) =>
-    `Scheduled for ${formatScheduledFor(at, new Date())}`,
-} as const;
+export { SCHEDULE_COPY };
 
 /** `YYYY-MM-DD` and `HH:MM` for a local date, as `DateField` and `TimeField` hold them. */
-function localParts(at: Date): { date: string; time: string } {
-  return { date: localIsoDate(at), time: localClock(at) };
-}
+const localParts = scheduleParts;
 
 /** The local instant a date field and a time field name; invalid when either is empty. */
-function fromLocalParts(date: string, time: string): Date {
-  if (!date || !time) return new Date(Number.NaN);
-  const [y = Number.NaN, mo = Number.NaN, d = Number.NaN] = date
-    .split("-")
-    .map(Number);
-  const [h = Number.NaN, mi = Number.NaN] = time.split(":").map(Number);
-  return new Date(y, mo - 1, d, h, mi);
-}
+const fromLocalParts = scheduleAtParts;
 
 /** What Schedule says when the typed date or time can't be read. */
-const UNREADABLE =
-  "Try a date like Friday or November 14, and a time like 7pm.";
+const UNREADABLE = SCHEDULE_COPY.unreadable;
 
 /**
  * A date and a time as `DateField` and `TimeField` hold them, plus what was

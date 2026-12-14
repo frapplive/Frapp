@@ -68,6 +68,10 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
   useSetMessageReminder: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("./forward-picker", () => ({ ForwardPicker: () => null }));
+// Send later's line and hook read the scheduled list (their own spec).
+vi.mock("./scheduled", () => ({
+  ScheduledLine: () => null,
+}));
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ askAccess: "no" }),
 }));
@@ -81,6 +85,8 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     ...gates,
+    // Send later's hook schedules through the API (`scheduled.spec.tsx`).
+    useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
     useChapterAccent: () => null,
     useCurrentChapter: () => ({
       data: state.chapter,
@@ -430,7 +436,13 @@ describe("a thread on the phone", () => {
     await type("On my way");
     expect(state.thread.emitTyping).toHaveBeenCalled();
     await act(async () => sendButton().props.onPress());
-    expect(state.thread.send).toHaveBeenCalledWith("On my way", undefined, []);
+    expect(state.thread.send).toHaveBeenCalledWith(
+      "On my way",
+      undefined,
+      [],
+      undefined,
+      [],
+    );
     expect(field().props.value).toBe("");
   });
 
@@ -451,6 +463,8 @@ describe("a thread on the phone", () => {
       "ride? @Jordan Ellis",
       undefined,
       [{ user_id: "u1", label: "Jordan Ellis" }],
+      undefined,
+      [],
     );
   });
 
