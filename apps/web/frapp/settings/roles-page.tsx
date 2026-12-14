@@ -39,6 +39,7 @@ import {
   transferPresidencyConfirm,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Picker } from "../ui/picker";
@@ -291,9 +292,12 @@ function Overview({
           <SectionHeader
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
             action={
-              list.addsOutside
-                ? addRoleLink({ tierId: null, pickable: true })
-                : undefined
+              <>
+                <AboutMark word={SELF_ASSIGNABLE_SECTION_CAPTION} />
+                {list.addsOutside
+                  ? addRoleLink({ tierId: null, pickable: true })
+                  : null}
+              </>
             }
           />
           <Group>
@@ -303,7 +307,6 @@ function Overview({
               <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
             )}
           </Group>
-          <Footnote>{SELF_ASSIGNABLE_SECTION_CAPTION}</Footnote>
         </section>
       ) : null}
 

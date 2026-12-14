@@ -554,6 +554,30 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     },
   },
   {
+    // The chapter's school and its councils (#7712): today's School and
+    // council page (`/affiliations`), which no settings search reached, on
+    // Chapter profile's page of that name in the new Settings.
+    id: "school-and-council",
+    label: "School and council",
+    area: "chapter",
+    section: "Chapter",
+    home: { page: "chapter-profile", view: "type" },
+    newSettingsOnly: true,
+    keywords: [
+      "school",
+      "university",
+      "college",
+      "council",
+      "affiliations",
+      "join a council",
+      "leave council",
+      "ifc",
+      "panhellenic",
+      "nphc",
+    ],
+    requires: CONFIG,
+  },
+  {
     id: "vocabulary",
     label: "Vocabulary",
     area: "chapter",

@@ -25,6 +25,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
+import { SchoolAndCouncil } from "./chapter-profile-affiliations";
 import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
@@ -124,34 +125,38 @@ export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
   });
   const { next } = typeSwitch;
   return (
-    <ConfigGate settings={settings} rows={5}>
-      {settings.canManage ? null : <ReadOnlyLine />}
-      <Choices<ArchetypeKey>
-        label={WORDS.type}
-        value={settings.archetype.key}
-        options={CHAPTER_TYPE_OPTIONS}
-        editable={settings.canManage && !isOffline && !patch.isPending}
-        onChange={typeSwitch.ask}
-      />
-      <Dialog
-        open={typeSwitch.open}
-        onOpenChange={(open) => {
-          if (!open) typeSwitch.close();
-        }}
-        title={CHAPTER_TAB_COPY.typeConfirmTitle(next)}
-        line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
-        actions={
-          <>
-            <Button variant="quiet" onClick={typeSwitch.close}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="main" onClick={typeSwitch.confirm}>
-              {CHAPTER_TAB_COPY.typeConfirmAction}
-            </Button>
-          </>
-        }
-      />
-    </ConfigGate>
+    <>
+      <ConfigGate settings={settings} rows={5}>
+        {settings.canManage ? null : <ReadOnlyLine />}
+        <Choices<ArchetypeKey>
+          label={WORDS.type}
+          value={settings.archetype.key}
+          options={CHAPTER_TYPE_OPTIONS}
+          editable={settings.canManage && !isOffline && !patch.isPending}
+          onChange={typeSwitch.ask}
+        />
+        <Dialog
+          open={typeSwitch.open}
+          onOpenChange={(open) => {
+            if (!open) typeSwitch.close();
+          }}
+          title={CHAPTER_TAB_COPY.typeConfirmTitle(next)}
+          line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
+          actions={
+            <>
+              <Button variant="quiet" onClick={typeSwitch.close}>
+                {CONTROL_WORDS.cancel}
+              </Button>
+              <Button variant="main" onClick={typeSwitch.confirm}>
+                {CHAPTER_TAB_COPY.typeConfirmAction}
+              </Button>
+            </>
+          }
+        />
+      </ConfigGate>
+      {/* The school and its councils (#7712), under the type. */}
+      <SchoolAndCouncil />
+    </>
   );
 }
 

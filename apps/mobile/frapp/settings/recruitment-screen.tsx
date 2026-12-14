@@ -16,6 +16,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
+import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -23,7 +24,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { FeaturePageScreen, Footnote } from "./feature-page-screen";
+import { FeaturePageScreen } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";
 import { StagesScreen, TagsScreen } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
@@ -117,7 +118,10 @@ function Rules() {
       {picks ? (
         <>
           <View>
-            <SectionHeader title={WORDS.joining.heading} />
+            <SectionHeader
+              title={WORDS.joining.heading}
+              action={<AboutMark word={WORDS.joining.footnote} />}
+            />
             <Group>
               <PickRow
                 title={WORDS.joining.label}
@@ -137,10 +141,12 @@ function Rules() {
                 onPick={(next) => void page.pick("role", next)}
               />
             </Group>
-            <Footnote>{WORDS.joining.footnote}</Footnote>
           </View>
           <View>
-            <SectionHeader title={WORDS.signUps.heading} />
+            <SectionHeader
+              title={WORDS.signUps.heading}
+              action={<AboutMark word={WORDS.signUps.footnote} />}
+            />
             <Group>
               <PickRow
                 title={WORDS.signUps.contacts}
@@ -166,7 +172,6 @@ function Rules() {
                 onPick={(next) => void page.pick("card", next)}
               />
             </Group>
-            <Footnote>{WORDS.signUps.footnote}</Footnote>
           </View>
         </>
       ) : null}

@@ -110,7 +110,6 @@ export function DriveScreen() {
   } else if (drive.status.data && !connection) {
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
         <Button
           variant="main"
           label={WORDS.connect}
@@ -123,7 +122,6 @@ export function DriveScreen() {
     const root = drive.rootFolder;
     body = (
       <View style={styles.stack}>
-        <Footnote>{WORDS.line}</Footnote>
         <Group>
           <Row
             size="base"

@@ -21,6 +21,10 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// School and council draws on its own spec.
+vi.mock("./chapter-profile-affiliations", () => ({
+  SchoolAndCouncil: () => null,
+}));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("expo-image", () => ({ Image: "Image" }));
 vi.mock("@/frapp/face-paint", () => ({

@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   transition: vi.fn(),
 }));
 
+// Dues draws on its own spec (`billing-dues.spec.tsx`).
+vi.mock("./billing-dues", () => ({ BillingDues: () => null }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

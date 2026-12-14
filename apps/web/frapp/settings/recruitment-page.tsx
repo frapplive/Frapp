@@ -21,6 +21,7 @@ import {
 import { errorCopy } from "@repo/hooks/error-copy";
 import { LOCKED_WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
+import { AboutMark } from "../ui/about-mark";
 import { LockedValue } from "../ui/locked";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -36,7 +37,7 @@ import {
 } from "./feature-page";
 import { RowValue } from "./notifications-page";
 import { InterestFormView } from "./recruitment-form";
-import { Footnote, StagesView, TagsView } from "./recruitment-lists";
+import { StagesView, TagsView } from "./recruitment-lists";
 import { SavedNumberRow } from "./saved-field";
 
 /**
@@ -158,7 +159,10 @@ function Rules() {
       {picks ? (
         <>
           <div className="fr:flex fr:flex-col fr:gap-1">
-            <SectionHeader title={WORDS.joining.heading} />
+            <SectionHeader
+              title={WORDS.joining.heading}
+              action={<AboutMark word={WORDS.joining.footnote} />}
+            />
             <Group>
               <PickRow
                 title={WORDS.joining.label}
@@ -178,10 +182,12 @@ function Rules() {
                 onPick={(next) => void page.pick("role", next)}
               />
             </Group>
-            <Footnote>{WORDS.joining.footnote}</Footnote>
           </div>
           <div className="fr:flex fr:flex-col fr:gap-1">
-            <SectionHeader title={WORDS.signUps.heading} />
+            <SectionHeader
+              title={WORDS.signUps.heading}
+              action={<AboutMark word={WORDS.signUps.footnote} />}
+            />
             <Group>
               <PickRow
                 title={WORDS.signUps.contacts}
@@ -207,7 +213,6 @@ function Rules() {
                 onPick={(next) => void page.pick("card", next)}
               />
             </Group>
-            <Footnote>{WORDS.signUps.footnote}</Footnote>
           </div>
           <BidRules locked={locked} offline={isOffline} />
         </>

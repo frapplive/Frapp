@@ -35,6 +35,7 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
+import { BillingDues } from "./billing-dues";
 import { BillingInvoices } from "./billing-invoices";
 import { BillingPlanTable } from "./billing-plan-table";
 import { RowValue } from "./notifications-page";
@@ -135,6 +136,7 @@ export function BillingPage({
           ) : null}
         </Group>
       </section>
+      <BillingDues />
       <CancelOrClose cancel={plan.cancel} />
     </div>
   );

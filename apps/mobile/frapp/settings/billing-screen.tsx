@@ -26,6 +26,7 @@ import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
+import { BillingDues } from "./billing-dues";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
@@ -176,6 +177,7 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
             ) : null}
           </View>
         )}
+        <BillingDues />
       </View>
     </Screen>
   );

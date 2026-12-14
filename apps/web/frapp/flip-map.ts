@@ -191,13 +191,8 @@ export const WEB_FLIP_MAP: Readonly<Record<string, FlipEntry>> = {
   // Today's sends `task`, `group` and `new` on to `/activity`; the flip
   // sends a posting too, which today's drops.
   "/tasks": redirect("/events?view=tasks", { by: ACTIVITY_BY }),
-  "/affiliations": {
-    kind: "building",
-    issue: 7712,
-    waits:
-      "School and council in the new Settings' Chapter profile, which 3F " +
-      "didn't build",
-  },
+  // School and council is Chapter profile's page of that name (#7712).
+  "/affiliations": redirect(settingsTarget("/settings?tab=org&page=type")),
   "/alumni": redirect("/members?tab=alumni"),
   "/ask": HOME,
   // Today's panels go to theirs (#7713): clean-up to the view's own, and
