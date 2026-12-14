@@ -1,13 +1,19 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHANNEL_EDIT_WORDS } from "@repo/hooks";
+import { CHANNEL_EDIT_WORDS, CHAPTER_PROFILE_WORDS } from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   FOLLOW_MY_SETTING_LABEL,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import {
+  CHAT_CHANNEL_DENSITY_STORAGE_KEY,
+  getLockedChannels,
+  setChannelLocked,
+} from "@repo/chat-core/density";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
+import { resetChatDensityForTests } from "@/lib/chat/chat-density";
 import { DetailsPane } from "./details-pane";
 
 /**
@@ -27,6 +33,12 @@ const state = vi.hoisted(() => ({
   accessNames: [] as unknown[],
   namesAsked: [] as boolean[],
   update: vi.fn(),
+  /** The channel's background, as `useChatBackground` selects it. */
+  background: undefined as
+    | undefined
+    | { background: string; source: string; photo_url: null; paint: string },
+  setBackground: vi.fn(),
+  setLock: vi.fn(),
 }));
 // `useNotificationLevel` reads these inside `@repo/hooks`, so they are
 // mocked where it imports them from.
@@ -60,6 +72,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useCategories: () => ({ data: [{ id: "cat1", name: "General" }] }),
   useChannelMembers: () => ({ data: state.members }),
+  useChatBackground: () => ({ data: state.background }),
+  useChapterChatBackground: () => ({
+    data: { background: "gold-glow", holiday_season: false },
+  }),
+  useSetChannelBackground: () => ({
+    mutateAsync: state.setBackground,
+    isPending: false,
+  }),
+  useSetChannelDisplayLock: () => ({ mutate: state.setLock, isPending: false }),
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt" },
     avatarFor: () => null,
@@ -119,6 +140,14 @@ beforeEach(() => {
   state.accessNames = [];
   state.namesAsked = [];
   state.update = vi.fn().mockResolvedValue({});
+  state.background = {
+    background: "gold-glow",
+    source: "chapter",
+    photo_url: null,
+    paint: "gold-glow",
+  };
+  state.setBackground = vi.fn().mockResolvedValue({});
+  state.setLock = vi.fn();
 });
 afterEach(cleanup);
 
@@ -255,5 +284,165 @@ describe("a channel's details", () => {
       screen.getByRole("button", { name: SIDE_PANE_WORDS.seeAll }),
     );
     expect(onSeeMembers).toHaveBeenCalled();
+  });
+});
+
+describe("how the channel looks (#7590)", () => {
+  afterEach(() => {
+    window.localStorage.clear();
+    resetChatDensityForTests();
+    setChannelLocked("c1", false);
+  });
+
+  it("sets this channel's display on this browser", async () => {
+    pane();
+    expect(
+      screen.getByText("Applies to this channel on this browser."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Display, Your default (Cozy)" }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Compact here" }));
+    expect(
+      JSON.parse(
+        window.localStorage.getItem(CHAT_CHANNEL_DENSITY_STORAGE_KEY) ?? "{}",
+      ),
+    ).toEqual({ c1: "compact" });
+  });
+
+  it("can't be picked in an Always-formal channel, and says why", () => {
+    setChannelLocked("c1", true);
+    pane();
+    expect(screen.getByRole("button", { name: /^Display/ })).toBeDisabled();
+    expect(
+      screen.getByText(/Always formal: everyone sees/),
+    ).toBeInTheDocument();
+  });
+
+  it("offers Always formal only to whoever may set it, and saves it", async () => {
+    pane();
+    expect(
+      screen.queryByRole("switch", { name: "Always formal" }),
+    ).not.toBeInTheDocument();
+    cleanup();
+    pane(CHANNEL, { canLockDisplay: true });
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Always formal" }),
+    );
+    expect(state.setLock).toHaveBeenCalledWith(
+      { id: "c1", locked: true },
+      expect.anything(),
+    );
+    const [, handlers] = state.setLock.mock.calls[0] as [
+      unknown,
+      { onSuccess: () => void },
+    ];
+    handlers.onSuccess();
+    expect(getLockedChannels().has("c1")).toBe(true);
+  });
+
+  it("offers Background only to whoever may set it", () => {
+    pane();
+    expect(
+      screen.queryByRole("button", { name: /^Background/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("sets the channel's own background, and back to the chapter default", async () => {
+    pane(CHANNEL, { canSetBackground: true });
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Background, Chapter default (Gold glow)",
+      }),
+    );
+    await userEvent.click(screen.getByRole("option", { name: "Midnight" }));
+    expect(state.setBackground).toHaveBeenCalledWith({
+      channelId: "c1",
+      background: "midnight",
+      photo: undefined,
+    });
+    cleanup();
+    state.background = {
+      background: "midnight",
+      source: "channel",
+      photo_url: null,
+      paint: "midnight",
+    };
+    pane(CHANNEL, { canSetBackground: true });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Background, Midnight" }),
+    );
+    await userEvent.click(
+      screen.getByRole("option", { name: "Chapter default (Gold glow)" }),
+    );
+    expect(state.setBackground).toHaveBeenLastCalledWith({
+      channelId: "c1",
+      background: null,
+      photo: undefined,
+    });
+  });
+
+  it("uploads a photo picked for the background", async () => {
+    pane(CHANNEL, { canSetBackground: true });
+    const file = new File(["jpeg"], "house.jpg", { type: "image/jpeg" });
+    await userEvent.upload(screen.getByLabelText("Photo"), file);
+    expect(state.setBackground).toHaveBeenCalledWith({
+      channelId: "c1",
+      background: "photo",
+      photo: { body: file, filename: "house.jpg", contentType: "image/jpeg" },
+    });
+  });
+  it("replaces a channel's photo, which picking Photo again can't", async () => {
+    state.background = {
+      background: "photo",
+      source: "channel",
+      photo_url: null,
+      paint: "plain",
+    };
+    pane(CHANNEL, { canSetBackground: true });
+    const asked = vi
+      .spyOn(HTMLInputElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: CHAPTER_PROFILE_WORDS.replacePhoto,
+      }),
+    );
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
+    const file = new File(["jpeg"], "porch.jpg", { type: "image/jpeg" });
+    await userEvent.upload(screen.getByLabelText("Photo"), file);
+    expect(state.setBackground).toHaveBeenCalledWith({
+      channelId: "c1",
+      background: "photo",
+      photo: { body: file, filename: "porch.jpg", contentType: "image/jpeg" },
+    });
+  });
+
+  it("offers Replace photo only over a photo", () => {
+    pane(CHANNEL, { canSetBackground: true });
+    expect(
+      screen.queryByRole("button", {
+        name: CHAPTER_PROFILE_WORDS.replacePhoto,
+      }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("the member's lists from the details (#7590)", () => {
+  it("opens Saved, Threads and the channel's Links in the pane's place", async () => {
+    const onSeeList = vi.fn();
+    pane(CHANNEL, { onSeeList });
+    const lists = screen.getByRole("group", { name: "Your lists" });
+    const seeAll = within(lists).getAllByRole("button", {
+      name: SIDE_PANE_WORDS.seeAll,
+    });
+    expect(seeAll).toHaveLength(3);
+    for (const button of seeAll) await userEvent.click(button);
+    expect(onSeeList.mock.calls.map(([list]) => list)).toEqual([
+      "saved",
+      "threads",
+      "links",
+    ]);
   });
 });

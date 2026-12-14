@@ -45,6 +45,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => () => "+Task",
+  useRefreshTaskMentionsAfterSend: () => () => undefined,
 }));
 
 const ROLE_ID = "6f1c2a40-1d2b-4c3d-8e4f-5a6b7c8d9e0f";

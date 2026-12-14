@@ -124,6 +124,22 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
 }));
+// To tell's picker reads its list in the shared hook
+// (`@repo/hooks/use-forward-destinations`, #7062), by its own paths.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannels: () => ({
+    data: [{ id: "c-general", name: "general", type: "PUBLIC", member_ids: [] }],
+    isPending: false,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({ byId: {} }),
+}));
 // A To tell row's words for a conversation read the chat (#7531).
 vi.mock("@repo/hooks/minutes-tell", () => ({
   useMinutesTellLabel: (row: { to: { kind: string }; toLabel: string | null }) =>

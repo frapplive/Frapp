@@ -2,20 +2,15 @@
 
 import { Command } from "cmdk";
 import { Hash, User } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
-import { useChannels, useMemberDisplayNames } from "@repo/hooks";
+import { useRef, useState } from "react";
 import {
-  FORWARD_NO_DESTINATIONS,
-  FORWARD_NO_MATCHES,
   FORWARD_SEARCH_PLACEHOLDER,
   FORWARD_SHEET_TITLE,
-  filterForwardDestinations,
-  forwardDestinations,
   type ForwardDestination,
   type ForwardPeopleRead,
   type ForwardPerson,
-  type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
+import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { EmojiText } from "../ui/emoji";
@@ -126,38 +121,15 @@ function Destinations({
   peopleRead?: ForwardPeopleRead;
   onPick: (destination: ForwardDestination) => void;
 }) {
-  const channels = useChannels();
-  const { byId: names } = useMemberDisplayNames();
   const [query, setQuery] = useState("");
-  const destinations = useMemo(
-    () =>
-      forwardDestinations(
-        Array.isArray(channels.data)
-          ? (channels.data as ForwardableChannel[])
-          : [],
-        viewerId,
-        names,
-        people,
-      ),
-    [channels.data, viewerId, names, people],
-  );
-  const shown = useMemo(
-    () => filterForwardDestinations(destinations, query),
-    [destinations, query],
-  );
-  // A list that couldn't be read is said as that, with a way to read it
-  // again, never as nowhere to post.
-  const channelsFailed = channels.isError && !Array.isArray(channels.data);
-  const peopleFailed = !channelsFailed && !!peopleRead?.failed;
-  const failed = channelsFailed || peopleFailed;
-  const empty =
-    channels.isPending || peopleRead?.loading || failed
-      ? null
-      : destinations.length === 0
-        ? FORWARD_NO_DESTINATIONS
-        : shown.length === 0
-          ? FORWARD_NO_MATCHES
-          : null;
+  // The rows, and whether they are pending, failed or empty, are the
+  // shared hook's, the phone's too (#7062); this only draws them.
+  const { shown, failed, empty } = useForwardDestinations({
+    viewerId,
+    query,
+    people,
+    peopleRead,
+  });
   return (
     // The match is the shared rule's, not cmdk's, so the same letters leave
     // the same conversations here and on the phone, in the same order.
@@ -180,17 +152,9 @@ function Destinations({
       <Command.List className={cn(OPTION_LIST_CLASS, "fr:h-picker-list")}>
         {failed ? (
           <ErrorCard
-            {...(peopleFailed
-              ? {
-                  error: peopleRead?.error,
-                  retrying: peopleRead?.retrying,
-                  onRetry: peopleRead?.retry,
-                }
-              : {
-                  error: channels.error,
-                  retrying: channels.isFetching,
-                  onRetry: () => void channels.refetch(),
-                })}
+            error={failed.error}
+            retrying={failed.retrying}
+            onRetry={failed.retry}
             className="fr:m-2"
           />
         ) : null}
@@ -199,7 +163,7 @@ function Destinations({
             {empty}
           </p>
         ) : null}
-        {(failed ? [] : shown).map((row) => (
+        {shown.map((row) => (
           <Command.Item
             key={row.id}
             value={row.id}

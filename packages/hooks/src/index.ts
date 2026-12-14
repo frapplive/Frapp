@@ -24,6 +24,7 @@ export * from "./channel-arrange";
 export * from "./channel-badge";
 export * from "./channel-details-edit";
 export * from "./channel-jump";
+export * from "./channel-look";
 export * from "./channel-meeting";
 export * from "./channel-members";
 export * from "./channel-notification-level";

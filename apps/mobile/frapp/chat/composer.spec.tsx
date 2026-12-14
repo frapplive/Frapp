@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 
 const state = vi.hoisted(() => ({
+  // Each refresh of a task's mentions list after a send (#7062).
+  refreshedMentions: [] as string[],
   offline: false,
   gifsAvailable: true,
   pick: null as unknown,
@@ -104,6 +106,7 @@ vi.mock("@repo/hooks", () => ({
     id: gif.id,
     provider,
   }),
+  useAutoplayGifs: () => true,
   useGifSearch: () => ({
     results: [
       {
@@ -132,6 +135,9 @@ vi.mock("@repo/hooks", () => ({
   // The `@` and `+` list (4h), closed here.
   // An edit's `+` links read as the label a pick writes (#6990).
   useRecordMentionLabelFor: () => () => "+Ride list",
+  // What went out, for the tasks it links (#7062).
+  useRefreshTaskMentionsAfterSend: () => (content: string) =>
+    state.refreshedMentions.push(content),
   useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   useRecordMentionsOn: () => ({
     tasks: false,
@@ -1006,10 +1012,25 @@ describe("a message waiting to be forwarded on the phone", () => {
   it("sends the draft as its note, then empties it", async () => {
     const onForward = vi.fn(async () => undefined);
     const onDraft = vi.fn();
+    state.refreshedMentions = [];
     await draw({ draft: "  For Friday  ", onForward, onDraft });
     await press(COMPOSER_WORDS.send);
     expect(onForward).toHaveBeenCalledWith("m1", "For Friday", []);
     expect(onDraft).toHaveBeenCalledWith("");
+    // A forward that landed refreshes the tasks its note links (#7062).
+    expect(state.refreshedMentions).toEqual(["For Friday"]);
+  });
+
+  it("refreshes no task's mentions for a forward that didn't land (#7062)", async () => {
+    state.refreshedMentions = [];
+    await draw({
+      draft: "For Friday",
+      onForward: vi.fn(async () => {
+        throw new Error("refused");
+      }),
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(state.refreshedMentions).toEqual([]);
   });
 
   it("steps the plus aside, and keeps waiting photos out of the forward", async () => {
@@ -1336,6 +1357,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
 
   it("sends the draft as an ordinary send, the screen carrying the reply", async () => {
     const onSend = vi.fn();
+    state.refreshedMentions = [];
     await draw({ draft: "On my way", onSend });
     await press(COMPOSER_WORDS.send);
     expect(onSend).toHaveBeenCalledWith({
@@ -1344,6 +1366,8 @@ describe("a reply or an edit waiting above the field on the phone", () => {
       rolePicks: [],
       restoreText: "On my way",
     });
+    // A send refreshes the tasks its words link, as web's (#7062).
+    expect(state.refreshedMentions).toEqual(["On my way"]);
   });
 
   it("fills the field with the message's words, and Send becomes Save", async () => {
@@ -1370,6 +1394,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     });
     await type("Count me in, with a car");
     expect(onDraft).not.toHaveBeenCalled();
+    state.refreshedMentions = [];
     await press(COMPOSER_WORDS.saveEdit);
     expect(onSaveEdit).toHaveBeenCalledWith(
       "m2",
@@ -1378,6 +1403,8 @@ describe("a reply or an edit waiting above the field on the phone", () => {
       [],
     );
     expect(onCancelTarget).toHaveBeenCalledOnce();
+    // A saved edit refreshes the tasks its words link (#7062).
+    expect(state.refreshedMentions).toEqual(["Count me in, with a car"]);
     // The draft comes back when the edit has gone.
     await draw({ target: null, draft: "Half a thought", onDraft });
     expect(field().props.value).toBe("Half a thought");
@@ -2244,6 +2271,7 @@ describe("Send later from the phone's composer (R15Messages)", () => {
       { target: REPLY, onCancelTarget },
     );
     await hold();
+    state.refreshedMentions = [];
     await pick(SCHEDULE_COPY.inAnHour);
     expect(schedule).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -2256,6 +2284,8 @@ describe("Send later from the phone's composer (R15Messages)", () => {
     );
     expect(field().props.value).toBe("");
     expect(onCancelTarget).toHaveBeenCalledOnce();
+    // Scheduled, it refreshes the tasks its words link, as web's (#7062).
+    expect(state.refreshedMentions).toEqual(["On my way"]);
   });
 
   it("holds what can't be scheduled over the box, and keeps the words", async () => {

@@ -29,13 +29,21 @@ const state = vi.hoisted(() => ({
   reopen: vi.fn(),
   refetch: vi.fn(),
   toasts: [] as string[],
+  // The conversation this phone last had open (`writeLastChannel`).
+  stored: null as string | null,
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+vi.mock("@/lib/chat/last-channel", () => ({
+  readLastChannel: vi.fn(async () => state.stored),
+}));
 vi.mock("@repo/hooks", async () => {
+  const landing = await vi.importActual<
+    typeof import("@repo/hooks/landing-channel")
+  >("@repo/hooks/landing-channel");
   const sidebar = await vi.importActual<
     typeof import("@repo/hooks/channel-sidebar")
   >("@repo/hooks/channel-sidebar");
@@ -55,6 +63,7 @@ vi.mock("@repo/hooks", async () => {
     "@repo/hooks/dm-search",
   );
   return {
+    ...landing,
     ...sidebar,
     ...badge,
     ...names,
@@ -109,7 +118,7 @@ import { useRouter } from "expo-router";
 import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 import { MESSAGES_EMPTY_COPY, NEW_MESSAGE_TITLE } from "@repo/hooks/dm-search";
 import { MessagesList, MessagesTab } from "@/frapp/chat/messages-list";
-import { SHELL_PATHS } from "@/frapp/shell/places";
+import { channelPath, SHELL_PATHS } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -413,5 +422,111 @@ describe("the phone's Messages starts a new message", () => {
         (node) => node.props.accessibilityRole === "link",
       ),
     ).toHaveLength(0);
+  });
+});
+
+type Pan = {
+  config: Record<string, unknown>;
+  handlers: Record<string, (...args: unknown[]) => void>;
+};
+
+/**
+ * The tab's swipe left to the last conversation (#7161), as the Chat tab's
+ * (#7155, `swipe-to-last.spec.tsx`): the same conversation, the rows'
+ * spoken action, the swipe guard, and the search field left to its drag.
+ */
+describe("the phone's Messages swipes back to the last conversation", () => {
+  let tree: ReactTestRenderer | undefined;
+  const router = vi.mocked(useRouter)();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.channels = [dm("dm-1", "u1"), dm("dm-2", "u2")];
+    state.channelsError = false;
+    state.latest = [];
+    state.unread = [];
+    state.pinnedIds = new Set();
+    state.stored = "dm-2";
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    state.stored = null;
+  });
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MessagesTab />
+        </FrappUi>,
+      );
+    });
+    // The stored conversation is read when the tab comes into view.
+    await act(async () => {
+      await Promise.resolve();
+    });
+  };
+  const pan = () =>
+    tree!.root.findByType("GestureDetector" as never).props.gesture as Pan;
+  const rowOf = (name: string) =>
+    tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith(name),
+    );
+  const resumed = (channelId: string) =>
+    channelPath(channelId, undefined, { resume: true, landing: false });
+
+  it("opens the last conversation at the member's place on a swipe left", async () => {
+    await draw();
+    expect(pan().config.enabled).toBe(true);
+    const { handlers } = pan();
+    act(() => {
+      handlers.onBegin?.({});
+      handlers.onStart?.({});
+      handlers.onEnd?.({ translationX: -120, velocityX: 0 }, true);
+      // The row the slide started on is released after the pan, on device.
+      rowOf("Jordan Ellis").props.onPress();
+      handlers.onFinalize?.({}, true);
+    });
+    expect(vi.mocked(router.push).mock.calls).toEqual([[resumed("dm-2")]]);
+  });
+
+  it("offers the swipe on every row as Return to, for a screen reader", async () => {
+    await draw();
+    const row = rowOf("Jordan Ellis");
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "return-to", label: "Return to Ava Stone" },
+    ]);
+    await act(async () =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "return-to" },
+      }),
+    );
+    expect(vi.mocked(router.push).mock.calls).toEqual([[resumed("dm-2")]]);
+  });
+
+  it("is off with nothing to bring back, and a row then offers no action", async () => {
+    state.stored = null;
+    await draw();
+    expect(pan().config.enabled).toBe(false);
+    expect(rowOf("Jordan Ellis").props.accessibilityActions).toBeUndefined();
+  });
+
+  it("pauses while the search field has focus, so a drag there moves the caret", async () => {
+    await draw();
+    const field = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    await act(async () => field.props.onFocus());
+    expect(pan().config.enabled).toBe(false);
+    await act(async () => field.props.onBlur());
+    expect(pan().config.enabled).toBe(true);
+  });
+
+  it("still opens a row on a plain tap", async () => {
+    await draw();
+    await act(async () => rowOf("Jordan Ellis").props.onPress());
+    expect(vi.mocked(router.push).mock.calls).toEqual([[channelPath("dm-1")]]);
   });
 });

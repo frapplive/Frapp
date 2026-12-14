@@ -26,9 +26,9 @@ type SwipeChannel = LandingChannel & {
 };
 
 /**
- * The new Frapp's swipe left on the Chat list (#7155): it brings back the
- * conversation the member last had open, at the place they left it and with
- * its draft, the way Discord's phone app swipes between the channel list and
+ * The new Frapp's swipe left on the Chat and Messages lists (#7155, #7161):
+ * it brings back the conversation the member last had open, at the place
+ * they left it and with its draft, the way Discord's phone app swipes between the channel list and
  * the open channel. Today's Chats list has done so since #6641
  * (`spec/ui/mobile/screens.md` § s04), and this is that swipe carried over,
  * reading the same rule (`lib/chat/swipe-to-last.ts`): the conversation is
@@ -40,8 +40,15 @@ type SwipeChannel = LandingChannel & {
  * `channelPath`'s `resume`). Returns the action a screen reader is offered
  * on each row instead ("Return to #Brothers"), or `null` with nothing to
  * bring back, and `area`, which wraps the screen the swipe covers.
+ *
+ * `paused` turns the pan off while a control inside the area needs the
+ * sideways drag itself: Messages' search field while it has focus, where a
+ * drag moves the caret or selects (#7161).
  */
-export function useSwipeToLast(open: (channelId: string) => void): {
+export function useSwipeToLast(
+  open: (channelId: string) => void,
+  { paused = false }: { paused?: boolean } = {},
+): {
   /** Given to each row as its one spoken action (`ChannelList`'s `returnTo`). */
   returnTo: SpokenAction | null;
   /** Wraps the screen the swipe covers. */
@@ -83,11 +90,11 @@ export function useSwipeToLast(open: (channelId: string) => void): {
   const gesture = useMemo(
     () =>
       swipeToLastPan({
-        enabled: returnTo !== null,
+        enabled: returnTo !== null && !paused,
         claim,
         onSwipe: () => returnTo?.onSelect(),
       }),
-    [returnTo, claim],
+    [returnTo, paused, claim],
   );
   return {
     returnTo,

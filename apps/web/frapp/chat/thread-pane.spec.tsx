@@ -11,6 +11,11 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  JUMP_MAX_OLDER_PAGES,
+  JUMP_SEEKING_COPY,
+  UNREACHABLE_COPY,
+} from "@repo/chat-core/jump";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import {
   COMPOSER_WORDS,
@@ -22,6 +27,7 @@ import {
   closeLabel,
   moreLabel,
 } from "@repo/validation";
+import { scrollWithin } from "../ui/scroll-within";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -32,6 +38,8 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * lives); these pin what the pane draws and which write each act sends.
  */
 const thread = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+// jsdom lays nothing out: a link's reply is scrolled to with this.
+vi.mock("../ui/scroll-within", () => ({ scrollWithin: vi.fn() }));
 vi.mock("@/lib/chat/use-message-thread", () => ({
   useMessageThread: () => thread.current,
 }));
@@ -90,6 +98,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRecordMentionOptions: () => ({ options: [], isLoading: false }),
   useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
+  useAutoplayGifs: () => true,
   useGifSearch: () => ({
     results: [
       {
@@ -214,6 +223,7 @@ beforeEach(() => {
     followState: null,
     metaError: null,
     isLoading: false,
+    isReadingReplies: false,
     repliesError: null,
     retryLoad: vi.fn(),
     refreshRoot: vi.fn(),
@@ -233,6 +243,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.mocked(scrollWithin).mockClear();
   network.isOffline = false;
   toasts.lines = [];
   gifs.available = false;
@@ -726,9 +737,11 @@ describe("the thread pane", () => {
   it("holds a reply offline and says why, since a reply has no outbox", async () => {
     network.isOffline = true;
     pane();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      SIDE_PANE_WORDS.offline,
-    );
+    expect(
+      screen
+        .getAllByRole("status")
+        .some((node) => node.textContent?.includes(SIDE_PANE_WORDS.offline)),
+    ).toBe(true);
     await userEvent.type(
       screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder),
       "after roll call{Enter}",
@@ -823,5 +836,122 @@ describe("emoji in people's names (#6796)", () => {
     const line = screen.getByText(/^Sam/, { selector: "p" });
     expect(line).toHaveTextContent("Sam 🏈");
     expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+  });
+});
+
+describe("a link to a reply (#7194)", () => {
+  const litRows = () =>
+    [...document.querySelectorAll("[data-message-id]")]
+      .filter((row) => row.className.includes("fr:bg-fill-active"))
+      .map((row) => row.getAttribute("data-message-id"));
+
+  it("scrolls to the reply, lights it, and lets the link go", () => {
+    const onSought = vi.fn();
+    pane({ seek: "r1", onSought });
+    const [row, options] = vi.mocked(scrollWithin).mock.calls[0] ?? [];
+    expect((row as HTMLElement).dataset.messageId).toBe("r1");
+    expect(options).toMatchObject({ block: "center" });
+    expect(litRows()).toEqual(["r1"]);
+    expect(onSought).toHaveBeenCalledWith("r1");
+  });
+
+  /** What the thread says over its replies about the link's reply. */
+  const jumpLine = () =>
+    document.querySelector('[data-slot="jump-line"]') as HTMLElement;
+
+  /** The pane again, over whatever `thread.current` now holds. */
+  const again = (
+    view: ReturnType<typeof render>,
+    props: Partial<Parameters<typeof ThreadPane>[0]>,
+  ) =>
+    view.rerender(
+      <ThreadPane
+        channelId="c1"
+        name="Brothers"
+        direct={false}
+        rootId="root"
+        heldRoot={null}
+        tools={tools()}
+        onClose={vi.fn()}
+        {...props}
+      />,
+    );
+
+  it("pages back for a reply older than the loaded ones, then goes to it", async () => {
+    const onSought = vi.fn();
+    // The older page is still being read when the test looks.
+    thread.current = {
+      ...thread.current,
+      hasOlder: true,
+      loadOlder: vi.fn(() => new Promise(() => undefined)),
+    };
+    const view = pane({ seek: "r0", onSought });
+    await waitFor(() =>
+      expect(thread.current.loadOlder).toHaveBeenCalledTimes(1),
+    );
+    expect(onSought).not.toHaveBeenCalled();
+    expect(jumpLine()).toHaveTextContent(JUMP_SEEKING_COPY);
+    // The older page lands with the reply in it.
+    thread.current = {
+      ...thread.current,
+      hasOlder: false,
+      messages: [message("r0", "u3", "first reply"), ...REPLIES],
+    };
+    again(view, { seek: "r0", onSought });
+    await waitFor(() => expect(litRows()).toEqual(["r0"]));
+    expect(onSought).toHaveBeenCalledWith("r0");
+    expect(jumpLine()).toHaveTextContent("");
+  });
+
+  it("waits while the replies are being read, and lets a reply that is gone go, saying so", async () => {
+    const onSought = vi.fn();
+    thread.current = { ...thread.current, isReadingReplies: true };
+    const view = pane({ seek: "gone", onSought });
+    expect(onSought).not.toHaveBeenCalled();
+    thread.current = { ...thread.current, isReadingReplies: false };
+    again(view, { seek: "gone", onSought });
+    await waitFor(() => expect(onSought).toHaveBeenCalledWith("gone"));
+    expect(thread.current.loadOlder).not.toHaveBeenCalled();
+    expect(scrollWithin).not.toHaveBeenCalled();
+    expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.missing);
+  });
+
+  it("stops after one older read that failed, and says why", async () => {
+    const onSought = vi.fn();
+    // `loadOlder` leaves "earlier replies" on after a failure.
+    const loadOlder = vi.fn(async () => ({ error: "offline" }));
+    thread.current = { ...thread.current, hasOlder: true, loadOlder };
+    pane({ seek: "r0", onSought });
+    await waitFor(() =>
+      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.error),
+    );
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    expect(onSought).toHaveBeenCalledWith("r0");
+  });
+
+  it("pages back no further than the bound, then says the reply is further back", async () => {
+    const onSought = vi.fn();
+    // Every page says there are more, and none holds the reply.
+    const loadOlder = vi.fn(async () => ({ error: null }));
+    thread.current = { ...thread.current, hasOlder: true, loadOlder };
+    pane({ seek: "r0", onSought });
+    // The line is drawn and the link let go in separate commits, so wait
+    // for both (the second came late on a loaded CI runner).
+    await waitFor(() => {
+      expect(jumpLine()).toHaveTextContent(UNREACHABLE_COPY.far);
+      expect(onSought).toHaveBeenCalledWith("r0");
+    });
+    expect(loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
+  });
+
+  it("lets the link go when the thread itself can't be read", async () => {
+    const onSought = vi.fn();
+    thread.current = {
+      ...thread.current,
+      root: null,
+      metaError: new Error("nope"),
+    };
+    pane({ seek: "r1", onSought });
+    await waitFor(() => expect(onSought).toHaveBeenCalledWith("r1"));
   });
 });

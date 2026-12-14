@@ -73,6 +73,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
+  useAutoplayGifs: () => true,
   useGifSearch: () => ({
     results: hooks.results,
     isLoading: false,

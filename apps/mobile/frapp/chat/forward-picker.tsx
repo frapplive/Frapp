@@ -1,18 +1,13 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { useChannels, useMemberDisplayNames } from "@repo/hooks";
 import {
-  FORWARD_NO_DESTINATIONS,
-  FORWARD_NO_MATCHES,
   FORWARD_SEARCH_PLACEHOLDER,
   FORWARD_SHEET_TITLE,
-  filterForwardDestinations,
-  forwardDestinations,
   type ForwardDestination,
   type ForwardPeopleRead,
   type ForwardPerson,
-  type ForwardableChannel,
 } from "@repo/hooks/forward-destinations";
+import { useForwardDestinations } from "@repo/hooks/use-forward-destinations";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, scrollbar, size, space, text } from "../theme";
 import { emojiText } from "../ui/emoji";
@@ -99,38 +94,15 @@ function Destinations({
   peopleRead?: ForwardPeopleRead;
   onPick: (destination: ForwardDestination) => void;
 }) {
-  const channels = useChannels();
-  const { byId: names } = useMemberDisplayNames();
   const [query, setQuery] = useState("");
-  const destinations = useMemo(
-    () =>
-      forwardDestinations(
-        Array.isArray(channels.data)
-          ? (channels.data as ForwardableChannel[])
-          : [],
-        viewerId,
-        names,
-        people,
-      ),
-    [channels.data, viewerId, names, people],
-  );
-  const shown = useMemo(
-    () => filterForwardDestinations(destinations, query),
-    [destinations, query],
-  );
-  // A list that couldn't be read is said as that, with a way to read it
-  // again, never as nowhere to post.
-  const channelsFailed = channels.isError && !Array.isArray(channels.data);
-  const peopleFailed = !channelsFailed && !!peopleRead?.failed;
-  const failed = channelsFailed || peopleFailed;
-  const empty =
-    channels.isPending || peopleRead?.loading || failed
-      ? null
-      : destinations.length === 0
-        ? FORWARD_NO_DESTINATIONS
-        : shown.length === 0
-          ? FORWARD_NO_MATCHES
-          : null;
+  // The rows, and whether they are pending, failed or empty, are the
+  // shared hook's, web's too (#7062); this only draws them.
+  const { shown, failed, empty } = useForwardDestinations({
+    viewerId,
+    query,
+    people,
+    peopleRead,
+  });
   return (
     <>
       <View style={styles.search}>
@@ -147,17 +119,9 @@ function Destinations({
         {failed ? (
           <View style={styles.inset}>
             <ErrorCard
-              {...(peopleFailed
-                ? {
-                    error: peopleRead?.error,
-                    retrying: peopleRead?.retrying,
-                    onRetry: peopleRead?.retry,
-                  }
-                : {
-                    error: channels.error,
-                    retrying: channels.isFetching,
-                    onRetry: () => void channels.refetch(),
-                  })}
+              error={failed.error}
+              retrying={failed.retrying}
+              onRetry={failed.retry}
             />
           </View>
         ) : empty ? (

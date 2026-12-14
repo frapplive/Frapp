@@ -30,6 +30,7 @@ import { useChannelDraft } from "@/lib/chat/use-channel-draft";
 import { Composer } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 import { MessageBody } from "./message-body";
+import { OverBackgroundContext } from "./over-background";
 
 /**
  * The composer's `+` list, step 3e of #6450 (R6Composer, "Linking an event,
@@ -638,6 +639,33 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
     );
     const due = screen.getByRole("link").lastElementChild as HTMLElement;
     expect(due.className).toContain("fr:text-bad");
+  });
+
+  it("paints an opaque fill over a chat background, a see-through one on plain", () => {
+    state.mention = {
+      task_id: RIDE,
+      state: "ok",
+      title: "Ride list for formal",
+      done: false,
+      assignee_name: null,
+      due_at: null,
+      due_date: null,
+      status: "TODO",
+      reminder_count: 0,
+    } as TaskMention;
+    const words = (
+      <MessageBody content={taskMentionToken(RIDE)} chips={() => false} />
+    );
+    const { rerender } = render(words);
+    expect(screen.getByRole("link").className).toContain("fr:bg-fill-active");
+    rerender(
+      <OverBackgroundContext.Provider value={true}>
+        {words}
+      </OverBackgroundContext.Provider>,
+    );
+    const pill = screen.getByRole("link");
+    expect(pill.className).toContain("fr:bg-raised");
+    expect(pill.className).not.toContain("fr:bg-fill-active");
   });
 
   it('reads "a task" and opens nothing for a reader who can\'t see it', () => {

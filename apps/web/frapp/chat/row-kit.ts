@@ -1,9 +1,11 @@
 import type { ViewerImage } from "@repo/chat-core/attachments";
+import type { ChatDensity } from "@repo/chat-core/density";
 import type { MessageFlagView } from "@repo/chat-core/flags";
 import type { FormPageView } from "@repo/chat-core/forms";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { ChannelMeetingEvent } from "@repo/hooks/channel-meeting";
 import type { MenuEntry } from "../ui/menu";
+import type { Flair } from "./flair";
 import type { ForwardedFacts } from "./forwarded-card";
 
 /** What the channel's next meeting hands rows that may show an agenda line. */
@@ -17,6 +19,13 @@ export type RowAgendaKit = {
 export type RowKit = {
   viewerId: string | null;
   /**
+   * How the conversation draws its rows (`useChatDensity`): this browser's
+   * pick, or the channel's own, or Cozy in an Always-formal channel. Left
+   * out, Cozy. The new web chat draws Cozy and Compact; Bubbles reads as
+   * Cozy until it is built.
+   */
+  density?: ChatDensity;
+  /**
    * The sender's name, picture and initials' colour; the colour of their
    * highest coloured role for the name (#7189), and who a press on the name
    * or face opens (`authorProfileUserId`: no one for Frapp's own posts, an
@@ -29,7 +38,14 @@ export type RowKit = {
     /** Left out where nothing paints it: the pinned list's rows. */
     roleColor?: string | null;
     profileId?: string | null;
+    /** A member wrote it, so it wears the season's flair: never the system. */
+    flair?: boolean;
   };
+  /**
+   * The Holiday season's flair, read once for the conversation (#6919).
+   * Left out where no row draws it: the pinned and search lists.
+   */
+  flair?: Flair;
   /**
    * Opens a member's profile beside the conversation (#3726): a press on a
    * name, a face or an `@` chip. `null` where nothing opens.

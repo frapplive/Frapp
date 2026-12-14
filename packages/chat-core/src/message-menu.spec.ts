@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import type { BlockState } from "./blocks";
 import { CLOSE_FIND_TIME_CONFIRM_TITLE } from "./find-times";
 import { CLOSE_FORM_LABEL } from "./forms";
 import {
   closableCardKind,
   MESSAGE_MENU_ROW_LABELS,
+  messageMenuInputFor,
   messageMenuRows,
   savePhotosLabel,
+  type MessageMenuContext,
   type MessageMenuRowsInput,
 } from "./message-menu";
 import { CLOSE_POLL_LABEL } from "./polls";
 import { CLOSE_SIGNUP_LABEL } from "./signups";
-import type { ChatMessage } from "./types";
+import { normalizeRow, type ChatMessage, type RawChatMessage } from "./types";
 
 const NONE: MessageMenuRowsInput = {
   own: false,
@@ -230,6 +233,138 @@ describe("today's rows the new look keeps (#7590)", () => {
     expect(MESSAGE_MENU_ROW_LABELS.flag).toBe(MESSAGE_MENU_WORDS.flag);
     expect(MESSAGE_MENU_ROW_LABELS.block).toBe("Block this member");
     expect(MESSAGE_MENU_ROW_LABELS.timeOut).toBe("Time out");
+  });
+});
+
+describe("messageMenuInputFor", () => {
+  const VIEWER = "11111111-1111-4111-8111-111111111111";
+  const AUTHOR = "22222222-2222-4222-8222-222222222222";
+  const FORWARDER = "33333333-3333-4333-8333-333333333333";
+  const blocks = (ids: string[] = []): BlockState => ({
+    status: "ready",
+    ids: new Set(ids),
+    unblocked: new Set(),
+    cleared: new Set(),
+  });
+  // Built as the cache builds a row: the server's shape through
+  // `normalizeRow`, so `_status` and the block verdict are the real ones.
+  const raw = (overrides: Partial<RawChatMessage> = {}): RawChatMessage => ({
+    id: "m1",
+    channel_id: "chan",
+    sender_id: FORWARDER,
+    content: "hello",
+    kind: "text",
+    created_at: "2026-11-13T18:00:00.000Z",
+    sender_blocked: false,
+    ...overrides,
+  });
+  const context = (
+    over: Partial<MessageMenuContext> = {},
+  ): MessageMenuContext => ({
+    isMember: () => true,
+    canReply: true,
+    canPost: true,
+    canManageChannel: false,
+    blockState: blocks(),
+    saved: false,
+    threads: true,
+    forwardIn: "rare",
+    ...over,
+  });
+
+  it("derives the shared rows for someone else's message", () => {
+    const { actions, copyText, rows } = messageMenuInputFor(
+      normalizeRow(raw()),
+      VIEWER,
+      context({ saved: true }),
+    );
+    expect(actions.canOpen).toBe(true);
+    expect(copyText).toBe("hello");
+    expect(rows).toMatchObject({
+      own: false,
+      canCopyText: true,
+      saved: true,
+      canPin: false,
+      pinned: false,
+      canMarkUnread: true,
+      canCopyLink: true,
+      canThread: true,
+      canRemind: true,
+      canClosePoll: false,
+      canForward: true,
+      forwardIn: "rare",
+    });
+  });
+
+  it("offers Pin to a manager, and no Mark unread on the viewer's own", () => {
+    const { rows } = messageMenuInputFor(
+      normalizeRow(raw({ sender_id: VIEWER })),
+      VIEWER,
+      context({ canManageChannel: true, threads: false, forwardIn: "main" }),
+    );
+    expect(rows).toMatchObject({
+      own: true,
+      canPin: true,
+      canMarkUnread: false,
+      canThread: false,
+      forwardIn: "main",
+    });
+  });
+
+  it("gives a thread reply no Copy link, and an imported row no Mark unread", () => {
+    expect(
+      messageMenuInputFor(
+        normalizeRow(raw({ thread_root_id: "root" })),
+        VIEWER,
+        context(),
+      ).rows.canCopyLink,
+    ).toBe(false);
+    expect(
+      messageMenuInputFor(
+        normalizeRow(raw({ kind: "imported" })),
+        VIEWER,
+        context(),
+      ).rows.canMarkUnread,
+    ).toBe(false);
+  });
+
+  it("copies nothing of a forward the viewer's block list hides (#6997)", () => {
+    // A realtime echo: the server hasn't masked it, the list hides its author.
+    const forward = normalizeRow(
+      raw({
+        content: "",
+        sender_blocked: undefined,
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: "source",
+          sender_id: AUTHOR,
+          author_name: "Member",
+          content: "words the list hides",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-11-12T20:00:00.000Z",
+        },
+      }),
+    );
+    const hidden = messageMenuInputFor(
+      forward,
+      VIEWER,
+      context({ blockState: blocks([AUTHOR]) }),
+    );
+    expect(hidden.copyText).toBeNull();
+    expect(hidden.rows.canCopyText).toBe(false);
+    expect(messageMenuInputFor(forward, VIEWER, context()).copyText).toBe(
+      "words the list hides",
+    );
+  });
+
+  it("offers nothing on a row the API hasn't confirmed", () => {
+    const { actions } = messageMenuInputFor(
+      { ...normalizeRow(raw()), _status: "pending" },
+      VIEWER,
+      context(),
+    );
+    expect(actions.canOpen).toBe(false);
   });
 });
 

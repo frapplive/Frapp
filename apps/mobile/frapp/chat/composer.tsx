@@ -15,7 +15,11 @@ import {
   editUnchanged,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
-import { useRecordMentionLabelFor, type AskPostInComposer } from "@repo/hooks";
+import {
+  useRecordMentionLabelFor,
+  useRefreshTaskMentionsAfterSend,
+  type AskPostInComposer,
+} from "@repo/hooks";
 import {
   SCHEDULE_COPY,
   sendLaterRefusal,
@@ -383,6 +387,10 @@ export function Composer({
   // the draft waits underneath. Filled as a new edit opens, set while
   // rendering, as React's "adjusting state when a prop changes" does.
   const linkLabelFor = useRecordMentionLabelFor();
+  // A message that links a task with `+` (or by its address) is on that
+  // task's mentions list: read again once it has gone out, as web's
+  // composer does after a send, an edit, a forward and a schedule (#7062).
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend([webAppOrigin()]);
   const [edit, setEdit] = useState<{
     of: string;
     opened: string;
@@ -583,6 +591,7 @@ export function Composer({
       setSending("edit");
       void onSaveEdit(id, body, list.picksFor(shown), list.rolePicksFor(shown))
         .then(() => {
+          refreshTaskMentions(body);
           list.clearPicks();
           if (waitingId.current === of) onCancelTarget?.();
         })
@@ -692,6 +701,7 @@ export function Composer({
       void go
         .run(id, note, list.picksFor(shown))
         .then(() => {
+          refreshTaskMentions(note);
           // The note went with it. The strip goes only if it still holds
           // the message sent, never one picked while this was on its way.
           onDraft("");
@@ -704,12 +714,14 @@ export function Composer({
       return;
     }
     setSaid(null);
+    const sent = list.bodyFor(shown);
     onSend({
-      body: list.bodyFor(shown),
+      body: sent,
       mentionPicks: list.picksFor(shown),
       rolePicks: list.rolePicksFor(shown),
       restoreText: shown,
     });
+    refreshTaskMentions(sent);
     list.clearPicks();
   };
 
@@ -733,6 +745,7 @@ export function Composer({
     const replyToId = target?.kind === "reply" ? target.messageId : null;
     // The picks in the words, put back with them if it fails (#6844).
     const picks = list.heldPicks();
+    const sentText = list.bodyFor(shown);
     return scheduleFromComposer({
       sendLater,
       inFlight: scheduling,
@@ -755,7 +768,7 @@ export function Composer({
         offline: sendLater.offline,
       }),
       send: {
-        text: list.bodyFor(shown),
+        text: sentText,
         attachments: photosSent.flatMap((photo) =>
           photo.attachment ? [photo.attachment] : [],
         ),
@@ -787,6 +800,7 @@ export function Composer({
       report: (line) => toast({ line, lasting: true }),
       scheduled: () => {
         for (const photo of photosSent) attach?.removePhoto(photo.key);
+        refreshTaskMentions(sentText);
       },
       replyStaged: () => waitingId.current === of,
       cancelReply: () => onCancelTarget?.(),

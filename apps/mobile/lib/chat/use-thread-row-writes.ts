@@ -9,9 +9,14 @@ import {
   editMessage,
   react as reactAction,
   scheduleFindTime as scheduleFindTimeAction,
+  setMessageFlag as setMessageFlagAction,
   unreact as unreactAction,
 } from "@repo/chat-core/chat-client";
-import type { MentionPick, MentionRolePick } from "@repo/validation";
+import type {
+  ChatMessageFlag,
+  MentionPick,
+  MentionRolePick,
+} from "@repo/validation";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   closeCardFailure,
@@ -55,6 +60,12 @@ export interface ThreadRowWrites {
   remove: (messageId: string) => Promise<void>;
   /** The sender's Remove preview (#4806); rejects with the member-facing reason. */
   removePreview: (messageId: string) => Promise<void>;
+  /**
+   * Flag (#3921) on the first message or a reply (#7667), as web's thread
+   * pane writes it; `null` takes the flag off. Rejects with the
+   * member-facing reason, for the toast.
+   */
+  flag: (messageId: string, next: ChatMessageFlag | null) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
   closePoll: (messageId: string) => Promise<void>;
   /** Rejects with the member-facing reason, for the confirm's alert. */
@@ -268,6 +279,33 @@ export function useThreadRowWrites({
     [ctx, channelId, targetOf, settle],
   );
 
+  const flag = useCallback(
+    async (messageId: string, next: ChatMessageFlag | null) => {
+      // The channel's words (`useChatChannel().flag`).
+      const failure = next
+        ? "Couldn't flag message. Try again."
+        : "Couldn't remove flag. Try again.";
+      if (!ctx) throw new MemberFacingError(failure);
+      await settle(
+        messageId,
+        withFailureMessage(
+          (onError) =>
+            setMessageFlagAction(
+              { ...ctx, onError },
+              {
+                channelId,
+                messageId,
+                flag: next,
+                threadRootId: targetOf(messageId),
+              },
+            ),
+          failure,
+        ),
+      );
+    },
+    [ctx, channelId, targetOf, settle],
+  );
+
   const closePoll = useCallback(
     async (messageId: string) => {
       const failure = "Couldn't close poll. Try again.";
@@ -342,6 +380,7 @@ export function useThreadRowWrites({
     edit,
     remove,
     removePreview,
+    flag,
     closePoll,
     closeCard,
     scheduleFindTime,
