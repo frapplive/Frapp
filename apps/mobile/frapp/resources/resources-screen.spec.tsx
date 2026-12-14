@@ -15,6 +15,11 @@ const NOW = new Date(2026, 11, 8, 12, 0);
 const state = vi.hoisted(() => ({
   data: null as unknown,
   pin: vi.fn(),
+  star: vi.fn(),
+  stars: { folder_ids: [], document_ids: [] } as {
+    folder_ids: string[];
+    document_ids: string[];
+  },
   deleteFile: vi.fn(),
   move: vi.fn(),
   createFolder: vi.fn(),
@@ -33,6 +38,10 @@ const state = vi.hoisted(() => ({
 vi.mock("@/frapp/shell/use-shell-access", () => ({
   useShellAccess: () => ({
     access: { permissions: state.permissions, enabledModules: {} },
+    // New's list (`useNewActionKeys`) reads these.
+    chapter: null,
+    permissions: state.permissions,
+    council: false,
     places: new Set(),
   }),
 }));
@@ -92,6 +101,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useResourcesData: () => state.data,
     useDocumentDownloadUrl: () => mutation(vi.fn()),
     useSetDocumentPin: () => mutation(state.pin),
+    useSetDocumentStar: () => mutation(state.star),
+    useDocumentStars: () => ({ data: state.stars }),
     useUpdateDocument: () => mutation(vi.fn()),
     useUpdateDocumentFolder: () => mutation(vi.fn()),
     useDeleteDocument: () => mutation(state.deleteFile),
@@ -285,6 +296,51 @@ describe("the phone's Resources", () => {
     expect(state.deleteFile).not.toHaveBeenCalled();
   });
 
+  it("shows a file's \"...\", which opens the same sheet as a long press (#7900)", async () => {
+    await draw("folder-3");
+    await press("More for Rush budget");
+    const text = screenText(tree!);
+    expect(text).toContain("Save or share");
+    expect(text).toContain("Pin for the chapter");
+  });
+
+  it("opens a folder's sheet from the row's visible \"...\" (#7900)", async () => {
+    await draw();
+    await press("More for House");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessibilityRole === "menuitem",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("stars a file for the member from its sheet (#7900)", async () => {
+    await draw("folder-3");
+    await longPress("Rush budget");
+    await press("Star");
+    expect(state.star).toHaveBeenCalledWith(
+      { target: { kind: "document", id: expect.any(String) }, starred: true },
+      expect.anything(),
+    );
+  });
+
+  it("gives a manager New folder as its own button, never a menu of one (#7900)", async () => {
+    await draw();
+    expect(named("More for Resources")).toBeUndefined();
+    await press("New folder");
+    expect(screenText(tree!)).toContain("New folder");
+  });
+
+  it("offers no New minutes, which the phone can't start yet, so New folder stays one button (#7900)", async () => {
+    state.permissions = ["meetings:record"];
+    await draw();
+    expect(named("More for Resources")).toBeUndefined();
+    expect(named("New minutes")).toBeUndefined();
+    expect(named("New folder")).toBeDefined();
+  });
+
   // A PDF opens in the viewer only on a build with the WebView (3C8); the
   // spec runs without one, as an older store build does.
   it("hands a tapped file to the share sheet, never shows it as a page", async () => {
@@ -401,6 +457,15 @@ describe("the phone's Resources", () => {
       expect(text).not.toContain("Rename");
     });
 
+    it("opens a file's sheet from the row's visible \"...\" too (#7900)", async () => {
+      await draw();
+      await press("Backwork");
+      await press("More for Midterm 2");
+      const text = screenText(tree!);
+      expect(text).toContain("Save or share");
+      expect(text).toContain("Details");
+    });
+
     it("presents only the latest tap's share sheet", async () => {
       state.backwork = [
         ...state.backwork,
@@ -488,6 +553,19 @@ describe("the phone's Resources", () => {
       expect(router.push).toHaveBeenCalledWith("/x/event?id=event-m-29");
       await press("Cabinet Meeting, Monday, November 30");
       expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-30");
+    });
+
+    it("opens posted minutes' sheet from the row's visible \"...\" (#7900)", async () => {
+      await draw("folder-1");
+      expect(named("More for Chapter, Sunday, November 29")).toBeDefined();
+      await press("More for Chapter, Sunday, November 29");
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            typeof node.type === "string" &&
+            node.props.accessibilityRole === "menuitem",
+        ).length,
+      ).toBeGreaterThan(0);
     });
 
     it("starts minutes on a meeting with none with Write minutes", async () => {

@@ -22,12 +22,17 @@ import {
 } from "./chapter-chat-screen";
 import { CalendarEventTypesScreen, CalendarScreen } from "./calendar-screen";
 import { MeetingSectionsScreen, MeetingsScreen } from "./meetings-screen";
-import { DriveScreen, ResourcesScreen } from "./resources-screen";
+import {
+  DriveScreen,
+  ResourcesDocumentTypesScreen,
+  ResourcesScreen,
+} from "./resources-screen";
 import { PointsScreen } from "./points-screen";
 import { GoalScreen } from "./goal-view";
 import {
   PointsLedgerScreen,
   ServiceHistoryScreen,
+  ServiceReviewScreen,
   StudyZonesScreen,
 } from "./points-tools";
 import { RecruitmentScreen, RecruitmentViewScreen } from "./recruitment-screen";
@@ -188,6 +193,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   resources: ({ view, tab, can, straight }) =>
     view === "drive" ? (
       <DriveScreen />
+    ) : view === "document-types" ? (
+      <ResourcesDocumentTypesScreen />
     ) : (
       <ResourcesScreen tab={tab} can={can} straight={straight} />
     ),
@@ -197,6 +204,7 @@ export const BUILT_PAGE_SCREENS: Partial<
     if (metric) return <GoalScreen metric={metric} />;
     if (view === "ledger") return <PointsLedgerScreen />;
     if (view === "service-history") return <ServiceHistoryScreen />;
+    if (view === "service-review") return <ServiceReviewScreen />;
     if (view === "study-zones") return <StudyZonesScreen />;
     return <PointsScreen tab={tab} can={can} straight={straight} />;
   },

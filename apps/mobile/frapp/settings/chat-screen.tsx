@@ -76,6 +76,7 @@ export function ChatScreen() {
           <Group>
             <Row
               size="compact"
+              setting="chat-density"
               title={CHAT_PAGE_WORDS.density}
               meta={chatDensityLabel(density)}
               trailing={opens}
@@ -87,10 +88,19 @@ export function ChatScreen() {
           </Text>
         </View>
         <Group>
-          <SwitchRow copy={AUTOPLAY_GIFS_COPY} setting={gifs} />
-          <SwitchRow copy={READ_RECEIPTS_COPY} setting={receipts} />
+          <SwitchRow
+            settingId="autoplay-gifs"
+            copy={AUTOPLAY_GIFS_COPY}
+            setting={gifs}
+          />
+          <SwitchRow
+            settingId="read-receipts"
+            copy={READ_RECEIPTS_COPY}
+            setting={receipts}
+          />
           <Row
             size="compact"
+            setting="blocked-members"
             title={BLOCKED_MEMBERS_TITLE}
             meta={
               blocked.status === "ready"
@@ -134,9 +144,12 @@ export function ChatScreen() {
  * in flight, and a failed save is said once.
  */
 function SwitchRow({
+  settingId,
   copy,
   setting,
 }: {
+  /** The Settings entry the row draws (`settingTestId`). */
+  settingId: string;
   copy: { label: string; description: string; saveFailed: string };
   setting: ReturnType<typeof useUserSettingSwitch>;
 }) {
@@ -147,6 +160,7 @@ function SwitchRow({
   if (!setting.ready) return null;
   return (
     <Row
+      setting={settingId}
       title={copy.label}
       meta={copy.description}
       trailing={

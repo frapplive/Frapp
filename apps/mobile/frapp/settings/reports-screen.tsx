@@ -1,5 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import { usePermissionList } from "@repo/hooks";
+import { MODULE_SETTINGS } from "@repo/hooks/module-settings";
+import { settingTestId } from "@repo/hooks/settings-search";
 import {
   REPORT_KINDS,
   REPORTS_PAGE_WORDS as WORDS,
@@ -20,9 +22,12 @@ import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
-import { Footnote } from "./feature-page-screen";
+import { Footnote, ModuleSwitchGroup } from "./feature-page-screen";
 import { ReportScreen } from "./reports-report";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+
+/** Reports' own switch, which no feature page draws (#7900). */
+const REPORTS_MODULE = MODULE_SETTINGS.find((module) => module.key === "reports");
 
 function tell(line: string) {
   toast({ line });
@@ -63,6 +68,10 @@ export function ReportsScreen({
       }
     >
       <View style={styles.groups}>
+        {/* Reports' own switch, as web's page (#7900). */}
+        {access.analytics.reads && REPORTS_MODULE ? (
+          <ModuleSwitchGroup settings={REPORTS_MODULE} />
+        ) : null}
         {access.exports ? <ReportRows /> : null}
         {access.analytics.reads ? <Analytics /> : null}
         {!access.exports && !access.analytics.reads ? (
@@ -76,7 +85,7 @@ export function ReportsScreen({
 function ReportRows() {
   const open = useShellNav();
   return (
-    <View>
+    <View testID={settingTestId("export-reports")}>
       <SectionHeader title={WORDS.reports} />
       <Group>
         {REPORT_KINDS.map((kind) => (
@@ -101,7 +110,7 @@ function Analytics() {
   const { isOffline } = useConnection();
   const analytics = useChapterAnalyticsSetting({ tell });
   return (
-    <View>
+    <View testID={settingTestId("analytics")}>
       <SectionHeader title={WORDS.privacy} />
       {analytics.status === "error" ? (
         <ErrorCard

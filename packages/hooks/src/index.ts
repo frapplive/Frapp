@@ -51,6 +51,7 @@ export * from "./directory-page";
 export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
+export * from "./document-types-settings";
 export * from "./drive-settings";
 export * from "./error-copy";
 export * from "./event-agenda";

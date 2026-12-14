@@ -697,11 +697,14 @@ function starsKey(chapterId: string | null | undefined) {
  * The caller's starred folders and documents in the active chapter. Private to
  * the caller: the server answers with their stars alone.
  */
-export function useDocumentStars() {
+export function useDocumentStars(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
     queryKey: starsKey(chapterId),
+    // The route is behind the documents module: a caller that reads no
+    // library (Backwork alone, a council) asks for none (#7900).
+    enabled: options?.enabled ?? true,
     queryFn: async ({ signal }): Promise<DocumentStarIds> => {
       const { data, error } = await client.GET("/v1/documents/stars", {
         signal,

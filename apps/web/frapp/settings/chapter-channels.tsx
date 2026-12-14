@@ -70,6 +70,7 @@ export function ChannelsView({
       {canCreateChannel(permissions) ? (
         <Group>
           <Row
+            setting="new-channel"
             title={WORDS.newChannel}
             lead={
               <Plus

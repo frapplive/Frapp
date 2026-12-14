@@ -5,7 +5,8 @@ import { statusOf } from "@repo/api-sdk";
 import {
   formatActedLabel,
   formatDueOn,
-  formatPointsChip,
+  formatPoints,
+  formatRelativeDayTime,
 } from "@repo/formatting";
 import {
   can,
@@ -13,13 +14,18 @@ import {
   proofLinkDomain,
   proofLinkOpens,
   TASK_EXTENSION_COPY,
+  taskFirstDue,
   taskMarkDoneCheck,
+  taskSeriesLine,
   type TaskMarkDoneDraft,
   type TaskProofKind,
+  type TaskSeriesLine,
   DEFAULT_POINT_WORDS,
   type PointWords,
+  type StatusSymbolName,
 } from "@repo/validation";
 import { extensionDueWords } from "./activity-rows";
+import { EVENT_MENU_WORDS } from "./event-menu";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeeting } from "./use-meetings";
 import { useNow } from "./use-now";
@@ -149,6 +155,28 @@ export const TASK_PAGE_WORDS = {
   takenOff: (name: string) => `${name} is off this task`,
   deleted: "Task deleted",
   givenBack: "Given back",
+  /** The ⋯'s rows (#7897), in the event's ⋯ words (`EVENT_MENU_WORDS`). */
+  duplicate: EVENT_MENU_WORDS.duplicate,
+  copyLink: EVENT_MENU_WORDS.copyLink,
+  linkCopied: EVENT_MENU_WORDS.linkCopied,
+  copyFailed: EVENT_MENU_WORDS.copyFailed,
+  /** The head's facts' words (#7897), on hover or a tap of each symbol. */
+  facts: {
+    repeats: (pattern: string) =>
+      `Repeats ${pattern.charAt(0).toLowerCase()}${pattern.slice(1)}`,
+    photo: "A photo is needed to mark it done",
+    link: "A link is needed to mark it done",
+    points: (points: string) => `${points} for doing it`,
+    fixedDeadline: "Fixed deadline: more time can't be asked for",
+  },
+  /** A person's state on People (#7897), as their symbol's word. */
+  personStatus: {
+    confirmed: "Confirmed",
+    markedDone: "Marked it done",
+    sentBack: "Sent back",
+    overdue: "Overdue",
+    askedForTime: "Asked for more time",
+  },
 } as const;
 
 /** One person on a task (R3Task's People): a copy, with what it waits on. */
@@ -157,7 +185,15 @@ export interface TaskPagePerson {
   taskId: string;
   userId: string;
   name: string;
-  /** "Marked it done today at 12:05 AM", "Sent back on Tuesday · …". */
+  /**
+   * Where their part stands, as a status symbol and its word (#7897), or
+   * `null` for a part not yet done (To do, In progress), which `line` says.
+   */
+  mark: { status: StatusSymbolName; word: string } | null;
+  /**
+   * The quiet line: when and why ("Today at 12:05 AM · “…”") under a mark,
+   * or where the part stands ("To do") when it has none.
+   */
   line: string;
   tone: TaskStatusTone;
   /** The viewer's own copy. */
@@ -215,8 +251,10 @@ export type TaskPage =
       due: string;
       /** The due reads in red: overdue, or a fixed deadline of theirs. */
       dueUrgent: boolean;
-      /** "From Cabinet Meeting · Given by you · A photo is needed · 5 points". */
+      /** "From Cabinet Meeting · Given by you". */
       meta: string | null;
+      /** Repeats, proof needed, points, fixed deadline: symbols (#7897). */
+      facts: TaskPageFact[];
       /** Where it stands, for one person's task read by its assignee. */
       statusLabel: string;
       statusTone: TaskStatusTone;
@@ -232,6 +270,11 @@ export type TaskPage =
        * that isn't theirs.
        */
       extensionToDecide: { id: string; line: string } | null;
+      /**
+       * The group's copies are still being read (an officer's view of a
+       * group task): `people` stands for nobody yet, not for nobody.
+       */
+      peopleReading: boolean;
       /** Everyone the task went to, for an officer; `null` for a member. */
       people: {
         rows: TaskPagePerson[];
@@ -264,6 +307,67 @@ export function personLine(copy: TaskRowModel, now: Date): string {
   return taskStatusLabel(rowStatus(copy));
 }
 
+/** "Today at 12:05 AM", or `null` for no time. */
+function whenWords(value: string | null, now: Date): string | null {
+  const when = formatRelativeDayTime(value, now);
+  if (!when) return null;
+  const [day = when, clock] = when.split(" · ");
+  return clock ? `${day} at ${clock}` : day;
+}
+
+/** Joins the parts that are there with " · ". */
+function joined(parts: readonly (string | null | undefined)[]): string | null {
+  const line = parts.filter((part): part is string => !!part).join(" · ");
+  return line || null;
+}
+
+/**
+ * A person's part on People (#7897): where it stands as a status symbol and
+ * its word, with when and why as the quiet line; a part not yet done (To do,
+ * In progress) has no symbol, and the line says where it stands.
+ */
+export function taskPersonMark(
+  copy: TaskRowModel,
+  now: Date,
+): Pick<TaskPagePerson, "mark" | "line"> {
+  const words = TASK_PAGE_WORDS.personStatus;
+  const extension = copy.extension;
+  if (extension?.status === "pending") {
+    const until = `Until ${extensionDueWords(extension, now)}`;
+    return {
+      mark: { status: "waiting", word: words.askedForTime },
+      line: joined([until, extension.reason ? `“${extension.reason}”` : null])!,
+    };
+  }
+  const status = rowStatus(copy);
+  if (copy.isDone && copy.pointsAwarded) {
+    return {
+      mark: { status: "done", word: taskStatusLabel(status) },
+      line: whenWords(copy.confirmedAt ?? copy.completedAt, now) ?? "",
+    };
+  }
+  if (copy.isDone) {
+    return {
+      mark: { status: "waiting", word: words.markedDone },
+      line: whenWords(copy.completedAt, now) ?? "",
+    };
+  }
+  if (rowIsSentBack(copy)) {
+    return {
+      mark: { status: "waiting", word: words.sentBack },
+      line:
+        joined([
+          whenWords(copy.sentBackAt, now),
+          copy.sentBackReason ? `“${copy.sentBackReason}”` : null,
+        ]) ?? "",
+    };
+  }
+  if (status.status === "OVERDUE") {
+    return { mark: { status: "late", word: words.overdue }, line: "" };
+  }
+  return { mark: null, line: taskStatusLabel(status) };
+}
+
 /** One copy as a People row, read for this viewer. */
 export function taskPagePerson(
   copy: TaskRowModel,
@@ -292,7 +396,7 @@ export function taskPagePerson(
     taskId: copy.id,
     userId: copy.assigneeId,
     name: isViewer ? TASK_PAGE_WORDS.you : nameOf(copy.assigneeId),
-    line: personLine(copy, now),
+    ...taskPersonMark(copy, now),
     tone: taskStatusTone(rowStatus(copy)),
     isViewer,
     review: !isViewer && controls.confirm && controls.sendBack,
@@ -305,32 +409,75 @@ export function taskPagePerson(
   };
 }
 
-/** The head's quiet line, in the board's order. */
-export function taskPageMeta(
-  parts: {
-    meeting: string | null;
-    givenBy: string | null;
-    proofKind: TaskProofKind;
-    points: number | null;
-    /** "6 people", for a member's copy of a group task. */
-    group: string | null;
-  },
-  words: PointWords = DEFAULT_POINT_WORDS,
-): string | null {
-  const needs =
-    parts.proofKind === "photo" || parts.proofKind === "link"
-      ? TASK_PAGE_WORDS.needs[parts.proofKind]
-      : null;
-  const line = [
+/** The head's quiet line, in the board's order: where it came from. */
+export function taskPageMeta(parts: {
+  meeting: string | null;
+  givenBy: string | null;
+  /** "6 people", for a member's copy of a group task. */
+  group: string | null;
+}): string | null {
+  return joined([
     parts.meeting ? TASK_PAGE_WORDS.from(parts.meeting) : null,
     parts.givenBy,
     parts.group,
-    needs,
-    parts.points ? formatPointsChip(parts.points, words) : null,
-  ]
-    .filter((part): part is string => !!part)
-    .join(" · ");
-  return line || null;
+  ]);
+}
+
+/**
+ * A fact about the task, drawn as a symbol whose word shows on hover or a
+ * tap (#7897), as the event page's (`EventPageFact`). `label` is the few
+ * characters beside it: the points' number.
+ */
+export interface TaskPageFact {
+  kind: "repeats" | "photo" | "link" | "points" | "fixedDeadline";
+  word: string;
+  label?: string;
+}
+
+/** The head's facts, in the order they are drawn. */
+export function taskPageFacts(
+  parts: {
+    series: TaskSeriesLine | null;
+    /**
+     * The copy's own due day (`YYYY-MM-DD`), which a by-date monthly rule's
+     * day falls back to.
+     */
+    due: string | null;
+    proofKind: TaskProofKind;
+    points: number | null;
+    fixedDeadline: boolean;
+  },
+  words: PointWords = DEFAULT_POINT_WORDS,
+): TaskPageFact[] {
+  const facts: TaskPageFact[] = [];
+  const first = (parts.due ? taskFirstDue(parts.due) : null) ?? new Date();
+  const pattern = taskSeriesLine(parts.series, first);
+  if (pattern) {
+    facts.push({
+      kind: "repeats",
+      word: TASK_PAGE_WORDS.facts.repeats(pattern),
+    });
+  }
+  if (parts.proofKind === "photo" || parts.proofKind === "link") {
+    facts.push({
+      kind: parts.proofKind,
+      word: TASK_PAGE_WORDS.facts[parts.proofKind],
+    });
+  }
+  if (parts.points && parts.points > 0) {
+    facts.push({
+      kind: "points",
+      word: TASK_PAGE_WORDS.facts.points(formatPoints(parts.points, words)),
+      label: String(parts.points),
+    });
+  }
+  if (parts.fixedDeadline && parts.due) {
+    facts.push({
+      kind: "fixedDeadline",
+      word: TASK_PAGE_WORDS.facts.fixedDeadline,
+    });
+  }
+  return facts;
 }
 
 /**
@@ -452,13 +599,18 @@ export function useTaskPage(taskId: string): TaskPage {
     dueUrgent:
       !task.isDone &&
       (task.isOverdue || (mine && task.fixedDeadline && !!task.dueDay)),
-    meta: taskPageMeta(
+    meta: taskPageMeta({
+      meeting: meeting.data?.event_name ?? null,
+      givenBy,
+      group: canManage ? null : rowGroupLabel(task),
+    }),
+    facts: taskPageFacts(
       {
-        meeting: meeting.data?.event_name ?? null,
-        givenBy,
+        series: task.series,
+        due: task.dueDay,
         proofKind: task.proofKind,
         points: task.pointReward,
-        group: canManage ? null : rowGroupLabel(task),
+        fixedDeadline: task.fixedDeadline,
       },
       words,
     ),
@@ -483,6 +635,8 @@ export function useTaskPage(taskId: string): TaskPage {
     moreTimeLines: extensionLines(task, { viewerId, canManage, now }),
     controls,
     extensionToDecide,
+    peopleReading:
+      canManage && !!task.groupId && all.data === undefined && !all.isError,
     people:
       rows.length > 0
         ? {

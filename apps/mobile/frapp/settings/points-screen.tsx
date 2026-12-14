@@ -26,6 +26,7 @@ import { SavedNumberRow } from "./saved-field";
 import {
   PointsLedgerRow,
   ServiceHistoryRow,
+  ServiceReviewRow,
   StudyZonesRow,
 } from "./points-tools";
 import { FEATURE_PAGE_WORDS } from "@repo/hooks/settings-feature-page";
@@ -33,6 +34,7 @@ import {
   usePointsToolShown,
   type PointsToolView,
 } from "@repo/hooks/points-tools";
+import { settingTestId } from "@repo/hooks/settings-search";
 
 /**
  * Settings › Chapter › Points and hours on the phone (3F9, #7451;
@@ -152,7 +154,7 @@ function PointsRulesGroup() {
   if (!rules.query.data) return <RulesState rules={rules} />;
   const locked = rules.access.manages ? false : WORDS.cantChange;
   return (
-    <View style={styles.stack}>
+    <View testID={settingTestId("points-rules")} style={styles.stack}>
       <Group>
         <RuleRow
           label={WORDS.adjustmentsLabel}
@@ -187,7 +189,7 @@ function ServiceRulesGroup() {
   const locked = rules.access.manages ? false : WORDS.cantChange;
   const proof = rules.rules.proof;
   return (
-    <View style={styles.stack}>
+    <View testID={settingTestId("service-rules")} style={styles.stack}>
       <Group>
         <RuleRow
           label={WORDS.rateLabel(rules.term)}
@@ -226,28 +228,37 @@ function ServiceRulesGroup() {
   );
 }
 
+/** Each goal's Settings entry (`settingTestId`). */
+const GOAL_MARK: Readonly<Record<GoalMetric, string>> = {
+  points: settingTestId("points-goal"),
+  service: settingTestId("service-goals"),
+  study: settingTestId("study-goals"),
+};
+
 /** A tab's Goal: one row with everyone's goal, pushing the goal's screen. */
 function GoalRow({ metric }: { metric: GoalMetric }) {
   const open = useShellNav();
   const goal = useGoalRow(metric);
   if (!goal.access.reads) return null;
   return (
-    <Group>
-      <Row
-        size="base"
-        title={goal.label}
-        meta={goal.value ?? undefined}
-        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
-        onOpen={() =>
-          open(
-            settingsPageRoute(
-              { id: "points-and-hours" },
-              { view: goalView(metric) },
-            ),
-          )
-        }
-      />
-    </Group>
+    <View testID={GOAL_MARK[metric]}>
+      <Group>
+        <Row
+          size="base"
+          title={goal.label}
+          meta={goal.value ?? undefined}
+          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          onOpen={() =>
+            open(
+              settingsPageRoute(
+                { id: "points-and-hours" },
+                { view: goalView(metric) },
+              ),
+            )
+          }
+        />
+      </Group>
+    </View>
   );
 }
 
@@ -266,13 +277,12 @@ function ToolsSection({ view }: { view: PointsToolView }) {
     <View>
       <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
       <Group>
-        {view === "ledger" ? (
-          <PointsLedgerRow />
-        ) : view === "service-history" ? (
-          <ServiceHistoryRow />
-        ) : (
-          <StudyZonesRow />
-        )}
+        {/* Siblings, not a fragment: the group draws a line between each
+            of its children. */}
+        {view === "ledger" ? <PointsLedgerRow /> : null}
+        {view === "service-history" ? <ServiceReviewRow /> : null}
+        {view === "service-history" ? <ServiceHistoryRow /> : null}
+        {view === "study-zones" ? <StudyZonesRow /> : null}
       </Group>
     </View>
   );

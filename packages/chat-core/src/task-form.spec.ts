@@ -11,7 +11,9 @@ import {
   taskFormDraftOf,
   taskFormDraftOfSeed,
   taskFormEdit,
+  taskFormCreate,
   taskFormReady,
+  withTaskFormDefaults,
   withoutTaskFormAudience,
   withoutTaskFormPerson,
   withTaskFormDue,
@@ -344,6 +346,143 @@ describe("Edit", () => {
       expect(
         taskFormEdit(copy, withTaskFormDue(taskFormDraftOf(copy), null), now),
       ).toMatchObject({ field: "due", problem: TASK_REPEAT_NEEDS_DUE_DATE });
+    });
+  });
+});
+
+describe("Steps, From, Fixed deadline and Up for grabs (#7897)", () => {
+  it("sends steps, From and a fixed deadline with a new task", () => {
+    const checked = checkTaskForm(
+      draft({
+        due: "2026-12-10",
+        steps: [" Rinse the bins ", "", "Line them"],
+        followedBy: "role:exec",
+        fixedDeadline: true,
+      }),
+      now,
+    );
+    expect(checked.ok && checked.value).toMatchObject({
+      subtasks: ["Rinse the bins", "Line them"],
+      followed_by: "role:exec",
+      fixed_deadline: true,
+    });
+  });
+
+  it("sends no fixed deadline without a day", () => {
+    const checked = checkTaskForm(draft({ fixedDeadline: true }), now);
+    expect(checked.ok && checked.value.fixed_deadline).toBeUndefined();
+  });
+
+  it("refuses From on a repeating task", () => {
+    const checked = checkTaskForm(
+      draft({
+        due: "2026-12-10",
+        followedBy: "role:exec",
+        repeat: pickRepeatPreset(draft().repeat, "WEEKLY"),
+      }),
+      now,
+    );
+    expect(checked).toMatchObject({
+      ok: false,
+      field: "repeat",
+      problem: TASK_FORM_WORDS.fromNoRepeat,
+    });
+  });
+
+  it("puts a task up for grabs, open to the people picked or the chapter", () => {
+    expect(taskFormReady(draft({ assigneeIds: [], upForGrabs: true }))).toBe(
+      true,
+    );
+    expect(taskFormCreate(draft({ upForGrabs: true }), now)).toMatchObject({
+      ok: false,
+      field: "due",
+      problem: TASK_FORM_WORDS.grabsNeedsDue,
+    });
+    expect(
+      taskFormCreate(
+        draft({
+          assigneeIds: [],
+          upForGrabs: true,
+          due: "2026-12-10",
+          steps: ["Bring the keys"],
+          followedBy: "role:exec",
+          fixedDeadline: true,
+        }),
+        now,
+      ),
+    ).toEqual({
+      ok: true,
+      value: {
+        route: "open-tasks",
+        body: {
+          title: "Take out the recycling",
+          due_date: "2026-12-10",
+          subtasks: ["Bring the keys"],
+        },
+      },
+    });
+    const picked = taskFormCreate(
+      draft({ upForGrabs: true, due: "2026-12-10" }),
+      now,
+    );
+    expect(
+      picked.ok &&
+        picked.value.route === "open-tasks" &&
+        picked.value.body.user_ids,
+    ).toEqual(["user-jordan"]);
+  });
+
+  it("leaves out a repeat set before Up for grabs, as its row is hidden", () => {
+    const checked = taskFormCreate(
+      draft({
+        upForGrabs: true,
+        due: "2026-12-10",
+        repeat: pickRepeatPreset(draft().repeat, "WEEKLY"),
+      }),
+      now,
+    );
+    expect(checked.ok && checked.value.route).toBe("open-tasks");
+    expect(checked.ok && "recurrence_rule" in checked.value.body).toBe(false);
+  });
+
+  it("edits From and Fixed deadline only when they change", () => {
+    const stored: TaskFormStored = {
+      title: "Take out the recycling",
+      description: null,
+      assignee_id: "user-jordan",
+      due_date: "2026-12-10",
+      due_at: null,
+      point_reward: null,
+      proof_kind: "none",
+      recurrence_rule: null,
+      followed_by: "role:exec",
+      fixed_deadline: false,
+    };
+    const opened = taskFormDraftOf(stored);
+    expect(taskFormEdit(stored, opened, now)).toMatchObject({
+      ok: true,
+      value: { body: {} },
+    });
+    const edited = taskFormEdit(
+      stored,
+      { ...opened, followedBy: null, fixedDeadline: true },
+      now,
+    );
+    expect(edited.ok && edited.value.body).toEqual({
+      followed_by: null,
+      fixed_deadline: true,
+    });
+  });
+
+  it("fills a draft kept by an older build", () => {
+    const old = { ...draft() } as Partial<TaskFormDraft>;
+    delete old.steps;
+    delete old.upForGrabs;
+    expect(withTaskFormDefaults(old as TaskFormDraft)).toMatchObject({
+      steps: [],
+      upForGrabs: false,
+      followedBy: null,
+      fixedDeadline: false,
     });
   });
 });

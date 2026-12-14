@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
+  draftNeedsCopy,
   useBackworkDrafts,
   useDeleteBackworkDraft,
   usePublishBackworkDrafts,
@@ -144,9 +145,15 @@ export function useDraftsReview(allowed: boolean) {
   // A draft saved without anyone looking at its pages waits for its check
   // (#5252), so publishing leaves it out rather than sending it to be refused.
   const unchecked = drafts.filter((draft) => draft.draft_fields?.pages_unchecked);
-  const checkable = new Set(unchecked.map((draft) => draft.id));
+  // So does one uploaded as it is with no copy picked (#7835): a blank copy
+  // could be an unmarked Student copy.
+  const held = new Set(
+    drafts
+      .filter((draft) => draft.draft_fields?.pages_unchecked || draftNeedsCopy(draft))
+      .map((draft) => draft.id),
+  );
   const publishTargets = (liveSelected.length > 0 ? liveSelected : drafts.map((d) => d.id)).filter(
-    (id) => !checkable.has(id),
+    (id) => !held.has(id),
   );
   const checking = drafts.find((draft) => draft.id === checkingId) ?? null;
 

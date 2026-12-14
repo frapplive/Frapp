@@ -18,6 +18,7 @@ import {
   type RoleColorPick,
 } from "@repo/validation";
 import { useOverrideOverlay } from "./permission-overlay";
+import { useRoleMenuSteps } from "./role-menu-steps";
 import {
   isWildcardRole,
   previewPermissions,
@@ -33,7 +34,6 @@ import {
   overrideRow,
   permissionGroups,
   switchLockedReason,
-  useStepRole,
   type OverrideChoice,
   type RolesPageData,
 } from "./roles-page";
@@ -41,7 +41,6 @@ import {
   rolesMenu,
   type PermissionSwitchesProps,
   type RolesFailed,
-  type RolesMenuItem,
 } from "./roles-view-model";
 import { useDeleteRole, useUpdateRole } from "./use-roles";
 import { lockedReasonFor } from "./use-roles-data";
@@ -78,15 +77,10 @@ export function useRoleView(
   const deleteRole = useDeleteRole();
   const [membersOpen, setMembersOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const stepper = useStepRole(
-    roles,
-    tiers,
-    (target) =>
-      canManage &&
-      (isWildcardRole(target)
-        ? reach.wildcard
-        : reachesRole(reach, target, tiers)),
-  );
+  const { stepsFor, deleteFor } = useRoleMenuSteps(data, {
+    isOffline,
+    failed,
+  });
 
   const tier = tiers.find((candidate) => candidate.id === role.tier_id) ?? null;
   const everyone = isEveryoneRole(role);
@@ -106,13 +100,6 @@ export function useRoleView(
   /** A save whose failure is said and goes no further (a picker, a switch). */
   const saveQuietly = (body: RoleUpdateBody) => void save(body).catch(() => {});
 
-  const stepTo = (by: -1 | 1) =>
-    void stepper
-      .step(role, by)
-      .catch((error: unknown) =>
-        failed(ROLES_PAGE_WORDS.moveFailed(role.name), error),
-      );
-
   const remove = () => {
     setConfirming(false);
     deleteRole
@@ -122,34 +109,11 @@ export function useRoleView(
       );
   };
 
-  const steps: RolesMenuItem[] = [];
-  if (stepper.canStep(role, -1)) {
-    steps.push({
-      kind: "moveUp",
-      label: ROLES_PAGE_WORDS.moveUp,
-      disabled: isOffline,
-      onSelect: () => stepTo(-1),
-    });
-  }
-  if (stepper.canStep(role, 1)) {
-    steps.push({
-      kind: "moveDown",
-      label: ROLES_PAGE_WORDS.moveDown,
-      disabled: isOffline,
-      onSelect: () => stepTo(1),
-    });
-  }
-  const removal: RolesMenuItem[] = role.is_system
-    ? []
-    : [
-        {
-          kind: "delete",
-          label: ROLES_PAGE_WORDS.deleteRole,
-          danger: true,
-          disabled: isOffline || deleteRole.isPending,
-          onSelect: () => setConfirming(true),
-        },
-      ];
+  const steps = stepsFor(role);
+  const removal = deleteFor(role, {
+    pending: deleteRole.isPending,
+    ask: () => setConfirming(true),
+  });
 
   const pickRefusal = role.system_key
     ? null

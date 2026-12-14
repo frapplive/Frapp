@@ -51,7 +51,7 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
-import { Bell, entryAddress } from "./bell";
+import { Bell, entryAddress, targetAddress } from "./bell";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 const now = new Date().toISOString();
@@ -484,5 +484,18 @@ describe("entryAddress", () => {
     expect(minutes({ eventId: "e1" })).toBe("/events");
     // Calendar off: nowhere, as any Calendar notice.
     expect(minutes({ eventId: "e1", meetingId: "m1" }, new Set())).toBeNull();
+  });
+});
+
+describe("an approver's logged-hours notice (#7897)", () => {
+  it("opens Waiting for review in Settings, not Profile", () => {
+    expect(
+      targetAddress({
+        place: "profile",
+        memberUserId: null,
+        profileDoor: null,
+        reviewQueue: true,
+      }),
+    ).toMatch(/\?tab=service&view=service-review$/);
   });
 });

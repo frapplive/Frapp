@@ -23,16 +23,18 @@ export const BACKWORK_UPLOAD_WORDS = {
     `${total.toLocaleString("en-US")} · ${ready.toLocaleString("en-US")} ready`,
   addFiles: "Add files",
   addFolder: "Add a folder",
-  dropHere: "Drop PDFs or folders here",
+  dropHere: "Drop files or folders here",
   dropLine:
-    "Each one is described, then saved as a draft only you can see. Names are blacked out on this device before anything uploads.",
-  chooseFiles: "Choose PDFs",
+    "Each one is described, then saved as a draft only you can see. Names are blacked out on a PDF on this device before anything uploads.",
+  chooseFiles: "Choose files",
   /** A queue item's state, as its row's meta line and symbol's word. */
   loading: "Loading",
   needsDetails: "Needs its details",
   uploading: "Uploading",
   saving: "Saving",
   couldntUpload: "Couldn't upload. Try it again.",
+  /** A file that isn't a PDF failed after Upload closed, so its row is gone (#7835). */
+  otherFailedOffPage: "A backwork file didn't upload. Drop it on Upload again.",
   couldntOpen: "Couldn't open it",
   tryAgain: "Try again",
   remove: "Remove from upload",
@@ -49,9 +51,19 @@ export const BACKWORK_UPLOAD_WORDS = {
   skipAndGoOn: "Skip it and go on",
   stop: "Stop and open them one by one",
   allCaughtUp: "All caught up",
-  allCaughtUpLine: "Check the drafts and publish them, or add more PDFs.",
+  allCaughtUpLine: "Check the drafts and publish them, or add more files.",
   finishing: "Finishing the last uploads",
-  finishingLine: "You can add more PDFs while these finish.",
+  finishingLine: "You can add more files while these finish.",
+  /**
+   * A file that isn't a PDF (#7835): it can't be boxed in the browser, so
+   * it is saved as it is, a draft that can't be a Student copy, as today's
+   * one-file upload files it.
+   */
+  notPdfMeta: "Saved as it is, without boxes",
+  notPdfRefused: (reason: "type" | "size", limit: string) =>
+    reason === "size"
+      ? `Over ${limit}, the most Backwork takes`
+      : "Not a type Backwork takes",
   /** What happens to the file, under the details. */
   flattens:
     "This copy is flattened on this device with the boxes burned in, and only that is uploaded, named after the title. The title starts as the file's name, so make sure it doesn't name a student.",
@@ -132,7 +144,8 @@ export const BACKWORK_UPLOAD_WORDS = {
   publishSelected: (count: number) =>
     `Publish ${count.toLocaleString("en-US")} selected`,
   nothingToPublish: "Save a document to publish it",
-  checkFirst: "Check each draft's pages first",
+  checkFirst: "Check each draft's pages and copy first",
+  pickCopyFirst: "Pick its copy before you publish it.",
   draftsOnlyYou: (count: number) =>
     `${count.toLocaleString("en-US")} ${count === 1 ? "draft" : "drafts"}. Only you can see ${count === 1 ? "it" : "them"} until you publish.`,
   aiConsent: "Turn on Frapp Intelligence to have drafts filled in from their pages.",
@@ -215,6 +228,17 @@ export function draftRowMeta(draft: BackworkDraft): string {
 }
 
 /**
+ * Whether a draft waits for its copy to be picked before it can be published:
+ * one uploaded as it is (a file that isn't a PDF, #7835) with no copy yet.
+ * A blank copy could be an unmarked Student copy, filed unredacted, so it is
+ * never published as one; today's one-file sheet refused it the same way
+ * (#3509). Publishing leaves it out, as it does a draft whose pages wait.
+ */
+export function draftNeedsCopy(draft: BackworkDraft): boolean {
+  return !draft.is_redacted && !draft.draft_fields?.document_variant;
+}
+
+/**
  * A draft's state: ready to publish, waiting for its page check (#5252), or
  * held by why it can't be published (`failure` is the reason its last
  * publish was refused).
@@ -225,6 +249,9 @@ export function draftRowState(
 ): { symbol: "done" | "waiting" | "absent"; word: string } {
   if (draft.draft_fields?.pages_unchecked) {
     return { symbol: "waiting", word: "Check its pages before you publish it." };
+  }
+  if (draftNeedsCopy(draft)) {
+    return { symbol: "waiting", word: BACKWORK_UPLOAD_WORDS.pickCopyFirst };
   }
   const blocker =
     failure ??

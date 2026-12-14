@@ -243,6 +243,7 @@ function HistoryRow({
       onOpen={onOpen}
       menu={menu}
       menuAs="sheet"
+      more
       trailing={
         made.length > 0 ? (
           <View style={styles.made}>

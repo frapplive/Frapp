@@ -10,12 +10,12 @@ import {
 } from "@repo/hooks";
 import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/hooks/use-toast";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
-import { readSession, SESSION_READ_TIMEOUT_MS } from "@/lib/auth/request-token";
+import { SESSION_READ_TIMEOUT_MS } from "@/lib/auth/request-token";
+import { liveAccountGuard } from "@/lib/auth/live-account";
 import { MAX_BACKWORK_UPLOAD_BYTES } from "@repo/validation";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { BoxesByPage } from "@/lib/backwork-bulk/geometry";
@@ -115,13 +115,50 @@ function releasePrepared(prepared: Prepared) {
 }
 
 /**
- * The signed-in account right now: the one the API client's token is for.
- * Read through `readSession`, which bounds a session read stuck behind a
- * sign-in refresh the network never answers.
+ * The check before each step of a batch's upload: refuses once the active
+ * chapter is no longer the batch's, the signed-in account is no longer its
+ * own, or (`ended`) the batch has stopped. The account is read live, so a
+ * sign-in in another tab stops the next request even before the batch ends.
  */
-async function liveUserId(): Promise<string | null> {
-  const { data } = await readSession(createSupabaseBrowserClient());
-  return data.session?.user?.id ?? null;
+export function batchGuard(
+  userId: string,
+  chapterId: string,
+  ended: () => boolean = () => false,
+): () => Promise<void> {
+  return liveAccountGuard({
+    userId,
+    chapterId,
+    ended,
+    message: "You switched chapters or accounts, so this one wasn't uploaded.",
+  });
+}
+
+/**
+ * Backwork's files that aren't PDFs (#7835), each held from the moment it is
+ * picked until its draft is saved or it fails: counted with the batches'
+ * unsaved documents, so a chapter switch, sign-out or a closing tab asks
+ * first, as it does for a PDF.
+ */
+const heldOtherFiles = new Set<string>();
+let otherGuarding = false;
+const warnOther = (event: BeforeUnloadEvent) => event.preventDefault();
+
+/** Holds one such file; the answer lets it go. */
+export function holdOtherFile(id: string): () => void {
+  heldOtherFiles.add(id);
+  syncOtherGuard();
+  return () => {
+    heldOtherFiles.delete(id);
+    syncOtherGuard();
+  };
+}
+
+function syncOtherGuard() {
+  const on = heldOtherFiles.size > 0;
+  if (on === otherGuarding || typeof window === "undefined") return;
+  otherGuarding = on;
+  if (on) window.addEventListener("beforeunload", warnOther);
+  else window.removeEventListener("beforeunload", warnOther);
 }
 
 /**
@@ -227,13 +264,7 @@ function createSession(userId: string, chapterId: string): BulkSession {
       // is no longer the active one, nor under any account but its own.
       // The account is read live, so a sign-in elsewhere stops the next
       // request even before the batch is ended.
-      const assertChapter = async () => {
-        const stale = () =>
-          ended || useChapterStore.getState().activeChapterId !== chapterId;
-        if (stale() || (await liveUserId()) !== userId || stale()) {
-          throw new MemberFacingError("You switched chapters or accounts, so this one wasn't uploaded.");
-        }
-      };
+      const assertChapter = batchGuard(userId, chapterId, () => ended);
       const { flattenPdf } = await loadPdfModule();
       await finishUpload(job, {
         assertChapter,
@@ -383,7 +414,7 @@ export function endBulkSessions({ except }: { except?: string | null } = {}): vo
 
 /** Documents in this tab's batches that aren't uploaded yet. */
 function unsavedBulkUploads(): number {
-  let count = 0;
+  let count = heldOtherFiles.size;
   for (const session of sessions.values()) count += session.queue.unsaved();
   return count;
 }

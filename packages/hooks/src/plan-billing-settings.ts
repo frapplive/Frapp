@@ -27,7 +27,11 @@ import {
   useTransitionInvoiceStatus,
 } from "./use-invoices";
 import { useMembers } from "./use-members";
-import { useCurrentUser, useMyPermissions } from "./use-user";
+import {
+  currentUserIdOf,
+  useCurrentUser,
+  useMyPermissions,
+} from "./use-user";
 
 /**
  * Settings › Chapter › Plan and billing in the new Frapp (3F10, #7452), the
@@ -129,16 +133,10 @@ export const INVOICE_LIST_WORDS = {
   noMatches: "No invoices match these filters.",
   clearFilters: "Clear filters",
   due: (day: string) => `Due ${day}`,
-  send: "Send",
-  markPaid: "Mark paid",
-  void: "Void",
   updated: "Invoice updated",
   updatedLine: (title: string, next: string) => `${title} → ${next}.`,
   updateFailed: "Couldn't update invoice",
   updateFailedFallback: "The status didn't change. Try again in a moment.",
-  /** Create, Pay and Export stay on today's page for now. */
-  more: "Create, pay or export invoices",
-  moreMeta: "On today's billing page",
 } as const;
 
 /** The plan the chapter is on: Pro only while it holds the subscription. */
@@ -620,6 +618,7 @@ export function useBillingInvoices() {
   const overdueRead = useOverdueInvoices();
   const members = useMembers({ enabled: canManage });
   const transition = useTransitionInvoiceStatus();
+  const me = useCurrentUser();
 
   const invoices = asList<BillingInvoice>(invoicesRead.data);
   const overdue = asList<{ id: string }>(overdueRead.data);
@@ -643,8 +642,14 @@ export function useBillingInvoices() {
 
   return {
     canManage,
-    status: invoicesRead.isSuccess
-      ? ("ready" as const)
+    /** The viewer, whose own open invoices they can pay. */
+    viewerId: currentUserIdOf(me.data),
+    // Rows wait for the viewer too, so their own open invoice never draws
+    // without Pay and then gains it (today's list waited the same way). A
+    // failed read of the viewer still draws the list, without Pay.
+    status:
+      invoicesRead.isSuccess && !me.isPending
+        ? ("ready" as const)
       : invoicesRead.isError
         ? ("error" as const)
         : ("loading" as const),

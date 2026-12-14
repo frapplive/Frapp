@@ -17,7 +17,6 @@ import {
   useInvalidateDocuments,
   useRequestDocumentUploadUrls,
 } from "@repo/hooks";
-import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   readKeptPanel,
   useKeptDraftKeys,
@@ -77,7 +76,7 @@ import { LEFT_OUT_LABEL } from "@/lib/documents/folder-import";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { liveAccountGuard } from "@/lib/auth/live-account";
 import { cn } from "@/lib/utils";
 
 const NONE = "__none__";
@@ -149,6 +148,7 @@ export function FolderImportPanel({
   );
   function start(collected: CollectedFiles) {
     const startedIn = live.current.chapterId;
+    const startedBy = userId;
     // Read now, not from this render: two drops in quick succession join
     // one import rather than the second replacing the first.
     const next =
@@ -171,19 +171,14 @@ export function FolderImportPanel({
             .results,
         // Nothing files once the chapter or the signed-in account has
         // changed since the import began, as backwork's bulk upload.
-        assertChapter: async () => {
-          const stale = () =>
-            useChapterStore.getState().activeChapterId !== startedIn;
-          if (stale() || (await liveUserId()) !== startedBy || stale()) {
-            throw new MemberFacingError(
-              "You switched chapters or accounts, so this one wasn't imported.",
-            );
-          }
-        },
+        assertChapter: liveAccountGuard({
+          userId: startedBy,
+          chapterId: startedIn,
+          message: "You switched chapters or accounts, so this one wasn't imported.",
+        }),
         onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
         onSettled: invalidate,
       });
-    const startedBy = userId;
     next.add(collected.files, context, collected.unreadable ?? 0);
     setFolderImport(startedIn, next);
   }
@@ -311,11 +306,6 @@ export function FolderImportPanel({
   );
 }
 
-/** The signed-in account right now: the one the API client's token is for. */
-async function liveUserId(): Promise<string | null> {
-  const { data } = await createSupabaseBrowserClient().auth.getSession();
-  return data.session?.user?.id ?? null;
-}
 
 const noSubscribe = () => () => undefined;
 const EMPTY_VIEW: ImportView = {

@@ -10,6 +10,7 @@ import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
+import { settingMark } from "@repo/hooks/settings-search";
 
 /**
  * One width for every set's drawing, so the three names start on one edge
@@ -72,7 +73,10 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
 export function AppearanceSettings() {
   const [shape, setShape] = useShape();
   return (
-    <section className="fr:flex fr:flex-col fr:gap-1">
+    <section
+      {...settingMark("corners-and-spacing")}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
       <SectionHeader title={SHAPE_WORDS.title} />
       <RadioGroup
         label={SHAPE_WORDS.title}

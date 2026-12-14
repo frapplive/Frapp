@@ -20,6 +20,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock("./points-tools", () => ({
   PointsLedgerRow: () => null,
   ServiceHistoryRow: () => null,
+  ServiceReviewRow: () => null,
   StudyZonesRow: () => null,
 }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));

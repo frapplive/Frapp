@@ -11,7 +11,7 @@ import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
 import type { TaskRowModel } from "@repo/hooks/task-page";
 import { AI_SUGGESTION_COPY, TASK_SERIES_SCOPE_COPY } from "@repo/validation";
-import { EditTaskPane, SuggestionTaskPane } from "./task-form";
+import { EditTaskPane, NewTaskPane, SuggestionTaskPane } from "./task-form";
 
 /**
  * A task's Edit (R15Calendar, #7008): only what changed is sent, and on the
@@ -21,6 +21,10 @@ import { EditTaskPane, SuggestionTaskPane } from "./task-form";
 const state = vi.hoisted(() => ({
   updateTask: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
   accept: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
+  createTask: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
+  createOpenTask: vi.fn<(args: unknown) => Promise<void>>(
+    async () => undefined,
+  ),
 }));
 
 // The chapter's word for points (#7551): "points" unless a test sets its own.
@@ -39,6 +43,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: { permissions: ["tasks:manage", "members:view"] },
   }),
   useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+  useCreateTask: () => ({ mutateAsync: state.createTask }),
+  useCreateOpenTask: () => ({ mutateAsync: state.createOpenTask }),
+  useActiveChapterId: () => "ch1",
   useAcceptAiSuggestion: () => ({
     mutateAsync: state.accept,
     isPending: false,
@@ -48,6 +55,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/use-who-directory", () => ({
+  useWhoDirectory: () => ({ followers: [] }),
 }));
 vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
@@ -98,6 +108,8 @@ beforeEach(() => {
   state.updateTask.mockClear();
   pointWords.current = { point: "point", points: "points" };
   state.accept.mockClear();
+  state.createTask.mockClear();
+  state.createOpenTask.mockClear();
 });
 afterEach(cleanup);
 
@@ -149,7 +161,9 @@ describe("the chapter's word for points (#7551)", () => {
     const field = screen.getByRole("textbox", { name: "Merits" });
     expect(screen.queryByRole("textbox", { name: "Points" })).toBeNull();
     await user.type(field, "lots");
-    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.save }),
+    );
     expect(
       await screen.findByText(/^Merits must be a whole number/),
     ).toBeDefined();
@@ -211,5 +225,80 @@ describe("Change before creating on Everyone invited (#7533)", () => {
       screen.getByRole("button", { name: AI_SUGGESTION_COPY.accept }),
     );
     expect(state.accept).not.toHaveBeenCalled();
+  });
+});
+
+describe("New task's Steps, From and Up for grabs (#7897)", () => {
+  function ahead(days: number): string {
+    const at = new Date();
+    at.setDate(at.getDate() + days);
+    return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
+  }
+  const seed = () => ({
+    taskId: "t9",
+    seed: {
+      title: "Sweep the porch",
+      description: null,
+      assigneeIds: ["u2"],
+      due: ahead(3),
+      steps: ["Front"],
+      fixedDeadline: true,
+    },
+  });
+
+  it("opens a Duplicate filled in, and gives it with its steps and deadline", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    expect(screen.getByText("Front")).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(state.createTask).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: "Sweep the porch",
+          assignee_id: "u2",
+          subtasks: ["Front"],
+          fixed_deadline: true,
+        }),
+      ),
+    );
+    expect(state.createOpenTask).not.toHaveBeenCalled();
+  });
+
+  it("puts it up for grabs among the people picked, leaving out what it hides", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskPane duplicate={seed()} onClose={vi.fn()} />);
+    await user.click(
+      screen.getByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
+    );
+    expect(
+      screen.queryByRole("switch", { name: TASK_FORM_LABELS.fixedDeadline }),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.give }),
+    );
+    await waitFor(() =>
+      expect(state.createOpenTask).toHaveBeenCalledWith({
+        title: "Sweep the porch",
+        due_date: ahead(3),
+        subtasks: ["Front"],
+        user_ids: ["u2"],
+      }),
+    );
+    expect(state.createTask).not.toHaveBeenCalled();
+  });
+
+  it("offers no Up for grabs from a conversation, which posts a card", () => {
+    render(
+      <NewTaskPane
+        chat={{ channelId: "c1", post: vi.fn() }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      screen.queryByRole("switch", { name: TASK_FORM_LABELS.upForGrabs }),
+    ).toBeNull();
+    expect(screen.getByText(TASK_FORM_LABELS.steps)).toBeTruthy();
   });
 });

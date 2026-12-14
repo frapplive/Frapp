@@ -37,7 +37,7 @@ import { can, moreLabel } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
-import { ContextMenu, type MenuEntry } from "../ui/menu";
+import type { MenuEntry } from "../ui/menu";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group, Row } from "../ui/row";
@@ -269,32 +269,27 @@ function ServiceRow({
   const actions = useEntryActions(entry);
   const symbol = serviceSymbol(entry.status);
   const title = serviceEntryTitle(entry);
-  const row = (
-    <Row
-      title={title}
-      meta={serviceEntryMeta(entry)}
-      onOpen={() => onOpen(entry)}
-      trailing={
-        <StatusSymbol
-          status={symbol.status}
-          word={symbol.word}
-          detail={serviceSymbolDetail(
-            entry,
-            entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null,
-          )}
-        />
-      }
-    />
-  );
   return (
     <>
-      {actions.entries.length > 0 ? (
-        <ContextMenu entries={actions.entries} label={moreLabel(title)}>
-          <div>{row}</div>
-        </ContextMenu>
-      ) : (
-        row
-      )}
+      {/* The row's own menu (right click), so it stays its group's child
+          and keeps its separator (#7919). */}
+      <Row
+        title={title}
+        meta={serviceEntryMeta(entry)}
+        onOpen={() => onOpen(entry)}
+        menu={actions.entries.length > 0 ? actions.entries : undefined}
+        menuLabel={moreLabel(title)}
+        trailing={
+          <StatusSymbol
+            status={symbol.status}
+            word={symbol.word}
+            detail={serviceSymbolDetail(
+              entry,
+              entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null,
+            )}
+          />
+        }
+      />
       {actions.dialog}
     </>
   );

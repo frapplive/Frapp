@@ -54,7 +54,7 @@ import {
   type TieredRole,
 } from "@repo/hooks/role-tiers";
 import { useRolesData } from "@/components/roles/use-roles-data";
-import { useStepRole } from "@/components/roles/use-step-role";
+import { useStepRole } from "@repo/hooks/roles-page";
 
 /** Where a role is created or moved to: a tier's id, or outside the tiers. */
 type Placement = string | null;

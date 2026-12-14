@@ -643,7 +643,7 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 in Messages' header and the plus's Message tile, #6720 added Appearance
 (`/x/appearance`, since 3F10 a page of Settings at `/x/settings-page?page=appearance`, and the route
 gone), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
-attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too, and a Find a time's Schedule as `/x/event-new?schedule=<key>`, #7590, and an event's Duplicate as `/x/event-new?duplicate=<id>`, #7897), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
+attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too, and a Find a time's Schedule as `/x/event-new?schedule=<key>`, #7590, and an event's Duplicate as `/x/event-new?duplicate=<id>`, a task's as `/x/task-new?duplicate=<id>`, #7897), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
 Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
 (`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
@@ -743,7 +743,7 @@ Known limits until Stage 1:
   attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and
   `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows), and `posting` since #7713 (an
   open task up for grabs, its row picked out on Whole chapter), and `duplicate` since #7897 (an
-  event's Duplicate, New event filled in from it). Since #7713 a parameter whose job
+  event's Duplicate beside `new=1`, New event filled in from it, or a task's beside `new=task`). Since #7713 a parameter whose job
   another page does is sent there with the switch on (`MOVED_ADDRESS_PARAMS`): today's hour grid
   (`/events?hours=<day>`) opens that day (`day`), Google Calendar's sign-in return (`gcal`,
   `gcal_code`, `gcal_state`) goes to Linked apps, which spends the code, and the points ledger on one
@@ -766,7 +766,7 @@ Known limits until Stage 1:
   `/meetings?new=1` also reaches) opens Resources' New minutes pane since #7713. Today's
   `/backwork?panel=` goes to the panel's new home with the switch on since #7713 (`BACKWORK_PANELS`):
   the clean-up list to the Backwork view's own (`/documents?view=backwork&panel=cleanup`), and the
-  single-file Upload to `/backwork/upload`, which takes PDFs only until #7835. On the phone an
+  single-file Upload to `/backwork/upload`, which takes any file the sheet took since #7835. On the phone an
   arrival from outside at today's `documents` (with `type=minutes` or none) or `minutes` route hands
   off to the new Resources the way Calendar's routes do (`documentsHandoff` in
   `apps/mobile/lib/links/link-arrival.ts`).
@@ -868,7 +868,7 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
    `apps/web/frapp/flip-map.ts` and `apps/mobile/frapp/flip-map.ts` (#7698), which this PR reads;
    their specs walk every route there, and the PR can't land while either map's `STILL_BUILDING`
    lists a route or its `STILL_OWED` an address today's page still answers, or a job its new page
-   lacks (`lacks`, such as a non-PDF backwork upload, #7835). The web map's `by` rules
+   lacks (`lacks`, such as managing a posting, #7840). The web map's `by` rules
    are the finer redirects `preview.js` holds behind the switch today, which step 3 deletes. The
    maps don't cover the auth, onboarding and public routes (web `(auth)` other than `/check-in`,
    `(public)` and `/dashboard`, the phone's `(auth)`), which Stage 4 (#6459) and `PUBLIC_ROUTES` own.

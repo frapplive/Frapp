@@ -137,6 +137,7 @@ function ChatTools() {
       {manages ? (
         <Row
           size="base"
+          setting="channels"
           title={CHAPTER_CHAT_WORDS.channels}
           meta={
             tree.loaded
@@ -169,6 +170,7 @@ function ChatTools() {
       {manages ? (
         <Row
           size="base"
+          setting="discord-import"
           title={CHAPTER_CHAT_WORDS.discordImport}
           trailing={<AboutMark word={CHAPTER_CHAT_WORDS.onWeb} mark="web" />}
         />
@@ -440,6 +442,7 @@ function BirthdayPosts() {
         <Group>
           <Row
             size="base"
+            setting="birthday-posts"
             title={BIRTHDAY_POSTS_COPY.label}
             meta={value ?? undefined}
             trailing={opens}

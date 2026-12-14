@@ -1,0 +1,132 @@
+"use client";
+
+import { useState } from "react";
+import type { EventEditScope } from "@repo/validation";
+import { errorCopy } from "./error-copy";
+import {
+  EVENT_MENU_WORDS,
+  eventDeleteAsksWhich,
+  eventMenuEntries,
+  eventMenuKeys,
+  type EventMenuGrants,
+  type EventMenuKey,
+} from "./event-menu";
+
+/** What the menu needs of an event: its page's read or a Calendar row's. */
+export interface EventMenuEvent {
+  id: string;
+  name: string;
+  start_time: string;
+  parent_event_id?: string | null;
+  recurrence_rule?: string | null;
+}
+
+/** The series question's words, as `SeriesQuestion` takes them. */
+export const EVENT_DELETE_SERIES_WORDS = {
+  title: EVENT_MENU_WORDS.deleteSeriesTitle,
+  thisOne: EVENT_MENU_WORDS.deleteThis,
+  upcoming: EVENT_MENU_WORDS.deleteUpcoming,
+  upcomingNote: "",
+} as const;
+
+/**
+ * An event's ⋯ as both apps hold it (#7897): the viewer's rows by
+ * `eventMenuKeys`, each made by the app's `make` with its symbol, Edit,
+ * Duplicate and Copy link handed to the app's `moves`, and Delete asked
+ * first, a repeating event not yet begun which events
+ * (`eventDeleteAsksWhich`). Web (`apps/web/frapp/events/event-menu.tsx`)
+ * and the phone (`apps/mobile/frapp/events/event-menu.tsx`) draw the
+ * question; `remove` is the app's own `useDeleteEvent`, which its specs mock.
+ */
+export function useEventMenuModel<E>({
+  grants,
+  held,
+  make,
+  moves,
+  remove,
+  tell,
+  onDeleted,
+}: {
+  grants: EventMenuGrants;
+  /** A paid write is on hold: Edit and Duplicate are greyed. */
+  held: boolean;
+  make: (
+    key: EventMenuKey,
+    row: {
+      label: string;
+      danger: boolean;
+      disabled: boolean;
+      onSelect: () => void;
+    },
+  ) => E;
+  moves: Record<"edit" | "duplicate" | "copyLink", (id: string) => void>;
+  remove: {
+    isPending: boolean;
+    mutate: (
+      target: { id: string; scope: EventEditScope },
+      handlers: { onSuccess: () => void; onError: (error: unknown) => void },
+    ) => void;
+  };
+  tell: (line: string) => void;
+  onDeleted?: (eventId: string) => void;
+}) {
+  const [deleting, setDeleting] = useState<{
+    event: EventMenuEvent;
+    series: boolean;
+  } | null>(null);
+
+  const entryFor = (key: EventMenuKey, event: EventMenuEvent): E =>
+    make(key, {
+      label: EVENT_MENU_WORDS[key],
+      danger: key === "delete",
+      disabled: held && (key === "edit" || key === "duplicate"),
+      onSelect: () =>
+        key === "delete"
+          ? setDeleting({
+              event,
+              series: eventDeleteAsksWhich(event, new Date()),
+            })
+          : moves[key](event.id),
+    });
+
+  return {
+    entriesFor: (
+      event: EventMenuEvent,
+      options: {
+        /** Leave Edit out where the header draws it as a button. */
+        withEdit?: boolean;
+        /** The page's own rows (its minutes'), before the line. */
+        extra?: readonly E[];
+        /** The page's own rare rows (Delete minutes), after the line. */
+        last?: readonly E[];
+      } = {},
+    ) =>
+      eventMenuEntries(
+        eventMenuKeys(grants, { withEdit: options.withEdit }),
+        (key) => entryFor(key, event),
+        options.extra,
+        options.last,
+      ),
+    /** The event Delete is asking about, and whether it asks which ones. */
+    deleting,
+    close: () => setDeleting(null),
+    pending: remove.isPending,
+    /** Delete the asked event, this one or all upcoming. */
+    run: (scope: EventEditScope) => {
+      const event = deleting?.event;
+      if (!event) return;
+      remove.mutate(
+        { id: event.id, scope },
+        {
+          onSuccess: () => {
+            setDeleting(null);
+            tell(EVENT_MENU_WORDS.deleted(event.name));
+            onDeleted?.(event.id);
+          },
+          onError: (error) =>
+            tell(`${EVENT_MENU_WORDS.deleteFailed} ${errorCopy(error)}`),
+        },
+      );
+    },
+  };
+}

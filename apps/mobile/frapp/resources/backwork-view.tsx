@@ -222,6 +222,7 @@ function BackworkList({
               onOpen={() => menu.share(row)}
               menu={menu.entries(row)}
               menuAs="sheet"
+              more
             />
           );
         })}

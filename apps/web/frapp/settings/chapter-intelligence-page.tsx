@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { errorCopy, useAskStatus, useSetAskDiagnostics } from "@repo/hooks";
+import { settingMark } from "@repo/hooks/settings-search";
 import {
   CHAPTER_INTELLIGENCE_WORDS as WORDS,
   useChapterIntelligenceSettings,
@@ -75,6 +76,7 @@ export function ChapterIntelligencePage() {
     <div className="fr:flex fr:flex-col fr:gap-6">
       <section
         id="settings-chapter-intelligence"
+        {...settingMark("chapter-ai")}
         className="fr:flex fr:flex-col fr:gap-1"
       >
         {diagnosticsOffered ? (

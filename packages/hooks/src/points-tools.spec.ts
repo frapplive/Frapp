@@ -29,6 +29,9 @@ import {
   zoneDraftHint,
   zoneRadiusFeet,
   zoneRadiusFromFeet,
+  cardOffersReview,
+  ledgerExportRows,
+  pendingEntries,
 } from "./points-tools";
 
 const POINTS = { point: "point", points: "points" };
@@ -411,5 +414,94 @@ describe("the study zone map editor", () => {
     expect(zoneRadiusFromFeet("328")).toBe(100);
     expect(zoneRadiusFromFeet("1")).toBe(25);
     expect(zoneRadiusFromFeet("")).toBeNull();
+  });
+});
+
+describe("Waiting for review's model (#7897 row 12)", () => {
+  const rows = [
+    {
+      id: "a",
+      user_id: "u1",
+      date: "2026-11-20",
+      status: "PENDING",
+      duration_minutes: 60,
+    },
+    {
+      id: "b",
+      user_id: "u2",
+      date: "2026-11-10",
+      status: "PENDING",
+      duration_minutes: 30,
+    },
+    {
+      id: "c",
+      user_id: "me",
+      date: "2026-11-01",
+      status: "PENDING",
+      duration_minutes: 30,
+    },
+    {
+      id: "d",
+      user_id: "u1",
+      date: "2026-11-02",
+      status: "APPROVED",
+      duration_minutes: 30,
+    },
+  ];
+
+  it("keeps only someone else's waiting entries, the longest waiting first", () => {
+    expect(pendingEntries(rows, "me").map((entry) => entry.id)).toEqual([
+      "b",
+      "a",
+    ]);
+  });
+
+  it("offers Review on a chat card only to an approver, on someone else's waiting entry", () => {
+    const approver = ["service:approve"];
+    expect(cardOffersReview("PENDING", "u1", "me", approver)).toBe(true);
+    expect(cardOffersReview("PENDING", "me", "me", approver)).toBe(false);
+    expect(cardOffersReview("APPROVED", "u1", "me", approver)).toBe(false);
+    expect(cardOffersReview("PENDING", "u1", "me", ["service:log"])).toBe(
+      false,
+    );
+  });
+});
+
+describe("ledgerExportRows (#7897 row 13)", () => {
+  it("writes today's columns, a gone member by id and Time as sent", () => {
+    expect(
+      ledgerExportRows(
+        [
+          {
+            id: "t1",
+            user_id: "u1",
+            amount: -5,
+            category: "FINE",
+            description: "Missed chapter",
+            metadata: { flagged: true },
+            created_at: "2026-11-30T21:12:00.000Z",
+          },
+          { id: "t2", user_id: "gone", amount: 10, category: "MANUAL" },
+        ],
+        (id) => (id === "u1" ? "Alex Rivera" : null),
+      ),
+    ).toEqual([
+      {
+        Member: "Alex Rivera",
+        Amount: "-5",
+        Category: "Fine",
+        Reason: "Missed chapter",
+        Flagged: "Yes",
+        Time: "2026-11-30T21:12:00.000Z",
+      },
+      {
+        Member: "gone",
+        Amount: "10",
+        Category: expect.any(String),
+        Reason: "",
+        Flagged: "",
+        Time: "",
+      },
+    ]);
   });
 });
