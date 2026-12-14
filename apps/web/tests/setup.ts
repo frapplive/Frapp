@@ -9,8 +9,9 @@ afterEach(() => {
 });
 
 // Radix UI primitives (Dialog, Switch, Select) and cmdk rely on a handful of
-// DOM APIs that jsdom does not implement. Stub them (only when missing) so
-// component tests can render these primitives without throwing.
+// DOM APIs that jsdom does not implement. Stub them (only when missing,
+// except matchMedia below) so component tests can render these primitives
+// without throwing.
 if (typeof window !== "undefined") {
   if (typeof window.ResizeObserver === "undefined") {
     class ResizeObserverStub {

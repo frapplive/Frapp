@@ -100,7 +100,9 @@ export const SENTRY_CLI_UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
  * 3.8.0 shows it opens dist files read-only and writes only a bundle under
  * the system temp dir. v4's upload injects any debug ID it finds missing
  * unless told not to, so it runs with `--no-rewrite` (see
- * `planSentrySourcemapUpload`); its file access was not traced.
+ * `planSentrySourcemapUpload`). strace of 4.8.0's upload with it, up to its
+ * network call (against a closed port), shows one process opening dist
+ * read-only; the chunk upload itself was not traced.
  *
  * A sibling, never inside `distDir`: inject would rewrite a snapshot there,
  * and the runner stage copies `apps/api/dist/` wholesale. From `apps/api/`

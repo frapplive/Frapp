@@ -276,7 +276,8 @@ describe("shipped options", () => {
 
   it("runs the native SDK versions whose breadcrumbs were last read (#3342)", () => {
     // The two options above, and the list of what the native SDKs still
-    // record, come from reading these exact versions' breadcrumb sources, and
+    // record, come from reading these exact versions' breadcrumb sources
+    // (sentry-cocoa 9.37.0 from its release notes only, until #7893), and
     // the React Native bridge's own native code at this exact version. Any
     // `@sentry/react-native` bump can add a crumb no JS hook sees, or stop
     // passing those options to native init, so even a patch fails here. When
