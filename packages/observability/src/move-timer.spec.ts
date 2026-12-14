@@ -103,6 +103,27 @@ describe("createMoveTimer (#7604)", () => {
   });
 });
 
+describe("page fetches read from the app's record", () => {
+  it("counts only those that started before the page answered", () => {
+    let clock = 0;
+    const moves: MoveRecord[] = [];
+    const starts = [5, 30, 90];
+    const t = createMoveTimer({
+      now: () => clock,
+      onMove: (m) => moves.push(m),
+      pageRequestsDuring: (start, end) =>
+        starts.filter((at) => at >= start && at < end).length,
+    });
+    clock = 10;
+    t.press();
+    clock = 60;
+    t.responded();
+    clock = 120;
+    t.content("events", { seenBefore: false });
+    expect(moves[0]?.pageRequests).toBe(1);
+  });
+});
+
 describe("moveSpanAttributes", () => {
   it("carries the move and nothing about a member", () => {
     expect(

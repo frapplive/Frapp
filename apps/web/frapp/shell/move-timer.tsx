@@ -4,17 +4,6 @@ import { useEffect } from "react";
 import { setApiReadListener } from "@repo/api-sdk";
 import { webMoveTimer } from "../ui/content-ready";
 
-/** A page fetch: a document, or a server component payload (`?_rsc=`). */
-export function isPageRequest(entry: PerformanceEntry): boolean {
-  if (entry.entryType === "navigation") return true;
-  if (entry.entryType !== "resource") return false;
-  try {
-    return new URL(entry.name).searchParams.has("_rsc");
-  } catch {
-    return false;
-  }
-}
-
 /** Keys that can move: Enter and Space on a control, or a shortcut. */
 export function isMovingKey(event: KeyboardEvent): boolean {
   return (
@@ -31,8 +20,9 @@ export function isMovingKey(event: KeyboardEvent): boolean {
  * once in the new shell. Presses and moving keys are watched in the capture
  * phase and never stopped, and so are Back and Forward. The page's first
  * change after one (a node added or removed anywhere: the new page, a
- * skeleton, a pane) is the frame that answered it. Page fetches and API
- * reads are counted into the open move.
+ * skeleton, a pane) is the frame that answered it. API reads are counted
+ * into the open move; page fetches are read from the browser's record when
+ * it ends (`ui/content-ready.ts`).
  */
 export function MoveTimerHost() {
   useEffect(() => {
@@ -54,25 +44,15 @@ export function MoveTimerHost() {
     document.addEventListener("pointerdown", pressed, { capture: true });
     document.addEventListener("keydown", keyed, { capture: true });
     window.addEventListener("popstate", pressed);
-    let pages: PerformanceObserver | null = null;
-    if (typeof PerformanceObserver !== "undefined") {
-      pages = new PerformanceObserver((list) => {
-        for (const entry of list.getEntries())
-          if (isPageRequest(entry)) webMoveTimer.pageRequest();
-      });
-      try {
-        pages.observe({ entryTypes: ["resource", "navigation"] });
-      } catch {
-        pages = null;
-      }
-    }
+    // The browser keeps 250 fetches by default; a long session in one tab
+    // would fill it, and a move's page fetches would go unrecorded.
+    performance.setResourceTimingBufferSize?.(2000);
     const offReads = setApiReadListener(() => webMoveTimer.apiRead());
     return () => {
       changes.disconnect();
       document.removeEventListener("pointerdown", pressed, { capture: true });
       document.removeEventListener("keydown", keyed, { capture: true });
       window.removeEventListener("popstate", pressed);
-      pages?.disconnect();
       offReads();
     };
   }, []);

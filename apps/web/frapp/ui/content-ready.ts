@@ -52,8 +52,35 @@ function send(move: MoveRecord): void {
   span.end(end);
 }
 
+/** A server component payload (`?_rsc=`): a page the server was asked for. */
+export function isPageFetch(entry: PerformanceEntry): boolean {
+  try {
+    return new URL(entry.name).searchParams.has("_rsc");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The page fetches a move waited on, from the browser's own record. A
+ * document load needs no count: it starts the page, and this timer, over.
+ */
+function pageRequestsDuring(start: number, end: number): number {
+  if (typeof performance === "undefined") return 0;
+  return performance
+    .getEntriesByType("resource")
+    .filter(
+      (entry) =>
+        entry.startTime >= start && entry.startTime < end && isPageFetch(entry),
+    ).length;
+}
+
 /** The one timer the new web look runs. */
-export const webMoveTimer = createMoveTimer({ now, onMove: send });
+export const webMoveTimer = createMoveTimer({
+  now,
+  onMove: send,
+  pageRequestsDuring,
+});
 
 const gate = createContentGate(webMoveTimer, (run) =>
   typeof requestAnimationFrame === "undefined"

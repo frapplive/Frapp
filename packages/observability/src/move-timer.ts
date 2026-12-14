@@ -48,6 +48,14 @@ export interface MoveTimerOptions {
   onMove: (move: MoveRecord) => void;
   /** Defaults to {@link MOVE_ABANDON_MS}. */
   abandonAfterMs?: number;
+  /**
+   * The page fetches the move waited on, read from the app's own record
+   * when the move ends: those that started between the press and the frame
+   * that answered it (or the content, when none was seen). A fetch that
+   * starts after the page answered is the new page reading ahead, which no
+   * one waited on. Without it, `pageRequest()` calls are counted.
+   */
+  pageRequestsDuring?: (start: number, end: number) => number;
 }
 
 /** The timer an app drives. */
@@ -125,6 +133,9 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
       // the press hasn't opened anything yet.
       if (screen === open.from && open.respondedAt === null) return;
       const at = options.now();
+      const pageRequests = options.pageRequestsDuring
+        ? options.pageRequestsDuring(open.pressedAt, open.respondedAt ?? at)
+        : open.pageRequests;
       move = null;
       current = screen;
       options.onMove({
@@ -134,7 +145,7 @@ export function createMoveTimer(options: MoveTimerOptions): MoveTimer {
           open.respondedAt === null ? null : open.respondedAt - open.pressedAt,
         contentMs: at - open.pressedAt,
         seenBefore,
-        pageRequests: open.pageRequests,
+        pageRequests,
         apiReads: open.apiReads,
       });
     },
