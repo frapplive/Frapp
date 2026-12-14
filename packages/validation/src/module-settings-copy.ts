@@ -281,6 +281,8 @@ export const RUSH_SETTINGS_COPY = {
     failed: "Couldn't save how long bids last",
   },
   daysSuffix: "days",
+  /** The unit beside a count of exactly 1. */
+  daySuffix: "day",
   daysRange: (min: number, max: number) => `Pick from ${min} to ${max} days.`,
   joining: {
     heading: "Joining",

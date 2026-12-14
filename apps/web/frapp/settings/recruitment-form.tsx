@@ -378,7 +378,7 @@ function QuestionStep({
       />
       <Field label={WORDS.questionTitle} error={question.problem}>
         {role ? (
-          <LockedValue why={role} className="fr:text-body fr:text-text">
+          <LockedValue why={role} tone="body">
             {draft.title.trim() || LOCKED_WORDS.notSet}
           </LockedValue>
         ) : (

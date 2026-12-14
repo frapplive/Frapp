@@ -86,7 +86,9 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
             label={WORDS.shortName}
             value={settings.branding.short_name ?? ""}
             maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
-            locked={!mark.canManage}
+            // Offline holds it; only the role makes it a fact.
+            disabled={!mark.canManage}
+            locked={!settings.canManage}
             onSave={mark.saveShortName}
           />
           {settings.lettersHidden ? null : (
@@ -98,7 +100,7 @@ export function MarkScreen({ settings }: { settings: ChapterProfileSettings }) {
                     label={WORDS.showLetters}
                     checked={mark.showLetters}
                     disabled={mark.lettersDisabled}
-                    locked={!mark.canManage}
+                    locked={!settings.canManage}
                     onCheckedChange={mark.setLetters}
                   />
                 }

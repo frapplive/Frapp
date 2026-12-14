@@ -138,7 +138,7 @@ function Rules() {
         title={rule.label}
         meta={rule.hint}
         value={String(stored)}
-        unit={WORDS.daysSuffix}
+        unit={stored === 1 ? WORDS.daySuffix : WORDS.daysSuffix}
         min={rule.min}
         max={rule.max}
         required
@@ -172,6 +172,9 @@ function Rules() {
                 }
                 disabled={isOffline || page.saving || !page.roles.isSuccess}
                 locked={locked}
+                unread={
+                  page.roles.isError ? WORDS.joining.rolesFailed : undefined
+                }
                 onPick={(next) => void page.pick("role", next)}
               />
             </Group>
@@ -188,6 +191,9 @@ function Rules() {
                 placeholder={WORDS.signUps.pickContacts}
                 disabled={isOffline || page.saving || !page.roles.isSuccess}
                 locked={locked}
+                unread={
+                  page.roles.isError ? WORDS.joining.rolesFailed : undefined
+                }
                 onPick={(next) => void page.pick("contacts", next)}
               />
               <PickRow
@@ -296,6 +302,7 @@ function PickRow({
   placeholder,
   disabled,
   locked,
+  unread,
   onPick,
 }: {
   title: string;
@@ -306,6 +313,11 @@ function PickRow({
   disabled: boolean;
   /** The viewer's role can't change it: the pick as a fact, with a lock. */
   locked: string | false;
+  /**
+   * Why a locked pick can't be read (its list failed to load), said in
+   * place of "Not set", which would be a false fact.
+   */
+  unread?: string;
   onPick: (value: string) => void;
 }) {
   return (
@@ -316,6 +328,7 @@ function PickRow({
         locked ? (
           <LockedValue why={locked}>
             {options.find((option) => option.value === value)?.label ??
+              unread ??
               LOCKED_WORDS.notSet}
           </LockedValue>
         ) : (

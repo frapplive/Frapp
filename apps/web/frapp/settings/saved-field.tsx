@@ -202,7 +202,8 @@ export function SavedField({
       <Field label={label}>
         <LockedValue
           why={typeof locked === "string" ? locked : null}
-          className={cn("fr:text-body fr:text-text", className)}
+          tone="body"
+          className={className}
         >
           {value.trim() || LOCKED_WORDS.notSet}
         </LockedValue>

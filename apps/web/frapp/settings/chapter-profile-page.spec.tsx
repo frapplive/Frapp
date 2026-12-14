@@ -429,6 +429,19 @@ describe("Chapter profile", () => {
       branding: { show_greek_letters: false },
     });
   });
+
+  it("holds the mark offline for a manager, never as a role's lock", () => {
+    state.offline = true;
+    render(<ChapterProfilePage view="mark" />);
+    expect(field("Short name")).toBeDisabled();
+    expect(
+      screen.getByRole("switch", { name: "Show Greek letters" }),
+    ).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: "Your role can't change this" }),
+    ).toBeNull();
+    state.offline = false;
+  });
 });
 
 /** A council's profile in the new Settings (3H step 3, #7695). */

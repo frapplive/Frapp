@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { LOCKED_WORDS } from "@repo/validation";
 import { cn } from "./cn";
+import { useFieldControl } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
@@ -87,17 +88,32 @@ export function ViewOnly({
 export function LockedValue({
   children,
   why,
+  tone = "muted",
   className,
 }: {
   /** The value in words: "On", "30 days", "Founders". */
   children: ReactNode;
   why?: string | null;
+  /**
+   * `muted` in a row's trailing place; `body` in a field's place, where it
+   * reads as the field's value (the phone's `tone`).
+   */
+  tone?: "muted" | "body";
   className?: string;
 }) {
+  // Inside a `Field`, the label names the fact for a screen reader: the
+  // label element can't point at a value that isn't a control.
+  const field = useFieldControl();
   return (
     <span
+      role={field ? "group" : undefined}
+      aria-labelledby={field ? field.labelId : undefined}
+      data-locked-value=""
       className={cn(
-        "fr:inline-flex fr:min-w-0 fr:items-center fr:gap-1 fr:text-label fr:text-text-muted",
+        "fr:inline-flex fr:min-w-0 fr:items-center fr:gap-1",
+        tone === "body"
+          ? "fr:text-body fr:text-text"
+          : "fr:text-label fr:text-text-muted",
         className,
       )}
     >

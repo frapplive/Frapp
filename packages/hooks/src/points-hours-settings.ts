@@ -89,8 +89,9 @@ export const POINTS_HOURS_WORDS = {
   proofHint: SERVICE_RULES_COPY.proof.hint,
   proofFailed: (on: boolean) =>
     `Couldn't make proof ${on ? "required" : "optional"}. Try again in a moment.`,
-  /** Under a section's rows: logged, and the role's line. */
+  /** Under a section's rows. */
   logged: "Changes are recorded in Logs.",
+  /** The lock's word on each row a role can't change, never a line here. */
   cantChange: LOCKED_WORDS.why,
   rulesFailed: "Couldn't load the rules.",
   /** Goal. */
