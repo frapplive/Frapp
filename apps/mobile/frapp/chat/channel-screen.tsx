@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
 import { useIsFocused, useRouter } from "expo-router";
 import {
   NavigationContext,
@@ -43,6 +43,7 @@ import {
   useMyPermissions,
   useViewerUserId,
   useComposerSendLater,
+  useImportantMessages,
 } from "@repo/hooks";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
@@ -129,6 +130,7 @@ import {
   useScreenChannel,
   Waiting,
 } from "./screen-channel";
+import { ImportantLine } from "./important-line";
 import { JumpLine, Timeline } from "./timeline";
 
 /** A new message's words that the outbox refused (as `send`'s own line). */
@@ -791,6 +793,22 @@ function Conversation({
   });
   useJumpRequests(channel.id, jumping.jumpTo, focused);
 
+  // Today's "1 important message" (#4186), over the top of the messages
+  // (#7871): rows count as seen only while this screen is in front and the
+  // app is open, as today's thread rules.
+  const focusedRef = useRef(focused);
+  useEffect(() => {
+    focusedRef.current = focused;
+  }, [focused]);
+  const important = useImportantMessages(
+    chat.unavailable ? null : channel.id,
+    chat.messages,
+    {
+      isOnScreen: () =>
+        focusedRef.current && AppState.currentState === "active",
+    },
+  );
+
   // A loaded window whose every message was deleted draws no rows, so no
   // list is there to reach its end and ask for older ones: ask here, page by
   // page, until a message to draw arrives or the history runs out, as
@@ -941,6 +959,7 @@ function Conversation({
               jumping={jumping.active}
               resume={resume}
               movedIn={movedIn}
+              onVisibleMessages={important.reportVisible}
             />
           </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
@@ -1011,6 +1030,15 @@ function Conversation({
           </ChannelAskStage>
         </OverBackgroundContext.Provider>
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
+        <ImportantLine
+          strip={important}
+          hidden={jumping.notice !== null}
+          nameFor={nameFor}
+          onJump={(messageId) => {
+            important.markSeen([messageId]);
+            jumping.jumpTo(messageId);
+          }}
+        />
       </ConversationStage>
       {messageActions.node}
       {reactors.sheet}

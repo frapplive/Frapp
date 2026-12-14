@@ -110,6 +110,7 @@ export function Timeline({
   jumping = false,
   resume = false,
   movedIn,
+  onVisibleMessages,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -156,6 +157,12 @@ export function Timeline({
    * (Cutover 4.2, #6560).
    */
   movedIn?: readonly MovedIn[];
+  /**
+   * The messages at least half on screen now, each time that changes: the
+   * Important strip marks the flagged ones seen as they scroll by (#7871,
+   * `useImportantMessages().reportVisible`), as web's timeline does.
+   */
+  onVisibleMessages?: (ids: string[]) => void;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -220,6 +227,11 @@ export function Timeline({
     jumpTo: placeAtTop,
   });
   const placeViewableRef = useRef(place.onViewable);
+  // Read by the viewability callback, which FlatList keeps from mount.
+  const visibleRef = useRef(onVisibleMessages);
+  useEffect(() => {
+    visibleRef.current = onVisibleMessages;
+  }, [onVisibleMessages]);
   useEffect(() => {
     placeViewableRef.current = place.onViewable;
   }, [place.onViewable]);
@@ -308,6 +320,13 @@ export function Timeline({
         const shown = viewableItems.filter(
           (entry): entry is { index: number; key: string; item?: Item } =>
             typeof entry.index === "number",
+        );
+        visibleRef.current?.(
+          shown.flatMap(({ item }) =>
+            item && item.row.visibility !== "tombstone"
+              ? [item.row.message.id]
+              : [],
+          ),
         );
         if (shown.length === 0) return;
         // Newest first on the inverted list: the lowest index is the newest.

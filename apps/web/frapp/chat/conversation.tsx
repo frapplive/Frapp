@@ -1643,6 +1643,7 @@ export function Conversation({
                   jumping={jumping.active}
                   movedIn={movedIn}
                   askPost={channelAsk ? askPostStage : null}
+                  onVisibleMessages={important.reportVisible}
                   footer={
                     <p
                       aria-live="polite"

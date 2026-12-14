@@ -80,6 +80,7 @@ export function Timeline({
   footer,
   movedIn,
   askPost = null,
+  onVisibleMessages,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -131,9 +132,22 @@ export function Timeline({
   movedIn?: readonly MovedIn[];
   /** "Post for everyone here" under what this member asked Frapp here (#7370). */
   askPost?: AskPostStage | null;
+  /**
+   * The messages at least half on screen now, each time that changes: the
+   * Important strip marks the flagged ones seen as they scroll by (#7871,
+   * `useImportantMessages().reportVisible`).
+   */
+  onVisibleMessages?: (ids: string[]) => void;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const atBottom = useRef(true);
+  // Read by `report`, which keeps one identity across renders.
+  const rowsRef = useRef(rows);
+  const visibleRef = useRef(onVisibleMessages);
+  useLayoutEffect(() => {
+    rowsRef.current = rows;
+    visibleRef.current = onVisibleMessages;
+  }, [rows, onVisibleMessages]);
   // Drawn, never stored: no message row is written for a move-in.
   const tiles = useMemo(
     () =>
@@ -262,6 +276,7 @@ export function Timeline({
     const box = node.getBoundingClientRect();
     let first = -1;
     let last = -1;
+    const seen: string[] = [];
     for (const item of node.querySelectorAll<HTMLElement>("[data-row-index]")) {
       const rect = item.getBoundingClientRect();
       const shown =
@@ -270,9 +285,14 @@ export function Timeline({
         const index = Number(item.dataset.rowIndex);
         if (first < 0) first = index;
         last = index;
+        const entry = rowsRef.current[index];
+        if (entry && entry.row.visibility !== "tombstone") {
+          seen.push(entry.row.message.id);
+        }
       }
     }
     if (first >= 0) reportRange(first, last);
+    visibleRef.current?.(seen);
   }, [reportRange]);
 
   const onScroll = () => {

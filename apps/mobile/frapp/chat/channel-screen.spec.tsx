@@ -4,6 +4,21 @@ import { CHANNEL_MEETING_WORDS } from "@repo/hooks/channel-meeting";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  /** The Important strip (`useImportantMessages`), #7871. */
+  important: {
+    total: 0,
+    next: null as null | {
+      id: string;
+      created_at: string;
+      flagged_at: string;
+      sender_id: string;
+      author_name: string | null;
+      excerpt: string;
+    },
+    markSeen: vi.fn(),
+    reportVisible: vi.fn(),
+    dismiss: vi.fn(),
+  },
   /** Each refresh of a task's mentions list after a send (#7062). */
   refreshedMentions: [] as string[],
   scrolledTo: [] as string[],
@@ -232,6 +247,7 @@ vi.mock("@repo/hooks", async () => {
     ASK_TURNS_ABOVE_ALL: "",
     // Send later's hook schedules through the API (`scheduled.spec.tsx`).
     useComposerSendLater: () => ({ offline: false, schedule: vi.fn() }),
+    useImportantMessages: () => state.important,
     // Asking Frapp here has its own spec (`ask/ask-in-channel.spec`).
     useAskPostStage: () => ({
       turnId: null,
@@ -659,6 +675,8 @@ describe("a channel on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     state.refreshedMentions = [];
+    state.important.total = 0;
+    state.important.next = null;
     vi.clearAllMocks();
     resetChatDensityForTests();
     resetLockedChannelsForTests();
@@ -1121,6 +1139,31 @@ describe("a channel on the phone", () => {
     expect(state.chat.retry).toHaveBeenCalledWith(failed.client_message_id);
     await press(MESSAGE_WORDS.discard);
     expect(state.chat.discard).toHaveBeenCalledWith(failed.client_message_id);
+  });
+
+  it("floats the Important line: a tap jumps and marks it seen, the x clears all (#7871)", async () => {
+    state.important.total = 2;
+    state.important.next = {
+      id: "m1",
+      created_at: "2026-12-04T18:00:00Z",
+      flagged_at: "2026-12-04T18:05:00Z",
+      sender_id: "u2",
+      author_name: null,
+      excerpt: "Dues are due Friday",
+    };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("2 important messages");
+    expect(text).toContain("Sam Rivera: Dues are due Friday");
+    await press("2 important messages. Jump to the oldest");
+    expect(state.important.markSeen).toHaveBeenCalledWith(["m1"]);
+    await press("Dismiss important messages");
+    expect(state.important.dismiss).toHaveBeenCalled();
+  });
+
+  it("draws no Important line when nothing waits", async () => {
+    await draw();
+    expect(screenText(tree!)).not.toContain("important message");
   });
 
   it("draws the New line over the first message the member hadn't read", async () => {
