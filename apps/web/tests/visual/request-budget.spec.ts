@@ -117,9 +117,11 @@ test.describe("Request budgets for the new look's moves", () => {
     // new) sit over the sidebar on a fresh seed; What's new opens once the
     // bootstrap read is in, so the page settles first.
     await page.waitForLoadState("networkidle");
-    await dismissNewAppDialogs(page);
     const sidebar = page.getByRole("navigation").first();
-    await expect(sidebar).toBeVisible();
+    const terms = page.getByRole("button", { name: "Agree and continue" });
+    await expect(sidebar.or(terms)).toBeVisible({ timeout: 15_000 });
+    await dismissNewAppDialogs(page);
+    await expect(sidebar).toBeVisible({ timeout: 15_000 });
     await settled(page, /./);
     await dismissNewAppDialogs(page);
     await expect(page.getByRole("dialog")).toHaveCount(0);
