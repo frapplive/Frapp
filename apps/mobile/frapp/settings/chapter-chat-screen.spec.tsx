@@ -166,7 +166,6 @@ describe("the phone's Chapter › Chat", () => {
       "Reports",
       "1 open",
       "Discord import",
-      "On the web",
       "Birthday posts",
     ].map((word) => said.indexOf(word));
     expect(order.every((at) => at >= 0)).toBe(true);
@@ -224,10 +223,38 @@ describe("the phone's Chapter › Chat", () => {
     expect(state.reportsAsked.every((asked) => !asked.enabled)).toBe(true);
   });
 
-  it("lists the channels, each opening its settings where they are today", async () => {
+  it("lists the channels, each opening its details (#7899 row 8)", async () => {
     await draw(<ChannelsScreen />);
     await press("general");
-    expect(router.push).toHaveBeenCalledWith("/channel-settings?channelId=c1");
+    expect(router.push).toHaveBeenCalledWith("/x/channel-details?channel=c1");
+  });
+
+  it("shows Discord import as a fact, not a row that opens (#7899 row 16)", async () => {
+    await draw(<ChapterChatScreen />);
+    const row = tree!.root.findAll(
+      (node) =>
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Discord import") &&
+        node.props.accessibilityRole === "button",
+    );
+    expect(row).toHaveLength(0);
+    // On the web is the symbol's word, read as its name and shown on a tap.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel === "On the web" &&
+          node.props.accessibilityRole === "button",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("shows one channel's reports when its details opened the queue (#7899 row 14)", async () => {
+    await draw(<ReportQueueScreen channelId="c9" />);
+    expect(state.reportsAsked).toContainEqual({
+      status: "open",
+      enabled: true,
+      channel: "c9",
+    });
   });
 
   it("puts each channel under its category, with the categories to arrange", async () => {

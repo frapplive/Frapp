@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import {
-  ARRANGE_CHANNELS_LABEL,
   FILTER_CHANNELS_LABEL,
   FILTER_CHANNELS_ON_LABEL,
   NO_MATCHING_CHANNELS,
@@ -44,6 +43,8 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { channelPinnedPath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { useChannelRowMenus } from "./channel-row-menu";
 import { UnreadCount, UnreadDot } from "./unread-marks";
 
@@ -92,13 +93,16 @@ export type ListedChannel = {
  *
  * Unread only, Hide muted and Fold all are under the filter symbol at the
  * right end of the line over the list, the entries, order and words of
- * web's (#6980). The symbol wears the chapter's colour while a filter is on.
- * For an officer who manages channels, the same menu ends with Arrange
- * channels under a line (#7696).
+ * web's (#6980). The symbol wears the chapter's colour while a filter is on;
+ * it holds only how the list is viewed.
  *
  * A long press on a row opens that channel's own menu (#7833,
  * `useChannelRowMenus`), and whoever may make channels has a + beside the
- * filter symbol for New channel, as web's sidebar does.
+ * filter symbol for New channel, as web's sidebar does. A long press on a
+ * category's heading opens that category's menu: New channel there and,
+ * for an officer who manages channels, Arrange channels (#7696; out of the
+ * filter menu since #7899, which is the view's, not the officer's), Rename,
+ * Who can see and post, and Delete category.
  */
 export function ChannelList({
   onOpen,
@@ -140,8 +144,12 @@ export function ChannelList({
     () => (categoriesQuery.data ?? []) as ChapterCategoryRow[],
     [categoriesQuery.data],
   );
+  const nav = useShellNav();
   const menus = useChannelRowMenus({
     onOpen,
+    onArrange,
+    // The same rows as the header's More and web's right click (#7899 row 1).
+    pinnedMessages: (channel) => nav(channelPinnedPath(channel.id)),
     categories: categoryRows,
     isUnread: (channelId) => {
       const counts = unread?.get(channelId);
@@ -210,13 +218,6 @@ export function ChannelList({
           onSelect: entry.onSelect,
         },
   );
-  if (onArrange) {
-    listMenu.push("separator", {
-      label: ARRANGE_CHANNELS_LABEL,
-      icon: "handle",
-      onSelect: onArrange,
-    });
-  }
   const filtersOn = filterRule.filtersOn;
   const head = (
     <View style={styles.head}>
@@ -396,8 +397,9 @@ const styles = StyleSheet.create({
 });
 
 /**
- * A section's heading that folds it, and whose long press opens its menu:
- * New channel in that category, for who may make one (#7833). A heading
+ * A section's heading that folds it, and whose long press opens its menu
+ * (`useChannelRowMenus`' `sectionEntriesFor`): New channel in that category
+ * for who may make one (#7833), and the officer's rows (#7899). A heading
  * with nothing to offer opens nothing.
  */
 function CategoryHeading({

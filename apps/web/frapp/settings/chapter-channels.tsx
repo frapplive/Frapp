@@ -14,25 +14,23 @@ import {
 import {
   categoryRows,
   useCategoryEditing,
-  useCategoryRename,
 } from "@repo/hooks/chapter-channels-model";
-import { CONTROL_WORDS, canCreateChannel } from "@repo/validation";
+import { canCreateChannel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable } from "../ui/sortable";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
+import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelDialog } from "../chat/new-channel-dialog";
 
 /**
  * Settings › Chapter › Chat › Channels (3F7, #7449): New channel, the
  * chapter's categories (add, rename, delete, drag to arrange), then every
- * channel under its category, each opening its own settings where they are
- * today (R12 rule 3: a setting about one thing stays on that thing). It
+ * channel under its category, each opening its details in Chat, where an
+ * officer changes it (#7899; R12 rule 3: a setting about one thing stays on
+ * that thing). It
  * replaces Chat admin's Channels group (`chat-admin-page.tsx`).
  *
  * The phone's view is `apps/mobile/frapp/settings/chapter-channels.tsx`:
@@ -40,10 +38,10 @@ import { NewChannelDialog } from "../chat/new-channel-dialog";
  * `chapter-channels.ts`.
  */
 export function ChannelsView({
-  channelHref,
+  onOpenChannel,
 }: {
-  /** A channel's own settings, where they are today. */
-  channelHref: (channelId: string) => string;
+  /** Opens a channel's details in Chat. */
+  onOpenChannel: (channelId: string) => void;
 }) {
   const tree = useChannelTree();
   const permissions = usePermissionList();
@@ -112,7 +110,7 @@ export function ChannelsView({
                       />
                     }
                     title={channel.name}
-                    href={channelHref(channel.id)}
+                    onOpen={() => onOpenChannel(channel.id)}
                     trailing={
                       <ChevronRight
                         aria-hidden="true"
@@ -126,9 +124,6 @@ export function ChannelsView({
           </section>
         ))
       )}
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {CHAPTER_CHAT_WORDS.channelsLine}
-      </p>
       <NewChannelDialog
         open={creating}
         onOpenChange={setCreating}
@@ -179,80 +174,14 @@ function Categories({
           onAdd={actions.create}
         />
       </Sortable>
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {WORDS.categoriesLine}
-      </p>
-      <Dialog
-        open={renaming !== null}
-        onOpenChange={(open) => (open ? undefined : setRenaming(null))}
-        title={WORDS.renameTitle}
-      >
-        {renaming ? (
-          <RenameForm
-            category={renaming}
-            onRename={actions.rename}
-            onClose={() => setRenaming(null)}
-          />
-        ) : null}
-      </Dialog>
-      <Dialog
-        open={deleting !== null}
-        onOpenChange={(open) => (open ? undefined : setDeleting(null))}
-        title={WORDS.deleteTitle(deleting?.name ?? "")}
-        line={WORDS.deleteLine}
-        actions={
-          <>
-            <Button variant="quiet" onClick={() => setDeleting(null)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="danger" onClick={confirmDelete}>
-              {WORDS.deleteConfirm}
-            </Button>
-          </>
-        }
+      <CategoryDialogs
+        renaming={renaming}
+        deleting={deleting}
+        onRename={actions.rename}
+        onCloseRename={() => setRenaming(null)}
+        onCloseDelete={() => setDeleting(null)}
+        onConfirmDelete={confirmDelete}
       />
     </section>
-  );
-}
-
-function RenameForm({
-  category,
-  onRename,
-  onClose,
-}: {
-  category: ChapterCategoryRow;
-  onRename: (id: string, name: string) => Promise<boolean>;
-  onClose: () => void;
-}) {
-  const { draft, setDraft, sending, unmet, problem, save } = useCategoryRename(
-    category,
-    onRename,
-    onClose,
-  );
-  return (
-    <form
-      className="fr:flex fr:flex-col fr:gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      <Field label={WORDS.nameField} error={problem}>
-        <TextField
-          size="base"
-          value={draft}
-          autoFocus
-          onChange={(event) => setDraft(event.target.value)}
-        />
-      </Field>
-      <div className="fr:flex fr:items-center fr:justify-end fr:gap-2">
-        <Button variant="quiet" onClick={onClose}>
-          {CONTROL_WORDS.cancel}
-        </Button>
-        <Button type="submit" variant="main" unmet={unmet} pending={sending}>
-          {WORDS.save}
-        </Button>
-      </div>
-    </form>
   );
 }

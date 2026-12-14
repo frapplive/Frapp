@@ -640,6 +640,8 @@ export const SIDE_PANE_WORDS = {
   goToMessage: "Go to the message",
   /** What a pin's "..." is for, for a screen reader. */
   pinOf: (name: string) => `${name}'s pinned message`,
+  /** A member's arrow on one pin (#7899): each pin's names it apart. */
+  goToPinOf: (name: string) => `Go to ${name}'s pinned message`,
   /** Under a pin: "Pinned November 22". */
   pinnedOn: (day: string) => `Pinned ${day}`,
   /** Under a pin whose pinner is known (#7220): "Pinned by Jordan · November 22". */

@@ -48,10 +48,15 @@ import {
   can,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
-import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
+import {
+  SHELL_PATHS,
+  channelDetailsPath,
+  settingsPageRoute,
+} from "../shell/places";
 import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "../theme";
+import { AboutMark } from "../ui/about-mark";
 import { Button } from "../ui/button";
 import { Header } from "../ui/header";
 import { MenuSheet } from "../ui/menu";
@@ -73,8 +78,9 @@ import {
  * tabs, sections, words and order as web's
  * `apps/web/frapp/settings/chapter-chat-page.tsx`. The phone gets the
  * chapter's report queue here (#6104), and the chapter's channels, each
- * opening its settings where they are today. Discord import runs on the
- * web, and its row says so.
+ * opening its details (#7899 row 8). Discord import runs on the web: its
+ * row is a fact, a screen symbol whose word, On the web, shows on a tap
+ * (#7899 row 16), never a row that looks like it opens.
  */
 export function ChapterChatScreen({
   tab,
@@ -107,11 +113,6 @@ function chatParts(tab: FeatureTab): FeatureTabParts {
   }
   if (tab.id === "announcements") return { tools: <AnnouncementsChannel /> };
   return {};
-}
-
-/** Today's channel settings screen, which the phone keeps until it's rebuilt. */
-function todayChannelSettings(channelId: string): string {
-  return `/channel-settings?channelId=${encodeURIComponent(channelId)}`;
 }
 
 /**
@@ -169,7 +170,7 @@ function ChatTools() {
         <Row
           size="base"
           title={CHAPTER_CHAT_WORDS.discordImport}
-          meta={CHAPTER_CHAT_WORDS.onWeb}
+          trailing={<AboutMark word={CHAPTER_CHAT_WORDS.onWeb} mark="web" />}
         />
       ) : null}
     </Group>
@@ -183,10 +184,8 @@ export function ChannelsScreen() {
   return (
     <ChannelsView
       backTo={CHAT_TITLE}
-      onOpenChannel={(channelId) => open(todayChannelSettings(channelId))}
-      onArrange={
-        arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined
-      }
+      onOpenChannel={(channelId) => open(channelDetailsPath(channelId))}
+      onArrange={arranges ? () => open(SHELL_PATHS.arrangeChannels) : undefined}
     />
   );
 }
@@ -196,7 +195,12 @@ export function ChannelsScreen() {
  * each report kept, never the conversation and never who reported it.
  * Remove asks first with the platform's alert.
  */
-export function ReportQueueScreen() {
+export function ReportQueueScreen({
+  channelId,
+}: {
+  /** One channel's reports only, from its details (#7899 row 14). */
+  channelId?: string;
+} = {}) {
   const access = useChatToolAccess();
   let body;
   if (!access.known) {
@@ -207,14 +211,14 @@ export function ReportQueueScreen() {
     // the server would refuse.
     body = <EmptyLine line={REPORT_QUEUE_CANT_REVIEW} />;
   } else {
-    body = <ReportQueue />;
+    body = <ReportQueue channelId={channelId} />;
   }
   return (
     <Screen
       header={
         <Header
           lead="back"
-          backTo={CHAT_TITLE}
+          backTo={channelId ? undefined : CHAT_TITLE}
           title={CHAPTER_CHAT_WORDS.reports}
         />
       }
@@ -224,7 +228,7 @@ export function ReportQueueScreen() {
   );
 }
 
-function ReportQueue() {
+function ReportQueue({ channelId }: { channelId?: string }) {
   const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
     tell: (line) => toast({ line }),
@@ -238,14 +242,23 @@ function ReportQueue() {
         onChange={setStatus}
         options={statusOptions}
       />
-      <ReportList key={status} tab={tab} actions={actions} />
+      <ReportList
+        key={status}
+        tab={tab}
+        actions={actions}
+        channelId={channelId}
+      />
     </View>
   );
 }
 
-function ReportList({ tab, actions }: ReportListProps) {
+function ReportList({
+  tab,
+  actions,
+  channelId,
+}: ReportListProps & { channelId?: string }) {
   const { reviews } = useChatToolAccess();
-  const query = useChatReports(tab.status, undefined, reviews);
+  const query = useChatReports(tab.status, channelId, reviews);
   const { isOffline } = useConnection();
   const { nameFor } = useMemberDisplayNames();
   const now = useNow();
@@ -461,7 +474,10 @@ function BirthdayPosts() {
   );
 }
 
-/** The chapter's announcements channel, opening its own settings. */
+/**
+ * The chapter's announcements channel, opening its details (#7899 row 8),
+ * where who can post in it is set and shown, so no line under it says so.
+ */
 function AnnouncementsChannel() {
   const open = useShellNav();
   const permissions = usePermissionList();
@@ -477,10 +493,9 @@ function AnnouncementsChannel() {
           title={ANNOUNCEMENTS_CHANNEL_COPY.label}
           meta={`#${channel.name}`}
           trailing={opens}
-          onOpen={() => open(todayChannelSettings(channel.id))}
+          onOpen={() => open(channelDetailsPath(channel.id))}
         />
       </Group>
-      <Footnote>{ANNOUNCEMENTS_CHANNEL_COPY.footnote}</Footnote>
     </View>
   );
 }

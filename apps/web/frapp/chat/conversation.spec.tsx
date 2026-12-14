@@ -44,6 +44,14 @@ import {
   HIDE_CONVERSATION_LABEL,
 } from "@repo/hooks/hide-conversation";
 import {
+  CHANNEL_DETAILS_LABEL,
+  CHANNEL_NOTIFICATIONS_LABEL,
+  COPY_CHANNEL_LINK_LABEL,
+  DELETE_CHANNEL_LABEL,
+  EDIT_CHANNEL_LABEL,
+  MARK_AS_READ_LABEL,
+} from "@repo/hooks/channel-row-actions";
+import {
   SYSTEM_SENDER_ID,
   ALBUM_OFFER_WORDS,
   albumMadeLine,
@@ -55,7 +63,9 @@ import {
   MESSAGE_MENU_WORDS,
   MINUTES_CARD_WORDS,
   MORE_PANE_WORDS,
+  MUTE_FOR_A_WHILE_LABEL,
   SIDE_PANE_WORDS,
+  moreLabel,
 } from "@repo/validation";
 import { closeAddress, consumeAddressParam } from "@/lib/address/address";
 import { resetChatDensityForTests } from "@/lib/chat/chat-density";
@@ -68,6 +78,7 @@ import { CHAT_MESSAGE_PARAM, CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
+import { OpenChannelProvider, useOpenChannel } from "../shell/open-channel";
 import { stageFirstMessage } from "@repo/chat-core/first-message";
 import type { RowKit } from "./message-row";
 import type { ThreadTools } from "./thread-pane";
@@ -110,6 +121,12 @@ const page = vi.hoisted(() => ({
   setLevel: vi.fn(),
   pinToTop: vi.fn(),
   pinnedIds: new Set<string>(),
+  markRead: vi.fn(),
+  unread: [] as {
+    channel_id: string;
+    unread_count: number;
+    mention_count: number;
+  }[],
   form: "wide" as "wide" | "narrow",
   permissions: [] as string[],
   messages: [] as unknown[],
@@ -239,6 +256,8 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
       channel_id,
       level: "all",
       source: "member_default",
+      // A server from #7833 on, which offers a mute for a while.
+      muted_until: null,
     })),
   }),
   useSetChannelMute: () => ({ mutate: vi.fn() }),
@@ -248,6 +267,41 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   // (`@repo/hooks/channel-pass`), which reads these from this module.
   useForwardMessage: () => ({ mutateAsync: page.forward }),
   useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
+  // The header's ⋯ is the row menu (`useChannelRowMenus`, #7899), whose
+  // model and category rows read and write these inside `@repo/hooks`.
+  useMarkChannelRead: () => ({ mutate: page.markRead }),
+  useCreateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useUpdateCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteCategory: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useReorderCategories: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock(
+  "../../../../packages/hooks/src/use-chat-sidebar",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../../../packages/hooks/src/use-chat-sidebar")
+    >()),
+    useSidebarPreferences: () => ({ pinnedIds: page.pinnedIds }),
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: page.pinToTop }),
+  }),
+);
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  usePermissionList: () => page.permissions,
+}));
+// The questions the channel rows ask have their own specs
+// (`delete-channel-dialog`, `new-channel-dialog`, `category-*`); here they
+// only say they were asked.
+vi.mock("./delete-channel-dialog", () => ({
+  DeleteChannelDialog: ({ channel }: { channel: { name: string } | null }) =>
+    channel ? (
+      <div role="dialog" aria-label={`delete ${channel.name}`} />
+    ) : null,
+}));
+vi.mock("./new-channel-dialog", () => ({ NewChannelDialog: () => null }));
+vi.mock("./category-access-dialog", () => ({
+  CategoryAccessDialog: () => null,
 }));
 const askWire = vi.hoisted(() => ({
   setTarget: null as ((target: unknown) => void) | null,
@@ -306,6 +360,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     return { data: options?.enabled === false ? undefined : page.house };
   },
   useChannels: () => ({ data: [] }),
+  useCategories: () => ({ data: [] }),
+  useChannelUnreadCounts: () => ({ data: page.unread, isError: false }),
   useChapterRoster: () => ({ data: page.roster }),
   useMentionRoles: () => ({ data: page.mentionRoles }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
@@ -641,12 +697,39 @@ function symbols(): string[] {
   return screen
     .getAllByRole("button")
     .map((button) => button.getAttribute("aria-label") ?? "")
-    .filter((name) => names.includes(name) || name.startsWith("Details of"));
+    .filter((name) => names.includes(name) || name.startsWith("More for #"));
 }
 
 const pane = () => screen.queryByTestId("pane")?.textContent ?? null;
 const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
+
+/**
+ * The open menu's rows and the lines between them, a row with a second line
+ * (Notifications, what it is set to now) by its name alone.
+ */
+const menuEntries = (menu: HTMLElement = screen.getByRole("menu")) =>
+  [...menu.querySelectorAll('[role^="menuitem"], [role="separator"]')].map(
+    (row) => {
+      if (row.getAttribute("role") === "separator") return "—";
+      const words = row.textContent ?? "";
+      return words.startsWith(CHANNEL_NOTIFICATIONS_LABEL)
+        ? CHANNEL_NOTIFICATIONS_LABEL
+        : words;
+    },
+  );
+
+/**
+ * A channel's details from its header's ⋯ (#7899): Channel details, or Edit
+ * channel for whoever manages channels.
+ */
+const openChannelDetails = async (heading = "# general") => {
+  await press(moreLabel(heading));
+  const row =
+    screen.queryByRole("menuitem", { name: CHANNEL_DETAILS_LABEL }) ??
+    screen.getByRole("menuitem", { name: EDIT_CHANNEL_LABEL });
+  await userEvent.click(row);
+};
 
 beforeEach(() => {
   page.detailsLook = null;
@@ -691,6 +774,8 @@ beforeEach(() => {
   page.setLevel = vi.fn();
   page.pinToTop = vi.fn();
   page.pinnedIds = new Set();
+  page.markRead = vi.fn();
+  page.unread = [];
   page.form = "wide";
   page.permissions = [];
   page.messages = [message("m1"), message("m2")];
@@ -724,7 +809,7 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
       SIDE_PANE_WORDS.search,
       SIDE_PANE_WORDS.pinned,
       SIDE_PANE_WORDS.members,
-      SIDE_PANE_WORDS.detailsOf("# general"),
+      moreLabel("# general"),
     ]);
   });
 
@@ -753,6 +838,161 @@ describe("the conversation's header (R6Chat, R6DMs)", () => {
   });
 });
 
+describe("a channel's three dots (#7899)", () => {
+  const open = async () => {
+    await press(moreLabel("# general"));
+    return screen.getByRole("menu");
+  };
+  // The header has a Pinned symbol, so its ⋯ has no Pinned messages row;
+  // New channel belongs to the list, not one channel.
+  const MEMBER_ROWS = [
+    CHANNEL_DETAILS_LABEL,
+    CHANNEL_NOTIFICATIONS_LABEL,
+    CONVERSATION_MENU_WORDS.pinToTop,
+    COPY_CHANNEL_LINK_LABEL,
+  ];
+
+  it("is a menu, not a button to Details: a member's rows, in the shared order", async () => {
+    page.permissions = [];
+    render(<Conversation channel={CHANNEL} />);
+    expect(menuEntries(await open())).toEqual(MEMBER_ROWS);
+  });
+
+  it("gives a chair who may make channels but not manage them a member's rows", async () => {
+    page.permissions = ["channels:create", "messages:pin"];
+    render(<Conversation channel={CHANNEL} />);
+    expect(menuEntries(await open())).toEqual(MEMBER_ROWS);
+  });
+
+  it("gives whoever manages channels Edit channel first, and Delete last behind a line", async () => {
+    page.permissions = ["channels:create", "channels:manage"];
+    page.unread = [{ channel_id: "c1", unread_count: 1, mention_count: 0 }];
+    render(<Conversation channel={CHANNEL} />);
+    const menu = await open();
+    expect(menuEntries(menu)).toEqual([
+      EDIT_CHANNEL_LABEL,
+      CHANNEL_NOTIFICATIONS_LABEL,
+      MARK_AS_READ_LABEL,
+      CONVERSATION_MENU_WORDS.pinToTop,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
+      DELETE_CHANNEL_LABEL,
+    ]);
+    // Delete asks first.
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: DELETE_CHANNEL_LABEL }),
+    );
+    expect(
+      screen.getByRole("dialog", { name: "delete general" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the details from Channel details and from Edit channel", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CHANNEL_DETAILS_LABEL,
+      }),
+    );
+    expect(pane()).toContain("details");
+    cleanup();
+    page.permissions = ["channels:manage"];
+    render(<Conversation channel={CHANNEL} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", { name: EDIT_CHANNEL_LABEL }),
+    );
+    expect(pane()).toContain("details");
+  });
+
+  it("pins the channel to the top of the member's list", async () => {
+    render(<Conversation channel={CHANNEL} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.pinToTop,
+      }),
+    );
+    expect(page.pinToTop).toHaveBeenCalledWith({
+      channelId: "c1",
+      pinned: true,
+    });
+  });
+
+  it("offers the levels and Mute for a while under Notifications", async () => {
+    const user = userEvent.setup();
+    render(<Conversation channel={CHANNEL} />);
+    within(await open())
+      .getByRole("menuitem", { name: /Notifications/ })
+      .focus();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      await screen.findByRole("menuitemcheckbox", { name: /Every message/ }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("menuitem", { name: MUTE_FOR_A_WHILE_LABEL }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a pane the sidebar asks for (#7833, #7899)", () => {
+  /** A stand-in for the rail: asks the open conversation for a pane. */
+  function Ask({
+    channelId,
+    pane: kind,
+  }: {
+    channelId: string;
+    pane: "details" | "pinned" | "saved" | "threads";
+  }) {
+    const { askPane } = useOpenChannel();
+    return (
+      <button type="button" onClick={() => askPane(channelId, kind)}>
+        ask {kind}
+      </button>
+    );
+  }
+
+  it("opens the member's Saved and Threads beside the conversation on screen", async () => {
+    render(
+      <OpenChannelProvider>
+        <Ask channelId="d1" pane="saved" />
+        <Ask channelId="d1" pane="threads" />
+        <Conversation channel={DIRECT} />
+      </OpenChannelProvider>,
+    );
+    await press("ask saved");
+    expect(pane()).toContain("saved");
+    await press("ask threads");
+    expect(pane()).toContain("threads");
+  });
+
+  it("opens a channel's details and pinned messages, and leaves another conversation alone", async () => {
+    render(
+      <OpenChannelProvider>
+        <Ask channelId="c1" pane="details" />
+        <Ask channelId="c1" pane="pinned" />
+        <Ask channelId="elsewhere" pane="saved" />
+        <Conversation channel={CHANNEL} />
+      </OpenChannelProvider>,
+    );
+    await press("ask saved");
+    expect(pane()).toBe("members");
+    await press("ask details");
+    expect(pane()).toContain("details");
+    await press("ask pinned");
+    expect(pane()).toContain("pinned");
+  });
+
+  it("opens no details in a direct conversation, which has none", async () => {
+    render(
+      <OpenChannelProvider>
+        <Ask channelId="d1" pane="details" />
+        <Conversation channel={DIRECT} />
+      </OpenChannelProvider>,
+    );
+    await press("ask details");
+    expect(pane()).toBeNull();
+  });
+});
+
 describe("a direct conversation's three dots (R15Messages)", () => {
   const open = async () => {
     await press(CONVERSATION_MENU_WORDS.more);
@@ -763,21 +1003,50 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       .getAllByRole("menuitem")
       .map((row) => row.textContent);
 
-  it("lists a group's name, people, pins, notifications and place in the list, then Leave", async () => {
+  it("lists a group's name, people, notifications, pins and place in the list, then Leave last behind a line (#7899)", async () => {
     render(<Conversation channel={GROUP} />);
     const menu = await open();
-    expect(rows(menu)).toEqual([
+    expect(menuEntries(menu)).toEqual([
       CONVERSATION_MENU_WORDS.name,
       CONVERSATION_MENU_WORDS.people,
+      CHANNEL_NOTIFICATIONS_LABEL,
       CONVERSATION_MENU_WORDS.pinnedMessages,
-      // The member's own lists (#7590).
-      MORE_PANE_WORDS.saved,
-      MORE_PANE_WORDS.threads,
-      // What it is set to now, beside the row.
-      `${SIDE_PANE_WORDS.notifications}Every message`,
       CONVERSATION_MENU_WORDS.pinToTop,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
       CONVERSATION_MENU_WORDS.leave,
     ]);
+    // What it is set to now, under the row's name.
+    expect(
+      within(menu).getByRole("menuitem", { name: /Notifications/ }),
+    ).toHaveTextContent("Every message");
+  });
+
+  it("offers Mark as read while it is unread", async () => {
+    page.unread = [{ channel_id: "g1", unread_count: 3, mention_count: 0 }];
+    render(<Conversation channel={GROUP} />);
+    const menu = await open();
+    expect(menuEntries(menu)).toContain(MARK_AS_READ_LABEL);
+    await userEvent.click(
+      within(menu).getByRole("menuitem", { name: MARK_AS_READ_LABEL }),
+    );
+    expect(page.markRead).toHaveBeenCalledWith("g1");
+  });
+
+  it("offers Mute for a while under Notifications, a one-to-one's and a group's (#7899)", async () => {
+    for (const channel of [DIRECT, GROUP]) {
+      const user = userEvent.setup();
+      render(<Conversation channel={channel} />);
+      const menu = await open();
+      within(menu)
+        .getByRole("menuitem", { name: /Notifications/ })
+        .focus();
+      await user.keyboard("{ArrowRight}");
+      expect(
+        await screen.findByRole("menuitem", { name: MUTE_FOR_A_WHILE_LABEL }),
+      ).toBeInTheDocument();
+      cleanup();
+    }
   });
 
   it("names a group from its first row, the field empty for a group named for its people (#7220)", async () => {
@@ -955,31 +1224,22 @@ describe("a direct conversation's three dots (R15Messages)", () => {
     });
   });
 
-  it("opens the member's Saved and Threads beside the conversation (#7590)", async () => {
+  it("has no Saved or Threads: they are the member's, in the rail (#7899)", async () => {
     render(<Conversation channel={DIRECT} />);
-    await userEvent.click(
-      within(await open()).getByRole("menuitem", {
-        name: MORE_PANE_WORDS.saved,
-      }),
-    );
-    expect(screen.getByTestId("pane")).toHaveTextContent("saved");
-    await userEvent.click(
-      within(await open()).getByRole("menuitem", {
-        name: MORE_PANE_WORDS.threads,
-      }),
-    );
-    expect(screen.getByTestId("pane")).toHaveTextContent("threads");
+    const shown = menuEntries(await open());
+    expect(shown).not.toContain(MORE_PANE_WORDS.saved);
+    expect(shown).not.toContain(MORE_PANE_WORDS.threads);
   });
 
   it("hides a one-to-one, which has no people row and can't be left", async () => {
     render(<Conversation channel={DIRECT} />);
     const menu = await open();
-    expect(rows(menu)).toEqual([
+    expect(menuEntries(menu)).toEqual([
+      CHANNEL_NOTIFICATIONS_LABEL,
       CONVERSATION_MENU_WORDS.pinnedMessages,
-      MORE_PANE_WORDS.saved,
-      MORE_PANE_WORDS.threads,
-      `${SIDE_PANE_WORDS.notifications}Every message`,
       CONVERSATION_MENU_WORDS.pinToTop,
+      COPY_CHANNEL_LINK_LABEL,
+      "—",
       HIDE_CONVERSATION_LABEL,
     ]);
     await userEvent.click(
@@ -1038,7 +1298,7 @@ describe("the pane beside a channel", () => {
 
   it("opens the details from the three dots, and Members from their See all", async () => {
     render(<Conversation channel={CHANNEL} />);
-    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+    await openChannelDetails();
     expect(pane()).toContain("details");
     await press("see all");
     expect(pane()).toBe("members");
@@ -1048,7 +1308,7 @@ describe("the pane beside a channel", () => {
 describe("who may change a channel's look from its details (#4031)", () => {
   const openDetails = async (channel: ChatChannel) => {
     render(<Conversation channel={channel} />);
-    await press(SIDE_PANE_WORDS.detailsOf("# general"));
+    await openChannelDetails();
   };
 
   it("lets the channel's own creator turn on Always formal without channels:manage, but not set a background", async () => {

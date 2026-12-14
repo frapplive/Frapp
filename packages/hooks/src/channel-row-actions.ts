@@ -31,7 +31,13 @@ export type ChannelRowActionKey =
   | "edit"
   | "new-channel"
   | "arrange"
-  | "delete";
+  | "delete"
+  // The new look's own rows (#7899): a channel's pinned messages, a group
+  // conversation's name, and leaving a group conversation.
+  | "pinned-messages"
+  | "name"
+  | "people"
+  | "leave";
 
 export const MARK_AS_READ_LABEL = "Mark as read";
 export const CHANNEL_NOTIFICATIONS_LABEL = "Notifications";
@@ -94,6 +100,15 @@ export interface ChannelRowActionInput {
      * over the list is.
      */
     newChannel?: boolean;
+    /** The surface lists the conversation's pinned messages from here (#7899). */
+    pinnedMessages?: boolean;
+    /**
+     * The surface names and leaves a group conversation from here (#7899):
+     * "Name the conversation", and Leave, last, where a channel has Delete.
+     */
+    group?: boolean;
+    /** The surface lists a group conversation's people from here (#7899). */
+    people?: boolean;
   };
 }
 
@@ -124,6 +139,12 @@ export function channelRowActions({
   // (`spec/behavior/chat/README.md` § Sidebar arrangement).
   if (pinned !== null && !channel.hidden) member.push("toggle-pin");
   member.push("notifications");
+  if (surface.pinnedMessages) member.push("pinned-messages");
+  if (surface.group && channel.type === "GROUP_DM") {
+    member.push("name");
+    if (surface.people) member.push("people");
+    if (!channel.hidden) member.push("leave");
+  }
   if (
     surface.details &&
     !isDirectChannel(channel) &&

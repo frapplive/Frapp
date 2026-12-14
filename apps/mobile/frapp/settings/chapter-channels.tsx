@@ -13,14 +13,10 @@ import {
 import {
   categoryRows,
   useCategoryEditing,
-  useCategoryRename,
 } from "@repo/hooks/chapter-channels-model";
-import { CONTROL_WORDS, canCreateChannel } from "@repo/validation";
+import { canCreateChannel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
-import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -29,6 +25,7 @@ import { AddLine, Sortable } from "../ui/sortable";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { CategoryDialogs } from "../chat/category-dialogs";
 import { NewChannelSheet } from "../chat/new-channel-sheet";
 import { Footnote } from "./feature-page-screen";
 
@@ -38,7 +35,7 @@ import { Footnote } from "./feature-page-screen";
  * `apps/web/frapp/settings/chapter-channels.tsx`. New channel, then the
  * chapter's categories (add, rename, delete, hold and drag to arrange: new
  * on the phone), then every channel under its category, each opening its
- * settings where they are today. Under the categories, Arrange channels opens
+ * details (#7899). Under the categories, Arrange channels opens
  * the chapter's channel order (#7696), for who may arrange it.
  */
 export function ChannelsView({
@@ -125,7 +122,6 @@ export function ChannelsView({
             </View>
           ))
         )}
-        <Footnote>{CHAPTER_CHAT_WORDS.channelsLine}</Footnote>
       </View>
     );
   }
@@ -187,90 +183,15 @@ function Categories({
           onAdd={actions.create}
         />
       </Sortable>
-      <Footnote>{WORDS.categoriesLine}</Footnote>
-      {renaming ? (
-        <RenameDialog
-          category={renaming}
-          onRename={actions.rename}
-          onClose={() => setRenaming(null)}
-        />
-      ) : null}
-      <Dialog
-        open={deleting !== null}
-        title={WORDS.deleteTitle(deleting?.name ?? "")}
-        line={WORDS.deleteLine}
-        onClose={() => setDeleting(null)}
-        actions={
-          <>
-            <Button
-              variant="quiet"
-              size="base"
-              label={CONTROL_WORDS.cancel}
-              onPress={() => setDeleting(null)}
-            />
-            <Button
-              variant="danger"
-              size="base"
-              label={WORDS.deleteConfirm}
-              onPress={confirmDelete}
-            />
-          </>
-        }
+      <CategoryDialogs
+        renaming={renaming}
+        deleting={deleting}
+        onRename={actions.rename}
+        onCloseRename={() => setRenaming(null)}
+        onCloseDelete={() => setDeleting(null)}
+        onConfirmDelete={confirmDelete}
       />
     </View>
-  );
-}
-
-function RenameDialog({
-  category,
-  onRename,
-  onClose,
-}: {
-  category: ChapterCategoryRow;
-  onRename: (id: string, name: string) => Promise<boolean>;
-  onClose: () => void;
-}) {
-  const { draft, setDraft, sending, unmet, problem, save } = useCategoryRename(
-    category,
-    onRename,
-    onClose,
-  );
-  return (
-    <Dialog
-      open
-      title={WORDS.renameTitle}
-      onClose={onClose}
-      actions={
-        <>
-          <Button
-            variant="quiet"
-            size="base"
-            label={CONTROL_WORDS.cancel}
-            onPress={onClose}
-          />
-          <Button
-            variant="main"
-            size="base"
-            label={WORDS.save}
-            pending={sending}
-            unmet={unmet}
-            onPress={save}
-          />
-        </>
-      }
-    >
-      <Field label={WORDS.nameField} error={problem}>
-        <TextField
-          size="base"
-          autoFocus
-          selectTextOnFocus
-          value={draft}
-          onChangeText={setDraft}
-          onSubmitEditing={save}
-          returnKeyType="done"
-        />
-      </Field>
-    </Dialog>
   );
 }
 
