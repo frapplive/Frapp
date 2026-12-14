@@ -1,4 +1,11 @@
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import {
+  INVOICE_ACTION_WORDS as ACTIONS,
+  INVOICE_MOVE_STATUS,
+  invoiceMoves,
+  type InvoiceMove,
+} from "@repo/hooks/invoice-settings";
 import {
   INVOICE_LIST_WORDS,
   PLAN_BILLING_WORDS as WORDS,
@@ -12,30 +19,36 @@ import {
   useBillingInvoices,
   usePlanBilling,
   usePlanBillingAccess,
+  type BillingInvoice,
 } from "@repo/hooks/plan-billing-settings";
 import type { SettingsPageView } from "@repo/hooks";
-import { STATUS_LABELS } from "@repo/validation";
+import { STATUS_LABELS, moreLabel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
+import { toast } from "../ui/toast";
 import { BillingDues } from "./billing-dues";
+import { ConfirmDelete } from "./roles-parts";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
- * Settings › Chapter › Plan and billing on the phone (3F10, #7452), and
- * read-only by the owner's decision: the plan, its status and the member
- * invoices, with one row saying the plan is managed on the web. There is
- * no checkout, payment, upgrade or Stripe portal control of any kind here
- * (paying outside the App Store is the owner's call), and the invoices list
- * offers no Send, Mark paid, Void or Pay. The words and rules are web's
+ * Settings › Chapter › Plan and billing on the phone (3F10, #7452): the
+ * plan, its status and the member invoices, with a line saying the plan is
+ * managed on the web. There is no checkout, payment, upgrade or Stripe
+ * portal control of any kind here (paying outside the App Store is the
+ * owner's call), so the invoices have no Pay and no New invoice; an
+ * officer's Send, Mark paid and Void are each row's ⋯ and long press, as
+ * web's row menu (#7900). The words and rules are web's
  * page's (`apps/web/frapp/settings/billing-page.tsx`), shared through
  * `@repo/hooks/plan-billing-settings`; dues stays beta-off, and while it is
  * the invoices row and its screen stay away.
@@ -183,9 +196,28 @@ function PlanScreen({ plan, straight }: { plan: Plan; straight: boolean }) {
   );
 }
 
-/** The member invoices, to read: no moves and no payment on the phone. */
+const MOVE_SYMBOLS: Readonly<Record<InvoiceMove, SymbolName>> = {
+  send: "messages",
+  markPaid: "done",
+  void: "absent",
+};
+
+const MOVE_WORDS: Readonly<Record<InvoiceMove, string>> = {
+  send: ACTIONS.send,
+  markPaid: ACTIONS.markPaid,
+  void: ACTIONS.void,
+};
+
+/**
+ * The member invoices (web's `apps/web/frapp/settings/billing-invoices.tsx`):
+ * to read for a `billing:view` holder, and for `billing:manage` each row's
+ * ⋯ and long press hold Send on a draft, Mark paid then Void (red, after a
+ * line, asked first) on an open one. No Pay and no New invoice here.
+ */
 function InvoicesScreen() {
   const list = useBillingInvoices();
+  const { hold } = usePaidWriteHold();
+  const [voiding, setVoiding] = useState<BillingInvoice | null>(null);
   // Newest first, as web's list.
   const shown = filterInvoices(list.invoices, {
     search: "",
@@ -193,6 +225,29 @@ function InvoicesScreen() {
     overdueIds: list.overdueIds,
     nameOf: list.nameOf,
   });
+  const move = (invoice: BillingInvoice, next: InvoiceMove) => {
+    list
+      .move(invoice, INVOICE_MOVE_STATUS[next])
+      .then((line) => toast({ line }))
+      .catch((error: Error) => toast({ line: error.message }));
+  };
+  const entriesFor = (invoice: BillingInvoice): MenuEntry[] => {
+    const moving = list.transitioningId === invoice.id;
+    const entries: MenuEntry[] = [];
+    for (const kind of invoiceMoves(invoice, list.canManage)) {
+      if (kind === "void") entries.push("separator");
+      entries.push({
+        label: MOVE_WORDS[kind],
+        icon: MOVE_SYMBOLS[kind],
+        danger: kind === "void",
+        disabled: Boolean(hold) || moving,
+        detail: hold ?? undefined,
+        onSelect: () =>
+          kind === "void" ? setVoiding(invoice) : move(invoice, kind),
+      });
+    }
+    return entries;
+  };
   return (
     <Screen
       header={
@@ -238,6 +293,7 @@ function InvoicesScreen() {
           <Group>
             {shown.map((invoice) => {
               const overdue = list.overdueIds.has(invoice.id);
+              const entries = entriesFor(invoice);
               return (
                 <Row
                   key={invoice.id}
@@ -266,12 +322,36 @@ function InvoicesScreen() {
                   ]
                     .filter(Boolean)
                     .join(" · ")}
+                  menu={entries.length > 0 ? entries : undefined}
+                  trailing={
+                    entries.length > 0 ? (
+                      <MoreMenu
+                        size="base"
+                        label={moreLabel(invoice.title)}
+                        entries={entries}
+                      />
+                    ) : undefined
+                  }
                 />
               );
             })}
           </Group>
         )}
       </View>
+      <ConfirmDelete
+        open={voiding !== null}
+        onClose={() => setVoiding(null)}
+        words={{
+          title: voiding ? ACTIONS.voidTitle(voiding.title) : "",
+          body: ACTIONS.voidBody,
+          action: ACTIONS.void,
+        }}
+        unmet={hold}
+        onConfirm={() => {
+          if (voiding) move(voiding, "void");
+          setVoiding(null);
+        }}
+      />
     </Screen>
   );
 }

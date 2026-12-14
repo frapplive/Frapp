@@ -50,14 +50,25 @@ vi.mock("../shell/confirm-drop-uploads", () => ({
     dialog: null,
   }),
 }));
+const duesOn = vi.hoisted(() => ({ value: false }));
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
   return {
     ...actual,
+    // Dues are off for the beta; a spec stands in for the registry's answer.
+    isSettingListed: (
+      entry: Parameters<typeof actual.isSettingListed>[0],
+      ctx: Parameters<typeof actual.isSettingListed>[1],
+    ) =>
+      entry.id === "my-invoices"
+        ? duesOn.value
+        : actual.isSettingListed(entry, ctx),
     useDeleteAccount: () => ({ mutateAsync: state.deleteAccount }),
   };
 });
+// Its own spec proves the list (`my-invoices.spec.tsx`).
+vi.mock("./my-invoices", () => ({ MyInvoices: () => <p>Your invoices</p> }));
 
 import { AccountPage } from "./account-page";
 
@@ -69,14 +80,14 @@ const CONTEXT = {
   isModuleEnabled: () => true,
 };
 
-function draw() {
+function draw(view?: "my-invoices") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return render(<AccountPage context={CONTEXT} />, { wrapper });
+  return render(<AccountPage context={CONTEXT} view={view} />, { wrapper });
 }
 
 function row(name: string) {
@@ -230,7 +241,26 @@ describe("Account", () => {
   });
 
   it("hides My invoices while dues are off for the beta", () => {
-    draw();
+    duesOn.value = false;
+    draw("my-invoices");
     expect(screen.queryByText("My invoices")).toBeNull();
+    expect(screen.queryByText("Your invoices")).toBeNull();
+  });
+
+  it("opens My invoices as its own list, here, once dues are on (#7900)", async () => {
+    duesOn.value = true;
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "My invoices" }));
+    expect(screen.getByText("Your invoices")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(screen.queryByText("Your invoices")).toBeNull();
+    duesOn.value = false;
+  });
+
+  it("opens straight on My invoices where search sends it", () => {
+    duesOn.value = true;
+    draw("my-invoices");
+    expect(screen.getByText("Your invoices")).toBeInTheDocument();
+    duesOn.value = false;
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Mail, Unlink } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Unlink } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
@@ -12,10 +12,11 @@ import {
   linkedStatusLabel,
   loadSignInMethods,
   settingEntryById,
-  settingWebPath,
+  settingsPageById,
   signInMethodLabel,
   signInMethodsQueryKey,
   type LinkableSignInMethodKey,
+  type SettingsPageView,
   type SettingsPagesContext,
   type SignInMethod,
   type SignInMethodKey,
@@ -39,11 +40,12 @@ import { Chip } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { MyInvoices } from "./my-invoices";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -61,12 +63,36 @@ import { RowValue } from "./notifications-page";
  *
  * The phone's page is `apps/mobile/frapp/settings/account-screen.tsx`.
  */
-export function AccountPage({ context }: { context: SettingsPagesContext }) {
+export function AccountPage({
+  context,
+  view,
+}: {
+  context: SettingsPagesContext;
+  view?: SettingsPageView;
+  item?: string;
+}) {
   const invoices = settingEntryById("my-invoices");
-  const invoicesHref =
-    invoices && isSettingListed(invoices, { ...context, platform: "web" })
-      ? settingWebPath(invoices)
-      : null;
+  const showInvoices =
+    !!invoices && isSettingListed(invoices, { ...context, platform: "web" });
+  const [openList, setOpenList] = useState(
+    view === "my-invoices" && showInvoices,
+  );
+  if (openList && showInvoices) {
+    return (
+      <section className="fr:flex fr:flex-col fr:gap-4">
+        <div>
+          <LinkButton
+            onClick={() => setOpenList(false)}
+            className="fr:inline-flex fr:items-center"
+          >
+            <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+            {settingsPageById("account").title}
+          </LinkButton>
+        </div>
+        <MyInvoices />
+      </section>
+    );
+  }
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       <section className="fr:flex fr:flex-col fr:gap-1">
@@ -78,12 +104,12 @@ export function AccountPage({ context }: { context: SettingsPagesContext }) {
         <SessionRows />
       </section>
       <NewFrappRow />
-      {invoicesHref ? (
+      {showInvoices ? (
         <Group>
           <Row
             size="compact"
             title={ACCOUNT_PAGE_WORDS.invoices}
-            href={invoicesHref}
+            onOpen={() => setOpenList(true)}
             trailing={
               <ChevronRight
                 aria-hidden="true"

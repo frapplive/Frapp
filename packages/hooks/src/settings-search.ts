@@ -139,6 +139,8 @@ export const SETTINGS_PAGE_VIEWS = [
   "tags",
   // 3F10 (#7452): Plan and billing's invoices.
   "invoices",
+  // #7900: Account's My invoices, which today's /preferences drew.
+  "my-invoices",
   // 3H step 5 (#7697): Chat's Discord import.
   "discord-import",
 ] as const;
@@ -1647,7 +1649,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "My invoices",
     area: "personal",
     section: "My invoices",
-    home: { page: "account" },
+    home: { page: "account", view: "my-invoices" },
     keywords: ["dues", "pay", "payments", "bills", "receipts"],
     betaModule: "dues",
     web: { page: "invoices", anchor: "my-invoices" },

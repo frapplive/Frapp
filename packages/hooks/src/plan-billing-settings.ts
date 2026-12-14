@@ -129,16 +129,10 @@ export const INVOICE_LIST_WORDS = {
   noMatches: "No invoices match these filters.",
   clearFilters: "Clear filters",
   due: (day: string) => `Due ${day}`,
-  send: "Send",
-  markPaid: "Mark paid",
-  void: "Void",
   updated: "Invoice updated",
   updatedLine: (title: string, next: string) => `${title} → ${next}.`,
   updateFailed: "Couldn't update invoice",
   updateFailedFallback: "The status didn't change. Try again in a moment.",
-  /** Create, Pay and Export stay on today's page for now. */
-  more: "Create, pay or export invoices",
-  moreMeta: "On today's billing page",
 } as const;
 
 /** The plan the chapter is on: Pro only while it holds the subscription. */
@@ -620,6 +614,7 @@ export function useBillingInvoices() {
   const overdueRead = useOverdueInvoices();
   const members = useMembers({ enabled: canManage });
   const transition = useTransitionInvoiceStatus();
+  const me = useCurrentUser();
 
   const invoices = asList<BillingInvoice>(invoicesRead.data);
   const overdue = asList<{ id: string }>(overdueRead.data);
@@ -643,6 +638,8 @@ export function useBillingInvoices() {
 
   return {
     canManage,
+    /** The viewer, whose own open invoices they can pay. */
+    viewerId: (me.data as { id?: string } | undefined)?.id ?? null,
     status: invoicesRead.isSuccess
       ? ("ready" as const)
       : invoicesRead.isError

@@ -42,6 +42,8 @@ const state = vi.hoisted(() => ({
   checkout: vi.fn(),
   portal: vi.fn(),
   transition: vi.fn(),
+  create: vi.fn(),
+  stripeReady: false,
   offline: false,
   hold: null as string | null,
   betaOff: ["dues"] as string[],
@@ -115,6 +117,16 @@ vi.mock("@repo/hooks/use-invoices", () => ({
     mutateAsync: state.transition,
     isPending: false,
   }),
+  useCreateInvoice: () => ({ mutateAsync: state.create, isPending: false }),
+}));
+vi.mock("@/lib/stripe", () => ({
+  isStripeConfigured: () => state.stripeReady,
+  getStripe: () => null,
+}));
+// Stripe's card form is its own module's to prove (`pay-invoice.spec.tsx`).
+vi.mock("./pay-invoice", () => ({
+  PayInvoiceDialog: ({ invoice }: { invoice: { title: string } | null }) =>
+    invoice ? <p>Paying {invoice.title}</p> : null,
 }));
 vi.mock("@repo/hooks/use-members", () => ({
   useMembers: () => ({
@@ -167,6 +179,7 @@ describe("Plan and billing", () => {
     state.overdue = [];
     state.offline = false;
     state.hold = null;
+    state.stripeReady = false;
     state.betaOff = ["dues"];
     state.search = "";
     for (const fn of [
@@ -176,6 +189,7 @@ describe("Plan and billing", () => {
       state.checkout,
       state.portal,
       state.transition,
+      state.create,
       toast,
       state.chapter.refetch,
       state.billing.refetch,
@@ -366,7 +380,16 @@ describe("Plan and billing", () => {
       expect(screen.getByText(/^1 invoice past due/)).toBeInTheDocument();
       expect(screen.getAllByText(/Sam Rivera/).length).toBe(2);
       expect(screen.getAllByText("$150.00")).toHaveLength(2);
-      await userEvent.click(screen.getByRole("button", { name: "Mark paid" }));
+      // No loose buttons on the row: the moves are its ⋯ (#7900).
+      expect(screen.queryByRole("button", { name: "Mark paid" })).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Fall dues" }),
+      );
+      const items = screen
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent);
+      expect(items).toEqual(["Mark paid", "Void"]);
+      await userEvent.click(screen.getByRole("menuitem", { name: "Mark paid" }));
       expect(state.transition).toHaveBeenCalledWith({
         id: "i1",
         body: { status: "PAID" },
@@ -374,21 +397,94 @@ describe("Plan and billing", () => {
       expect(toast).toHaveBeenCalledWith({
         line: "Invoice updated. Fall dues → PAID.",
       });
-      expect(
-        screen.getByRole("link", { name: /Create, pay or export invoices/ }),
-      ).toHaveAttribute(
-        "href",
-        // Marked for today's app, so the old-link map doesn't send it back.
-        "/settings?tab=billing&page=invoices&frapp_new=0",
-      );
+      // Today's page is no longer a stop on the way (#7900).
+      expect(screen.queryByText(/today's billing page/)).toBeNull();
     });
 
-    it("holds the moves while the subscription can't take a paid write", () => {
+    it("sends a draft from its menu, and asks before voiding", async () => {
+      state.invoices = [FALL, { ...DRAFT, title: "Spring dues" }];
+      state.transition.mockResolvedValue({});
+      render(<BillingPage view="invoices" />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Spring dues" }),
+      );
+      await userEvent.click(screen.getByRole("menuitem", { name: "Send" }));
+      expect(state.transition).toHaveBeenCalledWith({
+        id: "i2",
+        body: { status: "OPEN" },
+      });
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Fall dues" }),
+      );
+      await userEvent.click(screen.getByRole("menuitem", { name: "Void" }));
+      const asking = screen.getByRole("dialog", { name: "Void Fall dues?" });
+      expect(state.transition).toHaveBeenCalledTimes(1);
+      await userEvent.click(
+        within(asking).getByRole("button", { name: "Void" }),
+      );
+      expect(state.transition).toHaveBeenLastCalledWith({
+        id: "i1",
+        body: { status: "VOID" },
+      });
+    });
+
+    it("offers a reader no moves and no New invoice", () => {
+      state.permissions = ["billing:view"];
+      state.invoices = [FALL, DRAFT];
+      render(<BillingPage view="invoices" />);
+      expect(screen.queryByRole("button", { name: /More for/ })).toBeNull();
+      expect(screen.queryByRole("button", { name: "New invoice" })).toBeNull();
+      expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    });
+
+    it("offers Pay on your own open invoice only, where Stripe is set up", async () => {
+      state.invoices = [FALL, { ...FALL, id: "i3", user_id: "u1", title: "My dues" }];
+      const { unmount } = render(<BillingPage view="invoices" />);
+      expect(screen.queryByRole("button", { name: "Pay" })).toBeNull();
+      unmount();
+      state.stripeReady = true;
+      render(<BillingPage view="invoices" />);
+      const pay = screen.getAllByRole("button", { name: "Pay" });
+      expect(pay).toHaveLength(1);
+      await userEvent.click(pay[0]!);
+      expect(screen.getByText("Paying My dues")).toBeInTheDocument();
+    });
+
+    it("drafts a new invoice with today's request, greyed until it is complete", async () => {
+      state.invoices = [];
+      state.create.mockResolvedValue({});
+      render(<BillingPage view="invoices" />);
+      await userEvent.click(screen.getByRole("button", { name: "New invoice" }));
+      const dialog = screen.getByRole("dialog", { name: "New invoice" });
+      const submit = within(dialog).getByRole("button", {
+        name: "Create draft",
+      });
+      expect(submit).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(within(dialog).getByRole("button", { name: /Member/ }));
+      await userEvent.click(
+        await screen.findByRole("option", { name: "Sam Rivera" }),
+      );
+      await userEvent.type(within(dialog).getByLabelText("Title"), "Fall dues");
+      await userEvent.type(
+        within(dialog).getByLabelText("Amount (USD)"),
+        "150.5",
+      );
+      expect(submit).toHaveAttribute("aria-disabled", "true");
+      expect(state.create).not.toHaveBeenCalled();
+    });
+
+    it("holds the moves while the subscription can't take a paid write", async () => {
       state.invoices = [DRAFT];
       state.hold = "Offline";
       render(<BillingPage view="invoices" />);
-      expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute(
-        "aria-describedby",
+      expect(
+        screen.getByRole("button", { name: "New invoice" }),
+      ).toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(
+        screen.getByRole("button", { name: `More for ${DRAFT.title}` }),
+      );
+      expect(screen.getByRole("menuitem", { name: /Send/ })).toHaveAttribute(
+        "data-disabled",
       );
     });
 
