@@ -6,6 +6,12 @@ When shipped code disagrees with a file here, [`AGENTS.md` § Spec vs code](../.
 
 Each topic lives in its own file. Cross-cutting concerns (visual themeing, error shape, security invariants) live in this README.
 
+## Behavior, not layout
+
+A line here says what a member can do and what must hold: who may act, what gets saved, what each state means, what happens next. How a screen draws it does not belong here. That means no sheet or form, no size, no file that draws it, and no "on the phone it opens X". The look comes from the picked boards ([`../ui/reference/MANIFEST.md`](../ui/reference/MANIFEST.md)) and the `ui-development` skill (Paul, 2026-12-14: rules that pin today's screen go stale and box the next agent in).
+
+Many older lines here still describe the legacy app's screens, often with the history of how they changed. Until each topic is rewritten, read such a line for its intent (what the member needs) and nothing more, as [`../ui/README.md` § Precedence](../ui/README.md#precedence) says. When you touch a topic, rewrite the layout lines you meet as intent, and drop superseded history: git and the issue keep it. Keep the current rule and the date it was picked.
+
 ## Topics
 
 One row per topic. No CI check asserts this table is complete — the surviving link-check only proves
