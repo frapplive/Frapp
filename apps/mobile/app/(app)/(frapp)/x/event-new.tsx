@@ -1,16 +1,19 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { canAll, EVENT_CREATE_PERMISSIONS } from "@repo/validation";
+import { can, canAll, EVENT_CREATE_PERMISSIONS } from "@repo/validation";
 import { FormGate } from "@/frapp/calendar/form-gate";
+import { useEffect, useRef } from "react";
 import {
+  EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
   handEventFormPrefill,
   handedEventFormName,
 } from "@repo/chat-core/event-form";
-import { useEvent } from "@repo/hooks";
+import { useEvent, useMyPermissions } from "@repo/hooks";
 import { editableEventOf } from "@repo/hooks/event-edit-target";
 import { handedFindTimeSchedule } from "@repo/chat-core/find-time-schedule";
 import { ScheduledNewEventScreen } from "@/frapp/chat/find-time-schedule-screen";
 import { NewEventScreen } from "@/frapp/events/event-form-screen";
+import { toast } from "@/frapp/ui/toast";
 import {
   EVENT_DAY_PARAM,
   EVENT_DUPLICATE_PARAM,
@@ -41,7 +44,13 @@ export default function NewFrappEventNew() {
     [EVENT_DUPLICATE_PARAM]?: string | string[];
   }>();
   const duplicateOf = firstParam(params[EVENT_DUPLICATE_PARAM]) ?? null;
-  const original = editableEventOf(useEvent(duplicateOf ?? "").data);
+  const read = useEvent(duplicateOf ?? "");
+  const granted = useMyPermissions().data?.permissions as
+    readonly string[] | undefined;
+  const original = editableEventOf(read.data);
+  // An event that can't be read (deleted, not theirs to see, or the read
+  // failed) says so and goes back, rather than a blank screen.
+  const failed = !!duplicateOf && !original && read.isError;
   const day = firstParam(params[EVENT_DAY_PARAM]) ?? null;
   const schedule = handedFindTimeSchedule(
     firstParam(params[EVENT_SCHEDULE_PARAM]) ?? null,
@@ -52,6 +61,15 @@ export default function NewFrappEventNew() {
     if (router.canGoBack()) router.back();
     else router.replace(asRoute(TABS.calendar.path));
   };
+  const leaveRef = useRef(leave);
+  useEffect(() => {
+    leaveRef.current = leave;
+  });
+  useEffect(() => {
+    if (!failed) return;
+    toast({ line: EVENT_FORM_LABELS.cantOpen });
+    leaveRef.current();
+  }, [failed]);
   return (
     <FormGate
       allowed={(granted) => canAll(EVENT_CREATE_PERMISSIONS, granted)}
@@ -63,7 +81,11 @@ export default function NewFrappEventNew() {
             key={duplicateOf}
             template={{
               key: `duplicate:${duplicateOf}`,
-              draft: eventFormDraftDuplicate(original, new Date()),
+              draft: eventFormDraftDuplicate(
+                original,
+                new Date(),
+                can("events:update", granted),
+              ),
               channelId: null,
               // No conversation: nothing is posted, so nothing is tracked.
               track: () => {

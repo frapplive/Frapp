@@ -19,6 +19,7 @@ import {
   EVENT_CALENDAR_ONLY_LABEL,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
+  eventTakesAttendance,
   eventPagePhase,
   eventTiming,
   type EventAttendanceFields,
@@ -262,25 +263,18 @@ export function eventPageWhen(
 }
 
 /**
- * The quiet line under the when: where, how often, the points, and once it
- * has happened how many came. "Third Floor Lounge · Every Sunday · 10
- * points · 9 of 11 came". `null` when there is nothing to say.
+ * The quiet line under the when: where, and once it has happened how many
+ * came. "Third Floor Lounge · 9 of 11 came". How often and the points are
+ * facts, drawn as symbols (`eventPageFacts`, #7897). `null` when there is
+ * nothing to say.
  */
-export function eventPageMeta(
-  parts: {
-    location?: string | null;
-    cadence?: string | null;
-    points?: number | null;
-    came?: string | null;
-  },
-  words: PointWords = DEFAULT_POINT_WORDS,
-): string | null {
-  const line = [
-    parts.location?.trim() || null,
-    parts.cadence ?? null,
-    parts.points && parts.points > 0 ? formatPoints(parts.points, words) : null,
-    parts.came ?? null,
-  ].filter((part): part is string => !!part);
+export function eventPageMeta(parts: {
+  location?: string | null;
+  came?: string | null;
+}): string | null {
+  const line = [parts.location?.trim() || null, parts.came ?? null].filter(
+    (part): part is string => !!part,
+  );
   return line.length > 0 ? line.join(" · ") : null;
 }
 
@@ -551,9 +545,13 @@ export function useEventPage(eventId: string): EventPage {
   // Who came, read only (#7897, today's `events:view_attendance` roster):
   // an officer or chair who may see it but not take it gets the same list
   // without its marking, from `GET /v1/events/:id/attendance`.
+  // `can_take_attendance` is false too on an event that takes none
+  // (calendar only, time to be decided), where there is no one to list.
   const viewsRoster =
     !takes &&
     phase !== "upcoming" &&
+    !!event &&
+    eventTakesAttendance(event as unknown as EventTimingFields) &&
     canAny(ATTENDANCE_READ_PERMISSIONS, permissions);
 
   const roster = useAttendanceRoster(eventId, { enabled: showsRoster });
@@ -590,7 +588,21 @@ export function useEventPage(eventId: string): EventPage {
         .filter((row) => !!row.user_id)
         .map((row) => [row.user_id!, row.status ?? null]),
     );
-    return invitees
+    // Whoever the event invites, and anyone marked who came without being
+    // on its list (a walk-in), as the organizer's roster keeps them.
+    const invitedIds = new Set(invitees.map((member) => member.user_id));
+    const walkIns = (
+      (members.data ?? []) as {
+        user_id?: string | null;
+        display_name?: string | null;
+        avatar_url?: string | null;
+      }[]
+    ).filter((member) => {
+      if (!member.user_id || invitedIds.has(member.user_id)) return false;
+      const status = marks.get(member.user_id);
+      return status === "PRESENT" || status === "LATE";
+    });
+    return [...invitees, ...walkIns]
       .map((member) => ({ ...member, user_id: member.user_id! }))
       .sort(compare)
       .map((member) => {
@@ -604,7 +616,7 @@ export function useEventPage(eventId: string): EventPage {
           excused: status === "EXCUSED",
         };
       });
-  }, [viewsRoster, attendance.data, invitees, compare]);
+  }, [viewsRoster, attendance.data, invitees, members.data, compare]);
   const rosterPeople = useMemo<EventPagePerson[] | null>(() => {
     if (!roster.data) return null;
     return [...roster.data.rows]
@@ -769,7 +781,7 @@ export function useEventPage(eventId: string): EventPage {
     type: type ? { name: type.name, color: type.color_key ?? null } : null,
     required,
     when: eventPageWhen(event, now),
-    meta: eventPageMeta({ location: event.location, came }, words),
+    meta: eventPageMeta({ location: event.location, came }),
     facts: eventPageFacts(
       {
         required,

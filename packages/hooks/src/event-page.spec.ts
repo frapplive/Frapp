@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   EVENT_PAGE_WORDS,
   eventLiveLines,
+  eventPageFacts,
   eventPageMeta,
+  eventPersonStatus,
   eventPageWhen,
   filterEventPeople,
   myExcuseCard,
@@ -81,22 +83,66 @@ describe("eventPageWhen", () => {
 });
 
 describe("eventPageMeta", () => {
-  it("joins where, how often, the points and who came", () => {
+  it("joins where and who came", () => {
     expect(
-      eventPageMeta({
-        location: " Third Floor Lounge ",
-        cadence: "Every Sunday",
-        points: 10,
-        came: "9 of 11 came",
-      }),
-    ).toBe("Third Floor Lounge · Every Sunday · 10 points · 9 of 11 came");
+      eventPageMeta({ location: " Third Floor Lounge ", came: "9 of 11 came" }),
+    ).toBe("Third Floor Lounge · 9 of 11 came");
   });
 
-  it("leaves out what isn't there, and no points", () => {
-    expect(eventPageMeta({ cadence: "Every Sunday", points: 0 })).toBe(
-      "Every Sunday",
-    );
+  it("leaves out what isn't there", () => {
     expect(eventPageMeta({ location: "  " })).toBeNull();
+  });
+});
+
+describe("eventPersonStatus (#7897)", () => {
+  const person = { came: false, late: false, excused: false };
+  it("says each mark on the roster, and nothing on Who's coming", () => {
+    expect(
+      eventPersonStatus({ ...person, came: true }, "live", "roster"),
+    ).toEqual({ status: "done", word: "Here" });
+    expect(
+      eventPersonStatus({ ...person, came: true }, "past", "roster"),
+    ).toEqual({ status: "done", word: "Came" });
+    expect(
+      eventPersonStatus(
+        { came: true, late: true, excused: false },
+        "past",
+        "roster",
+      ),
+    ).toEqual({ status: "late", word: "Late" });
+    expect(
+      eventPersonStatus({ ...person, excused: true }, "past", "roster"),
+    ).toEqual({ status: "excused", word: "Excused" });
+    expect(eventPersonStatus(person, "past", "roster")).toEqual({
+      status: "absent",
+      word: "Didn't come",
+    });
+    expect(eventPersonStatus(person, "live", "roster")).toBeNull();
+    expect(
+      eventPersonStatus({ ...person, came: true }, "past", "invitees"),
+    ).toBeNull();
+  });
+});
+
+describe("eventPageFacts (#7897)", () => {
+  it("draws required, how often, the points and tentative as facts, in order", () => {
+    expect(
+      eventPageFacts({
+        required: true,
+        cadence: "Every Sunday",
+        points: 10,
+        tentative: true,
+      }),
+    ).toEqual([
+      { kind: "required", word: "Required: missing it counts as absent" },
+      { kind: "repeats", word: "Repeats every Sunday" },
+      { kind: "points", word: "10 points for coming", label: "10" },
+      { kind: "tentative", word: "Tentative: it might not happen" },
+    ]);
+  });
+
+  it("leaves out no points", () => {
+    expect(eventPageFacts({ required: false, points: 0 })).toEqual([]);
   });
 });
 

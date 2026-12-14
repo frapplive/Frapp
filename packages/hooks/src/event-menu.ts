@@ -1,13 +1,11 @@
-"use client";
-
 import {
   canAll,
+  deleteOffersSeriesChoice,
   DELETE_EVENT_PERMISSIONS,
   EDIT_EVENT_PERMISSIONS,
   EVENT_CREATE_PERMISSIONS,
   SERIES_SCOPE_COPY,
 } from "@repo/validation";
-import { useMyPermissions } from "./use-user";
 
 /**
  * An event's ⋯ in the new look (#7897), on its page and on Calendar's rows
@@ -50,13 +48,7 @@ export interface EventMenuGrants {
   delete: boolean;
 }
 
-/** The viewer's grants for the menu, read once. All false while loading. */
-export function useEventMenuGrants(): EventMenuGrants {
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
-  return eventMenuGrantsOf(permissions);
-}
-
+/** The viewer's grants for the menu, from their permissions. */
 export function eventMenuGrantsOf(
   permissions: readonly string[] | undefined,
 ): EventMenuGrants {
@@ -82,4 +74,54 @@ export function eventMenuKeys(
   keys.push("copyLink");
   if (grants.delete) keys.push("delete");
   return keys;
+}
+
+/**
+ * The menu as both apps draw it: the common rows, then the page's own (its
+ * minutes'), then a line and Delete. `entryFor` makes one app's row.
+ */
+export function eventMenuEntries<E>(
+  keys: readonly EventMenuKey[],
+  entryFor: (key: EventMenuKey) => E,
+  extra: readonly E[] = [],
+): (E | "separator")[] {
+  const entries: (E | "separator")[] = [
+    ...keys.filter((key) => key !== "delete").map(entryFor),
+    ...extra,
+  ];
+  if (keys.includes("delete")) entries.push("separator", entryFor("delete"));
+  return entries;
+}
+
+/**
+ * The one row of a menu that has only one, drawn as its own icon button
+ * rather than behind a ⋯ (rulebook: "a menu of one or two items becomes
+ * buttons"; #7897). A red row always stays in a menu, asked first.
+ */
+export function loneMenuRow<E extends { danger?: boolean }>(
+  entries: readonly (E | "separator")[] | undefined,
+): E | null {
+  const rows = (entries ?? []).filter(
+    (entry): entry is E => entry !== "separator",
+  );
+  return rows.length === 1 && !rows[0]!.danger ? rows[0]! : null;
+}
+
+/** Whether Delete asks which events: a repeating one that hasn't begun. */
+export function eventDeleteAsksWhich(
+  event: {
+    start_time: string;
+    parent_event_id?: string | null;
+    recurrence_rule?: string | null;
+  },
+  now: Date,
+): boolean {
+  return deleteOffersSeriesChoice(
+    {
+      start_time: event.start_time,
+      parent_event_id: event.parent_event_id ?? null,
+      recurrence_rule: event.recurrence_rule ?? null,
+    },
+    now,
+  );
 }

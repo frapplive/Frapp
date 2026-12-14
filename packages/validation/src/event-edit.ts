@@ -349,8 +349,12 @@ function sameInstant(a: Date, iso: string): boolean {
   return a.getTime() === new Date(iso).getTime();
 }
 
-/** A stored zone's finite points, in order; anything malformed reads as none. */
-function storedZone(value: unknown): GeofencePoint[] {
+/**
+ * A stored zone's finite points, in order; a malformed point is skipped.
+ * The one reader: Edit's form opens on it (`@repo/chat-core/event-form`)
+ * and the save compares against it, so an untouched zone sends nothing.
+ */
+export function storedZone(value: unknown): GeofencePoint[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((point: unknown) => {
     if (!point || typeof point !== "object") return [];

@@ -936,4 +936,72 @@ describe("parity with today's editor (#7897)", () => {
     expect(draft.repeat.preset).toBe("NONE");
     expect(eventFormRequiredMixed(draft)).toBe(true);
   });
+  it("names a bad corner by the row it is typed in, a blank row above it or not", () => {
+    expect(
+      eventFormZone([
+        { lat: "", lng: "" },
+        { lat: "95", lng: "1" },
+        { lat: "1", lng: "1" },
+        { lat: "2", lng: "2" },
+      ]),
+    ).toEqual({ ok: false, problem: EVENT_FORM_ZONE_WORDS.badPoint(2) });
+  });
+
+  it("Duplicate moves an event of years ago to the next same weekday", () => {
+    const old = {
+      ...mixed,
+      start_time: new Date(2023, 2, 5, 18, 0).toISOString(),
+      end_time: new Date(2023, 2, 5, 19, 0).toISOString(),
+    };
+    const draft = eventFormDraftDuplicate(old, now);
+    expect(draft.date >= "2026-12-04").toBe(true);
+    expect(draft.date <= "2026-12-11").toBe(true);
+    expect(new Date(`${draft.date}T12:00:00`).getDay()).toBe(0);
+  });
+
+  it("Everyone toggled in the chooser keeps a role's own answer", () => {
+    const start = eventFormDraftOf(
+      {
+        ...mixed,
+        attendance: {
+          is_mandatory: false,
+          others_invited: true,
+          required_role_ids: ["role-officers"],
+          optional_role_ids: [],
+          excluded_role_ids: [],
+        },
+      },
+      null,
+    );
+    const on = withEventFormEntryRequired(start, { kind: "everyone" }, true);
+    const off = withEventFormEntryRequired(on, { kind: "everyone" }, false);
+    expect(eventFormRequiredEntries(off)).toEqual(
+      expect.arrayContaining([
+        { kind: "everyone", required: false },
+        { kind: "role", id: "role-officers", required: true },
+      ]),
+    );
+  });
+
+  it("a chair's Duplicate of a required event is optional for everyone, so it can be made", () => {
+    const required = {
+      ...mixed,
+      start_time: new Date(2030, 0, 6, 18, 0).toISOString(),
+      end_time: new Date(2030, 0, 6, 19, 0).toISOString(),
+      attendance: {
+        is_mandatory: true,
+        others_invited: true,
+        required_role_ids: [],
+        optional_role_ids: [],
+        excluded_role_ids: [],
+      },
+    };
+    const draft = eventFormDraftDuplicate(required, now, false);
+    expect(eventFormRequiredEntries(draft).every((e) => !e.required)).toBe(
+      true,
+    );
+    expect(checkEventForm(draft, { now, setsRequirements: false }).ok).toBe(
+      true,
+    );
+  });
 });

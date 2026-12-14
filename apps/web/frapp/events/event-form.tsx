@@ -671,7 +671,10 @@ function EventFormFrame({
                   }
                 />
               </PropertyRow>
-              {grants.setsRequirements && takes ? (
+              {/* Whoever may save the form sets check-in (the create route
+                  takes it from events:create), on an event that takes
+                  attendance. */}
+              {takes ? (
                 <CheckInRows
                   draft={draft}
                   update={update}
@@ -938,8 +941,8 @@ function RequiredControl({
 /**
  * More options' Check-in (#7897), today's editor's: how many minutes early
  * it opens, and the zone members must be inside to check in, its name and
- * its corners. For whoever sets an event's requirements, on one that takes
- * attendance.
+ * its corners. On an event that takes attendance, for whoever may save the
+ * form.
  */
 function CheckInRows({
   draft,

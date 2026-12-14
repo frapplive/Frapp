@@ -52,8 +52,6 @@ export const MINUTES_DRAFT_COPY = {
   post: MINUTES_PAGE_EDITOR_COPY.post,
   posting: MINUTES_PAGE_EDITOR_COPY.posting,
   postedToast: "Minutes posted",
-  /** The event's own Edit, moved to the ⋯ while the draft's Edit has the header. */
-  editEvent: "Edit event",
   /** The Tasks tab's sections (R7Draft). */
   toTell: "To tell",
   /** After To tell's count. */

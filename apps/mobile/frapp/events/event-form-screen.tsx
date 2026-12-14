@@ -786,7 +786,7 @@ function EventFormFrame({
                 </View>
               ) : null}
             </Group>
-            {sets ? <CheckInRows draft={draft} update={update} /> : null}
+            {takes ? <CheckInRows draft={draft} update={update} /> : null}
             <ProblemLine problem={problemOf("checkIn")} />
           </>
         ) : null}

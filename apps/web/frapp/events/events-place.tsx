@@ -1,7 +1,9 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef } from "react";
 import {
+  EVENT_FORM_LABELS,
   eventFormDraftDuplicate,
   handEventFormPrefill,
   handedEventFormName,
@@ -30,6 +32,7 @@ import {
   taskPagePath,
 } from "../tasks/task-paths";
 import { TaskPage } from "../tasks/task-page";
+import { toast } from "../ui/toast";
 import { EditEventPane, NewEventPane } from "./event-form";
 import { EventPage } from "./event-page";
 import { MinutesPartPage } from "./minutes-part";
@@ -169,11 +172,28 @@ function DuplicateEventPlace({
   onLeave: (createdId: string | null) => void;
 }) {
   const read = useEvent(eventId);
+  const granted = useMyPermissions().data?.permissions;
   const event = editableEventOf(read.data);
+  // An event that can't be read (deleted, not theirs to see, or the read
+  // failed) says so and leaves, rather than waiting on Calendar forever.
+  const failed = !event && read.isError;
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    leave.current = onLeave;
+  });
+  useEffect(() => {
+    if (!failed) return;
+    toast({ line: EVENT_FORM_LABELS.cantOpen });
+    leave.current(null);
+  }, [failed]);
   if (!event) return <CalendarPage />;
   const template: EventFormTemplateOpening = {
     key: `duplicate:${eventId}`,
-    draft: eventFormDraftDuplicate(event, new Date()),
+    draft: eventFormDraftDuplicate(
+      event,
+      new Date(),
+      can("events:update", granted),
+    ),
     channelId: null,
     // No conversation: nothing is posted, so nothing is tracked.
     track: () => {

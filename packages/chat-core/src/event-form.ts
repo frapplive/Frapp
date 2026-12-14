@@ -49,6 +49,7 @@ import {
   type RepeatRuleResult,
   type SeriesEventFields,
   raised,
+  storedZone,
   type PointWords,
 } from "@repo/validation";
 import { localDateTimeToIso, type EventCardTrack } from "./dispatch";
@@ -299,18 +300,12 @@ export function eventFormDraftOf(
   };
 }
 
-/** A stored zone's finite corners as the form types them; else none. */
+/** A stored zone's corners as the form types them (`storedZone`'s reading). */
 function storedZonePoints(value: unknown): EventFormZonePoint[] {
-  if (!Array.isArray(value)) return [];
-  const points: EventFormZonePoint[] = [];
-  for (const point of value) {
-    if (!point || typeof point !== "object") return [];
-    const { lat, lng } = point as { lat?: unknown; lng?: unknown };
-    if (typeof lat !== "number" || typeof lng !== "number") return [];
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return [];
-    points.push({ lat: String(lat), lng: String(lng) });
-  }
-  return points;
+  return storedZone(value).map((point) => ({
+    lat: String(point.lat),
+    lng: String(point.lng),
+  }));
 }
 
 /** The zone's words, today's editor's (`event-editor-dialog.tsx`). */
@@ -331,10 +326,14 @@ export function eventFormZone(
 ):
   | { ok: true; zone: { lat: number; lng: number }[] }
   | { ok: false; problem: string } {
-  const rows = points.filter((p) => p.lat.trim() !== "" || p.lng.trim() !== "");
+  // Numbered by the row it is typed in, so the problem names the row on
+  // screen even with a blank row above it.
+  const rows = points
+    .map((row, index) => ({ ...row, index }))
+    .filter((p) => p.lat.trim() !== "" || p.lng.trim() !== "");
   if (rows.length === 0) return { ok: true, zone: [] };
   const zone: { lat: number; lng: number }[] = [];
-  for (const [index, row] of rows.entries()) {
+  for (const row of rows) {
     const lat = Number(row.lat.trim());
     const lng = Number(row.lng.trim());
     if (
@@ -345,7 +344,10 @@ export function eventFormZone(
       Math.abs(lat) > 90 ||
       Math.abs(lng) > 180
     ) {
-      return { ok: false, problem: EVENT_FORM_ZONE_WORDS.badPoint(index + 1) };
+      return {
+        ok: false,
+        problem: EVENT_FORM_ZONE_WORDS.badPoint(row.index + 1),
+      };
     }
     zone.push({ lat, lng });
   }
@@ -365,22 +367,41 @@ export function eventFormZone(
 export function eventFormDraftDuplicate(
   event: EventEditStored,
   now: Date,
+  /**
+   * Holds `events:update`. Without it the copy is optional for everyone,
+   * since its maker can't make anyone required and the form draws no
+   * Required to take it off (Create would refuse it).
+   */
+  setsRequirements = true,
 ): EventFormDraft {
-  const draft = eventFormDraftOf(event, null);
+  const read = eventFormDraftOf(event, null);
+  const draft = setsRequirements ? read : withEventFormRequired(read, false);
   const ahead = (date: string, time: string) => {
     if (draft.allDay || !time) return date >= localIsoDate(now);
     const at = localDateTimeToIso(date, time);
     return at !== null && new Date(at) > now;
   };
-  let moved = draft;
-  // A year of weeks at most: a date that never comes ahead stays as it was.
-  for (let week = 0; week < 60 && !ahead(moved.date, moved.startTime); week++) {
-    const date = addEventDays(moved.date, 7);
-    if (!date) return draft;
-    moved = withEventFormDate(moved, date);
-    if (moved.lastDay) moved.lastDay = addEventDays(moved.lastDay, 7);
+  if (ahead(draft.date, draft.startTime)) return draft;
+  const from = eventDayNumber(draft.date);
+  const today = eventDayNumber(localIsoDate(now));
+  if (from === null || today === null) return draft;
+  // The whole weeks between, then a week at a time until it is ahead (at
+  // most two), so however old the event it lands on the next same weekday.
+  const moveBy = (weeks: number) => {
+    const date = addEventDays(draft.date, 7 * weeks);
+    if (!date) return null;
+    const next = withEventFormDate(draft, date);
+    return {
+      ...next,
+      lastDay: draft.lastDay ? addEventDays(draft.lastDay, 7 * weeks) : null,
+    };
+  };
+  let weeks = Math.max(0, Math.floor((today - from) / 7));
+  for (let step = 0; step < 3; step++, weeks++) {
+    const moved = moveBy(weeks);
+    if (moved && ahead(moved.date, moved.startTime)) return moved;
   }
-  return ahead(moved.date, moved.startTime) ? moved : draft;
+  return draft;
 }
 
 /** An event an Ask card proposes, as the form reads it (`NewEventSuggestionDto`). */
@@ -678,7 +699,9 @@ export function withEventFormEntryRequired(
   let next: EventAttendanceDraft = attendance;
   if (entry.kind === "everyone") {
     if (!invited(attendance.everyone)) return draft;
-    next = withEveryone(attendance, status);
+    // Set directly: `withEveryone` drops a role that now matches it, which
+    // would lose that role's own answer when Everyone is changed back.
+    next = { ...attendance, everyone: status };
   } else if (entry.id) {
     const key = entry.kind === "role" ? "roles" : "people";
     const entries = attendance[key] ?? {};
@@ -981,7 +1004,7 @@ function checkShared(
       problem: EVENT_FORM_WORDS.detailsTooLong,
     };
   }
-  const checkIn = checkInOf(draft, takes && setsRequirements);
+  const checkIn = checkInOf(draft, takes);
   if (!checkIn.ok) return checkIn;
   return {
     ok: true,
@@ -1004,8 +1027,10 @@ interface EventFormCheckIn {
 }
 
 /**
- * Check-in opens and the zone (#7897), for an event that takes attendance
- * and someone who may set it (`events:update`, the API's rule for both).
+ * Check-in opens and the zone (#7897), on an event that takes attendance.
+ * Whoever may save the form may set them: the create route takes them from
+ * an `events:create` holder (only points and Required need `events:update`),
+ * and Edit is `events:update`'s.
  */
 function checkInOf(
   draft: EventFormDraft,
@@ -1243,7 +1268,7 @@ export function eventFormNoCardLine(
 ): string {
   return why === "keptOut"
     ? `${name} is on the calendar. It isn't posted in chat because it's only for some people.`
-    : `${name} is on the calendar. All-day and calendar-only events aren't posted in chat.`;
+    : `${name} is on the calendar. All-day, time-to-be-decided and calendar-only events aren't posted in chat.`;
 }
 
 /**

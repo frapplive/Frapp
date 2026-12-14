@@ -228,6 +228,37 @@ describe("useEventPage", () => {
     expect(page.cameLine).toBe("1 of 2 came");
   });
 
+  it("lists no one as missing on a calendar-only event, whatever the viewer holds", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.permissions = ["*"];
+    state.event = event({ can_take_attendance: false, calendar_only: true });
+    const page = ready();
+    expect(state.enabled.attendance).toBe(false);
+    expect(page.people?.kind).toBe("invitees");
+    expect(page.cameLine).toBeNull();
+  });
+
+  it("keeps a walk-in who came on the read-only roster, as the organizer's does", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.permissions = ["events:view_attendance"];
+    state.event = event({ can_take_attendance: false });
+    state.invitees = [{ user_id: "a", display_name: "Ann" }];
+    state.members = {
+      data: [
+        { user_id: "a", display_name: "Ann" },
+        { user_id: "w", display_name: "Walt" },
+      ],
+      isError: false,
+    };
+    state.attendance = [{ user_id: "w", status: "PRESENT" }];
+    const page = ready();
+    expect(page.people?.rows.map((row) => row.userId).sort()).toEqual([
+      "a",
+      "w",
+    ]);
+    expect(page.cameLine).toBe("1 of 2 came");
+  });
+
   it("never reads who came for a member without the permission", () => {
     state.now = END.getTime() + 60 * 60_000;
     state.permissions = [];

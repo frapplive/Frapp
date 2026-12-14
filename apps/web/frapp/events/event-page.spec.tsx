@@ -509,6 +509,31 @@ describe("the event's ⋯ (#7897)", () => {
     expect(state.push).toHaveBeenCalledWith("/events?new=1&duplicate=e1");
   });
 
+  it("asks which events before deleting one of a series", async () => {
+    eventMenuState.permissions = ["*"];
+    state.page = ready({
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: "2030-12-06T23:48:00Z",
+        recurrence_rule: "WEEKLY",
+        parent_event_id: null,
+      } as Ready["event"],
+    });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete event" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Delete a repeating event",
+    });
+    expect(
+      within(dialog).getByRole("radio", { name: /All upcoming events/ }),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
   it("asks before Delete", async () => {
     eventMenuState.permissions = ["*"];
     state.page = ready({

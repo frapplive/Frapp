@@ -4,15 +4,14 @@ import { useDeleteEvent, useMyPermissions } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   EVENT_MENU_WORDS,
+  eventDeleteAsksWhich,
+  eventMenuEntries,
   eventMenuGrantsOf,
   eventMenuKeys,
+  loneMenuRow,
   type EventMenuKey,
 } from "@repo/hooks/event-menu";
-import {
-  deleteOffersSeriesChoice,
-  eventWebHref,
-  type EventEditScope,
-} from "@repo/validation";
+import { eventWebHref, type EventEditScope } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -122,14 +121,7 @@ export function useEventMenu({
           onSelect: () =>
             setDeleting({
               event,
-              series: deleteOffersSeriesChoice(
-                {
-                  start_time: event.start_time,
-                  parent_event_id: event.parent_event_id ?? null,
-                  recurrence_rule: event.recurrence_rule ?? null,
-                },
-                new Date(),
-              ),
+              series: eventDeleteAsksWhich(event, new Date()),
             }),
         };
     }
@@ -140,16 +132,7 @@ export function useEventMenu({
     options: { withEdit?: boolean; extra?: readonly MenuEntry[] } = {},
   ): MenuEntry[] => {
     const keys = eventMenuKeys(grants, { withEdit: options.withEdit });
-    const entries: MenuEntry[] = [
-      ...keys
-        .filter((key) => key !== "delete")
-        .map((key) => entryFor(key, event)),
-      ...(options.extra ?? []),
-    ];
-    if (keys.includes("delete")) {
-      entries.push("separator", entryFor("delete", event));
-    }
-    return entries;
+    return eventMenuEntries(keys, (key) => entryFor(key, event), options.extra);
   };
 
   const dialogs = (
@@ -186,16 +169,9 @@ export function useEventMenu({
   return { entriesFor, dialogs };
 }
 
-/**
- * The one row of a menu that has only one, drawn as its own icon button
- * rather than behind a ⋯ (#7897), web's `loneEntry`. A red row always stays
- * in a menu, asked first.
- */
+/** A ⋯ of one row is that row's own icon button (`loneMenuRow`). */
 export function loneEntry(
   entries: readonly MenuEntry[] | undefined,
 ): Exclude<MenuEntry, "separator"> | null {
-  const rows = (entries ?? []).filter(
-    (entry): entry is Exclude<MenuEntry, "separator"> => entry !== "separator",
-  );
-  return rows.length === 1 && !rows[0]!.danger ? rows[0]! : null;
+  return loneMenuRow(entries);
 }
