@@ -229,12 +229,15 @@ export function useNewFolder({
   target: NewFolderTarget;
   onClose: () => void;
   /**
-   * The folder's full name, to open it, and the folder as made, so a page
-   * can open its Who can see and edit straight after (#7891).
+   * The folder's full name, to open it, the folder as made, and whether to
+   * open its Who can see and edit straight after (#7891): a top-level
+   * folder starts closed (#7889), so its maker, when they manage it, picks
+   * who it lets in now; one made inside another starts with its lists.
    */
   onMade?: (
     name: string,
     folder: NonNullable<ReturnType<typeof useCreateDocumentFolder>["data"]>,
+    openAccess: boolean,
   ) => void;
   /** `useCreateDocumentFolder()`. */
   create: ReturnType<typeof useCreateDocumentFolder>;
@@ -253,7 +256,7 @@ export function useNewFolder({
         onSuccess: (made) => {
           toasts.say(RESOURCES_WORDS.folderMade);
           onClose();
-          onMade?.(made.name, made);
+          onMade?.(made.name, made, !target.inside && made.my_level === "manage");
         },
         onError: (failure: unknown) =>
           setError(

@@ -91,8 +91,10 @@ export interface MinutesEditor {
   /**
    * Store who a draft adds past its folder (`readers_added`, #7891) at once,
    * on the version this page holds, keeping the words typed meanwhile. True
-   * once it landed; a refusal as stale sets `stale`. Posted minutes change
-   * their Documents row instead (`useMinutesReadersPicker`).
+   * once it landed; a refusal as stale sets `stale` and answers false. Any
+   * other refusal is thrown for the Readers list to say, and leaves the
+   * words' save state alone: the words weren't what failed. Posted minutes
+   * change their Documents row instead (`useMinutesReadersPicker`).
    */
   saveReaders: (list: string[] | null) => Promise<boolean>;
 }
@@ -420,7 +422,8 @@ export function useMinutesEditorOver(
         },
       );
     },
-    saveReaders: (list) => saveAside({ readers_added: list }),
+    saveReaders: (list) =>
+      saveAside({ readers_added: list }, undefined, { throwFailure: true }),
   };
 
   /**
@@ -432,11 +435,13 @@ export function useMinutesEditorOver(
   async function saveAside(
     body: Omit<UpdateMeetingBody, "expected_updated_at">,
     landed?: () => void,
+    { throwFailure = false }: { throwFailure?: boolean } = {},
   ): Promise<boolean> {
     while (inFlight.current) await inFlight.current;
     const current = meetingRef.current;
     const expected = loadedAtRef.current;
     if (!current || !expected) return false;
+    let thrown: { error: unknown } | null = null;
     const run = (async (): Promise<MeetingMinutes | null> => {
       try {
         const saved = await update.mutateAsync({
@@ -449,13 +454,16 @@ export function useMinutesEditorOver(
         return saved;
       } catch (error) {
         if (codeOf(error) === "meeting.stale") setStale(true);
+        else if (throwFailure) thrown = { error };
         else setFailure({ kind: "save", error });
         return null;
       }
     })();
     inFlight.current = run;
     try {
-      return (await run) !== null;
+      const saved = await run;
+      if (thrown) throw (thrown as { error: unknown }).error;
+      return saved !== null;
     } finally {
       if (inFlight.current === run) inFlight.current = null;
     }

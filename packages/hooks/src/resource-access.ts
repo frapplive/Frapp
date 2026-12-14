@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { statusOf } from "@repo/api-sdk";
-import type { ChannelAccessOption } from "./channel-access";
+import {
+  channelAccessChapterReach,
+  channelAccessReach,
+  peopleCount,
+  type ChannelAccessOption,
+} from "./channel-access";
 import { errorCopy } from "./error-copy";
 import type { useSetFolderLevels } from "./use-documents";
 import type { FolderLevel } from "./resource-menu";
@@ -106,8 +111,7 @@ export const ACCESS_WORDS = {
   onlyTheseLine: "Of those who can see its folder",
   noOptions: "Your tier can't set who sees a file. You can open it back up.",
   /** The footer (#7891): how many can open the folder as the rows stand. */
-  peopleCanOpen: (count: number) =>
-    `${count.toLocaleString("en-US")} ${count === 1 ? "person can" : "people can"} open it`,
+  peopleCanOpen: (count: number) => `${peopleCount(count)} can open it`,
   /** Under Everyone else when the rows already cover the whole chapter. */
   everyoneElseNobody: "Nobody else: the rows above cover the whole chapter",
 } as const;
@@ -451,48 +455,56 @@ export const EVERYONE_ELSE_OTHERS = "Others";
  * already loads (`access-options` carries each option's `user_ids`), each
  * person counted once (`channelAccessReach`). With Everyone else at Can
  * view, the whole chapter; else everyone holding a row above No access.
- * Someone who passes only as an `*` holder on no listed entry isn't
- * counted (the President is normally in the top tier, which every list
- * keeps).
+ * Each person Everyone else covers is named once, under the first role row
+ * at No access they hold, in the rows' order, or under "Others". Someone
+ * who passes only as an `*` holder on no listed entry isn't counted (the
+ * President is normally in the top tier, which every list keeps).
  */
 export function folderAudienceCounts(
   state: Pick<AccessState, "everyoneElse" | "rows" | "kept">,
   options: readonly ChannelAccessOption[],
 ): FolderAudienceCounts {
-  const chapter = new Set(options.flatMap((option) => option.user_ids));
-  const byEntry = new Map(
-    options.map((option) => [option.entry.toLowerCase(), option]),
-  );
+  const byEntry = new Map(options.map((option) => [option.entry, option]));
   const listed = [
     ...state.rows.filter((row) => row.level !== "none").map((row) => row.entry),
     ...state.kept,
   ];
-  const inside = new Set<string>();
-  for (const entry of listed) {
-    for (const id of byEntry.get(entry.toLowerCase())?.user_ids ?? []) {
-      inside.add(id);
-    }
-  }
-  const outside = [...chapter].filter((id) => !inside.has(id));
-  const outsideSet = new Set(outside);
+  const inside = new Set(
+    listed.flatMap((entry) => byEntry.get(entry)?.user_ids ?? []),
+  );
+  const chapter = new Set(options.flatMap((option) => option.user_ids));
+  const outside = new Set([...chapter].filter((id) => !inside.has(id)));
   const parts: AudiencePart[] = [];
   const named = new Set<string>();
   for (const row of state.rows) {
     if (row.kind !== "role" || row.level !== "none") continue;
-    const ids = (byEntry.get(row.entry.toLowerCase())?.user_ids ?? []).filter(
-      (id) => outsideSet.has(id),
+    const ids = (byEntry.get(row.entry)?.user_ids ?? []).filter(
+      (id) => outside.has(id) && !named.has(id),
     );
     if (ids.length === 0) continue;
     ids.forEach((id) => named.add(id));
     parts.push({ name: row.name, count: ids.length });
   }
-  const others = outside.filter((id) => !named.has(id)).length;
+  const others = outside.size - named.size;
   if (others > 0) parts.push({ name: EVERYONE_ELSE_OTHERS, count: others });
   return {
-    total: state.everyoneElse === "view" ? chapter.size : inside.size,
+    total:
+      state.everyoneElse === "view"
+        ? channelAccessChapterReach(options)
+        : channelAccessReach(listed, options),
     everyoneElse: parts,
-    everyoneElseCount: outside.length,
+    everyoneElseCount: outside.size,
   };
+}
+
+/**
+ * The line under Everyone else, on both apps: who it covers, or that the
+ * rows already cover the whole chapter.
+ */
+export function everyoneElseLine(counts: FolderAudienceCounts): string {
+  return counts.everyoneElse.length > 0
+    ? audiencePartsLine(counts.everyoneElse)
+    : ACCESS_WORDS.everyoneElseNobody;
 }
 
 /** "New members 9 · Alumni 41 · Others 2". */

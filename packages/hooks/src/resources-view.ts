@@ -337,7 +337,6 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
     (folders.data ?? []).some((folder) => folder.my_can_add);
   const access = useDocumentAccessOptions({ enabled: enabled && mayReadTiers });
   const accessOptions = access.data?.options;
-  const keptTiers = access.data?.kept_tiers;
 
   const index = useMemo(
     () =>
@@ -352,8 +351,8 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
   );
   const audience = useMemo(
     () => (whoCanSee: readonly string[] | null | undefined) =>
-      resourceAudienceLabel(whoCanSee, accessOptions, keptTiers),
-    [accessOptions, keptTiers],
+      resourceAudienceLabel(whoCanSee, accessOptions),
+    [accessOptions],
   );
 
   const failed =

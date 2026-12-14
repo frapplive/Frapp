@@ -70,6 +70,12 @@ describe("minutesReadersView", () => {
     expect(view.open).toBe(true);
     expect(view.pill).toBe("Everyone in the chapter · 61");
     expect(view.line).toBe("61 can read: Everyone in the chapter");
+    // Every invited group already reads: none is offered to add.
+    expect(view.rows.find((row) => row.entry === "role:new")).toMatchObject({
+      kind: "folder",
+      ticked: true,
+      tickable: false,
+    });
   });
 
   it("says a Minutes folder will be made before there is one", () => {

@@ -1,4 +1,5 @@
 import {
+  MINUTES_READERS_COPY,
   DOCUMENT_FOLDER_PATH_ELLIPSIS,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
 } from "@repo/validation";
@@ -405,7 +406,7 @@ export function resourceWhere<
 }
 
 /**
- * A folder row's line (R4Docs: "15 folders · 2,169 files · Officers only";
+ * A folder row's line (R4Docs: "15 folders · 2,169 files · Actives";
  * R4Folder: "1 folder · 8 files", "5 files"). `audience` is who sees it
  * ({@link resourceAudienceLabel}), given at the first level, where rows say
  * it, and left out inside a folder, where the header says it once.
@@ -426,7 +427,7 @@ export function resourceFolderLine(
  * Who sees a folder open to the whole chapter: a deliberate choice since
  * folders start closed (#7889), so it is the one that is marked.
  */
-export const RESOURCE_AUDIENCE_EVERYONE = "Everyone in the chapter";
+export const RESOURCE_AUDIENCE_EVERYONE = MINUTES_READERS_COPY.everyone;
 
 /** Who sees a limited folder, when its list can't be named. */
 export const RESOURCE_AUDIENCE_LIMITED = "Limited";
@@ -434,34 +435,43 @@ export const RESOURCE_AUDIENCE_LIMITED = "Limited";
 /**
  * Who sees a folder, in a word or two (#7891): "Actives", "Actives and Exec
  * board", "Everyone in the chapter". A folder now starts closed to the
- * chapter's Actives and the maker's tier and above (#7889), so the tiers a
- * list always keeps (`kept`, the access options' `kept_tiers`) go unnamed
- * beside anything else: the default reads "Actives", whatever the chapter
- * calls that role. Tiers and roles read by name, up to two. A pledge
- * class, a removed entry, more than two names, and any list while the
- * options aren't known (`options` is what `GET /v1/documents/access-options`
- * offers, which a member without a level anywhere can't read) say
- * "Limited" rather than name people it may not mean.
+ * chapter's Actives and its maker's tier and every tier above
+ * (`defaultFolderList`, #7889), so the tiers a list names from the top of
+ * the chapter down (`options` lists tiers top first) go unnamed beside
+ * anything else, whoever made the folder and whoever looks: the default
+ * reads "Actives", whatever the chapter calls that role. Tiers and roles
+ * read by name, up to two. A pledge class, a removed entry, more than two
+ * names, and any list while the options aren't known (`options` is what
+ * `GET /v1/documents/access-options` offers, which a member without a level
+ * anywhere can't read) say "Limited" rather than name people it may not
+ * mean.
  */
 export function resourceAudienceLabel(
   whoCanSee: readonly string[] | null | undefined,
   options?: readonly Pick<ChannelAccessOption, "entry" | "kind" | "name">[],
-  kept?: readonly string[],
 ): string {
   if (whoCanSee == null) return RESOURCE_AUDIENCE_EVERYONE;
   const byEntry = new Map(
     (options ?? []).map((option) => [option.entry.toLowerCase(), option]),
   );
-  const keptSet = new Set((kept ?? []).map((entry) => entry.toLowerCase()));
-  const named: { name: string; kept: boolean }[] = [];
-  for (const entry of whoCanSee) {
-    const option = byEntry.get(entry.toLowerCase());
+  const listed = new Set(whoCanSee.map((entry) => entry.toLowerCase()));
+  // The run of tiers the list holds from the top tier down.
+  const topRun = new Set<string>();
+  for (const option of options ?? []) {
+    if (option.kind !== "tier") continue;
+    const entry = option.entry.toLowerCase();
+    if (!listed.has(entry)) break;
+    topRun.add(entry);
+  }
+  const named: { name: string; top: boolean }[] = [];
+  for (const entry of listed) {
+    const option = byEntry.get(entry);
     if (!option || (option.kind !== "tier" && option.kind !== "role")) {
       return RESOURCE_AUDIENCE_LIMITED;
     }
-    named.push({ name: option.name, kept: keptSet.has(entry.toLowerCase()) });
+    named.push({ name: option.name, top: topRun.has(entry) });
   }
-  const others = named.filter((one) => !one.kept);
+  const others = named.filter((one) => !one.top);
   const names = (others.length > 0 ? others : named).map((one) => one.name);
   if (names.length === 0 || names.length > 2) return RESOURCE_AUDIENCE_LIMITED;
   return names.join(" and ");

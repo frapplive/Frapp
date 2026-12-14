@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { MINUTES_READERS_COPY } from "@repo/validation";
+import { MINUTES_READERS_COPY, can } from "@repo/validation";
+import { errorCopy } from "./error-copy";
 import { fileMenu } from "./resource-menu";
-import { useUpdateDocument } from "./use-documents";
+import { useDocumentFolders, useUpdateDocument } from "./use-documents";
+import { useMyPermissions } from "./use-user";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import type { MeetingMinutes } from "./use-meetings";
 import {
@@ -108,9 +110,13 @@ function namesInShort(names: readonly string[]): string {
  */
 export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
   const C = MINUTES_READERS_COPY;
+  const open = dto.folder_open_to_everyone;
   const rows: MinutesReaderRow[] = dto.groups
     .map((group): MinutesReaderRow => {
-      const kind = KIND_OF[group.state];
+      // A folder open to the whole chapter already lets every invited
+      // group read: nothing is left to add, so none reads as addable.
+      const kind =
+        open && group.state === "invited_off" ? "folder" : KIND_OF[group.state];
       const ticked = kind === "folder" || kind === "always" || kind === "added";
       return {
         entry: group.entry,
@@ -139,7 +145,6 @@ export function minutesReadersView(dto: MinutesReadersDto): MinutesReadersView {
   const always = labels("always");
   const added = labels("added");
 
-  const open = dto.folder_open_to_everyone;
   // The folder's own names lead; a list of kept tiers alone names those.
   const lead = open ? [C.everyone] : onFolder.length ? onFolder : always;
   const name = namesInShort([...lead, ...added]) || C.onlyOfficers;
@@ -184,9 +189,10 @@ export function minutesFiledIn(view: Pick<MinutesReadersView, "folder">): string
 }
 
 const readersKey = (chapterId: string | null | undefined, id: string) =>
-  // Under the meetings key, so every minutes save reads it again
-  // (`useUpdateMeeting` refreshes all but the open minutes).
-  ["meetings", chapterId, "readers", id] as const;
+  // Not under the meetings key: a save of the words can't change who reads
+  // them, so an autosave doesn't count the chapter again. A Readers change
+  // reads it again itself (`toggle`).
+  ["minutes-readers", chapterId, id] as const;
 
 /** `GET /v1/meetings/:id/readers`. */
 export function useMinutesReaders(
@@ -209,6 +215,20 @@ export function useMinutesReaders(
   });
 }
 
+/**
+ * The lock chip's words alone (posted minutes, and a draft on its event
+ * page): the readers and nothing else, so drawing a chip reads no library.
+ */
+export function useMinutesReadersView(
+  meetingId: string | null | undefined,
+): MinutesReadersView | null {
+  const read = useMinutesReaders(meetingId);
+  return useMemo(
+    () => (read.data ? minutesReadersView(read.data) : null),
+    [read.data],
+  );
+}
+
 /** What the minutes' Readers and Filed in pills need, on both apps. */
 export type MinutesReadersPicker = {
   status: "loading" | "error" | "ready";
@@ -226,16 +246,23 @@ export type MinutesReadersPicker = {
   /** Filed in opens the move picker (posted, and the member may move it). */
   canMove: boolean;
   saving: boolean;
-  /** Tick or untick a group. True once it landed. */
-  toggle: (entry: string) => Promise<boolean>;
+  /**
+   * Tick or untick a group. Null once it landed; else what to say, in the
+   * API's words where it gave some.
+   */
+  toggle: (entry: string) => Promise<string | null>;
 };
 
 /**
  * The Readers picker over one set of minutes. A draft's change goes through
  * `saveReaders`, the editor's own save on the version it holds, so typing
  * meanwhile isn't refused as stale; posted minutes change their Documents
- * row. `saveReaders` is left out where the page doesn't edit (a posted set
- * someone only reads).
+ * row. `saveReaders` is left out where the page doesn't edit.
+ *
+ * Who manages the folder is read from the folders and permissions on a
+ * draft too (both small), so Edit folder doesn't hang on what Resources
+ * happened to cache; the whole library is read only once posted, for the
+ * row and Move.
  */
 export function useMinutesReadersPicker(
   meeting: Pick<MeetingMinutes, "id" | "status">,
@@ -245,40 +272,49 @@ export function useMinutesReadersPicker(
   const chapterId = useActiveChapterId();
   const posted = meeting.status === "posted";
   const read = useMinutesReaders(meeting.id);
+  const folders = useDocumentFolders();
+  const permissions = useMyPermissions().data?.permissions as
+    | string[]
+    | undefined;
   // The Documents row is read only once posted: a draft has none yet.
   const resources = useResourcesData({ enabled: posted });
   const updateRow = useUpdateDocument();
   const [saving, setSaving] = useState(false);
 
-  const view = read.data ? minutesReadersView(read.data) : null;
+  const view = useMemo(
+    () => (read.data ? minutesReadersView(read.data) : null),
+    [read.data],
+  );
   const row = posted
     ? (resources.index?.documents.find((doc) => doc.meeting_id === meeting.id) ??
       null)
     : null;
   const folderRow = view?.folder
-    ? (resources.folderRows ?? []).find((folder) => folder.id === view.folder!.id)
+    ? (folders.data ?? []).find((folder) => folder.id === view.folder!.id)
     : undefined;
   const manages =
-    folderRow?.my_level === "manage" || (!!view?.folder && resources.viewer.manages);
+    folderRow?.my_level === "manage" ||
+    (!!view?.folder && can("chapter_docs:manage", permissions));
   const canChange = posted ? !!row && manages : !!saveReaders;
 
-  async function toggle(entry: string): Promise<boolean> {
-    if (!view || !canChange) return false;
+  async function toggle(entry: string): Promise<string | null> {
+    const cantSave = MINUTES_READERS_COPY.cantSave;
+    if (!view || !canChange) return cantSave;
     const next = toggledReaders(view.added, entry);
     setSaving(true);
     try {
       if (posted) {
-        if (!row) return false;
+        if (!row) return cantSave;
         await updateRow.mutateAsync({ id: row.id, also_seen_by: next });
       } else if (!(await saveReaders!(next))) {
-        return false;
+        return cantSave;
       }
       await queryClient.invalidateQueries({
         queryKey: readersKey(chapterId, meeting.id),
       });
-      return true;
-    } catch {
-      return false;
+      return null;
+    } catch (error) {
+      return errorCopy(error, cantSave, { serverWritesForMembers: true });
     } finally {
       setSaving(false);
     }

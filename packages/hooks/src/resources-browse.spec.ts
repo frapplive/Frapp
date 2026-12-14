@@ -334,32 +334,39 @@ describe("resourceAudienceLabel", () => {
     expect(resourceAudienceOpen(["role:actives"])).toBe(false);
   });
 
-  it("reads the closed default as Actives: kept tiers go unnamed beside it", () => {
+  it("reads the closed default as Actives, whoever made it and whoever looks", () => {
+    // Options list tiers top first: officers, exec, members.
     expect(
-      resourceAudienceLabel(["role:actives", "tier:officers"], options, [
-        "tier:officers",
-      ]),
+      resourceAudienceLabel(["role:actives", "tier:officers"], options),
     ).toBe("Actives");
-    // A list of kept tiers alone still names them.
     expect(
-      resourceAudienceLabel(["tier:officers"], options, ["tier:officers"]),
-    ).toBe("Officers");
+      resourceAudienceLabel(
+        ["role:actives", "tier:officers", "tier:exec"],
+        options,
+      ),
+    ).toBe("Actives");
+    // A tier below a gap isn't the top run: it is named.
+    expect(
+      resourceAudienceLabel(["role:actives", "tier:exec"], options),
+    ).toBe("Actives and Exec");
+    // A list of the top tiers alone still names them.
+    expect(resourceAudienceLabel(["tier:officers"], options)).toBe("Officers");
   });
 
   it("names a list of one or two tiers or roles", () => {
     expect(resourceAudienceLabel(["tier:officers"], options)).toBe("Officers");
-    expect(resourceAudienceLabel(["tier:exec", "tier:officers"], options)).toBe(
-      "Exec and Officers",
+    expect(resourceAudienceLabel(["tier:exec", "tier:members"], options)).toBe(
+      "Exec and Members",
     );
     expect(
-      resourceAudienceLabel(["role:actives", "tier:exec"], options),
-    ).toBe("Actives and Exec");
+      resourceAudienceLabel(["role:treasurer", "role:actives"], options),
+    ).toBe("Treasurer and Actives");
   });
 
   it("says Limited rather than name people a list may not mean", () => {
     expect(
       resourceAudienceLabel(
-        ["tier:officers", "tier:exec", "tier:members"],
+        ["tier:exec", "tier:members", "role:treasurer"],
         options,
       ),
     ).toBe("Limited");

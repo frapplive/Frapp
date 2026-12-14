@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ChannelAccessOption } from "./channel-access";
 import {
   audiencePartsLine,
+  everyoneElseLine,
   fileAccessBody,
   folderAccessBody,
   folderAccessChanged,
@@ -213,6 +214,20 @@ describe("folderAudienceCounts", () => {
     expect(audiencePartsLine(counts.everyoneElse)).toBe(
       "New members 2 · Alumni 1 · Others 1",
     );
+  });
+
+  it("names someone holding two roles left out once", () => {
+    const both = people.map((one) =>
+      one.entry === "role:alumni" ? { ...one, user_ids: ["al1", "n1"] } : one,
+    );
+    const counts = folderAudienceCounts(state("none"), both);
+    expect(audiencePartsLine(counts.everyoneElse)).toBe(
+      "New members 2 · Alumni 1 · Others 1",
+    );
+    expect(everyoneElseLine(counts)).toBe("New members 2 · Alumni 1 · Others 1");
+    expect(
+      everyoneElseLine({ total: 7, everyoneElse: [], everyoneElseCount: 0 }),
+    ).toBe("Nobody else: the rows above cover the whole chapter");
   });
 
   it("is the whole chapter with Everyone else at Can view", () => {
