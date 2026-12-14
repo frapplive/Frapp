@@ -149,7 +149,7 @@ function RoleBody({
     failed,
     onDeleted: onBack,
   });
-  const { everyone, lockedReason, names, membersOpen } = view;
+  const { everyone, lockedReason, writable, names, membersOpen } = view;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -231,7 +231,9 @@ function RoleBody({
             </>
           }
         />
-        {membersOpen ? <HolderRows data={data} role={role} writable={writable} /> : null}
+        {membersOpen ? (
+          <HolderRows data={data} role={role} writable={writable} />
+        ) : null}
         <Row
           size="compact"
           title={view.mentionWords}

@@ -124,7 +124,7 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
     failed,
     onDeleted: () => router.back(),
   });
-  const { everyone, lockedReason, names, membersOpen } = view;
+  const { everyone, lockedReason, writable, names, membersOpen } = view;
 
   return (
     <Screen
