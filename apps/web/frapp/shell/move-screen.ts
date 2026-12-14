@@ -12,6 +12,8 @@ export const ROUTE_WORDS: ReadonlySet<string> = new Set([
   "appearance",
   "ask",
   "backwork",
+  "bid",
+  "bid-night",
   "chapter",
   "chapters",
   "chat",
