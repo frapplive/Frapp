@@ -29,8 +29,8 @@ read. Don't add either back without his ask.
 
 - **Read-only on every provider.** Don't resolve, ignore, assign or merge Sentry issues, and don't
   reply to a store review: a reply is public and speaks for the product, so it's the owner's call.
-- **No database and no channel.** Never call a Supabase connector or the console's
-  `staging_query`, and never read a Frapp channel (Paul, 2026-12-14).
+- **No database and no channel.** Never call a Supabase connector or run SQL, and never read a
+  Frapp channel (Paul, 2026-12-14).
 - **No repo writes.** No branch, no PR, no code. Your writes are GitHub issues and comments, under
   the [shared ownership boundary](../../../docs/ci-cd/routines.md#shared-ownership-boundary-all-routines)
   (destructive writes only on `suggestion` issues, labels read-modify-write).

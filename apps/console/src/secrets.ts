@@ -183,20 +183,3 @@ export async function loadSentrySecrets({
  */
 export const loadVercelToken = (where: Where): Promise<string | null> => loadOne("VERCEL_READ_TOKEN", where);
 
-/**
- * The connection string `staging_query` reads staging with (#7764,
- * staging-read.ts), or null while none is stored: the tool then answers that
- * it is not set up. It logs in as `console_reader`, the role that reads only
- * ids, times, numbers and codes; the owner gives that role its password on
- * staging and stores this string by hand (developer-console.md § Reading staging).
- */
-export const loadStagingReadUrl = (where: Where): Promise<string | null> => loadOne("STAGING_READ_DATABASE_URL", where);
-
-/**
- * The connection string the console reads production's query statistics with (#7513, db-load.ts), or null while
- * none is stored: production's database panel on Speed › API then reads "Needs access". It logs in as
- * `console_reader`, and the console uses it only for that role's two statistics functions
- * (`console_reader.top_queries`, `console_reader.statement_totals`), in a read-only transaction. The owner gives the
- * role a login on production and stores this string by hand (#7867).
- */
-export const loadProductionReadUrl = (where: Where): Promise<string | null> => loadOne("PRODUCTION_READ_DATABASE_URL", where);

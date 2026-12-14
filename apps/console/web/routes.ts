@@ -522,15 +522,6 @@ export interface ApiLoadView {
   /** Nothing to draw, and why; the charts are empty then. */
   empty: string | null;
   charts: readonly LoadChart[];
-  database: {
-    title: string;
-    note: string;
-    empty: string | null;
-    /** Realtime polling's share of the database's time, or null with nothing to tell it by. */
-    realtime: string | null;
-    columns: readonly string[];
-    rows: readonly { key: string; query: string; cells: readonly string[] }[];
-  };
 }
 
 /** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */

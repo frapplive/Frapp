@@ -222,8 +222,6 @@ describe("migrations", () => {
         "console.api_speed_minutes",
         "console.audit_log",
         "console.db_egress_days",
-        "console.db_query_totals",
-        "console.db_top_queries",
         "console.epic_goes",
         "console.form_once",
         "console.github_deliveries",
