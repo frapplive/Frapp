@@ -302,6 +302,7 @@ export function SearchPane({
                               formatTimestampFull(message.created_at) ??
                               undefined
                             }
+                            verbatim
                           >
                             <time
                               dateTime={message.created_at}

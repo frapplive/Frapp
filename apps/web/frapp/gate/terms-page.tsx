@@ -173,7 +173,7 @@ export function TermsPage() {
             variant="main"
             pending={agreeing}
             disabled={leave.leaving !== null}
-            unmet={accepted ? null : TERMS_PROMPT_COPY.unticked}
+            unmet={accepted ? null : TERMS_PROMPT_COPY.untickedWord}
           >
             {TERMS_PROMPT_COPY.cta}
           </Button>

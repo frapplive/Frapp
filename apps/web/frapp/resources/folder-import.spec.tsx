@@ -128,7 +128,7 @@ describe("Import a folder", () => {
   });
 
   it("greys the choice with the plan's reason while a paid write is held", () => {
-    state.hold = "The chapter's plan has ended";
+    state.hold = "Payment past due";
     draw();
     expect(
       screen.getByRole("button", { name: "Choose a folder" }),

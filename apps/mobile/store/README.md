@@ -16,8 +16,8 @@ stores (2026-11-05): `node scripts/demo/capture-mobile.mjs --store` signs in to 
 chapter, captures seven screens once, and frames them with a caption in the feature graphic's
 charcoal and gold, into `screenshots/app-store/` (1206 × 2622, the size the console takes, see § 6.4) and
 `screenshots/google-play/` (1242 × 2208). No Ask screen, because production has none (#2259; the server's AI is off),
-and no Dues screen, because a populated ledger shows the Stripe footer § Review notes keeps from
-App Review. The procedure, the captions, and where the sizes come from are in
+and no Dues screen: dues and invoices were removed from the app on 2026-12-14
+([#7928](https://github.com/frapplive/Frapp/issues/7928)). The procedure, the captions, and where the sizes come from are in
 [`mobile.md` § 6.4](../../../docs/ops/deployment/mobile.md#64-store-screenshots).
 They are generated rather than committed (`screenshots/` is gitignored). Whether they
 have been uploaded is recorded on #2454 (App Store) and #2720 (Play), not here: until those
@@ -93,7 +93,7 @@ trademark record is on #1901; this file is the listing paste.
 | Bundle id / package | `live.frapp.mobile` |
 | Category | Productivity (primary); Social Networking (secondary, iOS) |
 | Age rating | **13+** (iOS) / Everyone (Android: issued by the IARC questionnaire in Play Console on 2026-11-05, ESRB **Everyone** with the interactive element *Users Interact* and no content descriptors; North America is the only distribution region, [#2720](https://github.com/pdcarlson/Frapp/issues/2720)). See § Age rating below — 13+ is a deliberate override of the 4+ the questionnaire calculated. |
-| Price | Free (chapters subscribe on the web dashboard. The app has no in-app purchases, and no payment can be taken in the app at all — card payments are not switched on for this build. **Basis: no Stripe key in the EAS `production` environment, per #2415's `env:list` of 2026-09-18. Re-run `npm run eas -- env:list --environment production` (from the repo root) against the build you actually submit before pasting this.** See § Review notes.) |
+| Price | Free (chapters subscribe on the web dashboard. The app has no in-app purchases, and no payment can be taken in the app at all. **Basis: a build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice or payment screen.** The `@stripe/stripe-react-native` module is still bundled until the next native build, with no code importing it; a build that adds a payment screen back must revisit this row, § Review notes and the privacy rows together. Builds before #7928 (the live 0.9.x) relied instead on no Stripe key in the EAS `production` environment, per #2415's `env:list` of 2026-09-18.) |
 | Privacy policy URL | https://frapp.live/privacy |
 | Terms URL | https://frapp.live/terms |
 | Support URL | https://frapp.live/support |
@@ -301,14 +301,13 @@ the work; the detail lives there, not here.
 ```text
 Frapp is where your chapter runs day to day.
 
-Announcements, channels, events, study hours, points, dues and the member directory all live in one app, so nobody has to dig through six group chats to find out what's going on.
+Announcements, channels, events, study hours, points and the member directory all live in one app, so nobody has to dig through six group chats to find out what's going on.
 
 For members:
 - Chat in chapter channels and direct messages
 - See what's coming up and check in at events with a QR code
 - Log study hours inside your chapter's study zones
 - Log service hours and track your points and house rank
-- See your dues and payment history
 - Look up anyone in the member directory
 
 For officers:
@@ -316,7 +315,7 @@ For officers:
 - Assign a task to any member
 - Post announcements that reach every member
 
-Bigger setup jobs like roles, dues, service hour approvals, channels and points are handled on the web dashboard.
+Bigger setup jobs like roles, service hour approvals, channels and points are handled on the web dashboard.
 
 Members join by invite. Your officers send you a link, you open it on your phone, and you're in.
 
@@ -329,6 +328,12 @@ Notifications are yours to control, with quiet hours built in.
 > (`components/service-hours/log-hours-sheet.tsx`). The earlier text and its notes stay
 > because the notes are the evidence that each claim holds in the binary (Guideline 2.3).
 > Check a new claim against them before you add it.
+>
+> **Dues removed 2026-12-14** ([#7928](https://github.com/frapplive/Frapp/issues/7928),
+> [#7936](https://github.com/frapplive/Frapp/issues/7936)): the intro sentence, the member
+> bullet "See your dues and payment history" and the web-dashboard sentence no longer name
+> dues, because neither app has dues any more. Not yet entered in either console: paste it
+> at the next submission, whose binary is the first without the Dues screen.
 
 **Before 2026-11-05** the listing read:
 
@@ -358,7 +363,7 @@ Officers get what they need on their feet: take attendance at the door with a QR
 > | invite members with a link | **partial — dropped** | `useCreateInvite` has exactly one consumer in `apps/mobile`, the one-time founding wizard (`app/(auth)/create-chapter.tsx`), reachable only while the account belongs to **zero** chapters. An officer of an existing chapter has no invite affordance, the role is hardcoded `Member`, and the link points at the web app. Invites are already covered honestly by the invite-only paragraph below |
 > | assign roles and permissions | **web only** | `components/directory/member-detail-sheet.tsx` renders a read-only `Role` value row; no mutation is imported. The editor is `apps/web/components/roles/` |
 > | track service and study hours | **web only** | *Corrected 2026-11-11 (#3897): the next binary has an approve control. An officer holding `service:approve` approves or rejects a pending entry from the Activity sheet (`components/activity/activity-sheet.tsx`, `useReviewServiceEntry`). The listing text is unchanged, pending Paul; what follows is the 2026-09-21 record.* No approve control on iOS — Service hours' log sheet (`components/service-hours/log-hours-sheet.tsx`) holds its only two mutations, `useCreateServiceEntry` and the proof photo's `useRequestServiceProofUploadUrl`, neither of which approves anything, and `approve_service_entry`'s single non-test caller is reached from the web page. Officer-wide *study* tracking exists nowhere: `study.controller.ts`'s list has no admin branch at all |
-> | see who has paid | **web only** | Both mobile `useInvoices` call sites pass the viewer's id, and `selectInvoiceRows` filters to it. The chapter ledger is `apps/web/components/billing/invoice-list.tsx` |
+> | see who has paid | **web only** | Both mobile `useInvoices` call sites pass the viewer's id, and `selectInvoiceRows` filters to it. The chapter ledger is `apps/web/components/billing/invoice-list.tsx`. *2026-12-14: dues and invoices were removed from both apps ([#7928](https://github.com/frapplive/Frapp/issues/7928)); the files cited are deleted.* |
 >
 > Two in-app strings were fixed in the same pass for the same reason, and a bug behind one of them: the Service hours tile promised review and approval, the invite-failure message sent officers to a directory with no invite affordance, and `GET /v1/service-entries` was read unscoped — which handed a `service:approve` holder the whole chapter's entries under a screen that says "you've logged". `lib/more/service-hours-screen.spec.tsx` and `packages/hooks/src/profile-stats.hook.spec.tsx` (the Profile cards, moved there from `lib/more/profile-screen.spec.tsx` in #4137) pin the fix.
 
@@ -375,9 +380,11 @@ Features
 - Events with QR check-in and attendance
 - Study hours with chapter study zones
 - Points, house rank and service hours
-- Dues, invoices and payment history
 - Member directory with roles
 - Push notifications you control, with quiet hours
+
+> *2026-12-14 (#7936):* the line "Dues, invoices and payment history" was removed from this
+> list, because neither app has dues since #7928.
 
 > **Two bullets were narrowed 2026-09-21, because the wider version was not true of the
 > iOS binary (Guideline 2.3).** "direct messages" → "direct messages your chapter has
@@ -413,8 +420,13 @@ Features
 
 ## Keywords (iOS, 100 chars)
 
-fraternity,sorority,greek life,dues,attendance,study hours,service hours,events,points,officers
+fraternity,sorority,greek life,attendance,study hours,service hours,events,points,officers,members
 
+> **Changed 2026-12-14** (98 characters, [#7936](https://github.com/frapplive/Frapp/issues/7936)):
+> "dues" came out because the app no longer has dues (#7928), and "members" went back into
+> the slot. Not yet entered in App Store Connect: enter it with the next submission. Before:
+> `fraternity,sorority,greek life,dues,attendance,study hours,service hours,events,points,officers`.
+>
 > **Changed 2026-11-05** (95 characters). "chapter" was dropped because it's already in the
 > listing name, and Apple indexes name words for search on its own, so repeating it in the
 > keywords wastes characters. "members" made room for "service hours" and "points". Before:
@@ -428,12 +440,12 @@ First release.
 
 The review notes below promise a reviewer four things a fresh demo account cannot see.
 A reviewer who follows the notes and finds nothing files it as the app not working, so
-this is a prerequisite list, not a polish list. **All four, and the no-invoice row, are
+this is a prerequisite list, not a polish list. **All four are
 what `scripts/demo/seed-demo.mjs --reviewer` seeds** ([`demo-data.md` § Seed a hosted
 project](../../../docs/guides/demo-data.md#seed-a-hosted-project)), **and each one inverts
 a count in § Identity's production reading**. Re-run that query afterwards rather than
-trusting either place. The last row is the inverse: a state to
-leave alone, kept here because it is the one dues decision a submitter must not undo.
+trusting either place. The last row is the inverse: production data to
+leave alone.
 The work itself is tracked on the issues named; this table exists because nothing else
 states what a reviewer will actually be shown.
 
@@ -443,20 +455,19 @@ states what a reviewer will actually be shown.
 | Location confirms "inside a chapter study zone" | Seeded: the chapter carries study zones at fixed coordinates on its campus in Akron, Ohio, and the reviewer has past sessions in them (the required `pglite-migrations` CI check asserts both). A reviewer anywhere else is told the device is outside a zone when starting one, which is the check working; § Review notes says so, so it does not read as broken. Zone creation is web-dashboard-only, so it cannot be done from the app being reviewed |
 | "direct messages" (was "direct messages your chapter has started" until 2026-11-05) | Seeded by `--reviewer`: one DM from the chapter's treasurer into the reviewer's account. The DIRECT section is hidden entirely when the list is empty. Starting a new DM from the directory's Message action needs another real member in the roster, which the seeded chapter has |
 | "Long-press any message from another member to report it or block them" | Seeded: #general and the chapter's other public channels carry ordinary text messages from other members, and `--reviewer` adds the treasurer's in the reviewer's DM, so a long-press in #general offers Block. The required `pglite-migrations` CI check goes red, blocking the merge, if #general has no such message left. A reseed or a hand edit must keep at least one such message, **from another real member of the seeded chapter**, in a channel the reviewer can read. The system actor's posts — the welcome post, the audit bridge — offer Report only, never Block (it is unblockable by design), and the reviewer's own messages offer nothing, so a chapter whose only chat is system posts cannot show Guideline 1.2's block control at all. Any real member's message offers Block, including one from a member who joined after the app loaded its roster; the only other member it is withheld for is one a block attempt already proved has left the chapter. It inverts the `chat_messages` count in § Identity |
-| *(nothing — the dues sentence was dropped 2026-09-21)* | **Leave the reviewer with no invoices at all**, which `--reviewer` does. Zero rows is the only state that shows them nothing about payments — no Pay control and no Stripe footer; § Review notes owns the mechanics and is the copy to keep current. **Nothing to undo:** the ledger is viewer-scoped, so the 2 OPEN invoices in § Identity's production reading belong to the two pre-existing auth users and are invisible to the reviewer. **Do not void or delete those** — they are live beta-chapter billing. If a populated ledger is wanted anyway, insert a **PAID** row directly in SQL — never through the API, where `DRAFT → OPEN` is the only route to PAID and writes a persisted "New Invoice" notification deep-linked to the Dues tab (`financial-invoice.service.ts`). That fallback surfaces the Stripe footer, leaves the balance at $0.00, and inverts § Identity's invoice count — re-run that query too |
+| *(nothing — dues are not in the app)* | **Leave the reviewer with no invoices**, which `--reviewer` does and `verify` checks. A build from `main` after [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice or payment screen, but the API still sends a "New Invoice" notification when an invoice opens, and the phone lists it (tapping it opens You). An invoice-free reviewer never sees one. **Do not void or delete the 2 OPEN invoices in § Identity's production reading** — they belong to the two pre-existing auth users and are live beta-chapter billing |
 
 ## Review notes (App Store Connect → App Review Information)
 
 - Members join a chapter by invite. **Give App Review an email and password for a seeded account that is already a member of a chapter — never an invite token.** Put them in the Sign-In Required fields, not prose. Invites cannot work here: `prepareInviteData` hardcodes `expiresAt.setHours(+24)` and `redeem` throws `GoneException` on `used_at` or on a past `expires_at`, with no override parameter anywhere — so a token is dead before a first review answers and certainly dead on a re-review. (Corrected 2026-09-21; this bullet used to hand over a token, and every earlier note about "minting one whose expiry outlasts review" was describing something the API cannot do.)
-- The account signs in as the president of a fictional demo chapter. On first sign-in the app asks the account to agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users; tick the box and continue. Worth trying: Chat (the chapter's channels, the officer composer in #announcements, and a direct message from the chapter's treasurer), Events, Tasks (including New task), and under More: Documents (open one), Directory, Service hours, Study hours, and Profile for points. Study hours lists past sessions; a new one starts only inside one of the chapter's study zones, and the demo chapter's zones are on its campus in Ohio, so elsewhere the app will say the device is outside a zone. These parts of running a chapter are on the web dashboard, not in this app: roles and permissions, dues and who has paid, service-hour approvals, channels, points, and study zones.
+- The account signs in as the president of a fictional demo chapter. On first sign-in the app asks the account to agree to the Terms of Service and Privacy Policy, which forbid objectionable content and abusive users; tick the box and continue. Worth trying: Chat (the chapter's channels, the officer composer in #announcements, and a direct message from the chapter's treasurer), Events, Tasks (including New task), and under More: Documents (open one), Directory, Service hours, Study hours, and Profile for points. Study hours lists past sessions; a new one starts only inside one of the chapter's study zones, and the demo chapter's zones are on its campus in Ohio, so elsewhere the app will say the device is outside a zone. These parts of running a chapter are on the web dashboard, not in this app: roles and permissions, service-hour approvals, channels, points, and study zones.
   > **Submitter note, not for the paste (2026-09-23, #2308).** Every screen named above
   > was checked against the binary (tabs in `app/(app)/(tabs)/_layout.tsx`, More in
   > `more.tsx`, the announcements composer and New task per § Description's verdicts)
   > and against the `--reviewer` seed: each one has the reviewer's own rows, since
-  > Service hours, Study hours and Dues show the viewer's history only. **Dues is left
-  > out** because the seed gives the reviewer no invoices on purpose (§ Seed the
-  > reviewer's chapter), so it reads "You have no invoices.". The web-only list is § Description's
-  > own sentence plus study zones. **Host check-in is deliberately left out too.** Its QR code needs `EVENT_CHECK_IN_TOKEN_SECRET` on the
+  > Service hours and Study hours show the viewer's history only. *2026-12-14: dues
+  > were removed from both apps (#7928), so the web-only list no longer names them.* The
+  > web-only list is § Description's own sentence plus study zones. **Host check-in is deliberately left out too.** Its QR code needs `EVENT_CHECK_IN_TOKEN_SECRET` on the
   > production API; unset, the screen says the feature is not configured
   > ([`ENV_REFERENCE.md`](../../../docs/internal/environment/ENV_REFERENCE.md)). Staging
   > has it, and production was not readable from the session that wrote this. Confirm it
@@ -470,56 +481,10 @@ states what a reviewer will actually be shown.
   - The reviewer's account is the demo chapter's president, so it can open that queue, but only on web; the app itself has no report-review screen, so do not describe one.
 - Camera is used to scan a chapter's event check-in QR code, after the member taps Scan code, and to take a photo the member then sends in chapter chat or adds to an album, after they tap the camera in chat's message field or Take photo in Add photos (#6464, 2026-12-01). The same code is also a link the phone's own Camera app opens, and tapping its banner opens Frapp already checking in. Location is used only while the app is open, to confirm the member is inside a chapter study zone or at the event being checked in to; there is no background location.
 - Sign in with Apple and Sign in with Google are offered on the sign-in screen (Guideline 4.8: Apple is required once Google is offered). Password and an emailed 6-digit code remain (the code since #6134; magic-link before). **Tell App Review to sign in with the email and password supplied above (on the sign-in screen, tap Continue with email first) — and smoke-test that exact route on the TestFlight build first.** No sign-in from a store build has been exercised against `frapp-prod` yet, and its demo chapter is seeded only on the day of submission (#2309 readied the login on 2026-09-24), and [#2334](https://github.com/pdcarlson/Frapp/issues/2334) records that the Apple button can abort the app outright on the sign-in screen. An OAuth identity joins the seeded account **only when its email matches the seeded address** (GoTrue Automatic linking, [`deployment/supabase.md`](../../../docs/ops/deployment/supabase.md)); a reviewer who signs in with their own Apple or Google account — or with Hide My Email, whose relay address can never match — becomes a *new* user in no chapter. That is not a blank app: `resolveAuthGate` routes a member-less account to the **join** screen, which offers Paste for an invite (they were never given one) and a Create a chapter line, and a chapter founded there is `incomplete`, which refuses paid-ops **writes** (#2297) while every screen still loads. (While chapter billing is off for the beta, `CHAPTER_BILLING_BETA_OFF`, 2026-11-15, it starts `active` and can write everything instead.) Do not plan to rescue that with an invite — the first bullet's arithmetic holds here too: a token minted mid-review is usually dead before the reply lands. (Corrected 2026-09-22; this clause used to end "a reviewer still joins with the invite token after signing in". That is a real member's route — `redeem` binds whoever is signed in rather than matching the invite email, which is why the sign-in screen's Hide My Email promise is correct — and it is simply not the reviewer's, who is handed credentials rather than an invite. Do not delete that hint on the strength of this note.)
-- No in-app purchases and no digital goods. **The app takes no payment of any kind.** `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` is not set in the EAS `production` environment ([#2415](https://github.com/pdcarlson/Frapp/issues/2415)), so `isStripeAvailable()` is false and PaymentSheet never opens. Do not tell App Review the app takes dues by card, and do not argue guideline 3.1.5 from it — the beta chapter is not collecting dues by card (decided 2026-09-21). **That decision is the only thing making the two sentences above true, and reversing it needs no repo change** — `eas env:set` reaches the bundle server-side. If the key ever ships, this bullet and § Identity's Price row become false statements to App Review: change both in the same sitting as the privacy rows below. Chapter *subscriptions* to Frapp itself are bought on the web dashboard and are not offered, linked or mentioned in the app.
-  > **Seed no OPEN invoice for the reviewer and the question never arises.** Recorded
-  > 2026-09-21, when the dues sentence came out of this note. What follows is the part
-  > worth keeping: the code does not behave the way "no card payments" makes it sound.
-  >
-  > **A reviewer with an open invoice sees a *disabled* Pay button, not a missing one.**
-  > `app/(app)/dues.tsx` gates the control's *existence* on there being an open invoice
-  > (`payLabel={target ? "Pay now" : null}`) and only its *enablement* on the key
-  > (`disabledReason`); `components/dues/balance-card.tsx` then
-  > renders "Pay now" at half opacity, captioned "Card payments aren't switched on for
-  > this build yet. Ask your treasurer how to pay this invoice." That is the design
-  > system's §5 disable-and-name-the-reason rule. `balance-card.spec.tsx` pins the
-  > shape of it — disabled, reason as `accessibilityHint`, reason rendered as text — but
-  > with the Expo Go sentence, not this one; **no test asserts this caption, the half
-  > opacity, or the `dues.tsx` wiring above.** Re-read the code, not CI, before trusting
-  > this paragraph.
-  > [`ENV_REFERENCE.md` § apps/mobile](../../../docs/internal/environment/ENV_REFERENCE.md#appsmobile-expo--eas)
-  > states the same behaviour and is its other home — move the two together.
-  > It is inert rather than dead — the `Pressable` gets `disabled` and
-  > `accessibilityState={{ disabled, busy: isPaying }}`, so it cannot be tapped into a
-  > failure — but it
-  > is still a control a reviewer can see and ask about. That is a Guideline 2.1
-  > conversation nobody needs, and it is avoidable, which is why § Seed the reviewer's
-  > chapter says to leave them no open invoice.
-  >
-  > **Only an open invoice produces it.** `target` comes from `selectNextDueInvoice`,
-  > which reads open rows only, so a reviewer with none — or with PAID ones only — gets
-  > no Pay control at all and a card reading "You're all paid up". A reviewer with no
-  > invoices whatsoever gets the "You have no invoices." line.
-  >
-  > **Where the tab is not silent about Stripe.** Once the reviewer's *own* ledger has at
-  > least one row and it has loaded, `dues.tsx` footers "Payments run through your
-  > chapter's Stripe account." That is trust copy, not a purchase path: it names no
-  > price, offers no control, and the build cannot take a payment behind it. With the
-  > empty ledger § Seed the reviewer's chapter asks for, the reviewer never sees it — so
-  > do not pre-emptively explain copy they will not be shown.
-  >
-  > **Do not re-derive any of this from `eas.json`.** No profile in
-  > [`apps/mobile/eas.json`](../eas.json) sets `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`, but
-  > that does not establish the key is absent from a build: every profile declares
-  > `"environment"`, so a server-side `eas env:set --environment production` reaches the
-  > bundle with no repo change, which is exactly how `EXPO_PUBLIC_SENTRY_DSN` and
-  > `EXPO_PUBLIC_POSTHOG_KEY` already arrive. The key's absence is an observation about
-  > the EAS environment, recorded in
-  > [#2415](https://github.com/pdcarlson/Frapp/issues/2415) (owner's `env:list`,
-  > 2026-09-18): `production` holds both Supabase values, the Sentry DSN, the PostHog
-  > key and `SENTRY_AUTH_TOKEN`, and **no** Stripe key. That `production` is otherwise
-  > provisioned is what keeps the TestFlight screenshot route (#938) open while
-  > `preview` is empty. Nothing in this repo can see any of it, so re-read #2415 rather
-  > than `eas.json` before trusting this paragraph.
+- No in-app purchases and no digital goods. **The app takes no payment of any kind.** It has no dues, invoice or payment screen: dues and invoices were removed from both apps on 2026-12-14 ([#7928](https://github.com/frapplive/Frapp/issues/7928)), so nothing in a build from `main` after that opens a payment flow. Do not tell App Review the app takes dues, and do not argue guideline 3.1.5 from it. If a later build adds a payment screen back, this bullet and § Identity's Price row become false statements to App Review: change both in the same sitting as the privacy rows below. Chapter *subscriptions* to Frapp itself are bought on the web dashboard and are not offered, linked or mentioned in the app.
+  > *Removed 2026-12-14 (#7936):* a long submitter note here explained the disabled "Pay now"
+  > control, the Stripe footer and the EAS Stripe key behind the old Dues tab. That code is
+  > deleted (#7928), so the note described nothing in the app; it is in this file's history.
 
 ## Privacy questionnaire answers
 
@@ -716,15 +681,12 @@ Where each answer comes from:
   Sampling](../../../spec/behavior/observability.md#sampling)), so Performance Data is not an over-declaration either.
   This bullet used to end "and are the only two rows that are **not** linked" — that was
   wrong; see the ‡ footnote.
-- **Payment Info is deliberately absent**, and the basis is #2415's `env:list`, not a
-  read of `eas.json`. `@stripe/stripe-react-native` is a shipped dependency and
-  PaymentSheet is fully wired end to end (the API's `POST /v1/invoices/{id}/payment-intent`
-  exists and settles through webhooks); the only dark part is the key. The beta chapter
-  is not collecting dues by card (decided 2026-09-21), so this row is right for the build
-  being submitted and § Review notes no longer argues anything that depends on it. It is
-  still a conditional rather than a settled fact: the key can be switched on from the EAS
-  dashboard with no repo change and nothing in CI able to notice, and **the moment it
-  ships this row is false** — declare Financial Info → Payment Info in the same sitting.
+- **Payment Info is declared not collected.** A build from `main` after
+  [#7928](https://github.com/frapplive/Frapp/issues/7928) (2026-12-14) has no dues, invoice
+  or payment screen, and nothing in it opens a payment flow (the bundled Stripe module:
+  § Identity's Price row). A build that adds a payment screen back makes this row false: declare Financial Info → Payment Info in the
+  same sitting. *(Before #7928 this row rested on no Stripe key in EAS `production`, per
+  #2415, while PaymentSheet was wired end to end.)*
 - **Search History is declared not collected, which turns on a retention question
   nobody has answered.** Two free-text boxes in the binary send the typed query to our
   own API — the directory (`GET /v1/members/search`) and the chapter finder
@@ -734,13 +696,12 @@ Where each answer comes from:
   ([`observability.md` § Error Tracking](../../../spec/behavior/observability.md#error-tracking),
   #3104). So the only way this becomes "collected" is if the API retains query strings in
   access logs. Confirm that it does not, or declare the row.
-- **Purchases is declared not collected** although the Dues tab renders the member's
-  invoice ledger and payment history. The answer that engages Apple's definition is that
-  what the ledger records are real-world membership dues owed to the member's own
-  chapter, not purchases made in the app — the type is about purchase-history *data*, so
-  "the build takes no payment" is a weaker second point, not the lead. **This row and
-  Payment Info above turn on the same fact and change together:** if the Stripe key ever
-  ships, revisit both in the same sitting.
+- **Purchases is declared not collected.** Since #7928 the app has no invoice ledger or
+  payment history screen. The only invoice data left on the phone is a "New Invoice"
+  notification the API still sends a member when their invoice opens: a real-world chapter
+  dues notice, not purchase-history data about a purchase made in the app. **This row and
+  Payment Info above change together:** if a payment screen comes back, revisit both in the
+  same sitting.
 - **Tracking is No on all eleven.** Apple's definition is linking app data with
   third-party data for targeted advertising or measurement, or sharing with a data
   broker. There are no ad SDKs, and PostHog and Sentry are first-party processors,
@@ -809,9 +770,9 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 - **Files and docs:** the documents screen uploads photos only, declared under Photos (#3399). A
   PDF or Office document, a PDF service-hour proof, and backwork still upload only from the web
   dashboard (see *Other User Content* above).
-- **Financial info is conditional, as on iOS.** Payment info and Purchase history are *not
-  collected* only while EAS `production` has no Stripe key. If the key ships, re-answer both in
-  the same sitting as the App Store *Payment Info* and *Purchases* rows.
+- **Financial info is not collected, as on iOS.** Since #7928 the app has no dues, invoice or
+  payment screen. If one comes back, re-answer Payment info and Purchase history in the same
+  sitting as the App Store *Payment Info* and *Purchases* rows.
 
 ### Data safety: security practices
 
@@ -835,7 +796,7 @@ Contacts, Installed apps, Web browsing, and the remaining Personal info types.
 | Target audience and content | The target audience § Android-specific declares, which owns the answer and the reasons not to change it |
 | News app | No |
 | Government app | No |
-| Financial features | **The app provides no financial features.** It shows a member the dues their chapter bills them, and no payment can be taken while EAS `production` has no Stripe key. The same conditional as the Financial info row: revisit if the key ships |
+| Financial features | **The app provides no financial features.** It has no dues, invoice or payment screen since #7928. The same conditional as the Financial info row: revisit if one comes back |
 | Health apps | No health features. Study hours are an academic record |
 
 ## Android-specific

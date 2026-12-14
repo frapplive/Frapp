@@ -205,9 +205,7 @@ describe("a task's screen on the phone", () => {
     state.page = ready({ proof_kind: "link" });
     await draw();
     const [button] = labelled(TASK_PAGE_WORDS.markDone);
-    expect(button!.props.accessibilityHint).toBe(
-      "Add a link to show it's done.",
-    );
+    expect(button!.props.accessibilityHint).toBe("Link needed");
     await press(TASK_PAGE_WORDS.markDone);
     expect(state.markDone).not.toHaveBeenCalled();
     const field = tree!.root.find(

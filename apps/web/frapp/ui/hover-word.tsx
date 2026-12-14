@@ -8,20 +8,26 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { float, timing } from "@repo/theme/tokens";
+import { float, size, timing } from "@repo/theme/tokens";
+import { hoverWordFailure } from "@repo/validation";
 import { useLayerHost } from "./layer-host";
 
 /**
  * The word a control or a status shows on hover and on keyboard focus: an
  * icon button's name, a status symbol's word, the reason a main action is
- * greyed. One or two short lines on a solid floating layer, as the boards
- * draw it (`.tipb`).
+ * greyed. A small ink label: light on dark inverted, small type, a tight
+ * corner and an arrow at what it names, with no edge and no shadow, so it
+ * never reads as something to press (Paul, 2026-12-14; `frapp-ui.md`
+ * § HoverWord).
  *
- * It names what is already there. It never carries an instruction or the
- * only copy of something a person needs: touch has no hover, so the control
- * also carries the word itself, as its accessible name (an icon button) or
- * its description (a greyed main action's reason). A control that shows
- * the word on a press too passes `open` and `onOpenChange`.
+ * It names what is there in two to four words ("Required event", "Late",
+ * "Waiting on approval") and never explains the rule behind it
+ * (`hoverWordProblem` in `@repo/validation/hover-words`). It never carries
+ * an instruction or the only copy of something a person needs: touch has no
+ * hover, so the control also carries the word itself, as its accessible
+ * name (an icon button) or its description (a greyed main action's reason).
+ * A control that shows the word on a press too passes `open` and
+ * `onOpenChange`.
  */
 const HoverWordsContext = createContext(false);
 
@@ -42,6 +48,7 @@ export function HoverWords({ children }: { children: ReactNode }) {
 export function HoverWord({
   word,
   detail,
+  verbatim = false,
   side = "bottom",
   open,
   onOpenChange,
@@ -50,8 +57,14 @@ export function HoverWord({
 }: {
   /** What the control is or what the status says. Nothing shows without it. */
   word: string | null | undefined;
-  /** A second, quieter line: who and when. */
+  /** A second line: who and when ("Jordan Hale · Dec 3"). */
   detail?: string;
+  /**
+   * The word is the thing's own text, not a label Frapp words: a full time,
+   * a name, a quote, who reacted. It isn't held to the two-to-four-word
+   * rule (`hoverWordProblem`).
+   */
+  verbatim?: boolean;
   side?: "top" | "bottom" | "left" | "right";
   /**
    * Whether it shows, for a control that also shows it on a press (a greyed
@@ -69,6 +82,7 @@ export function HoverWord({
   /** The control. It must take a ref and spread its props. */
   children: ReactNode;
 }) {
+  if (!verbatim) holdHoverWord(word);
   const provided = useContext(HoverWordsContext);
   const host = useLayerHost();
   // A steady word is always controlled, by its caller or here: a Root that
@@ -106,14 +120,17 @@ export function HoverWord({
             side={side}
             sideOffset={float.offset}
             collisionPadding={float.hoverWordEdge}
-            className="fr:pointer-events-none fr:z-toast fr:max-w-hover-word fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-3 fr:py-2 fr:font-sans fr:text-meta fr:font-semibold fr:text-text fr:shadow-bar"
+            className="fr:pointer-events-none fr:z-toast fr:max-w-hover-word fr:rounded-hover-word fr:bg-text fr:px-2 fr:py-0.5 fr:font-sans fr:text-small fr:font-medium fr:text-ground"
           >
             {word}
             {detail ? (
-              <span className="fr:block fr:text-small fr:font-regular fr:text-text-muted">
-                {detail}
-              </span>
+              <span className="fr:block fr:font-regular">{detail}</span>
             ) : null}
+            <Tooltip.Arrow
+              className="fr:fill-text"
+              width={size.hoverWordArrow}
+              height={size.hoverWordArrow / 2}
+            />
           </Tooltip.Content>
         </Tooltip.Portal>
       ) : null}
@@ -129,4 +146,16 @@ export function HoverWord({
  */
 function held(event: SyntheticEvent) {
   event.preventDefault();
+}
+
+/**
+ * In tests, a word that breaks the hover word rule fails the spec of the
+ * screen that draws it. A build a person runs draws it as it is.
+ */
+function holdHoverWord(word: string | null | undefined) {
+  // Vitest sets VITEST in every run; NODE_ENV may already say development.
+  // eslint-disable-next-line turbo/no-undeclared-env-vars -- the test runner sets it, never a build
+  if (typeof process === "undefined" || !process.env.VITEST) return;
+  const failure = hoverWordFailure(word);
+  if (failure) throw new Error(failure);
 }

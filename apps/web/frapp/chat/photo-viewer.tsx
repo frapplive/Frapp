@@ -112,7 +112,10 @@ export function PhotoViewer({
               <div className="fr:truncate fr:text-body fr:font-semibold">
                 {sender.name}
               </div>
-              <HoverWord word={formatTimestampFull(sentAt) ?? undefined}>
+              <HoverWord
+                word={formatTimestampFull(sentAt) ?? undefined}
+                verbatim
+              >
                 <time
                   dateTime={sentAt}
                   className="fr:block fr:truncate fr:text-meta fr:text-text-muted"

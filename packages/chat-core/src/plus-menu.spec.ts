@@ -363,7 +363,7 @@ describe("the new plus's form rows, shared by both apps (#7037)", () => {
         { ...context, forms: [{ command: "poll", roleAllows: false }] },
         "poll",
       ).refused,
-    ).toBe("Your role can't create polls.");
+    ).toBe("Locked for your role");
     expect(
       plusCreateHold({ ...context, moduleStatus: "loading" }, "poll").refused,
     ).toBe("Still loading");

@@ -362,7 +362,7 @@ describe("Roles and permissions", () => {
         }),
       ).toBeNull();
       const locks = screen.getAllByRole("button", {
-        name: "Your own role does not have this",
+        name: "Not in your role",
       });
       expect(locks.length).toBeGreaterThan(0);
       for (const lock of locks) {
@@ -472,7 +472,7 @@ describe("Roles and permissions", () => {
       state.viewer = "u-jordan";
       render(<RolesPage context={context()} view="role" item="r-stew" />);
       expect(
-        screen.getAllByText("Your own role does not have this").length,
+        screen.getAllByText("Not in your role").length,
       ).toBeGreaterThan(0);
       await userEvent.click(
         screen.getByRole("button", {
@@ -710,7 +710,7 @@ describe("Roles and permissions", () => {
 
     it("shows the President's role as View only, each part a fact, since it only moves by transfer", () => {
       render(<RolesPage context={context()} view="role" item="r-pres" />);
-      const why = /only moves through Transfer presidency/;
+      const why = /Changes with Transfer presidency/;
       // View only over the role, its word the reason: never a sentence.
       const viewOnly = screen.getByRole("button", { name: /^View only\. / });
       expect(viewOnly).toHaveAccessibleName(why);

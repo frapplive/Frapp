@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { can } from "@repo/validation";
+import { LOCKED_WORDS, can } from "@repo/validation";
 import { vocab, type VocabConfig } from "@repo/org-archetypes";
 import {
   callerReach,
@@ -115,6 +115,21 @@ export function lockedReasonFor(
   if (!editable) {
     return `This ${what} ranks at or above yours, so your role can't change it.`;
   }
+  return null;
+}
+
+/**
+ * The same as `lockedReasonFor`, as the lock's hover word in the new look:
+ * it names the fact and never explains the rule (`hover-words.ts` in
+ * `@repo/validation`). Legacy screens keep the sentence.
+ */
+export function lockedWordFor(
+  data: Pick<RolesData, "canManage" | "reach">,
+  editable: boolean,
+): string | null {
+  if (!data.canManage) return LOCKED_WORDS.why;
+  if (!data.reach.known) return LOCKED_WORDS.checking;
+  if (!editable) return LOCKED_WORDS.rank;
   return null;
 }
 

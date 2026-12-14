@@ -71,7 +71,7 @@ export const UPLOAD_WORDS = {
   importFolder: "Import a folder",
   folder: "Folder",
   files: "Files",
-  noFiles: "Add the files to upload",
+  noFiles: "No files yet",
   remove: (name: string) => `Remove ${name}`,
   tryAgain: "Try again",
   states: {

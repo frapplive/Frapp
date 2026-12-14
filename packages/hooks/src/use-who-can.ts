@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { memberViewVocabulary } from "@repo/org-archetypes";
 import {
+  LOCKED_WORDS,
   everyoneKeepsPermission,
   EVERYONE_KEEPS_PERMISSION,
 } from "@repo/validation";
@@ -104,8 +105,8 @@ export const WHO_CAN_WORDS = {
   addRole: "Add a role",
   findRole: "Find a role",
   takeAway: (name: string) => `Take it away from ${name}`,
-  aboveYou: "At or above your rank",
-  cantChange: "Your role can't change who can",
+  aboveYou: LOCKED_WORDS.rank,
+  cantChange: LOCKED_WORDS.why,
 } as const;
 
 /** One Who can row on a feature page: a permission and who holds it. */

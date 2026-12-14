@@ -169,8 +169,13 @@ The symbol wears the chapter's colour while a filter is on and says so in its na
 
 ### HoverWord
 
-The word behind a symbol: one or two lines on a solid floating layer.
+The word behind a symbol or a control: a small ink label.
 On web it shows under the pointer and on keyboard focus, and a control can also show it on a press (a greyed main action, § Button); on the phone, on a tap.
+
+- **The look (Paul, 2026-12-14).** Inverted: `text` as its fill and `ground` as its words, so it reads as printed on the screen, not as a pane. The `small` type at medium weight, `radius.hoverWord` (4) in every corner set, tight padding (2 and 8), and an arrow (`size.hoverWordArrow`, 8 wide and half as tall) pointing at what it names. No edge and no shadow. The look it replaced, a bordered `float` box with bold 13px words and a pane's padding, drew the same shape as a button, so a label read as something to press. A `detail` line (who and when) sits under the word at regular weight.
+- **The words: name the thing in two to four words, never explain the rule behind it** (Paul, 2026-12-14: "it should just say like this is a required event not like the logic behind it"). "Required event", not "Required: missing it counts as absent"; "Late", not "Late: arrived after check-in closed"; "Actives only · 38", not "Only Actives can open files in this folder"; "Muted", not "Muted: you won't get pushes here"; "Waiting on approval", not "Pending: waiting for an officer to approve". What a rule means belongs in Settings or help, where a person goes to read it.
+- **Held in tests.** `hoverWordProblem` in `@repo/validation` (`hover-words.ts`) is the rule: at most four words (a separator such as "·" is not one), no explanation after a colon, no full stop. Both apps' `HoverWord`, and the phone's greyed `Button` and Ask Send, throw its failure in tests only, so the spec of any screen that draws a long word fails and names it. A word that is the thing's own text rather than a label Frapp words (a full time, a name, a quote, who reacted, a channel's own name in the rail) is drawn `verbatim` and not held to it.
+- **One exception, the `about` mark** (§ AboutMark): its i opens help a person asked for, a setting's meaning in one sentence, so it is drawn `verbatim`. Every other `AboutMark` (a lock, a hidden eye, on the web only) names its fact like any other hover word.
 
 ## Lists
 
@@ -406,7 +411,7 @@ A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-
 
 `LockMark`, `ViewOnly` and `LockedValue` (`frapp/ui/locked.tsx` on both apps): what the viewer can't change, drawn as a fact (Paul, 2026-12-14).
 
-- `LockMark` is the lock alone, a status-size button whose word (`HoverWord`: hover and focus on web, a tap on the phone) says why. Its default word is "Your role can't change this".
+- `LockMark` is the lock alone, a status-size button whose word (`HoverWord`: hover and focus on web, a tap on the phone) says why. Its default word is "Locked for your role" (a hover word: § HoverWord).
 - `LockedValue` is a value in words with the lock after it, in a row's trailing place or a field's place. `Switch`, `SavedField` and `SavedNumberRow` draw it through their `locked` prop (a string is the reason); a picker draws it with the picked option's label, or "Not set".
 - `ViewOnly` is "View only" with the lock, said once for a part of a page the viewer can only read: a section header's `action`, or the top of the view.
 - Never a "Your role can't…" sentence under a form, or a "Locked ·" line on a row.

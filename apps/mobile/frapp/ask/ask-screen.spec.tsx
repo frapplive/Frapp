@@ -377,7 +377,7 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     await draw();
     await act(async () => field().props.onChangeText("and then?"));
     const [send] = labelled(ASK_COPY.send);
-    expect(send!.props.accessibilityHint).toBe(ASK_COPY.still_answering);
+    expect(send!.props.accessibilityHint).toBe(ASK_COPY.still_answering_word);
     await press(ASK_COPY.send);
     expect(state.ask).not.toHaveBeenCalled();
   });

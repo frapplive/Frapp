@@ -30,7 +30,8 @@ How to read it:
   (`AGENTS.md` § Tech debt protocol).
 - Dates are 2026. A ruling marked **changed** replaced an earlier one; the earlier one is gone, don't
   bring it back.
-- Rules marked **lint** are enforced by `packages/eslint-config/ui-rules.js`. The rest are on you and the
+- Rules marked **lint** are enforced by `packages/eslint-config/ui-rules.js`, and rules marked **test** by
+  a component that fails any spec that breaks them. The rest are on you and the
   [review checklist](review-checklist.md).
 - When Shawn, Winston or Evan reverse a ruling in a PR (allowed since 11-10 for look and layout), the PR
   edits the line here with "Changed in #N by <login>, <date>", as `AGENTS.md` § ADR discipline says.
@@ -334,6 +335,14 @@ These cause most of the iterations, so they come first.
   under that, before its fields. History names the actor too. (11-20, #5732)
 - **The same moment has the same words on both apps.** Shared strings live in a shared package. (P6.5)
 - **Don't invent labels Paul won't use** ("Needs you" was rejected). Use the chapter's words. (11-13)
+- **test** **A hover word names the thing in two to four words, never the rule behind it.** "Required
+  event", not "Required: missing it counts as absent"; "Late", not "Late: arrived after check-in
+  closed"; "Muted", not "Muted: you won't get pushes here". The rule's meaning goes in Settings or help.
+  It is drawn as a small ink label (inverted, small type, a 4 corner, an arrow, no edge or shadow) so it
+  never reads as a button. Both apps' `HoverWord` throw on a breaking word in tests (`hoverWordProblem`,
+  `@repo/validation`); a time, a name or a quote is drawn `verbatim`. Owner:
+  `spec/ui/design-system/frapp-ui.md` § HoverWord. Paul: "it should just say like this is a required
+  event not like the logic behind it". (12-14)
 
 ## 7. Look
 

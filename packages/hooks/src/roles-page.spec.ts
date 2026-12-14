@@ -124,7 +124,7 @@ describe("roles page", () => {
 
   it("locks what the caller doesn't hold, never what they switch off", () => {
     expect(switchLockedReason(reach([]), "events:create", false)).toBe(
-      "Your own role does not have this",
+      "Not in your role",
     );
     expect(switchLockedReason(reach([]), "events:create", true)).toBeNull();
     expect(

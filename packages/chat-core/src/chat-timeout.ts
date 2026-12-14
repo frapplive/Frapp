@@ -38,6 +38,8 @@ export const CHAT_TIMEOUT_COPY = {
   // The profile read says the viewer can't (`viewer_can_timeout`): the
   // server's own rule, said before anything is sent.
   outOfReach: "You can only time out members ranked below you.",
+  /** The same, as the greyed button's hover word. */
+  outOfReachWord: "Your rank or higher",
   failed: "Couldn't time them out. Try again.",
   liftFailed: "Couldn't lift the timeout. Try again.",
   /** What a toast says once a timeout or its lift has gone through. */
@@ -46,6 +48,9 @@ export const CHAT_TIMEOUT_COPY = {
   /** The line on a timed-out member's profile and in the dialog. */
   until: (until: string, now?: Date) =>
     `Timed out until ${timeoutEndLabel(until, now)}`,
+  /** The status mark's hover word; when it ends goes under it, in `ends`. */
+  word: "Timed out",
+  ends: (until: string, now?: Date) => `Until ${timeoutEndLabel(until, now)}`,
 } as const;
 
 /**

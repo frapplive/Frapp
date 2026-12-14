@@ -99,7 +99,8 @@ export const AGENDA_WORDS = {
   suggestFailed: AGENDA_SUGGESTION_COPY.refreshFailed,
   suggestAddFailed: AGENDA_SUGGESTION_COPY.addFailed,
   suggestDismissFailed: AGENDA_SUGGESTION_COPY.dismissFailed,
-  suggestFull: AGENDA_SUGGESTION_COPY.full(EVENT_AGENDA_MAX),
+  /** Add's hover word on a full agenda. */
+  suggestFull: `Agenda full · ${EVENT_AGENDA_MAX}`,
 } as const;
 
 /** How many of the agenda's own rows the phone shows before "Show all N". */

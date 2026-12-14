@@ -39,18 +39,27 @@ export function railItems(
   ]);
 }
 
-/** Hides a row's # while its grip shows in the same place. */
+/**
+ * Hides a row's # while its grip shows in the same place: only when the
+ * keyboard is on the grip, never on hover (Paul, 2026-12-14).
+ */
 export const RAIL_LEAD_UNDER_GRIP_CLASS =
-  "fr:group-hover/rail-row:opacity-hidden fr:group-focus-within/rail-row:opacity-hidden";
+  "fr:group-has-[[data-rail-grip]:focus-visible]/rail-row:opacity-hidden";
 
 /**
  * Drag to arrange the chapter's channels in the rail (#7899 row 13), for
  * whoever may manage channels, as the phone's Arrange channels does
- * (`apps/mobile/frapp/chat/arrange-screen.tsx`). A channel's grip shows over
- * its # under the pointer and on focus; the rows it passes slide out of its
+ * (`apps/mobile/frapp/chat/arrange-screen.tsx`). The row itself is what a
+ * mouse drags, as in Discord's and Slack's sidebars: a press that moves a
+ * few pixels picks it up, and one that doesn't opens the channel. Nothing
+ * changes under the pointer, since a member passes over these rows far
+ * more often than anyone arranges them (Paul, 2026-12-14: the grip that
+ * took the #'s place on hover went). The rows it passes slide out of its
  * way (the kit's `useSortableList`, as Settings' categories drag), and a
- * channel dropped under another heading moves into that category. Focused,
- * the grip's up and down arrows move it a row, over a heading into the next
+ * channel dropped under another heading moves into that category. A grip
+ * over the # shows only when the keyboard reaches it, and on a touch
+ * screen a finger drags by it (unseen, over the #): its up and down
+ * arrows move the channel a row, over a heading into the next
  * section, and where it landed is said ("general moved to 2 of 3 in
  * Committees").
  *
@@ -134,19 +143,23 @@ export function useRailDrag({
     const movable = enabled && railRowMovable(item);
     const dragging = sortable.dragging === index;
     const handle = movable ? sortable.handleProps(index, label) : null;
+    const draggable = handle && item?.kind === "channel";
     return (
       <div
         key={key}
         ref={sortable.rowRef(index)}
         style={sortable.rowStyle(index)}
+        {...(draggable ? sortable.rowDragProps(index, label) : {})}
         className={cn(
           "fr:group/rail-row fr:relative fr:shrink-0",
+          draggable && "fr:select-none",
           dragging
             ? cn(HELD_ROW_CLASS, "fr:rounded-control")
             : SLIDING_ROW_CLASS,
         )}
       >
         {node}
+        {/* The row drags under a mouse; this grip is the keyboard's. */}
         {handle && item?.kind === "channel" ? (
           <button
             type="button"
@@ -155,9 +168,9 @@ export function useRailDrag({
             className={cn(
               "fr:absolute fr:inset-y-0 fr:left-1",
               GRIP_CLASS,
-              dragging
-                ? "fr:opacity-shown"
-                : "fr:opacity-hidden fr:group-hover/rail-row:opacity-shown fr:focus-visible:opacity-shown",
+              // A mouse drags the row and clicks through to it; a touch
+              // screen, with no hover to show anything, drags by this grip.
+              "fr:pointer-events-none fr:pointer-coarse:pointer-events-auto fr:opacity-hidden fr:focus-visible:opacity-shown",
               FOCUS_CLASS,
             )}
           >

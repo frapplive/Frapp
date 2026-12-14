@@ -12,6 +12,7 @@ import {
 import {
   CHANNEL_SETTINGS_COPY,
   CONTROL_WORDS,
+  OFFLINE_WORD,
   SIDE_PANE_WORDS,
   can,
 } from "@repo/validation";
@@ -178,7 +179,7 @@ function NewChannelForm({
         <Button
           type="submit"
           variant="main"
-          unmet={form.unmet ?? (isOffline ? WORDS.offline : null)}
+          unmet={form.unmet ?? (isOffline ? OFFLINE_WORD : null)}
           pending={form.sending}
         >
           {WORDS.create}

@@ -348,7 +348,11 @@ export function MoreMenu({
       entries={entries}
       onOpenChange={onOpenChange}
       trigger={
-        <IconButton label={label} size={size}>
+        <IconButton
+          label={label}
+          word={symbol === "settings" ? label : CONTROL_WORDS.more}
+          size={size}
+        >
           {symbol === "settings" ? (
             <Settings aria-hidden="true" />
           ) : (

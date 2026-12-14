@@ -90,6 +90,8 @@ export const RUSH_SIGNUPS_WORDS = {
   fullScreen: "Show full screen",
   qrFor: (name: string) => `QR code for ${name}`,
   qrFailed: "Couldn't make the QR code",
+  /** The same, as a greyed button's hover word. */
+  qrFailedWord: "QR code failed",
   cantLoad: "Couldn't load the sign-up form",
   notOffered:
     "Interest forms aren't offered for NPHC chapters, whose intake works differently.",

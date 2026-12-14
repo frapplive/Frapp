@@ -97,6 +97,19 @@ export function scheduleTimeProblem(at: Date, now: Date): string | null {
   return null;
 }
 
+/**
+ * The same, as the held button's hover word: what is wrong, named in a few
+ * words, while the field's error keeps the sentence.
+ */
+export function scheduleTimeWord(at: Date, now: Date): string | null {
+  if (Number.isNaN(at.getTime())) return "Date and time needed";
+  if (at.getTime() <= now.getTime()) return "Time already passed";
+  if (at.getTime() > now.getTime() + SCHEDULE_MAX_DAYS * 86_400_000) {
+    return `Over ${SCHEDULE_MAX_DAYS} days away`;
+  }
+  return null;
+}
+
 /** Why a scheduled message didn't post, for its row in the Scheduled list. */
 export function scheduledFailureCopy(
   reason:
@@ -124,6 +137,8 @@ export function scheduledFailureCopy(
 export const SCHEDULE_COPY = {
   offline: "Reconnect to schedule a message.",
   empty: "Type a message to schedule.",
+  /** Save's hover word while the message is blank. */
+  emptyWord: "Message needed",
   askFrapp: "Questions for Frapp can't be scheduled. Send them now.",
   command: "Commands can't be scheduled. Send them now.",
   uploading: "Wait for your files to finish uploading.",

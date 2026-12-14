@@ -8,7 +8,12 @@ import {
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
-import { CHANNEL_SETTINGS_COPY, SIDE_PANE_WORDS, can } from "@repo/validation";
+import {
+  CHANNEL_SETTINGS_COPY,
+  OFFLINE_WORD,
+  SIDE_PANE_WORDS,
+  can,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { space } from "../theme";
 import { Button } from "../ui/button";
@@ -162,7 +167,7 @@ function NewChannelForm({
         variant="main"
         label={WORDS.create}
         pending={form.sending}
-        unmet={form.unmet ?? (isOffline ? WORDS.offline : null)}
+        unmet={form.unmet ?? (isOffline ? OFFLINE_WORD : null)}
         onPress={form.save}
       />
     </View>

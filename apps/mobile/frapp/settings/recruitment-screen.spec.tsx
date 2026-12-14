@@ -230,7 +230,7 @@ describe("the phone's Chapter › Recruitment", () => {
       tree!.root.findAll(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel === "Your role can't change this.",
+          node.props.accessibilityLabel === "Locked for your role",
       ).length,
     ).toBeGreaterThanOrEqual(2);
   });
@@ -320,6 +320,6 @@ describe("the phone's Chapter › Recruitment", () => {
     const said = screenText(tree!);
     expect(said).toContain("legacy");
     expect(said).toContain("View only");
-    expect(said).not.toContain("Your role can't change this.");
+    expect(said).not.toContain("Locked for your role");
   });
 });

@@ -234,6 +234,7 @@ export function PaneHeader({
               <>
                 <IconButton
                   label={backLabel(back.to)}
+                  word={CONTROL_WORDS.back}
                   onClick={back.onBack}
                   className="fr:-ml-2.5"
                 >
@@ -360,7 +361,11 @@ export function PaneHeader({
               />
             ) : null}
             {onClose ? (
-              <IconButton label={closeLabel(title)} onClick={onClose}>
+              <IconButton
+                label={closeLabel(title)}
+                word={CONTROL_WORDS.close}
+                onClick={onClose}
+              >
                 <X aria-hidden="true" />
               </IconButton>
             ) : null}

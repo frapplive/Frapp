@@ -832,6 +832,8 @@ export const ASK_COPY = {
   dismiss: "Dismiss",
   /** A second `@Frapp` question while the first is still being answered. */
   still_answering: "Frapp is still answering your last question.",
+  /** The same, as Send's hover word on the Ask page. */
+  still_answering_word: "Still answering",
   /** `@Frapp` with files staged: a question carries words only. */
   no_attachments:
     "Frapp can't read attachments. Remove them, or take @Frapp out to post this.",

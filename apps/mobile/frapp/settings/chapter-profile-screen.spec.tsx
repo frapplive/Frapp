@@ -202,8 +202,7 @@ describe("the phone's Chapter profile", () => {
       tree!.root.findAll(
         (node) =>
           (node.type as unknown) === "Pressable" &&
-          node.props.accessibilityLabel ===
-            "View only. Your role can't change chapter settings.",
+          node.props.accessibilityLabel === "View only. Locked for your role",
       ),
     ).toHaveLength(1);
   });

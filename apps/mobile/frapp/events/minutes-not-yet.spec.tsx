@@ -229,7 +229,7 @@ describe("a meeting with no minutes yet, on the phone", () => {
     await press(MINUTES_NOT_YET_COPY.draft);
     expect(state.card.draft).not.toHaveBeenCalled();
     const draft = labelled(MINUTES_NOT_YET_COPY.draft)[0]!;
-    expect(draft.props.accessibilityHint).toBe(MEETING_NOTES_COPY.empty);
+    expect(draft.props.accessibilityHint).toBe(MEETING_NOTES_COPY.emptyWord);
     await act(async () => field.props.onChangeText("Kitchen crews"));
     expect(state.card.change).toHaveBeenCalledWith("Kitchen crews");
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import {
   CHAT_CARD_WORDS,
+  SUBSCRIPTION_HOLD_WORDS,
   isModuleEnabled,
   isSubscriptionStatus,
   subscriptionWriteState,
@@ -102,7 +103,7 @@ export function paidWriteHold(
   return {
     hold:
       subscription && !subscription.allowed
-        ? subscription.reason
+        ? SUBSCRIPTION_HOLD_WORDS[subscription.code]
         : isOffline
           ? CHAT_CARD_WORDS.offline
           : null,

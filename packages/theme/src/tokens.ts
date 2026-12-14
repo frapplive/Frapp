@@ -536,6 +536,8 @@ export const size = {
   menu: 236,
   popover: 340,
   hoverWord: 280,
+  /** The arrow under a hover word, pointing at what it names: its width; it is half as tall. */
+  hoverWordArrow: 8,
   /** A dialog that asks a short question, and one that holds a small form. */
   dialog: 420,
   dialogWide: 580,
@@ -624,6 +626,11 @@ export const radius = {
   mark: 6,
   /** A thin bar: a meter, a scroll thumb, an event's colour stripe. */
   bar: 3,
+  /**
+   * A hover word: a small printed label, not a control, so it keeps a tight
+   * corner in every set (Paul, 2026-12-14). Not in `shapeSets`.
+   */
+  hoverWord: 4,
   /** The top of a phone sheet. */
   sheet: 30,
   /**
@@ -1218,10 +1225,13 @@ export type FloatToken = keyof typeof float;
 /**
  * How far a press travels before a gesture counts. `swipe`: sideways, before
  * a press on a photo viewer steps to the next photo rather than being a tap
- * (iOS Photos and Google Photos step the same way).
+ * (iOS Photos and Google Photos step the same way). `drag`: any way, before
+ * a mouse's press on a row that can be moved picks it up rather than being
+ * a click (web's channel rail, #7833 follow-up).
  */
 export const gesture = {
   swipe: 48,
+  drag: 4,
 } as const;
 
 /**

@@ -143,6 +143,8 @@ export const ALBUM_OFFER_WORDS = {
   tryAgain: "Try again",
   openAlbum: "Open album",
   photosLoadFailed: "Couldn't load these photos.",
+  /** The same, as a greyed button's hover word. */
+  photosLoadFailedWord: "Photos didn't load",
   /** The album exists, and its photos didn't join it. */
   addFailed: "The album was made, but the photos weren't added.",
   keepFailed: "Couldn't keep an album of this channel.",

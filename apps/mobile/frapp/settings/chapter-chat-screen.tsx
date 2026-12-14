@@ -45,6 +45,7 @@ import {
 import {
   ANNOUNCEMENTS_CHANNEL_COPY,
   CONTROL_WORDS,
+  OFFLINE_WORD,
   can,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -345,7 +346,7 @@ function ReportItem({
     report,
     author,
   );
-  const held = offline ? chatReportCopy.offlineWrite : null;
+  const held = offline ? OFFLINE_WORD : null;
   return (
     <View style={styles.card}>
       <View style={styles.head}>

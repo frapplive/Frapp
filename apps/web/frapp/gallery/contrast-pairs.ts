@@ -27,6 +27,7 @@ import { accent, color, faceTint, glass, opacity, wash } from "@repo/theme/token
 /** A text colour by the name its class carries (`fr:text-<name>`). */
 type TextToken =
   | "text"
+  | "ground"
   | "text-muted"
   | "text-faint"
   | "text-off"
@@ -93,6 +94,7 @@ for (const [name, stack] of Object.entries({ pane: SOLID.pane, raised: SOLID.rai
 }
 
 // A menu, a picker, a popover, a hover word, a toast.
+add("A hover word: the window's ground on the text colour, inverted (2026-12-14)", "ground", color.ground, "the hover word's ink", [color.text]);
 add("A highlighted menu row", "text", color.text, "highlight on float", [color.float, color.fillActive]);
 add("A highlighted row's quiet line or shortcut", "text-faint", color.textFaint, "highlight on float", [color.float, color.fillActive]);
 add("A menu's destructive row", "bad", color.bad, "float", SOLID.float);

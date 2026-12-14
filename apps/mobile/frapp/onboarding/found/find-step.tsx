@@ -297,7 +297,7 @@ function ByHand({
             wide
             variant="main"
             label={FOUND_WORDS.next}
-            unmet={complete ? null : FOUND_WORDS.byHandMissing}
+            unmet={complete ? null : FOUND_WORDS.byHandMissingWord}
             onPress={() => onChoose(choice)}
           />
           <Button wide label={FOUND_WORDS.back} onPress={onBack} />

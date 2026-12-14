@@ -197,7 +197,13 @@ describe("a status symbol", () => {
         frame,
         inset,
       ),
-    ).toEqual({ left: 402 - 14 - 160, top: 400 - 8 - 40 });
+    ).toEqual({
+      left: 402 - 14 - 160,
+      top: 400 - 8 - 40,
+      below: false,
+      // The control's centre, measured from the label's left edge.
+      arrow: 314 - (402 - 14 - 160),
+    });
     expect(
       wordPosition(
         { x: 20, y: 70, width: 28, height: 28 },
@@ -205,7 +211,7 @@ describe("a status symbol", () => {
         frame,
         inset,
       ),
-    ).toEqual({ left: 14, top: 70 + 28 + 8 });
+    ).toEqual({ left: 14, top: 70 + 28 + 8, below: true, arrow: 34 - 14 });
   });
 });
 

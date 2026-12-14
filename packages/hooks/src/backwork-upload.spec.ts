@@ -31,7 +31,7 @@ describe("a file not saved yet", () => {
     });
     expect(queueRowState("finishing", null).meta).toBe("Uploading");
     expect(queueRowState("failed", "finish")).toEqual({
-      meta: "Couldn't upload. Try it again.",
+      meta: "Upload failed",
       symbol: "absent",
     });
     expect(queueRowState("failed", "prepare").meta).toBe("Couldn't open it");
@@ -64,14 +64,17 @@ describe("a saved draft", () => {
     ).toEqual({
       symbol: "absent",
       word: "Uploaded as-is, so it can't be a Student copy.",
+      mark: "Can't publish",
     });
     expect(draftRowState(draft({}), "Already in the library.")).toEqual({
       symbol: "absent",
       word: "Already in the library.",
+      mark: "Can't publish",
     });
     expect(draftRowState(draft({}), null)).toEqual({
       symbol: "done",
       word: "Ready to publish",
+      mark: "Ready to publish",
     });
   });
 
@@ -79,7 +82,8 @@ describe("a saved draft", () => {
     expect(draftNeedsCopy(draft({}, false))).toBe(true);
     expect(draftRowState(draft({}, false), null)).toEqual({
       symbol: "waiting",
-      word: "Pick its copy before you publish it.",
+      word: "Copy not picked",
+      mark: "Copy not picked",
     });
     expect(draftNeedsCopy(draft({ document_variant: "Blank Copy" }, false))).toBe(false);
     // A flattened draft was redacted whatever its copy, so it isn't held.

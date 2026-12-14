@@ -250,6 +250,8 @@ export const RUSH_BID_WORDS = {
   rescindQuestion: (name: string) => `Rescind ${name}'s bid?`,
   rescindLine: "The bid ends, and the reason stays on their record.",
   rescindReasonMissing: "Say why the bid is rescinded",
+  /** The Rescind button's hover word while the reason is blank. */
+  rescindReasonNeeded: "Reason needed",
   recorded: "Acceptance recorded",
   recordedEmailed: (name: string) => `${name} was emailed a link to confirm.`,
   recordedNotEmailed: "Someone who manages recruitment confirms it.",

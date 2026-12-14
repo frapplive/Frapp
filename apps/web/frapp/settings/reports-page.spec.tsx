@@ -174,10 +174,10 @@ describe("Chapter › Reports and data", () => {
     expect(
       screen.queryByRole("switch", { name: "Chapter analytics" }),
     ).toBeNull();
-    const lock = screen.getByRole("button", {
-      name: "Your role can't change this",
-    });
-    expect(lock).toHaveAttribute("data-locked");
+    const lock = screen
+      .getAllByRole("button", { name: "Locked for your role" })
+      .find((mark) => mark.hasAttribute("data-locked"))!;
+    expect(lock).toBeDefined();
     expect(lock.parentElement).toHaveTextContent(/^(On|Off)$/);
     expect(screen.queryByText(/Your role can't/)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Attendance/ })).toBeNull();
@@ -307,7 +307,7 @@ describe("Chapter › Reports and data", () => {
   });
 
   it("holds Generate while the subscription doesn't allow it", async () => {
-    state.hold = "Your chapter's plan has lapsed.";
+    state.hold = "Payment past due";
     draw("roster");
     await userEvent.click(
       screen.getByRole("button", { name: "Generate report" }),

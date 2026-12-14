@@ -115,16 +115,6 @@ for ENV in preview production; do
   # § apps/mobile (Expo — EAS).
   npm run eas -- env:set --environment $ENV --scope project --visibility plaintext \
     --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<sb_publishable_… key for this env>"
-  # STOP before the production limb of this one. The App Store listing
-  # (`apps/mobile/store/README.md` § Identity and § Review notes) tells Apple the app
-  # takes no payment of any kind, and that is only true while `production` holds no
-  # Stripe key — the beta chapter is not collecting dues by card (decided 2026-09-21).
-  # Setting it here switches card payments on with no repo change and nothing in CI
-  # able to notice, falsifying the Price row, the App Review note and the
-  # Financial Info → Payment Info privacy answer. `pk_test_…` in `preview` is fine.
-  # See #2415 before running the production limb.
-  npm run eas -- env:set --environment $ENV --scope project --visibility plaintext \
-    --name EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY --value "<pk_test_… for preview, pk_live_… for production>"
   npm run eas -- env:set --environment $ENV --scope project --visibility plaintext \
     --name EXPO_PUBLIC_SENTRY_DSN --value "<frapp-mobile DSN>"
   npm run eas -- env:set --environment $ENV --scope project --visibility plaintext \
@@ -199,11 +189,8 @@ rank), Study hours and the Directory. The first three carry the daily loop, beca
 judge a listing by them. The list is `STORE_SCREENS` in
 [`scripts/demo/capture-mobile.mjs`](../../../scripts/demo/capture-mobile.mjs). **No Ask shot:**
 the store binary has no Ask ([#2259](https://github.com/pdcarlson/Frapp/issues/2259)), and
-Guideline 2.3.3 wants the screenshots to show the app as it ships. **No Dues shot:** a populated
-ledger shows "Payments run through your chapter's Stripe account.", and the reviewer's own Dues tab
-is seeded empty so App Review never sees that footer or a Pay control (the store README's § Seed the
-reviewer's chapter). The listing's text still names dues and payment history; the shots keep out the
-in-app payment copy.
+Guideline 2.3.3 wants the screenshots to show the app as it ships. **No Dues shot:** dues and
+invoices were removed from the app on 2026-12-14 ([#7928](https://github.com/frapplive/Frapp/issues/7928)).
 
 **App Store size: 1206 × 2622 pixels, portrait**, a 402 × 874 point viewport at 3x (the iPhone 16
 Pro's screen), which is also the viewport every screen is captured at. That is what App Store

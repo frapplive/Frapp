@@ -29,6 +29,8 @@ const REPORT_REASON_LABELS: Record<ChatReportReason, string> = {
 /** The report form's title and prompt, and its submit control. */
 export const REPORT_FORM_TITLE = "Report message";
 export const REPORT_FORM_PROMPT = "Why are you reporting it?";
+/** Send's hover word while the reason is blank. */
+export const REPORT_REASON_NEEDED = "Reason needed";
 export const REPORT_SEND_LABEL = "Send report";
 
 export const REPORT_REASON_OPTIONS = (

@@ -198,7 +198,7 @@ describe("Chapter › Chat", () => {
     // A fact, never a greyed switch or a sentence under it.
     expect(screen.queryByRole("switch", { name: "Polls" })).toBeNull();
     const lock = screen.getByRole("button", {
-      name: "Your role can't switch modules on or off",
+      name: "Locked for your role",
     });
     expect(lock.parentElement).toHaveTextContent(/^On$/);
     expect(screen.queryByText(/Your role can't/)).toBeNull();

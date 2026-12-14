@@ -7,7 +7,11 @@ import {
   type EventType,
 } from "@repo/hooks";
 import { usePointWords } from "@repo/hooks/use-point-words";
-import { CONTROL_WORDS, eventTypeColorKeyOrNull } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  OFFLINE_WORD,
+  eventTypeColorKeyOrNull,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
 import { Button } from "../ui/button";
@@ -60,7 +64,7 @@ export function EventTypesScreen({ backTo }: { backTo: string }) {
             variant="quiet"
             size="base"
             label={WORDS.newType}
-            unmet={full ? WORDS.full : isOffline ? WORDS.offline : null}
+            unmet={full ? WORDS.full : isOffline ? OFFLINE_WORD : null}
             onPress={() => setEditing("new")}
           />
         ) : (
@@ -134,7 +138,7 @@ function EventTypeForm({
   const words = usePointWords();
   const form = useEventTypeForm({ type, types, tell });
   const [confirming, setConfirming] = useState(false);
-  const unmet = isOffline ? WORDS.offline : form.unmet;
+  const unmet = isOffline ? OFFLINE_WORD : form.unmet;
   const save = () => {
     if (unmet || form.saving) return;
     void form.save().then((done) => {
@@ -199,7 +203,7 @@ function EventTypeForm({
                 size="base"
                 label={WORDS.deleteConfirm}
                 pending={form.deleting}
-                unmet={isOffline ? WORDS.offline : null}
+                unmet={isOffline ? OFFLINE_WORD : null}
                 onPress={() =>
                   void form.remove().then((done) => {
                     setConfirming(false);

@@ -10,7 +10,7 @@ import {
   useDriveSettings,
   type FeatureTab,
 } from "@repo/hooks";
-import { CONTROL_WORDS } from "@repo/validation";
+import { CONTROL_WORDS, OFFLINE_WORD } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { ConnectDriveDialog } from "../resources/drive-status";
 import { resourceAccessPath, settingsPageRoute } from "../shell/places";
@@ -156,7 +156,7 @@ export function DriveScreen() {
         <Button
           variant="main"
           label={WORDS.connect}
-          unmet={isOffline ? WORDS.offline : null}
+          unmet={isOffline ? OFFLINE_WORD : null}
           onPress={() => setConnecting(true)}
         />
       </View>

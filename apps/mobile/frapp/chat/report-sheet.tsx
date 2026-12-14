@@ -6,6 +6,7 @@ import {
   REPORT_FAILED_TITLE,
   REPORT_FORM_PROMPT,
   REPORT_FORM_TITLE,
+  REPORT_REASON_NEEDED,
   REPORT_REASON_OPTIONS,
   REPORT_SEND_LABEL,
   REPORT_SENT_BODY,
@@ -99,7 +100,7 @@ export function ReportSheet({
           <Button
             variant="main"
             label={REPORT_SEND_LABEL}
-            unmet={reason ? null : REPORT_FORM_PROMPT}
+            unmet={reason ? null : REPORT_REASON_NEEDED}
             pending={report.isPending}
             onPress={send}
           />

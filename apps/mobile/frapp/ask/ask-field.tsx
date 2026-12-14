@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
-import { useHoverWord } from "../ui/hover-word";
+import { holdHoverWord, useHoverWord } from "../ui/hover-word";
 import { SendButton } from "../ui/send-button";
 import { Symbol } from "../ui/symbol";
 
@@ -41,6 +41,7 @@ export function AskField({
 }) {
   const { anchor, show: say, node: reason } = useHoverWord();
   const blocked = unmet !== null || value.trim().length === 0;
+  holdHoverWord(unmet);
 
   const send = (
     <View ref={anchor} collapsable={false}>

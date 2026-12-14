@@ -521,7 +521,10 @@ function OtherFileRow({
           meta={failed ? word : `${W.uploading} · ${W.notPdfMeta}`}
           trailing={
             <>
-              <StatusSymbol status={failed ? "absent" : "waiting"} word={word} />
+              <StatusSymbol
+                status={failed ? "absent" : "waiting"}
+                word={failed ? W.uploadFailed : W.uploading}
+              />
               {more}
             </>
           }
@@ -589,7 +592,7 @@ function DraftRow({
           onOpen={selecting ? () => review.toggle(draft.id) : onOpen}
           trailing={
             <>
-              <StatusSymbol status={state.symbol} word={state.word} />
+              <StatusSymbol status={state.symbol} word={state.mark} />
               {more}
             </>
           }

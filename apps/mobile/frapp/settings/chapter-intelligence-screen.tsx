@@ -80,7 +80,7 @@ export function ChapterIntelligenceScreen({
                     checked={row.checked}
                     disabled={ai.pending || isOffline || row.waits}
                     locked={
-                      ai.canChange ? false : AI_SETTINGS_COPY.presidentOnly
+                      ai.canChange ? false : AI_SETTINGS_COPY.presidentOnlyWord
                     }
                     onCheckedChange={(next) => void ai.flip(row.key, next)}
                   />

@@ -198,12 +198,12 @@ export function StudyPanel({ study }: { study: StudySession }) {
             zoneSheetOpen={zoneSheetOpen}
             isStarting={study.isStarting}
             // The refusal's own words are the failure line under Start;
-            // pressing the greyed button says them again.
-            refusal={
-              study.writeRefused ? (failure ?? MODULE_OFF_COPY.start) : null
-            }
+            // pressing the greyed button names it in a word.
+            refusal={study.writeRefused ? STUDY_WORDS.startRefused : null}
             notice={notice}
-            failure={failure}
+            failure={
+              failure ?? (study.writeRefused ? MODULE_OFF_COPY.start : null)
+            }
             onChooseZone={() => openZones(true)}
             onStart={study.handleStartPress}
           />

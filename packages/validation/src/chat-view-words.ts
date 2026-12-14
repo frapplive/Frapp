@@ -9,6 +9,7 @@
  */
 
 import { MAX_GROUP_DM_MEMBERS } from "./chat-message";
+import { OFFLINE_WORD } from "./component-words";
 
 /**
  * The menu on a message (R6Menu, R15Messages): five rows, then More for the
@@ -73,7 +74,7 @@ export const REMINDER_WORDS = {
   time: "Time",
   set: "Set the reminder",
   /** Why Set can't be pressed yet. */
-  needsBoth: "Pick a day and a time first",
+  needsBoth: "Day and time needed",
 } as const;
 
 /** A message in the conversation. */
@@ -221,8 +222,8 @@ export const CHAT_CARD_WORDS = {
     name === null ? "For you" : `For ${name}`,
   /** The task's page, for what the card doesn't do itself. */
   openTask: "Open task",
-  /** A card's button while there is no connection. */
-  offline: "You're offline.",
+  /** A card's button while there is no connection: its hover word. */
+  offline: OFFLINE_WORD,
   /** A task's press the server refused, when it says nothing better. */
   startFailed: "Couldn't start the task.",
   doneFailed: "Couldn't mark the task done.",
@@ -350,7 +351,7 @@ export const COMPOSER_WORDS = {
   /** Its name for a screen reader while it uploads. */
   uploading: (name: string) => `${name}, uploading`,
   /** Send, greyed while a photo is still on its way up. */
-  stillUploading: "Wait for your photos to finish",
+  stillUploading: "Photos uploading",
   /** Over the conversation while files are held above it. */
   dropHere: "Drop to add to the message",
   uploadFailed: (name: string) => `${name} didn't upload`,
@@ -521,7 +522,7 @@ export const CONVERSATION_MENU_WORDS = {
   /** Clears it: the conversation goes back to being named for its people. */
   nameRemove: "Remove name",
   /** Why Save is greyed: nothing new typed yet. */
-  nameNeeded: "Type a new name first.",
+  nameNeeded: "New name needed",
   /** Over 100 characters, under the field. */
   nameTooLong: "Use 100 characters or fewer.",
   /** A name the server keeps for itself (`group-dm-` and digits). */
@@ -642,6 +643,8 @@ export const SIDE_PANE_WORDS = {
   pinOf: (name: string) => `${name}'s pinned message`,
   /** A member's arrow on one pin (#7899): each pin's names it apart. */
   goToPinOf: (name: string) => `Go to ${name}'s pinned message`,
+  /** The word on hover over that button: the row already names whose. */
+  goToPin: "Go to message",
   /** Under a pin: "Pinned November 22". */
   pinnedOn: (day: string) => `Pinned ${day}`,
   /** Under a pin whose pinner is known (#7220): "Pinned by Jordan · November 22". */

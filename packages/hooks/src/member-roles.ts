@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { isEveryoneRole, rolesAfterSave } from "@repo/validation";
+import { LOCKED_WORDS, isEveryoneRole, rolesAfterSave } from "@repo/validation";
 import type { ChapterRole } from "./chapter-roles";
 import {
   assignsRole,
@@ -46,7 +46,7 @@ export type MemberRoleRow = {
 export const MEMBER_ROLES_WORDS = {
   title: "Roles",
   /** The row's hover word when the viewer can't change it. */
-  lockedWord: "You can't change this role",
+  lockedWord: LOCKED_WORDS.rank,
   find: "Find a role",
   done: "Done",
   failed: "Couldn't change their roles",
@@ -68,10 +68,14 @@ export function memberRoleRows(input: {
   held: readonly string[];
 }): MemberRoleRow[] {
   const may = new Set(input.givable.map((role) => role.id));
-  const mayTake = new Set((input.takeable ?? input.givable).map((role) => role.id));
+  const mayTake = new Set(
+    (input.takeable ?? input.givable).map((role) => role.id),
+  );
   const holds = new Set(input.held);
   return input.roles
-    .filter((role) => !role.everyone && (may.has(role.id) || holds.has(role.id)))
+    .filter(
+      (role) => !role.everyone && (may.has(role.id) || holds.has(role.id)),
+    )
     .map((role) => {
       const held = holds.has(role.id);
       return {
@@ -131,10 +135,17 @@ export function useTakeRole() {
         if (!current.includes(input.roleId)) return;
         await update.mutateAsync({
           id: input.memberId,
-          role_ids: memberRolesAfterTick(current, input.roleId, false, input.roles),
+          role_ids: memberRolesAfterTick(
+            current,
+            input.roleId,
+            false,
+            input.roles,
+          ),
         });
       } catch (error) {
-        void queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+        void queryClient.invalidateQueries({
+          queryKey: ["members", chapterId],
+        });
         throw error;
       }
     },

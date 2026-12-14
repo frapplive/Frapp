@@ -204,9 +204,7 @@ describe("the phone's Chapter › Calendar", () => {
     expect(screenText(tree!)).not.toContain(
       "Your role can't change event types.",
     );
-    expect(
-      named("View only. Your role can't change event types."),
-    ).toHaveLength(1);
+    expect(named("View only. Locked for your role")).toHaveLength(1);
   });
 
   it("says a failed read", async () => {

@@ -80,6 +80,8 @@ export function typeToAdd(
 
 /** The edit view's refusal for a name left empty. */
 export const TYPE_NAME_REQUIRED = "Give the type a name.";
+/** The same, as a greyed Save's hover word in the new look (`hover-words.ts`). */
+export const TYPE_NAME_NEEDED = "Name needed";
 
 /** What deleting a document type does, said while it is confirmed. */
 export const DOCUMENT_TYPE_DELETE_CONSEQUENCE =

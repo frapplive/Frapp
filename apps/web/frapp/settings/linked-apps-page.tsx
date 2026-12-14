@@ -383,6 +383,7 @@ function DiscordRow({
           <IconButton
             size="small"
             label={`${LINKED_APPS_WORDS.unlink}: ${name}`}
+            word={LINKED_APPS_WORDS.unlink}
             disabled={discord.busy}
             onClick={() => setAsking(true)}
           >
