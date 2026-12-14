@@ -71,8 +71,8 @@ path is tested before production sees it.
 
 `--reviewer` differs from the local chapter in exactly what
 [`apps/mobile/store/README.md` § Seed the reviewer's chapter](../../apps/mobile/store/README.md#seed-the-reviewers-chapter)
-asks for: no invoice on the reviewer (so the Dues tab shows no Pay control and no
-Stripe footer), and one direct message from the treasurer into the reviewer, since
+asks for: no invoice on the reviewer (the app has had no Dues screen since #7928;
+the seed still deletes the reviewer's invoices and `verify` still checks it), and one direct message from the treasurer into the reviewer, since
 chat home hides its DIRECT section while the list is empty.
 
 **Chapter identity is `--namespace`.** Eight hex characters prefix every id the

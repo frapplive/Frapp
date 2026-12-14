@@ -211,11 +211,8 @@ const APP_SCREENS = [
  * them. Every screen here ships in the store binary; there
  * is deliberately no Ask shot, because that binary has no Ask (#2259).
  *
- * No Dues shot either: a populated ledger footers "Payments run through your
- * chapter's Stripe account.", and the reviewer's own Dues tab is seeded empty
- * so App Review never sees that footer or a Pay control (store README § Seed
- * the reviewer's chapter). The listing's text still names dues and payment
- * history; it is the in-app payment copy the shots keep out.
+ * No Dues shot either: dues and invoices were removed from the app on
+ * 2026-12-14 (#7928).
  *
  * Same shape as `APP_SCREENS`. `ready` gates on content that only arrives
  * once the screen's queries have landed, so no shot is of a skeleton or an
