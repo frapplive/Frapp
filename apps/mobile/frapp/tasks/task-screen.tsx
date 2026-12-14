@@ -17,6 +17,9 @@ import {
   useReleaseTask,
   useRemoveFromTaskGroup,
   useRequestTaskPhotoUploadUrl,
+  useAddSubtask,
+  useDeleteSubtask,
+  useSetSubtaskDone,
   useTaskPhotoUrl,
   type LiveTaskPhoto,
 } from "@repo/hooks";
@@ -31,9 +34,11 @@ import {
   type TaskPageFact,
   type TaskPageHandedIn,
   type TaskPagePerson,
+  type TaskPageSteps,
 } from "@repo/hooks/use-task-page";
 import {
   LINK_NOT_WORKING_CAPTION,
+  TASK_SUBTASK_TITLE_MAX_LENGTH,
   taskMarkDoneCheck,
   recordMentionAddress,
 } from "@repo/validation";
@@ -65,6 +70,7 @@ import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Button, IconButton } from "../ui/button";
 import { copyText } from "../ui/copy";
+import { Checkbox } from "../ui/checkbox";
 import { Face } from "../ui/face";
 import { FactSymbol } from "../ui/fact-symbol";
 import { TextArea, TextField } from "../ui/field";
@@ -417,6 +423,9 @@ function TaskScreenBody({
               ) : null}
             </View>
           ) : null}
+          {page.steps ? (
+            <TaskSteps taskId={page.task.id} steps={page.steps} />
+          ) : null}
           {page.handedIn ? (
             <HandedIn
               taskId={page.task.id}
@@ -545,6 +554,100 @@ function StoredPhoto({
 }
 
 /** What was handed in (R3Phones' "Jordan Ellis marked this done"). */
+/**
+ * Steps (#7914): the task's checklist, web's `TaskSteps`. The assignee or
+ * an officer ticks a step; an officer (tasks:manage) adds one in the last
+ * row and removes one with its x. Once points are given the steps are fixed.
+ */
+function TaskSteps({
+  taskId,
+  steps,
+}: {
+  taskId: string;
+  steps: TaskPageSteps;
+}) {
+  const tick = useSetSubtaskDone();
+  const add = useAddSubtask();
+  const remove = useDeleteSubtask();
+  const hold = usePaidWriteHold();
+  const [words, setWords] = useState("");
+  const writable = !hold.hold;
+  const failed = (error: unknown) =>
+    toast({ line: `${TASK_PAGE_WORDS.stepFailed} ${errorCopy(error)}` });
+  const commit = () => {
+    const title = words.trim();
+    if (!title || add.isPending) return;
+    add.mutate(
+      { taskId, title },
+      { onSuccess: () => setWords(""), onError: failed },
+    );
+  };
+  return (
+    <View accessibilityLabel={TASK_PAGE_WORDS.steps}>
+      <SectionHeader
+        title={TASK_PAGE_WORDS.steps}
+        count={steps.count ?? undefined}
+      />
+      <Group>
+        {steps.rows.map((step) => (
+          <View key={step.id} style={styles.stepRow}>
+            <View style={styles.stepBox}>
+              <Checkbox
+                checked={step.done}
+                struck={step.done}
+                disabled={!steps.canTick || !writable}
+                onCheckedChange={(done) =>
+                  tick.mutate(
+                    { taskId, subtaskId: step.id, done },
+                    { onError: failed },
+                  )
+                }
+              >
+                {step.title}
+              </Checkbox>
+            </View>
+            {steps.canEdit && writable ? (
+              <IconButton
+                size="base"
+                symbol="close"
+                label={TASK_PAGE_WORDS.removeStep(step.title)}
+                onPress={() =>
+                  remove.mutate(
+                    { taskId, subtaskId: step.id },
+                    { onError: failed },
+                  )
+                }
+              />
+            ) : null}
+          </View>
+        ))}
+        {steps.canEdit && writable && !steps.full ? (
+          <View key="add" style={styles.stepRow}>
+            <View style={styles.stepBox}>
+              <TextField
+                size="base"
+                accessibilityLabel={TASK_PAGE_WORDS.addStep}
+                placeholder={
+                  steps.rows.length > 0
+                    ? TASK_PAGE_WORDS.stepPlaceholder
+                    : TASK_PAGE_WORDS.addStep
+                }
+                maxLength={TASK_SUBTASK_TITLE_MAX_LENGTH}
+                value={words}
+                disabled={add.isPending}
+                onChangeText={setWords}
+                onSubmitEditing={commit}
+                submitBehavior="submit"
+                returnKeyType="done"
+              />
+            </View>
+          </View>
+        ) : null}
+      </Group>
+    </View>
+  );
+}
+
 function HandedIn({
   taskId,
   title,
@@ -1041,5 +1144,14 @@ const styles = StyleSheet.create({
   proof: { gap: space[3] },
   problem: { ...text("meta"), color: color.bad },
   history: { gap: space[1] },
+  stepRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: size.row,
+    paddingLeft: size.controlInset,
+    paddingRight: space[2],
+  },
+  stepBox: { flex: 1 },
   historyLine: { ...text("label"), color: color.textMuted },
 });

@@ -34,6 +34,9 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   del: vi.fn(),
   release: vi.fn(),
+  tick: vi.fn(),
+  addStep: vi.fn(),
+  removeStep: vi.fn(),
   upload: vi.fn(() => Promise.resolve(["proof/1.jpg"])),
   ask: vi.fn(() =>
     Promise.resolve({ extension: { status: "pending" }, now_blocked: false }),
@@ -117,6 +120,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRemoveFromTaskGroup: () => ({ mutate: state.remove, isPending: false }),
   useDeleteTask: () => ({ mutate: state.del, isPending: false }),
   useReleaseTask: () => ({ mutate: state.release, isPending: false }),
+  useSetSubtaskDone: () => ({ mutate: state.tick, isPending: false }),
+  useAddSubtask: () => ({ mutate: state.addStep, isPending: false }),
+  useDeleteSubtask: () => ({ mutate: state.removeStep, isPending: false }),
 }));
 
 function taskRead(extra: Record<string, unknown> = {}) {
@@ -155,6 +161,9 @@ beforeEach(() => {
     state.release,
     state.upload,
     state.ask,
+    state.tick,
+    state.addStep,
+    state.removeStep,
   ]) {
     mock.mockClear();
   }
@@ -315,6 +324,91 @@ describe("a member's task", () => {
       screen.getByText("drive.google.com/x · not a working link"),
     ).toBeTruthy();
     expect(screen.queryByRole("link", { name: /drive/ })).toBeNull();
+  });
+});
+
+describe("a task's steps (#7914)", () => {
+  const steps = [
+    { id: "s-1", title: "Rinse the bins", done_at: at(0, 9) },
+    { id: "s-2", title: "Sweep the porch", done_at: null },
+  ];
+
+  it("lets the member it went to tick a step, with no add or remove", async () => {
+    state.task = taskRead({ subtasks: steps });
+    draw();
+    const section = screen.getByRole("region", { name: "Steps" });
+    expect(within(section).getByText("1 of 2")).toBeTruthy();
+    await userEvent.click(
+      within(section).getByRole("checkbox", { name: "Sweep the porch" }),
+    );
+    expect(state.tick).toHaveBeenCalledWith(
+      { taskId: "t-1", subtaskId: "s-2", done: true },
+      expect.anything(),
+    );
+    expect(within(section).queryByRole("textbox")).toBeNull();
+    expect(
+      within(section).queryByRole("button", { name: /^Remove / }),
+    ).toBeNull();
+  });
+
+  it("shows a chair someone else's steps without letting them tick", () => {
+    state.viewer = "chair";
+    state.task = taskRead({ subtasks: steps });
+    draw();
+    const section = screen.getByRole("region", { name: "Steps" });
+    const box = within(section).getByRole("checkbox", {
+      name: "Sweep the porch",
+    });
+    expect((box as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("lets an exec add a step with Enter and remove one", async () => {
+    state.permissions = ["tasks:manage"];
+    state.task = taskRead({ assignee_id: "jordan", subtasks: steps });
+    draw();
+    const section = screen.getByRole("region", { name: "Steps" });
+    await userEvent.type(
+      within(section).getByRole("textbox", { name: "Add a step" }),
+      "Take out the recycling{Enter}",
+    );
+    expect(state.addStep).toHaveBeenCalledWith(
+      { taskId: "t-1", title: "Take out the recycling" },
+      expect.anything(),
+    );
+    await userEvent.click(
+      within(section).getByRole("button", { name: "Remove Rinse the bins" }),
+    );
+    expect(state.removeStep).toHaveBeenCalledWith(
+      { taskId: "t-1", subtaskId: "s-1" },
+      expect.anything(),
+    );
+  });
+
+  it("gives an exec the first step's field on a task with none", () => {
+    state.permissions = ["tasks:manage"];
+    state.task = taskRead({ assignee_id: "jordan" });
+    draw();
+    const section = screen.getByRole("region", { name: "Steps" });
+    expect(
+      within(section).getByRole("textbox", { name: "Add a step" }),
+    ).toBeTruthy();
+  });
+
+  it("draws no Steps for a member's task without any", () => {
+    state.task = taskRead();
+    draw();
+    expect(screen.queryByRole("region", { name: "Steps" })).toBeNull();
+  });
+
+  it("fixes the steps once points are given", () => {
+    state.permissions = ["tasks:manage"];
+    state.task = taskRead({ subtasks: steps, points_awarded: true });
+    draw();
+    const section = screen.getByRole("region", { name: "Steps" });
+    for (const box of within(section).getAllByRole("checkbox")) {
+      expect((box as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(within(section).queryByRole("textbox")).toBeNull();
   });
 });
 

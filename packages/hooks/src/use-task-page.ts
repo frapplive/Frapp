@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { statusOf } from "@repo/api-sdk";
+import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
 import {
   formatActedLabel,
   formatDueOn,
@@ -14,6 +15,7 @@ import {
   proofLinkDomain,
   proofLinkOpens,
   TASK_EXTENSION_COPY,
+  TASK_SUBTASKS_MAX,
   taskFirstDue,
   taskMarkDoneCheck,
   taskSeriesLine,
@@ -48,6 +50,7 @@ import {
   toTaskRow,
   type TaskHistoryLine,
   type TaskRowModel,
+  type TaskRowSubtask,
   type TaskScreenControls,
 } from "./task-page";
 import { extensionLines, type ExtensionLine } from "./task-more-time";
@@ -114,6 +117,14 @@ export const TASK_PAGE_WORDS = {
       .join(" · "),
   you: "You",
   history: "History",
+  /** A task's steps (#4003, #7914): the New task form's own words. */
+  steps: TASK_FORM_LABELS.steps,
+  addStep: TASK_FORM_LABELS.addStep,
+  stepPlaceholder: TASK_FORM_LABELS.stepPlaceholder,
+  removeStep: TASK_FORM_LABELS.removeStep,
+  /** The hover word on a step's ×. */
+  removeStepWord: "Remove step",
+  stepFailed: "Couldn't save that step.",
   markDone: TASK_ACTION_LABELS.complete,
   start: TASK_ACTION_LABELS.start,
   reopen: TASK_ACTION_LABELS.reopen,
@@ -283,6 +294,8 @@ export type TaskPage =
         count: string;
       } | null;
       history: TaskHistoryLine[];
+      /** The task's steps, or `null` when it has none and none can be added. */
+      steps: TaskPageSteps | null;
     };
 
 type Ready = Extract<TaskPage, { status: "ready" }>;
@@ -498,6 +511,43 @@ export function markDoneProblem(
   return check.ok ? null : check.word;
 }
 
+/**
+ * A task's steps on its page (#7914), as today's task screen has them
+ * (`spec/behavior/tasks.md`, "A task can carry subtasks"): the assignee, or
+ * a `tasks:manage` holder, ticks each; only the holder adds and removes.
+ * Once confirmed (its points paid) the steps are a record and nothing moves,
+ * as the API refuses then.
+ */
+export interface TaskPageSteps {
+  rows: TaskRowSubtask[];
+  /** "1 of 3", or `null` with no steps yet. */
+  count: string | null;
+  canTick: boolean;
+  canEdit: boolean;
+  /** At `TASK_SUBTASKS_MAX`: no Add a step field. */
+  full: boolean;
+}
+
+export function taskPageSteps(
+  task: Pick<TaskRowModel, "subtasks" | "pointsAwarded">,
+  { mine, canManage }: { mine: boolean; canManage: boolean },
+): TaskPageSteps | null {
+  const open = !task.pointsAwarded;
+  const canEdit = canManage && open;
+  // A task with no steps shows the section only to whoever may add the
+  // first: Edit sets steps on a new task alone, so this row is the way in.
+  if (task.subtasks.length === 0 && !canEdit) return null;
+  const done = task.subtasks.filter((step) => step.done).length;
+  return {
+    rows: task.subtasks,
+    count:
+      task.subtasks.length > 0 ? `${done} of ${task.subtasks.length}` : null,
+    canTick: open && (mine || canManage),
+    canEdit,
+    full: task.subtasks.length >= TASK_SUBTASKS_MAX,
+  };
+}
+
 export function useTaskPage(taskId: string): TaskPage {
   const words = usePointWords();
   const now = new Date(useNow());
@@ -651,6 +701,7 @@ export function useTaskPage(taskId: string): TaskPage {
           }
         : null,
     history: taskHistory(task, inLine, now),
+    steps: taskPageSteps(task, { mine, canManage }),
   };
   return ready;
 }
