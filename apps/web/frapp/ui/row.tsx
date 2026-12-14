@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "./cn";
+import { ContextMenu, type MenuEntries } from "./menu";
 import { rovingTarget } from "./roving";
 
 /**
@@ -87,6 +88,7 @@ function RowFrame({
   current,
   radio = false,
   wrap = false,
+  menu,
   className,
 }: {
   lead?: ReactNode;
@@ -104,9 +106,11 @@ function RowFrame({
   radio?: boolean;
   /** The meta line may take two lines (`Row`'s `wrap`). */
   wrap?: boolean;
+  /** A right click on the row opens this menu (`Row`'s `menu`). */
+  menu?: { entries: MenuEntries; label: string };
   className?: string;
 }) {
-  return (
+  const frame = (
     <div
       role="listitem"
       aria-current={current && !radio ? "true" : undefined}
@@ -144,6 +148,15 @@ function RowFrame({
       ) : null}
     </div>
   );
+  const hasMenu =
+    menu && (typeof menu.entries === "function" || menu.entries.length > 0);
+  return hasMenu ? (
+    <ContextMenu entries={menu.entries} label={menu.label}>
+      {frame}
+    </ContextMenu>
+  ) : (
+    frame
+  );
 }
 
 export function Row({
@@ -157,6 +170,8 @@ export function Row({
   href,
   current = false,
   wrap = false,
+  menu,
+  menuLabel,
   className,
 }: {
   lead?: ReactNode;
@@ -179,11 +194,20 @@ export function Row({
    * row keeps one line (P5.1).
    */
   wrap?: boolean;
+  /**
+   * The thing's menu, opened by a right click anywhere on the row: the same
+   * entries as the ⋯ the caller draws in `trailing` (`MoreMenu`), which
+   * stays the visible way in (P7.4). Empty, the row has none.
+   */
+  menu?: MenuEntries;
+  /** What the menu is for: `moreLabel(name)`. */
+  menuLabel?: string;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis);
   return (
     <RowFrame
+      menu={menu ? { entries: menu, label: menuLabel ?? "" } : undefined}
       lead={lead}
       meta={meta}
       trailing={trailing}

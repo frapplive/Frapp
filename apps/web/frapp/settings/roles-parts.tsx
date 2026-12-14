@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronLeft, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  Trash2,
+} from "lucide-react";
 import { type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -8,8 +15,10 @@ import {
   permissionGroups,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
+import { type TieredRole } from "@repo/hooks/role-tiers";
 import {
   permissionSwitchRow,
+  roleRowValue,
   useNameEntry,
   type PermissionSwitchesProps,
   type RolesMenuItem,
@@ -26,6 +35,7 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
+import { RowValue } from "./notifications-page";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
@@ -45,13 +55,71 @@ const MENU_ICONS = {
   delete: <Trash2 />,
 } as const;
 
-/** A tier's or a role's ⋯ entries, each with its icon. */
+/**
+ * A tier's or a role's ⋯ entries, each with its icon. A role row's Move to
+ * opens its places beside it, each with the tier symbol.
+ */
 export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
   return items.map((item) => {
     if (item === "separator") return item;
+    if (item.kind === "moveTo") {
+      return {
+        label: item.label,
+        icon: <Layers />,
+        disabled: item.disabled,
+        onSelect: () => undefined,
+        submenu: item.choices.map((choice) => ({
+          label: choice.label,
+          icon: <Layers />,
+          onSelect: choice.onSelect,
+        })),
+      };
+    }
     const { kind, ...entry } = item;
     return { ...entry, icon: MENU_ICONS[kind] };
   });
+}
+
+/**
+ * A role's row, on the page's tiers and a tier's Roles in this tier: its
+ * colour, its name, who holds it, and for a role the caller can change its
+ * ⋯ (Move up, Move down, Move to, Delete role; `useRoleRowMenus`), which a
+ * right click on the row opens too. The phone's is `RoleRow` in
+ * `apps/mobile/frapp/settings/roles-parts.tsx`.
+ */
+export function RoleRow({
+  data,
+  role,
+  menu,
+  onOpen,
+}: {
+  data: RolesPageData;
+  role: TieredRole;
+  menu: readonly MenuEntry[];
+  onOpen: () => void;
+}) {
+  const value = roleRowValue(data, role.id);
+  const label = ROLES_PAGE_WORDS.moreFor(role.name);
+  return (
+    <Row
+      size="compact"
+      lead={<ColorDot hex={data.hues.get(role.id)} />}
+      title={role.name}
+      onOpen={onOpen}
+      menu={menu}
+      menuLabel={label}
+      trailing={
+        <>
+          {value ? <RowValue>{value}</RowValue> : null}
+          <MoreMenu size="small" label={label} entries={menu} />
+          <ChevronRight
+            aria-hidden="true"
+            className="fr:size-icon-small fr:text-text-faint"
+          />
+        </>
+      }
+    />
+  );
 }
 
 /** A role's colour, as the dot before its name: its own, else a derived one. */

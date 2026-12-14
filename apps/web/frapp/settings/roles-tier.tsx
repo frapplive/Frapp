@@ -3,7 +3,8 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { ROLES_PAGE_WORDS, type RolesPageData } from "@repo/hooks/roles-page";
 import { type TierRow } from "@repo/hooks/role-tiers";
-import { roleRowValue, rolesViewState } from "@repo/hooks/roles-view-model";
+import { useRoleRowMenus } from "@repo/hooks/role-row-menu";
+import { rolesViewState } from "@repo/hooks/roles-view-model";
 import { useTierView } from "@repo/hooks/use-tier-view";
 import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -12,9 +13,9 @@ import { Group, Row } from "../ui/row";
 import { Switch } from "../ui/switch";
 import { RowValue } from "./notifications-page";
 import {
-  ColorDot,
   ConfirmDelete,
   PermissionSwitches,
+  RoleRow,
   ViewFallback,
   ViewHead,
   failed,
@@ -30,7 +31,8 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * at once; a role set apart from its tier keeps that difference (the API
  * rewrites each role "with its own overrides applied"). Move up, Move down
  * and Delete sit in the ⋯; Delete waits until the tier is empty, as the API
- * does.
+ * does. Each role in Roles in this tier has its own ⋯, the page's
+ * (`RoleRow`).
  *
  * Reads take `members:view` (`GET /v1/roles`, `GET /v1/role-tiers`); every
  * write here takes `roles:manage` and the rank rules, so a viewer without
@@ -96,13 +98,14 @@ function TierBody({
   onOpenRole: (roleId: string) => void;
   head: (title?: string, menu?: readonly MenuEntry[]) => React.ReactNode;
 }) {
-  const { words, hues } = data;
+  const { words } = data;
   const { isOffline } = useNetwork();
   const view = useTierView(data, tier, {
     isOffline,
     failed,
     onDeleted: onBack,
   });
+  const rowMenus = useRoleRowMenus(data, { isOffline, failed });
   const { tierRoles, rolesOpen } = view;
 
   return (
@@ -166,13 +169,12 @@ function TierBody({
         />
         {rolesOpen
           ? tierRoles.map((role) => (
-              <Row
+              <RoleRow
                 key={role.id}
-                size="compact"
-                lead={<ColorDot hex={hues.get(role.id)} />}
-                title={role.name}
+                data={data}
+                role={role}
+                menu={menuEntries(rowMenus.menuFor(role))}
                 onOpen={() => onOpenRole(role.id)}
-                trailing={<RowValue>{roleRowValue(data, role.id)}</RowValue>}
               />
             ))
           : null}
@@ -183,6 +185,14 @@ function TierBody({
         onOpenChange={view.setConfirming}
         words={view.confirmWords}
         onConfirm={view.remove}
+      />
+      <ConfirmDelete
+        open={rowMenus.deleting !== null}
+        onOpenChange={(next) => {
+          if (!next) rowMenus.cancelDelete();
+        }}
+        words={rowMenus.confirmWords}
+        onConfirm={rowMenus.remove}
       />
     </div>
   );

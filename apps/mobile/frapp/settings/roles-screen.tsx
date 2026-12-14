@@ -29,7 +29,7 @@ import {
 } from "@repo/hooks/roles-page";
 import { usePresidencyClaim } from "@repo/hooks/presidency-claim";
 import { type TieredRole } from "@repo/hooks/role-tiers";
-import { roleRowValue } from "@repo/hooks/roles-view-model";
+import { useRoleRowMenus } from "@repo/hooks/role-row-menu";
 import {
   useGroupMentions,
   usePresidencyTransfer,
@@ -50,9 +50,10 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import {
-  ColorDot,
+  ConfirmDelete,
   Footnote,
   NameDialog,
+  RoleRow,
   RoleValueTrailing,
   RolesLoadFailed,
   RowValue,
@@ -142,6 +143,7 @@ function Overview({ data }: { data: RolesPageData }) {
     failed,
     onCreated: (id) => open(roleRoute(id)),
   });
+  const rowMenus = useRoleRowMenus(data, { isOffline, failed });
 
   if (
     (rolesQuery.isPending || tiersQuery.isPending) &&
@@ -165,6 +167,7 @@ function Overview({ data }: { data: RolesPageData }) {
       key={role.id}
       data={data}
       role={role}
+      items={rowMenus.menuFor(role)}
       onOpen={() => open(roleRoute(role.id))}
     />
   );
@@ -308,27 +311,13 @@ function Overview({ data }: { data: RolesPageData }) {
         maxLength={ROLE_TIER_NAME_MAX_LENGTH}
         onAdd={list.addTier}
       />
+      <ConfirmDelete
+        open={rowMenus.deleting !== null}
+        onClose={rowMenus.cancelDelete}
+        words={rowMenus.confirmWords}
+        onConfirm={rowMenus.remove}
+      />
     </View>
-  );
-}
-
-function RoleRow({
-  data,
-  role,
-  onOpen,
-}: {
-  data: RolesPageData;
-  role: TieredRole;
-  onOpen: () => void;
-}) {
-  return (
-    <Row
-      size="compact"
-      lead={<ColorDot hex={data.hues.get(role.id)} />}
-      title={role.name}
-      onOpen={onOpen}
-      trailing={<RoleValueTrailing value={roleRowValue(data, role.id)} />}
-    />
   );
 }
 
